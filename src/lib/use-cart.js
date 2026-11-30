@@ -19,6 +19,8 @@ let snapshot = {
 let authoritativeSnapshot = snapshot;
 const pendingRemovals = new Set();
 const pendingQuantities = new Map();
+const pendingAdds = new Map();
+let cartAddEventsBound = false;
 let readFlight;
 let writeEpoch = 0;
 let loaded = false;
@@ -34,7 +36,7 @@ function hasWooCommerceItemsCookie() {
 // Each DOM event is shared by header, drawer and mobile subscribers.
 const refreshEvents = new WeakMap();
 function applyPendingRemovals(next) {
-  if ((!pendingRemovals.size && !pendingQuantities.size) || !Array.isArray(next.items)) return next;
+  if ((!pendingRemovals.size && !pendingQuantities.size && !pendingAdds.size) || !Array.isArray(next.items)) return next;
   let removedQuantity = 0;
   const items = next.items.flatMap((item) => {
     const key = String(item.key);
@@ -44,11 +46,12 @@ function applyPendingRemovals(next) {
     return qty > 0 ? [{ ...item, qty }] : [];
   });
   const count = Number(next.itemCount);
+  const pendingAddQuantity = [...pendingAdds.values()].reduce((total, quantity) => total + quantity, 0);
   return {
     ...next,
     items,
     itemCount: Number.isFinite(count)
-      ? Math.max(0, count - removedQuantity)
+      ? Math.max(0, count - removedQuantity) + pendingAddQuantity
       : next.itemCount,
   };
 }
@@ -59,6 +62,27 @@ function publish(next) {
   loaded = true;
   revision += 1;
   subscribers.forEach((subscriber) => subscriber(snapshot));
+}
+
+function bindCartAddEvents() {
+  if (cartAddEventsBound || typeof window === "undefined") return;
+  cartAddEventsBound = true;
+  function update(event) {
+    const { id, quantity, snapshot: next } = event.detail || {};
+    if (typeof id !== "string" || !id) return;
+    if (event.type === "jluxe:cart-add-pending") {
+      const qty = Number(quantity);
+      if (!Number.isFinite(qty) || qty <= 0) return;
+      pendingAdds.set(id, qty);
+    } else {
+      if (!pendingAdds.delete(id)) return;
+      if (isCartSnapshot(next)) { publish(next); return; }
+    }
+    snapshot = applyPendingRemovals(authoritativeSnapshot);
+    subscribers.forEach((subscriber) => subscriber(snapshot));
+  }
+  window.addEventListener("jluxe:cart-add-pending", update);
+  window.addEventListener("jluxe:cart-add-settled", update);
 }
 
 function isCartSnapshot(value) {
@@ -226,6 +250,7 @@ function useCart() {
   }, []);
   useEffect(() => {
     let active = true;
+    bindCartAddEvents();
     subscribers.add(setCurrent);
     if (!loaded && shouldHydrateOnMount) {
       initialRequest ||= cartRequest("get").finally(() => {

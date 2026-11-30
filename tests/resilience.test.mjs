@@ -889,11 +889,12 @@ test("R184 the optional assistant waits until after page load and stays outside 
     (sum, file) => sum + gzipSync(fs.readFileSync(new URL(file, root))).length,
     0,
   );
-  // Includes the shared reactive auth subscription and fresh-session publication.
-  // Keep the initial closure within 100.1 kB while recent-search storage helpers
+  // Includes the shared reactive auth subscription, fresh-session publication,
+  // and the small optimistic cart-count preview (prices remain server-confirmed).
+  // Keep the initial closure within 100.5 kB while recent-search storage helpers
   // remain synchronous in Header and MiniCart renders the optional gift-wrap fee;
-  // discovery UI/CSS and cart-shared click handling stay out of this island.
-  assert.ok(gzipBytes >= 90_000 && gzipBytes < 100_100, `gzip closure is ${gzipBytes} bytes`);
+  // discovery UI/CSS and assistant UI stay out of this island.
+  assert.ok(gzipBytes >= 90_000 && gzipBytes < 100_500, `gzip closure is ${gzipBytes} bytes`);
 
   const staticClosure = new Set();
   visit("src/main.js", staticClosure);

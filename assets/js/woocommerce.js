@@ -61,6 +61,10 @@ function jluxeHaptic() {
 	var queue = Promise.resolve();
 	var sequence = 0;
 	var descriptions = new WeakMap();
+	function notifyCartAdd(eventName, detail) {
+		try { window.dispatchEvent(new CustomEvent(eventName, { detail: detail })); }
+		catch (error) { /* Cart previews are optional; never block WooCommerce mutations. */ }
+	}
 	function identity(data) {
 		return JSON.stringify(Array.from(data.entries()).filter(function (entry) {
 			return !/^(nonce|action|op|quantity|add-to-cart)$/.test(entry[0]);
@@ -125,6 +129,11 @@ function jluxeHaptic() {
 		row.id = 'jluxe-add-operation-' + (++sequence);
 		panel.appendChild(row);
 		panel.hidden = !panel.querySelector('p:not([hidden])');
+		var rawQuantity = data && typeof data.get === 'function' ? data.get('quantity') : null;
+		var requestedQuantity = rawQuantity === null || rawQuantity === '' ? 1 : Number(rawQuantity);
+		if (Number.isFinite(requestedQuantity) && requestedQuantity > 0) {
+			notifyCartAdd('jluxe:cart-add-pending', { id: row.id, quantity: requestedQuantity });
+		}
 		if (button) { button.dataset.jluxeCompactAdd = '1'; }
 		var controls = [button].concat(Array.from(document.querySelectorAll('[data-jluxe-mobile-bar-add], [data-jluxe-sticky-add]'))).filter(Boolean);
 		controls.forEach(function (control) { control.dataset.jluxeAddOperation = row.id; control.dataset.jluxeAddState = 'pending'; control.setAttribute('aria-busy', 'true'); });
@@ -142,12 +151,13 @@ function jluxeHaptic() {
 			link.textContent = ' بررسی سبد خرید';
 			row.appendChild(link);
 		}, 8000);
-		function finish(state, message) {
+		function finish(state, message, confirmedSnapshot) {
 			if (settled) { return; }
 			settled = true;
 			window.clearTimeout(slow);
 			entry.state = state;
 			if (state !== 'uncertain') { operations.delete(key); }
+			notifyCartAdd('jluxe:cart-add-settled', { id: row.id, snapshot: state === 'success' ? confirmedSnapshot : null });
 			row.dataset.state = state;
 			if (state === 'success') { panel.querySelectorAll('[data-state="success"]').forEach(function (node) { if (node !== row) node.remove(); }); }
 			row.hidden = false;
@@ -3662,7 +3672,7 @@ function jluxeEnhanceShopSort(root) {
 				}
 				serverConfirmed = true;
 				confirmedSnapshot = response.data;
-				operation.finish('success', 'به سبد اضافه شد ✓');
+				operation.finish('success', 'به سبد اضافه شد ✓', response.data);
 				lastQueuedSuccess = {button:button, snapshot:response.data};
 				if (window.jluxeProductAddsPending()) {
 					window.dispatchEvent(new CustomEvent('jluxe:cart-updated', {detail:response.data}));
@@ -3678,6 +3688,7 @@ function jluxeEnhanceShopSort(root) {
 					return;
 				}
 				operation.finish('uncertain', 'وضعیت ثبت مشخص نیست؛ پیش از تلاش مجدد سبد را بررسی کنید.');
+				window.dispatchEvent(new CustomEvent('jluxe:cart-updated', { detail: null }));
 				showErrorToast('پاسخ سرور دریافت نشد؛ ممکن است محصول ثبت شده باشد. سبد را بررسی کنید.');
 				flushQueuedSuccess('وضعیت آخرین انتخاب مشخص نیست؛ سبد را بررسی کنید.');
 			});
