@@ -195,7 +195,7 @@ test("a logged-in customer on postal shipping is stopped and guided to add a mis
   let paymentMoves = 0;
   const context = {
     customerDetails: null,
-    form: { querySelector: (selector) => selector.includes('data-jluxe-shipping-kind="post"') ? postMethod : null },
+    form: { querySelector: (selector) => selector.includes('data-jluxe-shipping-kind="post"') ? postMethod : selector === "#billing_postcode" ? billingPostcode : null },
     nextBtn: { addEventListener: (type, callback) => { if (type === "click") nextClick = callback; } },
     window: { JLuxeThemeSettings: { cartCheckout: { require_postcode_for_post: true } } },
     document: {
@@ -212,7 +212,8 @@ test("a logged-in customer on postal shipping is stopped and guided to add a mis
   nextClick();
   assert.equal(paymentMoves, 0, "payment stage is not entered");
   assert.equal(addressStatus.hidden, false);
-  assert.match(addressStatus.textContent, /برای ارسال پستی، آدرس انتخاب‌شده نیاز به کد پستی دارد/);
+  assert.match(addressStatus.textContent, /برای ارسال پستی، کد پستی نشانیِ انتخاب‌شده لازم است/);
+  assert.match(addressStatus.textContent, /کد پستی خود را نمی‌دانم/);
   assert.equal(addressSelector.scrolled, true);
   assert.equal(editButton.clicked, true, "selected saved address edit form is opened");
   assert.equal(newPostcode.focused, true, "focus moves directly to its postcode field");

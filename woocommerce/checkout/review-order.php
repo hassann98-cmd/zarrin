@@ -88,7 +88,7 @@ $jluxe_guided_checkout_review = function_exists( 'jluxe_checkout_layout' ) && 'g
 			<?php if ( jluxe_cart_checkout_option( 'checkout_shipping_error_enabled', true ) ) : ?>
 				<?php $shipping_error = jluxe_cart_checkout_copy( 'checkout_shipping_error', 'روش ارسال را انتخاب کنید.' ); ?>
 				<?php if ( '' !== trim( $shipping_error ) ) : ?>
-					<p data-jluxe-shipping-error hidden class="mt-2 text-caption text-error"><?php echo esc_html( $shipping_error ); ?></p>
+					<p data-jluxe-shipping-error hidden role="alert" class="mt-2 text-caption text-error"><?php echo esc_html( $shipping_error ); ?></p>
 				<?php endif; ?>
 			<?php endif; ?>
 		</div>

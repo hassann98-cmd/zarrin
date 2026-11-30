@@ -5232,6 +5232,23 @@ function jluxeEnhanceShopSort(root) {
 		// دکمه‌ی «پرداخت» + شرایط — حالا توی سایدبار، کنارِ «بازگشت»
 		// (inc/woocommerce.php: jluxe_render_payment_submit).
 		var paymentSubmit = document.getElementById("jluxe-payment-submit");
+		var noPaymentMethods = payment && payment.querySelector("[data-jluxe-no-payment-methods]");
+		var placeOrderButton = document.getElementById("place_order");
+		var paymentError = document.querySelector("[data-jluxe-payment-error]");
+		if (placeOrderButton) {
+			placeOrderButton.disabled = !!noPaymentMethods;
+		}
+		if (paymentError && noPaymentMethods) {
+			paymentError.textContent = getCheckoutCopy(
+				"checkout_no_payment_methods",
+				"در حال حاضر روش پرداختی در دسترس نیست؛ با پشتیبانی فروشگاه تماس بگیرید."
+			);
+			paymentError.hidden = false;
+			paymentError.setAttribute("data-jluxe-unavailable-gateway", "");
+		} else if (paymentError && paymentError.hasAttribute("data-jluxe-unavailable-gateway")) {
+			paymentError.hidden = true;
+			paymentError.removeAttribute("data-jluxe-unavailable-gateway");
+		}
 		// بخش «آدرس تحویل» (inc/checkout-login.php) بیرونِ #customer_details
 		// رندر می‌شه، پس با مخفی‌شدنِ #customer_details به‌تنهایی مخفی نمی‌شه
 		// و در مرحله‌ی پرداخت بالای ستونِ پرداخت دیده می‌موند — مثلِ
@@ -5272,7 +5289,9 @@ function jluxeEnhanceShopSort(root) {
 		}
 		var radios = shippingSection.querySelectorAll("input.shipping_method");
 		if (!radios.length) {
-			return true;
+			// This section is rendered only for a shippable cart. No radios here
+			// means WooCommerce found no usable rate, not that shipping is optional.
+			return false;
 		}
 		var groups = {};
 		for (var i = 0; i < radios.length; i++) {
@@ -5384,8 +5403,20 @@ function jluxeEnhanceShopSort(root) {
 		var postcodeSetting = checkoutSettings && checkoutSettings.require_postcode_for_post;
 		var requirePostcodeForPost = false !== postcodeSetting && 0 !== postcodeSetting && "0" !== postcodeSetting;
 		var selectedPostMethod = form && form.querySelector('input.shipping_method:checked[data-jluxe-shipping-kind="post"]');
-		var billingPostcode = document.getElementById("billing_postcode");
-		if (requirePostcodeForPost && selectedPostMethod && billingPostcode && String(billingPostcode.value || "").trim() === "") {
+		var shipToDifferentAddress = form && form.querySelector('#ship-to-different-address-checkbox, input[name="ship_to_different_address"]');
+		var useShippingAddress = !!(shipToDifferentAddress && shipToDifferentAddress.checked);
+		var destinationPostcode = form && form.querySelector(useShippingAddress ? '#shipping_postcode' : '#billing_postcode');
+		if (requirePostcodeForPost && selectedPostMethod && destinationPostcode && String(destinationPostcode.value || "").trim() === "") {
+			// A separately selected shipping address is validated on its own
+			// WooCommerce field below; never block it because billing postcode is empty.
+			if (useShippingAddress) {
+				var destinationPostcodeRow = destinationPostcode.closest(".form-row");
+				destinationPostcode.setAttribute("aria-invalid", "true");
+				if (destinationPostcodeRow) {
+					destinationPostcodeRow.classList.add("woocommerce-invalid", "woocommerce-invalid-required-field");
+				}
+				return destinationPostcodeRow || destinationPostcode;
+			}
 			var addressSelector = document.querySelector("[data-jluxe-address-selector]");
 			var addressStatus = addressSelector && addressSelector.querySelector("[data-jluxe-address-status]");
 			if (addressSelector) {
@@ -5405,7 +5436,7 @@ function jluxeEnhanceShopSort(root) {
 				if (typeof addressSelector.scrollIntoView === "function") addressSelector.scrollIntoView({ behavior: "smooth", block: "center" });
 			}
 			if (addressStatus) {
-				addressStatus.textContent = "برای ارسال پستی، آدرس انتخاب‌شده نیاز به کد پستی دارد؛ آدرس را ویرایش کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید.";
+				addressStatus.textContent = "برای ارسال پستی، کد پستی نشانیِ انتخاب‌شده لازم است؛ اگر کد پستی ندارید، گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید.";
 				addressStatus.hidden = false;
 				addressStatus.classList.add("is-error");
 				return addressStatus;
@@ -5416,6 +5447,32 @@ function jluxeEnhanceShopSort(root) {
 			return null;
 		}
 		var $ = window.jQuery;
+		var $nativeFields = $(customerDetails).find("input, select, textarea").filter(":visible");
+		var $firstNativeInvalid = null;
+		$nativeFields.each(function () {
+			var field = this;
+			if (typeof field.checkValidity !== "function" || false === field.willValidate) {
+				return;
+			}
+			var row = field.closest(".form-row");
+			if (!field.checkValidity()) {
+				field.setAttribute("aria-invalid", "true");
+				if (row) {
+					row.classList.add("woocommerce-invalid");
+				}
+				if (!$firstNativeInvalid) {
+					$firstNativeInvalid = row || field;
+				}
+			} else {
+				field.removeAttribute("aria-invalid");
+				if (row) {
+					row.classList.remove("woocommerce-invalid", "woocommerce-invalid-required-field");
+				}
+			}
+		});
+		if ($firstNativeInvalid) {
+			return $firstNativeInvalid;
+		}
 		var $rows = $(customerDetails).find(".validate-required:visible");
 		var $firstInvalid = null;
 		$rows.each(function () {
@@ -5477,8 +5534,18 @@ function jluxeEnhanceShopSort(root) {
 		}
 		if (!hasShippingMethodSelected()) {
 			var errorEl = toggleError('[data-jluxe-shipping-error]', true);
-			if (errorEl) {
-				errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
+			var shippingSection = document.getElementById("jluxe-shipping-section");
+			var shippingRates = shippingSection ? shippingSection.querySelectorAll("input.shipping_method") : [];
+			var noShippingRates = !!shippingSection && !shippingRates.length;
+			if (errorEl && noShippingRates) {
+				errorEl.textContent = getCheckoutCopy(
+					"checkout_no_shipping_methods",
+					"برای این نشانی روش ارسالی در دسترس نیست؛ نشانی را بررسی کنید یا با پشتیبانی تماس بگیرید."
+				);
+			}
+			var shippingErrorTarget = errorEl || shippingSection;
+			if (shippingErrorTarget) {
+				shippingErrorTarget.scrollIntoView({ behavior: "smooth", block: "center" });
 			}
 			return;
 		}
@@ -5538,7 +5605,16 @@ function jluxeEnhanceShopSort(root) {
 			var payment = document.getElementById("payment");
 			var methodRadios = payment ? payment.querySelectorAll("input.payment_method") : [];
 			if (!methodRadios.length) {
-				return; // سفارش نیاز به پرداخت نداره (مثلاً مبلغ صفر) — چیزی برای انتخاب نیست.
+				var noPaymentMethods = payment && payment.querySelector("[data-jluxe-no-payment-methods]");
+				if (noPaymentMethods) {
+					event.preventDefault();
+					event.stopImmediatePropagation();
+					var unavailableError = toggleError('[data-jluxe-payment-error]', true);
+					if (unavailableError) {
+						unavailableError.scrollIntoView({ behavior: "smooth", block: "center" });
+					}
+				}
+				return; // Zero-total orders need no gateway; paid orders with no methods are blocked above.
 			}
 			var chosen = payment.querySelectorAll("input.payment_method:checked").length > 0;
 			if (!chosen) {

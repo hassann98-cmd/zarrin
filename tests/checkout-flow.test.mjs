@@ -146,6 +146,7 @@ function bootCheckout({
   shippingChecked = false,
   shippingKinds = [],
   paymentMethods = ["bacs"],
+  unavailablePaymentMethods = false,
   requiredCity = false,
   showStepper = true,
 } = {}) {
@@ -165,12 +166,12 @@ function bootCheckout({
   const shippingMarkup = shippingSection
     ? `<section id="jluxe-shipping-section">
         ${shippingRates.map((rate, index) => `<input class="shipping_method" type="radio" data-jluxe-shipping-kind="${shippingKinds[index] || "other"}" name="shipping_method[${index}]" value="${rate}" ${shippingChecked && index === 0 ? "checked" : ""}><label class="jluxe-shipping-card" for="shipping-${index}">روش ارسال ${index + 1}</label><details class="jluxe-shipping-method-accordion"><summary>توضیحات روش ارسال</summary><div>کرایه پس‌کرایه است.</div></details>`).join("")}
-        <p data-jluxe-shipping-error hidden>روش ارسال را انتخاب کنید.</p>
+        <p data-jluxe-shipping-error hidden role="alert">روش ارسال را انتخاب کنید.</p>
       </section>`
     : "";
   const paymentMarkup = paymentMethods
     .map((method) => `<input class="payment_method" type="radio" name="payment_method" value="${method}">`)
-    .join("");
+    .join("") + (unavailablePaymentMethods ? '<li data-jluxe-no-payment-methods><p>درگاه پرداخت در دسترس نیست.</p></li>' : "");
   const cityMarkup = requiredCity
     ? `<p class="form-row validate-required" id="billing_city_field">
         <label for="billing_city">شهر</label>
@@ -689,8 +690,10 @@ test("all carrier explanations are editable and state postpaid delivery without 
   assert.doesNotMatch(paymentTemplate, /پست پیشتاز.*پرداخت هنگام ثبت سفارش/);
 });
 
-test("payment gateways render as full-width horizontal cards in one responsive column", () => {
+test("payment gateways render as full-width horizontal cards and paid orders mark the no-gateway state", () => {
   assert.match(paymentTemplate, /<ul class="wc_payment_methods payment_methods methods jluxe-payment-method-list"/);
+  assert.match(paymentTemplate, /<li data-jluxe-no-payment-methods>/);
+  assert.match(paymentTemplate, /WC\(\)->cart->needs_payment\(\)/);
   assert.doesNotMatch(paymentTemplate, /flex-wrap|grid-template-columns/);
   assert.match(paymentMethodTemplate, /name="payment_method" value="<\?php echo esc_attr\( \$gateway->id \); \?>"/);
   assert.match(paymentMethodTemplate, /\$gateway->get_icon\(\)/);
@@ -935,6 +938,69 @@ test("an empty required city stays empty; no hidden label or Select2 text is use
   assert.equal(city.options[0].textContent, "انتخاب شهرستان", "placeholder text is not submitted as a city value");
 });
 
+test("R307 payment-step gate validates the selected shipping destination and preserves postcode opt-out", (t) => {
+  for (const shippingPostcodeValue of ["1234567890", "1111111111"]) {
+    const { dom, window } = bootCheckout({ shippingKinds: ["post"], shippingChecked: true });
+    t.after(() => window.close());
+    const { document } = window;
+    window.JLuxeThemeSettings.cartCheckout.require_postcode_for_post = true;
+    document.getElementById("customer_details").insertAdjacentHTML("beforeend", `
+      <label><input id="ship-to-different-address-checkbox" type="checkbox" name="ship_to_different_address" checked> ارسال به آدرس دیگر</label>
+      <p class="form-row validate-optional" id="billing_postcode_field"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode" value=""></p>
+      <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی</label><input id="shipping_postcode" name="shipping_postcode" value="${shippingPostcodeValue}"></p>
+      <section data-jluxe-address-selector><p data-jluxe-address-status hidden></p><div data-jluxe-address-form hidden><input data-jluxe-new-field="postcode"></div></section>
+    `);
+
+    document.querySelector("[data-jluxe-checkout-next]").click();
+    assert.equal(activeStep(document), "payment", "billing postcode must not block a separate shipping destination");
+    assert.equal(document.querySelector("[data-jluxe-address-status]").hidden, true, "the billing-address editor is not opened for a separate shipping destination");
+    assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
+  }
+});
+
+test("R307 empty postcode blocks on the active separate shipping field, while the unknown-postcode sentinel is accepted", (t) => {
+  const { dom, window } = bootCheckout({ shippingKinds: ["post"], shippingChecked: true });
+  t.after(() => window.close());
+  const { document } = window;
+  window.JLuxeThemeSettings.cartCheckout.require_postcode_for_post = true;
+  document.getElementById("customer_details").insertAdjacentHTML("beforeend", `
+    <label><input id="ship-to-different-address-checkbox" type="checkbox" name="ship_to_different_address" checked> ارسال به آدرس دیگر</label>
+    <p class="form-row validate-optional" id="billing_postcode_field"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode" value=""></p>
+    <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی</label><input id="shipping_postcode" name="shipping_postcode" value=""></p>
+    <section data-jluxe-address-selector><p data-jluxe-address-status hidden></p></section>
+  `);
+
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  assert.equal(activeStep(document), "shipping");
+  assert.equal(document.activeElement.id, "shipping_postcode", "the actual shipping destination field receives focus");
+  assert.equal(document.getElementById("shipping_postcode").getAttribute("aria-invalid"), "true");
+  assert.ok(document.getElementById("shipping_postcode_field").classList.contains("woocommerce-invalid-required-field"));
+  assert.equal(document.querySelector("[data-jluxe-address-status]").hidden, true, "the billing saved-address message remains out of the way");
+});
+
+test("native format errors such as an invalid email are caught before entering the payment step", (t) => {
+  const { window } = bootCheckout({ shippingChecked: true });
+  t.after(() => window.close());
+  const { document } = window;
+  const emailRow = document.createElement("p");
+  emailRow.className = "form-row validate-required";
+  emailRow.id = "billing_email_field";
+  emailRow.innerHTML = '<label for="billing_email">ایمیل</label><input id="billing_email" name="billing_email" type="email" value="not-an-email">';
+  document.getElementById("customer_details").append(emailRow);
+
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  assert.equal(activeStep(document), "shipping");
+  assert.equal(document.activeElement.id, "billing_email", "the malformed email field is focused before checkout can hide customer details");
+  assert.equal(document.getElementById("billing_email").getAttribute("aria-invalid"), "true");
+  assert.ok(emailRow.classList.contains("woocommerce-invalid"));
+
+  document.getElementById("billing_email").value = "buyer@example.test";
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  assert.equal(activeStep(document), "payment");
+  assert.equal(document.getElementById("billing_email").hasAttribute("aria-invalid"), false, "correcting the value clears the stale error state");
+  assert.equal(emailRow.classList.contains("woocommerce-invalid"), false);
+});
+
 test("checkout keeps required-city and explicit-shipping checks before the 1.7.58 payment step", (t) => {
   const { window, scrolls, $ } = bootCheckout({ requiredCity: true, shippingRates: ["flat_rate:1"] });
   t.after(() => window.close());
@@ -1039,18 +1105,26 @@ test("hiding the visual checkout stepper leaves the real shipping-to-payment flo
   assert.equal(document.getElementById("jluxe-payment-column").hidden, true);
 });
 
-test("no rendered shipping rate follows the v1.7.58 client contract instead of inventing a custom server error", (t) => {
+test("a shippable cart with no available rate stays on shipping and explains the blocker; non-shippable carts can continue", (t) => {
   const { window } = bootCheckout({ shippingRates: [] });
   t.after(() => window.close());
   const { document } = window;
 
   document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "payment", "the historical client guard treats a missing radio list as no explicit selection to check");
-  assert.equal(document.querySelector("[data-jluxe-shipping-error]").hidden, true);
-  assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true);
+  const shippingError = document.querySelector("[data-jluxe-shipping-error]");
+  assert.equal(activeStep(document), "shipping", "a rendered shipping section with no rate is unavailable shipping, not an optional choice");
+  assert.equal(shippingError.hidden, false);
+  assert.equal(shippingError.getAttribute("role"), "alert");
+  assert.match(shippingError.textContent, /روش ارسالی در دسترس نیست/);
+  assert.equal(document.getElementById("jluxe-payment-column").hidden, true);
+
+  const { window: digitalWindow } = bootCheckout({ shippingSection: false, shippingRates: [] });
+  t.after(() => digitalWindow.close());
+  digitalWindow.document.querySelector("[data-jluxe-checkout-next]").click();
+  assert.equal(activeStep(digitalWindow.document), "payment", "a cart with no shipping section (for example digital-only) does not require a rate");
 });
 
-test("a gateway must be selected explicitly; with no gateway radios WooCommerce receives the normal submit", (t) => {
+test("a gateway must be selected explicitly; zero-total orders pass while paid orders with no gateway are blocked", (t) => {
   const { window } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs"] });
   t.after(() => window.close());
   const { document } = window;
@@ -1070,17 +1144,32 @@ test("a gateway must be selected explicitly; with no gateway radios WooCommerce 
   assert.equal(allowed.event.defaultPrevented, false);
   assert.equal(allowed.reachedForm, true, "the valid gateway proceeds through the real WooCommerce form event chain");
 
-  const { window: noGatewayWindow } = bootCheckout({
+  const { window: zeroTotalWindow } = bootCheckout({
     shippingRates: ["flat_rate:1"],
     shippingChecked: true,
     paymentMethods: [],
   });
-  t.after(() => noGatewayWindow.close());
-  noGatewayWindow.document.querySelector("[data-jluxe-checkout-next]").click();
-  const nativeHandling = dispatchSubmit(noGatewayWindow);
-  assert.equal(nativeHandling.event.defaultPrevented, false);
-  assert.equal(nativeHandling.reachedForm, true, "zero-payment/unavailable-gateway cases are left to WooCommerce's normal validation");
-  assert.equal(noGatewayWindow.document.querySelector("[data-jluxe-payment-error]").hidden, true);
+  t.after(() => zeroTotalWindow.close());
+  zeroTotalWindow.document.querySelector("[data-jluxe-checkout-next]").click();
+  const zeroTotalSubmit = dispatchSubmit(zeroTotalWindow);
+  assert.equal(zeroTotalSubmit.event.defaultPrevented, false);
+  assert.equal(zeroTotalSubmit.reachedForm, true, "a genuinely zero-total order with no payment step still reaches WooCommerce");
+  assert.equal(zeroTotalWindow.document.querySelector("[data-jluxe-payment-error]").hidden, true);
+
+  const { window: unavailableWindow } = bootCheckout({
+    shippingRates: ["flat_rate:1"],
+    shippingChecked: true,
+    paymentMethods: [],
+    unavailablePaymentMethods: true,
+  });
+  t.after(() => unavailableWindow.close());
+  unavailableWindow.document.querySelector("[data-jluxe-checkout-next]").click();
+  const unavailableButton = unavailableWindow.document.getElementById("place_order");
+  assert.equal(unavailableButton.disabled, true, "a payable order cannot advertise a dead place-order action");
+  assert.match(unavailableWindow.document.querySelector("[data-jluxe-payment-error]").textContent, /روش پرداختی در دسترس نیست/);
+  const unavailableSubmit = dispatchSubmit(unavailableWindow);
+  assert.equal(unavailableSubmit.event.defaultPrevented, true);
+  assert.equal(unavailableSubmit.reachedForm, false, "the unavailable-gateway marker stops the form before WooCommerce checkout submission");
 });
 
 test("WooCommerce checkout notices are not removed or replaced by the restored step flow", (t) => {
