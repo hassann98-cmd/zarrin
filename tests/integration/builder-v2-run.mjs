@@ -241,12 +241,22 @@ try {
   );
 
   await login("integration-staff");
+  const homepageAdmin = await request(`${root}wp-admin/admin.php?page=jluxe-homepage`, {method:"GET"});
+  check(
+    homepageAdmin.status === 200 &&
+      homepageAdmin.text.includes('name="homepage[sections_present]"') &&
+      homepageAdmin.text.includes('class="jluxe-hb-toolbar"') &&
+      homepageAdmin.text.includes('jluxe-hb-expand-all') &&
+      homepageAdmin.text.includes('data-hb-section-count') &&
+      homepageAdmin.text.includes('jluxe-hb-move-up'),
+    'Real WordPress homepage settings render the empty-layout marker and clearer section-order controls',
+  );
   const admin = await request(`${root}wp-admin/admin.php?page=jluxe-visual-builder`, {method:"GET"});
   check(admin.status===200 && admin.text.includes('id="jluxe-builder2"'), 'Actual WordPress admin route renders new standalone workspace');
   const match=admin.text.match(/var jluxeBuilder2\s*=\s*(\{[^;]+\});/);
   assert.ok(match, admin.text.slice(-1200));
   const config=JSON.parse(match[1]);
-  check(Object.keys(config.types).length===24 && config.types.container, 'All 24 real widget types are available in localized library');
+  check(Object.keys(config.types).length===25 && config.types.container, 'All 25 real widget types are available in localized library');
   const document={sections:[{id:'integration-container',type:'container',enabled:true,columns:2,column_ratios:'66.7,33.3',vertical_align:'center',stack_on:'tablet',mobile_columns:1,gap:24,children:[{id:'integration-heading',type:'heading',enabled:true,tag:'h3',title:'Integration nested heading',design_enabled:true,design:{text_color:'#123abc',border_color:'#abcdef',anchor:'builder-contact',shadow:'medium',animation:'fade-up',animation_duration:800,animation_repeat:true}}]}]};
   const call=async(operation, value=document, revision=config.revision, nonce=config.nonce)=>ajax({action:'jluxe_builder2', operation, nonce, revision, document:JSON.stringify(value)});
   const invalid=await call('save',document,config.revision,'invalid');
@@ -294,7 +304,7 @@ try {
   ew.eval(await fs.readFile(path.join(repo,'assets/js/visual-builder-v2.js'),'utf8'));
   async function until(predicate,label){for(let i=0;i<120;i++){if(predicate())return;await new Promise(r=>setTimeout(r,25));}throw new Error(label);}
   const ed=ew.document;
-  check(ed.querySelectorAll('[data-jb-add]:not([data-jb-preset])').length===24,'Actual admin UI exposes all real widget types as actionable library buttons');
+  check(ed.querySelectorAll('[data-jb-add]:not([data-jb-preset])').length===25,'Actual admin UI exposes all real widget types as actionable library buttons');
   ed.querySelector('[data-jb-add="container"]').click();
   await until(()=>ed.querySelector('[name="homepage[sections][0][columns]"]'),'Container inspector failed');
   const desktopColumns=ed.querySelector('[name="homepage[sections][0][columns]"]'); desktopColumns.value='3'; desktopColumns.dispatchEvent(new ew.Event('input',{bubbles:true}));

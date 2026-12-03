@@ -2247,21 +2247,53 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 	return $section;
 }
 
+function jluxe_ensure_unique_homepage_section_ids( array $section, array &$seen_ids ): array {
+	$base_id = sanitize_key( (string) ( $section['id'] ?? '' ) );
+	if ( '' === $base_id ) {
+		$base_id = 'sec-' . substr( md5( wp_generate_uuid4() ), 0, 12 );
+	}
+	$id        = $base_id;
+	$suffix    = 2;
+	while ( isset( $seen_ids[ $id ] ) ) {
+		$id = substr( $base_id, 0, 180 ) . '-' . $suffix;
+		++$suffix;
+	}
+	$section['id'] = $id;
+	$seen_ids[ $id ] = true;
+
+	if ( is_array( $section['children'] ?? null ) ) {
+		foreach ( $section['children'] as $index => $child ) {
+			if ( is_array( $child ) ) {
+				$section['children'][ $index ] = jluxe_ensure_unique_homepage_section_ids( $child, $seen_ids );
+			}
+		}
+	}
+	return $section;
+}
+
 function jluxe_sanitize_homepage( array $posted, array $defaults ): array {
 	$hint_enabled = array_key_exists( 'mobile_category_swipe_hint_enabled', $posted )
 		? ( is_scalar( $posted['mobile_category_swipe_hint_enabled'] ) && '1' === (string) $posted['mobile_category_swipe_hint_enabled'] )
 		: ( ! array_key_exists( 'mobile_category_swipe_hint_enabled', $defaults ) || ! empty( $defaults['mobile_category_swipe_hint_enabled'] ) );
 
 	if ( ! isset( $posted['sections'] ) || ! is_array( $posted['sections'] ) ) {
+		if ( ! array_key_exists( 'sections', $posted ) && '1' === (string) ( $posted['sections_present'] ?? '' ) ) {
+			return array(
+				'mobile_category_swipe_hint_enabled' => $hint_enabled,
+				'sections' => array(),
+			);
+		}
 		$sanitized = $defaults;
 		$sanitized['mobile_category_swipe_hint_enabled'] = $hint_enabled;
 		return $sanitized;
 	}
 
 	$sections = array();
+	$seen_ids = array();
 	foreach ( $posted['sections'] as $raw_section ) {
 		if ( is_array( $raw_section ) ) {
-			$sections[] = jluxe_sanitize_homepage_section( $raw_section );
+			$clean_section = jluxe_sanitize_homepage_section( $raw_section );
+			$sections[]    = jluxe_ensure_unique_homepage_section_ids( $clean_section, $seen_ids );
 		}
 	}
 	return array(

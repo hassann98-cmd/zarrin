@@ -1130,6 +1130,42 @@ check($restored['sms']['body_id']==='' && $restored['header_nav']['items']===arr
 $old_backup=jluxe_sanitize_settings_payload(array('identity'=>$defaults['identity']),$clean);
 check($old_backup['sms']===$clean['sms'] && $old_backup['urls']===$clean['urls'], 'R06 missing sections in an old backup preserve current values');
 check(jluxe_sanitize_homepage(array('sections'=>array()),$defaults['homepage'])===array('mobile_category_swipe_hint_enabled'=>true,'sections'=>array()), 'R06 intentionally empty homepage is not restored to defaults and the new global hint setting keeps its default');
+check(
+	array( 'mobile_category_swipe_hint_enabled' => true, 'sections' => array() ) === jluxe_sanitize_homepage( array( 'sections_present' => '1' ), $defaults['homepage'] ),
+	'Homepage editor marker preserves an intentionally empty section list when deleting the final section'
+);
+check(
+	$defaults['homepage']['sections'] === jluxe_sanitize_homepage( array(), $defaults['homepage'] )['sections'],
+	'Legacy homepage payloads without a section list or editor marker continue to inherit defaults'
+);
+update_test_settings( $defaults );
+$_POST = array( 'jluxe_settings_nonce' => 'test', 'homepage' => array( 'sections_present' => '1' ) );
+check(
+	'saved' === jluxe_handle_generic_settings_save( 'jluxe-homepage' ) &&
+	array() === get_option( JLUXE_SETTINGS_OPTION )['homepage']['sections'],
+	'Homepage form submission saves an empty layout instead of silently restoring default sections'
+);
+$_POST = array();
+$duplicate_homepage_ids = jluxe_sanitize_homepage(
+	array(
+		'sections' => array(
+			array( 'id' => 'duplicate-section', 'type' => 'heading', 'title' => 'اول' ),
+			array( 'id' => 'duplicate-section', 'type' => 'container', 'children_json' => wp_json_encode( array( array( 'id' => 'duplicate-section', 'type' => 'heading', 'title' => 'درون کانتینر' ) ) ) ),
+			array( 'id' => 'duplicate-section', 'type' => 'heading', 'title' => 'دوم' ),
+		),
+	),
+	$defaults['homepage']
+);
+$duplicate_homepage_section_ids = array_column( $duplicate_homepage_ids['sections'], 'id' );
+$duplicate_homepage_child_ids = array_column( $duplicate_homepage_ids['sections'][1]['children'], 'id' );
+check(
+	4 === count( array_unique( array_merge( $duplicate_homepage_section_ids, $duplicate_homepage_child_ids ) ) ) &&
+	'duplicate-section' === $duplicate_homepage_section_ids[0] &&
+	'duplicate-section-2' === $duplicate_homepage_section_ids[1] &&
+	'duplicate-section-3' === $duplicate_homepage_child_ids[0] &&
+	'duplicate-section-4' === $duplicate_homepage_section_ids[2],
+	'Homepage sanitation assigns unique stable IDs across duplicated sections and nested container children'
+);
 check($restored['custom_code']['js']===$settings['custom_code']['js'], 'R16 decoded JSON is not unslashed a second time');
 update_test_settings($defaults);
 $_POST=array('jluxe_settings_nonce'=>'test','custom_code'=>array('js'=>addslashes($settings['custom_code']['js']),'css'=>''));
@@ -12124,6 +12160,14 @@ check( 'tinted' === $advanced_surface['design']['surface_tone'], 'R403 accepts o
 $advanced_surface['design'] = array( 'surface_tone' => 'url(javascript:alert(1))' );
 $unsafe_surface = jluxe_sanitize_homepage_section_design( $advanced_surface );
 check( 'transparent' === $unsafe_surface['design']['surface_tone'], 'R403 rejects unsupported surface tone values' );
+ob_start();
+jluxe_render_homepage_section_styled( array( 'type' => 'image', 'image_id' => 0, 'design_enabled' => true, 'design' => array( 'surface_tone' => 'tinted', 'padding' => 24 ) ) );
+$empty_designed_section = (string) ob_get_clean();
+check( '' === $empty_designed_section, 'An empty section with custom visual design does not emit a blank wrapper on the homepage or preview' );
+ob_start();
+jluxe_render_homepage_section_styled( array( 'type' => 'image', 'image_id' => 0, 'design_enabled' => false, 'design' => array( 'surface_tone' => 'soft' ) ) );
+$empty_toned_section = (string) ob_get_clean();
+check( '' === $empty_toned_section, 'An empty section with a standalone surface tone does not emit a blank wrapper' );
 ob_start();
 jluxe_render_homepage_section_styled( array( 'type' => 'heading', 'title' => 'Soft band', 'tag' => 'h2', 'design_enabled' => false, 'design' => array( 'surface_tone' => 'soft' ) ) );
 $soft_surface_markup = (string) ob_get_clean();

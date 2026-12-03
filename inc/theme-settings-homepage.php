@@ -250,10 +250,18 @@ function jluxe_render_homepage_section_styled( array $section ): void {
 	$d = $safe['design'];
 	$manual_tone_padding = $d['padding'];
 	$manual_tone_mobile_padding = $d['mobile_padding'];
+	ob_start();
+	jluxe_render_homepage_section_content( $section );
+	$content = (string) ob_get_clean();
+	$visible_content = preg_replace( '#<(style|script)\b[^>]*>.*?</\1\s*>#is', '', $content );
+	$visible_content = preg_replace( '/<!--.*?-->/s', '', (string) $visible_content );
+	if ( '' === trim( (string) $visible_content ) ) {
+		return;
+	}
 	if ( empty( $section['design_enabled'] ) ) {
-		if ( 'transparent' === $d['surface_tone'] ) { jluxe_render_homepage_section_content( $section ); return; }
+		if ( 'transparent' === $d['surface_tone'] ) { echo $content; return; }
 		echo '<div class="jluxe-designed-section jluxe-home-tone-wrapper" data-surface-tone="' . esc_attr( $d['surface_tone'] ) . '">';
-		jluxe_render_homepage_section_content( $section );
+		echo $content; // Native section output generated above.
 		echo '</div>';
 		return;
 	}
@@ -275,7 +283,7 @@ function jluxe_render_homepage_section_styled( array $section ): void {
 	if ( $d['background_image'] ) { $style .= 'background-image:url(' . wp_json_encode( $d['background_image'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP ) . ');background-size:cover;background-position:center;'; }
 	$style .= '--jvb-duration:' . $d['animation_duration'] . 'ms;--jvb-delay:' . $d['animation_delay'] . 'ms;';
 	echo '<div data-surface-tone="' . esc_attr( $d['surface_tone'] ) . '" data-jvb-animation="' . esc_attr( $d['animation'] ) . '" data-jvb-repeat="' . ( $d['animation_repeat'] ? '1' : '0' ) . '"' . ( $d['anchor'] ? ' id="' . esc_attr( $d['anchor'] ) . '"' : '' ) . ' class="' . esc_attr( $classes ) . '" style="' . esc_attr( $style ) . '">';
-	jluxe_render_homepage_section_content( $section );
+	echo $content; // Native section output generated above.
 	echo '</div>';
 }
 

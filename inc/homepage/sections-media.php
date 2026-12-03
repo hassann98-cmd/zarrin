@@ -1253,7 +1253,7 @@ function jluxe_render_homepage_banner_slider( array $section ): void {
 						$tag = ! empty( $item['link'] ) ? 'a' : 'div';
 					$href   = ! empty( $item['link'] ) ? ' href="' . esc_url( jluxe_resolve_site_link( (string) $item['link'] ) ) . '"' : '';
 					?>
-						<<?php echo esc_html( $tag ) . $href; ?> data-jluxe-bs-slide class="absolute inset-0 transition-opacity duration-700" style="opacity:<?php echo 0 === $i ? '1' : '0'; ?>">
+						<<?php echo esc_html( $tag ) . $href; ?> data-jluxe-bs-slide aria-hidden="<?php echo 0 === $i ? 'false' : 'true'; ?>"<?php echo 0 === $i ? '' : ' inert'; ?> class="absolute inset-0 transition-opacity duration-700" style="opacity:<?php echo 0 === $i ? '1' : '0'; ?>">
 							<picture class="block size-full">
 								<?php jluxe_homepage_mobile_picture_source( $mobile_image, (bool) $slide['has_mobile'], $mobile_sizes ); ?>
 								<img src="<?php echo esc_url( $desktop_image['src'] ); ?>"<?php echo jluxe_responsive_image_attributes( $desktop_image ); ?> alt="<?php echo esc_attr( $item['title'] ?? '' ); ?>" class="size-full object-cover" loading="<?php echo 0 === $i ? 'eager' : 'lazy'; ?>"<?php echo 0 === $i ? ' data-no-lazy="1"' : ''; ?> />

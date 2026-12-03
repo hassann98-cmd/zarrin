@@ -149,6 +149,9 @@
 				slides.forEach(function (s, si) {
 					var active = si === index;
 					s.setAttribute("data-active", active ? "true" : "false");
+					s.setAttribute("aria-hidden", active ? "false" : "true");
+					if (active) s.removeAttribute("inert");
+					else s.setAttribute("inert", "");
 					s.querySelectorAll("[data-jluxe-bs-kenburns]").forEach(function (img) {
 						img.setAttribute("data-jluxe-hero-zoom-item", zoomEnabled ? "1" : "0");
 						img.style.transform = zoomEnabled && active ? "scale(1.045)" : "scale(1)";

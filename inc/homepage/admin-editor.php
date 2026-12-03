@@ -15,7 +15,7 @@ function jluxe_render_homepage_page(): void {
 
 	jluxe_settings_page_shell( 'صفحه اصلی', 'jluxe-homepage', $status, function () use ( $settings, $types ) {
 		?>
-		<p class="description">بخش‌ها رو با کشیدن (☰) جابه‌جا کن، فعال/غیرفعال کن، یا حذف/تکثیر کن. ترتیب همینی که این‌جا می‌بینی دقیقاً همون چیزیه که روی صفحه‌ی اصلی نمایش داده می‌شه.</p>
+		<p class="description">چیدمان صفحهٔ اصلی از همین‌جا کنترل می‌شود؛ هر سکشن را باز کنید تا تنظیماتش را ببینید. ترتیب کارت‌ها، ترتیب نمایش در سایت است.</p>
 
 		<?php jluxe_render_homepage_layout_backup_controls(); ?>
 
@@ -34,6 +34,18 @@ function jluxe_render_homepage_page(): void {
 				<p class="description">این راهنما فقط برای دسته‌بندی‌هایی اجرا می‌شود که چیدمان موبایلشان «نوار افقی» است؛ حرکت با اولین لمس متوقف می‌شود و به تنظیم حرکتِ کاهش‌یافتهٔ دستگاه احترام می‌گذارد.</p>
 			</div>
 
+			<input type="hidden" name="homepage[sections_present]" value="1" />
+			<div class="jluxe-hb-toolbar">
+				<div class="jluxe-hb-toolbar-copy">
+					<strong>سکشن‌های صفحهٔ اصلی</strong>
+					<span>با فلش‌ها یا کشیدن دستگیره، ترتیب نمایش را عوض کنید.</span>
+				</div>
+				<div class="jluxe-hb-toolbar-actions">
+					<span class="jluxe-hb-count" data-hb-section-count aria-live="polite"></span>
+					<button type="button" class="button jluxe-hb-expand-all">بازکردن همه</button>
+					<button type="button" class="button jluxe-hb-collapse-all">بستن همه</button>
+				</div>
+			</div>
 			<div id="jluxe-hb-sections">
 				<?php foreach ( $settings['homepage']['sections'] as $i => $section ) : ?>
 					<?php jluxe_render_homepage_section_editor( $i, $section, $types ); ?>
@@ -82,20 +94,29 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 	$name    = "homepage[sections][{$i}]";
 	$label   = $types[ $type ] ?? ( 'cta' === $type ? 'دعوت به اقدام' : $type );
 	?>
-	<div class="jluxe-hb-section" data-type="<?php echo esc_attr( $type ); ?>">
+	<div class="jluxe-hb-section" data-type="<?php echo esc_attr( $type ); ?>" data-hb-enabled="<?php echo ! empty( $section['enabled'] ) ? 'true' : 'false'; ?>">
 		<input type="hidden" class="jluxe-hb-type-input" name="<?php echo esc_attr( $name ); ?>[type]" value="<?php echo esc_attr( $type ); ?>" />
 		<input type="hidden" name="<?php echo esc_attr( $name ); ?>[id]" value="<?php echo esc_attr( $section['id'] ?? '' ); ?>" />
 
 		<?php /* بخش‌های موجود بسته شروع می‌شن (جلوگیری از طول زیاد صفحه)؛ بخشِ تازه‌افزوده (کلون‌شده از قالب) باز شروع می‌شه تا بلافاصله قابل تنظیم باشه. */ ?>
 		<details class="jluxe-hb-section-details" <?php echo $is_template ? 'open' : ''; ?>>
 			<summary class="jluxe-hb-section-head">
+				<span class="jluxe-hb-index" data-hb-index aria-hidden="true"></span>
 				<span class="jluxe-hb-handle dashicons dashicons-menu" title="جابه‌جایی"></span>
-				<strong class="jluxe-hb-type-label"><?php echo esc_html( $label ); ?></strong>
+				<span class="jluxe-hb-heading-copy">
+					<strong class="jluxe-hb-type-label"><?php echo esc_html( $label ); ?></strong>
+					<span class="jluxe-hb-title-preview" data-hb-title-preview></span>
+				</span>
+				<span class="jluxe-hb-state" data-hb-state aria-live="polite"></span>
 				<label class="jluxe-hb-enabled">
 					<input type="checkbox" name="<?php echo esc_attr( $name ); ?>[enabled]" value="1" <?php checked( ! empty( $section['enabled'] ) ); ?> /> فعال
 				</label>
-				<button type="button" class="button-link jluxe-hb-duplicate" title="تکثیر">⧉</button>
-				<button type="button" class="button-link jluxe-hb-remove" title="حذف">✕</button>
+				<div class="jluxe-hb-actions">
+					<button type="button" class="button-link jluxe-hb-move-up" aria-label="انتقال بخش به بالا" title="انتقال به بالا">↑</button>
+					<button type="button" class="button-link jluxe-hb-move-down" aria-label="انتقال بخش به پایین" title="انتقال به پایین">↓</button>
+					<button type="button" class="button-link jluxe-hb-duplicate" aria-label="تکثیر این سکشن" title="تکثیر">⧉</button>
+					<button type="button" class="button-link jluxe-hb-remove" aria-label="حذف این سکشن" title="حذف">✕</button>
+				</div>
 				<span class="dashicons dashicons-arrow-down-alt2 jluxe-hb-chevron" aria-hidden="true"></span>
 			</summary>
 
