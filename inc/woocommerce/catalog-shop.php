@@ -316,85 +316,13 @@ function jluxe_related_product_date_timestamp( int $product_id, $product = null 
 	return false === $timestamp ? 0 : (int) $timestamp;
 }
 
-/** Return whether a product is explicitly pinned for product-list components. */
-function jluxe_is_product_pinned( int $product_id ): bool {
-	return $product_id > 0 && 'yes' === get_post_meta( $product_id, '_jluxe_pinned_product', true );
-}
-
-/** Stable pin-first ordering for an already eligible product result set. */
-function jluxe_prioritize_pinned_products( array $products ): array {
-	$decorated = array();
-	foreach ( array_values( $products ) as $index => $product ) {
-		$product_id = $product instanceof WC_Product ? (int) $product->get_id() : absint( $product );
-		$decorated[] = array(
-			'product' => $product,
-			'pinned'  => jluxe_is_product_pinned( $product_id ),
-			'index'   => $index,
-		);
-	}
-	usort(
-		$decorated,
-		static function ( array $left, array $right ): int {
-			if ( $left['pinned'] !== $right['pinned'] ) {
-				return $left['pinned'] ? -1 : 1;
-			}
-			return $left['index'] <=> $right['index'];
-		}
-	);
-	return array_values( array_map( static function ( array $item ) { return $item['product']; }, $decorated ) );
-}
-
-/** Stable pin-first ordering for IDs, retaining the caller's order within each group. */
-function jluxe_prioritize_pinned_product_ids( array $product_ids ): array {
-	$ids = array_values( array_filter( array_map( 'absint', $product_ids ) ) );
-	return array_values( array_map( 'absint', jluxe_prioritize_pinned_products( $ids ) ) );
-}
-
-/** Fetch a WooCommerce component query with pinned products ranked before its configured order. */
-function jluxe_get_products_pinned_first( array $args ): array {
-	$args['jluxe_pinned_first'] = true;
+/** Fetch products without changing WooCommerce's configured ordering. */
+function jluxe_get_products_in_query_order( array $args ): array {
 	$products = wc_get_products( $args );
-	return jluxe_prioritize_pinned_products( is_array( $products ) ? $products : array() );
+	return is_array( $products ) ? $products : array();
 }
 
-/** Add a private marker after WooCommerce translates the product query arguments. */
-function jluxe_mark_pinned_first_product_query( array $wp_query_args, array $query_vars ): array {
-	if ( ! empty( $query_vars['jluxe_pinned_first'] ) ) {
-		$wp_query_args['jluxe_pinned_first'] = true;
-	}
-	return $wp_query_args;
-}
-add_filter( 'woocommerce_product_data_store_cpt_get_products_query', 'jluxe_mark_pinned_first_product_query', 10, 2 );
-
-/** Put the pin rank before the component's existing sort, without changing its tie/order rules. */
-function jluxe_pinned_first_product_query_clauses( array $clauses, $query ): array {
-	if ( ! is_object( $query ) || ! method_exists( $query, 'get' ) ) {
-		return $clauses;
-	}
-	$is_pinned_component = (bool) $query->get( 'jluxe_pinned_first' );
-	if ( ! $is_pinned_component && method_exists( $query, 'is_main_query' ) && $query->is_main_query() && ( ! function_exists( 'is_admin' ) || ! is_admin() ) ) {
-		$post_type = $query->get( 'post_type' );
-		$is_pinned_component = ( method_exists( $query, 'is_post_type_archive' ) && $query->is_post_type_archive( 'product' ) ) || 'product' === $post_type || ( is_array( $post_type ) && in_array( 'product', $post_type, true ) );
-		if ( ! $is_pinned_component && method_exists( $query, 'is_tax' ) && $query->is_tax() && method_exists( $query, 'get_queried_object' ) ) {
-			$queried_object = $query->get_queried_object();
-			$taxonomy       = is_object( $queried_object ) ? (string) ( $queried_object->taxonomy ?? '' ) : '';
-			$product_taxonomies = function_exists( 'get_object_taxonomies' ) ? (array) get_object_taxonomies( 'product', 'names' ) : array( 'product_cat', 'product_tag' );
-			$is_pinned_component = '' !== $taxonomy && in_array( $taxonomy, $product_taxonomies, true );
-		}
-	}
-	if ( ! $is_pinned_component ) {
-		return $clauses;
-	}
-	global $wpdb;
-	$pin_order = "(SELECT CASE WHEN jluxe_pin.meta_value = 'yes' THEN 1 ELSE 0 END FROM {$wpdb->postmeta} AS jluxe_pin WHERE jluxe_pin.post_id = {$wpdb->posts}.ID AND jluxe_pin.meta_key = '_jluxe_pinned_product' LIMIT 1) DESC";
-	$clauses['orderby'] = '' !== trim( (string) ( $clauses['orderby'] ?? '' ) )
-		? $pin_order . ', ' . $clauses['orderby']
-		: $pin_order;
-	return $clauses;
-}
-add_filter( 'posts_clauses', 'jluxe_pinned_first_product_query_clauses', 20, 2 );
-
-/** Sort a known set of related IDs by explicit pin, then availability and publication date. */
+/** Sort automatic related products by availability, then publication date. */
 function jluxe_sort_related_product_ids( array $product_ids ): array {
 	$product_ids = array_values( array_unique( array_filter( array_map( 'absint', $product_ids ) ) ) );
 	$sort_keys   = array();
@@ -402,7 +330,6 @@ function jluxe_sort_related_product_ids( array $product_ids ): array {
 	foreach ( $product_ids as $product_id ) {
 		$product                 = function_exists( 'wc_get_product' ) ? wc_get_product( $product_id ) : false;
 		$sort_keys[ $product_id ] = array(
-			'pinned'       => jluxe_is_product_pinned( $product_id ) ? 0 : 1,
 			'availability' => jluxe_suggested_is_available( $product ) ? 0 : 1,
 			'date'         => jluxe_related_product_date_timestamp( $product_id, $product ),
 		);
@@ -411,11 +338,6 @@ function jluxe_sort_related_product_ids( array $product_ids ): array {
 	usort(
 		$product_ids,
 		static function ( int $left, int $right ) use ( $sort_keys ): int {
-			$pinned_order = $sort_keys[ $left ]['pinned'] <=> $sort_keys[ $right ]['pinned'];
-			if ( 0 !== $pinned_order ) {
-				return $pinned_order;
-			}
-
 			$availability_order = $sort_keys[ $left ]['availability'] <=> $sort_keys[ $right ]['availability'];
 			if ( 0 !== $availability_order ) {
 				return $availability_order;
@@ -430,10 +352,9 @@ function jluxe_sort_related_product_ids( array $product_ids ): array {
 }
 
 /**
- * Rank product-page related products by one consistent rule: genuinely available first,
- * then newest-to-oldest. Manual selections define the candidate set; automatic suggestions
- * use same-category candidates before WooCommerce's fallbacks, but every final candidate is
- * sorted by the same availability/date rule before WooCommerce applies its display limit.
+ * Product-page selections lead the related-products row in manager order;
+ * WooCommerce and same-category recommendations fill the remaining slots.
+ * With no valid manual selections, the automatic recommendation flow is unchanged.
  */
 function jluxe_order_related_products( $related_posts, $product_id, $args = array() ): array {
 	if ( ! function_exists( 'is_product' ) || ! is_product() ) {
@@ -447,26 +368,27 @@ function jluxe_order_related_products( $related_posts, $product_id, $args = arra
 
 	$excluded_ids   = isset( $args['excluded_ids'] ) && is_array( $args['excluded_ids'] ) ? array_map( 'absint', $args['excluded_ids'] ) : array();
 	$excluded_ids[] = $product_id;
-	$excluded       = array_fill_keys( $excluded_ids, true );
+	$excluded       = array_fill_keys( array_filter( $excluded_ids ), true );
+	$limit          = isset( $args['limit'] ) ? max( 1, absint( $args['limit'] ) ) : max( 2, min( 8, (int) jluxe_get_setting( 'product_page.related_count', 4 ) ) );
 
 	$manual_ids = get_post_meta( $product_id, '_jluxe_related_product_ids', true );
-	if ( is_array( $manual_ids ) && ! empty( $manual_ids ) ) {
-		$ordered_manual = array();
-		foreach ( $manual_ids as $manual_id ) {
-			$manual_id = absint( $manual_id );
-			if ( ! $manual_id || isset( $excluded[ $manual_id ] ) || in_array( $manual_id, $ordered_manual, true ) ) {
-				continue;
-			}
-
-			$manual_product = wc_get_product( $manual_id );
-			if ( jluxe_related_product_is_public( $manual_product ) ) {
-				$ordered_manual[] = $manual_id;
-			}
+	$manual     = array();
+	foreach ( is_array( $manual_ids ) ? $manual_ids : array() as $manual_id ) {
+		$manual_id = absint( $manual_id );
+		if ( ! $manual_id || isset( $excluded[ $manual_id ] ) || in_array( $manual_id, $manual, true ) ) {
+			continue;
 		}
 
-		if ( ! empty( $ordered_manual ) ) {
-			return jluxe_sort_related_product_ids( $ordered_manual );
+		$manual_product = wc_get_product( $manual_id );
+		if ( jluxe_related_product_is_public( $manual_product ) ) {
+			$manual[] = $manual_id;
 		}
+	}
+
+	// If the editor selected enough products to fill the row, avoid the extra
+	// automatic candidate queries. WooCommerce applies its normal display limit.
+	if ( count( $manual ) >= $limit ) {
+		return $manual;
 	}
 
 	$current_product = wc_get_product( $product_id );
@@ -475,31 +397,30 @@ function jluxe_order_related_products( $related_posts, $product_id, $args = arra
 		: array();
 	$category_ids    = array_values( array_unique( array_filter( array_map( 'absint', (array) $category_ids ) ) ) );
 	$category_slugs  = jluxe_related_category_slugs( $category_ids );
-	$limit           = isset( $args['limit'] ) ? max( 1, absint( $args['limit'] ) ) : max( 2, min( 8, (int) jluxe_get_setting( 'product_page.related_count', 4 ) ) );
-	$pools           = jluxe_related_category_stock_pools( $category_slugs, $product_id, array_keys( $excluded ), $limit );
-	$ordered         = array_merge( $pools['available'], $pools['unavailable'] );
+	$pools          = jluxe_related_category_stock_pools( $category_slugs, $product_id, array_merge( array_keys( $excluded ), $manual ), $limit );
+	$automatic_ids = array_merge( $pools['available'], $pools['unavailable'] );
 
 	foreach ( is_array( $related_posts ) ? $related_posts : array() as $related_post_id ) {
 		$related_id = absint( $related_post_id );
-		if ( ! $related_id || isset( $excluded[ $related_id ] ) ) {
+		if ( ! $related_id || isset( $excluded[ $related_id ] ) || in_array( $related_id, $manual, true ) ) {
 			continue;
 		}
 
 		$related_product = wc_get_product( $related_id );
 		if ( jluxe_related_product_is_public( $related_product ) ) {
-			$ordered[] = $related_id;
+			$automatic_ids[] = $related_id;
 		}
 	}
 
-	$unique = array();
-	foreach ( $ordered as $related_id ) {
-		$related_id = absint( $related_id );
-		if ( $related_id && ! isset( $excluded[ $related_id ] ) && ! in_array( $related_id, $unique, true ) ) {
-			$unique[] = $related_id;
+	$automatic = array();
+	foreach ( $automatic_ids as $automatic_id ) {
+		$automatic_id = absint( $automatic_id );
+		if ( $automatic_id && ! isset( $excluded[ $automatic_id ] ) && ! in_array( $automatic_id, $manual, true ) && ! in_array( $automatic_id, $automatic, true ) ) {
+			$automatic[] = $automatic_id;
 		}
 	}
 
-	return jluxe_sort_related_product_ids( $unique );
+	return array_merge( $manual, jluxe_sort_related_product_ids( $automatic ) );
 }
 
 /**

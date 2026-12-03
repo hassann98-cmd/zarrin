@@ -16,7 +16,7 @@ function jluxe_render_manual_related_products_field(): void {
 	$selected   = is_array( $selected ) ? array_values( array_unique( array_filter( array_map( 'absint', $selected ) ) ) ) : array();
 
 	echo '<p class="form-field _jluxe_related_product_ids_field">';
-	echo '<label for="_jluxe_related_product_ids">' . esc_html__( 'محصولات مرتبطِ دستی', 'jluxe' ) . '</label>';
+	echo '<label for="_jluxe_related_product_ids">' . esc_html__( 'اولویت محصولات مرتبط', 'jluxe' ) . '</label>';
 	echo '<select id="_jluxe_related_product_ids" name="_jluxe_related_product_ids[]" class="wc-product-search" style="width: 50%;" multiple="multiple" data-placeholder="' . esc_attr( __( 'برای جستجو نام محصول را وارد کنید…', 'jluxe' ) ) . '" data-action="woocommerce_json_search_products">';
 
 	foreach ( $selected as $related_id ) {
@@ -30,7 +30,7 @@ function jluxe_render_manual_related_products_field(): void {
 	echo '</select>';
 	echo '<input type="hidden" name="_jluxe_related_product_order" value="' . esc_attr( implode( ',', $selected ) ) . '" />';
 	echo '<input type="hidden" name="_jluxe_related_product_ids_present" value="1" />';
-	echo '<span class="description">' . esc_html__( 'فهرست دستی مشخص می‌کند کدام محصولات نمایش داده شوند؛ محصولات سنجاق‌شده همیشه اول‌اند و بقیه طبق ترتیب موجودی (موجودها اول) و جدیدتر بودن چیده می‌شوند. اگر فهرست خالی باشد، محصولات هم‌دسته و در صورت کمبود پیشنهادهای ووکامرس به‌عنوان نامزد اضافه می‌شوند.', 'jluxe' ) . '</span>';
+	echo '<span class="description">' . esc_html__( 'محصولاتی که اینجا انتخاب می‌کنید، به همین ترتیب در ابتدای بخش محصولات مرتبط می‌آیند؛ پس از آن پیشنهادهای عادیِ هم‌دسته و ووکامرس برای پرکردن بقیهٔ ردیف نمایش داده می‌شوند. اگر انتخابی نداشته باشید، فهرست مرتبط مثل قبل خودکار است.', 'jluxe' ) . '</span>';
 	echo '</p>';
 }
 
@@ -123,15 +123,6 @@ function jluxe_render_product_badge_fields(): void {
 	echo '<div id="jluxe_product_options" class="panel woocommerce_options_panel">';
 	echo '<input type="hidden" name="jluxe_product_options_present" value="1" />';
 	echo '<div class="options_group">';
-
-	woocommerce_wp_checkbox(
-		array(
-			'id'          => '_jluxe_pinned_product',
-			'value'       => get_post_meta( $post->ID, '_jluxe_pinned_product', true ),
-			'label'       => 'سنجاق‌کردن در فهرست محصولات',
-			'description' => 'این محصول در ابتدای اسلایدرها، فهرست‌ها و پیشنهادهای محصولی که واجد شرایط آن‌هاست نمایش داده می‌شود؛ ترتیب و تنظیمات سایر محصولات تغییر نمی‌کند.',
-		)
-	);
 
 	woocommerce_wp_checkbox(
 		array(
@@ -332,13 +323,6 @@ function jluxe_save_product_badge_fields( int $post_id ): void {
 
 	update_post_meta( $post_id, '_jluxe_badge_authenticity', isset( $_POST['_jluxe_badge_authenticity'] ) ? 'yes' : 'no' );
 	update_post_meta( $post_id, '_jluxe_badge_warranty', isset( $_POST['_jluxe_badge_warranty'] ) ? 'yes' : 'no' );
-	$pinned_before = jluxe_is_product_pinned( $post_id );
-	$pinned_after  = isset( $_POST['_jluxe_pinned_product'] ) ? 'yes' : 'no';
-	update_post_meta( $post_id, '_jluxe_pinned_product', $pinned_after );
-	if ( $pinned_before !== ( 'yes' === $pinned_after ) ) {
-		jluxe_purge_featured_homepage_cache( $post_id );
-	}
-
 	$video_id = isset( $_POST['_jluxe_product_video_id'] ) && is_scalar( $_POST['_jluxe_product_video_id'] ) ? absint( wp_unslash( $_POST['_jluxe_product_video_id'] ) ) : 0;
 	$video_mime = $video_id ? (string) get_post_mime_type( $video_id ) : '';
 	if ( $video_id && in_array( strtolower( $video_mime ), array( 'video/mp4', 'video/webm' ), true ) && get_post( $video_id ) instanceof WP_Post && 'attachment' === get_post_type( $video_id ) ) {

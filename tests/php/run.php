@@ -4991,7 +4991,7 @@ check( strpos( $r174_woo_js, 'jluxeTarget' ) === false && strpos( $r174_woo_js, 
 $r174_badge_product_id = 17401;
 $GLOBALS['products'][ $r174_badge_product_id ] = new WC_Product( $r174_badge_product_id );
 $GLOBALS['products'][ $r174_badge_product_id ]->type = 'variable';
-$GLOBALS['post_meta'][ $r174_badge_product_id ] = array( '_jluxe_badge_authenticity' => 'yes', '_jluxe_badge_warranty' => 'yes' );
+$GLOBALS['post_meta'][ $r174_badge_product_id ] = array( '_jluxe_badge_authenticity' => 'yes', '_jluxe_badge_warranty' => 'yes', '_jluxe_pinned_product' => 'yes' );
 $r174_badges_both = jluxe_get_product_trust_badges( $r174_badge_product_id );
 check( 2 === count( $r174_badges_both ) && 'گارانتی اصالت کالا' === $r174_badges_both[0]['label'] && 'کالای دارای ضمانت' === $r174_badges_both[1]['label'], 'R174 both trust badges appear only when their independent product settings are enabled');
 ob_start();
@@ -5014,15 +5014,15 @@ $r174_product_tabs = jluxe_register_product_data_tab( array() );
 check( isset( $r174_product_tabs['jluxe_options'] ) && 'jluxe_product_options' === $r174_product_tabs['jluxe_options']['target'] && ! isset( $r174_product_tabs['jluxe_options']['class'] ), 'R174 Zarrin product options are available for variable products as well as simple products');
 $GLOBALS['post'] = (object) array( 'ID' => $r174_badge_product_id );
 ob_start(); jluxe_render_product_badge_fields(); $r174_badge_panel = (string) ob_get_clean();
-check( false !== strpos( $r174_badge_panel, 'id="jluxe_product_options"' ) && false !== strpos( $r174_badge_panel, 'name="jluxe_product_options_present"' ) && false !== strpos( $r174_badge_panel, 'id="_jluxe_badge_authenticity"' ) && false !== strpos( $r174_badge_panel, 'id="_jluxe_badge_warranty"' ) && false !== strpos( $r174_badge_panel, 'id="_jluxe_pinned_product"' ) && false !== strpos( $r174_badge_panel, 'سنجاق‌کردن در فهرست محصولات' ), 'R174 product-data controls include trust badges and the pin-to-product-lists option');
+check( false !== strpos( $r174_badge_panel, 'id="jluxe_product_options"' ) && false !== strpos( $r174_badge_panel, 'name="jluxe_product_options_present"' ) && false !== strpos( $r174_badge_panel, 'id="_jluxe_badge_authenticity"' ) && false !== strpos( $r174_badge_panel, 'id="_jluxe_badge_warranty"' ) && false === strpos( $r174_badge_panel, '_jluxe_pinned_product' ), 'R174 product-data controls include trust badges and omit the removed global product pin option');
 $GLOBALS['cleaned_posts'] = array();
 $GLOBALS['deleted_product_transients'] = array();
 $_POST = array( '_stock' => '0', '_jluxe_badge_authenticity' => 'no' );
 jluxe_save_product_badge_fields( $r174_badge_product_id );
 check( 'no' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_badge_authenticity'] && 'yes' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_badge_warranty'] && array() === $GLOBALS['cleaned_posts'], 'R174 stock/REST/bulk requests without the options-panel marker cannot overwrite badge metadata or trigger its cache purge');
-$_POST = array( 'jluxe_product_options_present' => '1', '_jluxe_badge_authenticity' => 'yes', '_jluxe_pinned_product' => '1' );
+$_POST = array( 'jluxe_product_options_present' => '1', '_jluxe_badge_authenticity' => 'yes', '_jluxe_pinned_product' => '0' );
 jluxe_save_product_badge_fields( $r174_badge_product_id );
-check( 'yes' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_badge_authenticity'] && 'no' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_badge_warranty'] && 'yes' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_pinned_product'] && array( $r174_badge_product_id ) === $GLOBALS['cleaned_posts'] && array( $r174_badge_product_id ) === $GLOBALS['deleted_product_transients'], 'R174 an intentional panel save updates badge and pin checkboxes and purges only that product');
+check( 'yes' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_badge_authenticity'] && 'no' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_badge_warranty'] && 'yes' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_pinned_product'] && array( $r174_badge_product_id ) === $GLOBALS['cleaned_posts'] && array( $r174_badge_product_id ) === $GLOBALS['deleted_product_transients'], 'R174 an intentional panel save updates badges, ignores the removed legacy pin field, and purges only that product');
 $r174_parent_id = 17402;
 $r174_variation_id = 17403;
 $GLOBALS['products'][ $r174_parent_id ] = new WC_Product( $r174_parent_id );
@@ -5604,9 +5604,6 @@ update_test_settings( $r119_settings );
 $r119_display_args = jluxe_related_products_args( array( 'posts_per_page' => 4, 'columns' => 4, 'orderby' => 'rand', 'order' => 'desc' ) );
 $GLOBALS['query_kind'] = 'product';
 check( 6 === $r119_display_args['posts_per_page'] && 4 === $r119_display_args['columns'] && 'none' === $r119_display_args['orderby'] && 'asc' === $r119_display_args['order'] && false === jluxe_related_products_shuffle( true ), 'R119 related display keeps the configured count and explicit order instead of WooCommerce shuffle' );
-$r541_pin_query_args = jluxe_mark_pinned_first_product_query( array( 'orderby' => 'post_date DESC' ), array( 'jluxe_pinned_first' => true ) );
-$r541_pin_clauses = jluxe_pinned_first_product_query_clauses( array( 'orderby' => 'wp_posts.post_date DESC' ), new WP_Query( array( 'jluxe_pinned_first' => true ) ) );
-check( ! empty( $r541_pin_query_args['jluxe_pinned_first'] ) && false !== strpos( $r541_pin_clauses['orderby'], "meta_key = '_jluxe_pinned_product'" ) && str_ends_with( $r541_pin_clauses['orderby'], 'wp_posts.post_date DESC' ), 'R541 component queries rank pinned products in SQL before their original configured order');
 $r119_default_layout = (string) file_get_contents( ABSPATH . 'woocommerce/content-single-product.php' );
 $r119_classic_layout = (string) file_get_contents( ABSPATH . 'woocommerce/content-single-product-classic.php' );
 check( false !== strpos( $r119_default_layout, 'woocommerce_after_single_product_summary' ) && false !== strpos( $r119_classic_layout, 'woocommerce_output_related_products()' ), 'R119 the same WooCommerce ordering filter is reached from both default and classic product layouts' );
@@ -5634,7 +5631,7 @@ $GLOBALS['post_meta'][7300]['_jluxe_related_product_ids'] = array( 7302, 7301 );
 ob_start();
 jluxe_render_manual_related_products_field();
 $r119_selector_markup = ob_get_clean();
-check( false !== strpos( $r119_selector_markup, 'class="wc-product-search"' ) && false !== strpos( $r119_selector_markup, 'data-action="woocommerce_json_search_products"' ) && false !== strpos( $r119_selector_markup, 'name="_jluxe_related_product_order" value="7302,7301"' ) && false !== strpos( $r119_selector_markup, 'value="7302" selected="selected"' ) && strpos( $r119_selector_markup, 'value="7302"' ) < strpos( $r119_selector_markup, 'value="7301"' ) && false !== strpos( $r119_selector_markup, 'محصولات سنجاق‌شده همیشه اول‌اند' ), 'R119/R337 the Linked Products selector preserves the manager candidate list and clarifies the public availability/date ordering' );
+check( false !== strpos( $r119_selector_markup, 'class="wc-product-search"' ) && false !== strpos( $r119_selector_markup, 'data-action="woocommerce_json_search_products"' ) && false !== strpos( $r119_selector_markup, 'name="_jluxe_related_product_order" value="7302,7301"' ) && false !== strpos( $r119_selector_markup, 'value="7302" selected="selected"' ) && strpos( $r119_selector_markup, 'value="7302"' ) < strpos( $r119_selector_markup, 'value="7301"' ) && false !== strpos( $r119_selector_markup, 'اولویت محصولات مرتبط' ) && false !== strpos( $r119_selector_markup, 'پیشنهادهای عادیِ هم‌دسته' ), 'R119/R337 the Linked Products selector preserves the manager candidate list and clarifies the public availability/date ordering' );
 $r119_order_js = (string) file_get_contents( ABSPATH . 'assets/js/related-products-admin.js' );
 check( false !== strpos( $r119_order_js, 'select2:select' ) && false !== strpos( $r119_order_js, 'select2:unselect' ) && false !== strpos( $r119_order_js, 'select2:clear' ) && false !== strpos( $r119_order_js, 'order.push(id)' ), 'R119 admin script records selection order and updates it when products are removed or cleared' );
 
@@ -5679,10 +5676,9 @@ $GLOBALS['product_category_ids'][7202] = array( 7 );
 $GLOBALS['product_category_ids'][7203] = array( 8 );
 $GLOBALS['product_category_ids'][7204] = array( 8 );
 $GLOBALS['post_meta'][7200]['_jluxe_related_product_ids'] = array();
-$GLOBALS['post_meta'][7202]['_jluxe_pinned_product'] = 'yes';
 $GLOBALS['r119_related_queries'] = array();
 $r119_automatic = jluxe_order_related_products( array( 7202, 7203, 7204 ), 7200, array( 'limit' => 4, 'excluded_ids' => array( 0, 7200 ) ) );
-check( array( 7202, 7201, 7203, 7204 ) === $r119_automatic, 'R541 automatic related suggestions put pinned products before availability/date ordering and preserve the normal order for all remaining candidates' );
+check( array( 7201, 7203, 7202, 7204 ) === $r119_automatic, 'R543 with no manual picks the automatic related-products order remains availability/date based' );
 check( 3 === count( $GLOBALS['r119_related_queries'] ) && array( 'instock', 'onbackorder', 'outofstock' ) === array_column( $GLOBALS['r119_related_queries'], 'stock_status' ) && 'same-category' === $GLOBALS['r119_related_queries'][0]['category'][0] && in_array( 7200, $GLOBALS['r119_related_queries'][0]['exclude'], true ) && array( 'date', 'date', 'date' ) === array_column( $GLOBALS['r119_related_queries'], 'orderby' ) && array( 'DESC', 'DESC', 'DESC' ) === array_column( $GLOBALS['r119_related_queries'], 'order' ), 'R337 automatic related queries cover every stock state, exclude the current product, and fetch newest same-category candidates first' );
 
 $GLOBALS['product_query_handler'] = static function ( $query ) {
@@ -5690,11 +5686,9 @@ $GLOBALS['product_query_handler'] = static function ( $query ) {
 	return array();
 };
 $GLOBALS['r119_manual_query_count'] = 0;
-$GLOBALS['post_meta'][7306]['_jluxe_pinned_product'] = 'yes';
 $GLOBALS['post_meta'][7300]['_jluxe_related_product_ids'] = array( 7306, 7302, 7305, 7301, 7302 );
-check( array( 7306, 7301, 7302 ) === jluxe_prioritize_pinned_product_ids( array( 7301, 7302, 7306 ) ), 'R541 pinned IDs move first while non-pinned products retain their original component order');
-$r119_manual = jluxe_order_related_products( array( 7201, 7202 ), 7300, array( 'limit' => 1, 'excluded_ids' => array( 0, 7300 ) ) );
-check( array( 7306, 7301, 7302, 7305 ) === $r119_manual && 0 === $GLOBALS['r119_manual_query_count'], 'R541 manually selected related products honor pins first, then preserve availability/date ordering without category queries');
+$r119_manual = jluxe_order_related_products( array( 7201, 7202 ), 7300, array( 'limit' => 6, 'excluded_ids' => array( 0, 7300 ) ) );
+check( array( 7306, 7302, 7305, 7301, 7201, 7202 ) === $r119_manual && 0 === $GLOBALS['r119_manual_query_count'], 'R543 manually selected related products keep manager order first, followed by normal automatic suggestions without duplicates or extra category queries');
 
 $GLOBALS['query_kind'] = $r119_old_query_kind;
 $_POST = $r119_old_post_data;
@@ -11987,7 +11981,6 @@ check(
 	1 === count( $r422_existing_featured['homepage']['sections'] ) &&
 	array() === $r422_empty_homepage['homepage']['sections'] &&
 	true === ( $r422_query_args['featured'] ?? false ) &&
-	true === ( $r422_query_args['jluxe_pinned_first'] ?? false ) &&
 	$r422_manager_list_reply->success &&
 	true === ( $r422_manager_query_args['featured'] ?? false ) &&
 	'instock' === ( $r422_query_args['stock_status'] ?? '' ) &&
