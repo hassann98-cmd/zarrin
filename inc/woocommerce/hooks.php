@@ -26,6 +26,7 @@ add_action( 'woocommerce_checkout_create_order', 'jluxe_checkout_store_gift_wrap
 add_action( 'woocommerce_checkout_process', 'jluxe_sync_gift_wrap_request', 5 );
 add_action( 'woocommerce_checkout_update_order_review', 'jluxe_sync_gift_wrap_request', 10, 1 );
 add_action( 'woocommerce_cart_calculate_fees', 'jluxe_apply_gift_wrap_fee', 30 );
+add_action( 'woocommerce_cart_calculate_fees', 'jluxe_apply_checkout_payment_adjustment', 100 );
 add_action( 'woocommerce_cart_emptied', 'jluxe_clear_gift_wrap_session', 20 );
 add_action( 'woocommerce_thankyou', 'jluxe_clear_gift_wrap_session', 30 );
 add_action( 'woocommerce_after_cart_table', 'jluxe_render_gift_wrap_box', 20 );

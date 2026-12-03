@@ -690,6 +690,33 @@ test("all carrier explanations are editable and state postpaid delivery without 
   assert.doesNotMatch(paymentTemplate, /پست پیشتاز.*پرداخت هنگام ثبت سفارش/);
 });
 
+test("R541 per-gateway fees/discounts are saved server-side and totals refresh when the customer changes payment method", () => {
+  assert.match(themeSettingsSource, /'payment_adjustments'\s*=>\s*array\(\)/);
+  assert.match(settingsSanitizeSource, /function jluxe_sanitize_cart_checkout_payment_adjustments\(\s*\$raw_adjustments\s*\): array/);
+  assert.match(settingsSanitizeSource, /'payment_adjustments'\s*=>\s*jluxe_sanitize_cart_checkout_payment_adjustments/);
+  assert.match(settingsRenderSource, /function jluxe_render_checkout_payment_adjustments\( array \$checkout_settings \): void/);
+  assert.match(settingsRenderSource, /cart_checkout\[payment_adjustments\]/);
+  assert.match(paymentSource, /woocommerce_cart_calculate_fees', 'jluxe_apply_checkout_payment_adjustment', 100/);
+  assert.match(paymentSource, /function jluxe_apply_checkout_payment_adjustment\(\): void/);
+  assert.match(paymentSource, /get_cart_contents_total\(\)/);
+  assert.match(paymentSource, /\$wc->cart->add_fee\( \$label, \$adjustment, false \)/);
+  assert.match(checkoutScript, /selectedPaymentMethod !== lastPaymentMethodTotalsRefresh[\s\S]*?trigger\("update_checkout"\)/);
+});
+
+test("R541 selecting a different gateway refreshes the order review once per selected method", () => {
+  const { window, $ } = bootCheckout({ paymentMethods: ["bank", "installments"] });
+  let refreshes = 0;
+  $(window.document.body).on("update_checkout", () => { refreshes += 1; });
+  const [bank, installments] = window.document.querySelectorAll("input.payment_method");
+  bank.checked = true;
+  bank.dispatchEvent(new window.Event("change", { bubbles: true }));
+  bank.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(refreshes, 1, "duplicate changes for the same gateway do not issue a second refresh");
+  installments.checked = true;
+  installments.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(refreshes, 2, "choosing another gateway requests fresh WooCommerce totals");
+});
+
 test("payment gateways render as full-width horizontal cards and paid orders mark the no-gateway state", () => {
   assert.match(paymentTemplate, /<ul class="wc_payment_methods payment_methods methods jluxe-payment-method-list"/);
   assert.match(paymentTemplate, /<li data-jluxe-no-payment-methods>/);

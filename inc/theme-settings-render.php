@@ -1956,6 +1956,90 @@ function jluxe_render_cart_checkout_color_field( string $name, string $id, strin
 	<?php
 }
 
+/** Configure an optional fixed/percentage surcharge or discount for each registered WooCommerce gateway. */
+function jluxe_render_checkout_payment_adjustments( array $checkout_settings ): void {
+	$rows = array();
+	$wc = function_exists( 'WC' ) ? WC() : null;
+	$manager = null;
+	if ( is_object( $wc ) ) {
+		if ( method_exists( $wc, 'payment_gateways' ) ) {
+			$manager = $wc->payment_gateways();
+		} elseif ( isset( $wc->payment_gateways ) && is_object( $wc->payment_gateways ) ) {
+			$manager = $wc->payment_gateways;
+		}
+	}
+	if ( is_object( $manager ) && method_exists( $manager, 'payment_gateways' ) ) {
+		foreach ( (array) $manager->payment_gateways() as $key => $gateway ) {
+			if ( ! is_object( $gateway ) ) {
+				continue;
+			}
+			$gateway_id = sanitize_key( (string) ( $gateway->id ?? $key ) );
+			if ( '' === $gateway_id ) {
+				continue;
+			}
+			$title = method_exists( $gateway, 'get_title' ) ? (string) $gateway->get_title() : (string) ( $gateway->method_title ?? $gateway_id );
+			$rows[ $gateway_id ] = array( 'title' => '' !== trim( $title ) ? $title : $gateway_id, 'available' => true );
+		}
+	}
+
+	$adjustments = isset( $checkout_settings['payment_adjustments'] ) && is_array( $checkout_settings['payment_adjustments'] )
+		? $checkout_settings['payment_adjustments']
+		: array();
+	foreach ( $adjustments as $gateway_id => $config ) {
+		$gateway_id = is_scalar( $gateway_id ) ? sanitize_key( (string) $gateway_id ) : '';
+		if ( '' !== $gateway_id && ! isset( $rows[ $gateway_id ] ) ) {
+			$rows[ $gateway_id ] = array( 'title' => 'درگاه نصب‌نشده یا غیرفعال', 'available' => false );
+		}
+	}
+
+	?>
+	<h3>تغییر مبلغ بر اساس روش پرداخت</h3>
+	<p class="description">برای هر درگاه می‌توانید کارمزد/افزایش یا تخفیف ثابت و درصدی تعریف کنید. مبلغ ثابت با واحد پول فروشگاه است و درصد حداکثر ۱۰۰٪ می‌شود؛ مبنای درصد، جمع کالاها پس از تخفیف کوپن و پیش از هزینهٔ ارسال و مالیات است. تخفیف از جمع کالاها بیشتر نمی‌شود و هزینهٔ افزوده‌شده مشمول مالیات جداگانه نیست. تغییر مبلغ فقط هنگام انتخاب درگاه در تسویه‌حساب اعمال می‌شود و درگاه بدون تنظیم فعال، مبلغ را تغییر نمی‌دهد.</p>
+	<?php if ( empty( $rows ) ) : ?>
+		<p class="description">درگاه پرداختی برای تنظیم پیدا نشد. با نصب یا فعال‌سازی درگاه، تنظیم آن در این‌جا نمایش داده می‌شود.</p>
+	<?php else : ?>
+		<table class="widefat striped" style="max-width:1200px;margin:12px 0 24px">
+			<thead><tr><th>روش پرداخت</th><th>وضعیت</th><th>اثر</th><th>نوع محاسبه</th><th>مقدار</th><th>عنوان در جمع سفارش</th></tr></thead>
+			<tbody>
+				<?php foreach ( $rows as $gateway_id => $gateway_row ) : ?>
+					<?php
+					$config = isset( $adjustments[ $gateway_id ] ) && is_array( $adjustments[ $gateway_id ] ) ? $adjustments[ $gateway_id ] : array();
+					$name = 'cart_checkout[payment_adjustments][' . $gateway_id . ']';
+					$effect = in_array( $config['direction'] ?? '', array( 'charge', 'discount' ), true ) ? $config['direction'] : 'charge';
+					$type = in_array( $config['type'] ?? '', array( 'fixed', 'percent' ), true ) ? $config['type'] : 'fixed';
+					?>
+					<tr>
+						<th scope="row">
+							<?php echo esc_html( $gateway_row['title'] ); ?>
+							<code dir="ltr"><?php echo esc_html( $gateway_id ); ?></code>
+							<?php if ( empty( $gateway_row['available'] ) ) : ?><p class="description">برای نگهداری تنظیم قبلی؛ این شناسه اکنون ثبت نشده است.</p><?php endif; ?>
+						</th>
+						<td>
+							<input type="hidden" name="<?php echo esc_attr( $name ); ?>[enabled]" value="0" />
+							<label><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[enabled]" value="1" <?php checked( ! empty( $config['enabled'] ) ); ?> /> فعال</label>
+						</td>
+						<td>
+							<select name="<?php echo esc_attr( $name ); ?>[direction]">
+								<option value="charge" <?php selected( $effect, 'charge' ); ?>>افزایش مبلغ / کارمزد</option>
+								<option value="discount" <?php selected( $effect, 'discount' ); ?>>کاهش مبلغ / تخفیف</option>
+							</select>
+						</td>
+						<td>
+							<select name="<?php echo esc_attr( $name ); ?>[type]">
+								<option value="fixed" <?php selected( $type, 'fixed' ); ?>>مبلغ ثابت</option>
+								<option value="percent" <?php selected( $type, 'percent' ); ?>>درصد از جمع کالاها</option>
+							</select>
+						</td>
+						<td><input type="number" min="0" step="any" name="<?php echo esc_attr( $name ); ?>[amount]" value="<?php echo esc_attr( (string) ( $config['amount'] ?? 0 ) ); ?>" class="small-text" /></td>
+						<td><input type="text" maxlength="80" name="<?php echo esc_attr( $name ); ?>[label]" value="<?php echo esc_attr( (string) ( $config['label'] ?? '' ) ); ?>" class="regular-text" placeholder="مثلاً هزینه خدمات یا تخفیف پرداخت نقدی" /></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+	<?php endif; ?>
+	<?php
+}
+
 function jluxe_render_cart_checkout_page(): void {
 	$status   = jluxe_handle_generic_settings_save( 'jluxe-cart-checkout' );
 	$settings = jluxe_get_fresh_settings();
@@ -1964,7 +2048,7 @@ function jluxe_render_cart_checkout_page(): void {
 
 	jluxe_settings_page_shell( 'سبد خرید و تسویه حساب', 'jluxe-cart-checkout', $status, function () use ( $cart, $copy ) {
 		?>
-		<p class="description">متن‌های نمایشیِ پوسته و توضیحاتِ روش‌های ارسال را از این بخش ویرایش کنید. این تنظیمات فقط ظاهر/متن را کنترل می‌کنند؛ نرخ، هزینه، مالیات، انتخاب روش و محاسبهٔ حمل‌ونقل همچنان کاملاً در اختیار WooCommerce است. برای حذف یک عنوان یا متن اختیاری، مقدار آن را خالی کنید؛ متن دکمه‌های اصلی برای حفظ دسترس‌پذیری خالی بماند به برچسب پیش‌فرض برمی‌گردد.</p>
+		<p class="description">متن‌های نمایشیِ پوسته و توضیحاتِ روش‌های ارسال را از این بخش ویرایش کنید. نرخ و محاسبهٔ ارسال همچنان در اختیار WooCommerce است؛ تنظیم اختیاری پایین صفحه می‌تواند برای هر درگاه پرداخت، کارمزد یا تخفیف مستقل به مبلغ سفارش اضافه کند. برای حذف یک عنوان یا متن اختیاری، مقدار آن را خالی کنید؛ متن دکمه‌های اصلی برای حفظ دسترس‌پذیری خالی بماند به برچسب پیش‌فرض برمی‌گردد.</p>
 
 		<form method="post">
 			<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
@@ -2094,6 +2178,8 @@ function jluxe_render_cart_checkout_page(): void {
 					<?php jluxe_render_cart_checkout_color_field( 'cart_checkout[payment_card_background]', 'jluxe-payment-card-background', 'پس‌زمینهٔ عادی کارت درگاه‌ها', (string) $cart['payment_card_background'] ); ?>
 					<?php jluxe_render_cart_checkout_color_field( 'cart_checkout[payment_card_selected_background]', 'jluxe-payment-card-selected-background', 'پس‌زمینهٔ کارت درگاه انتخاب‌شده', (string) $cart['payment_card_selected_background'] ); ?>
 				</table>
+
+				<?php jluxe_render_checkout_payment_adjustments( $cart ); ?>
 
 				<h2>کارت‌ها و توضیحات روش‌های ارسال</h2>
 			<p class="description">کارت‌ها در موبایل به چیدمان عمودی و در صفحه‌های بزرگ به چیدمان دو بخشی تبدیل می‌شوند تا نشان توضیحی از نام و نرخ جدا بماند. انتخاب روش فقط رنگ و کادر همان کارت را عوض می‌کند و علامت تیک به کارت اضافه نمی‌شود. عنوان و مبلغ همچنان از نرخ واقعی WooCommerce می‌آیند؛ این تنظیمات فقط ظاهر را تغییر می‌دهند. توضیحات هر روش زیر همان کارتِ انتخاب‌شده باز می‌شود.</p>

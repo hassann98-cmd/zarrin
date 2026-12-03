@@ -3237,6 +3237,89 @@ $pa_empty_html = ob_get_clean();
 check( false !== strpos( $pa_empty_html, 'data-jluxe-suggested-modal' ) && false !== strpos( $pa_empty_html, 'در حال حاضر پیشنهاد محصول یا خدمت دیگری برای نمایش وجود ندارد.' ), 'R121 a successful add still opens a useful empty-state suggestion modal when all offer sections are disabled');
 update_test_settings( $pa_base );
 check(in_array( 'woocommerce_cart_calculate_fees', array_column( $GLOBALS['actions'], 0 ), true ) && in_array( 'woocommerce_cart_emptied', array_column( $GLOBALS['actions'], 0 ), true ), 'R47 service fees hook into the official WooCommerce fee pipeline');
+
+// R541 — payment-method surcharges/discounts are calculated server-side and follow the gateway selected in WooCommerce's checkout session.
+$r541_previous_settings = get_option( JLUXE_SETTINGS_OPTION, array() );
+$r541_payment_settings = jluxe_theme_settings_defaults();
+$r541_payment_settings['cart_checkout']['payment_adjustments'] = array(
+	'installments' => array( 'enabled' => true, 'direction' => 'charge', 'type' => 'percent', 'amount' => 5, 'label' => 'هزینه خدمات' ),
+	'cash'         => array( 'enabled' => true, 'direction' => 'discount', 'type' => 'fixed', 'amount' => 15000, 'label' => 'تخفیف پرداخت نقدی' ),
+	'bank-percent' => array( 'enabled' => true, 'direction' => 'discount', 'type' => 'percent', 'amount' => 10, 'label' => 'تخفیف نقدی درصدی' ),
+);
+update_test_settings( $r541_payment_settings );
+$GLOBALS['query_kind'] = 'checkout';
+$GLOBALS['doing_ajax'] = false;
+$_GET = array();
+$GLOBALS['wc']->session = new FakeSession();
+reset_cart();
+$GLOBALS['wc']->cart->cartContentsTotal = 200000;
+$GLOBALS['wc']->session->set( 'chosen_payment_method', 'installments' );
+jluxe_apply_checkout_payment_adjustment();
+check( array( array( 'هزینه خدمات', 10000.0 ) ) === $GLOBALS['wc']->cart->fees, 'R541 selecting an installment gateway adds the configured percentage fee from the discounted product subtotal');
+$GLOBALS['wc']->cart->fees = array();
+$GLOBALS['wc']->session->set( 'chosen_payment_method', 'cash' );
+jluxe_apply_checkout_payment_adjustment();
+check( array( array( 'تخفیف پرداخت نقدی', -15000.0 ) ) === $GLOBALS['wc']->cart->fees, 'R541 selecting a cash gateway applies its own fixed discount and order-total label');
+$GLOBALS['wc']->cart->fees = array();
+$GLOBALS['wc']->session->set( 'chosen_payment_method', 'bank-percent' );
+jluxe_apply_checkout_payment_adjustment();
+check( array( array( 'تخفیف نقدی درصدی', -20000.0 ) ) === $GLOBALS['wc']->cart->fees, 'R541 percentage discounts are computed on products after coupons and remain separate from shipping/tax');
+$GLOBALS['wc']->cart->fees = array();
+$GLOBALS['wc']->session->set( 'chosen_payment_method', 'cash' );
+$GLOBALS['query_kind'] = 'cart';
+jluxe_apply_checkout_payment_adjustment();
+check( array() === $GLOBALS['wc']->cart->fees, 'R541 a remembered payment method never changes totals on the cart page');
+$GLOBALS['query_kind'] = 'checkout';
+$GLOBALS['wc']->cart->fees = array();
+$GLOBALS['wc']->cart->cartContentsTotal = 9000;
+jluxe_apply_checkout_payment_adjustment();
+check( array( array( 'تخفیف پرداخت نقدی', -9000.0 ) ) === $GLOBALS['wc']->cart->fees, 'R541 a fixed discount cannot exceed the discounted product amount');
+$GLOBALS['wc']->cart->fees = array();
+$GLOBALS['wc']->session->set( 'chosen_payment_method', '' );
+jluxe_apply_checkout_payment_adjustment();
+check( array() === $GLOBALS['wc']->cart->fees, 'R541 no payment adjustment is applied before a gateway is selected');
+$GLOBALS['query_kind'] = 'product';
+$GLOBALS['doing_ajax'] = true;
+$_GET = array( 'wc-ajax' => 'update_order_review' );
+$GLOBALS['wc']->cart->fees = array();
+$GLOBALS['wc']->cart->cartContentsTotal = 200000;
+$GLOBALS['wc']->session->set( 'chosen_payment_method', 'installments' );
+jluxe_apply_checkout_payment_adjustment();
+check( array( array( 'هزینه خدمات', 10000.0 ) ) === $GLOBALS['wc']->cart->fees, 'R541 WooCommerce order-review AJAX recalculates the selected gateway adjustment before checkout totals render');
+$GLOBALS['query_kind'] = 'checkout';
+$GLOBALS['doing_ajax'] = false;
+$_GET = array();
+$r541_sanitized = jluxe_sanitize_cart_checkout_payment_adjustments( array(
+	'dgpay' => array( 'enabled' => '1', 'direction' => 'discount', 'type' => 'percent', 'amount' => '125', 'label' => '<b>تخفیف</b>' ),
+	'bad.gateway' => array( 'enabled' => '1', 'direction' => 'free', 'type' => 'script', 'amount' => '1e50', 'label' => '<script>bad</script>' ),
+) );
+check(
+	array( 'dgpay' ) === array_keys( $r541_sanitized ) && true === $r541_sanitized['dgpay']['enabled'] &&
+	'discount' === $r541_sanitized['dgpay']['direction'] && 'percent' === $r541_sanitized['dgpay']['type'] &&
+	100.0 === $r541_sanitized['dgpay']['amount'] && 'تخفیف' === $r541_sanitized['dgpay']['label'],
+	'R541 payment adjustment settings strictly allowlist gateway IDs, modes and bounded amounts while sanitizing custom labels'
+);
+$GLOBALS['wc']->payment_gateways = new class {
+	public function payment_gateways(): array {
+		return array( 'dgpay' => new class {
+			public $id = 'dgpay';
+			public function get_title(): string { return 'دی‌جی‌پی'; }
+		} );
+	}
+};
+ob_start();
+jluxe_render_checkout_payment_adjustments( array( 'payment_adjustments' => array( 'dgpay' => $r541_sanitized['dgpay'] ) ) );
+$r541_admin_html = (string) ob_get_clean();
+check(
+	false !== strpos( $r541_admin_html, 'دی‌جی‌پی' ) && false !== strpos( $r541_admin_html, 'cart_checkout[payment_adjustments][dgpay][enabled]' ) &&
+	false !== strpos( $r541_admin_html, 'مشمول مالیات جداگانه نیست' ),
+	'R541 checkout settings expose per-installed-gateway adjustment controls and explain percentage basis/tax handling'
+);
+$GLOBALS['wc']->payment_gateways = null;
+update_test_settings( $r541_previous_settings );
+$GLOBALS['query_kind'] = 'product';
+$GLOBALS['doing_ajax'] = false;
+$_GET = array();
 foreach ( array( null, array(), array( 's0' ), array( 's1' ) ) as $stored_selection ) {
 	$GLOBALS['wc']->session = new FakeSession();
 	if ( null !== $stored_selection ) { $GLOBALS['wc']->session->set( 'jluxe_pa_services', $stored_selection ); }
@@ -4931,15 +5014,15 @@ $r174_product_tabs = jluxe_register_product_data_tab( array() );
 check( isset( $r174_product_tabs['jluxe_options'] ) && 'jluxe_product_options' === $r174_product_tabs['jluxe_options']['target'] && ! isset( $r174_product_tabs['jluxe_options']['class'] ), 'R174 Zarrin product options are available for variable products as well as simple products');
 $GLOBALS['post'] = (object) array( 'ID' => $r174_badge_product_id );
 ob_start(); jluxe_render_product_badge_fields(); $r174_badge_panel = (string) ob_get_clean();
-check( false !== strpos( $r174_badge_panel, 'id="jluxe_product_options"' ) && false !== strpos( $r174_badge_panel, 'name="jluxe_product_options_present"' ) && false !== strpos( $r174_badge_panel, 'id="_jluxe_badge_authenticity"' ) && false !== strpos( $r174_badge_panel, 'id="_jluxe_badge_warranty"' ), 'R174 both editable badge controls render inside the marked Zarrin product-data panel');
+check( false !== strpos( $r174_badge_panel, 'id="jluxe_product_options"' ) && false !== strpos( $r174_badge_panel, 'name="jluxe_product_options_present"' ) && false !== strpos( $r174_badge_panel, 'id="_jluxe_badge_authenticity"' ) && false !== strpos( $r174_badge_panel, 'id="_jluxe_badge_warranty"' ) && false !== strpos( $r174_badge_panel, 'id="_jluxe_pinned_product"' ) && false !== strpos( $r174_badge_panel, 'سنجاق‌کردن در فهرست محصولات' ), 'R174 product-data controls include trust badges and the pin-to-product-lists option');
 $GLOBALS['cleaned_posts'] = array();
 $GLOBALS['deleted_product_transients'] = array();
 $_POST = array( '_stock' => '0', '_jluxe_badge_authenticity' => 'no' );
 jluxe_save_product_badge_fields( $r174_badge_product_id );
 check( 'no' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_badge_authenticity'] && 'yes' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_badge_warranty'] && array() === $GLOBALS['cleaned_posts'], 'R174 stock/REST/bulk requests without the options-panel marker cannot overwrite badge metadata or trigger its cache purge');
-$_POST = array( 'jluxe_product_options_present' => '1', '_jluxe_badge_authenticity' => 'yes' );
+$_POST = array( 'jluxe_product_options_present' => '1', '_jluxe_badge_authenticity' => 'yes', '_jluxe_pinned_product' => '1' );
 jluxe_save_product_badge_fields( $r174_badge_product_id );
-check( 'yes' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_badge_authenticity'] && 'no' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_badge_warranty'] && array( $r174_badge_product_id ) === $GLOBALS['cleaned_posts'] && array( $r174_badge_product_id ) === $GLOBALS['deleted_product_transients'], 'R174 an intentional panel save updates unchecked checkboxes and purges only that product');
+check( 'yes' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_badge_authenticity'] && 'no' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_badge_warranty'] && 'yes' === $GLOBALS['post_meta'][ $r174_badge_product_id ]['_jluxe_pinned_product'] && array( $r174_badge_product_id ) === $GLOBALS['cleaned_posts'] && array( $r174_badge_product_id ) === $GLOBALS['deleted_product_transients'], 'R174 an intentional panel save updates badge and pin checkboxes and purges only that product');
 $r174_parent_id = 17402;
 $r174_variation_id = 17403;
 $GLOBALS['products'][ $r174_parent_id ] = new WC_Product( $r174_parent_id );
@@ -5521,6 +5604,9 @@ update_test_settings( $r119_settings );
 $r119_display_args = jluxe_related_products_args( array( 'posts_per_page' => 4, 'columns' => 4, 'orderby' => 'rand', 'order' => 'desc' ) );
 $GLOBALS['query_kind'] = 'product';
 check( 6 === $r119_display_args['posts_per_page'] && 4 === $r119_display_args['columns'] && 'none' === $r119_display_args['orderby'] && 'asc' === $r119_display_args['order'] && false === jluxe_related_products_shuffle( true ), 'R119 related display keeps the configured count and explicit order instead of WooCommerce shuffle' );
+$r541_pin_query_args = jluxe_mark_pinned_first_product_query( array( 'orderby' => 'post_date DESC' ), array( 'jluxe_pinned_first' => true ) );
+$r541_pin_clauses = jluxe_pinned_first_product_query_clauses( array( 'orderby' => 'wp_posts.post_date DESC' ), new WP_Query( array( 'jluxe_pinned_first' => true ) ) );
+check( ! empty( $r541_pin_query_args['jluxe_pinned_first'] ) && false !== strpos( $r541_pin_clauses['orderby'], "meta_key = '_jluxe_pinned_product'" ) && str_ends_with( $r541_pin_clauses['orderby'], 'wp_posts.post_date DESC' ), 'R541 component queries rank pinned products in SQL before their original configured order');
 $r119_default_layout = (string) file_get_contents( ABSPATH . 'woocommerce/content-single-product.php' );
 $r119_classic_layout = (string) file_get_contents( ABSPATH . 'woocommerce/content-single-product-classic.php' );
 check( false !== strpos( $r119_default_layout, 'woocommerce_after_single_product_summary' ) && false !== strpos( $r119_classic_layout, 'woocommerce_output_related_products()' ), 'R119 the same WooCommerce ordering filter is reached from both default and classic product layouts' );
@@ -5548,7 +5634,7 @@ $GLOBALS['post_meta'][7300]['_jluxe_related_product_ids'] = array( 7302, 7301 );
 ob_start();
 jluxe_render_manual_related_products_field();
 $r119_selector_markup = ob_get_clean();
-check( false !== strpos( $r119_selector_markup, 'class="wc-product-search"' ) && false !== strpos( $r119_selector_markup, 'data-action="woocommerce_json_search_products"' ) && false !== strpos( $r119_selector_markup, 'name="_jluxe_related_product_order" value="7302,7301"' ) && false !== strpos( $r119_selector_markup, 'value="7302" selected="selected"' ) && strpos( $r119_selector_markup, 'value="7302"' ) < strpos( $r119_selector_markup, 'value="7301"' ) && false !== strpos( $r119_selector_markup, 'ترتیب نمایش همیشه بر اساس موجودی' ), 'R119/R337 the Linked Products selector preserves the manager candidate list and clarifies the public availability/date ordering' );
+check( false !== strpos( $r119_selector_markup, 'class="wc-product-search"' ) && false !== strpos( $r119_selector_markup, 'data-action="woocommerce_json_search_products"' ) && false !== strpos( $r119_selector_markup, 'name="_jluxe_related_product_order" value="7302,7301"' ) && false !== strpos( $r119_selector_markup, 'value="7302" selected="selected"' ) && strpos( $r119_selector_markup, 'value="7302"' ) < strpos( $r119_selector_markup, 'value="7301"' ) && false !== strpos( $r119_selector_markup, 'محصولات سنجاق‌شده همیشه اول‌اند' ), 'R119/R337 the Linked Products selector preserves the manager candidate list and clarifies the public availability/date ordering' );
 $r119_order_js = (string) file_get_contents( ABSPATH . 'assets/js/related-products-admin.js' );
 check( false !== strpos( $r119_order_js, 'select2:select' ) && false !== strpos( $r119_order_js, 'select2:unselect' ) && false !== strpos( $r119_order_js, 'select2:clear' ) && false !== strpos( $r119_order_js, 'order.push(id)' ), 'R119 admin script records selection order and updates it when products are removed or cleared' );
 
@@ -5593,9 +5679,10 @@ $GLOBALS['product_category_ids'][7202] = array( 7 );
 $GLOBALS['product_category_ids'][7203] = array( 8 );
 $GLOBALS['product_category_ids'][7204] = array( 8 );
 $GLOBALS['post_meta'][7200]['_jluxe_related_product_ids'] = array();
+$GLOBALS['post_meta'][7202]['_jluxe_pinned_product'] = 'yes';
 $GLOBALS['r119_related_queries'] = array();
 $r119_automatic = jluxe_order_related_products( array( 7202, 7203, 7204 ), 7200, array( 'limit' => 4, 'excluded_ids' => array( 0, 7200 ) ) );
-check( array( 7201, 7203, 7202, 7204 ) === $r119_automatic, 'R337 related suggestions globally sort available products first and newest-first within both stock groups, across category and WooCommerce fallbacks' );
+check( array( 7202, 7201, 7203, 7204 ) === $r119_automatic, 'R541 automatic related suggestions put pinned products before availability/date ordering and preserve the normal order for all remaining candidates' );
 check( 3 === count( $GLOBALS['r119_related_queries'] ) && array( 'instock', 'onbackorder', 'outofstock' ) === array_column( $GLOBALS['r119_related_queries'], 'stock_status' ) && 'same-category' === $GLOBALS['r119_related_queries'][0]['category'][0] && in_array( 7200, $GLOBALS['r119_related_queries'][0]['exclude'], true ) && array( 'date', 'date', 'date' ) === array_column( $GLOBALS['r119_related_queries'], 'orderby' ) && array( 'DESC', 'DESC', 'DESC' ) === array_column( $GLOBALS['r119_related_queries'], 'order' ), 'R337 automatic related queries cover every stock state, exclude the current product, and fetch newest same-category candidates first' );
 
 $GLOBALS['product_query_handler'] = static function ( $query ) {
@@ -5603,9 +5690,11 @@ $GLOBALS['product_query_handler'] = static function ( $query ) {
 	return array();
 };
 $GLOBALS['r119_manual_query_count'] = 0;
+$GLOBALS['post_meta'][7306]['_jluxe_pinned_product'] = 'yes';
 $GLOBALS['post_meta'][7300]['_jluxe_related_product_ids'] = array( 7306, 7302, 7305, 7301, 7302 );
+check( array( 7306, 7301, 7302 ) === jluxe_prioritize_pinned_product_ids( array( 7301, 7302, 7306 ) ), 'R541 pinned IDs move first while non-pinned products retain their original component order');
 $r119_manual = jluxe_order_related_products( array( 7201, 7202 ), 7300, array( 'limit' => 1, 'excluded_ids' => array( 0, 7300 ) ) );
-check( array( 7301, 7302, 7305, 7306 ) === $r119_manual && 0 === $GLOBALS['r119_manual_query_count'], 'R337 manual selections restrict the candidate set but display by availability and newest-first within each group without category queries' );
+check( array( 7306, 7301, 7302, 7305 ) === $r119_manual && 0 === $GLOBALS['r119_manual_query_count'], 'R541 manually selected related products honor pins first, then preserve availability/date ordering without category queries');
 
 $GLOBALS['query_kind'] = $r119_old_query_kind;
 $_POST = $r119_old_post_data;
@@ -7803,6 +7892,11 @@ check(
 	false !== strpos( $h108home_source, '.jluxe-category-grid-ref-carousel[data-mobile-layout="grid"] .jluxe-category-grid-ref-scroll' ) &&
 	false === strpos( $r178_grid_html, 'data-jluxe-category-swipe-hint' ),
 	'R178 legacy category renderer aligns cards rather than image content and emits the selected six-column mobile grid without an unnecessary swipe hint'
+);
+check(
+	false !== strpos( $h108home_source, '.jluxe-category-grid-ref{box-sizing:border-box;width:min(100%,var(--jluxe-container-max,1320px));max-width:none' ) &&
+	false !== strpos( $h108home_source, '@media(max-width:767px){.jluxe-category-grid-ref{max-width:none;margin:20px auto;width:100%' ),
+	'R360 popular-category section matches the shared capped homepage width while preserving its full-width mobile layout'
 );
 
 // R179 — selectable original-size banners and transparent, name-optional showcase cards.
@@ -11893,6 +11987,7 @@ check(
 	1 === count( $r422_existing_featured['homepage']['sections'] ) &&
 	array() === $r422_empty_homepage['homepage']['sections'] &&
 	true === ( $r422_query_args['featured'] ?? false ) &&
+	true === ( $r422_query_args['jluxe_pinned_first'] ?? false ) &&
 	$r422_manager_list_reply->success &&
 	true === ( $r422_manager_query_args['featured'] ?? false ) &&
 	'instock' === ( $r422_query_args['stock_status'] ?? '' ) &&

@@ -5556,15 +5556,22 @@ function jluxeEnhanceShopSort(root) {
 		paymentBackBtn.addEventListener("click", goToShipping);
 	}
 
-	// وقتی کاربر خودش یک روشِ ارسال رو انتخاب کرد، پیغامِ خطا (اگه نشون
-	// داده شده بود) خودکار مخفی می‌شه — کاربر مجبور نیست دوباره «ادامه»
-	// بزنه تا خطا بره.
+	// وقتی کاربر روش ارسال/پرداخت را عوض می‌کند، خطای قبلی پاک می‌شود.
+	// برای پرداخت، refresh totals هم لازم است چون fee هر درگاه مستقل است.
+	var lastPaymentMethodTotalsRefresh = null;
 	document.addEventListener("change", function (event) {
 		if (event.target && event.target.classList && event.target.classList.contains("shipping_method")) {
 			toggleError('[data-jluxe-shipping-error]', false);
 		}
 		if (event.target && event.target.classList && event.target.classList.contains("payment_method")) {
 			toggleError('[data-jluxe-payment-error]', false);
+			// WooCommerce does not normally need to refresh totals for a gateway change.
+			// Payment adjustments do; remember the gateway to avoid duplicate fragment refreshes.
+			var selectedPaymentMethod = String(event.target.value || "");
+			if (event.target.checked && selectedPaymentMethod && selectedPaymentMethod !== lastPaymentMethodTotalsRefresh && window.jQuery) {
+				lastPaymentMethodTotalsRefresh = selectedPaymentMethod;
+				window.jQuery(document.body).trigger("update_checkout");
+			}
 		}
 	});
 	/*
@@ -5673,6 +5680,9 @@ function jluxeEnhanceShopSort(root) {
 	applyStepVisibility();
 	window.jQuery(document.body).on("updated_checkout", function () {
 		applyStepVisibility();
+		var payment = document.getElementById("payment");
+		var selectedPaymentMethod = payment ? payment.querySelector("input.payment_method:checked") : null;
+		lastPaymentMethodTotalsRefresh = selectedPaymentMethod ? String(selectedPaymentMethod.value || "") : null;
 		setTimeout(clearAutoSelectedPaymentMethod, 50);
 	});
 	setTimeout(clearAutoSelectedPaymentMethod, 50);

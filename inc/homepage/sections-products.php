@@ -73,7 +73,7 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 		$args['category'] = array( sanitize_title( $section['category'] ) );
 	}
 
-	$products = wc_get_products( $args );
+	$products = jluxe_get_products_pinned_first( $args );
 	if ( 'featured' === ( $section['query'] ?? 'newest' ) ) {
 		$products = array_values( array_filter( (array) $products, 'jluxe_homepage_featured_product_is_available' ) );
 		$products = array_slice( $products, 0, $count );
@@ -279,6 +279,7 @@ function jluxe_render_homepage_special_products( array $section ): void {
 			// across the entire (potentially very large) on-sale ID list.
 			$random_sale_ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $sale_ids ) ) ) );
 			shuffle( $random_sale_ids );
+			$random_sale_ids = jluxe_prioritize_pinned_product_ids( $random_sale_ids );
 			$batch_size = max( 12, min( 90, $count * 3 ) );
 			$products   = array();
 
@@ -289,7 +290,7 @@ function jluxe_render_homepage_special_products( array $section ): void {
 					$batch_args['include']  = $remaining_ids;
 					$batch_args['limit']    = min( count( $remaining_ids ), $count - count( $products ) );
 					$batch_args['orderby']  = 'include';
-					$batch_products         = wc_get_products( $batch_args );
+					$batch_products         = jluxe_get_products_pinned_first( $batch_args );
 					$returned_ids           = array();
 
 					foreach ( (array) $batch_products as $product ) {
@@ -332,7 +333,7 @@ function jluxe_render_homepage_special_products( array $section ): void {
 
 	// The database sorts BEFORE LIMIT; never instantiate every sale product just to slice it.
 	if ( 'rand' !== $sort ) {
-		$products = array_values( array_filter( wc_get_products( $args ), 'jluxe_product_is_public' ) );
+		$products = array_values( array_filter( jluxe_get_products_pinned_first( $args ), 'jluxe_product_is_public' ) );
 	}
 	if ( empty( $products ) ) {
 		return;
@@ -425,7 +426,7 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 			$args['category'] = array( $term->slug );
 			$args['orderby']  = 'date';
 			$args['order']    = 'DESC';
-			$products         = wc_get_products( $args );
+			$products         = jluxe_get_products_pinned_first( $args );
 			break;
 
 		case 'brand':
@@ -445,7 +446,7 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 			);
 			$args['orderby'] = 'date';
 			$args['order']   = 'DESC';
-			$products        = wc_get_products( $args );
+			$products        = jluxe_get_products_pinned_first( $args );
 			break;
 
 		case 'manual':
@@ -457,7 +458,7 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 			// مرتب می‌کنه، نه به‌ترتیب تاریخ/ID).
 			$args['include'] = array_slice( $ids, 0, $count );
 			$args['orderby'] = 'include';
-			$products        = wc_get_products( $args );
+			$products        = jluxe_get_products_pinned_first( $args );
 			break;
 
 		default: // bestsellers
@@ -473,7 +474,7 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 			// The active meta_key makes meta_value_num the explicit sales sort.
 			$args['orderby']      = 'meta_value_num';
 			$args['order']        = 'DESC';
-			$products             = wc_get_products( $args );
+			$products             = jluxe_get_products_pinned_first( $args );
 	}
 
 	if ( empty( $products ) ) {
@@ -647,7 +648,7 @@ function jluxe_render_homepage_recommended_panels( array $section ): void {
 			continue;
 		}
 		$sort_args = $sort_map[ $panel['sort'] ?? 'date' ] ?? $sort_map['date'];
-		$products  = wc_get_products(
+		$products  = jluxe_get_products_pinned_first(
 			array_merge(
 				array(
 					'status'   => 'publish',

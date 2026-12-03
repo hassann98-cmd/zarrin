@@ -31,7 +31,7 @@ test("category, brand, collage, and recommendation surfaces use neutral tokens a
   }
   assert.match(php, /rgba\(15,23,42/);
   assert.doesNotMatch(php, /rgba\(16,0,51/);
-  assert.match(php, /jluxe-category-grid-ref\{box-sizing:border-box;width:min\(calc\(100% - 32px\),1288px\);max-width:none/);
+  assert.match(php, /jluxe-category-grid-ref\{box-sizing:border-box;width:min\(100%,var\(--jluxe-container-max,1320px\)\);max-width:none/);
   assert.match(php, /border-radius:var\(--jluxe-cat-section-radius,20px\)/);
   assert.match(php, /font-size:22px;line-height:1\.25/);
   assert.match(php, /jluxe-category-grid-ref-arrow\.is-prev\{left:8px\}/);

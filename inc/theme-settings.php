@@ -369,6 +369,7 @@ function jluxe_theme_settings_defaults(): array {
 			'gift_wrap_fee'                   => 0,
 			'gift_wrap_description'           => '',
 			'gift_wrap_note_enabled'          => true,
+			'payment_adjustments'             => array(),
 			'checkout_layout'                 => 'classic',
 			'checkout_map_enabled'            => true,
 			'show_stepper'                    => true,

@@ -516,8 +516,9 @@ class FakeSession { public $data=[]; public $sessionExists=false; public $custom
  function __unset($key){unset($this->data[$key]);}
 }
 class FakeCart {
- public $items=[]; public $added=0;public $changed=0; public $addFails=false;public $mutateOnFailure=false; public $fees=[];public $addCalls=[];public $totalsCalls=0;public $quantityRefreshArgs=[];public $stockCheckCalls=0;
+ public $items=[]; public $added=0;public $changed=0; public $addFails=false;public $mutateOnFailure=false; public $fees=[];public $addCalls=[];public $totalsCalls=0;public $quantityRefreshArgs=[];public $stockCheckCalls=0;public $cartContentsTotal=0.0;
  function get_cart(){return $this->items;}
+ function get_cart_contents_total(){return $this->cartContentsTotal;}
  function is_empty(){return empty($this->items);}
  function add_fee($name,$amount,$taxed=true){$this->fees[]=[$name,$amount];return true;}
  function get_cart_item($key){return $this->items[$key]??[];}

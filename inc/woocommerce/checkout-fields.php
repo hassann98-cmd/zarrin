@@ -113,6 +113,83 @@ function jluxe_clear_gift_wrap_session(): void {
 	if ( is_object( $wc ) && isset( $wc->session ) && is_object( $wc->session ) && method_exists( $wc->session, '__unset' ) ) { $wc->session->__unset( 'jluxe_gift_wrap' ); }
 }
 
+/** Payment adjustments run only while a new checkout is being reviewed/submitted, never on cart or order-pay pages. */
+function jluxe_is_new_checkout_payment_adjustment_request(): bool {
+	if ( is_admin() && ! wp_doing_ajax() ) {
+		return false;
+	}
+	if ( function_exists( 'is_checkout' ) && is_checkout() ) {
+		if ( ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) || ( function_exists( 'is_checkout_pay_page' ) && is_checkout_pay_page() ) ) {
+			return false;
+		}
+		return true;
+	}
+	if ( ! wp_doing_ajax() || ! isset( $_GET['wc-ajax'] ) || ! is_scalar( $_GET['wc-ajax'] ) ) {
+		return false;
+	}
+	$wc_ajax_action = sanitize_key( wp_unslash( (string) $_GET['wc-ajax'] ) );
+	return in_array( $wc_ajax_action, array( 'update_order_review', 'checkout' ), true );
+}
+
+/** Add the selected gateway's configured adjustment; the amount and label always come from server settings. */
+function jluxe_apply_checkout_payment_adjustment(): void {
+	if ( ! jluxe_is_new_checkout_payment_adjustment_request() ) {
+		return;
+	}
+	$wc = function_exists( 'WC' ) ? WC() : null;
+	if (
+		! is_object( $wc ) || ! isset( $wc->cart, $wc->session ) ||
+		! is_object( $wc->cart ) || ! is_object( $wc->session ) ||
+		! method_exists( $wc->cart, 'is_empty' ) || $wc->cart->is_empty() ||
+		! method_exists( $wc->cart, 'get_cart_contents_total' ) || ! method_exists( $wc->cart, 'add_fee' ) ||
+		! method_exists( $wc->session, 'get' )
+	) {
+		return;
+	}
+
+	$gateway_id = $wc->session->get( 'chosen_payment_method' );
+	if ( ! is_scalar( $gateway_id ) || '' === trim( (string) $gateway_id ) ) {
+		return;
+	}
+	$gateway_id = sanitize_key( (string) $gateway_id );
+	$adjustments = jluxe_get_setting( 'cart_checkout.payment_adjustments', array() );
+	$config = is_array( $adjustments ) && isset( $adjustments[ $gateway_id ] ) && is_array( $adjustments[ $gateway_id ] )
+		? $adjustments[ $gateway_id ]
+		: array();
+	if ( empty( $config['enabled'] ) ) {
+		return;
+	}
+
+	$type = in_array( $config['type'] ?? '', array( 'fixed', 'percent' ), true ) ? $config['type'] : 'fixed';
+	$direction = in_array( $config['direction'] ?? '', array( 'charge', 'discount' ), true ) ? $config['direction'] : 'charge';
+	$amount = is_numeric( $config['amount'] ?? null ) ? (float) $config['amount'] : 0.0;
+	if ( ! is_finite( $amount ) || $amount <= 0 ) {
+		return;
+	}
+	$amount = min( $amount, 'percent' === $type ? 100.0 : 999999999.0 );
+	$basis = max( 0.0, (float) $wc->cart->get_cart_contents_total() );
+	if ( $basis <= 0 ) {
+		return;
+	}
+	$adjustment = 'percent' === $type ? $basis * ( $amount / 100 ) : $amount;
+	if ( 'discount' === $direction ) {
+		$adjustment = -min( $adjustment, $basis );
+	}
+	$decimals = function_exists( 'wc_get_price_decimals' ) ? max( 0, min( 6, (int) wc_get_price_decimals() ) ) : 2;
+	$adjustment = round( $adjustment, $decimals );
+	if ( 0.0 === $adjustment ) {
+		return;
+	}
+
+	$label = isset( $config['label'] ) && is_scalar( $config['label'] )
+		? jluxe_substr( sanitize_text_field( (string) $config['label'] ), 0, 80 )
+		: '';
+	if ( '' === trim( $label ) ) {
+		$label = 'discount' === $direction ? 'تخفیف پرداخت' : 'هزینه خدمات';
+	}
+	$wc->cart->add_fee( $label, $adjustment, false );
+}
+
 /** Persist gift metadata only after a validated checkout; fees and labels remain settings-owned. */
 function jluxe_checkout_store_gift_wrap( $order, array $data = array() ): void {
 	if ( ! is_object( $order ) || ! method_exists( $order, 'update_meta_data' ) ) { return; }

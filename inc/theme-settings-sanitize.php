@@ -1069,7 +1069,59 @@ function jluxe_sanitize_shop( array $posted, array $defaults ): array {
 	);
 }
 
-/** تنظیماتِ قابل‌ویرایشِ متن و نمایشِ سبد خرید/تسویه‌حساب؛ هزینه‌ها را تغییر نمی‌دهد. */
+/** پاک‌سازیِ تنظیماتِ متن، نمایش و تعدیلِ مبلغِ درگاه‌های پرداختِ سبد/تسویه‌حساب. */
+function jluxe_sanitize_cart_checkout_payment_adjustments( $raw_adjustments ): array {
+	if ( ! is_array( $raw_adjustments ) ) {
+		return array();
+	}
+
+	$adjustments = array();
+	foreach ( array_slice( $raw_adjustments, 0, 40, true ) as $raw_gateway_id => $raw_config ) {
+		if ( ! is_scalar( $raw_gateway_id ) || ! is_array( $raw_config ) ) {
+			continue;
+		}
+		$raw_gateway_id = strtolower( (string) $raw_gateway_id );
+		if ( ! preg_match( '/^[a-z0-9_-]{1,100}$/D', $raw_gateway_id ) ) {
+			continue;
+		}
+		$gateway_id = sanitize_key( $raw_gateway_id );
+
+		$type = isset( $raw_config['type'] ) && is_scalar( $raw_config['type'] )
+			? sanitize_key( (string) $raw_config['type'] )
+			: 'fixed';
+		if ( ! in_array( $type, array( 'fixed', 'percent' ), true ) ) {
+			$type = 'fixed';
+		}
+		$direction = isset( $raw_config['direction'] ) && is_scalar( $raw_config['direction'] )
+			? sanitize_key( (string) $raw_config['direction'] )
+			: 'charge';
+		if ( ! in_array( $direction, array( 'charge', 'discount' ), true ) ) {
+			$direction = 'charge';
+		}
+		$amount_raw = isset( $raw_config['amount'] ) && is_scalar( $raw_config['amount'] )
+			? trim( (string) $raw_config['amount'] )
+			: '0';
+		$amount = is_numeric( $amount_raw ) ? (float) $amount_raw : 0.0;
+		if ( ! is_finite( $amount ) || $amount < 0 ) {
+			$amount = 0.0;
+		}
+		$amount = min( $amount, 'percent' === $type ? 100.0 : 999999999.0 );
+		$label_raw = isset( $raw_config['label'] ) && is_scalar( $raw_config['label'] )
+			? (string) $raw_config['label']
+			: '';
+
+		$adjustments[ $gateway_id ] = array(
+			'enabled'   => ! empty( $raw_config['enabled'] ),
+			'direction' => $direction,
+			'type'      => $type,
+			'amount'    => $amount,
+			'label'     => jluxe_substr( sanitize_text_field( $label_raw ), 0, 80 ),
+		);
+	}
+
+	return $adjustments;
+}
+
 function jluxe_sanitize_cart_checkout( array $posted, array $defaults ): array {
 	$checkout_layout = isset( $posted['checkout_layout'] ) && is_scalar( $posted['checkout_layout'] )
 		? sanitize_key( (string) $posted['checkout_layout'] )
@@ -1140,6 +1192,7 @@ function jluxe_sanitize_cart_checkout( array $posted, array $defaults ): array {
 		'gift_wrap_fee'                     => max( 0, (float) ( is_numeric( $posted['gift_wrap_fee'] ?? null ) ? $posted['gift_wrap_fee'] : ( $defaults['gift_wrap_fee'] ?? 0 ) ) ),
 		'gift_wrap_description'             => jluxe_substr( sanitize_text_field( is_scalar( $posted['gift_wrap_description'] ?? null ) ? (string) $posted['gift_wrap_description'] : (string) ( $defaults['gift_wrap_description'] ?? '' ) ), 0, 240 ),
 		'gift_wrap_note_enabled'            => array_key_exists( 'gift_wrap_note_enabled', $posted ) ? ! empty( $posted['gift_wrap_note_enabled'] ) : ! empty( $defaults['gift_wrap_note_enabled'] ),
+		'payment_adjustments'               => jluxe_sanitize_cart_checkout_payment_adjustments( $posted['payment_adjustments'] ?? array() ),
 		'checkout_layout'                  => $checkout_layout,
 		'checkout_map_enabled'             => ! empty( $posted['checkout_map_enabled'] ),
 		'show_stepper'                     => ! empty( $posted['show_stepper'] ),
