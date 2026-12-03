@@ -20,5 +20,9 @@
   "devDependencies": {
     "jquery": "3.7.1",
     "jsdom": "26.1.0"
+  },
+  "overrides": {
+    "ws": "^8.23.1",
+    "fast-xml-parser": "^5.12.1"
   }
 }
