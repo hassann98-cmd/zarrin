@@ -5,6 +5,7 @@ import postcss from "postcss";
 
 const theme = readFileSync(new URL("../src/styles/neumorphism-refinements.css", import.meta.url), "utf8");
 const refinements = readFileSync(new URL("../src/styles/neumorphism-refinements.css", import.meta.url), "utf8");
+const homepageProducts = readFileSync(new URL("../inc/homepage/sections-products.php", import.meta.url), "utf8");
 const css = `${theme}\n${refinements}`;
 const prefix = "body.jluxe-design-neumorphism";
 const contrast = (foreground, background) => {
@@ -64,6 +65,39 @@ test("neumorphism gives large sections lighter surfaces and keeps hover raised w
   assert.match(refinements, /\.jluxe-home-section li\.product:hover[\s\S]*?box-shadow: 6px 6px 14px/);
   assert.match(refinements, /\.cp3-pill\.is-active[\s\S]*?background: var\(--neu-recessed\)/);
   assert.match(refinements, /\.jluxe-shipping-card--selected[\s\S]*?background: var\(--neu-recessed\)/);
+});
+
+test("neumorphic home product cards separate section, card, and image surfaces while emphasizing price and add action", () => {
+  const root = postcss.parse(refinements);
+  const rules = [];
+  root.walkRules((rule) => rules.push(rule));
+  const findRule = (fragment) => rules.find((rule) => rule.selector.includes(fragment));
+  const declaration = (rule, property) => rule?.nodes.find((node) => node.type === "decl" && node.prop === property)?.value;
+
+  const section = rules.find((rule) => rule.selector === `${prefix} .jluxe-home-section`);
+  assert.equal(declaration(section, "background"), "var(--neu-bg)");
+  assert.equal(declaration(section, "box-shadow"), "var(--neu-raised)");
+
+  const card = findRule("[data-jluxe-product-card-variant]");
+  assert.equal(declaration(card, "background"), "var(--neu-surface-soft)");
+  assert.equal(declaration(card, "box-shadow"), "var(--neu-raised-small)");
+  assert.equal(declaration(card, "border"), "1px solid rgba(255,252,245,.78)");
+
+  const imageFrame = findRule(".jluxe-product-card > div > a[data-jluxe-product-link]");
+  assert.equal(declaration(imageFrame, "background-color"), "#FAF8F4");
+  assert.equal(declaration(imageFrame, "border-radius"), "14px");
+
+  const currentPrice = rules.find((rule) => rule.selector.includes(".jluxe-product-card-current-price") && declaration(rule, "font-weight"));
+  assert.equal(declaration(currentPrice, "color"), "var(--neu-accent-dark)");
+  assert.equal(declaration(currentPrice, "font-weight"), "700");
+
+  const cta = findRule(".jluxe-product-card .jluxe-product-card-cta.is-available");
+  assert.equal(declaration(cta, "background-color"), "var(--neu-accent)");
+  assert.equal(declaration(cta, "color"), "#FFFFFF");
+  assert.ok(contrast("#FFFFFF", "#2F5E53") >= 4.5, "white CTA label remains WCAG AA readable");
+
+  assert.match(homepageProducts, /data-jluxe-scroller[^>]*class="[^"]*gap-4/);
+  assert.match(homepageProducts, /<ul class="jluxe-pg-[^"]*gap-4/);
 });
 
 test("theme addresses each requested surface and preserves no-overlap and accessibility conventions", () => {

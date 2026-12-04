@@ -613,18 +613,38 @@ body.jluxe-design-neumorphism .jluxe-home-panel {
 }
 body.jluxe-design-neumorphism [data-jluxe-product-card-variant],
 body.jluxe-design-neumorphism .jluxe-home-section li.product {
-  border: 1px solid rgba(255,252,245,.72);
+  border: 1px solid rgba(255,252,245,.78);
   border-radius: 18px;
   background: var(--neu-surface-soft) !important;
   box-shadow: var(--neu-raised-small);
   transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease;
 }
+/* Keep transparent product photography on a clean, slightly warmer picture field. */
+body.jluxe-design-neumorphism .jluxe-product-card > div > a[data-jluxe-product-link] {
+  border-radius: 14px;
+  background-color: #FAF8F4;
+}
+body.jluxe-design-neumorphism .jluxe-home-section li.product > a img {
+  border-radius: 14px;
+  background-color: #FAF8F4;
+}
 body.jluxe-design-neumorphism .jluxe-product-card-title { color: var(--neu-ink); }
-body.jluxe-design-neumorphism .jluxe-product-card-current-price,
+body.jluxe-design-neumorphism .jluxe-product-card-current-price {
+  color: var(--neu-accent-dark);
+  font-weight: 700;
+}
 body.jluxe-design-neumorphism .single-product .summary .price,
 body.jluxe-design-neumorphism .single-product .summary .price .amount { color: var(--neu-accent-dark); }
 body.jluxe-design-neumorphism .jluxe-product-card-old-price,
 body.jluxe-design-neumorphism .single-product .summary .price del { color: var(--neu-muted-ink); }
+/* The available add-to-cart action stays unmistakable against both warm surfaces. */
+body.jluxe-design-neumorphism .jluxe-product-card .jluxe-product-card-cta.is-available,
+body.jluxe-design-neumorphism .jluxe-home-section li.product .jluxe-product-card-cta.is-available {
+  border-color: rgba(255,252,245,.45);
+  background-color: var(--neu-accent);
+  color: #FFFFFF;
+  box-shadow: 3px 3px 8px rgba(47,94,83,.2), -3px -3px 8px rgba(255,252,245,.58);
+}
 body.jluxe-design-neumorphism .jluxe-product-card-sale-badge,
 body.jluxe-design-neumorphism .woocommerce span.onsale {
   border: 1px solid rgba(255,252,245,.3);

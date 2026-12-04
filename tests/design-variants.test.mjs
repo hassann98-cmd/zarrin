@@ -11,6 +11,7 @@ const sitewideCss = readFileSync(new URL("../src/styles/sitewide-design.css", im
 const canvaCss = readFileSync(new URL("../src/styles/variant-canva-home.css", import.meta.url), "utf8");
 const neumorphismCss = readFileSync(new URL("../src/styles/neumorphism-refinements.css", import.meta.url), "utf8");
 const settingsPhp = readFileSync(new URL("../inc/theme-settings.php", import.meta.url), "utf8");
+const themeFunctions = readFileSync(new URL("../functions.php", import.meta.url), "utf8");
 const presetsPhp = readFileSync(new URL("../inc/theme-settings-presets.php", import.meta.url), "utf8");
 const sanitizePhp = readFileSync(new URL("../inc/theme-settings-sanitize.php", import.meta.url), "utf8");
 const adminPhp = readFileSync(new URL("../inc/theme-settings-admin.php", import.meta.url), "utf8");
@@ -178,8 +179,8 @@ test("R355 site-wide green/clay home design stays opt-in and covers the storefro
   assert.match(settings, /name="visual_design\[variant\]"/);
   assert.match(settings, /value="canva_home"/);
   assert.match(settings, /خانهٔ رنگی و خانگی — الهام‌گرفته از Canva/);
-  assert.match(settings, /پالت سبز، کرم و سفالی/);
-  assert.match(settings, /انتخاب‌های جداگانهٔ هدر\/فوتر\/کارت محصول هم باقی می‌مانند/);
+  assert.match(settings, /طرح Canva نیز مستقل از این گزینه است/);
+  assert.match(settings, /انتخاب‌های دیگرِ هدر، فوتر و کارت محصول نیز حفظ می‌شوند/);
   assert.match(adminPhp, /'jluxe-visual-design'\s*=>\s*array\(\s*'visual_design', 'jluxe_sanitize_visual_design'\s*\)/);
   assert.match(adminPhp, /isset\( \$_POST\['visual_design'\] \)/);
   assert.match(mainJs, /\.\/styles\/sitewide-design\.css/);
@@ -210,10 +211,12 @@ test("R355 site-wide green/clay home design stays opt-in and covers the storefro
 
 test("R367 neumorphism is an opt-in, fully scoped site skin with a saved one-step rollback", () => {
   assert.match(settings, /option value="neumorphism"/);
-  assert.match(settings, /برای بازگشت فوری، «نسخهٔ فعلی سایت» را انتخاب و ذخیره کنید/);
-  assert.match(settingsPhp, /'variant'\s*=>\s*'current'/);
+  assert.match(settings, /حالت «نسخهٔ فعلی سایت» پیش‌فرض می‌ماند/);
+  assert.match(settings, /برای بازگشت، «نسخهٔ فعلی سایت» را انتخاب و ذخیره کنید/);
+  assert.match(settingsPhp, /'variant'\s*=>\s*'current'/, "the existing visual design remains the default");
   assert.match(settingsPhp, /jluxe-design-neumorphism/);
   assert.match(sanitizePhp, /'current', 'canva_home', 'neumorphism', 'warm_sage_walnut'/);
+  assert.match(themeFunctions, /elseif \( 'neumorphism' === \$variant \) \{\s*jluxe_enqueue_manifest_stylesheet\( 'src\/styles\/neumorphism-refinements\.css'/, "neumorphism CSS is loaded only for its explicitly selected variant");
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism\s*\{[\s\S]*?--neu-raised:[\s\S]*?--neu-inset:/);
   for (const selector of ["#masthead", ".jluxe-home-section", "[data-jluxe-product-card-variant]", ".single-product .summary", ".jluxe-product-card-current-price", ".jluxe-product-card-sale-badge", ".jluxe-product-card-cta", "#jluxe-footer-root .jluxe-footer-shell"]) {
     assert.ok(neumorphismCss.includes(`body.jluxe-design-neumorphism ${selector}`), `neumorphism styling covers ${selector}`);
