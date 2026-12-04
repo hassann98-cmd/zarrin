@@ -40,6 +40,10 @@ const checkoutScript = extractDocumentedIife(
   " * گیت‌کردنِ واقعیِ مرحله‌ی «روش پرداخت»",
   "/**\n * اینپوتِ پرشِ صفحه",
 );
+const checkoutNavigationScript = extractDocumentedIife(
+  " * Show a clear, reversible loading state while cart/checkout links navigate.",
+  "/** Immediate, truthful product-add feedback; confirmed cart totals stay server-owned. */",
+);
 const postcodeRequirementScript = extractDocumentedIife(
   " * R307 — کد پستی فقط برای نرخِ انتخاب‌شدهٔ ادارهٔ پست",
   "/**\n * R289 — ارقامِ فارسی/عربی",
@@ -303,6 +307,46 @@ test("cart and checkout action rows share responsive RTL buttons with return on 
   assert.match(checkoutTemplate, /class="jluxe-checkout-layout grid/);
   assert.match(checkoutTemplate, /class="jluxe-checkout-panel"/);
   assert.match(checkoutTemplate, /class="jluxe-checkout-summary/);
+});
+
+test("checkout navigation CTAs announce transfer/back navigation, ignore modified clicks and clear on browser return", (t) => {
+  assert.match(storefrontStyles, /\.jluxe-checkout-action-button\[data-jluxe-checkout-navigation-loading\]\s*\{/);
+  assert.match(storefrontStyles, /\.jluxe-checkout-action-button\[data-jluxe-checkout-navigation-loading\]::after\s*\{/);
+  const dom = new JSDOM(
+    `<!doctype html><html><body class="woocommerce-cart">
+      <div class="jluxe-checkout-btn-wrap"><a class="checkout-button" href="/checkout/">ثبت سفارش</a></div>
+      <a data-jluxe-checkout-to-cart href="/cart/">بازگشت به سبد خرید</a>
+    </body></html>`,
+    { url: "https://shop.test/cart/", runScripts: "outside-only", pretendToBeVisual: true },
+  );
+  const { window } = dom;
+  t.after(() => window.close());
+  window.addEventListener("click", (event) => event.preventDefault());
+  window.eval(checkoutNavigationScript);
+  const { document } = window;
+  const proceed = document.querySelector(".checkout-button");
+
+  proceed.click();
+  assert.equal(proceed.getAttribute("aria-busy"), "true");
+  assert.equal(proceed.textContent, "در حال انتقال به صفحهٔ پرداخت…");
+  assert.equal(proceed.classList.contains("is-loading"), true);
+
+  window.dispatchEvent(new window.Event("pageshow"));
+  assert.equal(proceed.hasAttribute("aria-busy"), false, "browser back/BFCache restore clears the old loading state");
+  assert.equal(proceed.textContent, "ثبت سفارش");
+  assert.equal(proceed.classList.contains("is-loading"), false);
+
+  proceed.dispatchEvent(new window.MouseEvent("click", { bubbles: true, button: 0, ctrlKey: true }));
+  assert.equal(proceed.hasAttribute("aria-busy"), false, "opening the link in another tab does not alter the current page");
+
+  document.body.className = "woocommerce-checkout";
+  const backToCart = document.querySelector("[data-jluxe-checkout-to-cart]");
+  backToCart.click();
+  assert.equal(backToCart.getAttribute("aria-busy"), "true");
+  assert.equal(backToCart.textContent, "در حال بازگشت به سبد خرید…");
+  window.dispatchEvent(new window.Event("pageshow"));
+  assert.equal(backToCart.textContent, "بازگشت به سبد خرید");
+  assert.equal(backToCart.hasAttribute("aria-busy"), false);
 });
 
 test("R289 checkout phone/postcode autofill stays natively visible while submitted digits normalize", () => {

@@ -858,6 +858,17 @@ body.woocommerce-checkout #place_order:disabled { opacity: 0.62; cursor: wait; }
   border-color: hsl(var(--primary));
   border-block-start-color: transparent;
 }
+.jluxe-checkout-action-button[data-jluxe-checkout-navigation-loading] {
+  padding-inline-start: 2.4rem;
+  color: hsl(var(--foreground));
+}
+.jluxe-checkout-action-button[data-jluxe-checkout-navigation-loading]::after {
+  inset-inline-start: 0.8rem;
+  margin-inline-start: 0;
+}
+body.woocommerce-cart .jluxe-checkout-btn-wrap .checkout-button[data-jluxe-checkout-navigation-loading] {
+  color: hsl(var(--primary-foreground));
+}
 @media (min-width: 1024px) {
   body.woocommerce-checkout .jluxe-checkout-layout {
     grid-template-columns: minmax(0, 1fr) minmax(19rem, 22rem);

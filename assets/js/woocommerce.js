@@ -55,6 +55,79 @@ function jluxeHaptic() {
 	});
 })();
 
+/**
+ * Show a clear, reversible loading state while cart/checkout links navigate.
+ */
+(function () {
+	var selectors = [
+		{
+			selector: "body.woocommerce-cart .jluxe-checkout-btn-wrap .checkout-button[href]",
+			label: "در حال انتقال به صفحهٔ پرداخت…"
+		},
+		{
+			selector: "body.woocommerce-checkout [data-jluxe-checkout-to-cart][href]",
+			label: "در حال بازگشت به سبد خرید…"
+		}
+	];
+
+	function reset(link) {
+		if (!link || !link.hasAttribute("data-jluxe-checkout-navigation-loading")) {
+			return;
+		}
+		link.textContent = link.getAttribute("data-jluxe-checkout-navigation-original-label") || "";
+		link.removeAttribute("data-jluxe-checkout-navigation-original-label");
+		link.removeAttribute("data-jluxe-checkout-navigation-loading");
+		link.removeAttribute("aria-busy");
+		link.classList.remove("is-loading");
+	}
+
+	function resetAll() {
+		document.querySelectorAll("[data-jluxe-checkout-navigation-loading]").forEach(reset);
+	}
+
+	document.addEventListener("click", function (event) {
+		if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+			return;
+		}
+		var link = event.target.closest("a[href]");
+		if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) {
+			return;
+		}
+		var config = selectors.find(function (item) { return link.matches(item.selector); });
+		if (!config) {
+			return;
+		}
+		try {
+			if (new URL(link.href, window.location.href).origin !== window.location.origin) {
+				return;
+			}
+		} catch (error) {
+			return;
+		}
+		if (link.hasAttribute("data-jluxe-checkout-navigation-loading")) {
+			event.preventDefault();
+			return;
+		}
+
+		link.setAttribute("data-jluxe-checkout-navigation-original-label", link.textContent.trim());
+		link.textContent = config.label;
+		link.setAttribute("data-jluxe-checkout-navigation-loading", "");
+		link.setAttribute("aria-busy", "true");
+		link.classList.add("is-loading");
+
+		// If another handler cancels navigation, do not leave the CTA stuck.
+		window.setTimeout(function () {
+			if (event.defaultPrevented) {
+				reset(link);
+			}
+		}, 0);
+	});
+
+	// pageshow also fires when Back restores this page from the browser cache.
+	// Clear the stale spinner then so the customer can use the CTA again.
+	window.addEventListener("pageshow", resetAll);
+})();
+
 /** Immediate, truthful product-add feedback; confirmed cart totals stay server-owned. */
 (function () {
 	var operations = new Map();
