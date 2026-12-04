@@ -437,7 +437,7 @@ try {
     `);
     check(
       brandCampaignRender.cards === 4 && brandCampaignRender.simple && brandCampaignRender.bestseller,
-      'Real WooCommerce brand campaigns batch manual and primary products while preserving campaign product cards',
+      `Real WooCommerce brand campaigns batch manual and primary products while preserving campaign product cards (${JSON.stringify(brandCampaignRender)})`,
     );
     const bestsellerRender = await phpJson(`
       $section=array('id'=>'integration-bestsellers','title'=>'Integration bestsellers','source'=>'bestsellers','columns_desktop'=>2,'columns_tablet'=>2,'columns_mobile'=>1,'rows'=>1,'hide_out_of_stock'=>false);
