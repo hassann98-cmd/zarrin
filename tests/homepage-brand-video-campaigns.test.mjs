@@ -42,12 +42,15 @@ test("brand video campaign section is registered, editable, sanitized, and rende
   assert.match(homepage, /background_color/);
   assert.match(homepage, /data-desktop-src=/);
   assert.match(homepage, /data-media-fit=/);
+  assert.match(homepage, /include.*prefetch_product_ids/);
+  assert.match(homepage, /discount_cache/);
   assert.match(homepage, /\.jluxe-bvc-picture\[data-media-fit="contain"\] \.jluxe-bvc-poster\{object-fit:contain;background:#fff\}/);
   assert.match(homepage, /\.jluxe-bvc-header h2\{display:block;max-width:68vw;font-size:13px\}/);
   assert.match(homepage, /<picture class="jluxe-bvc-picture" data-media-fit=/);
   assert.match(homepage, /mobile_media_id/);
   assert.match(homepage, /media_fit/);
   assert.match(homepage, /برچسب کوچک بالای عنوان/);
+  assert.match(homepage, /MP4 فشرده با H\.264/);
   assert.match(homepage, /data-jluxe-bvc-fit-for/);
   assert.match(homepage, /jluxe_render_homepage_brand_video_campaigns\( \$section \)/);
   assert.match(homepage, /data-jluxe-brand-campaigns/);

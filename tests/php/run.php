@@ -4403,6 +4403,29 @@ jluxe_render_homepage_brand_video_campaigns( array(
 	'campaigns' => array( array( 'target_type' => 'brand', 'brand_id' => 592, 'media_type' => 'image', 'media_id' => 594 ) ),
 ) );
 $bvc_empty_heading = (string) ob_get_clean();
+$GLOBALS['bvc_auto_queries'] = array();
+ob_start();
+jluxe_render_homepage_brand_video_campaigns( array(
+	'id' => 'bvc-batch-products',
+	'campaigns' => array(
+		array( 'target_type' => 'product', 'product_id' => 598, 'product_ids' => array( 599, 598 ), 'media_type' => 'image', 'media_id' => 594 ),
+		array( 'target_type' => 'product', 'product_id' => 599, 'product_ids' => array( 598, 599 ), 'media_type' => 'video', 'media_id' => 596 ),
+	),
+) );
+$bvc_batched_products = (string) ob_get_clean();
+check(
+	1 === count( $GLOBALS['bvc_auto_queries'] ) &&
+	array( 598, 599 ) === $GLOBALS['bvc_auto_queries'][0]['include'] &&
+	4 === substr_count( $bvc_batched_products, 'jluxe-bvc-product-item' ) &&
+	1 === preg_match( '/<\/a>\s*<button type="button" class="jluxe-bvc-mute"/', $bvc_batched_products ),
+	'homepage campaign cards batch manual/primary product loads and keep the mute control outside the media link'
+);
+ob_start();
+jluxe_render_homepage_brand_video_campaigns( array(
+	'id' => 'bvc-empty-heading', 'title' => '', 'eyebrow' => '',
+	'campaigns' => array( array( 'target_type' => 'brand', 'brand_id' => 592, 'media_type' => 'image', 'media_id' => 594 ) ),
+) );
+$bvc_empty_heading = (string) ob_get_clean();
 check(
 	false !== strpos( $bvc_empty_heading, '<h2>کمپین‌های برندها</h2>' ) && false === strpos( $bvc_empty_heading, 'class="jluxe-bvc-eyebrow"' ),
 	'homepage brand campaigns use a meaningful title fallback and omit an intentionally empty eyebrow'

@@ -425,6 +425,20 @@ try {
       fixtures.simple > 0 && fixtures.soldProduct > 0 && fixtures.coupon > 0 && fixtures.variable > 0 && fixtures.variation > 0 && fixtures.persianVariation > 0 && persianSlugIsEncoded && fixtures.checkoutSlug === "checkout" && fixtures.shippingMethods > 0 && fixtures.shippingEnabled && fixtures.variationNeedsShipping,
       `Actual WooCommerce data stores persist Latin and percent-encoded Persian variations, coupon, custom-checkout page and enabled shippable zone method (${JSON.stringify({ shippingMethods: fixtures.shippingMethods, shippingEnabled: fixtures.shippingEnabled, variationNeedsShipping: fixtures.variationNeedsShipping, persianSlug: fixtures.persianSlug })})`,
     );
+    const brandCampaignRender = await phpJson(`
+      $section=array('id'=>'integration-bvc-batch','title'=>'Integration campaigns','campaigns'=>array(
+        array('target_type'=>'product','product_id'=>${fixtures.simple},'product_ids'=>array(${fixtures.soldProduct}),'media_type'=>'image'),
+        array('target_type'=>'product','product_id'=>${fixtures.soldProduct},'product_ids'=>array(${fixtures.simple}),'media_type'=>'image'),
+      ));
+      ob_start();
+      jluxe_render_homepage_brand_video_campaigns($section);
+      $html=(string)ob_get_clean();
+      return array('cards'=>substr_count($html,'jluxe-bvc-product-item'),'simple'=>false!==strpos($html,'Integration simple product'),'bestseller'=>false!==strpos($html,'Integration bestseller with sales'));
+    `);
+    check(
+      brandCampaignRender.cards === 4 && brandCampaignRender.simple && brandCampaignRender.bestseller,
+      'Real WooCommerce brand campaigns batch manual and primary products while preserving campaign product cards',
+    );
     const bestsellerRender = await phpJson(`
       $section=array('id'=>'integration-bestsellers','title'=>'Integration bestsellers','source'=>'bestsellers','columns_desktop'=>2,'columns_tablet'=>2,'columns_mobile'=>1,'rows'=>1,'hide_out_of_stock'=>false);
       ob_start();

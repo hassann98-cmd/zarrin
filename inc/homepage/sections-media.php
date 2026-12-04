@@ -318,13 +318,41 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 		return $light_contrast >= $dark_contrast ? '#ECEDEF' : '#1F1F1F';
 	};
 	$campaigns = array();
-	foreach ( (array) ( $section['campaigns'] ?? array() ) as $campaign ) {
+	$raw_campaigns = array_values( (array) ( $section['campaigns'] ?? array() ) );
+	$prefetch_product_ids = array();
+	foreach ( array_slice( $raw_campaigns, 0, 6 ) as $raw_campaign ) {
+		if ( ! is_array( $raw_campaign ) ) { continue; }
+		if ( 'product' === ( $raw_campaign['target_type'] ?? '' ) ) {
+			$prefetch_product_ids[] = absint( $raw_campaign['product_id'] ?? 0 );
+		}
+		$prefetch_product_ids = array_merge(
+			$prefetch_product_ids,
+			array_slice( array_map( 'absint', (array) ( $raw_campaign['product_ids'] ?? array() ) ), 0, 12 )
+		);
+	}
+	$prefetch_product_ids = array_values( array_unique( array_filter( $prefetch_product_ids ) ) );
+	$prefetched_products = array();
+	if ( $prefetch_product_ids ) {
+		// Batch selected/primary IDs once instead of calling wc_get_product() for every card.
+		$loaded_products = wc_get_products( array(
+			'status' => 'publish',
+			'include' => $prefetch_product_ids,
+			'limit' => count( $prefetch_product_ids ),
+			'return' => 'objects',
+		) );
+		foreach ( (array) $loaded_products as $loaded_product ) {
+			if ( $loaded_product && is_callable( array( $loaded_product, 'get_id' ) ) ) {
+				$prefetched_products[ (int) $loaded_product->get_id() ] = $loaded_product;
+			}
+		}
+	}
+	foreach ( $raw_campaigns as $campaign ) {
 		if ( ! is_array( $campaign ) ) { continue; }
 		$target_type = in_array( $campaign['target_type'] ?? '', array( 'brand', 'category', 'product' ), true ) ? $campaign['target_type'] : 'brand';
 		$term = null;
 		$primary_product = null;
 		if ( 'product' === $target_type ) {
-			$primary_product = wc_get_product( (int) ( $campaign['product_id'] ?? 0 ) );
+			$primary_product = $prefetched_products[ (int) ( $campaign['product_id'] ?? 0 ) ] ?? false;
 			if ( ! $primary_product || ! $primary_product->is_visible() ) { continue; }
 			$target_name = $primary_product->get_name();
 		} else {
@@ -356,7 +384,7 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 		} else {
 			foreach ( array_slice( $product_ids, 0, $primary_product ? 11 : 12 ) as $product_id ) {
 				if ( $primary_product && (int) $product_id === $primary_product->get_id() ) { continue; }
-				$product = wc_get_product( $product_id );
+				$product = $prefetched_products[ (int) $product_id ] ?? false;
 				if ( $product && $product->is_visible() ) { $products[] = $product; }
 			}
 		}
@@ -429,7 +457,7 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 			</div>
 		</header>
 		<div class="jluxe-bvc-panels">
-			<?php foreach ( $campaigns as $index => $campaign ) : ?>
+			<?php $discount_cache = array(); foreach ( $campaigns as $index => $campaign ) : ?>
 			<div class="jluxe-bvc-panel<?php echo 0 === $index ? ' is-active' : ''; ?>" role="tabpanel" id="<?php echo esc_attr( $id . '-panel-' . $index ); ?>" aria-labelledby="<?php echo esc_attr( $id . '-tab-' . $index ); ?>" <?php echo 0 === $index ? '' : 'hidden'; ?>>
 				<div class="jluxe-bvc-products-rail relative">
 					<ul class="jluxe-bvc-products" data-jluxe-scroller aria-label="محصولات و رسانهٔ <?php echo esc_attr( $campaign['title'] ); ?>">
@@ -443,22 +471,28 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 							<?php if ( 'video' === $campaign['media_type'] && $campaign['media'] ) : ?><button type="button" class="jluxe-bvc-mute" data-jluxe-bvc-mute aria-label="فعال‌کردن صدا" aria-pressed="false"><span aria-hidden="true">♪</span></button><?php endif; ?>
 						</li>
 						<?php foreach ( $campaign['products'] as $product_index => $product ) :
-							$discount_percent = 0;
-							if ( $product->is_type( 'variable' ) ) {
-								$variation_prices = $product->get_variation_prices( true );
-								foreach ( (array) ( $variation_prices['regular_price'] ?? array() ) as $variation_id => $regular_price ) {
-									$sale_price = (float) ( $variation_prices['sale_price'][ $variation_id ] ?? 0 );
-									$regular_price = (float) $regular_price;
-									if ( $regular_price > 0 && $sale_price > 0 && $sale_price < $regular_price ) {
-										$discount_percent = max( $discount_percent, (int) round( 100 - ( $sale_price / $regular_price * 100 ) ) );
+							$product_cache_key = (int) $product->get_id();
+							if ( array_key_exists( $product_cache_key, $discount_cache ) ) {
+								$discount_percent = $discount_cache[ $product_cache_key ];
+							} else {
+								$discount_percent = 0;
+								if ( $product->is_type( 'variable' ) ) {
+									$variation_prices = $product->get_variation_prices( true );
+									foreach ( (array) ( $variation_prices['regular_price'] ?? array() ) as $variation_id => $regular_price ) {
+										$sale_price = (float) ( $variation_prices['sale_price'][ $variation_id ] ?? 0 );
+										$regular_price = (float) $regular_price;
+										if ( $regular_price > 0 && $sale_price > 0 && $sale_price < $regular_price ) {
+											$discount_percent = max( $discount_percent, (int) round( 100 - ( $sale_price / $regular_price * 100 ) ) );
+										}
+									}
+								} else {
+									$regular_price = (float) $product->get_regular_price();
+									$sale_price = (float) $product->get_sale_price();
+									if ( $product->is_on_sale() && $regular_price > 0 && $sale_price > 0 && $sale_price < $regular_price ) {
+										$discount_percent = (int) round( 100 - ( $sale_price / $regular_price * 100 ) );
 									}
 								}
-							} else {
-								$regular_price = (float) $product->get_regular_price();
-								$sale_price = (float) $product->get_sale_price();
-								if ( $product->is_on_sale() && $regular_price > 0 && $sale_price > 0 && $sale_price < $regular_price ) {
-									$discount_percent = (int) round( 100 - ( $sale_price / $regular_price * 100 ) );
-								}
+								$discount_cache[ $product_cache_key ] = $discount_percent;
 							}
 						?>
 						<li class="jluxe-bvc-item jluxe-bvc-product-item" style="--bvc-index:<?php echo esc_attr( (string) ( $product_index + 1 ) ); ?>">

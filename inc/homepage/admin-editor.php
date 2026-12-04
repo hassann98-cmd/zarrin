@@ -362,7 +362,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					jluxe_hb_field_color( $name, 'background_color', 'رنگ پس‌زمینهٔ بخش', (string) ( $section['background_color'] ?? '#7E0820' ) );
 					$brand_options = jluxe_hb_brand_options();
 					$category_options = jluxe_hb_category_options();
-					echo '<p class="description">این سکشن یک نوار کمپین می‌سازد: هر زبانه می‌تواند یک برند، دسته‌بندی یا محصول باشد؛ با انتخاب آن، تصویر/GIF یا ویدیو و ردیف محصولات همان کمپین نمایش داده می‌شود. برچسب کوچک و عنوان بالای زبانه‌ها قابل تغییرند. اگر رسانهٔ موبایل را خالی بگذارید، همان رسانهٔ دسکتاپ در موبایل هم استفاده می‌شود.</p>';
+					echo '<p class="description">این سکشن یک نوار کمپین می‌سازد: هر زبانه می‌تواند یک برند، دسته‌بندی یا محصول باشد؛ با انتخاب آن، تصویر/GIF یا ویدیو و ردیف محصولات همان کمپین نمایش داده می‌شود. برچسب کوچک و عنوان بالای زبانه‌ها قابل تغییرند. اگر رسانهٔ موبایل را خالی بگذارید، همان رسانهٔ دسکتاپ در موبایل هم استفاده می‌شود. برای ویدیو، MP4 فشرده با H.264 و پوستر کم‌حجم پیشنهاد می‌شود؛ ویدیو فقط نزدیک viewport و هنگام فعال‌بودن زبانه بارگذاری می‌شود. برای سبک‌ماندن ردیف، فقط محصولات ضروری هر کمپین را انتخاب کنید (حداکثر ۱۲ محصول).</p>';
 					for ( $ci = 0; $ci < 6; $ci++ ) :
 						$campaign = $section['campaigns'][ $ci ] ?? array();
 						$target_type = in_array( $campaign['target_type'] ?? '', array( 'brand', 'category', 'product' ), true ) ? $campaign['target_type'] : 'brand';
