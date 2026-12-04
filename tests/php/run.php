@@ -486,6 +486,12 @@ if ( $r338_had_fired ) { $GLOBALS['fired'] = $r338_old_fired; } else { unset( $G
 jluxe_enqueue_assets();
 check(isset($GLOBALS['scripts']['jluxe-main'], $GLOBALS['styles']['jluxe-main-0']), 'R02 manifest enqueues JavaScript and CSS');
 check(is_file(JLUXE_ASSET_DIR.'/'.jluxe_vite_manifest()['src/main.js']['file']), 'R02 entry file exists');
+$r426_main_script_args = $GLOBALS['scripts']['jluxe-main'] ?? array();
+$r426_main_script_tag = jluxe_module_script_attrs( '<script src="/assets/compiled/main.js"></script>', 'jluxe-main' );
+check(
+	false === ( $r426_main_script_args[3] ?? null ) && false !== strpos( $r426_main_script_tag, 'type="module"' ),
+	'R426 production entry module is emitted in head and remains deferred by native module semantics'
+);
 ob_start();
 jluxe_assets_admin_notice();
 $asset_admin_notice_output = (string) ob_get_clean();
@@ -624,6 +630,27 @@ $r169_demo_entries = array_intersect_key( $r169_manifest, array_flip( array( 'sr
 check(
 	array() === $r169_demo_entries && false === strpos( $r169_modulepreload_html, 'ProductDetails' ) && false === strpos( $r169_modulepreload_html, 'CartCheckout' ),
 	'R192 mock product, archive, and checkout demos are not built into or preloaded by the storefront'
+);
+
+// R425: hint the shared stylesheet before WordPress emits the stylesheet queue.
+ob_start();
+jluxe_preload_main_stylesheet();
+$r425_css_preload_html = (string) ob_get_clean();
+$r425_css_files = array_values(
+	array_filter(
+		$r169_entry['css'] ?? array(),
+		static fn( $file ): bool => is_file( JLUXE_ASSET_DIR . '/' . ltrim( (string) $file, '/' ) )
+	)
+);
+$r425_css_preload_matches = true;
+foreach ( $r425_css_files as $r425_css_file ) {
+	$r425_css_path = JLUXE_ASSET_DIR . '/' . ltrim( (string) $r425_css_file, '/' );
+	$r425_css_url  = add_query_arg( 'ver', (string) filemtime( $r425_css_path ), JLUXE_ASSET_URI . '/' . ltrim( (string) $r425_css_file, '/' ) );
+	$r425_css_preload_matches = $r425_css_preload_matches && false !== strpos( $r425_css_preload_html, esc_url( $r425_css_url ) );
+}
+check(
+	count( $r425_css_files ) > 0 && substr_count( $r425_css_preload_html, 'rel="preload" as="style"' ) === count( $r425_css_files ) && $r425_css_preload_matches,
+	'R425 shared compiled CSS is preloaded once using the exact versioned URL used by its stylesheet link'
 );
 
 // R161: the shared storefront helper and its jQuery-based dependencies must not hold up first paint.
