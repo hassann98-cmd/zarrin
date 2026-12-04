@@ -11838,6 +11838,21 @@ check(
 	'R355 selecting the site-wide visual system adds one scoped body class'
 );
 $r367_neumorphic = jluxe_sanitize_visual_design( array( 'variant' => 'neumorphism' ), $r355_visual_defaults['visual_design'] );
+$r550_warm_sage_walnut = jluxe_sanitize_visual_design( array( 'variant' => 'warm_sage_walnut' ), $r355_visual_defaults['visual_design'] );
+check(
+	'warm_sage_walnut' === $r550_warm_sage_walnut['variant'],
+	'R550 Warm Sage & Walnut is an independently selectable sanitized visual palette'
+);
+$r550_settings = $r355_visual_defaults;
+$r550_settings['visual_design'] = $r550_warm_sage_walnut;
+update_test_settings( $r550_settings );
+$r550_classes = jluxe_visual_design_body_classes( array( 'site' ) );
+check(
+	in_array( 'jluxe-design-warm-sage-walnut', $r550_classes, true ) &&
+	! in_array( 'jluxe-design-canva-home', $r550_classes, true ) &&
+	! in_array( 'jluxe-design-neumorphism', $r550_classes, true ),
+	'R550 selecting Warm Sage & Walnut applies only its own reversible whole-site body scope'
+);
 $r367_settings = $r355_visual_defaults;
 $r367_settings['visual_design'] = $r367_neumorphic;
 update_test_settings( $r367_settings );

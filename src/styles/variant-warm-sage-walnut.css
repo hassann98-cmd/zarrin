@@ -1,0 +1,374 @@
+/*
+ * Optional Warm Sage & Walnut design system for JLuxe.
+ * This stylesheet is activated only by the saved visual_design.variant setting;
+ * the default palette and the other selectable designs remain untouched.
+ */
+body.jluxe-design-warm-sage-walnut {
+  color-scheme: light;
+  --jluxe-wsw-deep-green: #315B4C;
+  --jluxe-wsw-warm-cream: #E9E1D4;
+  --jluxe-wsw-walnut: #9A765B;
+  --jluxe-wsw-matte-gold: #C6A46B;
+  --jluxe-wsw-pearl: #FAF8F3;
+  --jluxe-wsw-sage: #D7DDD2;
+  --jluxe-wsw-charcoal: #292D29;
+  --jluxe-wsw-terracotta: #B66A54;
+
+  /* Shared semantic tokens consumed by existing React, PHP, and WooCommerce UI. */
+  --background: 42.86 41.18% 96.67%;
+  --foreground: 120 4.65% 16.86%;
+  --primary: 158.57 30% 27.45%;
+  --primary-foreground: 0 0% 100%;
+  --primary-hover: 158.57 30% 22%;
+  --primary-active: 158.57 31% 17%;
+  --secondary: 25.71 25.71% 48.04%;
+  --secondary-foreground: 0 0% 100%;
+  --secondary-hover: 25.71 27% 39%;
+  --accent: 37.58 44.39% 59.8%;
+  --accent-foreground: 120 4.65% 16.86%;
+  --accent-hover: 37.58 44.39% 52%;
+  --surface: 42.86 41.18% 96.67%;
+  --surface-foreground: 120 4.65% 16.86%;
+  --surface-elevated: 37.14 32.31% 87.25%;
+  --text-secondary: 150 8% 31%;
+  --text-muted: 150 6% 38%;
+  --muted: 92.73 13.92% 84.51%;
+  --muted-foreground: 120 4.65% 16.86%;
+  --border: 92.73 13.92% 84.51%;
+  --ring: 158.57 30% 27.45%;
+  --success: 158.57 30% 27.45%;
+  --success-foreground: 0 0% 100%;
+  --warning: 13.47 40.16% 52.16%;
+  --warning-foreground: 120 4.65% 16.86%;
+  --warning-strong: 13.47 40.16% 52.16%;
+  --error: 0 65% 42%;
+  --error-foreground: 0 0% 100%;
+  --info: 158.57 30% 27.45%;
+  --info-foreground: 0 0% 100%;
+  --panel: 37.14 32.31% 87.25%;
+  --panel-border: 92.73 13.92% 84.51%;
+
+  --jluxe-radius-sm: 12px;
+  --jluxe-radius-md: 14px;
+  --jluxe-radius-lg: 18px;
+  --jluxe-radius-xl: 22px;
+  --radius: 14px;
+  --jluxe-space-1: 4px;
+  --jluxe-space-2: 8px;
+  --jluxe-space-3: 12px;
+  --jluxe-space-4: 16px;
+  --jluxe-space-6: 24px;
+  --jluxe-space-8: 32px;
+  --jluxe-rating-color: var(--jluxe-wsw-matte-gold);
+  --boom-star: var(--jluxe-rating-color);
+  --jluxe-sale-color: var(--jluxe-wsw-terracotta);
+  --jluxe-savings-color: var(--jluxe-wsw-deep-green);
+  --jluxe-wsw-border: color-mix(in srgb, var(--jluxe-wsw-sage) 76%, var(--jluxe-wsw-walnut));
+  --jluxe-wsw-shadow: 0 8px 24px rgba(41, 45, 41, .055);
+  --jluxe-wsw-shadow-hover: 0 12px 28px rgba(49, 91, 76, .10);
+  --jluxe-wsw-motion: 160ms;
+
+  background: var(--jluxe-wsw-pearl);
+  color: var(--jluxe-wsw-charcoal);
+}
+
+/* Extend the palette into independently styled header and footer roots. */
+body.jluxe-design-warm-sage-walnut #masthead,
+body.jluxe-design-warm-sage-walnut #jluxe-footer-root {
+  --background: 42.86 41.18% 96.67%;
+  --foreground: 120 4.65% 16.86%;
+  --primary: 158.57 30% 27.45%;
+  --primary-foreground: 0 0% 100%;
+  --primary-hover: 158.57 30% 22%;
+  --primary-active: 158.57 31% 17%;
+  --secondary: 25.71 25.71% 48.04%;
+  --secondary-foreground: 0 0% 100%;
+  --accent: 37.58 44.39% 59.8%;
+  --accent-foreground: 120 4.65% 16.86%;
+  --surface: 42.86 41.18% 96.67%;
+  --surface-foreground: 120 4.65% 16.86%;
+  --surface-elevated: 37.14 32.31% 87.25%;
+  --muted: 92.73 13.92% 84.51%;
+  --muted-foreground: 120 4.65% 16.86%;
+  --border: 92.73 13.92% 84.51%;
+  --ring: 158.57 30% 27.45%;
+}
+
+body.jluxe-design-warm-sage-walnut :is(.site-main, #primary, .site-content, .content-area) {
+  color: var(--jluxe-wsw-charcoal);
+}
+body.jluxe-design-warm-sage-walnut :is(h1, h2, h3, h4, h5, h6, .jluxe-product-card-title) {
+  color: var(--jluxe-wsw-charcoal);
+}
+body.jluxe-design-warm-sage-walnut :is(p, .woocommerce-breadcrumb, .jluxe-breadcrumb, .jluxe-product-card-description) {
+  color: var(--jluxe-wsw-charcoal);
+}
+body.jluxe-design-warm-sage-walnut :is(a, button, input, select, textarea) {
+  transition-duration: var(--jluxe-wsw-motion);
+}
+body.jluxe-design-warm-sage-walnut :focus-visible {
+  outline-color: var(--jluxe-wsw-deep-green);
+  outline-offset: 3px;
+}
+
+/* Warm paper surfaces; geometry and responsive grids remain owned by the base UI. */
+body.jluxe-design-warm-sage-walnut :is(
+  [data-jluxe-product-card-variant],
+  .jluxe-home-section li.product,
+  .jluxe-home-card:not(.jluxe-home-banner),
+  .jluxe-home-panel,
+  .jluxe-blog-card,
+  .jluxe-article-card,
+  .jluxe-product-buybox,
+  .single-product .summary,
+  .single-product .woocommerce-product-gallery,
+  .woocommerce-tabs,
+  .woocommerce-cart .shop_table,
+  .woocommerce-checkout #order_review,
+  .woocommerce-checkout .woocommerce-checkout-payment,
+  .woocommerce-MyAccount-content,
+  .woocommerce-MyAccount-navigation,
+  .jluxe-checkout-panel,
+  .jluxe-checkout-summary,
+  .jluxe-checkout-shipping,
+  .jluxe-payment-card,
+  .jluxe-checkout-card,
+  .jluxe-account-card
+) {
+  border-color: var(--jluxe-wsw-border);
+  border-radius: var(--jluxe-radius-lg);
+  background-color: var(--jluxe-wsw-pearl);
+  box-shadow: var(--jluxe-wsw-shadow);
+}
+body.jluxe-design-warm-sage-walnut :is(.jluxe-home-section, .jluxe-checkout-panel, .jluxe-checkout-summary) {
+  border-radius: var(--jluxe-radius-xl);
+}
+body.jluxe-design-warm-sage-walnut .jluxe-home-section {
+  border: 1px solid var(--jluxe-wsw-border);
+  background: var(--jluxe-wsw-pearl);
+  box-shadow: var(--jluxe-wsw-shadow);
+}
+body.jluxe-design-warm-sage-walnut :is(.jluxe-home-section:nth-of-type(3n + 2), .jluxe-home-panel--featured) {
+  background-color: var(--jluxe-wsw-warm-cream);
+}
+body.jluxe-design-warm-sage-walnut :is(.jluxe-home-section h2, .jluxe-home-section h3, .jluxe-section-heading) {
+  color: var(--jluxe-wsw-charcoal);
+}
+
+/* Header, navigation, dropdowns, and footer use mostly opaque surfaces (no costly glass blur). */
+body.jluxe-design-warm-sage-walnut #masthead .jluxe-header-bar {
+  border-bottom: 1px solid var(--jluxe-wsw-border);
+  background: var(--jluxe-wsw-pearl);
+  box-shadow: 0 4px 16px rgba(41, 45, 41, .045);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body.jluxe-design-warm-sage-walnut #masthead > .hidden.border-t nav {
+  border: 1px solid var(--jluxe-wsw-border);
+  border-radius: var(--jluxe-radius-lg);
+  background: var(--jluxe-wsw-sage);
+  color: var(--jluxe-wsw-charcoal);
+  box-shadow: none;
+}
+body.jluxe-design-warm-sage-walnut #masthead :is(.group > div, .jluxe-header-categories-panel, [role="menu"]) {
+  border-color: var(--jluxe-wsw-border);
+  border-radius: var(--jluxe-radius-lg);
+  background: var(--jluxe-wsw-pearl);
+  color: var(--jluxe-wsw-charcoal);
+  box-shadow: var(--jluxe-wsw-shadow-hover);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body.jluxe-design-warm-sage-walnut #masthead #jluxe-header-categories-menu :is(.jluxe-header-categories-trigger, .jluxe-header-categories-toggle) {
+  border-color: var(--jluxe-wsw-border);
+  background: var(--jluxe-wsw-sage);
+  color: var(--jluxe-wsw-charcoal);
+  box-shadow: none;
+}
+body.jluxe-design-warm-sage-walnut #masthead #jluxe-header-categories-menu .jluxe-header-categories-icon {
+  background: var(--jluxe-wsw-deep-green);
+  color: #fff;
+}
+body.jluxe-design-warm-sage-walnut #masthead #jluxe-header-categories-menu .jluxe-header-categories-chevron-wrap {
+  border-color: var(--jluxe-wsw-matte-gold);
+  color: var(--jluxe-wsw-charcoal);
+}
+body.jluxe-design-warm-sage-walnut #masthead [data-jluxe-header-grid="search"] input[type="search"] {
+  min-height: 50px;
+  border: 1px solid var(--jluxe-wsw-border);
+  border-radius: var(--jluxe-radius-md);
+  background: var(--jluxe-wsw-pearl);
+  color: var(--jluxe-wsw-charcoal);
+  box-shadow: none;
+}
+body.jluxe-design-warm-sage-walnut #masthead [data-jluxe-header-grid="search"] input[type="search"]:focus {
+  border-color: var(--jluxe-wsw-deep-green);
+  box-shadow: 0 0 0 3px rgba(49, 91, 76, .14);
+}
+body.jluxe-design-warm-sage-walnut #masthead [data-jluxe-header-grid="account"] {
+  border: 1px solid var(--jluxe-wsw-deep-green);
+  border-radius: var(--jluxe-radius-md);
+  background: var(--jluxe-wsw-deep-green);
+  color: #fff;
+  box-shadow: none;
+}
+body.jluxe-design-warm-sage-walnut #masthead [data-jluxe-header-grid="cart"] {
+  border: 1px solid var(--jluxe-wsw-border);
+  border-radius: var(--jluxe-radius-md);
+  background: var(--jluxe-wsw-pearl);
+  color: var(--jluxe-wsw-charcoal);
+  box-shadow: none;
+}
+body.jluxe-design-warm-sage-walnut #jluxe-footer-root {
+  background: var(--jluxe-wsw-warm-cream);
+  color: var(--jluxe-wsw-charcoal);
+}
+body.jluxe-design-warm-sage-walnut #jluxe-footer-root .jluxe-footer-shell {
+  border: 1px solid var(--jluxe-wsw-border);
+  border-radius: var(--jluxe-radius-xl);
+  background: var(--jluxe-wsw-pearl);
+  box-shadow: var(--jluxe-wsw-shadow);
+}
+body.jluxe-design-warm-sage-walnut #jluxe-footer-root :is(.jluxe-footer-feature-grid, .jluxe-footer-feature-card, .jluxe-footer-link-column, .jluxe-site-badges-section) {
+  border-color: var(--jluxe-wsw-border);
+  border-radius: var(--jluxe-radius-lg);
+  background: var(--jluxe-wsw-sage);
+  color: var(--jluxe-wsw-charcoal);
+  box-shadow: none;
+}
+body.jluxe-design-warm-sage-walnut #jluxe-footer-root a {
+  color: var(--jluxe-wsw-charcoal);
+}
+body.jluxe-design-warm-sage-walnut #jluxe-footer-root a:hover {
+  color: var(--jluxe-wsw-deep-green);
+}
+
+/* Primary actions stay deep green; gold is decorative only, terracotta is reserved for sale cues. */
+body.jluxe-design-warm-sage-walnut :is(
+  .button,
+  .wp-element-button,
+  .woocommerce a.button:not(.jluxe-product-card-cta),
+  .woocommerce button.button,
+  .woocommerce input.button,
+  .woocommerce #respond input#submit,
+  .single_add_to_cart_button,
+  .checkout-button,
+  .jluxe-product-card-cta,
+  .jluxe-checkout-action-button--primary,
+  #place_order
+) {
+  min-height: 48px;
+  border: 1px solid var(--jluxe-wsw-deep-green);
+  border-radius: var(--jluxe-radius-md);
+  background: var(--jluxe-wsw-deep-green);
+  color: #fff;
+  box-shadow: none;
+  transition: background-color var(--jluxe-wsw-motion) ease, border-color var(--jluxe-wsw-motion) ease, transform var(--jluxe-wsw-motion) ease;
+}
+body.jluxe-design-warm-sage-walnut :is(.button, .wp-element-button, .woocommerce button.button, .single_add_to_cart_button, .checkout-button, .jluxe-product-card-cta, .jluxe-checkout-action-button--primary):hover {
+  border-color: var(--jluxe-wsw-deep-green);
+  background: #27483C;
+  color: #fff;
+  transform: translateY(-1px);
+}
+body.jluxe-design-warm-sage-walnut :is(.jluxe-button--secondary, .button.alt, .woocommerce a.button.alt) {
+  border-color: var(--jluxe-wsw-walnut);
+  background: var(--jluxe-wsw-walnut);
+  color: #fff;
+}
+body.jluxe-design-warm-sage-walnut :is(.jluxe-product-card-sale-badge, .woocommerce span.onsale, .jluxe-sale-badge) {
+  border: 1px solid var(--jluxe-wsw-terracotta);
+  border-radius: 999px;
+  background: var(--jluxe-wsw-warm-cream);
+  color: var(--jluxe-wsw-charcoal);
+  box-shadow: none;
+}
+body.jluxe-design-warm-sage-walnut :is(.jluxe-product-card-current-price, .single-product .summary .price, .single-product .summary .price .amount) {
+  color: var(--jluxe-wsw-deep-green);
+}
+body.jluxe-design-warm-sage-walnut :is(.jluxe-product-card-old-price, .single-product .summary .price del) {
+  color: var(--jluxe-wsw-text-muted, #59615A);
+}
+body.jluxe-design-warm-sage-walnut :is(.jluxe-section-kicker, .jluxe-home-section .jluxe-home-section-icon) {
+  color: var(--jluxe-wsw-walnut);
+}
+
+/* Inputs: comfortable touch size, low-contrast borders, and a clear green focus state. */
+body.jluxe-design-warm-sage-walnut :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]),
+  textarea,
+  select,
+  .select2-container--default .select2-selection--single
+) {
+  min-height: 50px;
+  border: 1px solid var(--jluxe-wsw-border);
+  border-radius: var(--jluxe-radius-md);
+  background-color: var(--jluxe-wsw-pearl);
+  color: var(--jluxe-wsw-charcoal);
+  box-shadow: none;
+}
+body.jluxe-design-warm-sage-walnut :is(input, textarea, select):focus {
+  border-color: var(--jluxe-wsw-deep-green);
+  box-shadow: 0 0 0 3px rgba(49, 91, 76, .14);
+  outline: none;
+}
+body.jluxe-design-warm-sage-walnut :is(input[type="checkbox"], input[type="radio"], .variable-item, .reset_variations) {
+  accent-color: var(--jluxe-wsw-deep-green);
+}
+body.jluxe-design-warm-sage-walnut :is(.cp3-pill, [data-jluxe-variation-value], .jluxe-pa-row) {
+  border-color: var(--jluxe-wsw-border);
+  border-radius: var(--jluxe-radius-md);
+  background: var(--jluxe-wsw-pearl);
+  color: var(--jluxe-wsw-charcoal);
+  box-shadow: none;
+}
+body.jluxe-design-warm-sage-walnut :is(.cp3-pill.is-active, .jluxe-pa-row.is-selected, [data-jluxe-variation-value][aria-pressed="true"]) {
+  border-color: var(--jluxe-wsw-deep-green);
+  background: var(--jluxe-wsw-sage);
+  color: var(--jluxe-wsw-charcoal);
+}
+
+/* Feedback/toasts stay compact and legible; no persistent blurred/glass layers. */
+body.jluxe-design-warm-sage-walnut :is(.woocommerce-message, .woocommerce-info, .woocommerce-error, .jluxe-toast, [role="status"][data-toast]) {
+  border: 1px solid var(--jluxe-wsw-border);
+  border-radius: var(--jluxe-radius-md);
+  background: var(--jluxe-wsw-pearl);
+  color: var(--jluxe-wsw-charcoal);
+  box-shadow: var(--jluxe-wsw-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body.jluxe-design-warm-sage-walnut :is(.woocommerce-message, .jluxe-toast, [role="status"][data-toast]) {
+  border-inline-start: 3px solid var(--jluxe-wsw-deep-green);
+}
+body.jluxe-design-warm-sage-walnut :is(.woocommerce-error, .jluxe-product-notice--warning) {
+  border-inline-start: 3px solid var(--jluxe-wsw-terracotta);
+}
+body.jluxe-design-warm-sage-walnut :is(.woocommerce-info, .jluxe-product-notice--info) {
+  border-inline-start: 3px solid var(--jluxe-wsw-walnut);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body.jluxe-design-warm-sage-walnut :is([data-jluxe-product-card-variant], .jluxe-home-section li.product, .jluxe-blog-card, .jluxe-article-card):hover {
+    border-color: color-mix(in srgb, var(--jluxe-wsw-walnut) 42%, var(--jluxe-wsw-sage));
+    box-shadow: var(--jluxe-wsw-shadow-hover);
+    transform: translateY(-2px);
+  }
+}
+
+@media (max-width: 767px) {
+  body.jluxe-design-warm-sage-walnut :is(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]), textarea, select) {
+    min-height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.jluxe-design-warm-sage-walnut *,
+  body.jluxe-design-warm-sage-walnut *::before,
+  body.jluxe-design-warm-sage-walnut *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

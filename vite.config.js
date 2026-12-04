@@ -51,6 +51,7 @@ export default defineConfig({
         "design-variants": "src/styles/design-variants.css",
         "variant-canva-home": "src/styles/variant-canva-home.css",
         "neumorphism-refinements": "src/styles/neumorphism-refinements.css",
+        "variant-warm-sage-walnut": "src/styles/variant-warm-sage-walnut.css",
         "route-product": "src/styles/route-product.css",
         "route-cart-checkout": "src/styles/route-cart-checkout.css",
         "route-account-auth": "src/styles/route-account-auth.css",

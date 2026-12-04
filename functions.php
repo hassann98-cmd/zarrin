@@ -456,6 +456,8 @@ function jluxe_enqueue_assets() {
 		jluxe_enqueue_manifest_stylesheet( 'src/styles/variant-canva-home.css', 'jluxe-variant-canva-home' );
 	} elseif ( 'neumorphism' === $variant ) {
 		jluxe_enqueue_manifest_stylesheet( 'src/styles/neumorphism-refinements.css', 'jluxe-neumorphism-refinements' );
+	} elseif ( 'warm_sage_walnut' === $variant ) {
+		jluxe_enqueue_manifest_stylesheet( 'src/styles/variant-warm-sage-walnut.css', 'jluxe-variant-warm-sage-walnut' );
 	}
 
 	$js_path = JLUXE_ASSET_DIR . '/' . $entry_data['file'];
@@ -474,6 +476,7 @@ function jluxe_assets_admin_notice(): void {
 		'src/styles/design-variants.css',
 		'src/styles/variant-canva-home.css',
 		'src/styles/neumorphism-refinements.css',
+		'src/styles/variant-warm-sage-walnut.css',
 		'src/styles/route-product.css',
 		'src/styles/route-cart-checkout.css',
 		'src/styles/route-account-auth.css',
@@ -534,7 +537,9 @@ add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_img_skeleton' );
  */
 function jluxe_mobile_theme_color(): void {
 	$settings = jluxe_get_theme_settings();
-	$default  = sanitize_hex_color( (string) ( $settings['colors']['background'] ?? '#FAE8FD' ) ) ?: '#FAE8FD';
+	$default  = 'warm_sage_walnut' === ( $settings['visual_design']['variant'] ?? 'current' )
+		? '#FAF8F3'
+		: ( sanitize_hex_color( (string) ( $settings['colors']['background'] ?? '#FAE8FD' ) ) ?: '#FAE8FD' );
 	printf( '<meta name="theme-color" content="%s">' . "\n", esc_attr( (string) apply_filters( 'jluxe_theme_color', $default ) ) );
 }
 add_action( 'wp_head', 'jluxe_mobile_theme_color', 2 );

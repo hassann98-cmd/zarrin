@@ -325,5 +325,14 @@
     ],
     "src": "src/styles/variant-canva-home.css",
     "isEntry": true
+  },
+  "src/styles/variant-warm-sage-walnut.css": {
+    "file": "assets/variant-warm-sage-walnut-BYyOBSE4.css",
+    "name": "variant-warm-sage-walnut",
+    "names": [
+      "variant-warm-sage-walnut.css"
+    ],
+    "src": "src/styles/variant-warm-sage-walnut.css",
+    "isEntry": true
   }
 }

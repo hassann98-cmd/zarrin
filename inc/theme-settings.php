@@ -322,7 +322,7 @@ function jluxe_theme_settings_defaults(): array {
 		// Optional, site-wide visual system. Keep the existing storefront as
 		// the default; selecting a new design changes presentation only.
 		'visual_design' => array(
-			'variant' => 'current', // current | canva_home | neumorphism
+			'variant' => 'current', // current | canva_home | neumorphism | warm_sage_walnut
 		),
 		'shop' => array(
 			'products_per_page'          => 12,
@@ -2723,6 +2723,9 @@ function jluxe_visual_design_body_classes( array $classes ): array {
 	}
 	if ( 'neumorphism' === $variant && ! in_array( 'jluxe-design-neumorphism', $classes, true ) ) {
 		$classes[] = 'jluxe-design-neumorphism';
+	}
+	if ( 'warm_sage_walnut' === $variant && ! in_array( 'jluxe-design-warm-sage-walnut', $classes, true ) ) {
+		$classes[] = 'jluxe-design-warm-sage-walnut';
 	}
 	return $classes;
 }

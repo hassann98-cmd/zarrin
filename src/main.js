@@ -39,6 +39,8 @@ if (import.meta.env.DEV) {
     devStyles.push(import("./styles/variant-canva-home.css"));
   } else if (assetConfig.visualVariant === "neumorphism") {
     devStyles.push(import("./styles/neumorphism-refinements.css"));
+  } else if (assetConfig.visualVariant === "warm_sage_walnut") {
+    devStyles.push(import("./styles/variant-warm-sage-walnut.css"));
   }
   if (devStyles.length) Promise.all(devStyles).catch((error) => console.error("[jluxe] route CSS failed to load", error));
 }

@@ -1274,7 +1274,7 @@ function jluxe_render_colors_typography_page(): void {
 			<div class="jluxe-hb-section-body">
 				<form method="post">
 					<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
-					<p class="description">یک ظاهر کامل و اختیاری برای صفحهٔ اصلی و فروشگاه، شامل هدر، فوتر، کارت‌های محصول، دکمه‌ها، فرم‌ها و کادرها. فقط لایهٔ بصری تغییر می‌کند؛ محتوای واقعی PHP/WooCommerce، سئو و تعامل‌ها حفظ می‌شوند. «نسخهٔ فعلی» پیش‌فرض است و انتخاب‌های جداگانهٔ هدر/فوتر/کارت محصول هم باقی می‌مانند.</p>
+					<p class="description">یک ظاهر کامل و اختیاری برای کل سایت، شامل هدر، فوتر، کارت‌های محصول، دکمه‌ها، فرم‌ها، سبد، تسویه‌حساب و صفحات محتوا. فقط لایهٔ بصری تغییر می‌کند؛ محتوای واقعی PHP/WooCommerce، سئو و تعامل‌ها حفظ می‌شوند. «نسخهٔ فعلی» پیش‌فرض است و انتخاب‌های جداگانهٔ هدر/فوتر/کارت محصول هم باقی می‌مانند. «مریم‌گلی و گردویی» پالت مستقل سبز عمیق، کرم گرم، گردویی، طلایی مات، سفید صدفی، مریم‌گلی، ذغالی گرم و تراکوتا را با گوشه‌های نرم، کنتراست خوانا و حرکت کم‌دامنه اعمال می‌کند؛ طلایی فقط برای جزئیات است و برای متن کوچک استفاده نمی‌شود. برای بازگشت، «نسخهٔ فعلی سایت» را انتخاب و ذخیره کنید.</p>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th scope="row"><label for="jluxe-visual-design-variant">سبک کلی فروشگاه</label></th>
@@ -1283,6 +1283,7 @@ function jluxe_render_colors_typography_page(): void {
 									<option value="current" <?php selected( $settings['visual_design']['variant'] ?? 'current', 'current' ); ?>>نسخهٔ فعلی سایت (پیش‌فرض)</option>
 									<option value="canva_home" <?php selected( $settings['visual_design']['variant'] ?? 'current', 'canva_home' ); ?>>خانهٔ رنگی و خانگی — الهام‌گرفته از Canva</option>
 									<option value="neumorphism" <?php selected( $settings['visual_design']['variant'] ?? 'current', 'neumorphism' ); ?>>نئومورفیسم — سطح‌های نرم و برجسته (اختیاری)</option>
+									<option value="warm_sage_walnut" <?php selected( $settings['visual_design']['variant'] ?? 'current', 'warm_sage_walnut' ); ?>>مریم‌گلی و گردویی — پالت لوکس و گرم (اختیاری)</option>
 								</select>
 								<p class="description">طرح نئومورفیسم، سطح‌های برجسته و فرورفتهٔ لطیف را با پس‌زمینهٔ سبز نعنایی، تأکیدهای فیروزه‌ای و مرجانیِ شاد و کنتراست خوانا روی هدر، صفحهٔ اصلی، بلاگ، فروشگاه، محصول، سبد، تسویه‌حساب، حساب کاربری و فوتر اعمال می‌کند. این لایه فقط ظاهر را عوض می‌کند و محتوا، چیدمان واکنش‌گرا و رفتارها را دست‌نخورده می‌گذارد. برای بازگشت فوری، «نسخهٔ فعلی سایت» را انتخاب و ذخیره کنید؛ هیچ تنظیم رنگ یا داده‌ای حذف نمی‌شود. در طرح خانهٔ رنگی، پالت سبز، کرم و سفالی اولویت دارد و با بازگشت به نسخهٔ فعلی رنگ‌های ذخیره‌شده دوباره اعمال می‌شوند. این طرح الهام‌گرفته از Canva است، اما در Canva ساخته نشده و از فایل یا قالب اختصاصی آن استفاده نمی‌کند.</p>
 							</td>
