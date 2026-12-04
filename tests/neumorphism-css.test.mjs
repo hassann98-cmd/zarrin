@@ -26,12 +26,43 @@ test("neumorphic theme stylesheets parse and new selectors remain opt-in scoped"
 });
 
 test("neumorphism palette and sale/action foregrounds meet WCAG AA", () => {
-  assert.match(theme, /--neu-bg:\s*#EAF5EE/i);
+  assert.match(theme, /--neu-bg:\s*#ECF6F0/i);
+  assert.match(theme, /--neu-surface-soft:\s*#F3FAF6/i);
+  assert.match(theme, /--neu-raised-small:\s*4px 4px 10px rgba\(164, 189, 173, \.45\)/i);
+  assert.match(theme, /--neu-raised:\s*8px 8px 20px rgba\(164, 189, 173, \.34\)/i);
+  assert.match(theme, /--neu-inset:\s*inset 3px 3px 7px rgba\(150, 176, 160, \.42\)/i);
   assert.match(theme, /--neu-accent:\s*#087F75/i);
+  assert.match(theme, /--neu-accent-dark:\s*#065D55/i);
   assert.doesNotMatch(theme, /#5146A5|#403681|247 40% 46/);
-  for (const color of ["#087F75", "#075E56", "#C04F31"]) {
+  for (const color of ["#087F75", "#065D55", "#C04F31"]) {
     assert.ok(contrast(color, "#FFFFFF") >= 4.5, `${color} on white has insufficient contrast`);
   }
+  assert.ok(contrast("#1E312A", "#F3FAF6") >= 4.5, "body text remains readable on the soft surface");
+  assert.ok(contrast("#065D55", "#DFF0E6") >= 4.5, "selected-state labels remain readable on the pale teal surface");
+});
+
+test("neumorphism gives large sections lighter surfaces and keeps hover raised while active is inset", () => {
+  const root = postcss.parse(refinements);
+  const rules = [];
+  root.walkRules((rule) => rules.push(rule));
+  const declaration = (rule, property) => rule.nodes.find((node) => node.type === "decl" && node.prop === property)?.value;
+  const cardRule = rules.find((rule) => rule.selector.includes("[data-jluxe-product-card-variant]") && rule.selector.includes(".jluxe-home-section li.product"));
+  assert.ok(cardRule);
+  assert.equal(declaration(cardRule, "background"), "var(--neu-surface-soft)");
+  assert.equal(cardRule.nodes.find((node) => node.type === "decl" && node.prop === "background").important, true);
+  const hoverRule = [...rules].reverse().find((rule) => rule.selector.includes(".jluxe-product-card-cta") && rule.selector.includes(":hover:not(:disabled)"));
+  assert.ok(hoverRule);
+  assert.doesNotMatch(declaration(hoverRule, "box-shadow") || "", /inset/i, "hover stays raised instead of looking pressed");
+  assert.equal(declaration(hoverRule, "transform"), "translateY(-1px)");
+  const activeRule = [...rules].reverse().find((rule) => rule.selector.includes(".jluxe-product-card-cta") && rule.selector.includes(":active:not(:disabled)"));
+  assert.ok(activeRule);
+  assert.equal(declaration(activeRule, "box-shadow"), "var(--neu-inset)");
+  const hoverActiveRule = [...rules].reverse().find((rule) => rule.selector.includes(".jluxe-product-card-cta.is-available:hover:active:not(:disabled)"));
+  assert.ok(hoverActiveRule, "a pressed pointer overrides the hover shadow with the inset state");
+  assert.equal(declaration(hoverActiveRule, "box-shadow"), "var(--neu-inset)");
+  assert.match(refinements, /\.jluxe-home-section li\.product:hover[\s\S]*?box-shadow: 6px 6px 14px/);
+  assert.match(refinements, /\.cp3-pill\.is-active[\s\S]*?background: #DFF0E6/);
+  assert.match(refinements, /\.jluxe-shipping-card--selected[\s\S]*?background: #DFF0E6/);
 });
 
 test("theme addresses each requested surface and preserves no-overlap and accessibility conventions", () => {
