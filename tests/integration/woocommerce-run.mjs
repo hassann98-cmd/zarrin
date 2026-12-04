@@ -433,7 +433,7 @@ try {
       ob_start();
       jluxe_render_homepage_brand_video_campaigns($section);
       $html=(string)ob_get_clean();
-      return array('cards'=>substr_count($html,'jluxe-bvc-product-item'),'simple'=>false!==strpos($html,'Integration simple product'),'bestseller'=>false!==strpos($html,'Integration bestseller with sales'));
+      return array('cards'=>substr_count($html,'<li class="jluxe-bvc-item jluxe-bvc-product-item"'),'simple'=>false!==strpos($html,'Integration simple product'),'bestseller'=>false!==strpos($html,'Integration bestseller with sales'));
     `);
     check(
       brandCampaignRender.cards === 4 && brandCampaignRender.simple && brandCampaignRender.bestseller,

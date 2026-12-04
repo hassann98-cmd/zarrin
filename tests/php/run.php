@@ -4416,7 +4416,7 @@ $bvc_batched_products = (string) ob_get_clean();
 check(
 	1 === count( $GLOBALS['bvc_auto_queries'] ) &&
 	array( 598, 599 ) === $GLOBALS['bvc_auto_queries'][0]['include'] &&
-	4 === substr_count( $bvc_batched_products, 'jluxe-bvc-product-item' ) &&
+	4 === substr_count( $bvc_batched_products, '<li class="jluxe-bvc-item jluxe-bvc-product-item"' ) &&
 	1 === preg_match( '/<\/a>\s*<button type="button" class="jluxe-bvc-mute"/', $bvc_batched_products ),
 	'homepage campaign cards batch manual/primary product loads and keep the mute control outside the media link'
 );
