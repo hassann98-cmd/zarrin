@@ -1,9 +1,9 @@
 /*
 Theme Name: زرین
-Build: JLUXE 1.7.418 — STOREFRONT OPTIMIZATION
+Build: JLUXE 1.7.419 — STOREFRONT OPTIMIZATION
 Author: زرین
 Description: پوسته‌ی اختصاصی زرین — وردپرس/WooCommerce با جزیره‌های React.
-Version: 1.7.418
+Version: 1.7.419
 Requires at least: 6.0
 Requires PHP: 8.0
 Text Domain: jluxe
@@ -43,15 +43,6 @@ Text Domain: jluxe
   direction: rtl;
   unicode-bidi: isolate;
   flex-direction: row;
-}
-.woocommerce-info .woocommerce-Price-currencySymbol {
-  display: none !important;
-}
-.woocommerce-info .woocommerce-Price-amount::after {
-  content: " تومان";
-  color: hsl(var(--text-secondary));
-  font-size: 0.8em;
-  font-weight: 500;
 }
 .woocommerce-info .woocommerce-Price-currencySymbol svg {
   width: 0.85em;

@@ -15,7 +15,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLUXE_SETTINGS_OPTION = 'jluxe_theme_settings';
-const JLUXE_SETTINGS_VERSION = 24;
+const JLUXE_SETTINGS_VERSION = 25;
 
 /**
  * مهاجرت سبک: گزینه‌های اختصاصی پوسته لازم نیست در alloptions لود شوند.
@@ -374,6 +374,7 @@ function jluxe_theme_settings_defaults(): array {
 			'checkout_map_enabled'            => true,
 			'show_stepper'                    => true,
 			'show_cart_coupon'                => true,
+			'cart_fragments_compatibility'    => false,
 			'cart_empty_message_enabled'      => false,
 			'cart_empty_return_enabled'       => true,
 			'cart_shipping_notice_enabled'    => false,
@@ -413,7 +414,7 @@ function jluxe_theme_settings_defaults(): array {
 				'checkout_step_shipping'        => 'اطلاعات ارسال',
 				'checkout_step_payment'         => 'نحوه پرداخت',
 				'checkout_step_done'            => 'پایان خرید',
-				'checkout_no_js_notice'         => 'برای تکمیل خرید، جاوااسکریپت مرورگر باید فعال باشد.',
+				'checkout_no_js_notice'         => 'جاوااسکریپت فعال نیست؛ فرم کامل به‌صورت یک‌صفحه‌ای نمایش داده شده است. پیش از ثبت سفارش، مبلغ را با دکمهٔ «به‌روزرسانی مبلغ» بررسی کنید.',
 				'checkout_no_js_back'           => 'بازگشت به سبد خرید',
 				'checkout_billing_heading'      => 'اطلاعات ارسال',
 				'checkout_first_name_label'     => 'نام',
@@ -2638,6 +2639,15 @@ function jluxe_migrate_settings_v24( array $settings ): array {
 	return $settings;
 }
 
+function jluxe_migrate_settings_v25( array $settings ): array {
+	$legacy_notice = 'برای تکمیل خرید، جاوااسکریپت مرورگر باید فعال باشد.';
+	$new_notice    = 'جاوااسکریپت فعال نیست؛ فرم کامل به‌صورت یک‌صفحه‌ای نمایش داده شده است. پیش از ثبت سفارش، مبلغ را با دکمهٔ «به‌روزرسانی مبلغ» بررسی کنید.';
+	if ( ( $settings['cart_checkout']['copy']['checkout_no_js_notice'] ?? null ) === $legacy_notice ) {
+		$settings['cart_checkout']['copy']['checkout_no_js_notice'] = $new_notice;
+	}
+	return $settings;
+}
+
 function jluxe_migrate_settings_to_current_version( array $settings, int $stored_version ): array {
 	$migrations = array(
 		2 => 'jluxe_migrate_settings_v2',
@@ -2663,6 +2673,7 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
 		22 => 'jluxe_migrate_settings_v22',
 		23 => 'jluxe_migrate_settings_v23',
 		24 => 'jluxe_migrate_settings_v24',
+		25 => 'jluxe_migrate_settings_v25',
 	);
 	foreach ( $migrations as $target_version => $migration ) {
 		if ( $stored_version < $target_version ) {

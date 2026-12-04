@@ -194,14 +194,14 @@ function bootCheckout({
       </nav>` : ""}
       <form class="checkout woocommerce-checkout">
         <div id="customer_details"><h3>اطلاعات ارسال</h3>${cityMarkup}</div>
-        <div id="jluxe-payment-column" hidden>
+        <div id="jluxe-payment-column">
           <div id="payment">
             ${paymentMarkup}
             <p data-jluxe-payment-error hidden>روش پرداخت را انتخاب کنید.</p>
           </div>
         </div>
         <div id="order_review">${shippingMarkup}</div>
-        <div id="jluxe-payment-submit" hidden>
+        <div id="jluxe-payment-submit">
           <div class="form-row place-order mt-4">
             <label><input id="terms" type="checkbox" name="terms" value="1"> شرایط را می‌پذیرم</label>
             <div class="jluxe-checkout-place-order-row jluxe-checkout-action-row">

@@ -220,6 +220,13 @@ $tracking_upgrade = jluxe_migrate_settings_v24( array( 'mobile' => array(
 ) ) );
 check( 'order-tracking' === $tracking_upgrade['mobile']['nav_items'][0]['icon'] && 'package' === $tracking_upgrade['mobile']['nav_items'][1]['icon'] && 'heart' === $tracking_upgrade['mobile']['nav_items'][2]['icon'], 'tracking SVG migration replaces only the old tracking placeholder, preserving other/custom icons' );
 check( 'order-tracking' === $tracking_upgrade['mobile']['floating_nav_items'][0]['icon'] && 'package' === $tracking_upgrade['mobile']['floating_nav_items'][1]['icon'], 'floating tracking action gets the supplied SVG without changing unrelated actions' );
+$r549_legacy_notice = jluxe_migrate_settings_v25( array( 'cart_checkout' => array( 'copy' => array( 'checkout_no_js_notice' => 'برای تکمیل خرید، جاوااسکریپت مرورگر باید فعال باشد.' ) ) ) );
+$r549_custom_notice = jluxe_migrate_settings_v25( array( 'cart_checkout' => array( 'copy' => array( 'checkout_no_js_notice' => 'پیام سفارشی فروشگاه' ) ) ) );
+check(
+	'جاوااسکریپت فعال نیست؛ فرم کامل به‌صورت یک‌صفحه‌ای نمایش داده شده است. پیش از ثبت سفارش، مبلغ را با دکمهٔ «به‌روزرسانی مبلغ» بررسی کنید.' === $r549_legacy_notice['cart_checkout']['copy']['checkout_no_js_notice'] &&
+	'پیام سفارشی فروشگاه' === $r549_custom_notice['cart_checkout']['copy']['checkout_no_js_notice'],
+	'R549 upgrades only the obsolete JavaScript-required notice and preserves store-authored checkout copy'
+);
 check( isset( jluxe_public_icon_glyphs( array( 'mobile' => array( 'nav_items' => array( array( 'icon' => 'order-tracking' ) ) ) ) )['order-tracking'] ) && false !== strpos( jluxe_nav_icon_svg( 'order-tracking' ), '<path' ), 'supplied tracking artwork is available to PHP markup and the React glyph payload' );
 
 // R357: header navigation cards are collapsible/reorderable, and sanitization keeps each parent with its nested submenu data.
@@ -4605,6 +4612,27 @@ $GLOBALS['test_filters']['jluxe_asset_plan']=static function($plan){ $plan['cart
 jluxe_apply_asset_plan();
 unset($GLOBALS['test_filters']['jluxe_asset_plan']);
 check(!in_array('wc-cart-fragments',$GLOBALS['dequeued_scripts'],true), 'R62 the jluxe_asset_plan filter can re-enable any group (escape hatch for plugins that need fragments)');
+$r62_compat_had_option = array_key_exists( JLUXE_SETTINGS_OPTION, $GLOBALS['options'] );
+$r62_compat_old_option = $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] ?? null;
+$r62_compat_defaults = jluxe_theme_settings_defaults();
+$r62_compat_default_plan = jluxe_default_asset_plan( 'home' );
+$r62_compat_clean = jluxe_sanitize_cart_checkout( array( 'cart_fragments_compatibility' => '1' ), $r62_compat_defaults['cart_checkout'] );
+$r62_asset_source = (string) file_get_contents( ABSPATH . 'inc/assets.php' );
+$r62_settings_render_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-render.php' );
+check(
+	false === $r62_compat_default_plan['cart_fragments'] && ! empty( $r62_compat_clean['cart_fragments_compatibility'] ) &&
+		false !== strpos( $r62_asset_source, "cart_checkout.cart_fragments_compatibility" ) &&
+		false !== strpos( $r62_settings_render_source, "name=\"cart_checkout[cart_fragments_compatibility]\"" ),
+	'R62 cart-fragments compatibility is opt-in, saved in the admin UI and survives settings sanitization'
+);
+$GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = array( 'version' => JLUXE_SETTINGS_VERSION, 'cart_checkout' => array( 'cart_fragments_compatibility' => true ) );
+jluxe_get_theme_settings( true );
+check( true === jluxe_default_asset_plan( 'home' )['cart_fragments'], 'R62 the saved compatibility option restores wc-cart-fragments in the asset plan' );
+$GLOBALS['dequeued_scripts'] = array();
+jluxe_apply_asset_plan();
+check( ! in_array( 'wc-cart-fragments', $GLOBALS['dequeued_scripts'], true ), 'R62 the admin compatibility setting prevents wc-cart-fragments from being dequeued' );
+if ( $r62_compat_had_option ) { $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = $r62_compat_old_option; } else { unset( $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] ); }
+jluxe_get_theme_settings( true );
 $GLOBALS['transients']['jluxe_mega_menu_tree_v1']=array(array('id'=>'7','label'=>'آشپزخانه'));
 $GLOBALS['objcache']['jluxe']=array();
 $mm=jluxe_get_mega_menu_categories();
@@ -12059,7 +12087,7 @@ $r422_featured_eligibility =
 	! jluxe_homepage_featured_product_is_available( $r422_backorder ) &&
 	! jluxe_homepage_featured_product_is_available( $r422_variable_without_available_option );
 check(
-	24 === JLUXE_SETTINGS_VERSION &&
+	25 === JLUXE_SETTINGS_VERSION &&
 	'product_grid' === ( $r422_default_featured['type'] ?? '' ) &&
 	'featured' === ( $r422_default_featured['query'] ?? '' ) &&
 	'grid' === ( $r422_default_featured['layout'] ?? '' ) &&

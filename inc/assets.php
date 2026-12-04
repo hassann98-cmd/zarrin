@@ -83,11 +83,11 @@ function jluxe_page_context(): string {
  * - woo_core_scripts / woo_css: asset های خودِ ووکامرس — فقط در بافت‌های
  *   «لاغر» (بلاگ، 404، آرشیوِ غیرمحصولی، generic) حذف می‌شوند؛ آنجا هیچ
  *   markup محصولی از قالب رندر نمی‌شود.
- * - cart_fragments: همیشه خاموش — مینی‌کارتِ تم (src/islands/MiniCart.js و
+ * - cart_fragments: پیش‌فرض خاموش — مینی‌کارتِ تم (src/islands/MiniCart.js و
  *   use-cart.js) از REST خودش و initialCount سراسریِ localize شده تغذیه
- *   می‌شود؛ هیچ قالبی ویجتِ mini-cart وو را رندر نمی‌کند، پس
- *   wc-cart-fragments (یک درخواست AJAX + نوشتن session در هر بازدید) صرفاً
- *   هدررفت است. با فیلترِ jluxe_asset_plan قابل بازگشت است.
+ *   می‌شود؛ هیچ قالبی ویجتِ mini-cart وو را رندر نمی‌کند. اگر افزونه‌ای به
+ *   رویدادها/فرگمنت‌های ووکامرس نیاز دارد، سازگاری را از تنظیمات سبد/پرداخت
+ *   روشن کنید یا طرح را با فیلتر jluxe_asset_plan تغییر دهید.
  * - jquery_migrate: در بافت‌های لاغر حذف می‌شود (ووکامرسِ مدرن به آن نیاز
  *   ندارد؛ افزونه‌های قدیمی می‌توانند با فیلتر برگردانند).
  *
@@ -106,7 +106,9 @@ function jluxe_default_asset_plan( string $context ): array {
 		'theme_woo_ux'     => $has_product_ui,
 		'woo_core_scripts' => ! $is_lean,
 		'woo_css'          => ! $is_lean,
-		'cart_fragments'   => false, // مینی‌کارتِ تم REST-based است (توضیح بالا).
+		'cart_fragments'   => function_exists( 'jluxe_get_setting' )
+			? (bool) jluxe_get_setting( 'cart_checkout.cart_fragments_compatibility', false )
+			: false, // opt-in for plugins that integrate with WooCommerce fragments.
 		'jquery_migrate'   => ! $is_lean,
 	);
 }

@@ -2114,6 +2114,14 @@ function jluxe_render_cart_checkout_page(): void {
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_map_enabled', 'انتخاب موقعیت روی نقشه در طرح مرحله‌ای' ); ?>
 				<tr><th scope="row"></th><td><p class="description">نقشه با داده‌های OpenStreetMap و بدون کلید API بارگیری می‌شود؛ کاشی‌های نقشه فقط پس از بازکردن نقشه درخواست می‌شوند. در صورت جست‌وجوی شهر/محله، همان عبارت جست‌وجو به سرویس عمومی Nominatim فرستاده می‌شود. آدرس خیابان و پلاک برای محاسبهٔ ارسال همچنان باید در فیلد متنی ثبت شود.</p></td></tr>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'show_stepper', 'نوار مراحل خرید در طرح کلاسیک' ); ?>
+				<tr>
+					<th scope="row">سازگاری افزونه‌های مینی‌سبد</th>
+					<td>
+						<input type="hidden" name="cart_checkout[cart_fragments_compatibility]" value="0" />
+						<label><input type="checkbox" name="cart_checkout[cart_fragments_compatibility]" value="1" <?php checked( ! empty( $cart['cart_fragments_compatibility'] ) ); ?> /> بارگذاری اسکریپت wc-cart-fragments</label>
+						<p class="description">به‌طور پیش‌فرض خاموش است چون مینی‌سبد پوسته از REST استفاده می‌کند. فقط اگر افزونه‌ای به رویدادها یا فرگمنت‌های مینی‌سبد WooCommerce وابسته است روشن کنید؛ ممکن است یک درخواست AJAX اضافه شود.</p>
+					</td>
+				</tr>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_shipping_heading_enabled', 'عنوان انتخاب روش ارسال' ); ?>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_shipping_error_enabled', 'پیام خطای انتخاب روش ارسال' ); ?>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_payment_warning_enabled', 'هشدار پیش از پرداخت در طرح کلاسیک' ); ?>
@@ -2134,8 +2142,7 @@ function jluxe_render_cart_checkout_page(): void {
 					'checkout_step_shipping'            => array( 'مرحلهٔ اطلاعات ارسال', false ),
 					'checkout_step_payment'             => array( 'مرحلهٔ نحوهٔ پرداخت', false ),
 					'checkout_step_done'                => array( 'مرحلهٔ پایان خرید', false ),
-					'checkout_no_js_notice'             => array( 'پیام غیرفعال‌بودن جاوااسکریپت', false ),
-					'checkout_no_js_back'               => array( 'دکمهٔ بازگشت بدون جاوااسکریپت', false ),
+					'checkout_no_js_notice'             => array( 'راهنمای ارسال سفارش بدون جاوااسکریپت', false ),
 					'checkout_billing_heading'          => array( 'عنوان اطلاعات ارسال', false ),
 					'checkout_first_name_label'         => array( 'برچسب نام', false ),
 					'checkout_last_name_label'          => array( 'برچسب نام خانوادگی', false ),

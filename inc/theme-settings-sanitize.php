@@ -1197,6 +1197,7 @@ function jluxe_sanitize_cart_checkout( array $posted, array $defaults ): array {
 		'checkout_map_enabled'             => ! empty( $posted['checkout_map_enabled'] ),
 		'show_stepper'                     => ! empty( $posted['show_stepper'] ),
 		'show_cart_coupon'                 => ! empty( $posted['show_cart_coupon'] ),
+		'cart_fragments_compatibility'     => ! empty( $posted['cart_fragments_compatibility'] ),
 		'cart_empty_message_enabled'       => ! empty( $posted['cart_empty_message_enabled'] ),
 		'cart_empty_return_enabled'        => ! empty( $posted['cart_empty_return_enabled'] ),
 		'cart_shipping_notice_enabled'     => ! empty( $posted['cart_shipping_notice_enabled'] ),
