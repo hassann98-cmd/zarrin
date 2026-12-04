@@ -12470,52 +12470,60 @@ $guided_checkout = ABSPATH . 'woocommerce/checkout/form-checkout-guided.php';
 $checkout_source = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/form-checkout.php' );
 check( ! is_file( $guided_checkout ) && false !== strpos( $checkout_source, "is_file( __DIR__ . '/form-checkout-guided.php' )" ), 'Missing guided checkout template selects the standard checkout instead of including a nonexistent file' );
 
-// R531: WordPress deletes an uploaded ZIP after a folder_exists result, before its Replace link can reuse the package attachment.
+// R531: pending plugin/theme upload ZIP attachments must survive overwrite prompts until Replace or Cancel.
 $upload_guard_old_get = $_GET;
 $upload_guard_old_files = $_FILES;
 $upload_guard_old_globals = array(
-	'jluxe_uploaded_theme_package_id' => $GLOBALS['jluxe_uploaded_theme_package_id'] ?? null,
-	'jluxe_preserve_theme_package_for_overwrite' => $GLOBALS['jluxe_preserve_theme_package_for_overwrite'] ?? null,
+	'jluxe_uploaded_package_id' => $GLOBALS['jluxe_uploaded_package_id'] ?? null,
+	'jluxe_uploaded_package_type' => $GLOBALS['jluxe_uploaded_package_type'] ?? null,
+	'jluxe_preserve_uploaded_package_for_overwrite' => $GLOBALS['jluxe_preserve_uploaded_package_for_overwrite'] ?? null,
 );
-$_GET = array( 'action' => 'upload-theme' );
-$_FILES = array( 'themezip' => array( 'name' => 'zarrin.zip' ) );
-unset( $GLOBALS['jluxe_uploaded_theme_package_id'], $GLOBALS['jluxe_preserve_theme_package_for_overwrite'] );
-jluxe_track_uploaded_theme_package( 731 );
-$upload_guard_folder_error = new WP_Error( 'folder_exists', 'Destination folder already exists.' );
-$upload_guard_hook_extra = array( 'type' => 'theme', 'action' => 'install' );
-check(
-	$upload_guard_folder_error === jluxe_keep_theme_package_for_overwrite( $upload_guard_folder_error, $upload_guard_hook_extra ) &&
-	731 === $GLOBALS['jluxe_uploaded_theme_package_id'] &&
-	! empty( $GLOBALS['jluxe_preserve_theme_package_for_overwrite'] ),
-	'R531 recognizes only the uploaded theme folder-conflict flow and retains its package attachment for the Replace link'
+$upload_guard_cases = array(
+	array( 'action' => 'upload-theme', 'field' => 'themezip', 'type' => 'theme', 'id' => 731 ),
+	array( 'action' => 'upload-plugin', 'field' => 'pluginzip', 'type' => 'plugin', 'id' => 741 ),
 );
-$upload_guard_attachment = (object) array( 'ID' => 731, 'post_type' => 'attachment', 'post_status' => 'private' );
+foreach ( $upload_guard_cases as $upload_guard_case ) {
+	$_GET = array( 'action' => $upload_guard_case['action'] );
+	$_FILES = array( $upload_guard_case['field'] => array( 'name' => 'package.zip' ) );
+	unset( $GLOBALS['jluxe_uploaded_package_id'], $GLOBALS['jluxe_uploaded_package_type'], $GLOBALS['jluxe_preserve_uploaded_package_for_overwrite'] );
+	jluxe_track_uploaded_package( $upload_guard_case['id'] );
+	$upload_guard_folder_error = new WP_Error( 'folder_exists', 'Destination folder already exists.' );
+	$upload_guard_hook_extra = array( 'type' => $upload_guard_case['type'], 'action' => 'install' );
+	check(
+		$upload_guard_case['id'] === $GLOBALS['jluxe_uploaded_package_id'] &&
+		$upload_guard_case['type'] === $GLOBALS['jluxe_uploaded_package_type'] &&
+		$upload_guard_folder_error === jluxe_keep_uploaded_package_for_overwrite( $upload_guard_folder_error, $upload_guard_hook_extra ) &&
+		! empty( $GLOBALS['jluxe_preserve_uploaded_package_for_overwrite'] ),
+		'R531 tracks and preserves the uploaded ' . $upload_guard_case['type'] . ' package after a folder conflict'
+	);
+	$upload_guard_attachment = (object) array( 'ID' => $upload_guard_case['id'], 'post_type' => 'attachment', 'post_status' => 'private' );
+	check(
+		$upload_guard_attachment === jluxe_preserve_uploaded_package_attachment( null, $upload_guard_attachment, false ),
+		'R531 keeps the exact uploaded ' . $upload_guard_case['type'] . ' attachment available for its Replace link'
+	);
+	$upload_guard_other_attachment = (object) array( 'ID' => $upload_guard_case['id'] + 1, 'post_type' => 'attachment', 'post_status' => 'private' );
+	check(
+		null === jluxe_preserve_uploaded_package_attachment( null, $upload_guard_other_attachment, false ),
+		'R531 does not retain unrelated attachments during ' . $upload_guard_case['type'] . ' overwrite handling'
+	);
+	$_GET['overwrite'] = 'update-' . $upload_guard_case['type'];
+	check(
+		null === jluxe_preserve_uploaded_package_attachment( null, $upload_guard_attachment, false ),
+		'R531 allows normal cleanup after the ' . $upload_guard_case['type'] . ' replacement request begins'
+	);
+}
+$_GET = array( 'action' => 'upload-plugin' );
+ob_start();
+jluxe_upload_overwrite_click_guard();
+$upload_guard_click_script = (string) ob_get_clean();
 check(
-	$upload_guard_attachment === jluxe_preserve_theme_package_attachment( null, $upload_guard_attachment, false ),
-	'R531 short-circuits core deletion for the exact ZIP attachment used by the theme overwrite prompt'
-);
-$upload_guard_other_attachment = (object) array( 'ID' => 732, 'post_type' => 'attachment', 'post_status' => 'private' );
-check(
-	null === jluxe_preserve_theme_package_attachment( null, $upload_guard_other_attachment, false ),
-	'R531 does not interfere with deletion of any unrelated attachment'
-);
-check(
-	$upload_guard_folder_error === jluxe_keep_theme_package_for_overwrite( $upload_guard_folder_error, array( 'type' => 'plugin', 'action' => 'install' ) ),
-	'R531 leaves WordPress plugin uploads and their overwrite flow untouched'
-);
-check(
-	array( 'source' => '/tmp/theme' ) === jluxe_keep_theme_package_for_overwrite( array( 'source' => '/tmp/theme' ), $upload_guard_hook_extra ),
-	'R531 leaves successful theme installs and ordinary cleanup unchanged'
-);
-$_GET['overwrite'] = 'update-theme';
-check(
-	null === jluxe_preserve_theme_package_attachment( null, $upload_guard_attachment, false ),
-	'R531 allows WordPress cleanup to proceed normally on the subsequent Replace request'
+	false !== strpos( $upload_guard_click_script, 'upload-plugin' ) && false !== strpos( $upload_guard_click_script, 'overwrite' ),
+	'R531 applies the duplicate Replace-click guard to plugin overwrite links too'
 );
 $_GET = $upload_guard_old_get;
 $_FILES = $upload_guard_old_files;
 foreach ( $upload_guard_old_globals as $upload_guard_key => $upload_guard_value ) {
-	if ( null === $upload_guard_value ) {
+	if ( null === $upload_guard_old_globals[ $upload_guard_key ] ) {
 		unset( $GLOBALS[ $upload_guard_key ] );
 	} else {
 		$GLOBALS[ $upload_guard_key ] = $upload_guard_value;
