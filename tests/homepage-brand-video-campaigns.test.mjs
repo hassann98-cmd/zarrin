@@ -47,6 +47,10 @@ test("brand video campaign section is registered, editable, sanitized, and rende
   assert.match(homepage, /\.jluxe-bvc-picture\[data-media-fit="contain"\] \.jluxe-bvc-poster\{object-fit:contain;background:#fff\}/);
   assert.match(homepage, /\.jluxe-bvc-header h2\{display:block;max-width:68vw;font-size:13px\}/);
   assert.match(homepage, /<picture class="jluxe-bvc-picture" data-media-fit=/);
+  assert.match(homepage, /wp_get_attachment_image_srcset\( \$media_id, 'large' \)/);
+  assert.match(homepage, /wp_get_attachment_image_srcset\( \$mobile_media_id, 'large' \)/);
+  assert.match(homepage, /sizes="68vw" srcset=/);
+  assert.match(homepage, /sizes="\(max-width: 767px\) 68vw, 340px"/);
   assert.match(homepage, /mobile_media_id/);
   assert.match(homepage, /media_fit/);
   assert.match(homepage, /برچسب کوچک بالای عنوان/);

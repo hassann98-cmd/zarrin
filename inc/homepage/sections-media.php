@@ -404,14 +404,26 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 			if ( $fallback_media_id ) { $media_id = $fallback_media_id; $media_type = 'image'; }
 		}
 		$desktop_media_url = '';
+		$desktop_media_srcset = '';
 		$mobile_media_url = '';
+		$mobile_media_srcset = '';
 		if ( $media_id ) {
 			$mime = (string) get_post_mime_type( $media_id );
-			$desktop_media_url = 'image' === $media_type && 0 !== strpos( $mime, 'image/gif' ) ? ( wp_get_attachment_image_url( $media_id, 'large' ) ?: wp_get_attachment_url( $media_id ) ) : wp_get_attachment_url( $media_id );
+			if ( 'image' === $media_type && 0 !== strpos( $mime, 'image/gif' ) ) {
+				$desktop_media_url = wp_get_attachment_image_url( $media_id, 'large' ) ?: wp_get_attachment_url( $media_id );
+				$desktop_media_srcset = function_exists( 'wp_get_attachment_image_srcset' ) ? (string) wp_get_attachment_image_srcset( $media_id, 'large' ) : '';
+			} else {
+				$desktop_media_url = wp_get_attachment_url( $media_id );
+			}
 		}
 		if ( $mobile_media_id ) {
 			$mobile_mime = (string) get_post_mime_type( $mobile_media_id );
-			$mobile_media_url = 'image' === $media_type && 0 !== strpos( $mobile_mime, 'image/gif' ) ? ( wp_get_attachment_image_url( $mobile_media_id, 'large' ) ?: wp_get_attachment_url( $mobile_media_id ) ) : wp_get_attachment_url( $mobile_media_id );
+			if ( 'image' === $media_type && 0 !== strpos( $mobile_mime, 'image/gif' ) ) {
+				$mobile_media_url = wp_get_attachment_image_url( $mobile_media_id, 'large' ) ?: wp_get_attachment_url( $mobile_media_id );
+				$mobile_media_srcset = function_exists( 'wp_get_attachment_image_srcset' ) ? (string) wp_get_attachment_image_srcset( $mobile_media_id, 'large' ) : '';
+			} else {
+				$mobile_media_url = wp_get_attachment_url( $mobile_media_id );
+			}
 		}
 		$poster = ! empty( $campaign['poster_id'] ) ? wp_get_attachment_image_url( (int) $campaign['poster_id'], 'large' ) : '';
 		$mobile_poster = ! empty( $campaign['mobile_poster_id'] ) ? wp_get_attachment_image_url( (int) $campaign['mobile_poster_id'], 'large' ) : '';
@@ -426,7 +438,9 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 			'media_type' => $media_type,
 			'media_fit' => 'contain' === ( $campaign['media_fit'] ?? '' ) ? 'contain' : 'cover',
 			'media' => $desktop_media_url,
+			'media_srcset' => $desktop_media_srcset,
 			'mobile_media' => $mobile_media_url,
+			'mobile_media_srcset' => $mobile_media_srcset,
 			'poster' => $poster,
 			'mobile_poster' => $mobile_poster,
 			'link' => $target_url,
@@ -464,7 +478,7 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 						<li class="jluxe-bvc-item jluxe-bvc-media-item" data-bvc-media-slide>
 							<?php if ( $campaign['link'] ) : ?><a class="jluxe-bvc-media-content" href="<?php echo esc_url( $campaign['link'] ); ?>" aria-label="مشاهدهٔ کمپین <?php echo esc_attr( $campaign['title'] ); ?>"><?php else : ?><div class="jluxe-bvc-media-content"><?php endif; ?>
 							<?php if ( 'video' === $campaign['media_type'] && $campaign['media'] ) : ?><video class="jluxe-bvc-video" data-desktop-src="<?php echo esc_url( $campaign['media'] ); ?>"<?php echo $campaign['mobile_media'] ? ' data-mobile-src="' . esc_url( $campaign['mobile_media'] ) . '"' : ''; ?><?php echo $campaign['poster'] ? ' poster="' . esc_url( $campaign['poster'] ) . '" data-desktop-poster="' . esc_url( $campaign['poster'] ) . '"' : ''; ?><?php echo $campaign['mobile_poster'] ? ' data-mobile-poster="' . esc_url( $campaign['mobile_poster'] ) . '"' : ''; ?> muted loop playsinline preload="none" aria-label="<?php echo esc_attr( 'ویدیوی تبلیغاتی ' . $campaign['title'] ); ?>"></video>
-							<?php elseif ( 'image' === $campaign['media_type'] && $campaign['media'] ) : ?><picture class="jluxe-bvc-picture" data-media-fit="<?php echo esc_attr( $campaign['media_fit'] ); ?>"><?php if ( $campaign['mobile_media'] ) : ?><source media="(max-width: 767px)" srcset="<?php echo esc_url( $campaign['mobile_media'] ); ?>" /><?php endif; ?><img class="jluxe-bvc-poster" src="<?php echo esc_url( $campaign['media'] ); ?>" alt="<?php echo esc_attr( 'کمپین ' . $campaign['title'] ); ?>" loading="lazy" decoding="async" /></picture>
+							<?php elseif ( 'image' === $campaign['media_type'] && $campaign['media'] ) : ?><picture class="jluxe-bvc-picture" data-media-fit="<?php echo esc_attr( $campaign['media_fit'] ); ?>"><?php if ( $campaign['mobile_media'] ) : ?><source media="(max-width: 767px)" sizes="68vw" srcset="<?php echo esc_attr( $campaign['mobile_media_srcset'] ?: $campaign['mobile_media'] ); ?>" /><?php endif; ?><img class="jluxe-bvc-poster" src="<?php echo esc_url( $campaign['media'] ); ?>"<?php if ( $campaign['media_srcset'] ) : ?> srcset="<?php echo esc_attr( $campaign['media_srcset'] ); ?>" sizes="(max-width: 767px) 68vw, 340px"<?php endif; ?> alt="<?php echo esc_attr( 'کمپین ' . $campaign['title'] ); ?>" loading="lazy" decoding="async" /></picture>
 							<?php elseif ( $campaign['poster'] ) : ?><img class="jluxe-bvc-poster" src="<?php echo esc_url( $campaign['poster'] ); ?>" alt="<?php echo esc_attr( 'کمپین ' . $campaign['title'] ); ?>" loading="lazy" decoding="async" />
 							<?php else : ?><div class="jluxe-bvc-empty-media" aria-hidden="true"><span><?php echo esc_html( $campaign['title'] ); ?></span></div><?php endif; ?>
 							<?php if ( $campaign['link'] ) : ?></a><?php else : ?></div><?php endif; ?>

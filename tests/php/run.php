@@ -4381,8 +4381,8 @@ ob_start();
 jluxe_render_homepage_brand_video_campaigns( array(
 	'id' => 'bvc-auto-fill', 'title' => 'کمپین نمونه', 'eyebrow' => 'تخفیف‌های تازه', 'background_color' => '#123456',
 	'campaigns' => array(
-		array( 'target_type' => 'brand', 'brand_id' => 592, 'media_type' => 'image', 'media_id' => 594, 'media_fit' => 'contain', 'bg_color' => '#7E0820' ),
-		array( 'target_type' => 'category', 'category_id' => 591, 'media_type' => 'image', 'media_id' => 594, 'bg_color' => '#FFFFFF' ),
+		array( 'target_type' => 'brand', 'brand_id' => 592, 'media_type' => 'image', 'media_id' => 597, 'media_fit' => 'contain', 'bg_color' => '#7E0820' ),
+		array( 'target_type' => 'category', 'category_id' => 591, 'media_type' => 'image', 'media_id' => 597, 'bg_color' => '#FFFFFF' ),
 	),
 ) );
 $bvc_rendered = (string) ob_get_clean();
@@ -4394,8 +4394,20 @@ check(
 	false !== strpos( $bvc_rendered, 'data-fg-color="#ECEDEF"' ) && false !== strpos( $bvc_rendered, 'data-fg-color="#1F1F1F"' ) &&
 	false !== strpos( $bvc_rendered, 'تخفیف‌های تازه' ) && false !== strpos( $bvc_rendered, '<h2>کمپین نمونه</h2>' ) &&
 	false !== strpos( $bvc_rendered, 'data-media-fit="contain"' ) && false === strpos( $bvc_rendered, '<source media="(max-width: 767px)"' ) &&
+	false !== strpos( $bvc_rendered, 'srcset="https://shop.test/store/image-1024.jpg 1024w, https://shop.test/store/image-2048.jpg 2048w"' ) && false !== strpos( $bvc_rendered, 'sizes="(max-width: 767px) 68vw, 340px"' ) &&
 	false !== strpos( $bvc_rendered, 'data-jluxe-product-link' ) && false !== strpos( $bvc_rendered, '۵۰٪' ) && 1 === substr_count( $bvc_rendered, '<style>' ),
 	'homepage brand campaigns render editable headings, fit selected images inside their frame, fall back to desktop media on mobile, auto-fill products, calculate discounts, and emit component CSS once'
+);
+ob_start();
+jluxe_render_homepage_brand_video_campaigns( array(
+	'id' => 'bvc-mobile-srcset',
+	'campaigns' => array( array( 'target_type' => 'brand', 'brand_id' => 592, 'media_type' => 'image', 'media_id' => 597, 'mobile_media_id' => 595 ) ),
+) );
+$bvc_mobile_srcset = (string) ob_get_clean();
+check(
+	false !== strpos( $bvc_mobile_srcset, '<source media="(max-width: 767px)" sizes="68vw" srcset="https://shop.test/store/image-1024.jpg 1024w, https://shop.test/store/image-2048.jpg 2048w"' ) &&
+	false !== strpos( $bvc_mobile_srcset, 'sizes="(max-width: 767px) 68vw, 340px"' ),
+	'homepage brand campaigns emit a responsive mobile source and a desktop fallback with DPR-aware source sets'
 );
 ob_start();
 jluxe_render_homepage_brand_video_campaigns( array(
