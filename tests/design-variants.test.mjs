@@ -219,8 +219,8 @@ test("R367 neumorphism is an opt-in, fully scoped site skin with a saved one-ste
     assert.ok(neumorphismCss.includes(`body.jluxe-design-neumorphism ${selector}`), `neumorphism styling covers ${selector}`);
   }
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism :focus-visible/);
-  assert.match(neumorphismCss, /--neu-accent:\s*#087F75/i);
-  assert.match(neumorphismCss, /--neu-bg:\s*#ECF6F0/i);
+  assert.match(neumorphismCss, /--neu-accent:\s*#2F5E53/i);
+  assert.match(neumorphismCss, /--neu-bg:\s*#ECEAE4/i);
   assert.match(neumorphismCss, /@media \(prefers-reduced-motion: reduce\)/);
   assert.doesNotMatch(neumorphismCss, /ul\.products li\.product/);
   assert.match(canvaCss, /\.jluxe-design-canva-home/);
@@ -233,9 +233,9 @@ test("R367 neumorphism is an opt-in, fully scoped site skin with a saved one-ste
   assert.match(neumorphismCss, /@media \(forced-colors: active\)/);
   assert.match(neumorphismCss, /one raised surface per hierarchy/);
   assert.doesNotMatch(neumorphismCss, /#5146A5|#403681|247 40% 46/);
-  assert.ok(contrastRatio("#087F75", "#FFFFFF") >= 4.5, "teal action labels meet WCAG AA");
-  assert.ok(contrastRatio("#065D55", "#FFFFFF") >= 4.5, "dark teal hover labels meet WCAG AA");
-  assert.ok(contrastRatio("#C04F31", "#FFFFFF") >= 4.5, "coral sale labels meet WCAG AA");
+  assert.ok(contrastRatio("#2F5E53", "#FFFFFF") >= 4.5, "green action labels meet WCAG AA");
+  assert.ok(contrastRatio("#21453D", "#FFFFFF") >= 4.5, "dark green hover labels meet WCAG AA");
+  assert.ok(contrastRatio("#B4533C", "#FFFFFF") >= 4.5, "terracotta sale labels meet WCAG AA");
 });
 
 test("R362 ordinary text is neutral while action, hover, and semantic status colors remain distinct", () => {

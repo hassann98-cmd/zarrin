@@ -26,19 +26,20 @@ test("neumorphic theme stylesheets parse and new selectors remain opt-in scoped"
 });
 
 test("neumorphism palette and sale/action foregrounds meet WCAG AA", () => {
-  assert.match(theme, /--neu-bg:\s*#ECF6F0/i);
-  assert.match(theme, /--neu-surface-soft:\s*#F3FAF6/i);
-  assert.match(theme, /--neu-raised-small:\s*4px 4px 10px rgba\(164, 189, 173, \.45\)/i);
-  assert.match(theme, /--neu-raised:\s*8px 8px 20px rgba\(164, 189, 173, \.34\)/i);
-  assert.match(theme, /--neu-inset:\s*inset 3px 3px 7px rgba\(150, 176, 160, \.42\)/i);
-  assert.match(theme, /--neu-accent:\s*#087F75/i);
-  assert.match(theme, /--neu-accent-dark:\s*#065D55/i);
+  assert.match(theme, /--neu-bg:\s*#ECEAE4/i);
+  assert.match(theme, /--neu-surface-soft:\s*#F4F2ED/i);
+  assert.match(theme, /--neu-recessed:\s*#E3E0D8/i);
+  assert.match(theme, /--neu-raised-small:\s*4px 4px 10px rgba\(176, 173, 165, \.55\)/i);
+  assert.match(theme, /--neu-raised:\s*8px 8px 20px rgba\(176, 173, 165, \.38\)/i);
+  assert.match(theme, /--neu-inset:\s*inset 3px 3px 7px rgba\(164, 161, 152, \.48\)/i);
+  assert.match(theme, /--neu-accent:\s*#2F5E53/i);
+  assert.match(theme, /--neu-accent-dark:\s*#21453D/i);
   assert.doesNotMatch(theme, /#5146A5|#403681|247 40% 46/);
-  for (const color of ["#087F75", "#065D55", "#C04F31"]) {
+  for (const color of ["#2F5E53", "#21453D", "#B4533C"]) {
     assert.ok(contrast(color, "#FFFFFF") >= 4.5, `${color} on white has insufficient contrast`);
   }
-  assert.ok(contrast("#1E312A", "#F3FAF6") >= 4.5, "body text remains readable on the soft surface");
-  assert.ok(contrast("#065D55", "#DFF0E6") >= 4.5, "selected-state labels remain readable on the pale teal surface");
+  assert.ok(contrast("#232625", "#F4F2ED") >= 4.5, "body text remains readable on the soft surface");
+  assert.ok(contrast("#21453D", "#E3E0D8") >= 4.5, "selected-state labels remain readable on the recessed surface");
 });
 
 test("neumorphism gives large sections lighter surfaces and keeps hover raised while active is inset", () => {
@@ -61,8 +62,8 @@ test("neumorphism gives large sections lighter surfaces and keeps hover raised w
   assert.ok(hoverActiveRule, "a pressed pointer overrides the hover shadow with the inset state");
   assert.equal(declaration(hoverActiveRule, "box-shadow"), "var(--neu-inset)");
   assert.match(refinements, /\.jluxe-home-section li\.product:hover[\s\S]*?box-shadow: 6px 6px 14px/);
-  assert.match(refinements, /\.cp3-pill\.is-active[\s\S]*?background: #DFF0E6/);
-  assert.match(refinements, /\.jluxe-shipping-card--selected[\s\S]*?background: #DFF0E6/);
+  assert.match(refinements, /\.cp3-pill\.is-active[\s\S]*?background: var\(--neu-recessed\)/);
+  assert.match(refinements, /\.jluxe-shipping-card--selected[\s\S]*?background: var\(--neu-recessed\)/);
 });
 
 test("theme addresses each requested surface and preserves no-overlap and accessibility conventions", () => {
