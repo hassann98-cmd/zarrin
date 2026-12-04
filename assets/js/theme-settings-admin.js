@@ -634,6 +634,7 @@ jQuery(function ($) {
 				$field.find(".jluxe-media-select").attr("data-library-type", value).data("libraryType", value);
 				$field.find(".jluxe-media-select").text("video" === value ? "انتخاب ویدیو" : "انتخاب تصویر یا GIF");
 				$card.find('[data-jluxe-bvc-media-poster="' + toggleId + '"]').prop("hidden", "video" !== value);
+				$card.find('[data-jluxe-bvc-fit-for="' + toggleId + '"]').prop("hidden", "image" !== value);
 			});
 		});
 	}

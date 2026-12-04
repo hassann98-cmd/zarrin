@@ -396,6 +396,7 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 			'products' => $products,
 			'logo' => $logo,
 			'media_type' => $media_type,
+			'media_fit' => 'contain' === ( $campaign['media_fit'] ?? '' ) ? 'contain' : 'cover',
 			'media' => $desktop_media_url,
 			'mobile_media' => $mobile_media_url,
 			'poster' => $poster,
@@ -406,13 +407,16 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 		);
 	}
 	if ( empty( $campaigns ) ) { return; }
+	$section_title = trim( (string) ( $section['title'] ?? '' ) );
+	if ( '' === $section_title ) { $section_title = 'کمپین‌های برندها'; }
+	$eyebrow = trim( (string) ( $section['eyebrow'] ?? 'کمپین‌های منتخب' ) );
 	$id = 'jluxe-brand-campaign-' . sanitize_key( (string) ( $section['id'] ?? wp_unique_id() ) );
 	$first_campaign = $campaigns[0];
 	$initial_style = '--bvc-background:' . $section_background . ';--bvc-active-bg:' . $first_campaign['bg_color'] . ';--bvc-fg:' . $first_campaign['fg_color'] . ';';
 	?>
-	<section id="<?php echo esc_attr( $id ); ?>" class="jluxe-home-section jluxe-brand-campaigns" dir="rtl" data-jluxe-brand-campaigns style="<?php echo esc_attr( $initial_style ); ?>" aria-label="<?php echo esc_attr( $section['title'] ?? 'تبلیغات ویدیویی برندها' ); ?>">
+	<section id="<?php echo esc_attr( $id ); ?>" class="jluxe-home-section jluxe-brand-campaigns" dir="rtl" data-jluxe-brand-campaigns style="<?php echo esc_attr( $initial_style ); ?>" aria-label="<?php echo esc_attr( $section_title ); ?>">
 		<header class="jluxe-bvc-header">
-			<div class="jluxe-bvc-heading"><span class="jluxe-bvc-eyebrow">سفارشی <span aria-hidden="true">•</span></span><h2><?php echo esc_html( $section['title'] ?? 'تبلیغات ویدیویی برندها' ); ?></h2></div>
+			<div class="jluxe-bvc-heading"><?php if ( '' !== $eyebrow ) : ?><span class="jluxe-bvc-eyebrow"><?php echo esc_html( $eyebrow ); ?> <span aria-hidden="true">•</span></span><?php endif; ?><h2><?php echo esc_html( $section_title ); ?></h2></div>
 			<div class="jluxe-bvc-tabs" role="tablist" aria-label="کمپین‌ها">
 				<?php foreach ( $campaigns as $index => $campaign ) : ?>
 				<div class="jluxe-bvc-tab-item">
@@ -432,7 +436,7 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 						<li class="jluxe-bvc-item jluxe-bvc-media-item" data-bvc-media-slide>
 							<?php if ( $campaign['link'] ) : ?><a class="jluxe-bvc-media-content" href="<?php echo esc_url( $campaign['link'] ); ?>" aria-label="مشاهدهٔ کمپین <?php echo esc_attr( $campaign['title'] ); ?>"><?php else : ?><div class="jluxe-bvc-media-content"><?php endif; ?>
 							<?php if ( 'video' === $campaign['media_type'] && $campaign['media'] ) : ?><video class="jluxe-bvc-video" data-desktop-src="<?php echo esc_url( $campaign['media'] ); ?>"<?php echo $campaign['mobile_media'] ? ' data-mobile-src="' . esc_url( $campaign['mobile_media'] ) . '"' : ''; ?><?php echo $campaign['poster'] ? ' poster="' . esc_url( $campaign['poster'] ) . '" data-desktop-poster="' . esc_url( $campaign['poster'] ) . '"' : ''; ?><?php echo $campaign['mobile_poster'] ? ' data-mobile-poster="' . esc_url( $campaign['mobile_poster'] ) . '"' : ''; ?> muted loop playsinline preload="none" aria-label="<?php echo esc_attr( 'ویدیوی تبلیغاتی ' . $campaign['title'] ); ?>"></video>
-							<?php elseif ( 'image' === $campaign['media_type'] && $campaign['media'] ) : ?><picture class="jluxe-bvc-picture"><?php if ( $campaign['mobile_media'] ) : ?><source media="(max-width: 767px)" srcset="<?php echo esc_url( $campaign['mobile_media'] ); ?>" /><?php endif; ?><img class="jluxe-bvc-poster" src="<?php echo esc_url( $campaign['media'] ); ?>" alt="<?php echo esc_attr( 'کمپین ' . $campaign['title'] ); ?>" loading="lazy" decoding="async" /></picture>
+							<?php elseif ( 'image' === $campaign['media_type'] && $campaign['media'] ) : ?><picture class="jluxe-bvc-picture" data-media-fit="<?php echo esc_attr( $campaign['media_fit'] ); ?>"><?php if ( $campaign['mobile_media'] ) : ?><source media="(max-width: 767px)" srcset="<?php echo esc_url( $campaign['mobile_media'] ); ?>" /><?php endif; ?><img class="jluxe-bvc-poster" src="<?php echo esc_url( $campaign['media'] ); ?>" alt="<?php echo esc_attr( 'کمپین ' . $campaign['title'] ); ?>" loading="lazy" decoding="async" /></picture>
 							<?php elseif ( $campaign['poster'] ) : ?><img class="jluxe-bvc-poster" src="<?php echo esc_url( $campaign['poster'] ); ?>" alt="<?php echo esc_attr( 'کمپین ' . $campaign['title'] ); ?>" loading="lazy" decoding="async" />
 							<?php else : ?><div class="jluxe-bvc-empty-media" aria-hidden="true"><span><?php echo esc_html( $campaign['title'] ); ?></span></div><?php endif; ?>
 							<?php if ( $campaign['link'] ) : ?></a><?php else : ?></div><?php endif; ?>
@@ -503,6 +507,7 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 	.jluxe-bvc-media-content{display:block;width:100%;height:100%;overflow:hidden;border-radius:12px;color:inherit;text-decoration:none}
 	.jluxe-bvc-picture,.jluxe-bvc-video,.jluxe-bvc-poster,.jluxe-bvc-empty-media{display:block;width:100%;height:100%}
 	.jluxe-bvc-video,.jluxe-bvc-poster{object-fit:cover}
+	.jluxe-bvc-picture[data-media-fit="contain"] .jluxe-bvc-poster{object-fit:contain;background:#fff}
 	.jluxe-bvc-empty-media{display:grid;place-items:center;background:linear-gradient(135deg,#fff1f3,#f3f3f5);color:var(--bvc-primary);font-size:22px;font-weight:800}
 	.jluxe-bvc-mute{position:absolute;z-index:2;inset-inline-start:12px;bottom:12px;display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;border:1px solid rgba(255,255,255,.72);border-radius:50%;background:rgba(31,31,31,.72);color:#fff;cursor:pointer;font-size:18px;backdrop-filter:blur(8px)}
 	.jluxe-bvc-product-item,.jluxe-bvc-see-all-item{width:168px}
@@ -526,7 +531,7 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 	.jluxe-bvc-panel.is-entering .jluxe-bvc-product-item,.jluxe-bvc-panel.is-entering .jluxe-bvc-see-all-item{animation:jluxe-bvc-card-in 380ms cubic-bezier(.61,1,.88,1) both;animation-delay:calc(var(--bvc-index,0)*18ms)}
 	@keyframes jluxe-bvc-media-in{from{opacity:0;transform:scale(.975)}to{opacity:1;transform:scale(1)}}
 	@keyframes jluxe-bvc-card-in{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
-	@media(max-width:767px){.jluxe-brand-campaigns{width:100%;margin:20px auto 24px;padding:0 0 16px;border:0;border-radius:0;box-shadow:none}.jluxe-bvc-header{align-items:center;flex-direction:row;gap:8px;padding:12px 12px 0}.jluxe-bvc-heading{flex:0 0 auto;justify-content:flex-start}.jluxe-bvc-header h2{display:none}.jluxe-bvc-tabs{width:auto;gap:6px}.jluxe-bvc-tab{height:40px;padding:4px 10px;font-size:11px}.jluxe-bvc-tab-link{width:44px;height:44px;min-width:44px;min-height:44px}.jluxe-bvc-products-rail{margin-top:8px}.jluxe-bvc-item{height:292px}.jluxe-bvc-item:first-child{margin-inline-start:16px}.jluxe-bvc-item:last-child{margin-inline-end:16px}.jluxe-bvc-media-item{width:clamp(220px,68vw,260px)}.jluxe-bvc-product-item,.jluxe-bvc-see-all-item{width:148px}.jluxe-bvc-product,.jluxe-bvc-see-all{padding:10px}.jluxe-bvc-products{gap:12px}}
+	@media(max-width:767px){.jluxe-brand-campaigns{width:100%;margin:20px auto 24px;padding:0 0 16px;border:0;border-radius:0;box-shadow:none}.jluxe-bvc-header{align-items:stretch;flex-direction:column;gap:8px;padding:12px 12px 0}.jluxe-bvc-heading{flex:0 1 auto;justify-content:flex-start;flex-wrap:wrap}.jluxe-bvc-header h2{display:block;max-width:68vw;font-size:13px}.jluxe-bvc-tabs{width:100%;gap:6px}.jluxe-bvc-tab{height:40px;padding:4px 10px;font-size:11px}.jluxe-bvc-tab-link{width:44px;height:44px;min-width:44px;min-height:44px}.jluxe-bvc-products-rail{margin-top:8px}.jluxe-bvc-item{height:292px}.jluxe-bvc-item:first-child{margin-inline-start:16px}.jluxe-bvc-item:last-child{margin-inline-end:16px}.jluxe-bvc-media-item{width:clamp(220px,68vw,260px)}.jluxe-bvc-product-item,.jluxe-bvc-see-all-item{width:148px}.jluxe-bvc-product,.jluxe-bvc-see-all{padding:10px}.jluxe-bvc-products{gap:12px}}
 	@media(prefers-reduced-motion:reduce){.jluxe-brand-campaigns,.jluxe-bvc-tab,.jluxe-bvc-panel.is-entering .jluxe-bvc-media-content,.jluxe-bvc-panel.is-entering .jluxe-bvc-product-item,.jluxe-bvc-panel.is-entering .jluxe-bvc-see-all-item{scroll-behavior:auto!important;transition:none!important;animation:none!important;transform:none!important}}
 	</style>
 	<?php endif;

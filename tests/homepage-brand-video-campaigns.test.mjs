@@ -40,9 +40,15 @@ test("brand video campaign section is registered, editable, sanitized, and rende
   assert.match(homepage, /option value="product"/);
   assert.match(homepage, /option value="category"/);
   assert.match(homepage, /background_color/);
-  assert.match(homepage, /\[mobile_media_id\]/);
   assert.match(homepage, /data-desktop-src=/);
-  assert.match(homepage, /<picture class="jluxe-bvc-picture">/);
+  assert.match(homepage, /data-media-fit=/);
+  assert.match(homepage, /\.jluxe-bvc-picture\[data-media-fit="contain"\] \.jluxe-bvc-poster\{object-fit:contain;background:#fff\}/);
+  assert.match(homepage, /\.jluxe-bvc-header h2\{display:block;max-width:68vw;font-size:13px\}/);
+  assert.match(homepage, /<picture class="jluxe-bvc-picture" data-media-fit=/);
+  assert.match(homepage, /mobile_media_id/);
+  assert.match(homepage, /media_fit/);
+  assert.match(homepage, /برچسب کوچک بالای عنوان/);
+  assert.match(homepage, /data-jluxe-bvc-fit-for/);
   assert.match(homepage, /jluxe_render_homepage_brand_video_campaigns\( \$section \)/);
   assert.match(homepage, /data-jluxe-brand-campaigns/);
   assert.match(homepage, /role="tablist"/);
@@ -206,6 +212,9 @@ test("brand campaign videos switch to an optional mobile asset when the viewport
   mobileQuery.matches = true;
   changes[0]();
   assert.equal(video.getAttribute("src"), "https://shop.test/mobile.mp4");
+  video.removeAttribute("data-mobile-src");
+  changes[0]();
+  assert.equal(video.getAttribute("src"), "https://shop.test/desktop.mp4");
   dom.window.close();
 });
 

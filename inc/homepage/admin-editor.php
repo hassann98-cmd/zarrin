@@ -356,12 +356,13 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					break;
 
 				case 'brand_video_campaigns':
-					jluxe_hb_field_text( $name, 'title', 'عنوان بخش', $section['title'] ?? 'تبلیغات ویدیویی برندها' );
+					jluxe_hb_field_text( $name, 'title', 'عنوان اصلی بخش', $section['title'] ?? 'تبلیغات ویدیویی برندها' );
+					jluxe_hb_field_text( $name, 'eyebrow', 'برچسب کوچک بالای عنوان (اختیاری)', $section['eyebrow'] ?? 'کمپین‌های منتخب' );
 					jluxe_hb_field_text( $name, 'view_all_text', 'متن لینک مشاهده همه', $section['view_all_text'] ?? 'مشاهده همه' );
 					jluxe_hb_field_color( $name, 'background_color', 'رنگ پس‌زمینهٔ بخش', (string) ( $section['background_color'] ?? '#7E0820' ) );
 					$brand_options = jluxe_hb_brand_options();
 					$category_options = jluxe_hb_category_options();
-					echo '<p class="description">هر کمپین می‌تواند برای یک برند یا دسته‌بندی باشد. رسانهٔ تصویر می‌تواند عکس معمولی یا GIF باشد؛ برای ویدیو، پوستر اختیاری است. فایل موبایل جداگانه اختیاری است تا در صفحه‌های کوچک نسخهٔ سبک‌تر نمایش داده شود.</p>';
+					echo '<p class="description">این سکشن یک نوار کمپین می‌سازد: هر زبانه می‌تواند یک برند، دسته‌بندی یا محصول باشد؛ با انتخاب آن، تصویر/GIF یا ویدیو و ردیف محصولات همان کمپین نمایش داده می‌شود. برچسب کوچک و عنوان بالای زبانه‌ها قابل تغییرند. اگر رسانهٔ موبایل را خالی بگذارید، همان رسانهٔ دسکتاپ در موبایل هم استفاده می‌شود.</p>';
 					for ( $ci = 0; $ci < 6; $ci++ ) :
 						$campaign = $section['campaigns'][ $ci ] ?? array();
 						$target_type = in_array( $campaign['target_type'] ?? '', array( 'brand', 'category', 'product' ), true ) ? $campaign['target_type'] : 'brand';
@@ -385,8 +386,12 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 							<div data-jluxe-bvc-media-for="<?php echo esc_attr( $media_toggle_id ); ?>">
 								<label>رسانهٔ دسکتاپ</label>
 								<?php jluxe_render_media_field( "{$name}[campaigns][{$ci}][media_id]", $media_id, 'رسانه‌ای انتخاب نشده', 'full', '90px', $media_type ); ?>
-								<label>نسخهٔ موبایل (اختیاری)</label>
-								<?php jluxe_render_media_field( "{$name}[campaigns][{$ci}][mobile_media_id]", (int) ( $campaign['mobile_media_id'] ?? 0 ), 'از رسانهٔ دسکتاپ استفاده می‌شود', 'full', '70px', $media_type ); ?>
+								<div data-jluxe-bvc-fit-for="<?php echo esc_attr( $media_toggle_id ); ?>" <?php echo 'image' === $media_type ? '' : 'hidden'; ?>>
+									<?php jluxe_hb_field_select( "{$name}[campaigns][{$ci}]", 'media_fit', 'نحوهٔ قرارگرفتن عکس/GIF در کادر', (string) ( $campaign['media_fit'] ?? 'cover' ), array( 'cover' => 'پرکردن کادر (ممکن است لبه‌ها برش بخورد)', 'contain' => 'نمایش کامل تصویر (ممکن است حاشیه بماند)' ) ); ?>
+									<p class="description">این انتخاب فقط برای عکس و GIF است؛ ویدیو کادر را کامل می‌پوشاند.</p>
+								</div>
+								<label>رسانهٔ موبایل (اختیاری؛ اگر انتخاب نشود، رسانهٔ دسکتاپ استفاده می‌شود)</label>
+								<?php jluxe_render_media_field( "{$name}[campaigns][{$ci}][mobile_media_id]", (int) ( $campaign['mobile_media_id'] ?? 0 ), 'خالی بماند = استفاده از رسانهٔ دسکتاپ', 'full', '70px', $media_type ); ?>
 							</div>
 							<div data-jluxe-bvc-media-poster="<?php echo esc_attr( $media_toggle_id ); ?>" <?php echo 'video' === $media_type ? '' : 'hidden'; ?>>
 								<label>پوستر دسکتاپ ویدیو (اختیاری)</label>

@@ -248,7 +248,10 @@ try {
       homepageAdmin.text.includes('class="jluxe-hb-toolbar"') &&
       homepageAdmin.text.includes('jluxe-hb-expand-all') &&
       homepageAdmin.text.includes('data-hb-section-count') &&
-      homepageAdmin.text.includes('jluxe-hb-move-up'),
+      homepageAdmin.text.includes('jluxe-hb-move-up') &&
+      homepageAdmin.text.includes('برچسب کوچک بالای عنوان') &&
+      homepageAdmin.text.includes('نحوهٔ قرارگرفتن عکس/GIF در کادر') &&
+      homepageAdmin.text.includes('اگر انتخاب نشود، رسانهٔ دسکتاپ استفاده می‌شود'),
     'Real WordPress homepage settings render the empty-layout marker and clearer section-order controls',
   );
   const admin = await request(`${root}wp-admin/admin.php?page=jluxe-visual-builder`, {method:"GET"});

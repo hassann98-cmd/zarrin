@@ -2093,6 +2093,7 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 
 		case 'brand_video_campaigns':
 			$section['title'] = isset( $posted['title'] ) ? sanitize_text_field( $posted['title'] ) : 'تبلیغات ویدیویی برندها';
+			$section['eyebrow'] = isset( $posted['eyebrow'] ) && is_scalar( $posted['eyebrow'] ) ? sanitize_text_field( (string) $posted['eyebrow'] ) : 'کمپین‌های منتخب';
 			$section['view_all_text'] = isset( $posted['view_all_text'] ) ? sanitize_text_field( $posted['view_all_text'] ) : 'مشاهده همه';
 			$section['background_color'] = sanitize_hex_color( $posted['background_color'] ?? '' ) ?: '#7E0820';
 			$section['campaigns'] = array();
@@ -2120,6 +2121,8 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 				$logo_id = absint( $campaign['logo_id'] ?? 0 );
 				if ( $logo_id && function_exists( 'wp_attachment_is_image' ) && ! wp_attachment_is_image( $logo_id ) ) { $logo_id = 0; }
 				$media_type = 'image' === sanitize_key( $campaign['media_type'] ?? '' ) ? 'image' : 'video';
+				$media_fit = sanitize_key( $campaign['media_fit'] ?? 'cover' );
+				if ( ! in_array( $media_fit, array( 'cover', 'contain' ), true ) ) { $media_fit = 'cover'; }
 				$media_id = absint( $campaign['media_id'] ?? ( $campaign['video_id'] ?? 0 ) );
 				$mobile_media_id = absint( $campaign['mobile_media_id'] ?? 0 );
 				$valid_media = static function ( int $attachment_id ) use ( $media_type ): bool {
@@ -2141,6 +2144,7 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 					'product_id' => 'product' === $target_type ? $target_id : 0,
 					'logo_id' => $logo_id,
 					'media_type' => $media_type,
+					'media_fit' => 'image' === $media_type ? $media_fit : 'cover',
 					'media_id' => $media_id,
 					'mobile_media_id' => $mobile_media_id,
 					'poster_id' => $poster_id,

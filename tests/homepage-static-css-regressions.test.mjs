@@ -134,7 +134,8 @@ test("homepage frame widths, transparent showcase images and trust icon alias st
   assert.match(php, /\.jluxe-category-grid-ref\{[^}]*width:min\(100%,var\(--jluxe-container-max,1320px\)\)/);
   assert.match(php, /\.jluxe-brand-campaigns\{width:100%;[^}]*padding:0 0 16px/);
   assert.match(php, /\.jluxe-brand-strip\{width:calc\(100% - 24px\)/);
-  assert.match(php, /\.jluxe-bvc-header\{align-items:center;flex-direction:row;gap:8px;padding:12px 12px 0\}/);
+  assert.match(php, /\.jluxe-bvc-header\{align-items:stretch;flex-direction:column;gap:8px;padding:12px 12px 0\}/);
+  assert.match(php, /\.jluxe-bvc-header h2\{display:block;max-width:68vw;font-size:13px\}/);
   assert.match(php, /\.jluxe-category-grid-ref-head\{padding:0 12px\}/);
   assert.match(php, /\.jluxe-category-grid-ref-scroll\{gap:8px;padding:20px 12px 24px\}/);
   assert.match(php, /\.jluxe-brand-strip\{width:calc\(100% - 24px\);padding-inline:0/);

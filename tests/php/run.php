@@ -4344,19 +4344,20 @@ $GLOBALS['attachment_mimes'][595] = 'image/webp';
 $GLOBALS['attachment_mimes'][596] = 'video/mp4';
 $GLOBALS['attachment_mimes'][597] = 'image/jpeg';
 $bvc_sanitized = jluxe_sanitize_homepage_section( array(
-	'id' => 'campaign-test', 'type' => 'brand_video_campaigns', 'enabled' => '1', 'background_color' => '#ED1944',
+	'id' => 'campaign-test', 'type' => 'brand_video_campaigns', 'enabled' => '1', 'title' => 'عنوان کمپین‌ها', 'eyebrow' => 'پیشنهادهای تازه', 'background_color' => '#ED1944',
 	'campaigns' => array(
-		array( 'target_type' => 'category', 'category_id' => 591, 'media_type' => 'image', 'media_id' => 594, 'mobile_media_id' => 595, 'product_ids' => array( 593 ), 'bg_color' => '#123ABC' ),
-		array( 'target_type' => 'product', 'product_id' => 593, 'media_type' => 'video', 'media_id' => 596, 'bg_color' => 'not-a-color' ),
+		array( 'target_type' => 'category', 'category_id' => 591, 'media_type' => 'image', 'media_id' => 594, 'mobile_media_id' => 595, 'media_fit' => 'contain', 'product_ids' => array( 593 ), 'bg_color' => '#123ABC' ),
+		array( 'target_type' => 'product', 'product_id' => 593, 'media_type' => 'video', 'media_id' => 596, 'media_fit' => 'invalid', 'bg_color' => 'not-a-color' ),
 		array( 'target_type' => 'category', 'category_id' => 591, 'media_type' => 'image', 'media_id' => 597 ),
 	),
 ) );
 check(
 	'#ED1944' === $bvc_sanitized['background_color'] &&
+	'عنوان کمپین‌ها' === $bvc_sanitized['title'] && 'پیشنهادهای تازه' === $bvc_sanitized['eyebrow'] &&
 	2 === count( $bvc_sanitized['campaigns'] ) &&
 	'category' === $bvc_sanitized['campaigns'][0]['target_type'] && 591 === $bvc_sanitized['campaigns'][0]['term_id'] &&
-	'image' === $bvc_sanitized['campaigns'][0]['media_type'] && 594 === $bvc_sanitized['campaigns'][0]['media_id'] && 595 === $bvc_sanitized['campaigns'][0]['mobile_media_id'] && '#123ABC' === $bvc_sanitized['campaigns'][0]['bg_color'] &&
-	'product' === $bvc_sanitized['campaigns'][1]['target_type'] && 593 === $bvc_sanitized['campaigns'][1]['product_id'] && 596 === $bvc_sanitized['campaigns'][1]['media_id'] && '' === $bvc_sanitized['campaigns'][1]['bg_color'],
+	'image' === $bvc_sanitized['campaigns'][0]['media_type'] && 594 === $bvc_sanitized['campaigns'][0]['media_id'] && 595 === $bvc_sanitized['campaigns'][0]['mobile_media_id'] && 'contain' === $bvc_sanitized['campaigns'][0]['media_fit'] && '#123ABC' === $bvc_sanitized['campaigns'][0]['bg_color'] &&
+	'product' === $bvc_sanitized['campaigns'][1]['target_type'] && 593 === $bvc_sanitized['campaigns'][1]['product_id'] && 596 === $bvc_sanitized['campaigns'][1]['media_id'] && 'cover' === $bvc_sanitized['campaigns'][1]['media_fit'] && '' === $bvc_sanitized['campaigns'][1]['bg_color'],
 	'homepage brand campaign sanitizer accepts product/category targets, GIF and mobile media, bounded color, and removes duplicate targets'
 );
 $bvc_old_product_query_handler = $GLOBALS['product_query_handler'] ?? null;
@@ -4378,9 +4379,9 @@ $GLOBALS['product_query_handler'] = static function ( $args ) {
 };
 ob_start();
 jluxe_render_homepage_brand_video_campaigns( array(
-	'id' => 'bvc-auto-fill', 'title' => 'کمپین نمونه', 'background_color' => '#123456',
+	'id' => 'bvc-auto-fill', 'title' => 'کمپین نمونه', 'eyebrow' => 'تخفیف‌های تازه', 'background_color' => '#123456',
 	'campaigns' => array(
-		array( 'target_type' => 'brand', 'brand_id' => 592, 'media_type' => 'image', 'media_id' => 594, 'bg_color' => '#7E0820' ),
+		array( 'target_type' => 'brand', 'brand_id' => 592, 'media_type' => 'image', 'media_id' => 594, 'media_fit' => 'contain', 'bg_color' => '#7E0820' ),
 		array( 'target_type' => 'category', 'category_id' => 591, 'media_type' => 'image', 'media_id' => 594, 'bg_color' => '#FFFFFF' ),
 	),
 ) );
@@ -4391,8 +4392,20 @@ check(
 	'instock' === $GLOBALS['bvc_auto_queries'][0]['stock_status'] && 'product_brand' === $GLOBALS['bvc_auto_queries'][0]['tax_query'][0]['taxonomy'] &&
 	'product_cat' === $GLOBALS['bvc_auto_queries'][1]['tax_query'][0]['taxonomy'] &&
 	false !== strpos( $bvc_rendered, 'data-fg-color="#ECEDEF"' ) && false !== strpos( $bvc_rendered, 'data-fg-color="#1F1F1F"' ) &&
+	false !== strpos( $bvc_rendered, 'تخفیف‌های تازه' ) && false !== strpos( $bvc_rendered, '<h2>کمپین نمونه</h2>' ) &&
+	false !== strpos( $bvc_rendered, 'data-media-fit="contain"' ) && false === strpos( $bvc_rendered, '<source media="(max-width: 767px)"' ) &&
 	false !== strpos( $bvc_rendered, 'data-jluxe-product-link' ) && false !== strpos( $bvc_rendered, '۵۰٪' ) && 1 === substr_count( $bvc_rendered, '<style>' ),
-	'homepage brand campaigns auto-fill in-stock brand/category products, calculate variable discounts, adapt text contrast, and emit component CSS once'
+	'homepage brand campaigns render editable headings, fit selected images inside their frame, fall back to desktop media on mobile, auto-fill products, calculate discounts, and emit component CSS once'
+);
+ob_start();
+jluxe_render_homepage_brand_video_campaigns( array(
+	'id' => 'bvc-empty-heading', 'title' => '', 'eyebrow' => '',
+	'campaigns' => array( array( 'target_type' => 'brand', 'brand_id' => 592, 'media_type' => 'image', 'media_id' => 594 ) ),
+) );
+$bvc_empty_heading = (string) ob_get_clean();
+check(
+	false !== strpos( $bvc_empty_heading, '<h2>کمپین‌های برندها</h2>' ) && false === strpos( $bvc_empty_heading, 'class="jluxe-bvc-eyebrow"' ),
+	'homepage brand campaigns use a meaningful title fallback and omit an intentionally empty eyebrow'
 );
 $GLOBALS['product_query_handler'] = $bvc_old_product_query_handler;
 $GLOBALS['product_query_results'] = $bvc_old_product_query_results;
