@@ -27,20 +27,23 @@ test("neumorphic theme stylesheets parse and new selectors remain opt-in scoped"
 });
 
 test("neumorphism palette and sale/action foregrounds meet WCAG AA", () => {
-  assert.match(theme, /--neu-bg:\s*#ECEAE4/i);
-  assert.match(theme, /--neu-surface-soft:\s*#F4F2ED/i);
-  assert.match(theme, /--neu-recessed:\s*#E3E0D8/i);
-  assert.match(theme, /--neu-raised-small:\s*4px 4px 10px rgba\(176, 173, 165, \.55\)/i);
-  assert.match(theme, /--neu-raised:\s*8px 8px 20px rgba\(176, 173, 165, \.38\)/i);
-  assert.match(theme, /--neu-inset:\s*inset 3px 3px 7px rgba\(164, 161, 152, \.48\)/i);
-  assert.match(theme, /--neu-accent:\s*#2F5E53/i);
-  assert.match(theme, /--neu-accent-dark:\s*#21453D/i);
+  assert.match(theme, /--neu-bg:\s*#CAD8DB/i);
+  assert.match(theme, /--neu-surface-soft:\s*#FAFAFC/i);
+  assert.match(theme, /--neu-recessed:\s*#E4EAEE/i);
+  assert.match(theme, /--neu-raised-small:\s*7px 8px 18px rgba\(91, 111, 127, \.24\)/i);
+  assert.match(theme, /--neu-raised:\s*12px 14px 28px rgba\(91, 111, 127, \.25\)/i);
+  assert.match(theme, /--neu-inset:\s*inset 4px 5px 10px rgba\(111, 127, 142, \.24\)/i);
+  assert.match(theme, /--neu-accent:\s*#362EFF/i);
+  assert.match(theme, /--neu-accent-dark:\s*#3024D8/i);
+  assert.match(theme, /--neu-accent-gradient:\s*linear-gradient\(110deg, #176CC1 0%, #362EFF 100%\)/i);
+  assert.match(theme, /--neu-accent-gradient-hover:\s*linear-gradient\(110deg, #155EAB 0%, #3024D8 100%\)/i);
+  assert.doesNotMatch(theme, /#2F5E53|#21453D|#B4533C|#ECEAE4|#F4F2ED|#E3E0D8/);
   assert.doesNotMatch(theme, /#5146A5|#403681|247 40% 46/);
-  for (const color of ["#2F5E53", "#21453D", "#B4533C"]) {
-    assert.ok(contrast(color, "#FFFFFF") >= 4.5, `${color} on white has insufficient contrast`);
+  for (const color of ["#176CC1", "#362EFF", "#155EAB", "#3024D8"]) {
+    assert.ok(contrast(color, "#FFFFFF") >= 4.5, `${color} gradient stop on white has insufficient contrast`);
   }
-  assert.ok(contrast("#232625", "#F4F2ED") >= 4.5, "body text remains readable on the soft surface");
-  assert.ok(contrast("#21453D", "#E3E0D8") >= 4.5, "selected-state labels remain readable on the recessed surface");
+  assert.ok(contrast("#34383D", "#FAFAFC") >= 4.5, "body text remains readable on the soft surface");
+  assert.ok(contrast("#3024D8", "#E4EAEE") >= 4.5, "selected-state labels remain readable on the recessed surface");
 });
 
 test("neumorphism gives large sections lighter surfaces and keeps hover raised while active is inset", () => {
@@ -81,10 +84,10 @@ test("neumorphic home product cards separate section, card, and image surfaces w
   const card = findRule("[data-jluxe-product-card-variant]");
   assert.equal(declaration(card, "background"), "var(--neu-surface-soft)");
   assert.equal(declaration(card, "box-shadow"), "var(--neu-raised-small)");
-  assert.equal(declaration(card, "border"), "1px solid rgba(255,252,245,.78)");
+  assert.equal(declaration(card, "border"), "1px solid rgba(255, 255, 255,.78)");
 
   const imageFrame = findRule(".jluxe-product-card > div > a[data-jluxe-product-link]");
-  assert.equal(declaration(imageFrame, "background-color"), "#FAF8F4");
+  assert.equal(declaration(imageFrame, "background-color"), "#FAFAFC");
   assert.equal(declaration(imageFrame, "border-radius"), "14px");
 
   const currentPrice = rules.find((rule) => rule.selector.includes(".jluxe-product-card-current-price") && declaration(rule, "font-weight"));
@@ -92,9 +95,17 @@ test("neumorphic home product cards separate section, card, and image surfaces w
   assert.equal(declaration(currentPrice, "font-weight"), "700");
 
   const cta = findRule(".jluxe-product-card .jluxe-product-card-cta.is-available");
-  assert.equal(declaration(cta, "background-color"), "var(--neu-accent)");
+  assert.equal(declaration(cta, "background"), "var(--neu-accent-gradient)");
   assert.equal(declaration(cta, "color"), "#FFFFFF");
-  assert.ok(contrast("#FFFFFF", "#2F5E53") >= 4.5, "white CTA label remains WCAG AA readable");
+  assert.ok(contrast("#FFFFFF", "#362EFF") >= 4.5, "white CTA label remains WCAG AA readable");
+
+  const footerShell = findRule(".jluxe-footer-shell");
+  assert.equal(declaration(footerShell, "background"), "linear-gradient(145deg, #FBFBFD 0%, #F5F6F8 100%)");
+  assert.equal(declaration(footerShell, "box-shadow"), "var(--neu-raised)");
+  assert.equal(rules.filter((rule) => rule.selector.includes(".jluxe-footer-shell")).length, 1, "the optional footer has one canonical shell treatment");
+  const footerColumns = findRule(".jluxe-footer-brand-column");
+  assert.equal(declaration(footerColumns, "background"), "transparent");
+  assert.equal(declaration(footerColumns, "box-shadow"), "none", "footer content columns stay flat instead of nesting raised cards");
 
   assert.match(homepageProducts, /data-jluxe-scroller[^>]*class="[^"]*gap-4/);
   assert.match(homepageProducts, /<ul class="jluxe-pg-[^"]*gap-4/);
