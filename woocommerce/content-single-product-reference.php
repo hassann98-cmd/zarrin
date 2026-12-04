@@ -520,6 +520,12 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 	.jluxe-product-reference .reference-mobile-variation-options .cp3-varlabel{margin-bottom:8px;color:hsl(var(--foreground));font-weight:750}
 	.jluxe-product-reference .reference-mobile-variation-options .cp3-pills{gap:10px}
 	.jluxe-product-reference .reference-mobile-stock-warning svg{flex:none;width:17px;height:17px;color:hsl(var(--warning-strong))}
+	.jluxe-product-reference .reference-mobile-variation-options{position:relative}
+	@supports selector(:has(*)){
+		.jluxe-product-reference .reference-mobile-variation-options:has(>.reference-mobile-stock-warning:not([hidden])){padding-top:42px}
+		.jluxe-product-reference .reference-mobile-variation-options>.reference-mobile-stock-warning{position:absolute;top:8px;left:8px;margin:0;padding:3px 7px;border-radius:8px;font-size:11px;line-height:1.5}
+		.jluxe-product-reference .reference-mobile-variation-options>.reference-mobile-stock-warning svg{width:14px;height:14px}
+	}
 	.jluxe-product-reference .reference-mobile-rating{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:12px;color:hsl(var(--text-secondary));font-size:12px;line-height:1.7}
 	.jluxe-product-reference .reference-mobile-rating a{color:inherit;text-decoration:none}
 	.jluxe-product-reference .reference-mobile-rating a:hover{color:hsl(var(--primary))}
@@ -709,14 +715,18 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 							<span class="reference-mobile-meta-item reference-mobile-meta-item--delivery" data-jluxe-delivery-time-row><span class="reference-mobile-delivery-label">زمان ارسال:</span><bdi data-jluxe-delivery-time><?php echo esc_html( $cp3_delivery_time ); ?></bdi></span>
 						<?php endif; ?>
 					</div>
-					<?php if ( $jluxe_is_variable || ( $cp3_mobile_in_stock && $cp3_stock_warning_is_low ) ) : ?>
-						<div class="reference-mobile-stock-warning" data-reference-low-stock data-cp3-low-stock<?php echo $cp3_stock_warning_is_low ? '' : ' hidden="hidden"'; ?> aria-live="polite" aria-atomic="true">
-							<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8v5m0 4h.01M10.3 3.86 2.9 17a2 2 0 0 0 1.74 3h14.72a2 2 0 0 0 1.74-3l-7.36-13.14a2 2 0 0 0-3.44 0Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-							<span><bdi data-cp3-stock-quantity><?php echo $cp3_stock_warning_is_low ? esc_html( jluxe_fa_digits( $cp3_stock_qty ) ) : ''; ?></bdi> عدد موجود</span>
+					<?php if ( ! $jluxe_is_variable && $cp3_mobile_in_stock && $cp3_stock_warning_is_low ) : ?>
+						<div class="reference-mobile-stock-warning" data-reference-low-stock data-cp3-low-stock aria-live="polite" aria-atomic="true">
+							<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8v5m0 4h.01M10.3 3.86 2.9 17a2 2 0 0 1 1.74 3h14.72a2 2 0 0 0 1.74-3l-7.36-13.14a2 2 0 0 0-3.44 0Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+							<span><bdi data-cp3-stock-quantity><?php echo esc_html( jluxe_fa_digits( $cp3_stock_qty ) ); ?></bdi> عدد موجود</span>
 						</div>
 					<?php endif; ?>
 					<?php if ( $jluxe_is_variable && ! empty( $jluxe_variation_attributes ) ) : ?>
 						<div class="reference-mobile-variation-options" data-reference-variation-options>
+							<div class="reference-mobile-stock-warning" data-reference-low-stock data-cp3-low-stock<?php echo $cp3_stock_warning_is_low ? '' : ' hidden="hidden"'; ?> aria-live="polite" aria-atomic="true">
+								<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8v5m0 4h.01M10.3 3.86 2.9 17a2 2 0 0 0 1.74 3h14.72a2 2 0 0 0 1.74-3l-7.36-13.14a2 2 0 0 0-3.44 0Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+								<span><bdi data-cp3-stock-quantity><?php echo $cp3_stock_warning_is_low ? esc_html( jluxe_fa_digits( $cp3_stock_qty ) ) : ''; ?></bdi> عدد موجود</span>
+							</div>
 						<?php
 						/* دو باگِ واقعیِ گزارش‌شده این‌جا رفع می‌شود:
 						 * ۱) get_variation_attributes() برای ویژگی‌های تاکسونومی «نامک»

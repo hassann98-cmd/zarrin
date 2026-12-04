@@ -34,6 +34,17 @@ test('dynamic stock quantities are rendered once and are not relocated after loa
  assert.match(template,/data-jluxe-stock-quantity/);
 });
 
+test('selected-variation stock warning is nested in the mobile options frame at its upper-left corner',()=>{
+ const template=fs.readFileSync(new URL('../woocommerce/content-single-product-reference.php',import.meta.url),'utf8');
+ const options=template.indexOf('data-reference-variation-options');
+ const warning=template.indexOf('data-reference-low-stock data-cp3-low-stock',options);
+ assert.ok(options>=0&&warning>options,'the variation warning is emitted after the options frame opens');
+ assert.ok(template.slice(options,warning).includes('<div class="reference-mobile-stock-warning"'),'the warning is a direct child of the options frame');
+ assert.match(template,/\.reference-mobile-variation-options:has\(>\.reference-mobile-stock-warning:not\(\[hidden\]\)\)\{padding-top:42px\}/);
+ assert.match(template,/\.reference-mobile-variation-options>\.reference-mobile-stock-warning\{position:absolute;top:8px;left:8px/);
+ assert.match(template,/! \$jluxe_is_variable && \$cp3_mobile_in_stock && \$cp3_stock_warning_is_low/,'simple-product stock warning remains in its original standalone presentation');
+});
+
 test('delivery shares one row with compact green stock without line wrapping',()=>{
  const css=readStorefrontCss().split('/* Delivery and compact availability')[1];
  assert.match(css,/grid-template-columns:max-content minmax\(0,1fr\)/);
