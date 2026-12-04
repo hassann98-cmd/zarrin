@@ -5,7 +5,7 @@
  * از WC()->cart واقعی.
  *
  * @see woocommerce/templates/checkout/review-order.php (نسخه‌ی اصلی)
- * @version 11.0.0
+ * @version 11.2.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -29,7 +29,12 @@ $jluxe_guided_checkout_review = function_exists( 'jluxe_checkout_layout' ) && 'g
 					<span class="jluxe-guided-checkout__item-image"><?php echo wp_kses_post( $_product->get_image( 'woocommerce_thumbnail' ) ); ?></span>
 				<?php endif; ?>
 				<span class="min-w-0 text-text-secondary">
-					<span class="line-clamp-1 text-foreground"><?php echo wp_kses_post( apply_filters( 'woocommerce_cart_item_name', $_product->get_name(), $cart_item, $cart_item_key ) ); ?></span>
+					<?php
+					$cart_item_name = method_exists( WC()->cart, 'get_item_product_name' )
+						? WC()->cart->get_item_product_name( $cart_item, $_product )
+						: $_product->get_name();
+					?>
+					<span class="line-clamp-1 text-foreground"><?php echo wp_kses_post( apply_filters( 'woocommerce_cart_item_name', $cart_item_name, $cart_item, $cart_item_key ) ); ?></span>
 					<span class="text-caption text-text-muted">
 						<?php echo apply_filters( 'woocommerce_checkout_cart_item_quantity', sprintf( '× %s', jluxe_fa_digits( $cart_item['quantity'] ) ), $cart_item, $cart_item_key ); // phpcs:ignore ?>
 					</span>
@@ -88,7 +93,7 @@ $jluxe_guided_checkout_review = function_exists( 'jluxe_checkout_layout' ) && 'g
 			<?php if ( jluxe_cart_checkout_option( 'checkout_shipping_error_enabled', true ) ) : ?>
 				<?php $shipping_error = jluxe_cart_checkout_copy( 'checkout_shipping_error', 'روش ارسال را انتخاب کنید.' ); ?>
 				<?php if ( '' !== trim( $shipping_error ) ) : ?>
-					<p data-jluxe-shipping-error hidden class="mt-2 text-caption text-error"><?php echo esc_html( $shipping_error ); ?></p>
+					<p data-jluxe-shipping-error hidden role="alert" class="mt-2 text-caption text-error"><?php echo esc_html( $shipping_error ); ?></p>
 				<?php endif; ?>
 			<?php endif; ?>
 		</div>

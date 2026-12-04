@@ -46,10 +46,14 @@ const nextReadme = replaceExact(
   `نسخهٔ این بستهٔ اصلاحی **${next}** است.`,
   "README current version",
 );
-const currentZipPath = `artifacts/zarrin-${current}.zip`;
-const nextReadmeWithZip = nextReadme.includes(currentZipPath)
-  ? replaceExact(nextReadme, currentZipPath, `artifacts/zarrin-${next}.zip`, "README release ZIP path")
+const currentReleaseDownload = `/releases/download/v${current}/zarrin-${current}.zip`;
+const nextReadmeWithReleaseLink = nextReadme.includes(currentReleaseDownload)
+  ? replaceExact(nextReadme, currentReleaseDownload, `/releases/download/v${next}/zarrin-${next}.zip`, "README direct release URL")
   : nextReadme;
+const currentZipPath = `artifacts/zarrin-${current}.zip`;
+const nextReadmeWithZip = nextReadmeWithReleaseLink.includes(currentZipPath)
+  ? replaceExact(nextReadmeWithReleaseLink, currentZipPath, `artifacts/zarrin-${next}.zip`, "README release ZIP path")
+  : nextReadmeWithReleaseLink;
 const nextFixes = replaceExact(
   fixes,
   `**نسخهٔ اصلاحی:** \`${current}\``,

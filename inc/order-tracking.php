@@ -98,7 +98,9 @@ function jluxe_order_track_handler( WP_REST_Request $request ) {
 		'timeline' => jluxe_build_timeline_data( $order ),
 		// The phone + order-number match is the quick-tracking gate. Return only
 		// fulfillment data here; customer, products, address and payment remain private.
-		'shipping' => jluxe_build_shipping_data( $order ),
+		// Public quick tracking deliberately exposes the carrier code required for lookup,
+		// but free-form admin notes are private to the authenticated order owner.
+		'shipping' => jluxe_build_shipping_data( $order, $is_owner ),
 	);
 	if ( $is_owner ) {
 		$data['customer'] = jluxe_build_customer_data( $order );
@@ -382,22 +384,26 @@ function jluxe_get_tracking_url( $company, $tracking_code ): string {
 	}
 }
 
-function jluxe_build_shipping_data( WC_Order $order ): array {
+function jluxe_build_shipping_data( WC_Order $order, bool $include_customer_note = true ): array {
 	$tracking = jluxe_get_tracking_info( $order );
 	$method   = trim( (string) $order->get_shipping_method() );
 	$company  = ! empty( $tracking['shipping_company'] ) ? trim( (string) $tracking['shipping_company'] ) : $method;
 	$code     = (string) ( $tracking['tracking_code'] ?? '' );
 	$carrier  = jluxe_tracking_carrier_key( $company );
 
-	return array(
-		'shipping_method'       => '' !== $method ? $method : null,
-		'shipping_company'      => '' !== $company ? $company : null,
-		'tracking_code'         => '' !== $code ? $code : null,
-		'tracking_date'         => $tracking['tracking_date'] ?? null,
-		'shipping_note'         => $tracking['shipping_note'] ?? null,
-		'tracking_url'          => jluxe_get_tracking_url( $company, $code ),
-		'requires_captcha'      => 'post' === $carrier && '' !== $code,
+	$data = array(
+		'shipping_method'  => '' !== $method ? $method : null,
+		'shipping_company' => '' !== $company ? $company : null,
+		'tracking_code'    => '' !== $code ? $code : null,
+		'tracking_date'    => $tracking['tracking_date'] ?? null,
+		'tracking_url'     => jluxe_get_tracking_url( $company, $code ),
+		'requires_captcha' => 'post' === $carrier && '' !== $code,
 	);
+	if ( $include_customer_note ) {
+		$data['shipping_note'] = $tracking['shipping_note'] ?? null;
+	}
+
+	return $data;
 }
 
 function jluxe_tracking_info( WC_Order $order, $company, $code, $date ): array {
@@ -516,7 +522,7 @@ function jluxe_render_order_tracking_admin_fields( $order ): void {
 			<textarea id="jluxe_shipping_note" name="jluxe_shipping_note" rows="3" maxlength="1000"><?php echo esc_textarea( $tracking['shipping_note'] ?? '' ); ?></textarea>
 		</p>
 		<p class="form-field form-field-wide description" style="margin-top:0;">
-			<?php esc_html_e( 'روش ارسال، کد و این یادداشت در حساب کاربری و پیگیری سریع سفارش نمایش داده می‌شود. لینک پست کد را در سامانه وارد می‌کند؛ اگر کپچا خواسته شد مشتری آن را تکمیل کند. در صورت خطای لینک مستقیم، مشتری می‌تواند از صفحهٔ اصلی پست کد را دستی وارد کند.', 'zarrin' ); ?>
+			<?php esc_html_e( 'روش ارسال و کد رهگیری در حساب کاربری و پیگیری سریع نمایش داده می‌شود؛ یادداشت آزاد فقط در حساب صاحب سفارش نمایش داده خواهد شد. لینک پست کد را در سامانه وارد می‌کند؛ اگر کپچا خواسته شد مشتری آن را تکمیل کند. در صورت خطای لینک مستقیم، مشتری می‌تواند از صفحهٔ اصلی پست کد را دستی وارد کند.', 'zarrin' ); ?>
 		</p>
 		<input type="hidden" name="jluxe_shipping_tracking_present" value="1" />
 		<?php wp_nonce_field( 'jluxe_save_order_tracking_' . $order->get_id(), 'jluxe_shipping_tracking_nonce' ); ?>

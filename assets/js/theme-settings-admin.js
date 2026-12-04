@@ -82,9 +82,10 @@ jQuery(function ($) {
 
 		var previewSize = button.data("previewSize") || "medium";
 		var libraryType = button.data("libraryType");
+		var isVideo = libraryType === "video";
 		var frameOptions = {
-			title: libraryType ? "انتخاب تصویر یا GIF" : "انتخاب رسانه",
-			button: { text: "استفاده از این تصویر" },
+			title: isVideo ? "انتخاب ویدیو" : (libraryType ? "انتخاب تصویر یا GIF" : "انتخاب رسانه"),
+			button: { text: isVideo ? "استفاده از این ویدیو" : "استفاده از این تصویر" },
 			multiple: false,
 		};
 		// محدودکردن رسانه به تصویر فقط برای فیلدهایی که نیاز به آن دارند
@@ -101,6 +102,10 @@ jQuery(function ($) {
 				? attachment.url
 				: attachment.sizes[previewSize].url;
 			var maxHeight = button.data("previewMaxHeight") || "60px";
+			if (attachment.type === "video") {
+				previewEl.empty().append($("<span>").text(attachment.filename || "ویدیو انتخاب شد"));
+				return;
+			}
 			var previewImage = $("<img>", { src: previewUrl, alt: "" }).css({
 				maxHeight: maxHeight,
 				maxWidth: "100%",
@@ -136,6 +141,20 @@ jQuery(function ($) {
 	}
 	$(document).on("change", ".jluxe-announcement-mode", syncAnnouncementMode);
 	syncAnnouncementMode();
+
+	// Active mobile-nav editor: hidden controls remain enabled and are saved too.
+	function syncMobileNavEditor() {
+		var variant = $("#jluxe-mobile-nav-variant").val() === "floating" ? "floating" : "classic";
+		$("[data-mobile-nav-editor]").each(function () {
+			var active = $(this).attr("data-mobile-nav-editor") === variant;
+			$(this).prop("hidden", !active);
+		});
+		$("[data-mobile-nav-editor-status]").text(variant === "floating"
+			? "در حال ویرایش نوار شناور هستید؛ تغییر آیکون این بخش روی نوار شناور سایت اعمال می‌شود."
+			: "در حال ویرایش نوار تمام‌عرض هستید؛ تغییر آیکون این بخش روی نوار تمام‌عرض سایت اعمال می‌شود.");
+	}
+	$(document).on("change", "#jluxe-mobile-nav-variant", syncMobileNavEditor);
+	syncMobileNavEditor();
 
 	// لینکِ دستی فقط وقتی لازم است که عملکردِ آیتم روی «لینک دلخواه» باشد.
 	function syncMobileNavActionFields(scope) {
@@ -364,15 +383,43 @@ jQuery(function ($) {
 		$hbList.sortable({
 			handle: ".jluxe-hb-handle",
 			axis: "y",
-			update: renumberHomepageSections,
+			update: function () {
+				renumberHomepageSections();
+				syncHomepageSections();
+			},
+		});
+
+		$(document).on("click", ".jluxe-hb-expand-all", function () {
+			$hbList.children(".jluxe-hb-section").children(".jluxe-hb-section-details").prop("open", true);
+		});
+		$(document).on("click", ".jluxe-hb-collapse-all", function () {
+			$hbList.children(".jluxe-hb-section").children(".jluxe-hb-section-details").prop("open", false);
+		});
+		$(document).on("input change", "#jluxe-hb-sections [name]", function () {
+			if (/\[(enabled|title)\]$/.test(this.name || "")) syncHomepageSectionSummaries();
 		});
 
 		// هدرِ هر بخش الان <summary> یک <details> اکاردونیه (برای جلوگیری از
 		// طول زیاد صفحه) — بدون این خط، کلیک روی چک‌باکس «فعال»/دکمه‌ی
 		// تکثیر/حذف/دستگیره‌ی جابه‌جایی هم به‌عنوان اثر جانبیِ رفتار بومیِ
 		// <summary> باعث باز/بسته‌شدن اکاردیون می‌شد.
-		$(document).on("click", ".jluxe-hb-enabled, .jluxe-hb-duplicate, .jluxe-hb-remove, .jluxe-hb-handle", function (event) {
+		$(document).on("click", ".jluxe-hb-enabled, .jluxe-hb-move-up, .jluxe-hb-move-down, .jluxe-hb-duplicate, .jluxe-hb-remove, .jluxe-hb-handle", function (event) {
 			event.stopPropagation();
+		});
+
+		$(document).on("click", ".jluxe-hb-move-up, .jluxe-hb-move-down", function () {
+			var $button = $(this);
+			var $item = $button.closest(".jluxe-hb-section");
+			var movingUp = $button.hasClass("jluxe-hb-move-up");
+			var $neighbor = movingUp ? $item.prev(".jluxe-hb-section") : $item.next(".jluxe-hb-section");
+			if (!$neighbor.length) return;
+			if (movingUp) $item.insertBefore($neighbor);
+			else $item.insertAfter($neighbor);
+			renumberHomepageSections();
+			syncHomepageSections();
+			var $focus = $item.find(movingUp ? ".jluxe-hb-move-up" : ".jluxe-hb-move-down");
+			if ($focus.prop("disabled")) $focus = $item.find(movingUp ? ".jluxe-hb-move-down" : ".jluxe-hb-move-up");
+			$focus.trigger("focus");
 		});
 
 		$(document).on("click", ".jluxe-hb-remove", function () {
@@ -381,14 +428,19 @@ jQuery(function ($) {
 			}
 			$(this).closest(".jluxe-hb-section").remove();
 			renumberHomepageSections();
+			syncHomepageSections();
 		});
 
 		$(document).on("click", ".jluxe-hb-duplicate", function () {
 			var $clone = $(this).closest(".jluxe-hb-section").clone();
 			$(this).closest(".jluxe-hb-section").after($clone);
+			assignUniqueSectionIds($clone);
 			assignUniqueMediaFieldIds($clone);
 			syncCategoryShowcaseFields($clone);
+			syncBrandCampaignEditors($clone);
+			$(document.body).trigger("wc-enhanced-select-init");
 			renumberHomepageSections();
+			syncHomepageSections();
 		});
 
 		$("#jluxe-hb-add").on("click", function () {
@@ -403,9 +455,94 @@ jQuery(function ($) {
 			var sectionFragment = templateEl.content.cloneNode(true);
 			var $newSection = $(sectionFragment.firstElementChild);
 			$hbList.append(sectionFragment);
+			assignUniqueSectionIds($newSection);
 			assignUniqueMediaFieldIds($newSection);
 			syncCategoryShowcaseFields($newSection);
+			syncBrandCampaignEditors($newSection);
+			$(document.body).trigger("wc-enhanced-select-init");
 			renumberHomepageSections();
+			syncHomepageSections();
+		});
+		syncHomepageSections();
+	}
+
+	function syncHomepageSections() {
+		syncHomepageMoveButtons();
+		syncHomepageSectionSummaries();
+	}
+
+	function syncHomepageMoveButtons() {
+		$hbList.children(".jluxe-hb-section").each(function (index, element) {
+			var $item = $(element);
+			$item.find(".jluxe-hb-move-up").prop("disabled", 0 === index);
+			$item.find(".jluxe-hb-move-down").prop("disabled", index === $hbList.children(".jluxe-hb-section").length - 1);
+		});
+	}
+
+	function syncHomepageSectionSummaries() {
+		var $sections = $hbList.children(".jluxe-hb-section");
+		var activeCount = 0;
+		var formatNumber = function (value) { return new Intl.NumberFormat("fa-IR").format(value); };
+		$sections.each(function (index, element) {
+			var $section = $(element);
+			var enabled = $section.find(".jluxe-hb-enabled input").prop("checked") === true;
+			if (enabled) activeCount++;
+			$section.attr("data-hb-enabled", enabled ? "true" : "false");
+			$section.find("[data-hb-index]").text(formatNumber(index + 1));
+			$section.find("[data-hb-state]").text(enabled ? "فعال" : "غیرفعال");
+			var idName = $section.children('input[name$="[id]"]').first().attr("name") || "";
+			var titleName = idName.replace(/\[id\]$/, "[title]");
+			var title = "";
+			if (titleName) {
+				$section.find("[name]").each(function () {
+					if ($(this).attr("name") === titleName) {
+						title = $.trim(String($(this).val() || ""));
+						return false;
+					}
+				});
+			}
+			$section.find("[data-hb-title-preview]").text(title).prop("hidden", !title);
+		});
+		var countLabel = $sections.length
+			? formatNumber(activeCount) + " فعال از " + formatNumber($sections.length) + " سکشن"
+			: "هنوز سکشنی اضافه نشده است";
+		$('[data-hb-section-count]').text(countLabel);
+	}
+
+	function assignUniqueSectionIds($scope) {
+		if (!$scope || !$scope.length) return;
+		var used = Object.create(null);
+		$("#jluxe-hb-sections input[name$='[id]']").each(function () {
+			var value = String($(this).val() || "");
+			if (value) used[value] = true;
+		});
+		function freshId() {
+			var id;
+			do {
+				id = "sec-" + Date.now() + "-" + Math.floor(Math.random() * 1000000000);
+			} while (used[id]);
+			used[id] = true;
+			return id;
+		}
+		$scope.find("input[name$='[id]']").addBack("input[name$='[id]']").each(function () {
+			$(this).val(freshId());
+		});
+		$scope.find("input[name$='[children_json]']").each(function () {
+			try {
+				var children = JSON.parse($(this).val() || "[]");
+				function renewNestedIds(items) {
+					if (!Array.isArray(items)) return;
+					items.forEach(function (item) {
+						if (!item || typeof item !== "object") return;
+						item.id = freshId();
+						renewNestedIds(item.children);
+					});
+				}
+				renewNestedIds(children);
+				$(this).val(JSON.stringify(children));
+			} catch (e) {
+				// Invalid builder JSON will still be rejected by the server sanitizer.
+			}
 		});
 	}
 
@@ -476,6 +613,44 @@ jQuery(function ($) {
 	}
 	$(document).on("change", "[data-jluxe-toggle-id]", applyConditionalFields);
 	applyConditionalFields();
+
+	function syncBrandCampaignEditors($scope) {
+		var $root = $scope && $scope.length ? $scope : $(document);
+		$root.find(".jluxe-brand-video-campaign-admin").addBack(".jluxe-brand-video-campaign-admin").each(function () {
+			var $card = $(this);
+			$card.find("[data-jluxe-bvc-target-select]").each(function () {
+				var select = this;
+				var value = $(select).val();
+				var toggleId = $(select).attr("data-jluxe-bvc-target-select");
+				$card.find('[data-jluxe-bvc-for="' + toggleId + '"]').each(function () {
+					$(this).prop("hidden", $(this).attr("data-jluxe-bvc-target") !== value);
+				});
+			});
+			$card.find("[data-jluxe-bvc-media-select]").each(function () {
+				var select = this;
+				var value = $(select).val();
+				var toggleId = $(select).attr("data-jluxe-bvc-media-select");
+				var $field = $card.find('[data-jluxe-bvc-media-for="' + toggleId + '"]');
+				$field.find(".jluxe-media-select").attr("data-library-type", value).data("libraryType", value);
+				$field.find(".jluxe-media-select").text("video" === value ? "انتخاب ویدیو" : "انتخاب تصویر یا GIF");
+				$card.find('[data-jluxe-bvc-media-poster="' + toggleId + '"]').prop("hidden", "video" !== value);
+				$card.find('[data-jluxe-bvc-fit-for="' + toggleId + '"]').prop("hidden", "image" !== value);
+			});
+		});
+	}
+	$(document).on("change", "[data-jluxe-bvc-target-select], [data-jluxe-bvc-media-select]", function () {
+		syncBrandCampaignEditors($(this).closest(".jluxe-brand-video-campaign-admin"));
+	});
+	$(document).on("input change", "[data-jluxe-bvc-bg-picker]", function () {
+		$(this).closest(".jluxe-brand-video-campaign-admin").find("[data-jluxe-bvc-bg-value]").val($(this).val());
+	});
+	$(document).on("click", "[data-jluxe-bvc-bg-reset]", function () {
+		var $card = $(this).closest(".jluxe-brand-video-campaign-admin");
+		var sectionColor = $card.closest(".jluxe-hb-section").find('input[name$="[background_color]"]').first().val();
+		$card.find("[data-jluxe-bvc-bg-value]").val("");
+		$card.find("[data-jluxe-bvc-bg-picker]").val(sectionColor || $(this).attr("data-section-color") || "#7E0820");
+	});
+	syncBrandCampaignEditors($(document));
 
 	function assignUniqueMediaFieldIds($scope) {
 		if (!$scope || !$scope.length) return;

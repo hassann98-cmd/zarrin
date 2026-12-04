@@ -1,6 +1,8 @@
 # پوستهٔ زرین — Zarrin
 
-پوستهٔ کلاسیک وردپرس/WooCommerce با رابط فارسی RTL و جزیره‌های React. مبنای بستهٔ کاری **`zarrin-1.7.29.zip`** است؛ نسخهٔ این بستهٔ اصلاحی **1.7.222** است.
+پوستهٔ کلاسیک وردپرس/WooCommerce با رابط فارسی RTL و جزیره‌های React. مبنای بستهٔ کاری **`zarrin-1.7.29.zip`** است؛ نسخهٔ این بستهٔ اصلاحی **1.7.422** است.
+
+[دانلود مستقیم بستهٔ قابل نصب zarrin-1.7.420.zip](https://github.com/hassann98-cmd/zarrin/releases/download/v1.7.422/zarrin-1.7.422.zip)
 
 - [فهرست اصلاحات و نتیجهٔ تست‌ها](docs/FIXES.fa.md)
 - [آزمون یکپارچهٔ وردپرس: روش اجرا و محدودیت‌ها](docs/INTEGRATION.fa.md)
@@ -8,6 +10,8 @@
 - [منشأ بازیابی فایل‌های فرانت‌اند](docs/FRONTEND-RECOVERY.json)
 
 > نصب روی فروشگاه فعال فقط بعد از backup و تست staging. WordPress و WooCommerce واقعی در محیط‌های دورریختنی PHP-WASM/SQLite یکپارچه تست شده‌اند؛ آزمون سبد/موجودی/کوپن و رندر checkout انجام می‌شود، اما سفارش ثبت یا پرداخت زنده اجرا نمی‌شود. MySQL، تنظیمات/افزونه‌های فروشگاه فعال، مرورگر واقعی و providerهای پیامک/درگاه در این آزمون‌ها پوشش ندارند؛ تست مخزن جای خرید سرتاسری روی staging را نمی‌گیرد.
+>
+> **توجه دربارهٔ بستهٔ نصب:** این README هم در مخزن توسعه و هم در ZIP قابل نصب قرار می‌گیرد. فرمان‌های `npm`، مسیرهای `src/`، `scripts/`، `tests/` و `docs/` و پیوندهای مستندات مخزن (از جمله پیوندهای ابتدای این فایل)، مخصوص clone کامل مخزن هستند و در ZIP نصب قرار ندارند. ZIP فقط runtime پوسته و assetهای کامپایل‌شدهٔ لازم برای اجرا را دارد؛ برای توسعه و اجرای تست‌ها، مخزن کامل را دریافت کنید.
 
 ## پیش‌نیازها
 
@@ -16,7 +20,7 @@
 - برای توسعه: **Node >=22.12** و npm. برای `npm run check`، PHP CLI دارای tokenizer، mbstring و PDO SQLite؛ برای بسته‌سازی، Python 3 و Git.
 - Node و ابزارهای تست روی هاست وردپرس لازم نیستند، اگر بستهٔ ساخته‌شده را نصب کنید.
 
-## ساخت و آزمون
+## ساخت و آزمون (فقط clone مخزن توسعه)
 
 ```sh
 npm ci
@@ -87,11 +91,13 @@ npm run release
 
 `THEME_DOWNLOAD_SERVER_PORT=4181 npm run release` شمارهٔ patch را خودکار افزایش می‌دهد، نسخه‌های `package.json`/lock/style/README را هماهنگ می‌کند، `npm run check` را اجرا می‌کند، ZIP نسخه‌دار می‌سازد و در `downloads/` قرار می‌دهد؛ در پایان `/version` و `/download/latest` سرور sandbox روی پورت `4181` را با فایل بسته‌شده بایت‌به‌بایت تطبیق می‌دهد. اگر سرور اجرا نباشد، release با خطا متوقف می‌شود؛ لینک قدیمی را به‌عنوان نسخهٔ تازه تحویل ندهید.
 
-خروجی در `artifacts/zarrin-{version}.zip` است، با پوشهٔ بالایی `zarrin/`. ZIP شامل runtime، سورس و ابزارهای بازسازی است؛ `.git`، `node_modules`، محیط/credentialها و artifactهای قبلی بسته‌بندی نمی‌شوند. `npm run package` فقط ابزار بسته‌بندی سطح پایین است و نسخه را افزایش نمی‌دهد. سرور sandbox به‌معنی انتشار روی production نیست.
+خروجی در `artifacts/zarrin-{version}.zip` است، با پوشهٔ بالایی `zarrin/`. این ZIP بستهٔ نصب است و فقط runtime پوسته، assetهای کامپایل‌شده و READMEهای همراهِ runtime را دارد؛ سورس فرانت‌اند، metadata npm و ابزارهای توسعه/تست در آن نیستند. `.git`، `.github`، `node_modules`، محیط/credentialها و artifactهای قبلی نیز بسته‌بندی نمی‌شوند. `npm run package` فقط ابزار بسته‌بندی سطح پایین است و نسخه را افزایش نمی‌دهد. سرور sandbox به‌معنی انتشار روی production نیست.
+
+**قاعدهٔ انتشار:** هر تغییر نسخه که روی `main` یا شاخهٔ `arena/**` push شود، باید از `.github/workflows/release-assets.yml` عبور کند؛ workflow تست‌ها و build را اجرا می‌کند، Release متناظر با `v{version}` را می‌سازد و ZIP را به‌عنوان asset پیوست و دانلودش را تأیید می‌کند. لینک دانلود عمومی باید به `/releases/download/v{version}/zarrin-{version}.zip` اشاره کند؛ ZIP را به‌جای Release asset در Git مخزن commit نکنید.
 
 `.github/workflows/quality.yml` build، تست، تطبیق خروجی با فایل‌های ثبت‌شده و ZIP را تعریف می‌کند؛ PHP matrix آن 8.0/8.3/8.5 است. job جداگانهٔ WordPress/SQLite، Node 24 و PHP-WASM 8.3/8.5 دارد. اضافه‌شدن workflow به معنی مشاهدهٔ اجرای موفق GitHub Actions نیست.
 
-## ساختار منبع و محدودیت بازیابی
+## ساختار مخزن توسعه و محدودیت بازیابی (در ZIP نصب موجود نیست)
 
 ```text
 functions.php                  bootstrap و بارگذاری assetها
@@ -245,3 +251,10 @@ define( 'JLUXE_VITE_DEV_SERVER', 'https://5173-YOUR-SANDBOX.e2b.app' );
 - سازگاری ۲۳ override با نسخهٔ نصب‌شده، ارسال واقعی SMS/ایمیل، پرداخت، حمل/مالیات، session هم‌زمان، Woo Blocks، چندارزی و چندسایتی نیازمند محیط واقعی‌اند.
 - آزمون‌های ایزوله و آزمون WordPress/SQLite واقعی اجرا شده‌اند؛ نه Lighthouse، نه خرید WooCommerce/مرورگر واقعی و نه آزمایش provider واقعی. دامنهٔ هر مجموعه در گزارش تست جدا شده است.
 - دربارهٔ مجوز فونت IRANYekan و LICENSE کد اختصاصی، مدارک مالک باید تکمیل شوند. [یادداشت وابستگی‌های ثالث](docs/THIRD-PARTY-NOTICES.md) مجوزی برای فونت یا کل پوسته اعطا نمی‌کند.
+
+
+### آزمون بازسازی صفحه‌ساز بصری
+
+`npm run check` آزمون‌های مستقل و build را اجرا می‌کند. برای تست وردپرس واقعی با fixtureهای ایزوله، مطابق `tests/integration/package.json` از Node >=24.18 استفاده کنید؛ ابتدا `node tests/integration/download.mjs` و سپس `npm run test:integration:builder`. خروجی موفق `BUILDER_V2_WORDPRESS_INTEGRATION_PASSED` است. هیچ دیتابیس تولیدی یا سرویس پرداخت/پیامک واقعی استفاده نمی‌شود.
+
+آزمون اختیاری Chromium: وابستگی‌های `playwright-core` و `@sparticuz/chromium` را در پوشهٔ cache جدا نصب کنید، `BUILDER_CAPTURE=1 npm run test:integration:builder` را اجرا کنید، سپس با `BUILDER_BROWSER_MODULES` برابر مسیر node_modules همان پوشه، `npm run test:browser:builder` را اجرا کنید. سیستم باید کتابخانه‌های موردنیاز Chromium را داشته باشد. تصاویر آزمایش فقط در `.cache/builder-capture` ذخیره می‌شوند و منتشر نمی‌شوند.

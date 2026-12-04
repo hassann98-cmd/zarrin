@@ -359,6 +359,15 @@ try {
       $sold_product->set_total_sales(3);
       $sold_product_id=$sold_product->save();
 
+      $top_seller=new WC_Product_Simple();
+      $top_seller->set_name('Integration top seller');
+      $top_seller->set_status('publish');
+      $top_seller->set_catalog_visibility('visible');
+      $top_seller->set_virtual(true);
+      $top_seller->set_regular_price('14.00');
+      $top_seller->set_total_sales(9);
+      $top_seller_id=$top_seller->save();
+
       $coupon=new WC_Coupon();
       $coupon->set_code('integration-fixed');
       $coupon->set_discount_type('fixed_cart');
@@ -416,16 +425,32 @@ try {
       fixtures.simple > 0 && fixtures.soldProduct > 0 && fixtures.coupon > 0 && fixtures.variable > 0 && fixtures.variation > 0 && fixtures.persianVariation > 0 && persianSlugIsEncoded && fixtures.checkoutSlug === "checkout" && fixtures.shippingMethods > 0 && fixtures.shippingEnabled && fixtures.variationNeedsShipping,
       `Actual WooCommerce data stores persist Latin and percent-encoded Persian variations, coupon, custom-checkout page and enabled shippable zone method (${JSON.stringify({ shippingMethods: fixtures.shippingMethods, shippingEnabled: fixtures.shippingEnabled, variationNeedsShipping: fixtures.variationNeedsShipping, persianSlug: fixtures.persianSlug })})`,
     );
+    const brandCampaignRender = await phpJson(`
+      $section=array('id'=>'integration-bvc-batch','title'=>'Integration campaigns','campaigns'=>array(
+        array('target_type'=>'product','product_id'=>${fixtures.simple},'product_ids'=>array(${fixtures.soldProduct}),'media_type'=>'image'),
+        array('target_type'=>'product','product_id'=>${fixtures.soldProduct},'product_ids'=>array(${fixtures.simple}),'media_type'=>'image'),
+      ));
+      ob_start();
+      jluxe_render_homepage_brand_video_campaigns($section);
+      $html=(string)ob_get_clean();
+      return array('cards'=>substr_count($html,'<li class="jluxe-bvc-item jluxe-bvc-product-item"'),'simple'=>false!==strpos($html,'Integration simple product'),'bestseller'=>false!==strpos($html,'Integration bestseller with sales'));
+    `);
+    check(
+      brandCampaignRender.cards === 4 && brandCampaignRender.simple && brandCampaignRender.bestseller,
+      `Real WooCommerce brand campaigns batch manual and primary products while preserving campaign product cards (${JSON.stringify(brandCampaignRender)})`,
+    );
     const bestsellerRender = await phpJson(`
       $section=array('id'=>'integration-bestsellers','title'=>'Integration bestsellers','source'=>'bestsellers','columns_desktop'=>2,'columns_tablet'=>2,'columns_mobile'=>1,'rows'=>1,'hide_out_of_stock'=>false);
       ob_start();
       jluxe_render_homepage_brick_products($section);
       $html=(string)ob_get_clean();
-      return array('soldVisible'=>false!==strpos($html,'Integration bestseller with sales'),'zeroSalesVisible'=>false!==strpos($html,'Integration simple product'));
+      $top=strpos($html,'Integration top seller');
+      $sold=strpos($html,'Integration bestseller with sales');
+      return array('soldVisible'=>false!==$sold,'zeroSalesVisible'=>false!==strpos($html,'Integration simple product'),'salesOrderCorrect'=>false!==$top&&false!==$sold&&$top<$sold);
     `);
     check(
-      bestsellerRender.soldVisible && !bestsellerRender.zeroSalesVisible,
-      "Homepage bestseller bricks include WooCommerce products with sales and exclude a published product with zero sales",
+      bestsellerRender.soldVisible && !bestsellerRender.zeroSalesVisible && bestsellerRender.salesOrderCorrect,
+      "Homepage bestseller bricks sort by real WooCommerce sales descending and exclude a published product with zero sales",
     );
 
     const home = await request(root, { method: "GET" });
@@ -631,7 +656,7 @@ try {
       ? Object.values(localizedIranCities).reduce((total, cities) => total + (Array.isArray(cities) ? cities.length : 0), 0)
       : 0;
     const legacyCityMapLoaded = Array.isArray(localizedIranCities?.KRH) && localizedIranCities.KRH.includes("جوانرود");
-    const expandedCityMapLoaded = Object.keys(localizedIranCities || {}).length === 31 && localizedCityCount === 1347 && [
+    const expandedCityMapLoaded = Object.keys(localizedIranCities || {}).length === 31 && localizedCityCount === 1511 && [
       ["KRD", "دهگلان"],
       ["KRD", "آرمرده"],
       ["KRD", "توپ آغاج"],
@@ -645,18 +670,22 @@ try {
       response.text.includes('data-jluxe-step="shipping"') && checkoutStepCount === 4;
     const hasPlaceOrderButton = response.text.includes('id="place_order"') &&
       response.text.includes('name="woocommerce_checkout_place_order"');
+    const noJsPaymentFallback = /<div id="jluxe-payment-column">/.test(response.text) &&
+      /<div id="jluxe-payment-submit">/.test(response.text) &&
+      response.text.includes('name="woocommerce_checkout_update_totals"') &&
+      response.text.includes('به‌روزرسانی مبلغ');
     const hasCheckoutNonce = response.text.includes('name="woocommerce-process-checkout-nonce"');
     const shipDifferentAddress = response.text.match(/<input\b[^>]*id="ship-to-different-address-checkbox"[^>]*>/);
     const shipsToBillingByDefault = !!shipDifferentAddress && !/\bchecked(?:="checked")?/.test(shipDifferentAddress[0]);
     const hiddenShippingRecipientIsRequired = /<p\b(?=[^>]*id="shipping_first_name_field")(?=[^>]*class="[^"]*validate-required)[^>]*>/.test(response.text);
-    const checkoutDiagnostic = `HTTP=${response.status}; v1758CitySelect=${cityIsV1758Select}; cityRequiredRow=${cityIsRequired}; cityOptions=${cityOptionCount}; stateOptions=${stateOptionCount}; postcodeOptional=${billingPostcodeOptional}; postcodePlaceholder=${billingPostcodePlaceholder}; postcodeHelpRemoved=${billingPostcodeHelpRemoved}; cityMap=${legacyCityMapLoaded}; localizedCityStates=${Object.keys(localizedIranCities || {}).length}; localizedCityCount=${localizedCityCount}; expandedCityMap=${expandedCityMapLoaded}; addressJsonRemoved=${checkoutAddressDataRemoved}; cityLabelRemoved=${cityLabelPayloadRemoved}; baselineProgress=${baselineProgress}; checkoutStepCount=${checkoutStepCount}; placeOrder=${hasPlaceOrderButton}; nonce=${hasCheckoutNonce}; hiddenShippingRequired=${hiddenShippingRecipientIsRequired}; shippingToBilling=${shipsToBillingByDefault}; form=${response.text.includes('class="checkout woocommerce-checkout"')}; payment=${response.text.includes("payment_method")}; paymentList=${!!paymentList}; gatewayRow=${!!paymentGatewayRow}; horizontalGatewayCard=${paymentListHasHorizontalGatewayCard}; selectedTemplate=${selectedTemplate}; query=${JSON.stringify(queryState)}; resolution=${JSON.stringify(checkoutResolution)}; empty=${/cart is empty|سبد.*خالی/i.test(checkoutText)}; body=${checkoutText}`;
+    const checkoutDiagnostic = `HTTP=${response.status}; v1758CitySelect=${cityIsV1758Select}; cityRequiredRow=${cityIsRequired}; cityOptions=${cityOptionCount}; stateOptions=${stateOptionCount}; postcodeOptional=${billingPostcodeOptional}; postcodePlaceholder=${billingPostcodePlaceholder}; postcodeHelpRemoved=${billingPostcodeHelpRemoved}; cityMap=${legacyCityMapLoaded}; localizedCityStates=${Object.keys(localizedIranCities || {}).length}; localizedCityCount=${localizedCityCount}; expandedCityMap=${expandedCityMapLoaded}; addressJsonRemoved=${checkoutAddressDataRemoved}; cityLabelRemoved=${cityLabelPayloadRemoved}; baselineProgress=${baselineProgress}; checkoutStepCount=${checkoutStepCount}; placeOrder=${hasPlaceOrderButton}; noJsFallback=${noJsPaymentFallback}; nonce=${hasCheckoutNonce}; hiddenShippingRequired=${hiddenShippingRecipientIsRequired}; shippingToBilling=${shipsToBillingByDefault}; form=${response.text.includes('class="checkout woocommerce-checkout"')}; payment=${response.text.includes("payment_method")}; paymentList=${!!paymentList}; gatewayRow=${!!paymentGatewayRow}; horizontalGatewayCard=${paymentListHasHorizontalGatewayCard}; selectedTemplate=${selectedTemplate}; query=${JSON.stringify(queryState)}; resolution=${JSON.stringify(checkoutResolution)}; empty=${/cart is empty|سبد.*خالی/i.test(checkoutText)}; body=${checkoutText}`;
     check(
       response.status === 200 &&
         response.text.includes('class="checkout woocommerce-checkout"') &&
         response.text.includes("payment_method") && paymentListHasHorizontalGatewayCard && cityIsV1758Select && cityIsRequired && cityOptionCount >= 1 && stateOptionCount >= 2 &&
         legacyCityMapLoaded && expandedCityMapLoaded && checkoutAddressDataRemoved && cityLabelPayloadRemoved && baselineProgress &&
-        billingPostcodeOptional && billingPostcodePlaceholder === "برای ارسال پستی، کد پستی الزامی است" && billingPostcodeHelpRemoved && shipsToBillingByDefault && hiddenShippingRecipientIsRequired && hasPlaceOrderButton && hasCheckoutNonce,
-      `The real classic checkout renders the required dependent city, native postcode placeholder without a separate help row, a single-column gateway with its real WooCommerce radio, order button and nonce (${checkoutDiagnostic})`,
+        billingPostcodeOptional && billingPostcodePlaceholder === "برای ارسال پستی، کد پستی الزامی است" && billingPostcodeHelpRemoved && shipsToBillingByDefault && hiddenShippingRecipientIsRequired && hasPlaceOrderButton && noJsPaymentFallback && hasCheckoutNonce,
+      `The real classic checkout renders the required dependent city, native postcode placeholder, a single-column real gateway, order button and nonce, plus visible no-JavaScript payment/Update Totals fallback (${checkoutDiagnostic})`,
     );
 
     const coreCityValidation = await phpJson(`

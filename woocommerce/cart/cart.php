@@ -10,7 +10,7 @@
  * جابه‌جایی دستی بعدی.
  *
  * @see woocommerce/templates/cart/cart.php (نسخه‌ی اصلی)
- * @version 11.0.0
+ * @version 11.2.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -51,7 +51,10 @@ jluxe_render_checkout_stepper( 'cart' );
 								continue;
 							}
 
-							$product_name      = apply_filters( 'woocommerce_cart_item_name', $_product->get_name(), $cart_item, $cart_item_key );
+							$cart_item_name    = method_exists( WC()->cart, 'get_item_product_name' )
+								? WC()->cart->get_item_product_name( $cart_item, $_product )
+								: $_product->get_name();
+							$product_name      = apply_filters( 'woocommerce_cart_item_name', $cart_item_name, $cart_item, $cart_item_key );
 							$product_permalink = apply_filters( 'woocommerce_cart_item_permalink', $_product->is_visible() ? $_product->get_permalink( $cart_item ) : '', $cart_item, $cart_item_key );
 							$thumbnail         = apply_filters( 'woocommerce_cart_item_thumbnail', $_product->get_image( 'thumbnail' ), $cart_item, $cart_item_key );
 

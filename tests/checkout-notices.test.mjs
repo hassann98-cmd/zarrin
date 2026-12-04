@@ -1,3 +1,4 @@
+import { readStorefrontCss } from "./helpers/storefront-css.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -6,13 +7,26 @@ import jqueryFactory from "jquery";
 
 const source = fs.readFileSync(new URL("../assets/js/checkout-notices.js", import.meta.url), "utf8");
 const classicTemplate = fs.readFileSync(new URL("../woocommerce/checkout/form-checkout.php", import.meta.url), "utf8");
-const storefrontStyles = fs.readFileSync(new URL("../src/styles/storefront.css", import.meta.url), "utf8");
+const themeStyles = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
+const storefrontStyles = readStorefrontCss();
 
-test("the classic checkout offers a replacement coupon control inside its payment step and keeps the native form outside", () => {
-  const paymentColumn = classicTemplate.indexOf('<div id="jluxe-payment-column" hidden>');
+test("WooCommerce info notices preserve the currency rendered by wc_price", () => {
+  const infoPriceStyles = themeStyles.match(/\.woocommerce-info \.woocommerce-Price-amount[\s\S]*?(?=\.select2-container)/)?.[0] ?? "";
+  assert.ok(infoPriceStyles, "the WooCommerce notice amount styles exist");
+  assert.doesNotMatch(infoPriceStyles, /\.woocommerce-Price-currencySymbol\s*\{[^}]*display:\s*none/i);
+  assert.doesNotMatch(infoPriceStyles, /\.woocommerce-Price-amount::after\s*\{[^}]*content\s*:/i);
+});
+
+test("the classic checkout keeps its payment form available without JavaScript and enhances it into steps when scripts run", () => {
+  const paymentColumn = classicTemplate.indexOf('<div id="jluxe-payment-column">');
+  const paymentSubmit = classicTemplate.indexOf('<div id="jluxe-payment-submit">');
+  assert.ok(paymentColumn >= 0, "the no-JavaScript form starts with payment visible");
+  assert.ok(paymentSubmit >= 0, "the no-JavaScript place-order controls start visible");
+  assert.match(classicTemplate, /فرم کامل به‌صورت یک‌صفحه‌ای نمایش داده شده/);
+  assert.match(classicTemplate, /checkout_no_js_notice/);
+
   const couponWidget = classicTemplate.indexOf("data-classic-checkout-coupon", paymentColumn);
   const nativePayment = classicTemplate.indexOf("woocommerce_checkout_payment()", paymentColumn);
-  assert.ok(paymentColumn >= 0);
   assert.ok(couponWidget > paymentColumn && couponWidget < nativePayment, "the replacement coupon UI appears in the payment step");
   assert.match(classicTemplate, /function_exists\( 'wc_coupons_enabled' \) && wc_coupons_enabled\(\)/);
   assert.match(classicTemplate, /data-classic-checkout-coupon-input/);
@@ -62,15 +76,14 @@ function bootClassicCheckout() {
   return { dom, window, document, $, nativeSubmissions: () => nativeSubmissions };
 }
 
-test("classic checkout hides only the cashback notice and default coupon prompt, including after WooCommerce refreshes", (t) => {
+test("classic checkout removes the cashback notice from the DOM and hides only the default coupon prompt, including after WooCommerce refreshes", (t) => {
   const { dom, document, $ } = bootClassicCheckout();
   t.after(() => dom.window.close());
 
-  const cashback = document.querySelector("[data-test-cashback]");
+  // 1.7.357: اعلان کش‌بک کاملاً از DOM حذف می‌شود (نه فقط مخفی).
+  assert.equal(document.querySelector("[data-test-cashback]"), null, "the cashback notice is removed from the DOM entirely");
   const toggle = document.querySelector(".woocommerce-form-coupon-toggle");
   const unrelated = document.querySelector("[data-test-other-notice]");
-  assert.equal(cashback.hidden, true);
-  assert.equal(cashback.getAttribute("aria-hidden"), "true");
   assert.equal(toggle.hidden, true);
   assert.equal(toggle.getAttribute("aria-hidden"), "true");
   assert.equal(unrelated.hidden, false, "unrelated notices stay visible");
@@ -86,8 +99,7 @@ test("classic checkout hides only the cashback notice and default coupon prompt,
   refreshedToggle.textContent = "کد تخفیف دارید؟";
   document.querySelector(".woocommerce").append(refreshedToggle);
   $(document.body).trigger("updated_checkout");
-  assert.equal(refreshedCashback.hidden, true);
-  assert.equal(refreshedCashback.getAttribute("aria-hidden"), "true");
+  assert.equal(refreshedCashback.isConnected, false, "a refreshed cashback notice is removed again on update");
   assert.equal(refreshedToggle.hidden, true);
   assert.equal(refreshedToggle.getAttribute("aria-hidden"), "true");
 });
