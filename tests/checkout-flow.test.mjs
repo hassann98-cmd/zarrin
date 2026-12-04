@@ -717,6 +717,41 @@ test("R541 selecting a different gateway refreshes the order review once per sel
   assert.equal(refreshes, 2, "choosing another gateway requests fresh WooCommerce totals");
 });
 
+test("R417 place-order stays locked until all order-review refreshes finish", (t) => {
+  const { window, $ } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bank", "installments"] });
+  t.after(() => window.close());
+  const { document } = window;
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  const [bank] = document.querySelectorAll("input.payment_method");
+  bank.checked = true;
+  bank.dispatchEvent(new window.Event("change", { bubbles: true }));
+
+  const submitButton = document.getElementById("place_order");
+  assert.equal(submitButton.disabled, true, "the theme's payment-change update locks place-order immediately");
+  assert.equal(submitButton.getAttribute("aria-busy"), "true");
+  assert.match(document.querySelector("[data-jluxe-payment-error]").textContent, /در حال به‌روزرسانی مبلغ/);
+
+  const firstRequest = { url: "https://shop.test/?wc-ajax=update_order_review" };
+  const secondRequest = { url: "https://shop.test/?wc-ajax=update_order_review" };
+  $(document).trigger("ajaxSend", [{}, firstRequest]);
+  $(document.body).trigger("update_checkout");
+  $(document).trigger("ajaxSend", [{}, secondRequest]);
+
+  const blocked = dispatchSubmit(window);
+  assert.equal(blocked.event.defaultPrevented, true, "Enter/programmatic submit cannot bypass the refresh lock");
+  assert.equal(blocked.reachedForm, false, "WooCommerce does not receive a stale-total submission");
+
+  $(document).trigger("ajaxComplete", [{}, firstRequest]);
+  assert.equal(submitButton.disabled, true, "one completed request cannot unlock while another review request remains");
+  $(document.body).trigger("updated_checkout");
+  assert.equal(submitButton.disabled, true, "the fragment event also waits for the active request to finish");
+  $(document).trigger("ajaxComplete", [{}, secondRequest]);
+  assert.equal(submitButton.disabled, false, "the button unlocks after the last success or failed request completes");
+  assert.equal(submitButton.hasAttribute("aria-busy"), false);
+  assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true);
+  assert.equal(dispatchSubmit(window).reachedForm, true, "a settled order review permits normal checkout validation");
+});
+
 test("payment gateways render as full-width horizontal cards and paid orders mark the no-gateway state", () => {
   assert.match(paymentTemplate, /<ul class="wc_payment_methods payment_methods methods jluxe-payment-method-list"/);
   assert.match(paymentTemplate, /<li data-jluxe-no-payment-methods>/);
@@ -1152,7 +1187,7 @@ test("a shippable cart with no available rate stays on shipping and explains the
 });
 
 test("a gateway must be selected explicitly; zero-total orders pass while paid orders with no gateway are blocked", (t) => {
-  const { window } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs"] });
+  const { window, $ } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs"] });
   t.after(() => window.close());
   const { document } = window;
   document.querySelector("[data-jluxe-checkout-next]").click();
@@ -1166,6 +1201,8 @@ test("a gateway must be selected explicitly; zero-total orders pass while paid o
   const gateway = document.querySelector("input.payment_method");
   gateway.checked = true;
   gateway.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, false, "the total-refresh notice stays visible until WooCommerce responds");
+  $(document.body).trigger("updated_checkout");
   assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true);
   const allowed = dispatchSubmit(window);
   assert.equal(allowed.event.defaultPrevented, false);

@@ -509,7 +509,7 @@ test("the checkout stepper hides gift wrap on payment and restores it on shippin
 
 test("Payment selection remains manual after WooCommerce single-gateway auto-selection", () => {
   const start = legacy.indexOf("\tvar jluxeManualPaymentMethod = null;");
-  const end = legacy.indexOf("\n\tapplyStepVisibility();", start);
+  const end = legacy.indexOf("\n\twindow.jQuery(document.body).on(\"update_checkout.jluxeCheckoutRefresh\"", start);
   assert.ok(start >= 0 && end > start);
   let radio = { value: "bank", checked: true };
   let onChange;

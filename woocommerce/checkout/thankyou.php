@@ -6,7 +6,7 @@
  * نداره.
  *
  * @see woocommerce/templates/checkout/thankyou.php (نسخه‌ی اصلی)
- * @version 8.1.0
+ * @version 11.2.0
  * @var WC_Order|false $order
  *
  * صفحه فقط از اطلاعات واقعی WC_Order استفاده می‌کند: شماره و مبلغِ سفارش،
@@ -56,7 +56,17 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 			<div class="flex flex-col items-center gap-4 rounded-2xl border border-error/30 bg-error/5 py-16 text-center">
 				<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.5" class="text-error" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
 				<h1 class="text-h2 text-foreground">پرداخت ناموفق بود</h1>
-				<p class="max-w-md text-body text-text-secondary">متأسفانه سفارش شما توسط بانک/درگاه پرداخت رد شد. لطفاً دوباره تلاش کنید.</p>
+				<?php
+				$jluxe_failed_order_message = apply_filters(
+					'woocommerce_thankyou_order_failed_text',
+					'متأسفانه سفارش شما توسط بانک/درگاه پرداخت رد شد. لطفاً دوباره تلاش کنید.',
+					$order
+				);
+				if ( ! is_string( $jluxe_failed_order_message ) ) {
+					$jluxe_failed_order_message = 'متأسفانه سفارش شما توسط بانک/درگاه پرداخت رد شد. لطفاً دوباره تلاش کنید.';
+				}
+				?>
+				<p class="max-w-md text-body text-text-secondary"><?php echo wp_kses_post( $jluxe_failed_order_message ); ?></p>
 				<?php do_action( 'woocommerce_thankyou_' . $order->get_payment_method(), $order->get_id() ); ?>
 				<?php
 				$jluxe_ty_details_priority = has_action( 'woocommerce_thankyou', 'woocommerce_order_details_table' );

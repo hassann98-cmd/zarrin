@@ -7,7 +7,7 @@
  * نگه می‌داره.
  *
  * @see woocommerce/templates/checkout/form-shipping.php (نسخه‌ی اصلی)
- * @version 3.6.0
+ * @version 11.2.0
  */
 
 defined( 'ABSPATH' ) || exit;

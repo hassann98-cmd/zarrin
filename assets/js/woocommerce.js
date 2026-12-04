@@ -5166,6 +5166,8 @@ function jluxeEnhanceShopSort(root) {
 	var CHECK_SVG =
 		'<svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
 	var currentStep = "shipping";
+	var checkoutRefreshRequestCount = 0;
+	var checkoutRefreshPending = false;
 	var customerDetails = document.getElementById("customer_details");
 	// آدرسِ واقعیِ سبدِ خرید — از inc/woocommerce.php (wc_get_cart_url())
 	// localize شده؛ قبلاً از یک لینکِ داخلِ #payment خونده می‌شد که دیگه
@@ -5216,6 +5218,19 @@ function jluxeEnhanceShopSort(root) {
 		}
 	}
 
+	// Prevent a final submit while WooCommerce is recalculating shipping,
+	// taxes, coupons, or gateway-specific fees. The native Woo checkout blocks
+	// #order_review, but this theme renders #place_order outside that fragment.
+	function isOrderReviewUpdateAjax(settings) {
+		var url = settings && settings.url ? String(settings.url) : "";
+		return /(?:[?&])wc-ajax=update_order_review(?:&|$)/.test(url);
+	}
+
+	function setCheckoutRefreshPending(pending) {
+		checkoutRefreshPending = !!pending;
+		applyStepVisibility();
+	}
+
 	// #jluxe-shipping-section/#payment داخل #order_review هستن و با هر
 	// AJAX از نو ساخته می‌شن، پس هر بار از DOM واقعی (نه یک متغیرِ ذخیره‌شده)
 	// خونده می‌شن.
@@ -5236,7 +5251,23 @@ function jluxeEnhanceShopSort(root) {
 		var placeOrderButton = document.getElementById("place_order");
 		var paymentError = document.querySelector("[data-jluxe-payment-error]");
 		if (placeOrderButton) {
-			placeOrderButton.disabled = !!noPaymentMethods;
+			placeOrderButton.disabled = !!noPaymentMethods || checkoutRefreshPending;
+			if (checkoutRefreshPending) {
+				placeOrderButton.setAttribute("aria-busy", "true");
+			} else {
+				placeOrderButton.removeAttribute("aria-busy");
+			}
+		}
+		if (paymentError && checkoutRefreshPending) {
+			paymentError.textContent = getCheckoutCopy(
+				"checkout_totals_updating",
+				"در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید."
+			);
+			paymentError.hidden = false;
+			paymentError.setAttribute("data-jluxe-checkout-refresh-pending", "");
+		} else if (paymentError && paymentError.hasAttribute("data-jluxe-checkout-refresh-pending")) {
+			paymentError.hidden = true;
+			paymentError.removeAttribute("data-jluxe-checkout-refresh-pending");
 		}
 		if (paymentError && noPaymentMethods) {
 			paymentError.textContent = getCheckoutCopy(
@@ -5609,6 +5640,20 @@ function jluxeEnhanceShopSort(root) {
 			if (event.target !== form || "payment" !== currentStep) {
 				return;
 			}
+			if (checkoutRefreshPending) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				var refreshError = toggleError('[data-jluxe-payment-error]', true);
+				if (refreshError) {
+					refreshError.textContent = getCheckoutCopy(
+						"checkout_totals_updating",
+						"در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید."
+					);
+					refreshError.setAttribute("data-jluxe-checkout-refresh-pending", "");
+					refreshError.scrollIntoView({ behavior: "smooth", block: "center" });
+				}
+				return;
+			}
 			var payment = document.getElementById("payment");
 			var methodRadios = payment ? payment.querySelectorAll("input.payment_method") : [];
 			if (!methodRadios.length) {
@@ -5677,9 +5722,32 @@ function jluxeEnhanceShopSort(root) {
 		}
 	}
 
+	window.jQuery(document.body).on("update_checkout.jluxeCheckoutRefresh", function () {
+		setCheckoutRefreshPending(true);
+	});
+	window.jQuery(document).on("ajaxSend.jluxeCheckoutRefresh", function (_event, _xhr, settings) {
+		if (!isOrderReviewUpdateAjax(settings)) {
+			return;
+		}
+		checkoutRefreshRequestCount += 1;
+		setCheckoutRefreshPending(true);
+	});
+	window.jQuery(document).on("ajaxComplete.jluxeCheckoutRefresh", function (_event, _xhr, settings) {
+		if (!isOrderReviewUpdateAjax(settings)) {
+			return;
+		}
+		checkoutRefreshRequestCount = Math.max(0, checkoutRefreshRequestCount - 1);
+		if (0 === checkoutRefreshRequestCount) {
+			setCheckoutRefreshPending(false);
+		}
+	});
 	applyStepVisibility();
 	window.jQuery(document.body).on("updated_checkout", function () {
-		applyStepVisibility();
+		if (0 === checkoutRefreshRequestCount) {
+			setCheckoutRefreshPending(false);
+		} else {
+			applyStepVisibility();
+		}
 		var payment = document.getElementById("payment");
 		var selectedPaymentMethod = payment ? payment.querySelector("input.payment_method:checked") : null;
 		lastPaymentMethodTotalsRefresh = selectedPaymentMethod ? String(selectedPaymentMethod.value || "") : null;

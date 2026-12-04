@@ -1519,19 +1519,21 @@ $GLOBALS['denied_caps']=array();
 // R21: phone/order matches are not ownership. No personal detail in public tracking.
 reset_security();
 $order = new WC_Order();
+$order->meta['_jluxe_shipping_note'] = 'private internal shipping note';
 $GLOBALS['orders'][51] = $order;
 $track = new WP_REST_Request(array('order_number'=>'۵۱','phone'=>'۰۹۱۲۰۰۰۰۰۰۰'));
 $response = jluxe_order_track_handler($track);
 $data = $response->get_data()['data'];
 check($response->get_status()===200 && $data['access']==='status_only', 'R21 guest tracking returns a status-only access level after exact order/mobile matching');
 check(array_keys($data)===array('access','order','timeline','shipping') && array_intersect(array_keys($data['order']),array('total','payment_method','order_id'))===array(), 'R21 public payload includes only status and limited fulfillment fields, never payment or internal order data');
-check(strpos(json_encode($data),'Private')===false && $data['shipping']['tracking_code']==='private-tracking-token' && $data['shipping']['shipping_method']==='Test shipping', 'R21 phone-matched public tracking exposes shipment details but not customer identity');
+check(strpos(json_encode($data),'Private')===false && $data['shipping']['tracking_code']==='private-tracking-token' && $data['shipping']['shipping_method']==='Test shipping' && !array_key_exists('shipping_note',$data['shipping']) && strpos(json_encode($data),'private internal shipping note')===false, 'R21 public tracking exposes only the carrier details needed for lookup, never free-form admin shipping notes');
 check(strpos($response->get_headers()['Cache-Control'],'no-store')!==false, 'R21 successful tracking is private/no-store');
 $GLOBALS['authenticated_user']=43;
-check(jluxe_order_track_handler($track)->get_data()['data']['access']==='status_only', 'R21 another signed-in customer cannot obtain the owner details');
+$r21_other_customer_data=jluxe_order_track_handler($track)->get_data()['data'];
+check($r21_other_customer_data['access']==='status_only' && !array_key_exists('shipping_note',$r21_other_customer_data['shipping']), 'R21 another signed-in customer cannot obtain owner details or the private shipping note');
 $GLOBALS['authenticated_user']=42;
 $data=jluxe_order_track_handler($track)->get_data()['data'];
-check($data['access']==='owner' && $data['customer']['full_name']==='Private Customer' && $data['shipping']['tracking_code']==='private-tracking-token', 'R21 authenticated owner retains personal detail and carrier tracking');
+check($data['access']==='owner' && $data['customer']['full_name']==='Private Customer' && $data['shipping']['tracking_code']==='private-tracking-token' && $data['shipping']['shipping_note']==='private internal shipping note', 'R21 authenticated owner retains personal detail, carrier tracking, and the private shipping note');
 $GLOBALS['authenticated_user']=0;$order->customer_id=0;
 check(jluxe_order_track_handler($track)->get_data()['data']['access']==='status_only', 'R21 guest order customer_id=0 never authenticates a guest user_id=0');
 $response=jluxe_order_track_handler(new WP_REST_Request(array('order_number'=>'51','phone'=>'09129999999')));
@@ -9896,8 +9898,13 @@ check(
 	'R268 order-received success notices use the RTL success-card treatment without restyling other notice types'
 );
 $r267_cart_source     = (string) file_get_contents( ABSPATH . 'woocommerce/cart/cart.php' );
+$r267_review_source   = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/review-order.php' );
 $r267_shipping_source = (string) file_get_contents( ABSPATH . 'woocommerce/cart/cart-shipping.php' );
 check(
+	false !== strpos( $r267_cart_source, "method_exists( WC()->cart, 'get_item_product_name' )" ) &&
+	false !== strpos( $r267_review_source, "method_exists( WC()->cart, 'get_item_product_name' )" ) &&
+	false !== strpos( $r267_cart_source, 'get_item_product_name( $cart_item, $_product )' ) &&
+	false !== strpos( $r267_review_source, 'get_item_product_name( $cart_item, $_product )' ) &&
 	false !== strpos( $r267_cart_source, 'justify-end sm:justify-self-end' ) &&
 	false !== strpos( $r267_cart_source, 'jluxe-remove-item order-last' ) &&
 	false === strpos( $r267_cart_source, 'sm:order-last' ) &&
@@ -12377,6 +12384,9 @@ class ThankyouRenderFixture extends WC_Order {
 }
 $ty_template = ABSPATH . 'woocommerce/checkout/thankyou.php';
 $ty_previous_order = $order ?? null;
+$GLOBALS['test_filters']['woocommerce_thankyou_order_failed_text'] = static function ( $message, $failed_order ) {
+	return $failed_order instanceof WC_Order ? '<strong>Gateway supplied failure guidance.</strong>' : $message;
+};
 foreach ( array( 'failed', 'on-hold', 'processing' ) as $ty_status ) {
  $order = new ThankyouRenderFixture();
  $order->status = $ty_status;
@@ -12385,7 +12395,9 @@ foreach ( array( 'failed', 'on-hold', 'processing' ) as $ty_status ) {
  preg_match_all( '/<div\b/i', $ty_html, $ty_open_divs );
  preg_match_all( '/<\/div\s*>/i', $ty_html, $ty_close_divs );
  check( count( $ty_open_divs[0] ) === count( $ty_close_divs[0] ), 'Thank-you markup has balanced divs for ' . $ty_status );
- if ( 'failed' !== $ty_status ) {
+ if ( 'failed' === $ty_status ) {
+  check( false !== strpos( $ty_html, '<strong>Gateway supplied failure guidance.</strong>' ), 'Thank-you preserves WooCommerce 11.2 gateway-specific failed-order messaging' );
+ } else {
   $ty_hero_at = strpos( $ty_html, 'class="jluxe-ty-hero' );
   $ty_badge_at = strpos( $ty_html, 'class="mt-6 inline-flex', $ty_hero_at );
   $ty_copy_at = strpos( $ty_html, 'data-order-number-copy="51"', $ty_badge_at );
@@ -12395,6 +12407,7 @@ foreach ( array( 'failed', 'on-hold', 'processing' ) as $ty_status ) {
  }
  check( in_array( 'woocommerce_thankyou_test_gateway', $GLOBALS['fired'], true ) && in_array( 'woocommerce_thankyou', $GLOBALS['fired'], true ), 'Thank-you invokes gateway and general hooks for ' . $ty_status );
 }
+unset( $GLOBALS['test_filters']['woocommerce_thankyou_order_failed_text'] );
 $order = $ty_previous_order;
 $thankyou_source = (string) file_get_contents( $ty_template );
 check(

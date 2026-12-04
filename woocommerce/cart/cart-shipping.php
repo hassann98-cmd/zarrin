@@ -8,7 +8,7 @@
  * کاملاً در اختیار خود ووکامرس است.
  *
  * @see woocommerce/templates/cart/cart-shipping.php (نسخهٔ اصلی)
- * @version 8.8.0
+ * @version 11.2.0
  */
 
 defined( 'ABSPATH' ) || exit;

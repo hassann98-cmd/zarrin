@@ -170,17 +170,40 @@ const pluginHooks = new Set();
 for (const match of pluginAll.matchAll(/(?:do_action|apply_filters)\s*\(\s*['"]([a-z0-9_]+)['"]/gi)) pluginHooks.add(match[1]);
 const unknownHooks = [];
 const coreHooks = [];
+const knownWordPressHooks = new Set([
+  "add_attachment",
+  "added_post_meta",
+  "image_downsize",
+  "restrict_manage_posts",
+  "set_object_terms",
+  "updated_post_meta",
+]);
+const optionalIntegrationHooks = new Set([
+  // LiteSpeed Cache actions, WP Rocket purge hook/function, W3 Total Cache hook,
+  // and Yoast SEO title/description filters. These integrations are optional.
+  "litespeed_control_set_nocache",
+  "litespeed_purge_all",
+  "litespeed_purge_post",
+  "litespeed_purge_url",
+  "rocket_clean_domain",
+  "w3tc_flush_all",
+  "wpseo_metadesc",
+  "wpseo_title",
+]);
+const nonHookLiterals = new Set(["mobile"]); // Conditional value in do_action( 'mobile' === $section ? ... ), not a hook name.
+const externalHooks = [];
 for (const hook of [...hooks].sort()) {
-  if (ourHooks.test(hook)) continue;
+  if (ourHooks.test(hook) || nonHookLiterals.has(hook)) continue;
   const known = pluginHooks.has(hook);
   if (known) continue;
-  if (wpCore.test(hook)) coreHooks.push(hook);
+  if (knownWordPressHooks.has(hook) || wpCore.test(hook)) coreHooks.push(hook);
+  else if (optionalIntegrationHooks.has(hook)) externalHooks.push(hook);
   else unknownHooks.push(hook);
 }
 if (unknownHooks.length) {
-  warn(`hooks the theme listens to that are neither in WooCommerce ${wooVersion} nor recognisable WordPress core hooks (check who owns them): ${unknownHooks.join(", ")}`);
+  warn(`hooks the theme listens to that are neither in WooCommerce ${wooVersion} nor recognised WordPress/optional-integration hooks (check who owns them): ${unknownHooks.join(", ")}`);
 } else {
-  pass(`${hooks.size} hooks used by the theme are recognised (${coreHooks.length} of them WordPress/third-party, not verifiable without WordPress core)`);
+  pass(`${hooks.size} hooks used by the theme are recognised (${coreHooks.length} WordPress/core hooks; ${externalHooks.length} optional third-party integration hooks)`);
 }
 
 if (process.env.WOO_VERIFY_PROFILE) console.error('[profile] sec4 at ' + (Date.now()-__t3) + 'ms');
@@ -194,7 +217,10 @@ const similarities = [];
 let stale = 0;
 let matchingVersion = 0;
 const missingInPlugin = [];
-const knownCustomTemplates = new Set(["content-single-product-classic.php"]);
+const knownCustomTemplates = new Set([
+  "content-single-product-classic.php",
+  "content-single-product-reference.php",
+]);
 const customTemplates = [];
 for (const file of overrides) {
   const relative = path.relative(path.join(root, "woocommerce"), file);

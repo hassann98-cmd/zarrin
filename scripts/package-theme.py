@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic source + runtime theme ZIP. Run build/tests first; never pack ignored files or credentials."""
+"""Deterministic installable runtime theme ZIP. Run build/tests first; never pack ignored files or credentials."""
 import json
 import os
 import re
