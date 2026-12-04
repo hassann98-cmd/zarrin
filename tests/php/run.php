@@ -4593,18 +4593,37 @@ $GLOBALS['scripts'] = array();
 $GLOBALS['query_kind'] = 'checkout';
 jluxe_enqueue_woocommerce_assets();
 $woo_checkout_handles = array_keys( $GLOBALS['scripts'] );
+$GLOBALS['scripts'] = array();
+$GLOBALS['query_kind'] = 'shop';
+jluxe_enqueue_woocommerce_assets();
+$woo_shop_catalog_script = $GLOBALS['scripts']['jluxe-woocommerce-catalog'] ?? array();
+$woo_shop_handles = array_keys( $GLOBALS['scripts'] );
+$GLOBALS['scripts'] = array();
+$GLOBALS['query_kind'] = 'search';
+jluxe_enqueue_woocommerce_assets();
+$woo_search_handles = array_keys( $GLOBALS['scripts'] );
 $GLOBALS['query_kind'] = 'front';
 check(
 	in_array( 'jluxe-woocommerce', $woo_home_handles, true ) &&
 		! in_array( 'jluxe-woocommerce-product', $woo_home_handles, true ) &&
 		! in_array( 'jluxe-woocommerce-cart-checkout', $woo_home_handles, true ) &&
+		! in_array( 'jluxe-woocommerce-catalog', $woo_home_handles, true ) &&
 		in_array( 'jluxe-woocommerce-product', $woo_product_handles, true ) &&
 		! in_array( 'jluxe-woocommerce-cart-checkout', $woo_product_handles, true ) &&
+		! in_array( 'jluxe-woocommerce-catalog', $woo_product_handles, true ) &&
 		in_array( 'jluxe-woocommerce-cart-checkout', $woo_cart_handles, true ) &&
 		! in_array( 'jluxe-woocommerce-product', $woo_cart_handles, true ) &&
 		in_array( 'jluxe-woocommerce-cart-checkout', $woo_checkout_handles, true ) &&
-		! in_array( 'jluxe-woocommerce-product', $woo_checkout_handles, true ),
-	'Production route bundles enqueue only on their matching product/cart/checkout pages, not Home'
+		! in_array( 'jluxe-woocommerce-product', $woo_checkout_handles, true ) &&
+		in_array( 'jluxe-woocommerce-catalog', $woo_shop_handles, true ) &&
+		in_array( 'jluxe-woocommerce-catalog', $woo_search_handles, true ) &&
+		in_array( 'jluxe-woocommerce', $woo_shop_catalog_script[1] ?? array(), true ) &&
+		'defer' === ( $woo_shop_catalog_script[3]['strategy'] ?? '' ) &&
+		is_file( JLUXE_ASSET_DIR . '/woocommerce.catalog.min.js' ) &&
+		false !== strpos( (string) file_get_contents( JLUXE_ASSET_DIR . '/woocommerce.min.js' ), 'jluxeProductAddsPending' ) &&
+		false === strpos( (string) file_get_contents( JLUXE_ASSET_DIR . '/woocommerce.min.js' ), 'jluxeEnhanceShopSort' ) &&
+		false !== strpos( (string) file_get_contents( JLUXE_ASSET_DIR . '/woocommerce.catalog.min.js' ), 'jluxeEnhanceShopSort' ),
+	'Catalog filter/sort code is split into a deferred catalog-only bundle while the shared/home bundle stays lean'
 );
 $woo_enqueue_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/checkout-fields.php' );
 check(
@@ -7794,9 +7813,10 @@ check(
 	$r169_hero_url === $r169_resolved_hero[0]['mobile_url'] &&
 	false !== strpos( $r169_hero_preload, 'href="' . $r169_hero_url . '" media="(max-width: 767px)"' ) &&
 	false !== strpos( $r169_hero_preload, 'href="' . $r169_hero_url . '" media="(min-width: 768px)"' ) &&
-	false !== strpos( $r169_hero_markup, 'src="' . $r169_hero_url . '"' ) &&
-	false !== strpos( $r169_hero_markup, $r169_hero_srcset ) &&
-	false !== strpos( $r169_hero_markup, 'data-no-lazy="1"' ),
+		false !== strpos( $r169_hero_markup, 'src="' . $r169_hero_url . '"' ) &&
+		false !== strpos( $r169_hero_markup, 'width="1200" height="300"' ) &&
+		false !== strpos( $r169_hero_markup, $r169_hero_srcset ) &&
+		false !== strpos( $r169_hero_markup, 'data-no-lazy="1"' ),
 	'R169 preload and hero markup share deleted-desktop skipping, desktop fallback for deleted mobile media, responsive sources, and the no-lazy guard'
 );
 

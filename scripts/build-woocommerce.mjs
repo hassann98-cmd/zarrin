@@ -9,8 +9,9 @@ const source = await readFile(sourcePath, "utf8");
 const bundles = new Map([
   ["cart-checkout", []],
   ["product", []],
+  ["catalog", []],
 ]);
-const marker = /\/\* @jluxe-bundle:(cart-checkout|product):(start|end) \*\//g;
+const marker = /\/\* @jluxe-bundle:(cart-checkout|product|catalog):(start|end) \*\//g;
 let match;
 let cursor = 0;
 let active = null;

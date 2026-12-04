@@ -731,6 +731,7 @@ function jluxeHaptic() {
 
 /* @jluxe-bundle:cart-checkout:end */
 
+/* @jluxe-bundle:product:start */
 /**
  * گالری تصویر صفحه‌ی محصول (woocommerce/single-product/product-image.php):
  * جابه‌جایی بین تصاویر با opacity + به‌روزرسانی شمارنده‌ی فعال. ناوبری هم با
@@ -813,8 +814,7 @@ function jluxeHaptic() {
 		}
 	});
 })();
-
-
+/* @jluxe-bundle:product:end */
 
 /**
  * جعبه‌ی قیمتِ صفحه‌ی محصولِ متغیر (woocommerce/single-product/price.php):
@@ -1668,6 +1668,11 @@ window.jluxeSyncAllVariationForms = jluxeSyncAllVariationForms;
 	});
 
 
+
+})();
+
+/* @jluxe-bundle:catalog:start */
+(function () {
 	/**
 	 * پنل فیلتر صفحه‌ی فروشگاه (inc/woocommerce.php: jluxe_render_shop_toolbar).
 	 * باز/بسته‌شدنِ پنل صرفاً UI محلیه؛ اعمال واقعیِ فیلترها با ناوبری به
@@ -1806,7 +1811,7 @@ window.jluxeSyncAllVariationForms = jluxeSyncAllVariationForms;
 		var jluxeFilterForm = event.target.closest && event.target.closest("[data-jluxe-filter-form]");
 		if (jluxeFilterForm) jluxeSubmitCatalogFilters(jluxeFilterForm, event);
 	});
-})();
+
 
 /**
  * لیستِ کرکره‌ایِ مرتب‌سازی (.jluxe-shop-sort select.orderby) — خودِ
@@ -2003,6 +2008,8 @@ function jluxeEnhanceShopSort(root) {
 	window.jluxeEnhanceShopSort = jluxeEnhanceShopSort;
 	jluxeEnhanceShopSort(document);
 })();
+})();
+/* @jluxe-bundle:catalog:end */
 
 /**
  * شهرستان (billing_city) وابسته به استان (billing_state) برای checkout و
@@ -2828,6 +2835,7 @@ function jluxeEnhanceShopSort(root) {
 	});
 })();
 
+/* @jluxe-bundle:product:start */
 /*
  * R73: پاپ‌آپِ «ثبت دیدگاه» — فرمِ واقعیِ ووکامرس (#review_form_wrapper با
  * ستارهٔ کلی + ستاره‌های معیارها از تنظیماتِ پوسته) به‌صورتِ Progressive
@@ -3072,6 +3080,7 @@ function jluxeEnhanceShopSort(root) {
 		});
 	}
 })();
+/* @jluxe-bundle:product:end */
 
 /**
  * پاپ‌آپِ «محصولات پیشنهادی» — HTML سمتِ سرور رندر می‌شود، اما این ماژول
@@ -5831,6 +5840,7 @@ function jluxeEnhanceShopSort(root) {
 
 /* @jluxe-bundle:cart-checkout:end */
 
+/* @jluxe-bundle:catalog:start */
 /**
  * اینپوتِ پرشِ صفحه در پاژینیشنِ آرشیوِ محصولات (woocommerce/loop/pagination.php).
  * data-jluxe-pagination-base الگوی نهاییِ URL با placeholderِ %#% رو داره؛
@@ -5894,7 +5904,9 @@ function jluxeEnhanceShopSort(root) {
 		true
 	);
 })();
+/* @jluxe-bundle:catalog:end */
 
+/* @jluxe-bundle:product:start */
 /* R321 — Product-description gallery links open in an accessible, navigable lightbox. */
 (function () {
 	var descriptionSelector = '.jluxe-product-description-content, [data-jluxe-short-desc-text]';
@@ -6110,6 +6122,7 @@ function jluxeEnhanceShopSort(root) {
 		initializeDescriptionGalleries();
 	}
 })();
+/* @jluxe-bundle:product:end */
 
 /**
  * پاپ‌آپِ آلبومِ تصاویرِ محصول (woocommerce/single-product/product-image.php):

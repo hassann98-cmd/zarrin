@@ -1368,6 +1368,21 @@ function jluxe_enqueue_woocommerce_assets(): void {
 	// هنوز تعریف‌نشده و انتخاب سواچ هیچ اتفاقی نمی‌ندازه.
 	wp_enqueue_script( 'wc-add-to-cart-variation' );
 
+	// Filters and custom catalog sorting are archive-only; keep them out of
+	// the homepage's shared WooCommerce bundle and load them on shop/search.
+	if ( ! jluxe_is_dev() && in_array( jluxe_page_context(), array( 'shop', 'search' ), true ) ) {
+		$catalog_path = JLUXE_ASSET_DIR . '/woocommerce.catalog.min.js';
+		if ( is_file( $catalog_path ) ) {
+			wp_enqueue_script(
+				'jluxe-woocommerce-catalog',
+				JLUXE_ASSET_URI . '/woocommerce.catalog.min.js',
+				array( 'jluxe-woocommerce' ),
+				(string) filemtime( $catalog_path ),
+				array( 'in_footer' => true, 'strategy' => 'defer' )
+			);
+		}
+	}
+
 	// جزئیاتِ فرم محصول و نوار/آکاردئون خرید، فقط روی صفحهٔ محصول اجرا شوند.
 	if ( ! jluxe_is_dev() && function_exists( 'is_product' ) && is_product() ) {
 		$product_path = JLUXE_ASSET_DIR . '/woocommerce.product.min.js';

@@ -47,7 +47,7 @@ console.log(
   `Asset manifest verified (${Object.keys(manifest).length} entries).`,
 );
 
-for (const bundle of ["woocommerce.min.js", "woocommerce.product.min.js", "woocommerce.cart-checkout.min.js"]) {
+for (const bundle of ["woocommerce.min.js", "woocommerce.product.min.js", "woocommerce.cart-checkout.min.js", "woocommerce.catalog.min.js"]) {
   const bundlePath = path.resolve(root, bundle);
   if (!fs.existsSync(bundlePath))
     throw Error(`Missing compiled WooCommerce production script: ${bundle}`);

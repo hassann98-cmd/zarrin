@@ -1208,11 +1208,12 @@ function jluxe_render_homepage_hero( array $section ): void {
 				<div class="jluxe-hero__slide" data-jluxe-hero-slide data-active="<?php echo $first ? 'true' : 'false'; ?>" role="group" aria-roledescription="slide" aria-label="<?php echo esc_attr( $label ); ?>"<?php echo $first ? '' : ' aria-hidden="true" inert'; ?>>
 					<<?php echo esc_html( $tag ) . $href; ?> class="jluxe-hero__card"<?php echo 'a' === $tag && '' === $alt ? ' aria-label="' . esc_attr( 'بنر ' . $label ) . '"' : ''; ?>>
 						<picture>
-							<source media="(min-width: 768px)" srcset="<?php echo esc_attr( $slide['desktop_srcset'] ?: $slide['desktop_url'] ); ?>" sizes="<?php echo esc_attr( $sizes['desktop'] ); ?>">
+							<source media="(min-width: 768px)" srcset="<?php echo esc_attr( $slide['desktop_srcset'] ?: $slide['desktop_url'] ); ?>" sizes="<?php echo esc_attr( $sizes['desktop'] ); ?>"<?php if ( ! empty( $slide['desktop']['width'] ) && ! empty( $slide['desktop']['height'] ) ) : ?> width="<?php echo absint( $slide['desktop']['width'] ); ?>" height="<?php echo absint( $slide['desktop']['height'] ); ?>"<?php endif; ?>>
 							<img
 								class="jluxe-hero__img<?php echo $slide['has_mobile'] ? '' : ' is-contain'; ?>"
 								src="<?php echo esc_url( $slide['mobile_url'] ); ?>"
 								<?php if ( $slide['mobile_srcset'] ) : ?>srcset="<?php echo esc_attr( $slide['mobile_srcset'] ); ?>" sizes="<?php echo esc_attr( $sizes['mobile'] ); ?>"<?php endif; ?>
+								<?php if ( ! empty( $slide['mobile']['width'] ) && ! empty( $slide['mobile']['height'] ) ) : ?>width="<?php echo absint( $slide['mobile']['width'] ); ?>" height="<?php echo absint( $slide['mobile']['height'] ); ?>"<?php endif; ?>
 								alt="<?php echo esc_attr( $alt ); ?>"
 								draggable="false"
 								decoding="<?php echo $first ? 'sync' : 'async'; ?>"

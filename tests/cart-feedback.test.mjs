@@ -9,7 +9,7 @@ const source = fs.readFileSync(new URL("../assets/js/woocommerce.js", import.met
 const styles = readStorefrontCss();
 const marker = source.indexOf("فیدبکِ افزودن به سبد جایگزینِ نوتیس استاندارد ووکامرس است.");
 const start = source.indexOf("(function () {", marker);
-const endMarker = source.indexOf("\n})();\n\n/*\n * R73:", start);
+const endMarker = source.indexOf("\n})();\n\n/* @jluxe-bundle:product:start */", start);
 assert.ok(marker >= 0 && start > marker && endMarker > start, "the shared cart-feedback module is isolated for regression coverage");
 const cartFeedbackScript = source.slice(start, endMarker + "\n})();".length);
 
