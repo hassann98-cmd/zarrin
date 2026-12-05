@@ -934,11 +934,24 @@ try {
       coupon_code: "integration-fixed",
     });
     const orderCartBeforeSubmit = orderCoupon.json().data || {};
+    const orderStockBeforeSubmit = await phpJson(`
+      $simple=wc_get_product(${fixtures.simple});
+      $variation=wc_get_product(${fixtures.variation});
+      return array(
+        'simpleId'=>${fixtures.simple},
+        'simpleStock'=>$simple?$simple->get_stock_quantity():null,
+        'simpleHeld'=>wc_get_held_stock_quantity(${fixtures.simple}),
+        'variationId'=>${fixtures.variation},
+        'variationStock'=>$variation?$variation->get_stock_quantity():null,
+        'variationHeld'=>wc_get_held_stock_quantity(${fixtures.variation})
+      );
+    `);
     check(
       orderSimple.json().success === true && orderVariable.json().success === true &&
         orderCoupon.json().success === true && orderCartBeforeSubmit.itemCount === 2 &&
-        orderCartBeforeSubmit.items?.length === 2 && orderCartBeforeSubmit.items.every((item) => item.qty === 1),
-      `The isolated order fixture has exactly two one-unit lines, a real coupon, and a required terms page (${JSON.stringify(orderCartBeforeSubmit)})`,
+        orderCartBeforeSubmit.items?.length === 2 && orderCartBeforeSubmit.items.every((item) => item.qty === 1) &&
+        orderStockBeforeSubmit.simpleStock === 3 && orderStockBeforeSubmit.variationStock === 2,
+      `The isolated order fixture has exactly two one-unit lines, a real coupon, and expected stock (${JSON.stringify({ cart: orderCartBeforeSubmit.items?.map((item) => ({ productId: item.productId, qty: item.qty })), stock: orderStockBeforeSubmit })})`,
     );
 
     const orderCheckoutPage = await request(`${root}?pagename=checkout`, { method: "GET" });
@@ -992,7 +1005,7 @@ try {
     check(
       acceptedCheckout.status === 200 && acceptedCheckoutResult.result === "success" &&
         checkoutRedirectUrl?.host === "shop.test" && orderId > 0,
-      `Accepting terms submits the real WooCommerce checkout through offline BACS and returns a same-site order-received URL (${JSON.stringify({ status: acceptedCheckout.status, result: acceptedCheckoutResult.result, messages: acceptedCheckoutResult.messages || "", cart: orderCartBeforeSubmit, redirect: checkoutRedirect })})`,
+      `Accepting terms submits the real WooCommerce checkout through offline BACS and returns a same-site order-received URL (${JSON.stringify({ status: acceptedCheckout.status, result: acceptedCheckoutResult.result, messages: acceptedCheckoutResult.messages || "", cart: orderCartBeforeSubmit.items?.map((item) => ({ productId: item.productId, qty: item.qty })), stock: orderStockBeforeSubmit, redirect: checkoutRedirect })})`,
     );
 
     const orderReceived = await request(`${checkoutRedirectUrl.pathname}${checkoutRedirectUrl.search}`, { method: "GET" });
