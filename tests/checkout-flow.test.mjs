@@ -1125,6 +1125,55 @@ test("checkout starts with no cached province or city, clears silent autofill, a
   assert.equal(city.value, "", "returning from cache also clears the dependent city");
 });
 
+test("mobile clipboard input cannot populate province or city SelectWoo controls for guest or logged-in checkout", (t) => {
+  const dom = new JSDOM(
+    '<!doctype html><html><body><form class="checkout woocommerce-checkout">' +
+      '<p class="form-row"><select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR">تهران</option></select></p>' +
+      '<p class="form-row"><select id="billing_city" name="billing_city"><option value="">شهر</option></select></p>' +
+      '</form></body></html>',
+    { url: "https://shop.test/checkout/", runScripts: "outside-only" },
+  );
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  window.JLuxeThemeSettings = { iranCities: cityMap, cartCheckout: { copy: {} } };
+  window.jQuery = jqueryFactory(window);
+  window.eval(cityScript);
+
+  const state = document.getElementById("billing_state");
+  const city = document.getElementById("billing_city");
+  assert.equal(state.value, "", "both guest and signed-in checkout start with no implicit province selection");
+  assert.equal(city.disabled, true, "city remains unavailable until the customer selects a province normally");
+  assert.equal(state.getAttribute("autocomplete"), "off");
+  assert.equal(city.getAttribute("autocomplete"), "off");
+
+  const provinceSearch = document.createElement("input");
+  provinceSearch.className = "select2-search__field";
+  provinceSearch.setAttribute("aria-controls", "select2-billing_state-results");
+  document.body.appendChild(provinceSearch);
+  const provincePaste = new window.Event("paste", { bubbles: true, cancelable: true });
+  provinceSearch.dispatchEvent(provincePaste);
+  assert.equal(provincePaste.defaultPrevented, true, "the mobile keyboard clipboard cannot paste into the SelectWoo province search");
+  const keyboardPaste = new window.KeyboardEvent("keydown", { key: "v", ctrlKey: true, bubbles: true, cancelable: true });
+  provinceSearch.dispatchEvent(keyboardPaste);
+  assert.equal(keyboardPaste.defaultPrevented, true, "keyboard paste shortcuts are blocked in the province search as well");
+  assert.equal(state.value, "", "pasting a province name cannot commit or populate the actual state select");
+  assert.equal(city.disabled, true, "a clipboard paste cannot trigger the dependent city loader prematurely");
+
+  const citySearch = document.createElement("input");
+  citySearch.className = "select2-search__field";
+  citySearch.setAttribute("aria-controls", "select2-billing_city-results");
+  document.body.appendChild(citySearch);
+  const cityPaste = new window.InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType: "insertFromPaste" });
+  citySearch.dispatchEvent(cityPaste);
+  assert.equal(cityPaste.defaultPrevented, true, "the mobile keyboard clipboard cannot paste into the dependent city search either");
+
+  const normalTyping = new window.InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType: "insertText", data: "ت" });
+  citySearch.dispatchEvent(normalTyping);
+  assert.equal(normalTyping.defaultPrevented, false, "ordinary SelectWoo search typing is not mistaken for clipboard insertion");
+  assert.equal(state.getAttribute("autocomplete"), "off");
+});
+
 test("account billing and shipping address forms both load and refresh their own province-scoped city selectors",  (t) => {
   const {
     window,

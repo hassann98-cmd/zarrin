@@ -2040,6 +2040,39 @@ function jluxeEnhanceShopSort(root) {
 		addressPairs.push({ stateId: "shipping_state", cityId: "shipping_city" });
 	}
 
+	function isLocationControl(target) {
+		if (!target || target.nodeType !== 1) return false;
+		if (/^(billing|shipping)_(state|city)$/.test(target.id || "")) return true;
+		if (!target.matches || !target.matches(".select2-search__field, .select2-input")) return false;
+		var related = ["aria-controls", "aria-owns", "aria-labelledby", "id"]
+			.map(function (attribute) { return target.getAttribute(attribute) || ""; })
+			.join(" ");
+		var parent = target.closest(".select2-container");
+		if (parent) related += " " + (parent.id || "") + " " + (parent.getAttribute("aria-labelledby") || "");
+		return /(?:billing|shipping)_(?:state|city)(?:[-_]|$)/i.test(related);
+	}
+
+	function blockLocationClipboard(event) {
+		var target = event.target;
+		if (!isLocationControl(target)) return;
+		if ("beforeinput" === event.type && !/^insertFrom(?:Paste|Drop)/i.test(event.inputType || "")) return;
+		if ("keydown" === event.type) {
+			var key = String(event.key || "").toLowerCase();
+			if (!((event.ctrlKey || event.metaKey) && "v" === key) && !(event.shiftKey && "insert" === key)) return;
+		}
+		event.preventDefault();
+		event.stopImmediatePropagation();
+	}
+
+	// SelectWoo renders a text search box over native location selects. On
+	// mobile, keyboard clipboard suggestions paste into that search box and can
+	// accidentally commit a province before its dependent city list is ready.
+	// Keep normal option selection intact, but never allow clipboard/drop input
+	// to populate any WooCommerce province or city control.
+	["paste", "beforeinput", "drop", "keydown"].forEach(function (eventName) {
+		document.addEventListener(eventName, blockLocationClipboard, true);
+	});
+
 	addressPairs.forEach(function (addressPair) {
 		var stateSelect = document.getElementById(addressPair.stateId);
 		var citySelect = document.getElementById(addressPair.cityId);
@@ -2088,9 +2121,9 @@ function jluxeEnhanceShopSort(root) {
 			(stateSelect.hasAttribute("data-jluxe-preserve-checkout-location") || citySelect.hasAttribute("data-jluxe-preserve-checkout-location"))
 		);
 		var checkoutProvinceTouched = !checkoutForm || preservePostedCheckoutLocation;
+		stateSelect.setAttribute("autocomplete", "off");
+		citySelect.setAttribute("autocomplete", "off");
 		if (checkoutForm) {
-			stateSelect.setAttribute("autocomplete", "off");
-			citySelect.setAttribute("autocomplete", "off");
 			if (!preservePostedCheckoutLocation) {
 				var hasBlankProvinceOption = Array.prototype.some.call(stateSelect.options, function (option) {
 					return "" === option.value;
@@ -2323,10 +2356,15 @@ function jluxeEnhanceShopSort(root) {
 			var stateRow = stateSelect.closest(".form-row");
 			[stateSelect, stateRow].forEach(function (target) {
 				if (!target) return;
-				["pointerdown", "touchstart", "keydown"].forEach(function (eventName) {
+				["pointerdown", "touchstart"].forEach(function (eventName) {
 					target.addEventListener(eventName, markManualProvinceChoice, true);
 				});
 			});
+			stateSelect.addEventListener("keydown", function (event) {
+				if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Enter", " "].indexOf(event.key) !== -1) {
+					markManualProvinceChoice();
+				}
+			}, true);
 			var startedAt = Date.now();
 			(function rejectSilentAutofill() {
 				if (clearUnchosenCheckoutLocation() || Date.now() - startedAt >= 2000) {
