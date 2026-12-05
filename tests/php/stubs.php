@@ -54,6 +54,7 @@ function get_option($k,$default=false){
  return $value;
 }
 function update_option($k,$v,...$a){$GLOBALS['options'][$k]=$v; return true;}
+function add_option($k,$v,$deprecated='',$autoload='yes'){if(array_key_exists($k,$GLOBALS['options']??[]))return false;$GLOBALS['options'][$k]=$v;return true;}
 function delete_option($k){unset($GLOBALS['options'][$k]);}
 function get_transient($k){return $GLOBALS['transients'][$k]??false;}
 function set_transient($k,$v,$ttl){$GLOBALS['transients'][$k]=$v; return true;}

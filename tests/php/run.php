@@ -12721,6 +12721,7 @@ $overwrite_replay_old_user = $GLOBALS['authenticated_user'] ?? null;
 $overwrite_replay_old_nonce = $GLOBALS['valid_wp_nonce'] ?? null;
 $overwrite_replay_old_transients = $GLOBALS['transients'] ?? array();
 $overwrite_replay_old_posts = $GLOBALS['posts'] ?? array();
+$overwrite_replay_old_options = $GLOBALS['options'] ?? array();
 $overwrite_replay_user_id = 7701;
 $overwrite_replay_package_id = 88021;
 $overwrite_replay_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_package_id );
@@ -12754,6 +12755,33 @@ check(
 	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id + 1, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
 	'R572 does not treat another user or an unrelated package ID as a successful replacement replay'
 );
+$GLOBALS['posts'][ $overwrite_replay_package_id ] = array( 'ID' => $overwrite_replay_package_id, 'post_type' => 'attachment' );
+check(
+	jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
+	'R572 recognizes a completed overwrite even before cleanup removes its attachment, closing the completion-to-cleanup race'
+);
+unset( $GLOBALS['posts'][ $overwrite_replay_package_id ] );
+
+$overwrite_replay_lock_token = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id );
+$overwrite_replay_duplicate_lock = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id );
+check(
+	'' !== $overwrite_replay_lock_token && '' === $overwrite_replay_duplicate_lock,
+	'R572 an atomic per-user/package lock rejects a concurrent duplicate before it reaches File_Upload_Upgrader'
+);
+jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id, $overwrite_replay_lock_token );
+$overwrite_replay_retry_token = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id );
+check(
+	'' !== $overwrite_replay_retry_token,
+	'R572 the upload lock releases after the active request so a later deliberate retry remains possible'
+);
+jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id, $overwrite_replay_retry_token );
+$GLOBALS['options'][ jluxe_theme_upload_lock_key( $overwrite_replay_user_id, $overwrite_replay_package_id ) ] = array( 'token' => 'expired-lock', 'created_at' => time() - 16 * MINUTE_IN_SECONDS );
+$overwrite_replay_recovered_lock = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id );
+check(
+	'' !== $overwrite_replay_recovered_lock,
+	'R572 an abandoned overwrite lock can be recovered after its lease expires'
+);
+jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id, $overwrite_replay_recovered_lock );
 $GLOBALS['valid_wp_nonce'] = false;
 check(
 	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'invalid-nonce' ),
@@ -12762,18 +12790,42 @@ check(
 $GLOBALS['valid_wp_nonce'] = true;
 $GLOBALS['posts'][ $overwrite_replay_package_id ] = array( 'ID' => $overwrite_replay_package_id, 'post_type' => 'attachment' );
 check(
-	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
-	'R572 does not suppress a request while its uploaded package attachment still exists'
+	jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
+	'R572 suppresses a replay after successful replacement even while cleanup still has the attachment row'
 );
 unset( $GLOBALS['posts'][ $overwrite_replay_package_id ] );
 $_GET = array( 'jluxe_theme_upload_replayed' => '1' );
-set_transient( $overwrite_replay_notice_key, 1, 300 );
+set_transient( $overwrite_replay_notice_key, 'completed', 300 );
 ob_start();
 jluxe_theme_upload_replay_admin_notice();
 $overwrite_replay_notice = (string) ob_get_clean();
 check(
 	false !== strpos( $overwrite_replay_notice, 'درخواست تکراری نادیده گرفته شد' ) && ! get_transient( $overwrite_replay_notice_key ),
 	'R572 explains the successful replay redirect once and consumes its one-time notice'
+);
+$_GET = array( 'jluxe_theme_upload_status' => 'in_progress' );
+set_transient( $overwrite_replay_notice_key, 'in_progress', 300 );
+ob_start();
+jluxe_theme_upload_replay_admin_notice();
+$overwrite_in_progress_notice = (string) ob_get_clean();
+$_GET = array( 'jluxe_theme_upload_status' => 'missing' );
+set_transient( $overwrite_replay_notice_key, 'missing', 300 );
+ob_start();
+jluxe_theme_upload_replay_admin_notice();
+$overwrite_missing_notice = (string) ob_get_clean();
+check(
+	false !== strpos( $overwrite_in_progress_notice, 'درخواست تکراری اجرا نشد' ) &&
+	false !== strpos( $overwrite_missing_notice, 'فایل ZIP این درخواست دیگر در دسترس نیست' ) &&
+	! get_transient( $overwrite_replay_notice_key ),
+	'R574 concurrent and missing-package cases get distinct accurate notices instead of WordPress core file-selection errors'
+);
+$overwrite_guard_source = (string) file_get_contents( ABSPATH . 'inc/theme-upload-overwrite-guard.php' );
+check(
+	false !== strpos( $overwrite_guard_source, "add_action( 'admin_init', 'jluxe_redirect_completed_theme_upload_replay', 0 )" ) &&
+	false !== strpos( $overwrite_guard_source, "add_option( \$key, \$lock, '', false )" ) &&
+	false !== strpos( $overwrite_guard_source, "! get_post( \$package_id )" ) &&
+	false !== strpos( $overwrite_guard_source, "'jluxe_theme_upload_status', 'missing'" ),
+	'R574 server preflight acquires the per-package lock and redirects missing ZIP references before the core upgrader constructor'
 );
 $_GET = $overwrite_replay_old_get;
 $_REQUEST = $overwrite_replay_old_request;
@@ -12789,6 +12841,7 @@ if ( null === $overwrite_replay_old_nonce ) {
 }
 $GLOBALS['transients'] = $overwrite_replay_old_transients;
 $GLOBALS['posts'] = $overwrite_replay_old_posts;
+$GLOBALS['options'] = $overwrite_replay_old_options;
 
 $postcode_guard_query_kind = $GLOBALS['query_kind'] ?? null;
 $GLOBALS['query_kind'] = 'account';
