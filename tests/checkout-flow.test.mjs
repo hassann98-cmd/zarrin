@@ -45,8 +45,8 @@ const checkoutNavigationScript = extractDocumentedIife(
   "/** Immediate, truthful product-add feedback; confirmed cart totals stay server-owned. */",
 );
 const postcodeRequirementScript = extractDocumentedIife(
-  " * R307 — کد پستی فقط برای نرخِ انتخاب‌شدهٔ ادارهٔ پست",
-  "/**\n * R289 — ارقامِ فارسی/عربی",
+  "Postal codes remain optional at checkout",
+  "/**\n * R308 — با بازشدن/تغییر اندازه‌ی کیبورد موبایل",
 );
 const checkoutKeyboardScript = extractDocumentedIife(
   " * R308 — با بازشدن/تغییر اندازه‌ی کیبورد موبایل",
@@ -412,89 +412,38 @@ test("R289 checkout phone/postcode autofill stays natively visible while submitt
   dom.window.close();
 });
 
-test("R307 postcode becomes required only for a selected Post rate and follows the destination address", () => {
+test("postcode remains optional for every shipping method while postal guidance stays visible", () => {
   const dom = new JSDOM(
-    `<!doctype html><html lang="fa"><body>
-      <form class="checkout">
-        <section id="jluxe-shipping-section">
-          <input id="post-rate" class="shipping_method" type="radio" name="shipping_method[0]" value="flat_rate:14" data-jluxe-shipping-kind="post">
-          <input id="tipax-rate" class="shipping_method" type="radio" name="shipping_method[0]" value="flat_rate:19" data-jluxe-shipping-kind="tipax">
-        </section>
-        <label><input id="ship-to-different-address-checkbox" type="checkbox" name="ship_to_different_address" value="1"> ارسال به آدرس دیگر</label>
-        <p class="form-row validate-optional" id="billing_postcode_field">
-          <label for="billing_postcode">کد پستی <span class="optional"> (اختیاری)</span></label>
-          <input id="billing_postcode" name="billing_postcode" autocomplete="postal-code">
-        </p>
-        <p class="form-row validate-optional" id="shipping_postcode_field">
-          <label for="shipping_postcode">کد پستی <span class="optional"> (اختیاری)</span></label>
-          <input id="shipping_postcode" name="shipping_postcode" autocomplete="postal-code">
-        </p>
-      </form>
-    </body></html>`,
+    `<!doctype html><html lang="fa"><body><form class="checkout">
+      <input id="post-rate" class="shipping_method" type="radio" data-jluxe-shipping-kind="post">
+      <p class="form-row validate-required" id="billing_postcode_field"><label for="billing_postcode">کد پستی <abbr class="required">*</abbr></label><input id="billing_postcode" name="billing_postcode" required aria-required="true"></p>
+      <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی <abbr class="required">*</abbr></label><input id="shipping_postcode" name="shipping_postcode" required aria-required="true"></p>
+    </form></body></html>`,
     { url: "https://shop.test/checkout/", runScripts: "outside-only" },
   );
   const { window } = dom;
-  const form = window.document.querySelector("form.checkout");
-  const postRate = window.document.getElementById("post-rate");
-  const tipaxRate = window.document.getElementById("tipax-rate");
-  const differentAddress = window.document.getElementById("ship-to-different-address-checkbox");
-  let billingPostcode = window.document.getElementById("billing_postcode");
-  let shippingPostcode = window.document.getElementById("shipping_postcode");
   window.JLuxeThemeSettings = { cartCheckout: { require_postcode_for_post: true } };
   window.jQuery = jqueryFactory(window);
   window.eval(postcodeRequirementScript);
+  const billingPostcode = window.document.getElementById("billing_postcode");
+  const shippingPostcode = window.document.getElementById("shipping_postcode");
 
-  assert.equal(billingPostcode.required, false, "no selected Post rate leaves billing postcode optional");
-  assert.equal(shippingPostcode.required, false, "shipping postcode also stays optional by default");
-  assert.equal(billingPostcode.placeholder, "برای ارسال پستی، کد پستی الزامی است", "the requirement is shown inside the empty field, not in a separate help row");
-  assert.equal(shippingPostcode.placeholder, billingPostcode.placeholder, "billing and shipping use the same postal guidance");
-  assert.equal(form.querySelector("#billing_postcode_field .description"), null, "no separate postcode help message is rendered");
-
-  postRate.checked = true;
-  postRate.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(billingPostcode.required, true, "the billing destination postcode is required for Post");
-  assert.equal(billingPostcode.getAttribute("aria-required"), "true");
-  assert.ok(billingPostcode.closest(".form-row").classList.contains("validate-required"));
-  assert.ok(billingPostcode.closest(".form-row").querySelector("label .required"), "the label visibly reflects the conditional requirement");
-  assert.equal(billingPostcode.placeholder, "برای ارسال پستی، کد پستی الزامی است");
-  billingPostcode.value = "1234567890";
-  assert.equal(billingPostcode.value, "1234567890", "typing uses the real input value, so the native placeholder is no longer displayed");
-  billingPostcode.value = "";
-  assert.equal(shippingPostcode.required, false, "the unused shipping-address postcode is not required");
-
-  differentAddress.checked = true;
-  differentAddress.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(billingPostcode.required, false, "billing is optional when a separate shipping destination is enabled");
-  assert.equal(shippingPostcode.required, true, "the active shipping destination postcode is required for Post");
-
-  tipaxRate.checked = true;
-  tipaxRate.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(billingPostcode.required, false, "Tipax does not require a postcode");
-  assert.equal(shippingPostcode.required, false, "Tipax accepts an empty shipping postcode");
-  assert.ok(shippingPostcode.closest(".form-row").querySelector("label .optional"));
-  assert.equal(shippingPostcode.hasAttribute("aria-required"), false);
-
-  postRate.checked = true;
-  tipaxRate.checked = false;
-  differentAddress.checked = false;
-  window.jQuery(window.document.body).trigger("updated_checkout");
-  const replacement = window.document.createElement("p");
-  replacement.className = "form-row validate-optional";
-  replacement.id = "billing_postcode_field";
-  replacement.innerHTML = '<label for="billing_postcode">کد پستی <span class="optional"> (اختیاری)</span></label><input id="billing_postcode" name="billing_postcode">';
-  form.querySelector("#billing_postcode_field").replaceWith(replacement);
-  billingPostcode = replacement.querySelector("input");
-  window.jQuery(window.document.body).trigger("updated_checkout");
-  assert.equal(billingPostcode.required, true, "the rule is reapplied after WooCommerce replaces checkout fields");
-  assert.ok(replacement.classList.contains("validate-required"));
+  for (const postcode of [billingPostcode, shippingPostcode]) {
+    assert.equal(postcode.required, false);
+    assert.equal(postcode.hasAttribute("required"), false);
+    assert.equal(postcode.hasAttribute("aria-required"), false);
+    assert.ok(postcode.closest(".form-row").classList.contains("validate-optional"));
+    assert.match(postcode.placeholder, /برای ارسال پستی کد پستی لازم است/);
+    assert.match(postcode.closest(".form-row").querySelector("label .optional").textContent, /ارسال پستی کد پستی لازم است/);
+  }
+  window.document.getElementById("post-rate").checked = true;
+  window.document.getElementById("post-rate").dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(billingPostcode.required, false, "postal shipping never sets the browser required flag");
+  assert.equal(shippingPostcode.required, false, "unused and active shipping fields remain optional");
 
   window.JLuxeThemeSettings.cartCheckout.require_postcode_for_post = false;
-  postRate.checked = true;
-  differentAddress.checked = false;
   window.jQuery(window.document.body).trigger("updated_checkout");
-  assert.equal(billingPostcode.required, false, "disabling the admin toggle makes postcode optional even for Post");
-  assert.equal(shippingPostcode.required, false, "the disabled toggle is shared by billing and shipping destinations");
-  assert.equal(billingPostcode.placeholder, "کد پستی (اختیاری)", "a disabled requirement cannot leave a misleading required hint");
+  assert.match(billingPostcode.placeholder, /برای ارسال پستی کد پستی لازم است/, "guidance remains explicit independently of the legacy setting");
   dom.window.close();
 });
 
@@ -1067,7 +1016,7 @@ test("an empty required city stays empty; no hidden label or Select2 text is use
   assert.equal(city.options[0].textContent, "انتخاب شهرستان", "placeholder text is not submitted as a city value");
 });
 
-test("R307 payment-step gate validates the selected shipping destination and preserves postcode opt-out", (t) => {
+test("an empty postcode never blocks the payment step for postal shipping", (t) => {
   for (const shippingPostcodeValue of ["1234567890", "1111111111"]) {
     const { dom, window } = bootCheckout({ shippingKinds: ["post"], shippingChecked: true });
     t.after(() => window.close());
@@ -1081,13 +1030,13 @@ test("R307 payment-step gate validates the selected shipping destination and pre
     `);
 
     document.querySelector("[data-jluxe-checkout-next]").click();
-    assert.equal(activeStep(document), "payment", "billing postcode must not block a separate shipping destination");
-    assert.equal(document.querySelector("[data-jluxe-address-status]").hidden, true, "the billing-address editor is not opened for a separate shipping destination");
+    assert.equal(activeStep(document), "payment", "an empty or entered postal code never blocks payment");
+    assert.equal(document.querySelector("[data-jluxe-address-status]").hidden, true, "postcode guidance does not become an error");
     assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
   }
 });
 
-test("R307 empty postcode blocks on the active separate shipping field, while the unknown-postcode sentinel is accepted", (t) => {
+test("an empty separate shipping postcode does not block checkout progression", (t) => {
   const { dom, window } = bootCheckout({ shippingKinds: ["post"], shippingChecked: true });
   t.after(() => window.close());
   const { document } = window;
@@ -1100,11 +1049,9 @@ test("R307 empty postcode blocks on the active separate shipping field, while th
   `);
 
   document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "shipping");
-  assert.equal(document.activeElement.id, "shipping_postcode", "the actual shipping destination field receives focus");
-  assert.equal(document.getElementById("shipping_postcode").getAttribute("aria-invalid"), "true");
-  assert.ok(document.getElementById("shipping_postcode_field").classList.contains("woocommerce-invalid-required-field"));
-  assert.equal(document.querySelector("[data-jluxe-address-status]").hidden, true, "the billing saved-address message remains out of the way");
+  assert.equal(activeStep(document), "payment");
+  assert.equal(document.getElementById("shipping_postcode").getAttribute("aria-invalid"), null);
+  assert.equal(document.querySelector("[data-jluxe-address-status]").hidden, true);
 });
 
 test("native format errors such as an invalid email are caught before entering the payment step", (t) => {

@@ -154,14 +154,15 @@ test("saved addresses can be edited and deleted", () => {
   assert.match(js, /editingAddressId/);
   assert.match(js, /fillFormForEdit/);
   assert.match(js, /ذخیره تغییرات/);
-  // 1.7.359: وقتی فقط یک آدرس وجود دارد، حذف نیازمند دو کلیک است.
-  assert.match(js, /cards\(\)\.length <= 1/, "single-address delete requires two clicks");
-  assert.match(js, /jluxeConfirming/, "first click arms the delete button");
-  assert.match(js, /is-confirming/, "confirming state is styled");
+  // سطل زباله بدون مرحلهٔ تأیید اضافی مستقیماً درخواست حذف را می‌فرستد.
+  assert.match(js, /deleteAddress\(address\.id\)/, "trash click submits the delete request directly");
+  assert.doesNotMatch(js, /cards\(\)\.length <= 1|jluxeConfirming/);
+  assert.match(php, /آینه می‌شود؛ حذف همان آینه‌ها مانع نمایش دوبارهٔ آدرس حذف‌شده است/);
+  assert.match(php, /آدرس پیدا نشد/);
   const css = read("assets/css/checkout-login.css");
   assert.match(css, /jluxe-checkout-addresses__action/);
   assert.match(css, /jluxe-checkout-addresses__action--danger/);
-  assert.match(css, /is-confirming/, "confirming delete button has a distinct style");
+  assert.doesNotMatch(css, /is-confirming|delete-confirm-pulse/, "the old two-click confirmation state is removed");
 });
 
 test("new-address accordion always starts with empty province and city", () => {
@@ -496,13 +497,13 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
         '<input type="radio" checked value="billing" data-jluxe-address-option>' +
         '<span hidden data-jluxe-address-data></span><button type="button" data-jluxe-address-edit>ویرایش</button>' +
       '</article></div><button type="button" data-jluxe-address-toggle>آدرس جدید</button>' +
-      '<div data-jluxe-address-form><input data-jluxe-identity-field="first_name"><input data-jluxe-identity-field="last_name"><input data-jluxe-identity-field="phone">' +
+      '<div data-jluxe-address-modal hidden><div data-jluxe-address-form hidden role="dialog" aria-modal="true"><h3 data-jluxe-address-form-title>افزودن آدرس جدید</h3><input data-jluxe-identity-field="first_name"><input data-jluxe-identity-field="last_name"><input data-jluxe-identity-field="phone">' +
         '<input data-jluxe-new-field="postcode" id="jluxe-new-address-postcode">' +
         '<label for="jluxe-new-address-postcode">کد پستی جدید</label>' +
         '<input type="checkbox" class="jluxe-unknown-postcode-checkbox" id="jluxe-unknown-postcode-jluxe-new-address-postcode" data-jluxe-postcode-target="jluxe-new-address-postcode">' +
         '<input data-jluxe-new-field="address_1"><input data-jluxe-new-field="landline">' +
         '<button type="button" data-jluxe-address-close>بستن</button><button type="button" data-jluxe-address-save>ذخیره</button>' +
-        '<p data-jluxe-address-status hidden></p></div></section></form>',
+        '<p data-jluxe-address-status hidden></p></div></div></section></form>',
     { url: "https://shop.test/checkout/", runScripts: "outside-only" },
   );
   t.after(() => dom.window.close());
@@ -540,6 +541,10 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
   const newPostcode = document.getElementById("jluxe-new-address-postcode");
   const newCheckbox = document.getElementById("jluxe-unknown-postcode-jluxe-new-address-postcode");
   document.querySelector("[data-jluxe-address-edit]").click();
+  const modal = document.querySelector("[data-jluxe-address-modal]");
+  assert.equal(modal.hidden, false, "editing opens the address form in a visible modal");
+  assert.equal(document.querySelector("[data-jluxe-address-form]").getAttribute("aria-modal"), "true");
+  assert.equal(document.querySelector("[data-jluxe-address-form-title]").textContent, "ویرایش آدرس");
   assert.equal(newPostcode.value, postcode);
   assert.equal(newCheckbox.checked, true, "editing a saved address synchronizes its postcode checkbox");
   assert.equal(newPostcode.hidden, true);
@@ -560,7 +565,10 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
   const state = document.getElementById("billing_state");
   const city = document.getElementById("billing_city");
   assert.equal(state.value, "", "opening a blank new-address form clears the old location");
+  assert.equal(modal.hidden, false, "adding a new address opens the same modal");
+  assert.equal(document.querySelector("[data-jluxe-address-form]").hidden, false);
   toggle.click();
+  assert.equal(modal.hidden, true);
   assert.equal(document.querySelector("[data-jluxe-address-form]").hidden, true);
   assert.equal(state.value, "THR", "closing via the toggle reapplies the selected card's province");
   assert.equal(city.value, "1", "closing via the toggle reapplies the selected card's city");
@@ -590,15 +598,20 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
   assert.equal(city.value, "2", "saving the selected address does not clear billing_city");
   assert.equal(document.querySelector("[data-jluxe-address-form]").hidden, true);
 
-  window.fetch = () => Promise.resolve({
-    ok: true,
-    status: 200,
-    text: () => Promise.resolve(JSON.stringify({ success: true, data: { addresses: [] } })),
-  });
+  let deleteRequest;
+  window.fetch = (url, options) => {
+    deleteRequest = new URLSearchParams(options.body);
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify({ success: true, data: { addresses: [] } })),
+    });
+  };
   const deleteButton = document.querySelector("[data-jluxe-address-delete]");
   deleteButton.click();
-  deleteButton.click();
   await new Promise((resolve) => window.setTimeout(resolve, 0));
+  assert.equal(deleteRequest.get("action"), "jluxe_delete_checkout_address");
+  assert.equal(deleteRequest.get("address_id"), "saved-2");
   assert.equal(document.getElementById("billing_address_1").value, "");
   assert.equal(billingPostcode.value, "");
   assert.equal(state.value, "");

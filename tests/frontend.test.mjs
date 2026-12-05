@@ -163,7 +163,7 @@ const legacy = fs.readFileSync(
   new URL("../assets/js/woocommerce.js", import.meta.url),
   "utf8",
 );
-test("a logged-in customer on postal shipping is stopped and guided to add a missing billing postcode", () => {
+test("an empty postcode does not block a logged-in customer from proceeding with postal shipping", () => {
   const start = legacy.indexOf("\tfunction findFirstInvalidRequiredField() {");
   const end = legacy.indexOf("\n\tif (paymentBackBtn)", start);
   assert.ok(start >= 0 && end > start, "production checkout validation and next-step handler exist");
@@ -210,13 +210,11 @@ test("a logged-in customer on postal shipping is stopped and guided to add a mis
   };
   vm.runInNewContext(legacy.slice(start, end), context);
   nextClick();
-  assert.equal(paymentMoves, 0, "payment stage is not entered");
-  assert.equal(addressStatus.hidden, false);
-  assert.match(addressStatus.textContent, /برای ارسال پستی، کد پستی نشانیِ انتخاب‌شده لازم است/);
-  assert.match(addressStatus.textContent, /کد پستی خود را نمی‌دانم/);
-  assert.equal(addressSelector.scrolled, true);
-  assert.equal(editButton.clicked, true, "selected saved address edit form is opened");
-  assert.equal(newPostcode.focused, true, "focus moves directly to its postcode field");
+  assert.equal(paymentMoves, 1, "payment stage is entered with an empty postal code");
+  assert.equal(addressStatus.hidden, true, "no postcode error is shown");
+  assert.equal(addressSelector.scrolled, undefined, "the saved-address editor stays closed");
+  assert.equal(editButton.clicked, undefined);
+  assert.equal(newPostcode.focused, undefined);
 });
 
 function submitFilters(fields) {

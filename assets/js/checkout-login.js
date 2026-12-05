@@ -1,4 +1,4 @@
-/* تسویه‌حساب اصلی: انتخاب آدرس ذخیره‌شده + آکاردئون آدرس جدید با ذخیره در همان صفحه.
+/* تسویه‌حساب اصلی: انتخاب/ویرایش آدرس‌های ذخیره‌شده و فرم modal برای افزودن آدرس.
    استان و شهر به‌صورت لیست انتخابی با جستجو (سبک iPhone) هستند؛ شهر بعد از
    انتخاب استان لود می‌شود. مشخصات (نام/نام خانوادگی/تلفن) از حساب خوانده شده
    و در صورت نیاز قابل ویرایش است؛ اولویت با شمارهٔ واردشده در OTP است.
@@ -228,7 +228,9 @@
     var list = selector.querySelector("[data-jluxe-address-list]");
     var toggle = selector.querySelector("[data-jluxe-address-toggle]");
     var form = selector.querySelector("[data-jluxe-address-form]");
+    var modal = selector.querySelector("[data-jluxe-address-modal]");
     var closeBtn = selector.querySelector("[data-jluxe-address-close]");
+    var formTitle = selector.querySelector("[data-jluxe-address-form-title]");
     var saveBtn = selector.querySelector("[data-jluxe-address-save]");
     var status = selector.querySelector("[data-jluxe-address-status]");
     var config = window.JLUXE_CHECKOUT_ADDRESS || {};
@@ -367,6 +369,7 @@
             editingAddressId = address.id || null;
             fillFormForEdit(address);
             if (saveBtn) saveBtn.textContent = "ذخیره تغییرات";
+            if (formTitle) formTitle.textContent = "ویرایش آدرس";
             setFormOpen(true);
             showStatus("", false);
           });
@@ -384,29 +387,8 @@
             event.stopPropagation();
             var address = getCardAddress(card);
             if (!address || !address.id) return;
-            // وقتی فقط یک آدرس وجود دارد، حذف نیازمند دو کلیک است (کلیک اول
-            // دکمه را مسلح می‌کند، کلیک دوم حذف می‌کند) تا آخرین آدرس به‌اشتباه
-            // حذف نشود. در حالت چند آدرس، دیالوگ تأیید کافی است.
-            var isOnlyAddress = cards().length <= 1;
-            if (isOnlyAddress) {
-              if (!deleteBtn.dataset.jluxeConfirming) {
-                deleteBtn.dataset.jluxeConfirming = "1";
-                deleteBtn.classList.add("is-confirming");
-                deleteBtn.setAttribute("aria-label", "برای تأیید حذف، دوباره کلیک کنید");
-                deleteBtn.setAttribute("title", "برای تأیید حذف، دوباره کلیک کنید");
-                window.setTimeout(function () {
-                  delete deleteBtn.dataset.jluxeConfirming;
-                  deleteBtn.classList.remove("is-confirming");
-                  deleteBtn.setAttribute("aria-label", "حذف آدرس");
-                  deleteBtn.setAttribute("title", "حذف آدرس");
-                }, 4000);
-                return;
-              }
-              delete deleteBtn.dataset.jluxeConfirming;
-              deleteBtn.classList.remove("is-confirming");
-            } else if (!window.confirm("این آدرس حذف شود؟")) {
-              return;
-            }
+            // کلیک روی سطل زباله همان لحظه حذف را اجرا می‌کند؛ تأیید دوکلیکی
+            // قبلی باعث می‌شد کاربر تصور کند دکمه کار نمی‌کند.
             // اگر ویرایشِ آدرس دیگری باز است، اول آن را ببند تا حذف در حالتِ
             // تمیز انجام شود (لیست بازسازی می‌شود و فرمِ ویرایش کهنه می‌ماند).
             if (editingAddressId) {
@@ -446,13 +428,22 @@
     function setFormOpen(open) {
       if (!form || !toggle) return;
       form.hidden = !open;
+      if (modal) modal.hidden = !open;
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
       if (open) {
         var stateField = field("billing_state");
-        if (stateField) {
-          stateField.focus();
-        }
+        if (stateField) stateField.focus();
+      } else if (toggle) {
+        toggle.focus();
       }
+    }
+
+    function closeAddressModal() {
+      editingAddressId = null;
+      if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
+      if (formTitle) formTitle.textContent = "افزودن آدرس جدید";
+      setFormOpen(false);
+      restoreSelectedAddress();
     }
 
     function restoreSelectedAddress() {
@@ -472,24 +463,24 @@
           // Opening a new address starts blank and exits any previous edit.
           editingAddressId = null;
           if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
+          if (formTitle) formTitle.textContent = "افزودن آدرس جدید";
           clearNewForm();
           setFormOpen(true);
         } else {
           // Closing via the toggle is equivalent to the explicit close button.
-          editingAddressId = null;
-          if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
-          setFormOpen(false);
-          restoreSelectedAddress();
+          closeAddressModal();
         }
       });
     }
     if (closeBtn) {
-      closeBtn.addEventListener("click", function () {
-        editingAddressId = null;
-        if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
-        setFormOpen(false);
-        // Closing without saving restores the selected card's checkout fields.
-        restoreSelectedAddress();
+      closeBtn.addEventListener("click", closeAddressModal);
+    }
+    if (modal) {
+      modal.addEventListener("click", function (event) {
+        if (event.target === modal) closeAddressModal();
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !modal.hidden) closeAddressModal();
       });
     }
 
@@ -816,6 +807,7 @@
             setFormOpen(false);
             editingAddressId = null;
             if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
+            if (formTitle) formTitle.textContent = "افزودن آدرس جدید";
             showStatus("آدرس ذخیره شد.", false);
           } else if (json && json.data && json.data.message) {
             showStatus(json.data.message, true);

@@ -2128,13 +2128,12 @@ function jluxe_render_cart_checkout_page(): void {
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_payment_warning_enabled', 'هشدار پیش از پرداخت در طرح کلاسیک' ); ?>
 			</table>
 			<h3>فیلدهای اجباریِ تسویه‌حساب</h3>
-			<p class="description">نام، نام خانوادگی، موبایل و آدرس برای بخش‌های صورتحساب و نشانیِ ارسال جداگانه قابل تنظیم‌اند. استان و شهر همیشه باید انتخاب شوند. اگر این گزینه روشن باشد، کد پستی با انتخاب روش «ادارهٔ پست» اجباری می‌شود و راهنما داخل کادر دیده می‌شود؛ برای تیپاکس و چاپار اختیاری است. با خاموش‌کردن گزینه، کد پستی برای همهٔ روش‌ها اختیاری می‌ماند.</p>
+			<p class="description">نام، نام خانوادگی، موبایل و آدرس برای بخش‌های صورتحساب و نشانیِ ارسال جداگانه قابل تنظیم‌اند. استان و شهر همیشه باید انتخاب شوند. کد پستی اختیاری است؛ برای ارسال با ادارهٔ پست، شرکت پست برای تحویل مرسوله به کد پستی نیاز دارد.</p>
 			<table class="form-table" role="presentation">
 				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_first_name', 'نام' ); ?>
 				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_last_name', 'نام خانوادگی' ); ?>
 				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_phone', 'شمارهٔ موبایل' ); ?>
 				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_address', 'آدرس' ); ?>
-				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_postcode_for_post', 'کد پستی برای ارسال پستی اجباری باشد' ); ?>
 			</table>
 			<table class="form-table" role="presentation">
 				<?php

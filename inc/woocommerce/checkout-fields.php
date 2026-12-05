@@ -1101,16 +1101,12 @@ function jluxe_account_edit_address_country_value( $value, string $key, string $
 /**
  * وضعیتِ اجباری‌بودنِ نام، موبایل و آدرس را در checkout طبقِ تنظیمات مدیر
  * برای billing/shipping اعمال می‌کند؛ استان و شهر همیشه اجباری می‌مانند.
- * کد پستی فقط با روشن‌بودن گزینه و انتخاب نرخِ ادارهٔ پست در UI/اعتبارسنجی
- * سمتِ سرور لازم است؛ راهنما فقط به‌صورت placeholder می‌آید و شرح جداگانه ندارد.
- * کدِ خالیِ تیپاکس/چاپار پذیرفته می‌شود و اعتبارسنجی مقدارِ واردشده (از جمله
- * افزونهٔ ووکامرس فارسی) دست‌نخورده می‌ماند.
+ * کد پستی همیشه اختیاری است؛ راهنمایی روشن می‌کند که سرویس پستی برای ارسال
+ * به آن نیاز دارد. اعتبارسنجیِ مقدارِ واردشده (از جمله افزونهٔ ووکامرس فارسی)
+ * دست‌نخورده می‌ماند.
  */
 function jluxe_optional_checkout_postcodes( array $fields ): array {
-	$postcode_required_for_post = jluxe_cart_checkout_option( 'require_postcode_for_post', true );
-	$postcode_placeholder = $postcode_required_for_post
-		? 'برای ارسال پستی، کد پستی الزامی است'
-		: 'کد پستی (اختیاری)';
+	$postcode_placeholder = 'اختیاری؛ برای ارسال پستی کد پستی لازم است';
 	$field_requirements = array(
 		'first_name' => 'require_first_name',
 		'last_name'  => 'require_last_name',
@@ -1169,77 +1165,9 @@ function jluxe_optional_checkout_postcodes( array $fields ): array {
 	return $fields;
 }
 
-/** Check the selected rate in each live WooCommerce package, not its cost or checkout styling. */
-function jluxe_checkout_shipping_methods_require_postcode( array $data ): bool {
-	if ( ! jluxe_cart_checkout_option( 'require_postcode_for_post', true ) ) {
-		return false;
-	}
-	$selected_methods = $data['shipping_method'] ?? array();
-	if ( is_scalar( $selected_methods ) ) {
-		$selected_methods = array( 0 => $selected_methods );
-	}
-	if ( ! is_array( $selected_methods ) || ! $selected_methods ) {
-		return false;
-	}
-
-	$packages = array();
-	if ( function_exists( 'WC' ) ) {
-		$woocommerce = WC();
-		if ( is_object( $woocommerce ) && method_exists( $woocommerce, 'shipping' ) ) {
-			$shipping = $woocommerce->shipping();
-			if ( is_object( $shipping ) && method_exists( $shipping, 'get_packages' ) ) {
-				$packages = (array) $shipping->get_packages();
-			}
-		}
-	}
-
-	foreach ( $selected_methods as $package_index => $selected_rate_id ) {
-		if ( ! is_scalar( $selected_rate_id ) ) {
-			continue;
-		}
-		$selected_rate_id = trim( (string) $selected_rate_id );
-		if ( '' === $selected_rate_id ) {
-			continue;
-		}
-
-		$method = $selected_rate_id;
-		if (
-			isset( $packages[ $package_index ]['rates'] ) &&
-			is_array( $packages[ $package_index ]['rates'] ) &&
-			isset( $packages[ $package_index ]['rates'][ $selected_rate_id ] )
-		) {
-			$method = $packages[ $package_index ]['rates'][ $selected_rate_id ];
-		}
-
-		$presentation = jluxe_shipping_method_presentation( $method );
-		if ( 'post' === ( $presentation['kind'] ?? '' ) ) {
-			return true;
-		}
-	}
-
-	return false;
-}
-
-/** Require only the destination postcode when a selected live rate is classified as Post. */
+/** The postcode field is intentionally optional, including for postal shipping. */
 function jluxe_validate_required_checkout_postcode_for_post_shipping( array $data, $errors ): void {
-	if ( ! is_object( $errors ) || ! method_exists( $errors, 'add' ) ) {
-		return;
-	}
-	if ( ! jluxe_checkout_shipping_methods_require_postcode( $data ) ) {
-		return;
-	}
-
-	$postcode_key = ! empty( $data['ship_to_different_address'] ) ? 'shipping_postcode' : 'billing_postcode';
-	$postcode     = $data[ $postcode_key ] ?? '';
-	if ( is_scalar( $postcode ) && '' !== trim( (string) $postcode ) ) {
-		return;
-	}
-
-	$errors->add(
-		'jluxe_postcode_required_for_post_shipping',
-		'برای ارسال با پست، کد پستی مقصد را وارد کنید.',
-		array( 'id' => $postcode_key )
-	);
+	// Keep this compatibility function as a no-op for any integrations calling it.
 }
 
 /** Normalize checkout postal/contact digits before WooCommerce validation and order/customer persistence. */

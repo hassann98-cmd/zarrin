@@ -587,15 +587,37 @@ function jluxe_ajax_delete_checkout_address(): void {
 	} else {
 		// حذف آدرس ذخیره‌شده از لیست اختصاصی.
 		$saved = get_user_meta( $user_id, 'jluxe_saved_addresses', true );
+		$deleted_address = null;
 		if ( is_array( $saved ) && '' !== $address_id ) {
 			$remaining = array();
 			foreach ( $saved as $existing ) {
-				if ( is_array( $existing ) && ( $existing['id'] ?? '' ) === $address_id ) {
+				if ( is_array( $existing ) && (string) ( $existing['id'] ?? '' ) === $address_id ) {
+					$deleted_address = $existing;
 					continue;
 				}
 				$remaining[] = $existing;
 			}
+			if ( null === $deleted_address ) {
+				wp_send_json_error( array( 'message' => 'آدرس پیدا نشد؛ صفحه را تازه کنید و دوباره تلاش کنید.' ) );
+			}
 			update_user_meta( $user_id, 'jluxe_saved_addresses', $remaining );
+
+			// آدرس لیست اختصاصی به‌عنوان billing/shipping پیش‌فرض ووکامرس هم
+			// آینه می‌شود؛ حذف همان آینه‌ها مانع نمایش دوبارهٔ آدرس حذف‌شده است.
+			foreach ( array( 'billing', 'shipping' ) as $type ) {
+				$mirror = array(
+					'address_1' => (string) get_user_meta( $user_id, $type . '_address_1', true ),
+					'city'      => (string) get_user_meta( $user_id, $type . '_city', true ),
+					'state'     => (string) get_user_meta( $user_id, $type . '_state', true ),
+					'postcode'  => (string) get_user_meta( $user_id, $type . '_postcode', true ),
+					'country'   => (string) get_user_meta( $user_id, $type . '_country', true ),
+				);
+				if ( jluxe_addresses_equal( $deleted_address, $mirror ) ) {
+					foreach ( array( 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'phone', 'landline' ) as $field ) {
+						delete_user_meta( $user_id, $type . '_' . $field );
+					}
+				}
+			}
 		}
 	}
 	$addresses = jluxe_get_customer_addresses();
@@ -771,14 +793,15 @@ function jluxe_render_address_selector(): void {
 				<?php endforeach; ?>
 			</div>
 
-		<button type="button" class="jluxe-checkout-addresses__add jluxe-checkout-action-button jluxe-checkout-action-button--secondary" data-jluxe-address-toggle aria-expanded="false">
+		<button type="button" class="jluxe-checkout-addresses__add jluxe-checkout-action-button jluxe-checkout-action-button--secondary" data-jluxe-address-toggle aria-expanded="false" aria-haspopup="dialog">
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
 			<span>وارد کردن آدرس جدید</span>
 		</button>
 
-		<div class="jluxe-checkout-addresses__form" data-jluxe-address-form>
+		<div class="jluxe-checkout-addresses__modal" data-jluxe-address-modal hidden>
+		<div class="jluxe-checkout-addresses__form" data-jluxe-address-form role="dialog" aria-modal="true" aria-labelledby="jluxe-address-form-title">
 			<div class="jluxe-checkout-addresses__form-header">
-				<h3 class="jluxe-checkout-addresses__form-title">افزودن آدرس جدید</h3>
+				<h3 class="jluxe-checkout-addresses__form-title" id="jluxe-address-form-title" data-jluxe-address-form-title>افزودن آدرس جدید</h3>
 				<button type="button" class="jluxe-checkout-addresses__close" data-jluxe-address-close aria-label="بستن">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
 				</button>
@@ -801,7 +824,7 @@ function jluxe_render_address_selector(): void {
 					<textarea id="jluxe-new-address-1" rows="2" data-jluxe-new-field="address_1" autocomplete="street-address"></textarea>
 				</div>
 				<div class="jluxe-checkout-addresses__field">
-					<label for="jluxe-new-address-postcode">کدپستی <span class="jluxe-checkout-addresses__optional">(برای ارسال پستی الزامی)</span></label>
+					<label for="jluxe-new-address-postcode">کدپستی <span class="jluxe-checkout-addresses__optional">(اختیاری؛ ارسال پستی به کد پستی نیاز دارد)</span></label>
 					<input type="text" id="jluxe-new-address-postcode" inputmode="numeric" maxlength="10" dir="ltr" data-jluxe-new-field="postcode" autocomplete="postal-code" />
 					<?php echo jluxe_render_unknown_postcode_checkbox( 'jluxe-new-address-postcode' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 				</div>
@@ -812,6 +835,7 @@ function jluxe_render_address_selector(): void {
 			</div>
 			<p class="jluxe-checkout-addresses__status" data-jluxe-address-status role="status" aria-live="polite" hidden></p>
 			<button type="button" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary" data-jluxe-address-save>ذخیره آدرس</button>
+		</div>
 		</div>
 	</section>
 	<?php
