@@ -17,7 +17,25 @@ test("both mobile navigation variants use consistent icon sizing and stroke weig
 
 test("neumorphism lightens its canvas and styles both mobile docks without affecting the default skin", () => {
   assert.match(neumorphismCss, /--neu-bg:\s*#DDE5E8/);
-  assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-mobile-nav:not\(\.jluxe-mobile-nav--floating\)[\s\S]*?background: var\(--neu-bg\) !important/);
-  assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-mobile-nav--floating[\s\S]*?background: var\(--neu-bg\) !important/);
-  assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-mobile-nav-icon[\s\S]*?box-shadow: var\(--neu-raised-small\) !important/);
+  assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-mobile-nav:not\(\.jluxe-mobile-nav--floating\)[\s\S]*?background:/);
+  assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-mobile-nav--floating[\s\S]*?background:/);
+  assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-mobile-nav-icon[\s\S]*?box-shadow:/);
+  assert.match(neumorphismCss, /\.jluxe-mobile-nav-item\[aria-current="page"\] \.jluxe-mobile-nav-icon[\s\S]*?var\(--neu-accent-gradient\)/);
+  assert.match(neumorphismCss, /\.jluxe-mobile-nav-item:focus-visible[\s\S]*?outline: 3px solid var\(--neu-accent\)/);
+  assert.match(neumorphismCss, /prefers-reduced-motion: reduce[\s\S]*?\.jluxe-mobile-nav-item[\s\S]*?transition: none/);
+});
+
+test("order tracking uses the matching Lucide outline glyph in both mobile docks", () => {
+  const navIcons = readFile(new URL("../src/components/nav-icons.js", import.meta.url), "utf8");
+  return navIcons.then((source) => {
+    assert.match(source, /"order-tracking": M/);
+    assert.match(source, /preferFallback = false/);
+    assert.match(source, /if \(!preferFallback && typeof glyph === "string" && glyph\)/);
+    assert.match(classicNav, /preferFallback: item\.icon === "order-tracking"/);
+    assert.match(floatingNav, /preferFallback: item\.icon === "order-tracking"/);
+    assert.match(classicNav, /"data-jluxe-mobile-nav-icon-name": "order-tracking"/);
+    assert.match(floatingNav, /"data-jluxe-mobile-nav-icon-name": "order-tracking"/);
+    assert.match(neumorphismCss, /data-jluxe-mobile-nav-icon-name="order-tracking"\] > svg[\s\S]*?stroke: currentColor/);
+    assert.match(neumorphismCss, /\.jluxe-mobile-nav-icon > svg[\s\S]*?stroke-width: 1\.8px/);
+  });
 });

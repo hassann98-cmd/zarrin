@@ -434,8 +434,23 @@ body.woocommerce-checkout .jluxe-checkout-summary {
 body.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total] {
   box-sizing: border-box;
   width: 100%;
-  gap: 0.75rem;
-  padding-inline: 0.5rem;
+  min-width: 0;
+  gap: 1rem;
+  padding-inline: 1rem;
+  line-height: 1.8;
+}
+body.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total] > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline-end: 0.25rem;
+  overflow-wrap: anywhere;
+}
+body.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total] > [data-jluxe-order-total-value] {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 58%;
+  text-align: end;
+  overflow-wrap: anywhere;
 }
 body.woocommerce-checkout .jluxe-checkout-summary-title {
   margin: 0;
@@ -599,10 +614,8 @@ body.woocommerce-checkout .jluxe-checkout-vpn-note {
 }
 .jluxe-checkout-vpn-note__icon svg { width: 1.25rem; height: 1.25rem; }
 .jluxe-checkout-vpn-note__copy {
-  display: flex;
+  display: block;
   min-width: 0;
-  flex-direction: column;
-  gap: 0.125rem;
   color: var(--jluxe-checkout-vpn-text-color, hsl(var(--text-secondary)));
   font-size: 0.75rem;
   line-height: 1.8;

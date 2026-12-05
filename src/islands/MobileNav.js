@@ -261,10 +261,12 @@ function MobileNav() {
                   transition: animate ? "all 220ms ease" : "none",
                 },
                 ...(item.id === "cart" ? { "data-jluxe-cart-icon-mobile": "" } : {}),
+                ...(item.icon === "order-tracking" ? { "data-jluxe-mobile-nav-icon-name": "order-tracking" } : {}),
                 children: [
                   Icon ? jsx.jsx(Icon, {
                     className: "size-[21px]",
                     strokeWidth: 1.8,
+                    preferFallback: item.icon === "order-tracking",
                     "aria-hidden": true,
                   }) : null,
                   item.id === "cart" && snapshot.itemCount > 0

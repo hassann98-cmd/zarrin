@@ -6,6 +6,8 @@ import postcss from "postcss";
 const theme = readFileSync(new URL("../src/styles/neumorphism-refinements.css", import.meta.url), "utf8");
 const refinements = readFileSync(new URL("../src/styles/neumorphism-refinements.css", import.meta.url), "utf8");
 const homepageProducts = readFileSync(new URL("../inc/homepage/sections-products.php", import.meta.url), "utf8");
+const paymentTemplate = readFileSync(new URL("../woocommerce/checkout/payment.php", import.meta.url), "utf8");
+const checkoutStyles = readFileSync(new URL("../src/styles/route-cart-checkout.css", import.meta.url), "utf8");
 const css = `${theme}\n${refinements}`;
 const prefix = "body.jluxe-design-neumorphism";
 const contrast = (foreground, background) => {
@@ -24,6 +26,17 @@ test("neumorphic theme stylesheets parse and new selectors remain opt-in scoped"
   root.walkRules((rule) => {
     assert.ok(rule.selectors.every((selector) => selector.includes(prefix)), `unscoped selector: ${rule.selector}`);
   });
+});
+
+test("checkout payment cards and VPN guidance use the neumorphic palette; payable text stays inset", () => {
+  assert.match(refinements, /body\.jluxe-design-neumorphism\.woocommerce-checkout #payment ul\.payment_methods li label\.jluxe-payment-card\s*\{[^}]*background:\s*var\(--neu-surface\) !important;[^}]*box-shadow:\s*var\(--neu-raised-small\) !important/s);
+  assert.match(refinements, /body\.jluxe-design-neumorphism\.woocommerce-checkout #payment input\.payment_method:checked \+ label\.jluxe-payment-card\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--neu-accent\) 7%, var\(--neu-surface\)\) !important;[^}]*box-shadow:\s*var\(--neu-inset\)/s);
+  assert.match(refinements, /\.jluxe-checkout-vpn-note\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--neu-accent\) 5%, var\(--neu-surface\)\) !important;[^}]*box-shadow:\s*var\(--neu-raised-small\)/s);
+  assert.match(paymentTemplate, /class="jluxe-checkout-vpn-note__icon[^\"]*"/);
+  assert.match(paymentTemplate, /class="jluxe-checkout-vpn-note__copy"/);
+  assert.match(checkoutStyles, /\.jluxe-checkout-summary \[data-jluxe-order-total\]\s*\{[^}]*padding-inline:\s*1rem/);
+  assert.match(checkoutStyles, /\.jluxe-checkout-summary \[data-jluxe-order-total\] > span:first-child\s*\{[^}]*overflow-wrap:\s*anywhere/);
+  assert.match(refinements, /\.jluxe-checkout-summary \[data-jluxe-order-total\]\s*\{[^}]*box-shadow:\s*var\(--neu-inset\)/);
 });
 
 test("neumorphism palette and sale/action foregrounds meet WCAG AA", () => {
