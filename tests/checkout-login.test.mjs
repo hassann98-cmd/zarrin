@@ -63,7 +63,7 @@ test("saved-address dialog traps keyboard focus, restores its opener, and does n
       '<section data-jluxe-address-selector><div data-jluxe-address-list><article data-jluxe-address-card><input type="radio" checked value="billing" data-jluxe-address-option>' +
       '<span hidden data-jluxe-address-data></span></article></div>' +
       '<button type="button" data-jluxe-address-toggle aria-expanded="false">آدرس تازه</button>' +
-      '<div data-jluxe-address-modal hidden><div data-jluxe-address-form hidden role="dialog" aria-modal="true">' +
+      '<div data-jluxe-address-modal hidden><div data-jluxe-address-form role="dialog" aria-modal="true">' +
       '<button type="button" data-jluxe-address-close>بستن</button><input data-jluxe-new-field="address_1">' +
       '<input data-jluxe-new-field="postcode"><input data-jluxe-new-field="landline">' +
       '<button type="button" data-jluxe-address-save>ذخیره</button><p data-jluxe-address-status hidden></p>' +
@@ -83,6 +83,7 @@ test("saved-address dialog traps keyboard focus, restores its opener, and does n
   const dialog = document.querySelector("[data-jluxe-address-form]");
   const close = document.querySelector("[data-jluxe-address-close]");
   const save = document.querySelector("[data-jluxe-address-save]");
+  assert.equal(dialog.hidden, true, "initialization synchronizes the server-hidden modal with its visible fallback form");
   assert.equal(document.activeElement, document.body, "initializing a closed modal must not move focus");
   toggle.click();
   assert.equal(modal.hidden, false);

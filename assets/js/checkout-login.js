@@ -422,7 +422,16 @@
     function setFormOpen(open) {
       if (!form || !toggle) return;
       var currentlyOpen = modal ? !modal.hidden : !form.hidden;
-      if (currentlyOpen === open) return;
+      if (currentlyOpen === open) {
+        // The server hides the modal wrapper but intentionally leaves the
+        // inner form visible for the no-JavaScript fallback. Always synchronize
+        // both hidden states even when the wrapper already matches.
+        form.hidden = !open;
+        if (modal) modal.hidden = !open;
+        if (document.body) document.body.classList.toggle("jluxe-address-dialog-open", open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        return;
+      }
       if (open) modalOpener = document.activeElement && document.activeElement !== document.body ? document.activeElement : toggle;
       form.hidden = !open;
       if (modal) modal.hidden = !open;
@@ -475,7 +484,8 @@
 
     if (toggle) {
       toggle.addEventListener("click", function () {
-        if (form.hidden) {
+        var isOpen = modal ? !modal.hidden : !form.hidden;
+        if (!isOpen) {
           // Opening a new address starts blank and exits any previous edit.
           editingAddressId = null;
           if (selectionStatus) {
