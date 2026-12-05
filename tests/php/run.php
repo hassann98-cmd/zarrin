@@ -12539,6 +12539,82 @@ foreach ( $upload_guard_old_globals as $upload_guard_key => $upload_guard_value 
 	}
 }
 
+// R572: ignore a late duplicate Replace request only when this user/package completed successfully.
+$overwrite_replay_old_get = $_GET;
+$overwrite_replay_old_request = $_REQUEST;
+$overwrite_replay_old_user = $GLOBALS['authenticated_user'] ?? null;
+$overwrite_replay_old_nonce = $GLOBALS['valid_wp_nonce'] ?? null;
+$overwrite_replay_old_transients = $GLOBALS['transients'] ?? array();
+$overwrite_replay_old_posts = $GLOBALS['posts'] ?? array();
+$overwrite_replay_user_id = 7701;
+$overwrite_replay_package_id = 88021;
+$overwrite_replay_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_package_id );
+$overwrite_replay_notice_key = 'jluxe_theme_upload_replay_notice_' . $overwrite_replay_user_id;
+$GLOBALS['authenticated_user'] = $overwrite_replay_user_id;
+$GLOBALS['valid_wp_nonce'] = true;
+$_GET = array(
+	'action'    => 'upload-theme',
+	'package'   => (string) $overwrite_replay_package_id,
+	'overwrite' => 'update-theme',
+);
+$_REQUEST = array( '_wpnonce' => 'valid-theme-upload-nonce' );
+unset( $GLOBALS['posts'][ $overwrite_replay_package_id ] );
+$overwrite_replay_unrelated_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_package_id + 1 );
+jluxe_record_completed_theme_upload_overwrite( '/tmp/plugin.zip', array(), 'plugin' );
+check(
+	false === get_transient( $overwrite_replay_key ) && false === get_transient( $overwrite_replay_unrelated_key ),
+	'R572 does not mark plugin installs or unrelated packages as completed theme replacements'
+);
+jluxe_record_completed_theme_upload_overwrite( '/tmp/theme.zip', array(), 'theme' );
+check(
+	1 === get_transient( $overwrite_replay_key ),
+	'R572 records a user-scoped marker only after WordPress reports a successful uploaded-theme overwrite'
+);
+check(
+	jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
+	'R572 recognizes the completed replacement when a later request reuses its now-deleted ZIP attachment'
+);
+check(
+	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id + 1, 'valid-theme-upload-nonce' ) &&
+	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id + 1, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
+	'R572 does not treat another user or an unrelated package ID as a successful replacement replay'
+);
+$GLOBALS['valid_wp_nonce'] = false;
+check(
+	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'invalid-nonce' ),
+	'R572 leaves requests with an invalid theme-upload nonce to WordPress core validation'
+);
+$GLOBALS['valid_wp_nonce'] = true;
+$GLOBALS['posts'][ $overwrite_replay_package_id ] = array( 'ID' => $overwrite_replay_package_id, 'post_type' => 'attachment' );
+check(
+	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
+	'R572 does not suppress a request while its uploaded package attachment still exists'
+);
+unset( $GLOBALS['posts'][ $overwrite_replay_package_id ] );
+$_GET = array( 'jluxe_theme_upload_replayed' => '1' );
+set_transient( $overwrite_replay_notice_key, 1, 300 );
+ob_start();
+jluxe_theme_upload_replay_admin_notice();
+$overwrite_replay_notice = (string) ob_get_clean();
+check(
+	false !== strpos( $overwrite_replay_notice, 'درخواست تکراری نادیده گرفته شد' ) && ! get_transient( $overwrite_replay_notice_key ),
+	'R572 explains the successful replay redirect once and consumes its one-time notice'
+);
+$_GET = $overwrite_replay_old_get;
+$_REQUEST = $overwrite_replay_old_request;
+if ( null === $overwrite_replay_old_user ) {
+	unset( $GLOBALS['authenticated_user'] );
+} else {
+	$GLOBALS['authenticated_user'] = $overwrite_replay_old_user;
+}
+if ( null === $overwrite_replay_old_nonce ) {
+	unset( $GLOBALS['valid_wp_nonce'] );
+} else {
+	$GLOBALS['valid_wp_nonce'] = $overwrite_replay_old_nonce;
+}
+$GLOBALS['transients'] = $overwrite_replay_old_transients;
+$GLOBALS['posts'] = $overwrite_replay_old_posts;
+
 $postcode_guard_query_kind = $GLOBALS['query_kind'] ?? null;
 $GLOBALS['query_kind'] = 'account';
 $postcode_guard_original = '<p id="billing_postcode_field">postcode</p>';

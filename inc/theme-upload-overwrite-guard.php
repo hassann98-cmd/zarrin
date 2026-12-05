@@ -106,3 +106,102 @@ function jluxe_upload_overwrite_click_guard(): void {
 	<?php
 }
 add_action( 'admin_footer', 'jluxe_upload_overwrite_click_guard' );
+
+/** Build a per-user, per-upload marker for a successfully completed replacement. */
+function jluxe_theme_upload_completion_key( int $user_id, int $package_id ): string {
+	return 'jluxe_theme_upload_done_' . absint( $user_id ) . '_' . absint( $package_id );
+}
+
+/** Remember that this uploaded theme package was replaced successfully. */
+function jluxe_record_completed_theme_upload_overwrite( $package, $theme_data, $type ): void {
+	$action    = $_GET['action'] ?? '';
+	$overwrite = $_GET['overwrite'] ?? '';
+	$package_id = $_GET['package'] ?? 0;
+	$user_id   = get_current_user_id();
+
+	if (
+		'theme' !== $type ||
+		'upload-theme' !== $action ||
+		! in_array( $overwrite, array( 'update-theme', 'downgrade-theme' ), true ) ||
+		! is_scalar( $package_id ) ||
+		! is_numeric( $package_id ) ||
+		! $user_id ||
+		! current_user_can( 'upload_themes' )
+	) {
+		return;
+	}
+
+	$package_id = absint( $package_id );
+	if ( ! $package_id ) {
+		return;
+	}
+
+	// The core action fires only after Theme_Upgrader::install() succeeds, and
+	// before update.php cleans up the uploaded ZIP attachment.
+	set_transient(
+		jluxe_theme_upload_completion_key( $user_id, $package_id ),
+		1,
+		30 * MINUTE_IN_SECONDS
+	);
+}
+add_action( 'upgrader_overwrote_package', 'jluxe_record_completed_theme_upload_overwrite', 10, 3 );
+
+/** Check whether a missing package belongs to a recently completed replacement. */
+function jluxe_is_completed_theme_upload_replay( $package_id, $user_id, $nonce ): bool {
+	$package_id = is_scalar( $package_id ) && is_numeric( $package_id ) ? absint( $package_id ) : 0;
+	$user_id    = absint( $user_id );
+
+	if ( ! $package_id || ! $user_id || ! is_scalar( $nonce ) || ! wp_verify_nonce( (string) $nonce, 'theme-upload' ) ) {
+		return false;
+	}
+
+	return ! get_post( $package_id ) && (bool) get_transient( jluxe_theme_upload_completion_key( $user_id, $package_id ) );
+}
+
+/** Stop a stale duplicate Replace request before core displays its generic file error. */
+function jluxe_redirect_completed_theme_upload_replay(): void {
+	$action     = $_GET['action'] ?? '';
+	$overwrite  = $_GET['overwrite'] ?? '';
+	$package_id = $_GET['package'] ?? 0;
+
+	if (
+		'upload-theme' !== $action ||
+		! in_array( $overwrite, array( 'update-theme', 'downgrade-theme' ), true ) ||
+		! empty( $_FILES['themezip']['name'] ) ||
+		! current_user_can( 'upload_themes' )
+	) {
+		return;
+	}
+
+	$nonce   = $_REQUEST['_wpnonce'] ?? '';
+	$user_id = get_current_user_id();
+	if ( ! jluxe_is_completed_theme_upload_replay( $package_id, $user_id, $nonce ) ) {
+		return;
+	}
+
+	set_transient( 'jluxe_theme_upload_replay_notice_' . absint( $user_id ), 1, 5 * MINUTE_IN_SECONDS );
+	wp_safe_redirect( add_query_arg( 'jluxe_theme_upload_replayed', '1', admin_url( 'themes.php' ) ) );
+	exit;
+}
+add_action( 'admin_init', 'jluxe_redirect_completed_theme_upload_replay' );
+
+/** Explain why a duplicate request was redirected instead of showing a failure. */
+function jluxe_theme_upload_replay_admin_notice(): void {
+	$user_id = get_current_user_id();
+	if (
+		'1' !== ( $_GET['jluxe_theme_upload_replayed'] ?? '' ) ||
+		! $user_id ||
+		! current_user_can( 'upload_themes' )
+	) {
+		return;
+	}
+
+	$notice_key = 'jluxe_theme_upload_replay_notice_' . absint( $user_id );
+	if ( ! get_transient( $notice_key ) ) {
+		return;
+	}
+
+	delete_transient( $notice_key );
+	echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'پوسته قبلاً با موفقیت جایگزین شده بود؛ درخواست تکراری نادیده گرفته شد.', 'jluxe' ) . '</p></div>';
+}
+add_action( 'admin_notices', 'jluxe_theme_upload_replay_admin_notice' );
