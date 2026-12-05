@@ -977,7 +977,7 @@ try {
     check(
       acceptedCheckout.status === 200 && acceptedCheckoutResult.result === "success" &&
         checkoutRedirectUrl?.host === "shop.test" && orderId > 0,
-      `Accepting terms submits the real WooCommerce checkout through offline BACS and returns a same-site order-received URL (${JSON.stringify({ status: acceptedCheckout.status, result: acceptedCheckoutResult.result, redirect: checkoutRedirect })})`,
+      `Accepting terms submits the real WooCommerce checkout through offline BACS and returns a same-site order-received URL (${JSON.stringify({ status: acceptedCheckout.status, result: acceptedCheckoutResult.result, messages: acceptedCheckoutResult.messages || "", redirect: checkoutRedirect })})`,
     );
 
     const orderReceived = await request(`${checkoutRedirectUrl.pathname}${checkoutRedirectUrl.search}`, { method: "GET" });
