@@ -345,7 +345,7 @@ test("checkout navigation CTAs announce transfer/back navigation, ignore modifie
   const backToCart = document.querySelector("[data-jluxe-checkout-to-cart]");
   backToCart.click();
   assert.equal(backToCart.getAttribute("aria-busy"), "true");
-  assert.equal(backToCart.textContent, "در حال بازگشت به سبد خرید…");
+  assert.equal(backToCart.textContent, "در حال بازگشت", "the loading label stays short enough to avoid breaking the checkout action row");
   window.dispatchEvent(new window.Event("pageshow"));
   assert.equal(backToCart.textContent, "بازگشت به سبد خرید");
   assert.equal(backToCart.hasAttribute("aria-busy"), false);

@@ -66,7 +66,7 @@ function jluxeHaptic() {
 		},
 		{
 			selector: "body.woocommerce-checkout [data-jluxe-checkout-to-cart][href]",
-			label: "در حال بازگشت به سبد خرید…"
+			label: "در حال بازگشت"
 		}
 	];
 
