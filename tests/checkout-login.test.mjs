@@ -226,6 +226,8 @@ test("checkout login CSS matches theme tokens and keeps province/city SelectWoo 
   assert.match(css, /jluxe-checkout-addresses__form/);
   assert.match(css, /body\.woocommerce-checkout\.jluxe-address-dialog-open \.select2-container--open/);
   assert.match(css, /z-index: 100002 !important/);
+  assert.match(css, /body\.woocommerce-checkout form\.checkout :is\(input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="hidden"\]\), select, textarea\)[\s\S]*?font-size: 16px !important/);
+  assert.match(read("inc/checkout-login.php"), /شهرهای همان استان فوراً نمایش داده شوند/);
 });
 
 test("save AJAX handler forwards address_id so edits update in place instead of duplicating", () => {
@@ -250,14 +252,35 @@ test("guest checkout keeps province and city fields in the billing form", () => 
   assert.match(billing, /is_user_logged_in\(\) && in_array\( \$key, array\( 'billing_state', 'billing_city' \), true \)/);
 });
 
+test("guest checkout without the saved-address selector keeps its WooCommerce fields intact", async (t) => {
+  const js = read("assets/js/checkout-login.js");
+  const dom = new JSDOM(
+    '<!doctype html><html><body><form class="checkout"><input name="billing_first_name" value="مریم"><input name="billing_phone" value="09123456789"><select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR" selected>تهران</option></select><select id="billing_city" name="billing_city"><option value="">شهر</option><option value="تهران" selected>تهران</option></select><input name="billing_address_1" value="خیابان نمونه"></form></body></html>',
+    { url: "https://shop.test/checkout/", runScripts: "outside-only" },
+  );
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  window.JLUXE_CHECKOUT_ADDRESS = {};
+  window.eval(js);
+  if (window.document.readyState === "loading") {
+    await new Promise((resolve) => window.document.addEventListener("DOMContentLoaded", resolve, { once: true }));
+  }
+  assert.equal(window.document.querySelector('[name="billing_first_name"]').value, "مریم");
+  assert.equal(window.document.querySelector('[name="billing_phone"]').value, "09123456789");
+  assert.equal(window.document.getElementById("billing_state").value, "THR");
+  assert.equal(window.document.getElementById("billing_city").value, "تهران");
+  assert.equal(window.document.querySelector('[name="billing_address_1"]').value, "خیابان نمونه");
+});
+
 test("the default saved address is applied but province and city stay blank until location selection", () => {
   const php = read("inc/checkout-login.php");
   const js = read("assets/js/checkout-login.js");
   // نشانی پیش‌فرض می‌تواند پر شود؛ استان/شهر برای بارگذاری درست فهرست شهرستان خالی می‌مانند.
   assert.match(php, /checked\( 0 === \$index \)/);
   assert.match(php, /data-jluxe-address-selection-status/);
-  assert.match(js, /select\(checkedCard, true\)/);
-  assert.match(js, /function applyAddress\(address, prefix, skipLocation\)/);
+  assert.match(js, /select\(checkedCard\)/);
+  assert.match(js, /function applyAddress\(address, prefix\)/);
+  assert.doesNotMatch(js, /applyStateCity\(address\.state, address\.city\)/, "saved address records never auto-fill province/city");
   assert.match(js, /else if \(cards\(\)\.length === 0\)/, "only customers without saved addresses auto-open the new-address modal");
 });
 
@@ -557,18 +580,19 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
   assert.equal(document.querySelector('[data-jluxe-identity-field="phone"]').value, "09120000000");
   assert.equal(document.getElementById("billing_state").value, "", "default selection does not prefill the province");
   assert.equal(document.getElementById("billing_city").value, "", "default selection does not prefill the city");
+  document.getElementById("billing_state").value = "THR";
+  document.getElementById("billing_city").value = "1";
   document.querySelector("[data-jluxe-address-edit]").click();
   assert.equal(document.body.classList.contains("jluxe-address-dialog-open"), true, "opening the address modal raises SelectWoo dropdowns above its backdrop");
-  assert.equal(document.getElementById("billing_state").value, "THR", "opening saved-address editing is an explicit action");
+  assert.equal(document.getElementById("billing_state").value, "THR", "editing a saved address does not replace the manually selected province");
   document.querySelector("[data-jluxe-address-close]").click();
   assert.equal(document.body.classList.contains("jluxe-address-dialog-open"), false, "closing the modal restores normal dropdown stacking");
   assert.equal(billingPostcode.value, postcode);
   assert.equal(billingPostcode.hidden, true);
-  assert.equal(document.getElementById("billing_state").value, "THR");
-  assert.equal(document.getElementById("billing_city").value, "1", "restoring the saved address after editing applies its location");
-  assert.ok(locationChanges.some(([name, value]) => name === "billing_state" && value === "THR"), "province change is delivered immediately");
+  assert.equal(document.getElementById("billing_state").value, "THR", "closing the modal restores the customer's manual province choice");
+  assert.equal(document.getElementById("billing_city").value, "1", "closing the modal restores the customer's manual city choice");
   await new Promise((resolve) => window.setTimeout(resolve, 280));
-  assert.deepEqual(locationChanges.filter(([name]) => name === "billing_city"), [["billing_city", "1"]], "only one final populated city change is delivered for checkout refresh");
+  assert.deepEqual(locationChanges, [["billing_state", "THR"], ["billing_city", "1"]], "only the user's prior manual location is restored after the modal closes");
   locationChanges.length = 0;
 
   const newPostcode = document.getElementById("jluxe-new-address-postcode");

@@ -17,10 +17,10 @@
     el.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
-  /* اعمال استان/شهر آدرس ذخیره‌شده روی فیلدهای واقعی ووکامرس.
-     تغییر برنامه‌نویسی‌شده، cascade استان→شهر (تم/پلاگین) را طوری فعال
-     می‌کند که لیست شهر پاک می‌شود؛ پس مثل انتخاب واقعی کاربر رفتار می‌کنیم:
-     select2:select + change روی استان، بعد شهر وقتی گزینه‌اش ساخته شد. */
+  /* هماهنگی فوریِ استان/شهر برای مواردی که کاربر صراحتاً ویرایش می‌کند.
+     انتخاب‌گر محلیِ woocommerce.js هم‌زمان و synchronous گزینه‌های شهر را
+     بازسازی می‌کند؛ polling/timeout قدیمی باعث رویدادهای تکراری و انتخاب
+     دیرهنگامِ شهرِ نامرتبط می‌شد. خطای Select2 نباید cascade بومی را متوقف کند. */
   function applyStateCity(state, city) {
     var stateEl = field("billing_state");
     var cityEl = field("billing_city");
@@ -28,46 +28,20 @@
     var stateValue = state == null ? "" : String(state);
     var cityValue = city == null ? "" : String(city);
     stateEl.value = stateValue;
-    // شلیک ایونت برای cascade استان→شهر. پلاگین شهرها ممکن است هنگام شلیک
-    // برنامه‌نویسی‌شده خطا بدهد؛ آن خطا نباید جریان ما (ویرایش/انتخاب) را بشکند.
     try {
-      if (window.jQuery) {
-        window.jQuery(stateEl).trigger("select2:select");
-      }
-      // Use a bubbling native change so the checkout throttle can coalesce
-      // address restoration with the rest of its state/city cascade.
+      if (window.jQuery) window.jQuery(stateEl).trigger("select2:select");
+    } catch (e) { /* پلاگین اختیاری است؛ جریان native را ادامه می‌دهیم. */ }
+    try {
       stateEl.dispatchEvent(new Event("change", { bubbles: true }));
-    } catch (e) {
-      /* پلاگین شهرها خطا داد؛ مقدار استان ست شده و ادامه می‌دهیم. */
-    }
+    } catch (e) { /* مقدار استان حفظ شود، حتی اگر افزونه خطا بدهد. */ }
     if (!cityEl) return;
-    var attempts = 0;
-    function setCity() {
-      attempts += 1;
-      var hasOption = Array.prototype.some.call(cityEl.options, function (opt) {
-        return opt.value === cityValue;
-      });
-      if (hasOption || attempts > 40) {
-        cityEl.value = cityValue;
-        try {
-          // Emit only the final city change. If the province handler rebuilt
-          // options synchronously, selection and its change happen this tick.
-          cityEl.dispatchEvent(new Event("change", { bubbles: true }));
-        } catch (e) {
-          /* نادیده گرفتن خطای پلاگین */
-        }
-        return;
-      }
-      window.setTimeout(setCity, 50);
-    }
-    var cityOptionReady = Array.prototype.some.call(cityEl.options, function (opt) {
+    var hasOption = Array.prototype.some.call(cityEl.options, function (opt) {
       return opt.value === cityValue;
     });
-    if (cityOptionReady || "" === cityValue) {
-      setCity();
-    } else {
-      window.setTimeout(setCity, 50);
-    }
+    cityEl.value = hasOption ? cityValue : "";
+    try {
+      cityEl.dispatchEvent(new Event("change", { bubbles: true }));
+    } catch (e) { /* یکپارچگی فرم نباید به افزونه وابسته باشد. */ }
   }
 
   function syncUnknownPostcodeFor(input) {
@@ -100,23 +74,15 @@
     setHidden(wrapper, unknown);
   }
 
-  function applyAddress(address, prefix, skipLocation) {
+  function applyAddress(address, prefix) {
     if (!address) return;
-    skipLocation = true === skipLocation;
     setField(prefix + "_first_name", address.first_name);
     setField(prefix + "_last_name", address.last_name);
     setField(prefix + "_company", address.company);
     setField(prefix + "_address_1", address.address_1);
     setField(prefix + "_address_2", address.address_2);
-    if (!skipLocation) {
-      if (prefix === "billing") {
-        // استان/شهر همان فیلدهای آکاردئون‌اند و cascade مخصوص خودشان را دارند.
-        applyStateCity(address.state, address.city);
-      } else {
-        setField(prefix + "_city", address.city);
-        setField(prefix + "_state", address.state);
-      }
-    }
+    // استان و شهر عمداً از آدرس ذخیره‌شده/کلیپ‌بورد پر نمی‌شوند؛ مشتری
+    // باید استان را خودش انتخاب کند تا فهرست شهرهای محلی همان استان ساخته شود.
     var postcodeInput = field(prefix + "_postcode");
     setField(prefix + "_postcode", address.postcode);
     syncUnknownPostcodeFor(postcodeInput);
@@ -258,16 +224,15 @@
        شهر تم/پلاگین دقیقاً روی همان‌ها کار کند؛ نیازی به همگام‌سازی نیست.
        cascade استان→شهر را خودِ JS تم (woocommerce.js) انجام می‌دهد.
        استان/شهر هیچ‌وقت از کش/نشست قبلی پر نمی‌شوند؛ همیشه خالی شروع می‌شوند. */
-    setField("billing_state", "");
-    setField("billing_city", "");
+    /* استان/شهر را تنظیم‌کنندهٔ select محلی مدیریت می‌کند؛ این ماژول
+       نباید مقادیر POST معتبر یا انتخاب دستی کاربر را پاک کند. */
 
     /* ---------- انتخاب آدرس ذخیره‌شده ---------- */
     function cards() {
       return Array.prototype.slice.call(selector.querySelectorAll("[data-jluxe-address-card]"));
     }
 
-    function select(card, skipLocation) {
-      skipLocation = true === skipLocation;
+    function select(card) {
       cards().forEach(function (c) {
         c.classList.toggle("is-selected", c === card);
       });
@@ -288,10 +253,10 @@
       }
       address = syncSelectedIdentity(address);
       if (value === "billing") {
-        applyAddress(address, "billing", skipLocation);
+        applyAddress(address, "billing");
         var shipDifferent = field("ship-to-different-address-checkbox");
         if (!shipDifferent || !shipDifferent.checked) {
-          applyAddress(address, "shipping", skipLocation);
+          applyAddress(address, "shipping");
         }
       } else if (value === "shipping") {
         // ship-to-different همیشه غیرفعال است (فیلتر woocommerce_ship_to_different_address_checkbox_enabled)،
@@ -309,6 +274,22 @@
 
     // شناسهٔ آدرسی که در حال ویرایش است (null = آدرس جدید).
     var editingAddressId = null;
+    var locationBeforeModal = null;
+
+    function captureManualLocation() {
+      var stateEl = field("billing_state");
+      var cityEl = field("billing_city");
+      locationBeforeModal = {
+        state: stateEl ? String(stateEl.value || "") : "",
+        city: cityEl ? String(cityEl.value || "") : "",
+      };
+    }
+
+    function restoreManualLocation() {
+      if (!locationBeforeModal) return;
+      applyStateCity(locationBeforeModal.state, locationBeforeModal.city);
+      locationBeforeModal = null;
+    }
 
     function getCardAddress(card) {
       var dataEl = card.querySelector("[data-jluxe-address-data]");
@@ -337,8 +318,8 @@
       }
       var ll = newField("landline");
       if (ll) ll.value = address.landline || "";
-      // استان/شهر از طریق applyStateCity تا cascade درست کار کند.
-      applyStateCity(address.state, address.city);
+      // استان/شهر از نشانی قبلی عمداً به فرم checkout منتقل نمی‌شوند؛
+      // انتخاب دستی استان برای بارگذاری فهرست شهرها الزامی است.
       // همگام‌سازی هویت با فرم تسویه‌حساب.
       setField("billing_first_name", address.first_name);
       setField("billing_last_name", address.last_name);
@@ -378,6 +359,7 @@
             var address = getCardAddress(card);
             if (!address) return;
             editingAddressId = address.id || null;
+            captureManualLocation();
             fillFormForEdit(address);
             if (saveBtn) saveBtn.textContent = "ذخیره تغییرات";
             if (formTitle) formTitle.textContent = "ویرایش آدرس";
@@ -456,6 +438,7 @@
       if (formTitle) formTitle.textContent = "افزودن آدرس جدید";
       setFormOpen(false);
       restoreSelectedAddress();
+      restoreManualLocation();
     }
 
     function restoreSelectedAddress() {
@@ -473,7 +456,6 @@
       ].forEach(function (id) {
         setField(id, "");
       });
-      applyStateCity("", "");
       syncUnknownPostcodeFor(field("billing_postcode"));
     }
 
@@ -493,6 +475,7 @@
           }
           if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
           if (formTitle) formTitle.textContent = "افزودن آدرس جدید";
+          captureManualLocation();
           clearNewForm();
           setFormOpen(true);
         } else {
@@ -884,6 +867,7 @@
             });
             clearNewForm(true);
             setFormOpen(false);
+            locationBeforeModal = null;
             editingAddressId = null;
             if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
             if (formTitle) formTitle.textContent = "افزودن آدرس جدید";
@@ -968,7 +952,7 @@
     var checkedInput = selector.querySelector("[data-jluxe-address-option]:checked");
     if (checkedInput) {
       var checkedCard = checkedInput.closest("[data-jluxe-address-card]");
-      if (checkedCard) select(checkedCard, true);
+      if (checkedCard) select(checkedCard);
     } else if (cards().length === 0) {
       // مشتریِ بدون آدرس ذخیره‌شده می‌تواند همان ابتدا نشانی تازه وارد کند.
       setFormOpen(true);

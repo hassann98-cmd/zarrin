@@ -2017,10 +2017,8 @@ function jluxeEnhanceShopSort(root) {
  * shipping فقط در فرم حساب فعال می‌شود تا جریان/فیلدهای ارسال در checkout
  * دست‌نخورده بمانند. فقط cityهای native از نوع select بازسازی می‌شوند.
  *
- * مرورگرهای موبایل گاهی استان را با Address Autofill بدون رویداد change
- * روی select می‌نویسند. تغییر را هم از رویدادها و هم هنگام فوکوس/پرشدنِ
- * فیلدهای آدرس کوتاه‌مدت بررسی می‌کنیم تا برای بارگذاری فهرست، مشتری مجبور
- * به انتخاب استان دیگر و برگشتن به استان اصلی نباشد.
+ * در checkout استان/شهر از Autofill یا آدرس ذخیره‌شده پذیرفته نمی‌شوند؛
+ * فقط رویداد انتخاب دستی استان فهرست محلی شهرها را فوراً بازسازی می‌کند.
  */
 (function () {
 	var cities = window.JLuxeThemeSettings && window.JLuxeThemeSettings.iranCities;
@@ -2069,12 +2067,10 @@ function jluxeEnhanceShopSort(root) {
 			(stateSelect.hasAttribute("data-jluxe-preserve-checkout-location") || citySelect.hasAttribute("data-jluxe-preserve-checkout-location"))
 		);
 		var checkoutProvinceTouched = !checkoutForm || preservePostedCheckoutLocation;
-		var checkoutLocationWasPreselected = false;
 		if (checkoutForm) {
 			stateSelect.setAttribute("autocomplete", "off");
 			citySelect.setAttribute("autocomplete", "off");
 			if (!preservePostedCheckoutLocation) {
-				checkoutLocationWasPreselected = !!(stateSelect.value || citySelect.value);
 				var hasBlankProvinceOption = Array.prototype.some.call(stateSelect.options, function (option) {
 					return "" === option.value;
 				});
@@ -2133,13 +2129,6 @@ function jluxeEnhanceShopSort(root) {
 		var activeProvince = getProvinceCode();
 		rebuildCityOptions(checkoutForm && !preservePostedCheckoutLocation ? "clear" : "legacy");
 
-		function stopAutofillWatch() {
-			if (null !== autofillWatchTimer) {
-				window.clearTimeout(autofillWatchTimer);
-				autofillWatchTimer = null;
-			}
-		}
-
 		function syncProvince(preserveMode) {
 			var nextProvince = getProvinceCode();
 			var nextCities = getProvinceCities(nextProvince);
@@ -2151,116 +2140,66 @@ function jluxeEnhanceShopSort(root) {
 			}
 			activeProvince = nextProvince;
 			rebuildCityOptions(provinceChanged ? preserveMode : "valid");
-			citySelect.dispatchEvent(new Event("change", { bubbles: true }));
+			try {
+				citySelect.dispatchEvent(new Event("change", { bubbles: true }));
+			} catch (error) {
+				// Keep the rebuilt native select usable if an optional plugin fails.
+			}
 			return true;
 		}
 
-		var autofillWatchTimer = null;
-		function clearAutofilledCheckoutLocation() {
-			if (!checkoutForm || checkoutProvinceTouched) {
-				return false;
-			}
-			var hadProvince = !!stateSelect.value;
-			var hadCity = !!citySelect.value;
-			if (!hadProvince && !hadCity) {
-				return false;
-			}
+		function clearUnchosenCheckoutLocation() {
+			if (!checkoutForm || checkoutProvinceTouched || (!stateSelect.value && !citySelect.value)) return false;
 			stateSelect.value = "";
 			citySelect.value = "";
 			activeProvince = "";
 			rebuildCityOptions("clear");
-			if (hadProvince) {
-				stateSelect.dispatchEvent(new Event("change", { bubbles: true }));
-			}
-			if (hadCity) {
-				citySelect.dispatchEvent(new Event("change", { bubbles: true }));
-			}
 			return true;
 		}
 
-		function watchForAutofilledProvince() {
-			stopAutofillWatch();
-			var startedAt = Date.now();
-			function checkForAutofill() {
-				if (clearAutofilledCheckoutLocation()) {
-					stopAutofillWatch();
-					return;
-				}
-				if (syncProvince("valid")) {
-					stopAutofillWatch();
-					return;
-				}
-				if (Date.now() - startedAt >= 1800) {
-					stopAutofillWatch();
-					return;
-				}
-				autofillWatchTimer = window.setTimeout(checkForAutofill, 100);
-			}
-			checkForAutofill();
-		}
-
-		function markCheckoutProvinceTouched() {
-			if (!checkoutForm) {
-				return;
-			}
-			checkoutProvinceTouched = true;
-			stopAutofillWatch();
+		function markManualProvinceChoice() {
+			if (checkoutForm) checkoutProvinceTouched = true;
 		}
 
 		function handleProvinceEvent() {
-			if (clearAutofilledCheckoutLocation()) {
-				stopAutofillWatch();
+			if (checkoutForm && !checkoutProvinceTouched) {
+				clearUnchosenCheckoutLocation();
 				return;
 			}
-			if (syncProvince("valid")) {
-				stopAutofillWatch();
-			}
+			// State change synchronously rebuilds the city list from local data;
+			// duplicate native/SelectWoo events are harmless because the rendered
+			// province and dataset signature are already current.
+			syncProvince("valid");
 		}
 
-		/* WooCommerce SelectWoo emits jQuery events; mobile autofill may be native or silent. */
 		if (window.jQuery) {
 			window.jQuery(stateSelect).on("change", handleProvinceEvent);
-			window.jQuery(stateSelect).on("select2:select", markCheckoutProvinceTouched);
+			window.jQuery(stateSelect).on("select2:select", markManualProvinceChoice);
 		}
 		stateSelect.addEventListener("change", handleProvinceEvent);
 		stateSelect.addEventListener("input", handleProvinceEvent);
 		if (checkoutForm) {
 			var stateRow = stateSelect.closest(".form-row");
 			[stateSelect, stateRow].forEach(function (target) {
-				if (!target) {
+				if (!target) return;
+				["pointerdown", "touchstart", "keydown"].forEach(function (eventName) {
+					target.addEventListener(eventName, markManualProvinceChoice, true);
+				});
+			});
+			var startedAt = Date.now();
+			(function rejectSilentAutofill() {
+				if (clearUnchosenCheckoutLocation() || Date.now() - startedAt >= 2000) {
 					return;
 				}
-				target.addEventListener("pointerdown", markCheckoutProvinceTouched, true);
-				target.addEventListener("touchstart", markCheckoutProvinceTouched, true);
-				target.addEventListener("keydown", markCheckoutProvinceTouched, true);
+				window.setTimeout(rejectSilentAutofill, 100);
+			})();
+			window.addEventListener("pageshow", function (event) {
+				if (!event || !event.persisted) return;
+				checkoutProvinceTouched = preservePostedCheckoutLocation;
+				clearUnchosenCheckoutLocation();
 			});
 		}
 
-		var addressRoot = stateSelect.closest("form") || document;
-		function watchAfterOtherAddressField(event) {
-			// The state control has its own direct handlers; don't rebuild ahead of WooCommerce's change listener.
-			if (event && event.target === stateSelect) {
-				return;
-			}
-			watchForAutofilledProvince();
-		}
-		addressRoot.addEventListener("focusin", watchForAutofilledProvince, true);
-		addressRoot.addEventListener("input", watchAfterOtherAddressField, true);
-		addressRoot.addEventListener("change", watchAfterOtherAddressField, true);
-		window.addEventListener("pageshow", function (event) {
-			if (checkoutForm && event && event.persisted) {
-				checkoutProvinceTouched = false;
-				clearAutofilledCheckoutLocation();
-			}
-			watchForAutofilledProvince();
-		});
-		if (checkoutLocationWasPreselected) {
-			window.setTimeout(function () {
-				stateSelect.dispatchEvent(new Event("change", { bubbles: true }));
-			}, 0);
-		}
-		// Catch autofill applied shortly after DOM/script initialization as well.
-		watchForAutofilledProvince();
 	});
 })();
 
@@ -4987,6 +4926,15 @@ function jluxeEnhanceShopSort(root) {
 		var visibleBottom = viewportTop + viewportHeight;
 		var safeTop = viewportTop + Math.min(72, Math.max(28, viewportHeight * 0.12));
 		var safeBottom = visibleBottom - 28;
+		var actionBar = document.querySelector(
+			".jluxe-checkout-step-actions:not([hidden]), #jluxe-payment-submit .jluxe-checkout-place-order-row:not([hidden])"
+		);
+		if (actionBar && window.getComputedStyle(actionBar).position === "fixed") {
+			var actionRect = actionBar.getBoundingClientRect();
+			if (actionRect && actionRect.top < visibleBottom && actionRect.bottom > viewportTop) {
+				safeBottom = Math.min(safeBottom, actionRect.top - 16);
+			}
+		}
 		var delta = rect.bottom > safeBottom
 			? rect.bottom - safeBottom
 			: rect.top < safeTop

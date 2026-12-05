@@ -770,6 +770,36 @@ function jluxe_validate_checkout_iran_city_province( $data, $errors ): void {
 	}
 }
 
+/** Validate an entered Iranian checkout mobile number for guests and signed-in customers alike. */
+function jluxe_validate_checkout_mobile_number( $data, $errors ): void {
+	if ( ! is_array( $data ) || ! is_object( $errors ) || ! method_exists( $errors, 'add' ) ) {
+		return;
+	}
+	$country = isset( $data['billing_country'] ) && is_scalar( $data['billing_country'] )
+		? strtoupper( trim( (string) $data['billing_country'] ) )
+		: 'IR';
+	if ( 'IR' !== $country || ! isset( $data['billing_phone'] ) || ! is_scalar( $data['billing_phone'] ) ) {
+		return;
+	}
+	$phone = trim( jluxe_ascii_digits( (string) $data['billing_phone'] ) );
+	if ( '' === $phone ) {
+		return; // Required/optional status remains controlled by WooCommerce checkout field settings.
+	}
+	$phone = preg_replace( '/[^0-9+]/', '', $phone );
+	if ( 0 === strpos( $phone, '+98' ) ) {
+		$phone = '0' . substr( $phone, 3 );
+	} elseif ( 0 === strpos( $phone, '0098' ) ) {
+		$phone = '0' . substr( $phone, 4 );
+	}
+	if ( ! preg_match( '/^09[0-9]{9}$/', $phone ) ) {
+		$errors->add(
+			'jluxe_invalid_billing_mobile',
+			'شمارهٔ موبایل معتبر نیست؛ شماره‌ای مانند ۰۹۱۲۳۴۵۶۷۸۹ وارد کنید.',
+			array( 'id' => 'billing_phone' )
+		);
+	}
+}
+
 /**
  * Never revive billing province/city from a saved checkout session or browser cache.
  * Explicitly posted checkout values remain available when WooCommerce redisplays errors.

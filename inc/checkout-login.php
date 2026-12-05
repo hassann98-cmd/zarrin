@@ -770,7 +770,7 @@ function jluxe_render_address_selector(): void {
 	<section class="jluxe-checkout-addresses" data-jluxe-address-selector aria-labelledby="jluxe-checkout-addresses-title" data-jluxe-address-nonce="<?php echo esc_attr( wp_create_nonce( 'jluxe_checkout_address' ) ); ?>">
 		<header class="jluxe-checkout-addresses__heading">
 			<h2 class="jluxe-checkout-addresses__title" id="jluxe-checkout-addresses-title">آدرس تحویل</h2>
-			<p class="jluxe-checkout-addresses__hint">آدرس پیش‌فرض وارد می‌شود؛ استان را دستی انتخاب کنید تا فهرست شهرها بارگذاری شود. برای نشانی تازه، گزینهٔ پایین را بزنید.</p>
+			<p class="jluxe-checkout-addresses__hint">آدرس پیش‌فرض وارد می‌شود. استان و شهر برای جلوگیری از انتخاب نادرست به‌صورت خودکار پر نمی‌شوند؛ استان را انتخاب کنید تا شهرهای همان استان فوراً نمایش داده شوند. برای نشانی تازه، گزینهٔ پایین را بزنید.</p>
 		</header>
 		<div class="jluxe-checkout-addresses__identity">
 			<div class="jluxe-checkout-addresses__field">
@@ -783,7 +783,7 @@ function jluxe_render_address_selector(): void {
 			</div>
 			<div class="jluxe-checkout-addresses__field">
 				<label for="jluxe-identity-phone">تلفن تحویل‌گیرنده</label>
-				<input type="tel" id="jluxe-identity-phone" value="<?php echo esc_attr( $phone ); ?>" dir="ltr" autocomplete="tel" data-jluxe-identity-field="phone" />
+				<input type="tel" id="jluxe-identity-phone" value="<?php echo esc_attr( $phone ); ?>" dir="ltr" inputmode="tel" autocomplete="tel" data-jluxe-identity-field="phone" />
 			</div>
 		</div>
 

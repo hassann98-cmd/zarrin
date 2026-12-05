@@ -479,6 +479,30 @@ test("R308 focused checkout fields stay above the mobile keyboard visual viewpor
   assert.ok(input.getBoundingClientRect().bottom <= viewport.height - 28, "the complete control remains above the keyboard with a small breathing margin");
 });
 
+test("mobile checkout keyboard reveal also avoids the fixed action bar", async (t) => {
+  const dom = new JSDOM(
+    '<!doctype html><html><body><form class="checkout"><input id="billing_phone" name="billing_phone" type="tel"></form><div class="jluxe-checkout-step-actions" style="position:fixed"></div></body></html>',
+    { url: "https://shop.test/checkout/", runScripts: "outside-only", pretendToBeVisual: true },
+  );
+  const { window } = dom;
+  const viewport = new window.EventTarget();
+  viewport.height = 300;
+  viewport.offsetTop = 0;
+  Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
+  const input = window.document.getElementById("billing_phone");
+  const actionBar = window.document.querySelector(".jluxe-checkout-step-actions");
+  let fieldTop = 250;
+  actionBar.getBoundingClientRect = () => ({ top: 220, bottom: 300 });
+  input.getBoundingClientRect = () => ({ top: fieldTop, bottom: fieldTop + 40, height: 40 });
+  window.scrollBy = (_x, y) => { fieldTop -= y; };
+  window.eval(checkoutKeyboardScript);
+  t.after(() => window.close());
+
+  input.focus();
+  await new Promise((resolve) => window.setTimeout(resolve, 60));
+  assert.ok(input.getBoundingClientRect().bottom <= 204, "focused input stays above the fixed CTA with a 16px gap");
+});
+
 test("WooCommerce pagination expands base/format pairs and the page-jump input uses the final pattern", () => {
   assert.match(paginationTemplate, /\$format\s*=\s*isset\( \$format \)/);
   assert.match(paginationTemplate, /str_replace\( '%_%', \$format, \$base \)/, "the WooCommerce %_% base slot is expanded with its matching format");
@@ -806,6 +830,8 @@ test("checkout text in rounded shipping/payment/notices cards has comfortable in
   assert.match(storefrontStyles, /body\.woocommerce-checkout #payment ul\.payment_methods li label\.jluxe-payment-card \{[\s\S]*?padding-inline-start: 1\.125rem;[\s\S]*?padding-inline-end: 3\.5rem/);
   assert.match(storefrontStyles, /body\.woocommerce-checkout :is\(\.jluxe-checkout-summary, \.jluxe-checkout-panel\) \.jluxe-shipping-card__text \{[\s\S]*?width: auto;[\s\S]*?flex: 1 1 0%/);
   assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-alert \{[\s\S]*?padding: 0\.8rem 1rem/);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout form\.woocommerce-form-login\.login\s*\{[\s\S]*?border-radius: 1\.25rem;[\s\S]*?background: hsl\(var\(--surface\)\)/);
+  assert.match(storefrontStyles, /form\.woocommerce-form-login\.login button\.button\s*\{[\s\S]*?background: hsl\(var\(--primary\)\)/);
 });
 
 test("payment gateways render as full-width horizontal cards and paid orders mark the no-gateway state", () => {
@@ -903,18 +929,16 @@ test("the historical province-keyed selector populates cities and clears stale c
   assert.equal(city.value, "");
 });
 
-test("R305 Android/browser address autofill refreshes the province city list even without a change event", async (t) => {
+test("province changes rebuild the local city list immediately; silent autofill is not treated as user selection", (t) => {
   const { window, state, city, cityChanges } = bootCity({ state: "THR" });
   t.after(() => window.close());
 
-  state.focus();
-  state.value = "KHZ"; // Simulate autofill changing a select.value silently.
-  await new Promise((resolve) => window.setTimeout(resolve, 150));
-
+  state.value = "KHZ";
+  state.dispatchEvent(new window.Event("change", { bubbles: true }));
   assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "اهواز", "آبادان"]);
-  assert.equal(city.value, "", "the dependent city selection is left ready for the customer to choose");
+  assert.equal(city.value, "", "changing province clears the old city and requires an explicit city choice");
   assert.equal(city.options[0].textContent, "انتخاب شهرستان");
-  assert.equal(cityChanges(), 1, "WooCommerce receives one city change after silent province autofill");
+  assert.equal(cityChanges(), 1, "the province selection rebuilds and notifies in the same turn");
 });
 
 test("R305 the province list is rechecked if public city settings become available just after initialization", async (t) => {
@@ -922,7 +946,8 @@ test("R305 the province list is rechecked if public city settings become availab
   t.after(() => window.close());
 
   window.JLuxeThemeSettings.iranCities = cityMap;
-  await new Promise((resolve) => window.setTimeout(resolve, 150));
+  const state = window.document.getElementById("billing_state");
+  state.dispatchEvent(new window.Event("change", { bubbles: true }));
   assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"]);
 });
 
@@ -958,9 +983,9 @@ test("checkout starts with no cached province or city, clears silent autofill, a
   assert.equal(city.getAttribute("autocomplete"), "off");
   assert.deepEqual(Array.from(city.options, (option) => option.value), [""]);
 
-  state.value = "KHZ"; // Simulate browser autofill arriving after the page script, without an event.
+  state.value = "KHZ"; // Simulate browser autofill arriving after initialization, without an event.
   await new Promise((resolve) => window.setTimeout(resolve, 150));
-  assert.equal(state.value, "", "late/silent browser autofill is rejected on checkout");
+  assert.equal(state.value, "", "late/silent autofill is cleared rather than accepted as an explicit selection");
   assert.equal(city.value, "");
 
   state.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));

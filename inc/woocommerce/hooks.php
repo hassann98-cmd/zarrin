@@ -102,6 +102,7 @@ add_action( 'woocommerce_variable_product_before_variations', 'jluxe_variable_va
 remove_action( 'woocommerce_checkout_order_review', 'woocommerce_checkout_payment', 20 );
 
 add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_checkout_iran_city_province', 20, 2 );
+add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_checkout_mobile_number', 21, 2 );
 
 add_filter( 'woocommerce_checkout_get_value', 'jluxe_checkout_clear_cached_location_values', 999, 2 );
 

@@ -9622,6 +9622,23 @@ check(
 	$r267_city_validation_hook_registered,
 	'R267 city/province validation rejects only a known cross-province mismatch, accepts ZWNJ variants/unknown cities/non-Iran addresses, and checks a separately supplied shipping address'
 );
+$r_checkout_phone_errors = new class() {
+	public $items = array();
+	public function add( $code, $message, $data = array() ) { $this->items[] = array( 'code' => $code, 'message' => $message, 'data' => $data ); }
+};
+jluxe_validate_checkout_mobile_number( array( 'billing_country' => 'IR', 'billing_phone' => '۰۹۱۲۳۴۵۶۷۸۹' ), $r_checkout_phone_errors );
+$r_checkout_phone_persian_accepted = empty( $r_checkout_phone_errors->items );
+jluxe_validate_checkout_mobile_number( array( 'billing_country' => 'IR', 'billing_phone' => '+98 912 345 6789' ), $r_checkout_phone_errors );
+$r_checkout_phone_international_accepted = empty( $r_checkout_phone_errors->items );
+jluxe_validate_checkout_mobile_number( array( 'billing_country' => 'IR', 'billing_phone' => '09123' ), $r_checkout_phone_errors );
+$r_checkout_phone_invalid_error = $r_checkout_phone_errors->items[0] ?? array();
+check(
+	$r_checkout_phone_persian_accepted && $r_checkout_phone_international_accepted &&
+	'jluxe_invalid_billing_mobile' === ( $r_checkout_phone_invalid_error['code'] ?? '' ) &&
+	'billing_phone' === ( $r_checkout_phone_invalid_error['data']['id'] ?? '' ),
+	'checkout accepts Persian digits and +98 mobile formats while identifying an invalid number on the phone field'
+);
+
 check(
 	false === strpos( $r267_php_source, 'jluxe_ir_checkout_city_data' ) &&
 	false === strpos( $r267_php_source, 'jluxe_billing_city_label' ) &&

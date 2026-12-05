@@ -740,6 +740,66 @@ body.woocommerce-checkout :is(.woocommerce-NoticeGroup-checkout, #payment, #jlux
   list-style: none;
   text-align: start;
 }
+/* OTP-disabled fallback: keep WooCommerce's native login notice/form within the same checkout-card language. */
+body.woocommerce-checkout .woocommerce-form-login-toggle .woocommerce-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  box-sizing: border-box;
+  margin: 0 0 0.75rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  background: hsl(var(--surface));
+  color: hsl(var(--foreground));
+}
+body.woocommerce-checkout .woocommerce-form-login-toggle .woocommerce-info .showlogin {
+  color: hsl(var(--primary));
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+body.woocommerce-checkout form.woocommerce-form-login.login {
+  display: grid;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  max-width: 40rem;
+  margin: 0 0 1.25rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid hsl(var(--border));
+  border-radius: 1.25rem;
+  background: hsl(var(--surface));
+  box-shadow: 0 12px 32px hsl(var(--foreground) / 0.06);
+}
+body.woocommerce-checkout form.woocommerce-form-login.login > p.form-row {
+  width: 100%;
+  margin: 0;
+}
+body.woocommerce-checkout form.woocommerce-form-login.login :is(input[type="text"], input[type="password"]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.75rem;
+  background: hsl(var(--background, var(--surface)));
+}
+body.woocommerce-checkout form.woocommerce-form-login.login :is(input[type="text"], input[type="password"]):focus {
+  border-color: hsl(var(--primary));
+  outline: 2px solid hsl(var(--primary) / 0.16);
+  outline-offset: 1px;
+}
+body.woocommerce-checkout form.woocommerce-form-login.login button.button {
+  min-height: 2.875rem;
+  padding-inline: 1.25rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-weight: 700;
+}
 body.woocommerce-checkout .woocommerce-form-coupon-toggle, body.woocommerce-checkout .jluxe-checkout-suppressed-notice {
   display: none;
 }
