@@ -100,6 +100,19 @@ test("desktop and mobile guest-login links open the React screen without documen
   assert.equal(win.document.querySelector("[data-jluxe-auth-route]").hidden, true);
 });
 
+test("opening login from checkout carries checkout as the post-login return target", () => {
+  const checkoutUrl = "https://shop.test/store/checkout/?from=checkout";
+  const { win } = page(checkoutUrl, {
+    bodyClass: "woocommerce-checkout",
+    markup: `<form class="checkout"></form><a id="checkout-login" href="${loginUrl}">ورود</a>`,
+  });
+
+  assert.equal(click(win, win.document.getElementById("checkout-login")), true);
+  const authUrl = new URL(win.location.href);
+  assert.equal(authUrl.pathname, "/store/customer-zone/");
+  assert.equal(authUrl.searchParams.get("redirect_to"), checkoutUrl);
+});
+
 test("query-string login routes work, while modified, external, and logged-in clicks keep native behavior", () => {
   const queryLogin = "https://shop.test/store/?page_id=42";
   const { win } = page(homeUrl, {

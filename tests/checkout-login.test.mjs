@@ -104,11 +104,10 @@ test("address selector renders saved addresses and identity from OTP", () => {
   assert.match(php, /data-jluxe-address-selector/);
 });
 
-test("address selector is wired into both classic and guided layouts", () => {
-  const classic = read("woocommerce/checkout/form-checkout.php");
-  const guided = exists("woocommerce/checkout/form-checkout-guided.php") ? read("woocommerce/checkout/form-checkout-guided.php") : "";
-  assert.match(classic, /jluxe_render_address_selector\(\)/);
-  if (guided) assert.match(guided, /jluxe_render_address_selector\(\)/);
+test("address selector is wired into the single standard checkout layout", () => {
+  const checkout = read("woocommerce/checkout/form-checkout.php");
+  assert.match(checkout, /jluxe_render_address_selector\(\)/);
+  assert.doesNotMatch(checkout, /form-checkout-guided/);
   const functions = read("functions.php");
   assert.match(functions, /inc\/checkout-login\.php/);
 });
@@ -271,11 +270,11 @@ test("Persian and Arabic digits are converted before the address is saved", () =
   assert.match(js, /٠١٢٣٤٥٦٧٨٩/);
 });
 
-test("classic checkout hides the address selector on the payment step", () => {
-  const js = read("assets/js/woocommerce.js");
-  // بخش «آدرس تحویل» بیرونِ #customer_details است؛ باید صراحتاً toggle شود.
-  assert.match(js, /data-jluxe-address-selector/);
-  assert.match(js, /addressSelector\.style\.display = showShipping \? "" : "none"/);
+test("the address selector remains in the single visible standard checkout form", () => {
+  const checkout = read("woocommerce/checkout/form-checkout.php");
+  assert.match(checkout, /jluxe_render_address_selector\(\)/);
+  assert.doesNotMatch(checkout, /form-checkout-guided|data-jluxe-checkout-back/);
+  assert.doesNotMatch(read("assets/js/woocommerce.js"), /addressSelector\.style\.display/);
 });
 
 test("order-pay endpoint is excluded from the OTP login redirect", () => {
@@ -300,14 +299,14 @@ test("editing a billing/shipping meta address skips the saved-list write", () =>
   assert.match(php, /if \( ! \$is_meta_address \) \{\s*\n\s*update_user_meta\( \$user_id, 'jluxe_saved_addresses', \$saved \);\s*\n\s*\}/);
 });
 
-test("identity fields are validated before proceeding in both layouts", () => {
-  const guided = exists("assets/js/checkout-guided.js") ? read("assets/js/checkout-guided.js") : "";
-  if (guided) { assert.match(guided, /data-jluxe-identity-field/); assert.match(guided, /jluxe-identity-invalid/); }
-  const classic = read("assets/js/woocommerce.js");
-  assert.match(classic, /data-jluxe-identity-field/);
-  assert.match(classic, /jluxe-identity-invalid/);
-  const css = read("assets/css/checkout-login.css");
-  assert.match(css, /jluxe-identity-invalid/);
+test("identity fields are presented within the single standard checkout form", () => {
+  const login = read("inc/checkout-login.php");
+  const checkout = read("woocommerce/checkout/form-checkout.php");
+  assert.match(login, /data-jluxe-identity-field="first_name"/);
+  assert.match(login, /data-jluxe-identity-field="last_name"/);
+  assert.match(login, /data-jluxe-identity-field="phone"/);
+  assert.match(checkout, /jluxe_render_address_selector\(\)/);
+  assert.doesNotMatch(read("assets/js/woocommerce.js"), /jluxe-identity-invalid|data-jluxe-checkout-next/);
 });
 
 test("checkout buttons have press, hover-lift, disabled and loading-spinner effects", () => {
@@ -340,13 +339,14 @@ test("first-time users with no saved address get the new-address accordion auto-
   assert.match(js, /setFormOpen\(true\)/);
 });
 
-test("province and city are validated before proceeding to payment in both layouts", () => {
-  const classic = read("assets/js/woocommerce.js");
-  assert.match(classic, /استان\/شهر \(billing_state\/billing_city\) در آکاردئونِ آدرس‌اند/);
-  assert.match(classic, /getElementById\("billing_state"\)/);
-  assert.match(classic, /getElementById\("billing_city"\)/);
-  const guided = exists("assets/js/checkout-guided.js") ? read("assets/js/checkout-guided.js") : "";
-  if (guided) { assert.match(guided, /استان\/شهر در آکاردئونِ آدرس‌اند/); assert.match(guided, /getElementById\("billing_state"\)/); }
+test("province and city remain required and server-validated in the standard checkout", () => {
+  const fields = read("inc/woocommerce/checkout-fields.php");
+  const hooks = read("inc/woocommerce/hooks.php");
+  assert.match(fields, /\$fields\['billing'\]\['billing_state'\]\['required'\]\s*=\s*true/);
+  assert.match(fields, /\$fields\['billing'\]\['billing_city'\]\['required'\]\s*=\s*true/);
+  assert.match(fields, /function jluxe_validate_checkout_iran_city_province/);
+  assert.match(hooks, /jluxe_validate_checkout_iran_city_province/);
+  assert.doesNotMatch(read("assets/js/woocommerce.js"), /payment step|checkout-next/);
 });
 
 test("OTP login redirect is skipped when the cart is empty", () => {

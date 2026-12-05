@@ -2105,16 +2105,9 @@ function jluxe_render_cart_checkout_page(): void {
 			<h2>تسویه‌حساب</h2>
 			<table class="form-table" role="presentation">
 				<tr>
-					<th scope="row">چیدمان تسویه‌حساب</th>
-					<td>
-						<label><input type="radio" name="cart_checkout[checkout_layout]" value="classic" <?php checked( 'classic', (string) ( $cart['checkout_layout'] ?? 'classic' ) ); ?> /> طرح فعلی (کلاسیک)</label><br />
-						<label><input type="radio" name="cart_checkout[checkout_layout]" value="guided" <?php checked( 'guided', (string) ( $cart['checkout_layout'] ?? 'classic' ) ); ?> /> تسویه‌حساب مرحله‌ای (موبایل‌محور)</label>
-						<p class="description">طرح کلاسیک، پیش‌فرض و انتخاب‌پذیر باقی می‌ماند. طرح مرحله‌ای خرید را به دو بخش «اطلاعات ارسال» و «شیوهٔ پرداخت» تقسیم می‌کند و فیلدها، نرخ‌های واقعی ارسال، جمع سفارش، تخفیف‌ها و درگاه‌های WooCommerce را حفظ می‌کند.</p>
-					</td>
+					<th scope="row">جریان تسویه‌حساب</th>
+					<td><p class="description">چیدمان استانداردِ ریسپانسیو ووکامرس فعال است؛ فرم، انتخاب روش ارسال، انتخاب درگاه، ثبت سفارش و بازگشت از درگاه در یک جریان واحد اجرا می‌شوند. در موبایل ستون‌ها زیر هم قرار می‌گیرند و هیچ حالت آزمایشی جداگانه‌ای فعال نیست.</p></td>
 				</tr>
-				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_map_enabled', 'انتخاب موقعیت روی نقشه در طرح مرحله‌ای' ); ?>
-				<tr><th scope="row"></th><td><p class="description">نقشه با داده‌های OpenStreetMap و بدون کلید API بارگیری می‌شود؛ کاشی‌های نقشه فقط پس از بازکردن نقشه درخواست می‌شوند. در صورت جست‌وجوی شهر/محله، همان عبارت جست‌وجو به سرویس عمومی Nominatim فرستاده می‌شود. آدرس خیابان و پلاک برای محاسبهٔ ارسال همچنان باید در فیلد متنی ثبت شود.</p></td></tr>
-				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'show_stepper', 'نوار مراحل خرید در طرح کلاسیک' ); ?>
 				<tr>
 					<th scope="row">سازگاری افزونه‌های مینی‌سبد</th>
 					<td>
@@ -2139,10 +2132,6 @@ function jluxe_render_cart_checkout_page(): void {
 			<table class="form-table" role="presentation">
 				<?php
 			$checkout_fields = array(
-					'checkout_step_cart'                => array( 'مرحلهٔ سبد خرید', false ),
-					'checkout_step_shipping'            => array( 'مرحلهٔ اطلاعات ارسال', false ),
-					'checkout_step_payment'             => array( 'مرحلهٔ نحوهٔ پرداخت', false ),
-					'checkout_step_done'                => array( 'مرحلهٔ پایان خرید', false ),
 					'checkout_no_js_notice'             => array( 'راهنمای ارسال سفارش بدون جاوااسکریپت', false ),
 					'checkout_billing_heading'          => array( 'عنوان اطلاعات ارسال', false ),
 					'checkout_first_name_label'         => array( 'برچسب نام', false ),
@@ -2165,9 +2154,6 @@ function jluxe_render_cart_checkout_page(): void {
 					'checkout_payment_heading'      => array( 'عنوان روش پرداخت', false ),
 					'checkout_no_payment_methods'   => array( 'پیام نبود روش پرداخت', false ),
 					'checkout_payment_details_prompt' => array( 'پیام پیش از نمایش روش پرداخت', false ),
-					'checkout_next_button'              => array( 'دکمهٔ رفتن به پرداخت', false ),
-					'checkout_back_to_cart_button'      => array( 'دکمهٔ بازگشت به سبد', false ),
-					'checkout_back_button'              => array( 'دکمهٔ بازگشت به ارسال', false ),
 					'checkout_place_order_button'       => array( 'دکمهٔ پرداخت نهایی', false ),
 					'checkout_order_notes_label'        => array( 'عنوان توضیحات سفارش', false ),
 					'checkout_order_notes_placeholder'  => array( 'راهنمای توضیحات سفارش', false ),

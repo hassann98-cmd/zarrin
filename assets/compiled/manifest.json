@@ -29,18 +29,6 @@
       "_rolldown-runtime-WkwZ5CU-.js"
     ]
   },
-  "node_modules/leaflet/dist/images/layers-2x.png": {
-    "file": "assets/layers-2x-Bpkbi35X.png",
-    "src": "node_modules/leaflet/dist/images/layers-2x.png"
-  },
-  "node_modules/leaflet/dist/images/layers.png": {
-    "file": "assets/layers-BWBAp2CZ.png",
-    "src": "node_modules/leaflet/dist/images/layers.png"
-  },
-  "node_modules/leaflet/dist/images/marker-icon.png": {
-    "file": "assets/marker-icon-hN30_KVU.png",
-    "src": "node_modules/leaflet/dist/images/marker-icon.png"
-  },
   "node_modules/lenis/dist/lenis.mjs": {
     "file": "assets/lenis-BEMbnRUt.js",
     "name": "lenis",
@@ -202,25 +190,8 @@
       "assets/SearchDiscovery-DytISSdF.css"
     ]
   },
-  "src/lib/checkout-map.js": {
-    "file": "assets/checkout-map-1FUIe2Uy.js",
-    "name": "checkout-map",
-    "src": "src/lib/checkout-map.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "_rolldown-runtime-WkwZ5CU-.js"
-    ],
-    "css": [
-      "assets/checkout-map-FJcOGLBg.css"
-    ],
-    "assets": [
-      "assets/layers-BWBAp2CZ.png",
-      "assets/layers-2x-Bpkbi35X.png",
-      "assets/marker-icon-hN30_KVU.png"
-    ]
-  },
   "src/main.js": {
-    "file": "assets/main-BTpRReka.js",
+    "file": "assets/main-Cu6h8JWS.js",
     "name": "main",
     "src": "src/main.js",
     "isEntry": true,
@@ -230,7 +201,6 @@
     ],
     "dynamicImports": [
       "src/islands/AuthPage.jsx",
-      "src/lib/checkout-map.js",
       "src/islands/MegaMenuClickToggle.js",
       "src/islands/MegaMenuPanel.js",
       "src/islands/SearchDiscovery.js",
@@ -291,7 +261,7 @@
     "isEntry": true
   },
   "src/styles/route-cart-checkout.css": {
-    "file": "assets/route-cart-checkout-B6p7bJsR.css",
+    "file": "assets/route-cart-checkout-D6vy_uPL.css",
     "name": "route-cart-checkout",
     "names": [
       "route-cart-checkout.css"

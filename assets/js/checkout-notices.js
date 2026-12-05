@@ -22,8 +22,18 @@
     for (var j = 0; j < notices.length; j++) {
       var content = String(notices[j].textContent || "").replace(/\s+/g, " ");
       if (content.indexOf("بازپرداخت") !== -1 && content.indexOf("کش‌بک") !== -1 && content.indexOf("کیف پول") !== -1) {
-        // اعلان کش‌بک در مرحلهٔ قبلی نمایش داده شده؛ کاملاً از DOM حذف شود.
-        notices[j].remove();
+        var settings = window.JLUXE_CHECKOUT_NOTICES || {};
+        if (settings.isLoggedIn) {
+          // برای مشتری واردشده این یادآوری در سبد خرید نمایش داده شده است.
+          notices[j].remove();
+        } else if (settings.loginUrl && !notices[j].querySelector(".jluxe-checkout-cashback-login")) {
+          var login = document.createElement("a");
+          login.className = "jluxe-checkout-cashback-login";
+          login.href = settings.loginUrl;
+          login.textContent = "ورود برای دریافت کش‌بک";
+          login.setAttribute("aria-label", "ورود به حساب کاربری برای دریافت کش‌بک کیف پول");
+          notices[j].appendChild(login);
+        }
       }
     }
   }

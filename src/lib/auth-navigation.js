@@ -248,6 +248,29 @@ export function setupAuthNavigation(
 
     if (!matchesRoute(destination.href, resolvedLoginUrl, win)) return;
 
+    // A login opened from checkout is part of that purchase. Carry the current
+    // checkout URL through OTP so successful auth returns to payment instead
+    // of falling back to the home page. Ordinary header/account login links
+    // outside checkout keep their existing home-page default.
+    const isCheckoutContext =
+      doc.body.classList.contains("woocommerce-checkout") ||
+      Boolean(doc.querySelector("form.checkout"));
+    if (
+      isCheckoutContext &&
+      !destination.searchParams.has("redirect_to") &&
+      !destination.searchParams.has("redirect")
+    ) {
+      try {
+        const home = new win.URL(resolvedHomeUrl, win.location.href);
+        const current = new win.URL(win.location.href);
+        if (current.origin === home.origin) {
+          destination.searchParams.set("redirect_to", current.href);
+        }
+      } catch {
+        // Keep the login link's original same-origin destination on malformed URLs.
+      }
+    }
+
     const state = win.history.state;
     const nextState =
       state && typeof state === "object" && !Array.isArray(state)

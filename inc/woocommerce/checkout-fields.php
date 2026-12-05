@@ -233,30 +233,7 @@ function jluxe_checkout_erase_gift_wrap( $order ): void {
 	if ( method_exists( $order, 'save_meta_data' ) ) { $order->save_meta_data(); }
 }
 
-/** Return the allow-listed checkout layout; missing or corrupted settings preserve the released classic flow. */
-function jluxe_checkout_layout(): string {
-	$layout = jluxe_get_setting( 'cart_checkout.checkout_layout', 'classic' );
-	$layout = is_scalar( $layout ) ? sanitize_key( (string) $layout ) : 'classic';
-	return in_array( $layout, array( 'classic', 'guided' ), true ) ? $layout : 'classic';
-}
-
-/**
- * Keep WooCommerce's bound-to-native coupon form available for the guided
- * payment-step proxy, but omit the default pre-checkout placement. The guided
- * template renders that native form outside the checkout form to avoid nested
- * forms; the classic checkout keeps WooCommerce's original placement intact.
- */
-function jluxe_defer_guided_checkout_coupon_form(): void {
-	if ( 'guided' !== jluxe_checkout_layout() ) {
-		return;
-	}
-	if ( function_exists( 'is_checkout' ) && ! is_checkout() ) {
-		return;
-	}
-	remove_action( 'woocommerce_before_checkout_form', 'woocommerce_checkout_coupon_form', 10 );
-}
-
-/** Validate a single decimal coordinate and normalize it to six places. */
+/** Validate legacy delivery coordinates for existing order admin and privacy records. */
 function jluxe_checkout_map_coordinate( $value, float $minimum, float $maximum ): ?string {
 	if ( ! is_scalar( $value ) ) {
 		return null;
@@ -274,41 +251,6 @@ function jluxe_checkout_map_coordinate( $value, float $minimum, float $maximum )
 		$number = 0.0;
 	}
 	return number_format( $number, 6, '.', '' );
-}
-
-/** Coordinates are optional, separate from WooCommerce's text address, and never used in shipping calculations. */
-function jluxe_checkout_map_coordinates_from_request(): ?array {
-	if ( 'guided' !== jluxe_checkout_layout() || ! jluxe_cart_checkout_option( 'checkout_map_enabled', true ) ) {
-		return null;
-	}
-	if ( ! isset( $_POST['jluxe_delivery_latitude'], $_POST['jluxe_delivery_longitude'] ) ) {
-		return null;
-	}
-	$latitude = is_scalar( $_POST['jluxe_delivery_latitude'] ) ? wp_unslash( (string) $_POST['jluxe_delivery_latitude'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Optional map metadata is validated and stored only after WooCommerce validates its checkout nonce.
-	$longitude = is_scalar( $_POST['jluxe_delivery_longitude'] ) ? wp_unslash( (string) $_POST['jluxe_delivery_longitude'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- See above.
-	$latitude = jluxe_checkout_map_coordinate( $latitude, -90.0, 90.0 );
-	$longitude = jluxe_checkout_map_coordinate( $longitude, -180.0, 180.0 );
-	if ( null === $latitude || null === $longitude ) {
-		return null;
-	}
-	return array( 'latitude' => $latitude, 'longitude' => $longitude );
-}
-
-/** Save only validated map coordinates as private order metadata; the address/rates remain WooCommerce-owned. */
-function jluxe_checkout_store_map_coordinates( $order, array $data = array() ): void {
-	if ( ! is_object( $order ) || ! method_exists( $order, 'update_meta_data' ) ) {
-		return;
-	}
-	$coordinates = jluxe_checkout_map_coordinates_from_request();
-	if ( null !== $coordinates ) {
-		$order->update_meta_data(
-			'_jluxe_delivery_coordinates',
-			array(
-				'latitude'  => (float) $coordinates['latitude'],
-				'longitude' => (float) $coordinates['longitude'],
-			)
-		);
-	}
 }
 
 /** Show the optional delivery pin to store staff in the order admin. */
@@ -434,19 +376,7 @@ function jluxe_cart_empty_message( string $message ): string {
 	return esc_html( jluxe_cart_checkout_copy( 'cart_empty_message', '' ) );
 }
 
-/**
- * دکمه‌ی «پرداخت» (ثبت نهاییِ سفارش) + شرایط/nonce — طبقِ درخواستِ صریحِ
- * بعدیِ کاربر («دکمه‌ی پرداخت رو ببر زیرِ بازگشت، سمتِ چپ») این بخش دیگه
- * زیرِ گریدِ درگاه‌ها (woocommerce/checkout/payment.php) نیست؛ در سایدبارِ
- * باریک، بعدِ #order_review و دکمه‌ی «بازگشت»ِ ساخته‌شده‌ی
- * assets/js/woocommerce.js صدا زده می‌شه (form-checkout.php).
- *
- * قبلاً این محتوا بخشی از woocommerce_checkout_payment() بود؛ چون دیگه
- * اون تابع رو صدا نمی‌زنیم (به remove_action بالا مراجعه بشه)، این‌جا
- * مستقل خودمون $order_button_text رو با همون فیلترِ رسمیِ ووکامرس
- * می‌سازیم — منطق/nonce/دکمه دقیقاً همونیه که خودِ ووکامرس تولید می‌کرد،
- * فقط جای رندرش عوض شده.
- */
+/** Render WooCommerce's place-order action and checkout nonce in the order summary. */
 function jluxe_render_payment_submit(): void {
 	if ( ! WC()->cart ) {
 		return;
@@ -472,11 +402,8 @@ function jluxe_render_payment_submit(): void {
 
 		<?php do_action( 'woocommerce_review_order_before_submit' ); ?>
 
-		<div class="jluxe-checkout-place-order-row jluxe-checkout-action-row">
-			<button type="button" data-jluxe-checkout-back hidden class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'checkout_back_button', 'بازگشت' ) ); ?></button>
-			<div class="jluxe-checkout-place-order-slot">
-				<?php echo apply_filters( 'woocommerce_order_button_html', '<button type="submit" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary" name="woocommerce_checkout_place_order" id="place_order" value="' . esc_attr( $order_button_text ) . '" data-value="' . esc_attr( $order_button_text ) . '">' . esc_html( $order_button_text ) . '</button>' ); // @codingStandardsIgnoreLine ?>
-			</div>
+		<div class="jluxe-checkout-place-order-row">
+			<?php echo apply_filters( 'woocommerce_order_button_html', '<button type="submit" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary" name="woocommerce_checkout_place_order" id="place_order" value="' . esc_attr( $order_button_text ) . '" data-value="' . esc_attr( $order_button_text ) . '">' . esc_html( $order_button_text ) . '</button>' ); // @codingStandardsIgnoreLine ?>
 		</div>
 
 		<?php do_action( 'woocommerce_review_order_after_submit' ); ?>
@@ -522,70 +449,6 @@ function jluxe_shipping_method_presentation( $method ): array {
 	}
 
 	return array( 'kind' => 'other' );
-}
-
-/**
- * نمایش استپر بالای صفحه‌ی سبد/تسویه‌حساب — نشانگر بصریِ مرحله‌ی جاری.
- *
- * خودِ چک‌اوتِ ووکامرس یک صفحه‌ست (فرمِ آدرس + روشِ ارسال + روشِ پرداخت
- * همه با هم رندر می‌شن)، ولی طبقِ درخواستِ کاربر باید واقعاً حسِ ۲ مرحله‌ی
- * جدا (ابتدا اطلاعاتِ ارسال، بعد از زدنِ «ادامه» فقط وقتی به روشِ پرداخت
- * برسه) بده — نه اینکه پرداخت از همون اول کنارِ فرمِ ارسال دیده بشه (باگِ
- * واقعیِ گزارش‌شده). چون یک state machineِ واقعی روی سمتِ سرور وجود نداره
- * (این تابع یک‌بار، با یک active_id ثابت، رندر می‌شه)، assets/js/woocommerce.js
- * بعداً همینِ استپر رو (با همین data-jluxe-step هایی که این‌جا چاپ می‌شن)
- * وقتی کاربر دکمه‌ی «ادامه» رو می‌زنه، به‌صورتِ زنده از «shipping» به
- * «payment» سوییچ می‌کنه — بدونِ رفرشِ صفحه یا رندرِ دوباره‌ی سمتِ سرور.
- */
-
-function jluxe_render_checkout_stepper( string $active_id ): void {
-	if ( ! jluxe_cart_checkout_option( 'show_stepper', true ) ) {
-		return;
-	}
-	$steps = array(
-		'cart'     => jluxe_cart_checkout_copy( 'checkout_step_cart', 'بررسی سبد خرید' ),
-		'shipping' => jluxe_cart_checkout_copy( 'checkout_step_shipping', 'اطلاعات ارسال' ),
-		'payment'  => jluxe_cart_checkout_copy( 'checkout_step_payment', 'نحوه پرداخت' ),
-		'done'     => jluxe_cart_checkout_copy( 'checkout_step_done', 'پایان خرید' ),
-	);
-	$ids   = array_keys( $steps );
-	$active_index = array_search( $active_id, $ids, true );
-	if ( false === $active_index ) {
-		$active_index = 0;
-	}
-	?>
-	<nav aria-label="مراحل خرید" class="jluxe-checkout-stepper">
-		<ol class="jluxe-checkout-stepper__list">
-			<?php foreach ( $ids as $i => $id ) : ?>
-				<?php
-				// آخرین مرحله («پایان خرید») فقط از صفحه‌ی thankyou.php صدا زده
-				// می‌شه، یعنی همیشه با یک سفارشِ واقعاً ثبت‌شده — پس وقتی این
-				// مرحله «فعال»ه، در واقع کامل‌شده‌ست، نه در حال انجام؛ باید مثل
-				// بقیه‌ی مراحلِ done دایره‌ی سبز/تیک بگیره، نه استایلِ «فعلی».
-				$is_last    = $i === count( $ids ) - 1;
-				$is_active  = $i === $active_index;
-				$is_done    = $i < $active_index || ( $is_active && $is_last );
-				$is_active  = $is_active && ! $is_done;
-				$step_state = $is_done ? 'done' : ( $is_active ? 'active' : 'pending' );
-				?>
-				<li class="jluxe-checkout-step" data-jluxe-step="<?php echo esc_attr( $id ); ?>" data-jluxe-step-state="<?php echo esc_attr( $step_state ); ?>"<?php echo $is_active ? ' aria-current="step"' : ''; ?>>
-					<span data-jluxe-step-circle data-jluxe-step-number="<?php echo esc_attr( jluxe_fa_digits( (string) ( $i + 1 ) ) ); ?>" class="jluxe-checkout-step__circle border-2 <?php echo $is_done ? 'border-success bg-success text-white' : ( $is_active ? 'border-primary text-primary' : 'border-border text-text-muted' ); ?>" aria-hidden="true">
-						<?php if ( $is_done ) : ?>
-							<svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-						<?php else : ?>
-							<span class="text-caption font-bold"><?php echo esc_html( jluxe_fa_digits( $i + 1 ) ); ?></span>
-						<?php endif; ?>
-					</span>
-					<?php if ( '' !== trim( $steps[ $id ] ) ) : ?>
-						<span data-jluxe-step-label class="jluxe-checkout-step__label <?php echo $is_active ? 'font-medium text-foreground' : 'text-text-muted'; ?>">
-							<?php echo esc_html( $steps[ $id ] ); ?>
-						</span>
-					<?php endif; ?>
-				</li>
-			<?php endforeach; ?>
-		</ol>
-	</nav>
-	<?php
 }
 
 /**
@@ -1414,41 +1277,7 @@ function jluxe_enqueue_woocommerce_assets(): void {
 	}
 }
 
-/** Load the guided checkout state machine only when that optional template is active. */
-function jluxe_enqueue_guided_checkout_assets(): void {
-	// order-pay (پرداختِ سفارشِ موجود/بازگشت از درگاه) فرمِ پیش‌فرضِ ووکامرس
-	// (pay_for_order) را رندر می‌کند، نه قالبِ guided؛ assetهای guided این‌جا
-	// بی‌اثر و فقط سربارند. is_checkout() روی order-pay هم true است، پس صراحتاً
-	// مستثنی می‌شود (مثلِ order-received).
-	if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) || ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'order-pay' ) ) || 'guided' !== jluxe_checkout_layout() ) {
-		return;
-	}
-	if ( function_exists( 'jluxe_asset_plan' ) && empty( jluxe_asset_plan()['theme_woo_ux'] ) ) {
-		return;
-	}
-	$style_path = JLUXE_THEME_DIR . '/assets/css/checkout-guided.css';
-	if ( is_file( $style_path ) ) {
-		wp_enqueue_style(
-			'jluxe-guided-checkout',
-			JLUXE_THEME_URI . '/assets/css/checkout-guided.css',
-			array(),
-			(string) filemtime( $style_path )
-		);
-	}
-	$path = JLUXE_THEME_DIR . '/assets/js/checkout-guided.js';
-	if ( ! is_file( $path ) ) {
-		return;
-	}
-	wp_enqueue_script(
-		'jluxe-guided-checkout',
-		JLUXE_THEME_URI . '/assets/js/checkout-guided.js',
-		array( 'jquery', 'wc-checkout', 'jluxe-woocommerce' ),
-		(string) filemtime( $path ),
-		array( 'in_footer' => true, 'strategy' => 'defer' )
-	);
-}
-
-/** Load notice suppression and the classic payment-step coupon proxy on checkout layouts. */
+/** Load checkout-notice suppression on the standard WooCommerce checkout. */
 function jluxe_enqueue_checkout_notice_assets(): void {
 	if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) ) {
 		return;
@@ -1464,6 +1293,12 @@ function jluxe_enqueue_checkout_notice_assets(): void {
 		(string) filemtime( $path ),
 		array( 'in_footer' => true, 'strategy' => 'defer' )
 	);
+	$account_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/my-account/' );
+	$checkout_url = function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : home_url( '/checkout/' );
+	wp_localize_script( 'jluxe-checkout-notices', 'JLUXE_CHECKOUT_NOTICES', array(
+		'isLoggedIn' => is_user_logged_in(),
+		'loginUrl' => add_query_arg( 'redirect_to', $checkout_url, $account_url ),
+	) );
 }
 
 /**

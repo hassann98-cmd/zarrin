@@ -1,30 +1,10 @@
 <?php
 /**
- * بخش پرداخت — درگاه‌های واقعیِ فعالِ ووکامرس (WC_Payment_Gateways، نه
- * لیست ثابت). طبق درخواست صریح کاربر، مرحله‌ی «نحوه پرداخت» دقیقاً ۲
- * دکمه داره: «پرداخت» (ثبت سفارش) و «بازگشت» — بازگشت باید به مرحله‌ی
- * قبل (اطلاعات ارسال) برگرده، نه مستقیم به سبد خرید؛ پس دیگه لینک
- * «بازگشت به سبد خرید»ی که تمپلیت اصلی ووکامرس این‌جا داشت رندر نمی‌شه —
- * دکمه‌ی «بازگشت»ِ واقعی توسط assets/js/woocommerce.js (که این مرحله رو
- * نمایش/مخفی می‌کنه) بیرون از #payment ساخته می‌شه.
+ * Payment methods for the single responsive WooCommerce checkout form.
+ * WooCommerce's live gateway list and payment fields remain intact.
  *
- * @see woocommerce/templates/checkout/payment.php (نسخه‌ی اصلی)
- * @version 10.9.0
- *
- * طبقِ درخواستِ صریحِ کاربر («روش‌های پرداخت توی یک کادرِ جدا سمتِ راستِ
- * صفحه، و ریسپانسیو موبایل») این‌جا دیگه داخلِ سایدبارِ باریکِ خلاصه‌سفارش
- * نیست — یک ستونِ عریضِ جدا (form-checkout.php: #jluxe-payment-column) که
- * جای فرمِ آدرس رو موقعِ مرحله‌ی «نحوه پرداخت» می‌گیره. کارتِ بیرونی
- * (border/padding/rounded) رو خودِ #jluxe-payment-column می‌ده، پس این‌جا
- * فقط محتوا (بدونِ کارتِ تودرتوی اضافه). به inc/woocommerce.php →
- * remove_action(...woocommerce_checkout_payment...) مراجعه بشه.
- *
- * طبقِ درخواستِ صریحِ بعدیِ کاربر («دکمه‌ی پرداخت رو ببر زیرِ بازگشت، سمتِ
- * چپ») بخشِ «ثبت سفارش» (شرایط/دکمه/nonce) دیگه این‌جا نیست — رفته توی
- * سایدبارِ باریکِ کنارِ «بازگشت» (jluxe_render_payment_submit() در
- * inc/woocommerce.php، صدا زده‌شده از form-checkout.php). این‌جا فقط
- * انتخابِ درگاه می‌مونه. توضیحِ ایمنیِ AJAX (چرا این جدایی خرابش نمی‌کنه)
- * در همون تابع هست.
+ * @see woocommerce/templates/checkout/payment.php
+ * @version 11.2.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -42,7 +22,7 @@ if ( ! wp_doing_ajax() ) {
 		 * یادآوریِ متنیه، به هیچ منطقِ واقعیِ ووکامرس دست نمی‌زنه.
 		 */
 		?>
-		<?php if ( jluxe_cart_checkout_option( 'checkout_payment_warning_enabled', true ) && ( ! function_exists( 'jluxe_checkout_layout' ) || 'guided' !== jluxe_checkout_layout() ) ) : ?>
+		<?php if ( jluxe_cart_checkout_option( 'checkout_payment_warning_enabled', true ) ) : ?>
 			<?php $payment_warning = jluxe_cart_checkout_copy( 'checkout_payment_warning', 'در صورتی که از فیلترشکن (VPN) استفاده می‌کنید، قبل از ورود به درگاه پرداخت آن را خاموش کنید.' ); ?>
 			<?php if ( '' !== trim( $payment_warning ) ) : ?>
 				<?php $payment_warning_background = jluxe_cart_checkout_color( 'checkout_payment_warning_background', '#FFF8E6' ); ?>

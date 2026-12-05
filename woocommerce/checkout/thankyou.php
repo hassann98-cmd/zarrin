@@ -17,7 +17,6 @@
 
 defined( 'ABSPATH' ) || exit;
 
-jluxe_render_checkout_stepper( 'done' );
 
 if ( $order && ! $order->has_status( 'failed' ) ) {
 	$jluxe_ty_contact = function_exists( 'jluxe_get_theme_settings' ) ? jluxe_get_theme_settings()['contact'] : array();
@@ -34,17 +33,6 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 	// neutral "awaiting confirmation" state instead.
 	$jluxe_ty_awaiting = $order->has_status( array( 'pending', 'on-hold' ) );
 
-	// کارت‌های اعتمادِ همون بخشِ فوتر (footer.feature_cards) — طبقِ اصلِ
-	// «تکرار نکن»، به‌جایِ تعریفِ دوباره‌ی متنِ ارسال/پشتیبانی/امنیت اینجا.
-	$jluxe_ty_trust_cards = array_filter(
-		function_exists( 'jluxe_get_theme_settings' ) ? jluxe_get_theme_settings()['footer']['feature_cards'] : array(),
-		fn( $c ) => ! empty( $c['enabled'] )
-	);
-	// feature_cards دیفالت از کلیدِ badge-percent استفاده می‌کنه که توی
-	// مجموعه‌ی مشترکِ jluxe_nav_icon_svg نیست (فقط «percent» ساده هست) —
-	// این نگاشتِ کوچیک همون‌جا رو پوشش می‌ده، بدونِ اضافه‌کردنِ یک آیکونِ
-	// جدید به یک مجموعه‌ی مشترکِ دیگه فقط برایِ یک صفحه.
-	$jluxe_ty_icon_alias = array( 'badge-percent' => 'percent' );
 }
 ?>
 
@@ -187,23 +175,6 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 			<?php endif; ?>
 			<?php if ( function_exists( 'jluxe_render_order_gift_wrap_details' ) ) { jluxe_render_order_gift_wrap_details( $order ); } ?>
 
-			<?php if ( ! empty( $jluxe_ty_trust_cards ) ) : ?>
-				<div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-					<?php foreach ( $jluxe_ty_trust_cards as $jluxe_ty_card ) : ?>
-						<div class="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface p-3 text-center">
-							<span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-								<?php if ( ! empty( $jluxe_ty_card['svg'] ) ) : ?>
-									<span class="size-[18px] [&>svg]:size-full" aria-hidden="true"><?php echo $jluxe_ty_card['svg']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-								<?php else : ?>
-									<?php echo jluxe_nav_icon_svg( $jluxe_ty_icon_alias[ $jluxe_ty_card['icon'] ] ?? $jluxe_ty_card['icon'], 'size-[18px]' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-								<?php endif; ?>
-							</span>
-							<p class="text-caption font-bold text-foreground"><?php echo esc_html( $jluxe_ty_card['title'] ); ?></p>
-						</div>
-					<?php endforeach; ?>
-				</div>
-			<?php endif; ?>
-
 			<?php
 			// Payment integrations (including gateway tracking) render before final actions.
 			do_action( 'woocommerce_thankyou_' . $order->get_payment_method(), $order->get_id() );
@@ -220,9 +191,15 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 			// نیست)؛ فقط خریدِ مهمان (بدون حساب) به صفحه‌ی پیگیریِ عمومی می‌ره.
 			$jluxe_ty_track_url = jluxe_route_url( 'thankyou_orders' );
 			?>
-			<div class="mt-6 flex flex-col gap-3 sm:flex-row">
-				<a href="<?php echo esc_url( $jluxe_ty_track_url ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl bg-primary px-6 text-button text-primary-foreground transition-colors hover:bg-primary-hover">پیگیری سفارش</a>
-				<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">ادامه‌ی خرید</a>
+			<div class="jluxe-thankyou-actions" aria-label="اقدام بعدی">
+				<a href="<?php echo esc_url( $jluxe_ty_track_url ); ?>" class="jluxe-thankyou-action jluxe-thankyou-action--primary">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 6h13M8 11h8M8 14h6"/></svg>
+					<span><?php echo is_user_logged_in() ? 'مشاهدهٔ سفارش‌ها' : 'پیگیری سفارش'; ?></span>
+				</a>
+				<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="jluxe-thankyou-action jluxe-thankyou-action--secondary">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>
+					<span>بازگشت به فروشگاه</span>
+				</a>
 			</div>
 
 			<?php if ( $jluxe_ty_phone ) : ?>

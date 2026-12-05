@@ -62,5 +62,6 @@ test("custom code styles run after checkout login and builder animation styles",
   assert.match(checkoutLogin, /add_action\(\s*'wp_enqueue_scripts'\s*,\s*'jluxe_enqueue_checkout_login_assets'\s*,\s*23\s*\)/);
   assert.match(homepageHooks, /add_action\(\s*'wp_enqueue_scripts'\s*,\s*'jluxe_enqueue_builder_animations'\s*,\s*35\s*\)/);
   assert.match(themeSettings, /add_action\(\s*'wp_enqueue_scripts'\s*,\s*'jluxe_output_custom_code'\s*,\s*40\s*\)/);
-  assert.match(readWooCommerceSource(), /function jluxe_enqueue_guided_checkout_assets\(/);
+  assert.doesNotMatch(readWooCommerceSource(), /jluxe_enqueue_guided_checkout_assets|jluxe-guided-checkout/);
+  assert.equal(fs.existsSync(path.join(root, "woocommerce/checkout/form-checkout-guided.php")), false);
 });

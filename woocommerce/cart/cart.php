@@ -17,7 +17,6 @@ defined( 'ABSPATH' ) || exit;
 
 do_action( 'woocommerce_before_cart' );
 
-jluxe_render_checkout_stepper( 'cart' );
 ?>
 
 <div class="mx-auto w-full max-w-[1320px] px-3 md:px-4 py-6" data-jluxe-cart-page-content>
