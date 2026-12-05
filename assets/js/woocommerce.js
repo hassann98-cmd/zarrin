@@ -5149,7 +5149,7 @@ function jluxeEnhanceShopSort(root) {
 	// #order_review دارد، ولی مرحله‌بندیِ دوگامیِ چک‌اوتِ جدید این‌جا
 	// معنی ندارد؛ اگر اجرا شود، #payment را مخفی و دکمه‌های اشتباهِ
 	// «بازگشت به سبد خرید»/«نهایی‌سازی سفارش» تزریق می‌کند.
-	if (!form || !orderReview || !window.jQuery || form.getAttribute("data-jluxe-checkout-flow") === "guided" || form.id === "pay_for_order") {
+	if (!form || !orderReview || !window.jQuery || form.id === "pay_for_order") {
 		return;
 	}
 
@@ -5283,9 +5283,8 @@ function jluxeEnhanceShopSort(root) {
 			paymentError.removeAttribute("data-jluxe-unavailable-gateway");
 		}
 		// بخش «آدرس تحویل» (inc/checkout-login.php) بیرونِ #customer_details
-		// رندر می‌شه، پس با مخفی‌شدنِ #customer_details به‌تنهایی مخفی نمی‌شه
-		// و در مرحله‌ی پرداخت بالای ستونِ پرداخت دیده می‌موند — مثلِ
-		// guided که کل پنلِ ارسال مخفی می‌شه، این‌جا هم باید مخفی بشه.
+		// رندر می‌شود، بنابراین با مخفی‌شدنِ #customer_details به‌تنهایی
+		// پنهان نمی‌شود؛ در مرحلهٔ پرداخت باید همراه پنل ارسال مخفی شود.
 		var addressSelector = document.querySelector("[data-jluxe-address-selector]");
 		var giftWrap = document.querySelector("[data-jluxe-gift-wrap]");
 		var showShipping = "shipping" === currentStep;
@@ -5649,9 +5648,9 @@ function jluxeEnhanceShopSort(root) {
 	/*
 	 * در مرحلهٔ ارسال، زدنِ Enter داخلِ هر فیلدِ متنی فرم را submit می‌کند
 	 * و ووکامرس مستقیم سفارش را می‌سازد — یعنی مرحلهٔ پرداخت (انتخابِ
-	 * درگاه) کاملاً دور زده می‌شود. مثلِ حالتِ guided، این‌جا هم submitِ
-	 * مرحلهٔ ارسال متوقف و همان منطقِ دکمهٔ «نهایی‌سازی سفارش» (اعتبارسنجی
-	 * + انتقال به پرداخت) اجرا می‌شود.
+	 * درگاه) کاملاً دور زده می‌شود. این‌جا submitِ مرحلهٔ ارسال متوقف و
+	 * همان منطقِ دکمهٔ «ادامه به پرداخت» (اعتبارسنجی + انتقال به پرداخت)
+	 * اجرا می‌شود.
 	 */
 	document.addEventListener(
 		"submit",

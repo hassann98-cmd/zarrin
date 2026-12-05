@@ -44,6 +44,63 @@ test("saved address preview first, new-address accordion below", () => {
   assert.ok(listIdx !== -1 && formIdx !== -1 && listIdx < formIdx, "saved list renders before the new-address form");
 });
 
+test("logged-in checkout exposes native address fields when JavaScript is disabled", () => {
+  const php = read("inc/checkout-login.php");
+  const billing = read("woocommerce/checkout/form-billing.php");
+  assert.match(php, /<noscript>[\s\S]*?jluxe-checkout-addresses__modal\[hidden\][\s\S]*?woocommerce-billing-fields/);
+  assert.match(php, /مدیریت و ذخیرهٔ کارت‌های آدرس به جاوااسکریپت نیاز دارد/);
+  assert.match(billing, /is_user_logged_in\(\) && in_array\( \$key, array\( 'billing_state', 'billing_city' \)/);
+  assert.match(php, /woocommerce_form_field\( 'billing_state'/);
+  assert.match(php, /woocommerce_form_field\( 'billing_city'/);
+});
+
+test("saved-address dialog traps keyboard focus, restores its opener, and does not steal focus during initialization", async (t) => {
+  const dom = new JSDOM(
+    '<form class="checkout" data-jluxe-postcode-shortcuts>' +
+      '<input id="billing_address_1"><input id="billing_postcode"><input id="billing_phone"><input id="billing_first_name"><input id="billing_last_name">' +
+      '<select id="billing_state"><option value="">استان</option><option value="THR">تهران</option></select>' +
+      '<select id="billing_city"><option value="">شهر</option><option value="1">تهران</option></select>' +
+      '<section data-jluxe-address-selector><div data-jluxe-address-list><article data-jluxe-address-card><input type="radio" checked value="billing" data-jluxe-address-option>' +
+      '<span hidden data-jluxe-address-data></span></article></div>' +
+      '<button type="button" data-jluxe-address-toggle aria-expanded="false">آدرس تازه</button>' +
+      '<div data-jluxe-address-modal hidden><div data-jluxe-address-form hidden role="dialog" aria-modal="true">' +
+      '<button type="button" data-jluxe-address-close>بستن</button><input data-jluxe-new-field="address_1">' +
+      '<input data-jluxe-new-field="postcode"><input data-jluxe-new-field="landline">' +
+      '<button type="button" data-jluxe-address-save>ذخیره</button><p data-jluxe-address-status hidden></p>' +
+      '</div></div></section></form>',
+    { url: "https://shop.test/checkout/", runScripts: "outside-only", pretendToBeVisual: true },
+  );
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  document.querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({ id: "saved", address_1: "تهران", postcode: "1111111111", state: "THR", city: "1", country: "IR" });
+  window.eval(read("assets/js/checkout-login.js"));
+  if (document.readyState === "loading") {
+    await new Promise((resolve) => document.addEventListener("DOMContentLoaded", resolve, { once: true }));
+  }
+  const toggle = document.querySelector("[data-jluxe-address-toggle]");
+  const modal = document.querySelector("[data-jluxe-address-modal]");
+  const dialog = document.querySelector("[data-jluxe-address-form]");
+  const close = document.querySelector("[data-jluxe-address-close]");
+  const save = document.querySelector("[data-jluxe-address-save]");
+  assert.equal(document.activeElement, document.body, "initializing a closed modal must not move focus");
+  toggle.click();
+  assert.equal(modal.hidden, false);
+  assert.equal(document.activeElement.id, "billing_state", "opening focuses the first relevant address field");
+  close.focus();
+  const backwards = new window.KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true });
+  document.dispatchEvent(backwards);
+  assert.equal(backwards.defaultPrevented, true);
+  assert.equal(document.activeElement, save, "Shift+Tab from the first control wraps to the last dialog control");
+  const forwards = new window.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+  document.dispatchEvent(forwards);
+  assert.equal(forwards.defaultPrevented, true);
+  assert.equal(document.activeElement, close, "Tab from the last control wraps to the first");
+  document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  assert.equal(modal.hidden, true);
+  assert.equal(document.activeElement, toggle, "closing restores focus to the control that opened the dialog");
+});
+
 test("province and city are the real WooCommerce fields inside the accordion", () => {
   const php = read("inc/checkout-login.php");
   // فیلدهای واقعی ووکامرس در آکاردئون رندر می‌شوند (نه سلکت جدا).
@@ -104,11 +161,16 @@ test("address selector renders saved addresses and identity from OTP", () => {
   assert.match(php, /data-jluxe-address-selector/);
 });
 
-test("address selector is wired into both classic and guided layouts", () => {
+test("retired mobile-guided checkout is absent while the classic checkout keeps saved addresses", () => {
   const classic = read("woocommerce/checkout/form-checkout.php");
-  const guided = exists("woocommerce/checkout/form-checkout-guided.php") ? read("woocommerce/checkout/form-checkout-guided.php") : "";
   assert.match(classic, /jluxe_render_address_selector\(\)/);
-  if (guided) assert.match(guided, /jluxe_render_address_selector\(\)/);
+  assert.doesNotMatch(classic, /form-checkout-guided|jluxe-guided-checkout/);
+  assert.equal(exists("woocommerce/checkout/form-checkout-guided.php"), false);
+  assert.equal(exists("assets/js/checkout-guided.js"), false);
+  assert.equal(exists("assets/css/checkout-guided.css"), false);
+  const settings = read("inc/theme-settings-render.php");
+  assert.doesNotMatch(settings, /cart_checkout\[checkout_layout\]|موبایل‌محور/);
+  assert.doesNotMatch(settings, /checkout_map_enabled/);
   const functions = read("functions.php");
   assert.match(functions, /inc\/checkout-login\.php/);
 });

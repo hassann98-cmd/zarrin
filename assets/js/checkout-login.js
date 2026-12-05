@@ -275,6 +275,7 @@
     // شناسهٔ آدرسی که در حال ویرایش است (null = آدرس جدید).
     var editingAddressId = null;
     var locationBeforeModal = null;
+    var modalOpener = null;
 
     function captureManualLocation() {
       var stateEl = field("billing_state");
@@ -420,6 +421,9 @@
 
     function setFormOpen(open) {
       if (!form || !toggle) return;
+      var currentlyOpen = modal ? !modal.hidden : !form.hidden;
+      if (currentlyOpen === open) return;
+      if (open) modalOpener = document.activeElement && document.activeElement !== document.body ? document.activeElement : toggle;
       form.hidden = !open;
       if (modal) modal.hidden = !open;
       if (document.body) document.body.classList.toggle("jluxe-address-dialog-open", open);
@@ -427,8 +431,14 @@
       if (open) {
         var stateField = field("billing_state");
         if (stateField) stateField.focus();
-      } else if (toggle) {
-        toggle.focus();
+        else {
+          var firstFocusable = form.querySelector('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]');
+          if (firstFocusable) firstFocusable.focus();
+        }
+      } else {
+        var returnFocus = modalOpener && modalOpener.isConnected ? modalOpener : toggle;
+        modalOpener = null;
+        if (returnFocus && typeof returnFocus.focus === "function") returnFocus.focus();
       }
     }
 
@@ -492,8 +502,32 @@
         if (event.target === modal) closeAddressModal();
       });
       document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape" && !modal.hidden) closeAddressModal();
-      });
+        if (modal.hidden) return;
+        if (event.key === "Escape") {
+          closeAddressModal();
+          return;
+        }
+        if (event.key !== "Tab") return;
+        var focusable = Array.prototype.slice.call(form.querySelectorAll(
+          'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )).filter(function (element) {
+          return !element.closest("[hidden]") && element.getAttribute("aria-hidden") !== "true";
+        });
+        if (!focusable.length) {
+          event.preventDefault();
+          form.focus();
+          return;
+        }
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !form.contains(document.activeElement))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || !form.contains(document.activeElement))) {
+          event.preventDefault();
+          first.focus();
+        }
+      }, true);
     }
 
     function newField(name) {

@@ -233,29 +233,6 @@ function jluxe_checkout_erase_gift_wrap( $order ): void {
 	if ( method_exists( $order, 'save_meta_data' ) ) { $order->save_meta_data(); }
 }
 
-/** Return the allow-listed checkout layout; missing or corrupted settings preserve the released classic flow. */
-function jluxe_checkout_layout(): string {
-	$layout = jluxe_get_setting( 'cart_checkout.checkout_layout', 'classic' );
-	$layout = is_scalar( $layout ) ? sanitize_key( (string) $layout ) : 'classic';
-	return in_array( $layout, array( 'classic', 'guided' ), true ) ? $layout : 'classic';
-}
-
-/**
- * Keep WooCommerce's bound-to-native coupon form available for the guided
- * payment-step proxy, but omit the default pre-checkout placement. The guided
- * template renders that native form outside the checkout form to avoid nested
- * forms; the classic checkout keeps WooCommerce's original placement intact.
- */
-function jluxe_defer_guided_checkout_coupon_form(): void {
-	if ( 'guided' !== jluxe_checkout_layout() ) {
-		return;
-	}
-	if ( function_exists( 'is_checkout' ) && ! is_checkout() ) {
-		return;
-	}
-	remove_action( 'woocommerce_before_checkout_form', 'woocommerce_checkout_coupon_form', 10 );
-}
-
 /** Validate a single decimal coordinate and normalize it to six places. */
 function jluxe_checkout_map_coordinate( $value, float $minimum, float $maximum ): ?string {
 	if ( ! is_scalar( $value ) ) {
@@ -274,41 +251,6 @@ function jluxe_checkout_map_coordinate( $value, float $minimum, float $maximum )
 		$number = 0.0;
 	}
 	return number_format( $number, 6, '.', '' );
-}
-
-/** Coordinates are optional, separate from WooCommerce's text address, and never used in shipping calculations. */
-function jluxe_checkout_map_coordinates_from_request(): ?array {
-	if ( 'guided' !== jluxe_checkout_layout() || ! jluxe_cart_checkout_option( 'checkout_map_enabled', true ) ) {
-		return null;
-	}
-	if ( ! isset( $_POST['jluxe_delivery_latitude'], $_POST['jluxe_delivery_longitude'] ) ) {
-		return null;
-	}
-	$latitude = is_scalar( $_POST['jluxe_delivery_latitude'] ) ? wp_unslash( (string) $_POST['jluxe_delivery_latitude'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Optional map metadata is validated and stored only after WooCommerce validates its checkout nonce.
-	$longitude = is_scalar( $_POST['jluxe_delivery_longitude'] ) ? wp_unslash( (string) $_POST['jluxe_delivery_longitude'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- See above.
-	$latitude = jluxe_checkout_map_coordinate( $latitude, -90.0, 90.0 );
-	$longitude = jluxe_checkout_map_coordinate( $longitude, -180.0, 180.0 );
-	if ( null === $latitude || null === $longitude ) {
-		return null;
-	}
-	return array( 'latitude' => $latitude, 'longitude' => $longitude );
-}
-
-/** Save only validated map coordinates as private order metadata; the address/rates remain WooCommerce-owned. */
-function jluxe_checkout_store_map_coordinates( $order, array $data = array() ): void {
-	if ( ! is_object( $order ) || ! method_exists( $order, 'update_meta_data' ) ) {
-		return;
-	}
-	$coordinates = jluxe_checkout_map_coordinates_from_request();
-	if ( null !== $coordinates ) {
-		$order->update_meta_data(
-			'_jluxe_delivery_coordinates',
-			array(
-				'latitude'  => (float) $coordinates['latitude'],
-				'longitude' => (float) $coordinates['longitude'],
-			)
-		);
-	}
 }
 
 /** Show the optional delivery pin to store staff in the order admin. */
@@ -1370,40 +1312,6 @@ function jluxe_enqueue_woocommerce_assets(): void {
 			);
 		}
 	}
-}
-
-/** Load the guided checkout state machine only when that optional template is active. */
-function jluxe_enqueue_guided_checkout_assets(): void {
-	// order-pay (پرداختِ سفارشِ موجود/بازگشت از درگاه) فرمِ پیش‌فرضِ ووکامرس
-	// (pay_for_order) را رندر می‌کند، نه قالبِ guided؛ assetهای guided این‌جا
-	// بی‌اثر و فقط سربارند. is_checkout() روی order-pay هم true است، پس صراحتاً
-	// مستثنی می‌شود (مثلِ order-received).
-	if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) || ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'order-pay' ) ) || 'guided' !== jluxe_checkout_layout() ) {
-		return;
-	}
-	if ( function_exists( 'jluxe_asset_plan' ) && empty( jluxe_asset_plan()['theme_woo_ux'] ) ) {
-		return;
-	}
-	$style_path = JLUXE_THEME_DIR . '/assets/css/checkout-guided.css';
-	if ( is_file( $style_path ) ) {
-		wp_enqueue_style(
-			'jluxe-guided-checkout',
-			JLUXE_THEME_URI . '/assets/css/checkout-guided.css',
-			array(),
-			(string) filemtime( $style_path )
-		);
-	}
-	$path = JLUXE_THEME_DIR . '/assets/js/checkout-guided.js';
-	if ( ! is_file( $path ) ) {
-		return;
-	}
-	wp_enqueue_script(
-		'jluxe-guided-checkout',
-		JLUXE_THEME_URI . '/assets/js/checkout-guided.js',
-		array( 'jquery', 'wc-checkout', 'jluxe-woocommerce' ),
-		(string) filemtime( $path ),
-		array( 'in_footer' => true, 'strategy' => 'defer' )
-	);
 }
 
 /** Load notice suppression and the classic payment-step coupon proxy on checkout layouts. */

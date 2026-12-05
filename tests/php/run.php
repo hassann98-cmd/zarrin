@@ -9789,104 +9789,45 @@ $r425_guided_form = file_exists( ABSPATH . 'woocommerce/checkout/form-checkout-g
 $r425_checkout_form = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/form-checkout.php' );
 $r425_checkout_js = file_exists( ABSPATH . 'assets/js/checkout-guided.js' ) ? (string) file_get_contents( ABSPATH . 'assets/js/checkout-guided.js' ) : '';
 $r425_guided_css = file_exists( ABSPATH . 'assets/css/checkout-guided.css' ) ? (string) file_get_contents( ABSPATH . 'assets/css/checkout-guided.css' ) : '';
+$r425_woocommerce_source = theme_test_php_source( 'woocommerce' );
 $r433_checkout_notices_js = file_exists( ABSPATH . 'assets/js/checkout-notices.js' ) ? (string) file_get_contents( ABSPATH . 'assets/js/checkout-notices.js' ) : '';
 $r433_storefront_css = (string) file_get_contents( ABSPATH . 'src/styles/route-cart-checkout.css' );
 $r433_cart_template = (string) file_get_contents( ABSPATH . 'woocommerce/cart/cart.php' );
-$r425_woocommerce_source = theme_test_php_source( 'woocommerce' );
 $r425_review_template = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/review-order.php' );
-$r425_map_module = (string) file_get_contents( ABSPATH . 'src/lib/checkout-map.js' );
 $r425_settings_ui = (string) file_get_contents( ABSPATH . 'inc/theme-settings-render.php' );
 $r425_payment_template = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/payment.php' );
 check(
-	$r425_guided_form === '' || (
-	false !== strpos( $r425_checkout_form, "'guided' === jluxe_checkout_layout()" ) &&
-	false !== strpos( $r425_checkout_form, "include __DIR__ . '/form-checkout-guided.php'" ) &&
-	false !== strpos( $r425_guided_form, 'data-jluxe-checkout-flow="guided"' ) &&
-	false !== strpos( $r425_guided_form, 'id="customer_details"' ) &&
-	false !== strpos( $r425_guided_form, "do_action( 'woocommerce_checkout_billing' )" ) &&
-	false !== strpos( $r425_guided_form, "do_action( 'woocommerce_checkout_shipping' )" ) &&
-	false !== strpos( $r425_guided_form, "do_action( 'woocommerce_checkout_before_order_review_heading' )" ) &&
-	false !== strpos( $r425_guided_form, 'woocommerce_checkout_payment()' ) &&
-	false !== strpos( $r425_guided_form, "do_action( 'woocommerce_checkout_order_review' )" ) &&
-	false !== strpos( $r425_guided_form, 'jluxe_render_payment_submit()' ) &&
-	false !== strpos( $r425_guided_form, 'name="jluxe_delivery_latitude"' ) &&
-	false !== strpos( $r425_guided_form, 'data-guided-mobile-action' ) &&
-	false !== strpos( $r425_guided_form, '<span data-guided-continue-label>ادامه به پرداخت</span>' ) &&
-	false !== strpos( $r425_guided_form, "jluxe_icon_svg_markup( 'map'" ) &&
-	false !== strpos( $r425_guided_form, 'data-guided-stepper' ) &&
-	false !== strpos( $r425_guided_form, 'data-guided-panel="shipping"' ) &&
-	false !== strpos( $r425_guided_form, 'data-guided-panel="payment"' ) &&
-	false !== strpos( $r425_guided_form, 'data-guided-edit-shipping' ) &&
-	false !== strpos( $r425_checkout_js, 'data-jluxe-checkout-flow="guided"' ) &&
-	false !== strpos( $r425_checkout_js, 'placeOrder.click()' ) &&
-	false !== strpos( $r425_checkout_js, 'visualViewport' ) &&
-	false !== strpos( $r425_checkout_js, '--jluxe-keyboard-inset' ) &&
-	false !== strpos( $r425_checkout_js, 'stopImmediatePropagation()' ) &&
-	false !== strpos( $r425_woocommerce_source, "'jluxe-guided-checkout'" ) &&
-	false !== strpos( $r425_guided_css, 'position: fixed;' ) &&
-	false !== strpos( $r425_guided_css, 'jluxe-guided-checkout__order' ) &&
-	false !== strpos( $r425_guided_css, '#jluxe-shipping-section #shipping_method .jluxe-shipping-card' ) &&
-	false !== strpos( $r425_guided_css, '--jluxe-keyboard-inset' ) &&
-	false !== strpos( $r425_guided_css, '@media (max-width: 767.98px)' ) &&
-	false !== strpos( $r425_map_module, 'tile.openstreetmap.org' ) &&
-	false !== strpos( $r425_map_module, 'nominatim.openstreetmap.org' ) &&
-	false !== strpos( $r425_settings_ui, 'cart_checkout[checkout_layout]' ) &&
-	false !== strpos( $r425_settings_ui, 'تسویه‌حساب مرحله‌ای (موبایل‌محور)' ) &&
-	false !== strpos( $r425_settings_ui, 'checkout_map_enabled' ) &&
-	false !== strpos( $r425_review_template, 'id="jluxe-shipping-section" class="jluxe-checkout-shipping"' ) &&
-	false === strpos( $r425_review_template, 'id="jluxe-shipping-section" class="jluxe-checkout-shipping" hidden' ) &&
-	false !== strpos( $r425_payment_template, "'guided' !== jluxe_checkout_layout()" )),
-	'R427 guided remains optional beside classic and separates native shipping information from the live order, shipping choices, and real payment step'
+	! file_exists( ABSPATH . 'woocommerce/checkout/form-checkout-guided.php' ) &&
+	! file_exists( ABSPATH . 'assets/js/checkout-guided.js' ) &&
+	! file_exists( ABSPATH . 'assets/css/checkout-guided.css' ) &&
+	! file_exists( ABSPATH . 'src/lib/checkout-map.js' ) &&
+	false === strpos( $r425_checkout_form, 'guided' ) &&
+	false === strpos( $r425_checkout_js, 'guided' ) && false === strpos( $r425_guided_css, 'guided' ) &&
+	false === strpos( $r425_settings_ui, 'checkout_layout' ) && false === strpos( $r425_settings_ui, 'checkout_map_enabled' ) &&
+	false === strpos( $r425_review_template, 'guided' ) && false === strpos( $r425_payment_template, 'guided' ) &&
+	! function_exists( 'jluxe_checkout_layout' ),
+	'R427 incomplete guided checkout and map implementation are removed; classic WooCommerce checkout remains the sole flow'
 );
 check(
-	$r425_guided_form === '' || (
-	false !== strpos( $r425_review_template, "'guided' === jluxe_checkout_layout()" ) &&
-	false !== strpos( $r425_review_template, '$_product->get_image( \'woocommerce_thumbnail\' )' ) &&
-	false !== strpos( $r425_guided_form, 'data-jluxe-map-picker' ) &&
-	false !== strpos( $r425_checkout_js, 'scrollFocusedFieldIntoView' ) &&
-	false !== strpos( $r425_checkout_js, 'visualViewport.addEventListener("resize"' ) &&
-	false !== strpos( $r425_checkout_js, 'stickyAction.parentNode !== body' )),
-	'R429 guided checkout keeps product thumbnails, optional map pin selection, and active fields clear above the mobile keyboard'
-);
-$r430_coupon_position = strpos( $r425_guided_form, 'data-guided-coupon aria-labelledby' );
-$r430_order_position = strpos( $r425_guided_form, 'class="jluxe-guided-checkout__order"' );
-$r430_payment_position = strpos( $r425_guided_form, 'data-guided-payment-section' );
-$r430_checkout_close = strrpos( $r425_guided_form, '</form>' );
-$r430_coupon_transport = strpos( $r425_guided_form, 'data-guided-coupon-transport' );
-check(
-	$r425_guided_form === '' || (
-	false !== $r430_order_position && false !== $r430_coupon_position && false !== $r430_payment_position &&
-	$r430_order_position < $r430_coupon_position && $r430_coupon_position < $r430_payment_position &&
-	false !== $r430_checkout_close && false !== $r430_coupon_transport && $r430_checkout_close < $r430_coupon_transport &&
-	false !== strpos( $r425_guided_form, 'woocommerce_checkout_coupon_form()' ) &&
-	false !== strpos( $r425_checkout_js, '$(nativeCouponForm).trigger("submit")' ) &&
-	false !== strpos( $r425_checkout_js, 'applied_coupon_in_checkout.jluxeGuided' ) &&
-	false !== strpos( $r425_checkout_js, 'errored_coupon_in_checkout.jluxeGuided' ) &&
-	false !== strpos( $r425_guided_css, '.jluxe-guided-checkout__coupon-controls input:focus-visible' )),
-	'R430 guided coupon UI sits between order items and payment, proxies WooCommerce’s native coupon form outside checkout, and announces apply/error results'
+	false === strpos( $r425_woocommerce_source, 'jluxe_defer_guided_checkout_coupon_form' ) &&
+	false === strpos( $r425_woocommerce_source, 'data-guided-coupon' ) &&
+	false === strpos( $r425_checkout_form, 'coupon' ) &&
+	false !== strpos( $r425_woocommerce_source, "add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_checkout_notice_assets', 22 )" ),
+	'R430 native WooCommerce coupon flow and plugin hooks are not replaced with a checkout-specific proxy'
 );
 $r430_saved_option_exists = array_key_exists( JLUXE_SETTINGS_OPTION, $GLOBALS['options'] );
 $r430_saved_option = $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] ?? null;
 $r430_saved_query = $GLOBALS['query_kind'] ?? null;
 $r430_classic_settings = jluxe_theme_settings_defaults();
-$r430_classic_settings['cart_checkout']['checkout_layout'] = 'classic';
 $GLOBALS['query_kind'] = 'checkout';
 update_test_settings( $r430_classic_settings );
 $r430_removed_before = count( $GLOBALS['removed_actions'] );
-jluxe_defer_guided_checkout_coupon_form();
-$r430_classic_coupon_untouched = $r430_removed_before === count( $GLOBALS['removed_actions'] );
-$r430_guided_settings = $r430_classic_settings;
-$r430_guided_settings['cart_checkout']['checkout_layout'] = 'guided';
-update_test_settings( $r430_guided_settings );
-jluxe_defer_guided_checkout_coupon_form();
-$r430_removed_coupon = end( $GLOBALS['removed_actions'] );
+$r430_coupon_hooks = (string) file_get_contents( ABSPATH . 'inc/woocommerce/hooks.php' );
 check(
-	$r430_classic_coupon_untouched && is_array( $r430_removed_coupon ) &&
-	'woocommerce_before_checkout_form' === ( $r430_removed_coupon[0] ?? '' ) &&
-	'woocommerce_checkout_coupon_form' === ( $r430_removed_coupon[1] ?? '' ) && 10 === ( $r430_removed_coupon[2] ?? null ) &&
-	false !== strpos( $r425_woocommerce_source, "add_action( 'wp', 'jluxe_defer_guided_checkout_coupon_form', 20 )" ) &&
-	false !== strpos( $r425_woocommerce_source, "function_exists( 'is_checkout' ) && ! is_checkout()" ),
-	'R430 only guided checkout relocates the core coupon callback; classic preserves its standard pre-form placement'
+	$r430_removed_before === count( $GLOBALS['removed_actions'] ) &&
+	false === strpos( $r430_coupon_hooks, 'jluxe_defer_guided_checkout_coupon_form' ) &&
+	false === strpos( $r425_woocommerce_source, "remove_action( 'woocommerce_before_checkout_form', 'woocommerce_checkout_coupon_form'" ),
+	'Only the supported classic checkout remains and the theme leaves WooCommerce/plugin coupon hooks untouched'
 );
 $r431_notice_wrapper = strpos( $r425_checkout_form, 'data-guided-before-form-notices' );
 $r431_notice_action = strpos( $r425_checkout_form, "do_action( 'woocommerce_before_checkout_form', \$checkout )" );
@@ -10354,10 +10295,8 @@ check(
 	false !== strpos( $r279_shipping_template, 'class="jluxe-shipping-card__icon" aria-hidden="true"' ) &&
 	false !== strpos( $r279_shipping_template, 'jluxe_icon_svg_markup( $shipping_icon, \'size-5\' )' ) &&
 	false !== strpos( $r279_shipping_template, '<details class="jluxe-shipping-method-accordion' ) &&
-	false !== strpos( $r279_shipping_template, "\$jluxe_guided_shipping ? '' : ' open'" ) &&
-	false !== strpos( $r279_shipping_template, 'wp_doing_ajax()' ) &&
-	false !== strpos( $r279_shipping_template, 'update_order_review' ) &&
-	false !== strpos( $r279_shipping_template, 'is_checkout()' ) &&
+	false !== strpos( $r279_shipping_template, '?>;" open>' ) &&
+	false === strpos( $r279_shipping_template, 'jluxe_guided_shipping' ) &&
 	false !== strpos( $r279_shipping_template, "do_action( 'woocommerce_after_shipping_rate', \$method, \$index )" ) &&
 	false === strpos( $r279_shipping_template, 'jluxe-shipping-card__hint' ) &&
 	false === strpos( $r279_review_template, 'jluxe-shipping-freight-note' ) &&
@@ -10371,12 +10310,14 @@ check(
 	true === $r279_settings_defaults['cart_checkout']['require_last_name'] &&
 	true === $r279_settings_defaults['cart_checkout']['require_phone'] &&
 	true === $r279_settings_defaults['cart_checkout']['require_address'] &&
-	true === $r279_settings_defaults['cart_checkout']['require_postcode_for_post'],
-	'R308 checkout requirement switches default to the current required behavior, including Post-only postcode enforcement'
+	false === $r279_settings_defaults['cart_checkout']['require_postcode_for_post'],
+	'R308 postcode is optional by default, including for postal shipping, while customer identity/address requirements retain their configured defaults'
 );
 check(
-	'classic' === $r279_settings_defaults['cart_checkout']['checkout_layout'] && true === $r279_settings_defaults['cart_checkout']['checkout_map_enabled'],
-	'R425 the legacy checkout stays the default and the guided layout has its optional OpenStreetMap picker enabled by default'
+	! array_key_exists( 'checkout_layout', $r279_settings_defaults['cart_checkout'] ) &&
+	! array_key_exists( 'checkout_map_enabled', $r279_settings_defaults['cart_checkout'] ) &&
+	! function_exists( 'jluxe_checkout_layout' ),
+	'The unfinished mobile-guided checkout and its map option are removed; legacy layout lookups resolve to classic'
 );
 $r425_guided_settings = jluxe_sanitize_cart_checkout(
 	array_merge( $r279_settings_defaults['cart_checkout'], array( 'checkout_layout' => 'guided', 'checkout_map_enabled' => '1' ) ),
@@ -10387,9 +10328,10 @@ $r425_invalid_layout = jluxe_sanitize_cart_checkout(
 	$r279_settings_defaults['cart_checkout']
 );
 check(
-	'guided' === $r425_guided_settings['checkout_layout'] && true === $r425_guided_settings['checkout_map_enabled'] &&
-	'classic' === $r425_invalid_layout['checkout_layout'] && false === $r425_invalid_layout['checkout_map_enabled'],
-	'R425 checkout layout is allow-listed and the map toggle is safely persisted as a boolean'
+	! array_key_exists( 'checkout_layout', $r425_guided_settings ) && ! array_key_exists( 'checkout_map_enabled', $r425_guided_settings ) &&
+	! array_key_exists( 'checkout_layout', $r425_invalid_layout ) && ! array_key_exists( 'checkout_map_enabled', $r425_invalid_layout ) &&
+	! function_exists( 'jluxe_checkout_layout' ),
+	'Sanitization drops stale guided/map settings and retains only the supported classic checkout'
 );
 check(
 	'35.689200' === jluxe_checkout_map_coordinate( '35.6892', -90.0, 90.0 ) &&
@@ -10489,7 +10431,7 @@ check(
 	true === $r279_merged_section['cart_checkout']['require_last_name'] &&
 	true === $r279_merged_section['cart_checkout']['require_phone'] &&
 	true === $r279_merged_section['cart_checkout']['require_address'] &&
-	true === $r279_merged_section['cart_checkout']['require_postcode_for_post'] &&
+	false === $r279_merged_section['cart_checkout']['require_postcode_for_post'] &&
 	10 === $r279_merged_section['cart_checkout']['shipping_card_radius'] &&
 	'#F0FDF4' === $r279_merged_section['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
 	'سبد خرید' === $r279_merged_section['cart_checkout']['copy']['cart_page_title'] &&
@@ -10504,16 +10446,6 @@ $r279_live_settings['cart_checkout'] = $r279_clean_checkout;
 update_test_settings( $r279_live_settings );
 $r425_old_post = $_POST;
 $_POST = array( 'jluxe_delivery_latitude' => '35.6892004', 'jluxe_delivery_longitude' => '51.3890002' );
-$r425_guided_live_settings = $r279_live_settings;
-$r425_guided_live_settings['cart_checkout']['checkout_layout'] = 'guided';
-$r425_guided_live_settings['cart_checkout']['checkout_map_enabled'] = true;
-update_test_settings( $r425_guided_live_settings );
-$r425_valid_map_coordinates = jluxe_checkout_map_coordinates_from_request();
-$r425_guided_live_settings['cart_checkout']['checkout_map_enabled'] = false;
-update_test_settings( $r425_guided_live_settings );
-$r425_disabled_map_coordinates = jluxe_checkout_map_coordinates_from_request();
-$r425_guided_live_settings['cart_checkout']['checkout_map_enabled'] = true;
-update_test_settings( $r425_guided_live_settings );
 $r425_order_stub = new class() {
 	public $meta = array();
 	public $saved = false;
@@ -10522,18 +10454,17 @@ $r425_order_stub = new class() {
 	public function delete_meta_data( $key ) { unset( $this->meta[ $key ] ); }
 	public function save_meta_data() { $this->saved = true; }
 };
-jluxe_checkout_store_map_coordinates( $r425_order_stub, array() );
+$r425_order_stub->update_meta_data( '_jluxe_delivery_coordinates', array( 'latitude' => 35.6892, 'longitude' => 51.389 ) );
 $r425_saved_map_meta = $r425_order_stub->meta['_jluxe_delivery_coordinates'] ?? null;
 $r425_exported_map_data = jluxe_checkout_export_delivery_map_location( array(), $r425_order_stub );
 jluxe_checkout_erase_delivery_map_location( $r425_order_stub );
 check(
-	'guided' === jluxe_checkout_layout() &&
-	array( 'latitude' => '35.689200', 'longitude' => '51.389000' ) === $r425_valid_map_coordinates &&
-	null === $r425_disabled_map_coordinates &&
+	! function_exists( 'jluxe_checkout_layout' ) &&
+	! function_exists( 'jluxe_checkout_map_coordinates_from_request' ) && ! function_exists( 'jluxe_checkout_store_map_coordinates' ) &&
 	array( 'latitude' => 35.6892, 'longitude' => 51.389 ) === $r425_saved_map_meta &&
 	'35.689200, 51.389000' === $r425_exported_map_data[0]['value'] &&
 	! isset( $r425_order_stub->meta['_jluxe_delivery_coordinates'] ) && $r425_order_stub->saved,
-	'R425 the optional map pin is accepted only when enabled, saved to the order, included in privacy export, and erased with order personal data'
+	'New checkout no longer accepts map-pin input while historic order-coordinate privacy export and erase remain supported'
 );
 $_POST = $r425_old_post;
 update_test_settings( $r279_live_settings );
@@ -12511,7 +12442,12 @@ check(
 );
 $guided_checkout = ABSPATH . 'woocommerce/checkout/form-checkout-guided.php';
 $checkout_source = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/form-checkout.php' );
-check( ! is_file( $guided_checkout ) && false !== strpos( $checkout_source, "is_file( __DIR__ . '/form-checkout-guided.php' )" ), 'Missing guided checkout template selects the standard checkout instead of including a nonexistent file' );
+check(
+	! is_file( $guided_checkout ) && false === strpos( $checkout_source, 'form-checkout-guided.php' ) &&
+	false === strpos( $checkout_source, 'jluxe-guided-checkout' ) &&
+	false !== strpos( $checkout_source, "jluxe_render_checkout_stepper( 'shipping' )" ) && ! function_exists( 'jluxe_checkout_layout' ),
+	'The incomplete mobile-guided checkout is removed and only the supported classic checkout is rendered'
+);
 
 // R531: pending plugin/theme upload ZIP attachments must survive overwrite prompts until Replace or Cancel.
 $upload_guard_old_get = $_GET;

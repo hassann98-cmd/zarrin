@@ -16,7 +16,7 @@
  *    ذخیرهٔ آدرس، متای حساب مشتری را به‌روز می‌کند و آدرس جدید به لیست
  *    اضافه و انتخاب می‌شود.
  *
- * این ماژول فقط تسویه‌حساب اصلی (classic/guided) را پوشش می‌دهد؛ مسیر DSN
+ * این ماژول فقط تسویه‌حساب اصلی را پوشش می‌دهد؛ مسیر DSN
  * موبایل دست نمی‌خورد. محاسبات سبد/حمل/مالیات/درگاه/سابمیت ووکامرس ثابت می‌مانند.
  */
 
@@ -860,6 +860,14 @@ function jluxe_render_address_selector(): void {
 			<button type="button" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary" data-jluxe-address-save>ذخیره آدرس</button>
 		</div>
 		</div>
+		<noscript>
+			<style>
+				body.woocommerce-checkout .jluxe-checkout-addresses__modal[hidden] { display: block !important; position: static; inset: auto; z-index: auto; overflow: visible; padding: 0; background: transparent; }
+				body.woocommerce-checkout .jluxe-checkout-addresses__modal[hidden] .jluxe-checkout-addresses__form { width: 100%; max-height: none; overflow: visible; box-shadow: none; }
+				body.woocommerce-checkout.logged-in .woocommerce-billing-fields { display: block !important; }
+			</style>
+			<p role="status">برای ثبت سفارش بدون جاوااسکریپت، اطلاعات گیرنده و نشانی را در فیلدهای معمول ووکامرس وارد کنید؛ مدیریت و ذخیرهٔ کارت‌های آدرس به جاوااسکریپت نیاز دارد.</p>
+		</noscript>
 	</section>
 	<?php
 }

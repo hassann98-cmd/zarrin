@@ -5,7 +5,6 @@ import {
   startSmoothScrolling,
 } from "./lib/islands.js";
 import { setupAuthNavigation } from "./lib/auth-navigation.js";
-import { deferCheckoutMapLoad } from "./lib/checkout-map-loader.js";
 markLiteDevice(window);
 setupAuthNavigation(window);
 import "./styles/storefront.css";
@@ -45,10 +44,6 @@ if (import.meta.env.DEV) {
   if (devStyles.length) Promise.all(devStyles).catch((error) => console.error("[jluxe] route CSS failed to load", error));
 }
 import { setupPwa } from "./lib/pwa.js";
-// The map's own JavaScript chunk is fetched only when its explicit open button is used.
-for (const picker of document.querySelectorAll("[data-jluxe-map-picker]")) {
-  deferCheckoutMapLoad(picker);
-}
 // R88 — PWAِ امن: ثبت بعد از load؛ هیچ HTMLی کش نمی‌شود (inc/pwa.php).
 setupPwa(window, window.JLuxeThemeSettings?.pwa);
 // Keep the configurable categories panel and click-only controls outside the

@@ -642,7 +642,8 @@ test("shipping cards are responsive and customizable without changing real WooCo
   assert.match(shippingTemplate, /class="jluxe-shipping-card__text"[\s\S]*?class="jluxe-shipping-note jluxe-shipping-note--/, "the note sits beside the WooCommerce rate label inside the same text group");
   assert.match(shippingTemplate, /jluxe-shipping-details-bg/);
   assert.match(shippingTemplate, /show_shipping_accordions/);
-  assert.match(shippingTemplate, /<details class="jluxe-shipping-method-accordion[^"]*"[\s\S]*?\$jluxe_guided_shipping \? '' : ' open'/, "classic rates keep their expanded details while guided keeps them compact until requested");
+  assert.match(shippingTemplate, /\?>;" open>/, "shipping details are expanded by default in the sole supported classic checkout");
+  assert.doesNotMatch(shippingTemplate, /jluxe_guided_shipping/);
   assert.match(shippingTemplate, /do_action\( 'woocommerce_after_shipping_rate', \$method, \$index \)/);
   assert.doesNotMatch(shippingTemplate, /jluxe-shipping-card__check|jluxe-shipping-check/);
   const shippingRadio = shippingTemplate.match(/<input type="radio"[\s\S]*?\/>/)?.[0] || "";
@@ -1510,7 +1511,11 @@ test("1.7.355 pressing Enter in the classic shipping step advances to payment in
   assert.equal(activeStep(document), "payment", "the Enter submit runs the same validation and advance as the next button");
 });
 
-test("1.7.355 guided checkout assets are not loaded on the order-pay endpoint", () => {
-  const guidedEnqueue = paymentSource.match(/function jluxe_enqueue_guided_checkout_assets\(\): void \{([\s\S]*?)\n\}/)?.[1] || "";
-  assert.match(guidedEnqueue, /is_wc_endpoint_url\( 'order-pay' \)/, "guided assets skip the pay form, which renders WooCommerce's default form-pay.php");
+test("retired mobile-guided checkout adds no assets to order-pay or new-checkout routes", () => {
+  assert.doesNotMatch(paymentSource, /function jluxe_enqueue_guided_checkout_assets/);
+  const hooks = fs.readFileSync(new URL("../inc/woocommerce/hooks.php", import.meta.url), "utf8");
+  assert.doesNotMatch(hooks, /jluxe_enqueue_guided_checkout_assets|jluxe_defer_guided_checkout_coupon_form/);
+  const checkoutFields = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
+  assert.doesNotMatch(checkoutFields, /jluxe_checkout_layout|jluxe_checkout_map_coordinates_from_request|jluxe_checkout_store_map_coordinates/);
+  assert.doesNotMatch(checkoutFields, /checkout_map_enabled|checkout_layout/);
 });

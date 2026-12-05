@@ -1123,12 +1123,6 @@ function jluxe_sanitize_cart_checkout_payment_adjustments( $raw_adjustments ): a
 }
 
 function jluxe_sanitize_cart_checkout( array $posted, array $defaults ): array {
-	$checkout_layout = isset( $posted['checkout_layout'] ) && is_scalar( $posted['checkout_layout'] )
-		? sanitize_key( (string) $posted['checkout_layout'] )
-		: (string) ( $defaults['checkout_layout'] ?? 'classic' );
-	if ( ! in_array( $checkout_layout, array( 'classic', 'guided' ), true ) ) {
-		$checkout_layout = (string) ( $defaults['checkout_layout'] ?? 'classic' );
-	}
 	$posted_copy = isset( $posted['copy'] ) && is_array( $posted['copy'] ) ? $posted['copy'] : array();
 	$copy        = array();
 	$textarea_keys = array( 'cart_empty_message', 'checkout_payment_warning', 'checkout_no_shipping_options' );
@@ -1193,8 +1187,6 @@ function jluxe_sanitize_cart_checkout( array $posted, array $defaults ): array {
 		'gift_wrap_description'             => jluxe_substr( sanitize_text_field( is_scalar( $posted['gift_wrap_description'] ?? null ) ? (string) $posted['gift_wrap_description'] : (string) ( $defaults['gift_wrap_description'] ?? '' ) ), 0, 240 ),
 		'gift_wrap_note_enabled'            => array_key_exists( 'gift_wrap_note_enabled', $posted ) ? ! empty( $posted['gift_wrap_note_enabled'] ) : ! empty( $defaults['gift_wrap_note_enabled'] ),
 		'payment_adjustments'               => jluxe_sanitize_cart_checkout_payment_adjustments( $posted['payment_adjustments'] ?? array() ),
-		'checkout_layout'                  => $checkout_layout,
-		'checkout_map_enabled'             => ! empty( $posted['checkout_map_enabled'] ),
 		'show_stepper'                     => ! empty( $posted['show_stepper'] ),
 		'show_cart_coupon'                 => ! empty( $posted['show_cart_coupon'] ),
 		'cart_fragments_compatibility'     => ! empty( $posted['cart_fragments_compatibility'] ),
@@ -1211,7 +1203,7 @@ function jluxe_sanitize_cart_checkout( array $posted, array $defaults ): array {
 		'require_last_name'               => ! empty( $posted['require_last_name'] ),
 		'require_phone'                   => ! empty( $posted['require_phone'] ),
 		'require_address'                 => ! empty( $posted['require_address'] ),
-		'require_postcode_for_post'       => ! empty( $posted['require_postcode_for_post'] ),
+		'require_postcode_for_post'       => false,
 		'checkout_payment_warning_background' => $sanitize_color( $posted['checkout_payment_warning_background'] ?? ( $defaults['checkout_payment_warning_background'] ?? '#FFF7ED' ), (string) ( $defaults['checkout_payment_warning_background'] ?? '#FFF7ED' ) ),
 		'checkout_payment_warning_text_color' => $sanitize_color( $posted['checkout_payment_warning_text_color'] ?? ( $defaults['checkout_payment_warning_text_color'] ?? '#1F2937' ), (string) ( $defaults['checkout_payment_warning_text_color'] ?? '#1F2937' ) ),
 		'payment_card_background'          => $sanitize_color( $posted['payment_card_background'] ?? ( $defaults['payment_card_background'] ?? '#FFFFFF' ), (string) ( $defaults['payment_card_background'] ?? '#FFFFFF' ) ),
