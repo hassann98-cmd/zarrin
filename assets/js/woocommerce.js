@@ -4878,7 +4878,24 @@ function jluxeEnhanceShopSort(root) {
 	var revealTimer = null;
 
 	function isEditableCheckoutField(target) {
-		if (!target || !form.contains(target) || target.nodeType !== 1) {
+		if (!target || target.nodeType !== 1) {
+			return false;
+		}
+		var isInCheckoutForm = form.contains(target);
+		if (
+			!isInCheckoutForm &&
+			target.matches("input.select2-search__field") &&
+			target.closest(".select2-container--open")
+		) {
+			// SelectWoo appends its searchable province/city dropdown to body,
+			// outside form.checkout. Its search input still belongs to this
+			// checkout if aria-controls points at a results list for a live form field.
+			var resultsId = target.getAttribute("aria-controls") || "";
+			var resultsMatch = resultsId.match(/^select2-(.+)-results$/);
+			var sourceSelect = resultsMatch ? document.getElementById(resultsMatch[1]) : null;
+			isInCheckoutForm = !!(sourceSelect && form.contains(sourceSelect));
+		}
+		if (!isInCheckoutForm) {
 			return false;
 		}
 		var tagName = target.tagName;
@@ -4974,8 +4991,10 @@ function jluxeEnhanceShopSort(root) {
 		}, 0);
 	}
 
-	form.addEventListener("focusin", handleFocusIn, true);
-	form.addEventListener("focusout", handleFocusOut, true);
+	// Use document delegation because SelectWoo's searchable dropdown lives
+	// under body rather than inside form.checkout.
+	document.addEventListener("focusin", handleFocusIn, true);
+	document.addEventListener("focusout", handleFocusOut, true);
 	if (window.visualViewport && "function" === typeof window.visualViewport.addEventListener) {
 		window.visualViewport.addEventListener("resize", queueReveal);
 		window.visualViewport.addEventListener("scroll", queueReveal);

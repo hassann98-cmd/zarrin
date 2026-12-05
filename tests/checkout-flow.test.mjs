@@ -503,6 +503,72 @@ test("mobile checkout keyboard reveal also avoids the fixed action bar", async (
   assert.ok(input.getBoundingClientRect().bottom <= 204, "focused input stays above the fixed CTA with a 16px gap");
 });
 
+test("every editable checkout field type is revealed above the keyboard and fixed action bar", async (t) => {
+  const dom = new JSDOM(
+    '<!doctype html><html><body><form class="checkout">' +
+      '<input id="billing_first_name" name="billing_first_name"><input id="billing_last_name" name="billing_last_name">' +
+      '<input id="billing_phone" name="billing_phone" type="tel"><input id="billing_postcode" name="billing_postcode" inputmode="numeric">' +
+      '<textarea id="billing_address_1" name="billing_address_1"></textarea><input id="billing_landline" name="billing_landline" type="tel">' +
+      '<select id="billing_state" name="billing_state"><option value="">استان</option></select>' +
+      '<select id="billing_city" name="billing_city"><option value="">شهر</option></select>' +
+      '<input id="jluxe-identity-first-name" data-jluxe-identity-field="first_name">' +
+      '<input id="jluxe-identity-last-name" data-jluxe-identity-field="last_name">' +
+      '<input id="jluxe-identity-phone" data-jluxe-identity-field="phone" type="tel">' +
+      '<textarea id="jluxe-new-address" data-jluxe-new-field="address_1"></textarea>' +
+      '<input id="jluxe-new-postcode" data-jluxe-new-field="postcode" inputmode="numeric">' +
+      '</form><div class="jluxe-checkout-step-actions" style="position:fixed"></div></body></html>',
+    { url: "https://shop.test/checkout/", runScripts: "outside-only", pretendToBeVisual: true },
+  );
+  const { window } = dom;
+  const viewport = new window.EventTarget();
+  viewport.height = 500;
+  viewport.offsetTop = 0;
+  Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
+  const actionBar = window.document.querySelector(".jluxe-checkout-step-actions");
+  actionBar.getBoundingClientRect = () => ({ top: 440, bottom: 500 });
+  let scrollOffset = 0;
+  window.document.querySelectorAll("form.checkout input, form.checkout textarea, form.checkout select").forEach((field) => {
+    field.getBoundingClientRect = () => ({ top: 480 - scrollOffset, bottom: 520 - scrollOffset, height: 40 });
+  });
+  window.scrollBy = (_x, y) => { scrollOffset += y; };
+  window.eval(checkoutKeyboardScript);
+  t.after(() => window.close());
+
+  const controls = Array.from(window.document.querySelectorAll("form.checkout input, form.checkout textarea, form.checkout select"));
+  for (const control of controls) {
+    if (window.document.activeElement && window.document.activeElement.blur) window.document.activeElement.blur();
+    scrollOffset = 0;
+    control.focus();
+    await new Promise((resolve) => window.setTimeout(resolve, 42));
+    assert.ok(
+      control.getBoundingClientRect().bottom <= 424,
+      `${control.id || control.name} is above the keyboard and sticky action bar`,
+    );
+  }
+});
+
+test("detached SelectWoo province/city search stays above the mobile keyboard", async (t) => {
+  const dom = new JSDOM(
+    '<!doctype html><html><body><form class="checkout"><select id="billing_state" name="billing_state"></select></form><span class="select2-container--open"><input id="select2-billing_state-search" class="select2-search__field" aria-controls="select2-billing_state-results"><ul id="select2-billing_state-results"></ul></span></body></html>',
+    { url: "https://shop.test/checkout/", runScripts: "outside-only", pretendToBeVisual: true },
+  );
+  const { window } = dom;
+  const viewport = new window.EventTarget();
+  viewport.height = 300;
+  viewport.offsetTop = 0;
+  Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
+  const search = window.document.getElementById("select2-billing_state-search");
+  let fieldTop = 260;
+  search.getBoundingClientRect = () => ({ top: fieldTop, bottom: fieldTop + 36, height: 36 });
+  window.scrollBy = (_x, y) => { fieldTop -= y; };
+  window.eval(checkoutKeyboardScript);
+  t.after(() => window.close());
+
+  search.focus();
+  await new Promise((resolve) => window.setTimeout(resolve, 60));
+  assert.ok(fieldTop + 36 <= 272, "the detached province search input is moved above the keyboard");
+});
+
 test("WooCommerce pagination expands base/format pairs and the page-jump input uses the final pattern", () => {
   assert.match(paginationTemplate, /\$format\s*=\s*isset\( \$format \)/);
   assert.match(paginationTemplate, /str_replace\( '%_%', \$format, \$base \)/, "the WooCommerce %_% base slot is expanded with its matching format");

@@ -227,6 +227,7 @@ test("checkout login CSS matches theme tokens and keeps province/city SelectWoo 
   assert.match(css, /body\.woocommerce-checkout\.jluxe-address-dialog-open \.select2-container--open/);
   assert.match(css, /z-index: 100002 !important/);
   assert.match(css, /body\.woocommerce-checkout form\.checkout :is\(input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="hidden"\]\), select, textarea\)[\s\S]*?font-size: 16px !important/);
+  assert.match(css, /body\.woocommerce-checkout \.select2-container--open \.select2-search__field\s*\{\s*font-size: 16px !important/);
   assert.match(read("inc/checkout-login.php"), /شهرهای همان استان فوراً نمایش داده شوند/);
 });
 
