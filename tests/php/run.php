@@ -486,6 +486,12 @@ if ( $r338_had_fired ) { $GLOBALS['fired'] = $r338_old_fired; } else { unset( $G
 jluxe_enqueue_assets();
 check(isset($GLOBALS['scripts']['jluxe-main'], $GLOBALS['styles']['jluxe-main-0']), 'R02 manifest enqueues JavaScript and CSS');
 check(is_file(JLUXE_ASSET_DIR.'/'.jluxe_vite_manifest()['src/main.js']['file']), 'R02 entry file exists');
+$r426_main_script_args = $GLOBALS['scripts']['jluxe-main'] ?? array();
+$r426_main_script_tag = jluxe_module_script_attrs( '<script src="/assets/compiled/main.js"></script>', 'jluxe-main' );
+check(
+	false === ( $r426_main_script_args[3] ?? null ) && false !== strpos( $r426_main_script_tag, 'type="module"' ),
+	'R426 production entry module is emitted in head and remains deferred by native module semantics'
+);
 ob_start();
 jluxe_assets_admin_notice();
 $asset_admin_notice_output = (string) ob_get_clean();
@@ -626,6 +632,27 @@ check(
 	'R192 mock product, archive, and checkout demos are not built into or preloaded by the storefront'
 );
 
+// R425: hint the shared stylesheet before WordPress emits the stylesheet queue.
+ob_start();
+jluxe_preload_main_stylesheet();
+$r425_css_preload_html = (string) ob_get_clean();
+$r425_css_files = array_values(
+	array_filter(
+		$r169_entry['css'] ?? array(),
+		static fn( $file ): bool => is_file( JLUXE_ASSET_DIR . '/' . ltrim( (string) $file, '/' ) )
+	)
+);
+$r425_css_preload_matches = true;
+foreach ( $r425_css_files as $r425_css_file ) {
+	$r425_css_path = JLUXE_ASSET_DIR . '/' . ltrim( (string) $r425_css_file, '/' );
+	$r425_css_url  = add_query_arg( 'ver', (string) filemtime( $r425_css_path ), JLUXE_ASSET_URI . '/' . ltrim( (string) $r425_css_file, '/' ) );
+	$r425_css_preload_matches = $r425_css_preload_matches && false !== strpos( $r425_css_preload_html, esc_url( $r425_css_url ) );
+}
+check(
+	count( $r425_css_files ) > 0 && substr_count( $r425_css_preload_html, 'rel="preload" as="style"' ) === count( $r425_css_files ) && $r425_css_preload_matches,
+	'R425 shared compiled CSS is preloaded once using the exact versioned URL used by its stylesheet link'
+);
+
 // R161: the shared storefront helper and its jQuery-based dependencies must not hold up first paint.
 $r161_previous_helper = $GLOBALS['scripts']['jluxe-storefront-utils'] ?? null;
 jluxe_enqueue_storefront_utils();
@@ -731,7 +758,7 @@ $settings['sms']['provider'] = 'kavenegar';
 update_test_settings($settings);
 update_option(JLUXE_SMS_API_KEY_OPTION, 'dummy-test-key');
 
-foreach (array('09120000000','۰۹۱۲۰۰۰۰۰۰۰','٠٩١٢٠٠٠٠٠٠٠','+98 (912) 000-0000','00989120000000','989120000000','9120000000') as $input) {
+foreach (array('09120000000','۰۹۱۲۰۰۰۰۰۰۰','٠٩١٢٠٠٠٠٠٠٠','+98 (912) 000-0000','+98 (0912) 000-0000','00989120000000','009809120000000','989120000000','9809120000000','0989120000000','+0989120000000','9120000000') as $input) {
 	check(jluxe_normalize_phone($input) === '9120000000', 'R12 mobile digits/prefix accepted: '.$input);
 }
 foreach (array('abc09120000000','12309120000000','009909120000000','9120000000extra','۱۲۳۴','02112345678') as $input) {
@@ -4566,18 +4593,37 @@ $GLOBALS['scripts'] = array();
 $GLOBALS['query_kind'] = 'checkout';
 jluxe_enqueue_woocommerce_assets();
 $woo_checkout_handles = array_keys( $GLOBALS['scripts'] );
+$GLOBALS['scripts'] = array();
+$GLOBALS['query_kind'] = 'shop';
+jluxe_enqueue_woocommerce_assets();
+$woo_shop_catalog_script = $GLOBALS['scripts']['jluxe-woocommerce-catalog'] ?? array();
+$woo_shop_handles = array_keys( $GLOBALS['scripts'] );
+$GLOBALS['scripts'] = array();
+$GLOBALS['query_kind'] = 'search';
+jluxe_enqueue_woocommerce_assets();
+$woo_search_handles = array_keys( $GLOBALS['scripts'] );
 $GLOBALS['query_kind'] = 'front';
 check(
 	in_array( 'jluxe-woocommerce', $woo_home_handles, true ) &&
 		! in_array( 'jluxe-woocommerce-product', $woo_home_handles, true ) &&
 		! in_array( 'jluxe-woocommerce-cart-checkout', $woo_home_handles, true ) &&
+		! in_array( 'jluxe-woocommerce-catalog', $woo_home_handles, true ) &&
 		in_array( 'jluxe-woocommerce-product', $woo_product_handles, true ) &&
 		! in_array( 'jluxe-woocommerce-cart-checkout', $woo_product_handles, true ) &&
+		! in_array( 'jluxe-woocommerce-catalog', $woo_product_handles, true ) &&
 		in_array( 'jluxe-woocommerce-cart-checkout', $woo_cart_handles, true ) &&
 		! in_array( 'jluxe-woocommerce-product', $woo_cart_handles, true ) &&
 		in_array( 'jluxe-woocommerce-cart-checkout', $woo_checkout_handles, true ) &&
-		! in_array( 'jluxe-woocommerce-product', $woo_checkout_handles, true ),
-	'Production route bundles enqueue only on their matching product/cart/checkout pages, not Home'
+		! in_array( 'jluxe-woocommerce-product', $woo_checkout_handles, true ) &&
+		in_array( 'jluxe-woocommerce-catalog', $woo_shop_handles, true ) &&
+		in_array( 'jluxe-woocommerce-catalog', $woo_search_handles, true ) &&
+		in_array( 'jluxe-woocommerce', $woo_shop_catalog_script[1] ?? array(), true ) &&
+		'defer' === ( $woo_shop_catalog_script[3]['strategy'] ?? '' ) &&
+		is_file( JLUXE_ASSET_DIR . '/woocommerce.catalog.min.js' ) &&
+		false !== strpos( (string) file_get_contents( JLUXE_ASSET_DIR . '/woocommerce.min.js' ), 'jluxeProductAddsPending' ) &&
+		false === strpos( (string) file_get_contents( JLUXE_ASSET_DIR . '/woocommerce.min.js' ), 'jluxeEnhanceShopSort' ) &&
+		false !== strpos( (string) file_get_contents( JLUXE_ASSET_DIR . '/woocommerce.catalog.min.js' ), 'jluxeEnhanceShopSort' ),
+	'Catalog filter/sort code is split into a deferred catalog-only bundle while the shared/home bundle stays lean'
 );
 $woo_enqueue_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/checkout-fields.php' );
 check(
@@ -7767,9 +7813,10 @@ check(
 	$r169_hero_url === $r169_resolved_hero[0]['mobile_url'] &&
 	false !== strpos( $r169_hero_preload, 'href="' . $r169_hero_url . '" media="(max-width: 767px)"' ) &&
 	false !== strpos( $r169_hero_preload, 'href="' . $r169_hero_url . '" media="(min-width: 768px)"' ) &&
-	false !== strpos( $r169_hero_markup, 'src="' . $r169_hero_url . '"' ) &&
-	false !== strpos( $r169_hero_markup, $r169_hero_srcset ) &&
-	false !== strpos( $r169_hero_markup, 'data-no-lazy="1"' ),
+		false !== strpos( $r169_hero_markup, 'src="' . $r169_hero_url . '"' ) &&
+		false !== strpos( $r169_hero_markup, 'width="1200" height="300"' ) &&
+		false !== strpos( $r169_hero_markup, $r169_hero_srcset ) &&
+		false !== strpos( $r169_hero_markup, 'data-no-lazy="1"' ),
 	'R169 preload and hero markup share deleted-desktop skipping, desktop fallback for deleted mobile media, responsive sources, and the no-lazy guard'
 );
 
@@ -9575,6 +9622,28 @@ check(
 	$r267_city_validation_hook_registered,
 	'R267 city/province validation rejects only a known cross-province mismatch, accepts ZWNJ variants/unknown cities/non-Iran addresses, and checks a separately supplied shipping address'
 );
+$r_checkout_phone_make_errors = static function () {
+	return new class() {
+		public $items = array();
+		public function add( $code, $message, $data = array() ) { $this->items[] = array( 'code' => $code, 'message' => $message, 'data' => $data ); }
+	};
+};
+$r_checkout_phone_accepted = true;
+foreach ( array( '۰۹۱۲۳۴۵۶۷۸۹', '+989123456789', '989123456789', '+9809123456789', '9809123456789', '00989123456789', '009809123456789' ) as $r_phone_input ) {
+	$r_phone_errors = $r_checkout_phone_make_errors();
+	jluxe_validate_checkout_mobile_number( array( 'billing_country' => 'IR', 'billing_phone' => $r_phone_input ), $r_phone_errors );
+	$r_checkout_phone_accepted = $r_checkout_phone_accepted && empty( $r_phone_errors->items );
+}
+$r_checkout_phone_errors = $r_checkout_phone_make_errors();
+jluxe_validate_checkout_mobile_number( array( 'billing_country' => 'IR', 'billing_phone' => '09123' ), $r_checkout_phone_errors );
+$r_checkout_phone_invalid_error = $r_checkout_phone_errors->items[0] ?? array();
+check(
+	$r_checkout_phone_accepted &&
+	'jluxe_invalid_billing_mobile' === ( $r_checkout_phone_invalid_error['code'] ?? '' ) &&
+	'billing_phone' === ( $r_checkout_phone_invalid_error['data']['id'] ?? '' ),
+	'checkout normalizes local 0, 98, +98 and 0098 Iranian mobile prefixes to the same number and still rejects malformed input'
+);
+
 check(
 	false === strpos( $r267_php_source, 'jluxe_ir_checkout_city_data' ) &&
 	false === strpos( $r267_php_source, 'jluxe_billing_city_label' ) &&
@@ -9628,6 +9697,7 @@ $r304_billing_city_keys = array_keys( $r304_billing_fields['billing_city']['opti
 check(
 	'select' === $r304_billing_fields['billing_city']['type'] && true === $r304_billing_fields['billing_city']['required'] &&
 	array_merge( array( '' ), $r304_city_map['KRH'] ) === $r304_billing_city_keys &&
+	isset( $r304_city_map['CHB'] ) && in_array( 'بازفت', $r304_city_map['CHB'], true ) &&
 	40 === $r304_billing_fields['billing_state']['priority'] && 50 === $r304_billing_fields['billing_city']['priority'] &&
 	60 === $r304_billing_fields['billing_address_1']['priority'] && 70 === $r304_billing_fields['billing_postcode']['priority'] &&
 	80 === $r304_billing_fields['billing_phone']['priority'] && 90 === $r304_billing_fields['billing_email']['priority'] &&
@@ -9725,103 +9795,46 @@ $r425_guided_form = file_exists( ABSPATH . 'woocommerce/checkout/form-checkout-g
 $r425_checkout_form = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/form-checkout.php' );
 $r425_checkout_js = file_exists( ABSPATH . 'assets/js/checkout-guided.js' ) ? (string) file_get_contents( ABSPATH . 'assets/js/checkout-guided.js' ) : '';
 $r425_guided_css = file_exists( ABSPATH . 'assets/css/checkout-guided.css' ) ? (string) file_get_contents( ABSPATH . 'assets/css/checkout-guided.css' ) : '';
+$r425_woocommerce_source = theme_test_php_source( 'woocommerce' );
 $r433_checkout_notices_js = file_exists( ABSPATH . 'assets/js/checkout-notices.js' ) ? (string) file_get_contents( ABSPATH . 'assets/js/checkout-notices.js' ) : '';
 $r433_storefront_css = (string) file_get_contents( ABSPATH . 'src/styles/route-cart-checkout.css' );
-$r425_woocommerce_source = theme_test_php_source( 'woocommerce' );
+$r433_cart_template = (string) file_get_contents( ABSPATH . 'woocommerce/cart/cart.php' );
+$r433_cart_totals_template = (string) file_get_contents( ABSPATH . 'woocommerce/cart/cart-totals.php' );
 $r425_review_template = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/review-order.php' );
-$r425_map_module = (string) file_get_contents( ABSPATH . 'src/lib/checkout-map.js' );
 $r425_settings_ui = (string) file_get_contents( ABSPATH . 'inc/theme-settings-render.php' );
 $r425_payment_template = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/payment.php' );
 check(
-	$r425_guided_form === '' || (
-	false !== strpos( $r425_checkout_form, "'guided' === jluxe_checkout_layout()" ) &&
-	false !== strpos( $r425_checkout_form, "include __DIR__ . '/form-checkout-guided.php'" ) &&
-	false !== strpos( $r425_guided_form, 'data-jluxe-checkout-flow="guided"' ) &&
-	false !== strpos( $r425_guided_form, 'id="customer_details"' ) &&
-	false !== strpos( $r425_guided_form, "do_action( 'woocommerce_checkout_billing' )" ) &&
-	false !== strpos( $r425_guided_form, "do_action( 'woocommerce_checkout_shipping' )" ) &&
-	false !== strpos( $r425_guided_form, "do_action( 'woocommerce_checkout_before_order_review_heading' )" ) &&
-	false !== strpos( $r425_guided_form, 'woocommerce_checkout_payment()' ) &&
-	false !== strpos( $r425_guided_form, "do_action( 'woocommerce_checkout_order_review' )" ) &&
-	false !== strpos( $r425_guided_form, 'jluxe_render_payment_submit()' ) &&
-	false !== strpos( $r425_guided_form, 'name="jluxe_delivery_latitude"' ) &&
-	false !== strpos( $r425_guided_form, 'data-guided-mobile-action' ) &&
-	false !== strpos( $r425_guided_form, '<span data-guided-continue-label>ادامه به پرداخت</span>' ) &&
-	false !== strpos( $r425_guided_form, "jluxe_icon_svg_markup( 'map'" ) &&
-	false !== strpos( $r425_guided_form, 'data-guided-stepper' ) &&
-	false !== strpos( $r425_guided_form, 'data-guided-panel="shipping"' ) &&
-	false !== strpos( $r425_guided_form, 'data-guided-panel="payment"' ) &&
-	false !== strpos( $r425_guided_form, 'data-guided-edit-shipping' ) &&
-	false !== strpos( $r425_checkout_js, 'data-jluxe-checkout-flow="guided"' ) &&
-	false !== strpos( $r425_checkout_js, 'placeOrder.click()' ) &&
-	false !== strpos( $r425_checkout_js, 'visualViewport' ) &&
-	false !== strpos( $r425_checkout_js, '--jluxe-keyboard-inset' ) &&
-	false !== strpos( $r425_checkout_js, 'stopImmediatePropagation()' ) &&
-	false !== strpos( $r425_woocommerce_source, "'jluxe-guided-checkout'" ) &&
-	false !== strpos( $r425_guided_css, 'position: fixed;' ) &&
-	false !== strpos( $r425_guided_css, 'jluxe-guided-checkout__order' ) &&
-	false !== strpos( $r425_guided_css, '#jluxe-shipping-section #shipping_method .jluxe-shipping-card' ) &&
-	false !== strpos( $r425_guided_css, '--jluxe-keyboard-inset' ) &&
-	false !== strpos( $r425_guided_css, '@media (max-width: 767.98px)' ) &&
-	false !== strpos( $r425_map_module, 'tile.openstreetmap.org' ) &&
-	false !== strpos( $r425_map_module, 'nominatim.openstreetmap.org' ) &&
-	false !== strpos( $r425_settings_ui, 'cart_checkout[checkout_layout]' ) &&
-	false !== strpos( $r425_settings_ui, 'تسویه‌حساب مرحله‌ای (موبایل‌محور)' ) &&
-	false !== strpos( $r425_settings_ui, 'checkout_map_enabled' ) &&
-	false !== strpos( $r425_review_template, 'id="jluxe-shipping-section" class="jluxe-checkout-shipping"' ) &&
-	false === strpos( $r425_review_template, 'id="jluxe-shipping-section" class="jluxe-checkout-shipping" hidden' ) &&
-	false !== strpos( $r425_payment_template, "'guided' !== jluxe_checkout_layout()" )),
-	'R427 guided remains optional beside classic and separates native shipping information from the live order, shipping choices, and real payment step'
+	! file_exists( ABSPATH . 'woocommerce/checkout/form-checkout-guided.php' ) &&
+	! file_exists( ABSPATH . 'assets/js/checkout-guided.js' ) &&
+	! file_exists( ABSPATH . 'assets/css/checkout-guided.css' ) &&
+	! file_exists( ABSPATH . 'src/lib/checkout-map.js' ) &&
+	false === strpos( $r425_checkout_form, 'guided' ) &&
+	false === strpos( $r425_checkout_js, 'guided' ) && false === strpos( $r425_guided_css, 'guided' ) &&
+	false === strpos( $r425_settings_ui, 'checkout_layout' ) && false === strpos( $r425_settings_ui, 'checkout_map_enabled' ) &&
+	false === strpos( $r425_review_template, 'guided' ) && false === strpos( $r425_payment_template, 'guided' ) &&
+	! function_exists( 'jluxe_checkout_layout' ),
+	'R427 incomplete guided checkout and map implementation are removed; classic WooCommerce checkout remains the sole flow'
 );
 check(
-	$r425_guided_form === '' || (
-	false !== strpos( $r425_review_template, "'guided' === jluxe_checkout_layout()" ) &&
-	false !== strpos( $r425_review_template, '$_product->get_image( \'woocommerce_thumbnail\' )' ) &&
-	false !== strpos( $r425_guided_form, 'data-jluxe-map-picker' ) &&
-	false !== strpos( $r425_checkout_js, 'scrollFocusedFieldIntoView' ) &&
-	false !== strpos( $r425_checkout_js, 'visualViewport.addEventListener("resize"' ) &&
-	false !== strpos( $r425_checkout_js, 'stickyAction.parentNode !== body' )),
-	'R429 guided checkout keeps product thumbnails, optional map pin selection, and active fields clear above the mobile keyboard'
-);
-$r430_coupon_position = strpos( $r425_guided_form, 'data-guided-coupon aria-labelledby' );
-$r430_order_position = strpos( $r425_guided_form, 'class="jluxe-guided-checkout__order"' );
-$r430_payment_position = strpos( $r425_guided_form, 'data-guided-payment-section' );
-$r430_checkout_close = strrpos( $r425_guided_form, '</form>' );
-$r430_coupon_transport = strpos( $r425_guided_form, 'data-guided-coupon-transport' );
-check(
-	$r425_guided_form === '' || (
-	false !== $r430_order_position && false !== $r430_coupon_position && false !== $r430_payment_position &&
-	$r430_order_position < $r430_coupon_position && $r430_coupon_position < $r430_payment_position &&
-	false !== $r430_checkout_close && false !== $r430_coupon_transport && $r430_checkout_close < $r430_coupon_transport &&
-	false !== strpos( $r425_guided_form, 'woocommerce_checkout_coupon_form()' ) &&
-	false !== strpos( $r425_checkout_js, '$(nativeCouponForm).trigger("submit")' ) &&
-	false !== strpos( $r425_checkout_js, 'applied_coupon_in_checkout.jluxeGuided' ) &&
-	false !== strpos( $r425_checkout_js, 'errored_coupon_in_checkout.jluxeGuided' ) &&
-	false !== strpos( $r425_guided_css, '.jluxe-guided-checkout__coupon-controls input:focus-visible' )),
-	'R430 guided coupon UI sits between order items and payment, proxies WooCommerce’s native coupon form outside checkout, and announces apply/error results'
+	false === strpos( $r425_woocommerce_source, 'jluxe_defer_guided_checkout_coupon_form' ) &&
+	false === strpos( $r425_woocommerce_source, 'data-guided-coupon' ) &&
+	false === strpos( $r425_checkout_form, 'coupon' ) &&
+	false !== strpos( $r425_woocommerce_source, "add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_checkout_notice_assets', 22 )" ),
+	'R430 native WooCommerce coupon flow and plugin hooks are not replaced with a checkout-specific proxy'
 );
 $r430_saved_option_exists = array_key_exists( JLUXE_SETTINGS_OPTION, $GLOBALS['options'] );
 $r430_saved_option = $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] ?? null;
 $r430_saved_query = $GLOBALS['query_kind'] ?? null;
 $r430_classic_settings = jluxe_theme_settings_defaults();
-$r430_classic_settings['cart_checkout']['checkout_layout'] = 'classic';
 $GLOBALS['query_kind'] = 'checkout';
 update_test_settings( $r430_classic_settings );
 $r430_removed_before = count( $GLOBALS['removed_actions'] );
-jluxe_defer_guided_checkout_coupon_form();
-$r430_classic_coupon_untouched = $r430_removed_before === count( $GLOBALS['removed_actions'] );
-$r430_guided_settings = $r430_classic_settings;
-$r430_guided_settings['cart_checkout']['checkout_layout'] = 'guided';
-update_test_settings( $r430_guided_settings );
-jluxe_defer_guided_checkout_coupon_form();
-$r430_removed_coupon = end( $GLOBALS['removed_actions'] );
+$r430_coupon_hooks = (string) file_get_contents( ABSPATH . 'inc/woocommerce/hooks.php' );
 check(
-	$r430_classic_coupon_untouched && is_array( $r430_removed_coupon ) &&
-	'woocommerce_before_checkout_form' === ( $r430_removed_coupon[0] ?? '' ) &&
-	'woocommerce_checkout_coupon_form' === ( $r430_removed_coupon[1] ?? '' ) && 10 === ( $r430_removed_coupon[2] ?? null ) &&
-	false !== strpos( $r425_woocommerce_source, "add_action( 'wp', 'jluxe_defer_guided_checkout_coupon_form', 20 )" ) &&
-	false !== strpos( $r425_woocommerce_source, "function_exists( 'is_checkout' ) && ! is_checkout()" ),
-	'R430 only guided checkout relocates the core coupon callback; classic preserves its standard pre-form placement'
+	$r430_removed_before === count( $GLOBALS['removed_actions'] ) &&
+	false === strpos( $r430_coupon_hooks, 'jluxe_defer_guided_checkout_coupon_form' ) &&
+	false === strpos( $r425_woocommerce_source, "remove_action( 'woocommerce_before_checkout_form', 'woocommerce_checkout_coupon_form'" ),
+	'Only the supported classic checkout remains and the theme leaves WooCommerce/plugin coupon hooks untouched'
 );
 $r431_notice_wrapper = strpos( $r425_checkout_form, 'data-guided-before-form-notices' );
 $r431_notice_action = strpos( $r425_checkout_form, "do_action( 'woocommerce_before_checkout_form', \$checkout )" );
@@ -9840,13 +9853,18 @@ check(
 	false !== strpos( $r433_checkout_notices_js, 'content.indexOf("بازپرداخت")' ) &&
 	false !== strpos( $r433_checkout_notices_js, 'content.indexOf("کیف پول")' ) &&
 	false !== strpos( $r433_checkout_notices_js, 'updated_checkout.jluxeCheckoutNotices' ) &&
-	false !== strpos( $r433_checkout_notices_js, 'form.checkout:not([data-jluxe-checkout-flow="guided"])' ) &&
-	false !== strpos( $r425_checkout_form, 'data-classic-checkout-coupon' ) &&
-	false !== strpos( $r425_checkout_form, "function_exists( 'wc_coupons_enabled' )" ) &&
+	false === strpos( $r425_checkout_form, 'data-classic-checkout-coupon' ) &&
+	false === strpos( $r425_checkout_form, 'jluxe-checkout-coupon' ) &&
+	false !== strpos( $r433_cart_template, 'name="coupon_code"' ) &&
+	false !== strpos( $r433_cart_template, 'name="apply_coupon"' ) &&
+	false !== strpos( $r425_review_template, 'wc_cart_totals_coupon_html( $coupon )' ) &&
+	false === strpos( $r425_review_template, '<span>-<?php wc_cart_totals_coupon_html' ) &&
+	false !== strpos( $r433_cart_totals_template, 'wc_cart_totals_coupon_html( $coupon )' ) &&
+	false === strpos( $r433_cart_totals_template, '<span>-<?php wc_cart_totals_coupon_html' ) &&
 	false !== strpos( $r425_woocommerce_source, "add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_checkout_notice_assets', 22 )" ) &&
 	false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .woocommerce-form-coupon-toggle' ) &&
 	false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .jluxe-checkout-suppressed-notice' )),
-	'R433 both checkout layouts suppress only the specified notices, while classic keeps its coupon via a payment-step proxy'
+	'R433 checkout hides the default duplicate prompt without rendering a payment-step coupon; cart retains coupon entry'
 );
 if ( $r430_saved_option_exists ) {
 	$GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = $r430_saved_option;
@@ -9947,7 +9965,7 @@ check(
 );
 
 // R276/R309 — optional postal codes, native placeholder guidance, shared responsive actions, and tidy shipping-rate cards.
-$r276_postcode_placeholder = 'برای ارسال پستی، کد پستی الزامی است';
+$r276_postcode_placeholder = 'اختیاری؛ برای ارسال پستی کد پستی لازم است';
 $r276_postcode_fields = jluxe_optional_checkout_postcodes(
 	array(
 		'billing' => array(
@@ -10109,49 +10127,271 @@ check(
 	'R279 shipping presentation only classifies Post/Tipax/Chapar and no longer invents repetitive rate claims'
 );
 
-// R307 — only the selected live Post rate requires a destination postcode; no shipping rate or price is rewritten.
-$r307_previous_wc = $GLOBALS['wc'] ?? null;
+// R561 — deleting a saved checkout address also clears its WooCommerce mirror so it cannot reappear.
+$r561_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r561_user_id = 456789;
+$GLOBALS['authenticated_user'] = $r561_user_id;
+$r561_address = array(
+	'id' => 'saved-r561', 'first_name' => 'نام', 'last_name' => 'خانوادگی', 'address_1' => 'خیابان نمونه',
+	'city' => 'تهران', 'state' => 'THR', 'postcode' => '1234567890', 'country' => 'IR', 'phone' => '09120000000',
+);
+update_user_meta( $r561_user_id, 'jluxe_saved_addresses', array( $r561_address ) );
+foreach ( array( 'billing', 'shipping' ) as $r561_type ) {
+	foreach ( array( 'first_name' => 'نام', 'last_name' => 'خانوادگی', 'address_1' => 'خیابان نمونه', 'city' => 'تهران', 'state' => 'THR', 'postcode' => '1234567890', 'country' => 'IR', 'phone' => '09120000000' ) as $r561_field => $r561_value ) {
+		update_user_meta( $r561_user_id, $r561_type . '_' . $r561_field, $r561_value );
+	}
+}
+$_POST = array( 'nonce' => 'valid', 'address_id' => 'saved-r561' );
+$r561_delete_reply = json_call( 'jluxe_ajax_delete_checkout_address' );
+check(
+	$r561_delete_reply->success &&
+	array() === ( $GLOBALS['user_meta'][ $r561_user_id ]['jluxe_saved_addresses'] ?? null ) &&
+	'' === ( $GLOBALS['user_meta'][ $r561_user_id ]['billing_address_1'] ?? '' ) &&
+	'' === ( $GLOBALS['user_meta'][ $r561_user_id ]['shipping_address_1'] ?? '' ) &&
+	'09120000000' === ( $GLOBALS['user_meta'][ $r561_user_id ]['billing_phone'] ?? '' ) &&
+	array() === ( $r561_delete_reply->data['addresses'] ?? null ),
+	'R561 deleting one saved address removes its saved record and matching billing/shipping mirrors, so it is not listed again'
+);
+$GLOBALS['authenticated_user'] = $r561_previous_user;
+$_POST = array();
+
+// R564 — deleting the billing-address card must preserve the customer's contact phone.
+$r564_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r564_user_id = 456792;
+$GLOBALS['authenticated_user'] = $r564_user_id;
+update_user_meta( $r564_user_id, 'billing_first_name', 'نام' );
+update_user_meta( $r564_user_id, 'billing_address_1', 'نشانی صورتحساب' );
+update_user_meta( $r564_user_id, 'billing_phone', '09123334444' );
+$_POST = array( 'nonce' => 'valid', 'address_id' => 'billing' );
+$r564_delete_reply = json_call( 'jluxe_ajax_delete_checkout_address' );
+check(
+	$r564_delete_reply->success &&
+	'' === ( $GLOBALS['user_meta'][ $r564_user_id ]['billing_address_1'] ?? '' ) &&
+	'09123334444' === ( $GLOBALS['user_meta'][ $r564_user_id ]['billing_phone'] ?? '' ),
+	'R564 deleting the billing address clears address data but retains the billing contact phone'
+);
+$GLOBALS['authenticated_user'] = $r564_previous_user;
+$_POST = array();
+
+// R562 — checkout address edits preserve unrelated account defaults and migrate DSN records in place.
+$r562_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r562_user_id = 456790;
+$GLOBALS['authenticated_user'] = $r562_user_id;
+update_user_meta( $r562_user_id, 'billing_address_1', 'آدرس پیش‌فرض صورتحساب' );
+update_user_meta( $r562_user_id, 'shipping_address_1', 'آدرس پیش‌فرض ارسال' );
+$r562_data = array(
+	'first_name' => 'نام تازه', 'last_name' => 'نام خانوادگی', 'state' => 'THR', 'city' => 'تهران',
+	'address_1' => 'نشانی جدید', 'postcode' => '1234567890', 'phone' => '09120000000',
+);
+$r562_new_id = jluxe_save_customer_address( $r562_data );
+check(
+	'' !== $r562_new_id &&
+	'آدرس پیش‌فرض صورتحساب' === $GLOBALS['user_meta'][ $r562_user_id ]['billing_address_1'] &&
+	'آدرس پیش‌فرض ارسال' === $GLOBALS['user_meta'][ $r562_user_id ]['shipping_address_1'],
+	'R562 saving an additional checkout address does not overwrite the account billing/shipping defaults'
+);
+$r562_edit_custom_data = array_merge( $r562_data, array( 'address_id' => $r562_new_id, 'address_1' => 'نشانی فرعی ویرایش‌شده' ) );
+$r562_edited_custom_id = jluxe_save_customer_address( $r562_edit_custom_data );
+check(
+	$r562_new_id === $r562_edited_custom_id &&
+	'آدرس پیش‌فرض صورتحساب' === $GLOBALS['user_meta'][ $r562_user_id ]['billing_address_1'] &&
+	'آدرس پیش‌فرض ارسال' === $GLOBALS['user_meta'][ $r562_user_id ]['shipping_address_1'] &&
+	'نشانی فرعی ویرایش‌شده' === $GLOBALS['user_meta'][ $r562_user_id ]['jluxe_saved_addresses'][0]['address_1'],
+	'R562 editing a secondary saved address leaves both account defaults untouched'
+);
+$r562_dsn = array(
+	'first_name' => 'قدیمی', 'last_name' => 'نام خانوادگی', 'address' => 'نشانی DSN',
+	'city' => 'تهران', 'province' => 'THR', 'postcode' => '1234567890', 'phone' => '09120000000',
+);
+update_user_meta( $r562_user_id, 'dsn_addresses', array( $r562_dsn ) );
+$r562_dsn_id = jluxe_dsn_checkout_address_id( $r562_dsn );
+$r562_dsn_data = array_merge( $r562_data, array( 'address_id' => $r562_dsn_id, 'address_1' => 'نشانی DSN ویرایش‌شده' ) );
+$r562_migrated_id = jluxe_save_customer_address( $r562_dsn_data );
+$r562_saved_after_migration = $GLOBALS['user_meta'][ $r562_user_id ]['jluxe_saved_addresses'] ?? array();
+check(
+	'' !== $r562_migrated_id && $r562_migrated_id !== $r562_dsn_id &&
+	array() === ( $GLOBALS['user_meta'][ $r562_user_id ]['dsn_addresses'] ?? null ) &&
+	count( $r562_saved_after_migration ) === 2 &&
+	$r562_saved_after_migration[1]['id'] === $r562_migrated_id &&
+	'نشانی DSN ویرایش‌شده' === $r562_saved_after_migration[1]['address_1'],
+	'R562 editing a DSN address migrates one updated record instead of leaving a duplicate'
+);
+$r562_address_source = (string) file_get_contents( ABSPATH . 'inc/checkout-login.php' );
+check(
+	false !== strpos( $r562_address_source, 'for ( $attempt = 0; $attempt < 3; $attempt++ )' ) &&
+	false !== strpos( $r562_address_source, 'array_values( $remaining_dsn_addresses ), $current_dsn_addresses' ),
+	'R579 DSN migration rereads the source and conditionally updates the exact snapshot, preserving concurrent additions'
+);
+$r579_parallel_address = array_merge( $r562_data, array( 'id' => 'parallel-save', 'address_1' => 'نشانی ثبت هم‌زمان' ) );
+$GLOBALS['mutate_user_meta_before_cas'][ $r562_user_id ]['jluxe_saved_addresses'] = array( $r579_parallel_address );
+$r579_saved_id = jluxe_save_customer_address( array_merge( $r562_data, array( 'address_1' => 'نشانی تلاش CAS' ) ) );
+$r579_saved_after = $GLOBALS['user_meta'][ $r562_user_id ]['jluxe_saved_addresses'] ?? array();
+$r579_ids_after = array_column( $r579_saved_after, 'id' );
+check(
+	'' !== $r579_saved_id && in_array( 'parallel-save', $r579_ids_after, true ) && in_array( $r579_saved_id, $r579_ids_after, true ),
+	'R579 a conflicting address-list compare-and-swap retries against a fresh snapshot without dropping the parallel save'
+);
+$r562_before_shipping = $GLOBALS['user_meta'][ $r562_user_id ]['shipping_address_1'];
+$r562_billing_data = array_merge( $r562_data, array( 'address_id' => 'billing', 'address_1' => 'صورتحساب ویرایش‌شده' ) );
+$r562_billing_id = jluxe_save_customer_address( $r562_billing_data );
+check(
+	'billing' === $r562_billing_id &&
+	'صورتحساب ویرایش‌شده' === $GLOBALS['user_meta'][ $r562_user_id ]['billing_address_1'] &&
+	$r562_before_shipping === $GLOBALS['user_meta'][ $r562_user_id ]['shipping_address_1'],
+	'R562 editing a billing card does not overwrite the separate shipping default'
+);
+$GLOBALS['authenticated_user'] = $r562_previous_user;
+
+// R567 — a failed destination write must leave the legacy DSN source address intact.
+$r567_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r567_user_id = 456795;
+$GLOBALS['authenticated_user'] = $r567_user_id;
+$r567_dsn = array(
+	'first_name' => 'الهام', 'last_name' => 'کریمی', 'address' => 'نشانی قدیمی DSN',
+	'city' => 'تهران', 'province' => 'THR', 'postcode' => '1234567890', 'phone' => '09120000000',
+);
+update_user_meta( $r567_user_id, 'dsn_addresses', array( $r567_dsn ) );
+$r567_dsn_id = jluxe_dsn_checkout_address_id( $r567_dsn );
+$r567_fail_meta_before = $GLOBALS['fail_user_meta'] ?? false;
+$GLOBALS['fail_user_meta'] = true;
+$r567_failed_migration_id = jluxe_save_customer_address( array(
+	'address_id' => $r567_dsn_id, 'first_name' => 'الهام', 'last_name' => 'کریمی', 'state' => 'THR',
+	'city' => 'تهران', 'address_1' => 'نشانی ویرایش‌شده', 'postcode' => '1234567890', 'phone' => '09120000000',
+) );
+if ( $r567_fail_meta_before ) { $GLOBALS['fail_user_meta'] = $r567_fail_meta_before; } else { unset( $GLOBALS['fail_user_meta'] ); }
+check(
+	'' === $r567_failed_migration_id &&
+	array( $r567_dsn ) === ( $GLOBALS['user_meta'][ $r567_user_id ]['dsn_addresses'] ?? null ) &&
+	! isset( $GLOBALS['user_meta'][ $r567_user_id ]['jluxe_saved_addresses'] ),
+	'R567 a failed saved-address write does not delete the only legacy DSN source record'
+);
+$GLOBALS['authenticated_user'] = $r567_previous_user;
+
+// R568 — stale address nonces return an explicit pre-mutation 403; authenticated customers can refresh.
+$r568_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r568_user_id = 456796;
+$GLOBALS['authenticated_user'] = $r568_user_id;
+update_user_meta( $r568_user_id, 'jluxe_saved_addresses', array( array( 'id' => 'keep-me', 'address_1' => 'نشانی موجود' ) ) );
+$r568_saved_before = $GLOBALS['user_meta'][ $r568_user_id ]['jluxe_saved_addresses'];
+$r568_nonce_before = $GLOBALS['valid_wp_nonce'] ?? true;
+$GLOBALS['valid_wp_nonce'] = false;
+$_POST = array( 'nonce' => 'stale' );
+$r568_expired_reply = json_call( 'jluxe_ajax_save_checkout_address' );
+check(
+	403 === $r568_expired_reply->status && 'nonce_expired' === ( $r568_expired_reply->data['code'] ?? '' ) &&
+	$r568_saved_before === $GLOBALS['user_meta'][ $r568_user_id ]['jluxe_saved_addresses'],
+	'R568 an expired address nonce returns a machine-readable 403 before mutating saved addresses'
+);
+$GLOBALS['valid_wp_nonce'] = $r568_nonce_before;
+$_POST = array();
+$r568_refresh_reply = json_call( 'jluxe_ajax_refresh_checkout_address_nonce' );
+check(
+	$r568_refresh_reply->success && 'nonce-jluxe_checkout_address' === ( $r568_refresh_reply->data['nonce'] ?? '' ),
+	'R568 logged-in customers can obtain a fresh checkout-address nonce'
+);
+$GLOBALS['authenticated_user'] = 0;
+$r568_guest_refresh_reply = json_call( 'jluxe_ajax_refresh_checkout_address_nonce' );
+check(
+	401 === $r568_guest_refresh_reply->status && empty( $r568_guest_refresh_reply->success ),
+	'R568 guest requests cannot retrieve a fresh checkout-address nonce'
+);
+$GLOBALS['authenticated_user'] = $r568_previous_user;
+$_POST = array();
+
+// Iranian phone inputs in national and country-code formats normalize to one local identity.
+check(
+	'09120902336' === jluxe_normalize_checkout_contact_phone( '+989120902336' ) &&
+	'09362420232' === jluxe_normalize_checkout_contact_phone( '0989362420232' ) &&
+	'09362420232' === jluxe_normalize_checkout_contact_phone( '989362420232' ) &&
+	'09362420232' === jluxe_normalize_checkout_contact_phone( '۰۹۳۶۲۴۲۰۲۳۲' ) &&
+	'02112345678' === jluxe_normalize_checkout_contact_phone( '+98 (21) 1234-5678' ) &&
+	'' === jluxe_normalize_checkout_contact_phone( 'تلفن 09123456789' ),
+	'R589 checkout address phone accepts Iranian country-code/digit formats and canonicalizes mobile variants without accepting other text'
+);
+$r589_address_variant_a = array( 'address_1' => 'test', 'postcode' => '1234567890', 'city' => 'تهران', 'state' => 'THR', 'first_name' => 'نام', 'last_name' => 'نام خانوادگی', 'phone' => '+989362420232' );
+$r589_address_variant_b = array_merge( $r589_address_variant_a, array( 'phone' => '09362420232' ) );
+check(
+	jluxe_saved_address_dedupe_key( $r589_address_variant_a ) === jluxe_saved_address_dedupe_key( $r589_address_variant_b ) &&
+	jluxe_saved_address_dedupe_key( $r589_address_variant_a ) !== jluxe_saved_address_dedupe_key( array_merge( $r589_address_variant_a, array( 'phone' => '+989120902336' ) ) ),
+	'R589 address dedupe treats +98 and local forms of the same phone as one while retaining distinct actual mobile numbers'
+);
+
+// R563 — saved-address dedupe preserves separate recipients at the same location.
+$r563_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r563_user_id = 456791;
+$GLOBALS['authenticated_user'] = $r563_user_id;
+$r563_first = array(
+	'first_name' => 'نگار', 'last_name' => 'رضایی', 'state' => 'THR', 'city' => 'تهران',
+	'address_1' => 'خیابان نمونه ۱۰', 'postcode' => '1234567890', 'phone' => '09121111111',
+);
+$r563_first_id = jluxe_save_customer_address( $r563_first );
+$r563_second = array_merge( $r563_first, array(
+	'first_name' => 'آرمان', 'last_name' => 'محمدی', 'phone' => '09122222222',
+) );
+$r563_second_id = jluxe_save_customer_address( $r563_second );
+$r563_duplicate_id = jluxe_save_customer_address( $r563_first );
+$r563_addresses = jluxe_get_customer_addresses();
+check(
+	'' !== $r563_first_id && '' !== $r563_second_id && $r563_first_id !== $r563_second_id &&
+	$r563_first_id === $r563_duplicate_id && count( $r563_addresses ) === 2 &&
+	array( 'نگار', 'آرمان' ) === array_column( array_column( $r563_addresses, 'address' ), 'first_name' ),
+	'R563 saved-address dedupe keeps different recipients at one location separate and updates a same-recipient duplicate'
+);
+$GLOBALS['authenticated_user'] = $r563_previous_user;
+
+// R565 — checkout-address AJAX enforces known city/province pairs but permits unlisted localities.
+$r565_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r565_user_id = 456793;
+$GLOBALS['authenticated_user'] = $r565_user_id;
+$r565_post = array(
+	'nonce' => 'valid', 'first_name' => 'سارا', 'last_name' => 'امینی', 'state' => 'THR',
+	'city' => 'رشت', 'address_1' => 'نشانی آزمون', 'postcode' => '', 'phone' => '09120000000', 'landline' => '',
+);
+$_POST = $r565_post;
+$r565_mismatch_reply = json_call( 'jluxe_ajax_save_checkout_address' );
+$_POST = array_merge( $r565_post, array( 'city' => 'روستای چشمه‌سار', 'phone' => '۰۹۱۲۳۴۵۶۷۸۹', 'landline' => '+989120902336' ) );
+$r565_custom_city_reply = json_call( 'jluxe_ajax_save_checkout_address' );
+$_POST = array_merge( $r565_post, array( 'city' => 'تهران', 'phone' => '' ) );
+$r565_missing_phone_reply = json_call( 'jluxe_ajax_save_checkout_address' );
+check(
+	! $r565_mismatch_reply->success &&
+	false !== strpos( (string) ( $r565_mismatch_reply->data['message'] ?? '' ), 'استان انتخابی' ) &&
+	$r565_custom_city_reply->success &&
+	'روستای چشمه‌سار' === ( $r565_custom_city_reply->data['addresses'][0]['address']['city'] ?? '' ) &&
+	'09123456789' === ( $r565_custom_city_reply->data['addresses'][0]['address']['phone'] ?? '' ) &&
+	'09120902336' === ( $r565_custom_city_reply->data['addresses'][0]['address']['landline'] ?? '' ) &&
+	! $r565_missing_phone_reply->success &&
+	false !== strpos( (string) ( $r565_missing_phone_reply->data['message'] ?? '' ), 'شمارهٔ موبایل' ),
+	'R565 saved-address endpoint validates known city/province pairs, permits unlisted localities, and requires a normalized recipient mobile'
+);
+$GLOBALS['authenticated_user'] = $r565_previous_user;
+$_POST = array();
+
+// R307 — postcode stays non-required before rate selection; a selected postal rate needs a real postcode.
+$r307_previous_wc = $GLOBALS['wc'];
 $r307_post_rate = new class() {
 	public $id = 'flat_rate:14';
-	public $method_id = 'flat_rate';
-	public $cost = 245000;
-	public function get_label() { return 'پست پیشتاز اقتصادی'; }
+	public function get_id() { return 'flat_rate'; }
+	public function get_label() { return 'پست پیشتاز'; }
 };
-$r307_tipax_rate = new class() {
-	public $id = 'flat_rate:19';
-	public $method_id = 'flat_rate';
-	public $cost = 280000;
-	public function get_label() { return 'ارسال سریع با تیپاکس'; }
+$r307_courier_rate = new class() {
+	public $id = 'flat_rate:15';
+	public function get_id() { return 'flat_rate'; }
+	public function get_label() { return 'ارسال با پیک'; }
 };
-$r307_chapar_rate = new class() {
-	public $id = 'chapar:2';
-	public $method_id = 'chapar';
-	public $cost = 310000;
-	public function get_label() { return 'ارسال عادی با چاپار'; }
-};
-$r307_packages = array(
-	array(
-		'rates' => array(
-			'flat_rate:14' => $r307_post_rate,
-			'flat_rate:19' => $r307_tipax_rate,
-			'chapar:2'     => $r307_chapar_rate,
-		),
-	),
-	array(
-		'rates' => array( 'flat_rate:14' => $r307_post_rate ),
-	),
-);
-$r307_shipping = new class( $r307_packages ) {
-	private $packages;
-	public function __construct( $packages ) { $this->packages = $packages; }
+$r307_shipping = new class() {
+	public $packages = array();
 	public function get_packages() { return $this->packages; }
 };
+$r307_shipping->packages = array(
+	0 => array( 'rates' => array( 'flat_rate:14' => $r307_post_rate, 'flat_rate:15' => $r307_courier_rate ) ),
+);
 $GLOBALS['wc'] = new class( $r307_shipping ) {
-	private $shipping;
-	public function __construct( $shipping ) { $this->shipping = $shipping; }
-	public function shipping() { return $this->shipping; }
+	private $shipping_service;
+	public function __construct( $shipping_service ) { $this->shipping_service = $shipping_service; }
+	public function shipping() { return $this->shipping_service; }
 };
-$r307_new_errors = static function () {
+$r307_make_errors = static function () {
 	return new class() {
 		public $items = array();
 		public function add( $code, $message, $data = array() ) {
@@ -10159,41 +10399,47 @@ $r307_new_errors = static function () {
 		}
 	};
 };
-$r307_post_missing_errors = $r307_new_errors();
+$r307_post_errors = $r307_make_errors();
+$_POST = array();
 jluxe_validate_required_checkout_postcode_for_post_shipping(
 	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '', 'ship_to_different_address' => '0' ),
-	$r307_post_missing_errors
+	$r307_post_errors
 );
-$r307_tipax_errors = $r307_new_errors();
+$r307_valid_errors = $r307_make_errors();
 jluxe_validate_required_checkout_postcode_for_post_shipping(
-	array( 'shipping_method' => array( 0 => 'flat_rate:19' ), 'billing_postcode' => '' ),
-	$r307_tipax_errors
+	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '۱۲۳۴۵۶۷۸۹۰', 'ship_to_different_address' => '0' ),
+	$r307_valid_errors
 );
-$r307_chapar_errors = $r307_new_errors();
+$r307_courier_errors = $r307_make_errors();
 jluxe_validate_required_checkout_postcode_for_post_shipping(
-	array( 'shipping_method' => array( 0 => 'chapar:2' ), 'billing_postcode' => '' ),
-	$r307_chapar_errors
+	array( 'shipping_method' => array( 0 => 'flat_rate:15' ), 'billing_postcode' => '', 'ship_to_different_address' => '0' ),
+	$r307_courier_errors
 );
-$r307_different_address_errors = $r307_new_errors();
+$r307_unselected_errors = $r307_make_errors();
 jluxe_validate_required_checkout_postcode_for_post_shipping(
-	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'ship_to_different_address' => '1', 'billing_postcode' => '1234567890', 'shipping_postcode' => '' ),
+	array( 'billing_postcode' => '', 'ship_to_different_address' => '0' ),
+	$r307_unselected_errors
+);
+$r307_unknown_errors = $r307_make_errors();
+$_POST = array( 'jluxe_unknown_postcode' => array( 'billing_postcode' => '1' ) );
+jluxe_validate_required_checkout_postcode_for_post_shipping(
+	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '1111111111', 'ship_to_different_address' => '0' ),
+	$r307_unknown_errors
+);
+$r307_unknown_blank_errors = $r307_make_errors();
+jluxe_validate_required_checkout_postcode_for_post_shipping(
+	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '', 'ship_to_different_address' => '0' ),
+	$r307_unknown_blank_errors
+);
+$r307_unknown_order_data = jluxe_normalize_checkout_numeric_fields( array( 'billing_postcode' => '1111111111' ) );
+$r307_unknown_address_line = jluxe_format_address_line( array( 'address_1' => 'نشانی نمونه', 'postcode' => '1111111111' ) );
+$r307_different_address_errors = $r307_make_errors();
+$_POST = array();
+jluxe_validate_required_checkout_postcode_for_post_shipping(
+	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '1234567890', 'shipping_postcode' => '', 'ship_to_different_address' => '1' ),
 	$r307_different_address_errors
 );
-$r307_shipping_postcode_present_errors = $r307_new_errors();
-jluxe_validate_required_checkout_postcode_for_post_shipping(
-	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'ship_to_different_address' => '1', 'shipping_postcode' => '1234567890' ),
-	$r307_shipping_postcode_present_errors
-);
-$r307_mixed_package_errors = $r307_new_errors();
-jluxe_validate_required_checkout_postcode_for_post_shipping(
-	array( 'shipping_method' => array( 0 => 'flat_rate:19', 1 => 'flat_rate:14' ), 'billing_postcode' => '' ),
-	$r307_mixed_package_errors
-);
-$r307_entered_short_code_errors = $r307_new_errors();
-jluxe_validate_required_checkout_postcode_for_post_shipping(
-	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '12345' ),
-	$r307_entered_short_code_errors
-);
+$_POST = array();
 $r307_action_registered = false;
 foreach ( $GLOBALS['actions'] as $r307_action ) {
 	if ( 'woocommerce_after_checkout_validation' === ( $r307_action[0] ?? '' ) && 'jluxe_validate_required_checkout_postcode_for_post_shipping' === ( $r307_action[1] ?? '' ) ) {
@@ -10201,49 +10447,28 @@ foreach ( $GLOBALS['actions'] as $r307_action ) {
 		break;
 	}
 }
-check(
-	$r307_action_registered &&
-	1 === count( $r307_post_missing_errors->items ) && 'jluxe_postcode_required_for_post_shipping' === $r307_post_missing_errors->items[0]['code'] &&
-	'billing_postcode' === $r307_post_missing_errors->items[0]['data']['id'] &&
-	array() === $r307_tipax_errors->items && array() === $r307_chapar_errors->items &&
-	1 === count( $r307_different_address_errors->items ) && 'shipping_postcode' === $r307_different_address_errors->items[0]['data']['id'] &&
-	array() === $r307_shipping_postcode_present_errors->items &&
-	1 === count( $r307_mixed_package_errors->items ) &&
-	array() === $r307_entered_short_code_errors->items &&
-	245000 === $r307_post_rate->cost && 280000 === $r307_tipax_rate->cost && 310000 === $r307_chapar_rate->cost,
-	'R307 server validation requires only the selected Post destination code, accepts empty Tipax/Chapar codes, and leaves entered-code validation and rate costs untouched'
-);
-$r307_previous_settings = get_option( JLUXE_SETTINGS_OPTION, array() );
-$r307_postcode_toggle_off_settings = jluxe_theme_settings_defaults();
-$r307_postcode_toggle_off_settings['cart_checkout']['require_postcode_for_post'] = false;
-update_test_settings( $r307_postcode_toggle_off_settings );
-$r307_toggle_off_errors = $r307_new_errors();
-jluxe_validate_required_checkout_postcode_for_post_shipping(
-	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '' ),
-	$r307_toggle_off_errors
-);
-$r307_toggle_off_fields = jluxe_optional_checkout_postcodes(
+$r307_postcode_fields = jluxe_optional_checkout_postcodes(
 	array( 'billing' => array( 'billing_postcode' => array( 'required' => true ) ) )
 );
+$r307_unknown_shortcode = jluxe_render_unknown_postcode_checkbox( 'billing_postcode' );
+$GLOBALS['wc'] = $r307_previous_wc;
 check(
-	! jluxe_checkout_shipping_methods_require_postcode( array( 'shipping_method' => array( 0 => 'flat_rate:14' ) ) ) &&
-	array() === $r307_toggle_off_errors->items &&
-	false === $r307_toggle_off_fields['billing']['billing_postcode']['required'] &&
-	'کد پستی (اختیاری)' === $r307_toggle_off_fields['billing']['billing_postcode']['placeholder'] &&
-	! isset( $r307_toggle_off_fields['billing']['billing_postcode']['description'] ),
-	'R308 disabling the postcode-required toggle keeps Post optional and uses only an optional placeholder in checkout UI and server validation'
+	$r307_action_registered && count( $r307_post_errors->items ) === 1 &&
+	'jluxe_postal_shipping_requires_postcode' === $r307_post_errors->items[0]['code'] &&
+	array() === $r307_valid_errors->items && array() === $r307_courier_errors->items &&
+	array() === $r307_unselected_errors->items && array() === $r307_unknown_errors->items &&
+	array() === $r307_unknown_blank_errors->items && count( $r307_different_address_errors->items ) === 1 &&
+	'' === ( $r307_unknown_order_data['billing_postcode'] ?? null ) && false === strpos( $r307_unknown_address_line, '1111111111' ) &&
+	false === $r307_postcode_fields['billing']['billing_postcode']['required'] &&
+	'اختیاری؛ برای ارسال پستی کد پستی لازم است' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
+	false !== strpos( $r307_unknown_shortcode, 'name="jluxe_unknown_postcode[billing_postcode]"' ),
+	'R307 postcode stays optional before method selection; selected postal rates accept either a postcode or the explicit unknown-postcode choice'
 );
-update_test_settings( $r307_previous_settings );
-if ( null === $r307_previous_wc ) {
-	unset( $GLOBALS['wc'] );
-} else {
-	$GLOBALS['wc'] = $r307_previous_wc;
-}
 
 // R308 — administrator toggles independently control checkout requirements, never province/city.
 $r308_previous_settings = get_option( JLUXE_SETTINGS_OPTION, array() );
 $r308_optional_settings = jluxe_theme_settings_defaults();
-foreach ( array( 'require_first_name', 'require_last_name', 'require_phone', 'require_address', 'require_postcode_for_post' ) as $r308_toggle_key ) {
+foreach ( array( 'require_first_name', 'require_last_name', 'require_phone', 'require_address' ) as $r308_toggle_key ) {
 	$r308_optional_settings['cart_checkout'][ $r308_toggle_key ] = false;
 }
 update_test_settings( $r308_optional_settings );
@@ -10286,18 +10511,17 @@ check(
 	true === $r308_optional_fields['shipping']['shipping_city']['required'] &&
 	false === $r308_optional_fields['billing']['billing_postcode']['required'] &&
 	false === $r308_optional_fields['shipping']['shipping_postcode']['required'] &&
-	'کد پستی (اختیاری)' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
-	'کد پستی (اختیاری)' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
+	'اختیاری؛ برای ارسال پستی کد پستی لازم است' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
+	'اختیاری؛ برای ارسال پستی کد پستی لازم است' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
 	! isset( $r308_optional_fields['billing']['billing_postcode']['description'] ) &&
 	! isset( $r308_optional_fields['shipping']['shipping_postcode']['description'] ) &&
 	16 === $r308_optional_fields['billing']['billing_phone']['custom_attributes']['maxlength'] &&
-	false === $GLOBALS['localized']['JLuxeThemeSettings']['cartCheckout']['require_postcode_for_post'] &&
 	false !== strpos( $r308_render_source, 'require_first_name' ) &&
-	false !== strpos( $r308_render_source, 'require_postcode_for_post' ) &&
-	false !== strpos( $r308_render_source, 'کد پستی برای ارسال پستی اجباری باشد' ) &&
-	false !== strpos( $r308_render_source, 'با خاموش‌کردن گزینه، کد پستی برای همهٔ روش‌ها اختیاری می‌ماند' ) &&
+	false === strpos( $r308_render_source, 'require_postcode_for_post' ) &&
+	false === strpos( $r308_render_source, 'کد پستی برای ارسال پستی اجباری باشد' ) &&
+	false !== strpos( $r308_render_source, 'کد پستی اختیاری است؛ برای ارسال با ادارهٔ پست' ) &&
 	false === strpos( $r308_render_source, 'checkout_postcode_description' ),
-	'R308 independent first/last/phone/address/postcode switches apply to billing and shipping, keep province/city required, localize the Post switch, and expose admin controls'
+	'R308 identity/address switches remain configurable, province/city stay required, and postcode stays out of the global required-field toggles with clear pre-selection guidance'
 );
 update_test_settings( $r308_previous_settings );
 
@@ -10311,10 +10535,8 @@ check(
 	false !== strpos( $r279_shipping_template, 'class="jluxe-shipping-card__icon" aria-hidden="true"' ) &&
 	false !== strpos( $r279_shipping_template, 'jluxe_icon_svg_markup( $shipping_icon, \'size-5\' )' ) &&
 	false !== strpos( $r279_shipping_template, '<details class="jluxe-shipping-method-accordion' ) &&
-	false !== strpos( $r279_shipping_template, "\$jluxe_guided_shipping ? '' : ' open'" ) &&
-	false !== strpos( $r279_shipping_template, 'wp_doing_ajax()' ) &&
-	false !== strpos( $r279_shipping_template, 'update_order_review' ) &&
-	false !== strpos( $r279_shipping_template, 'is_checkout()' ) &&
+	false !== strpos( $r279_shipping_template, '?>;" open>' ) &&
+	false === strpos( $r279_shipping_template, 'jluxe_guided_shipping' ) &&
 	false !== strpos( $r279_shipping_template, "do_action( 'woocommerce_after_shipping_rate', \$method, \$index )" ) &&
 	false === strpos( $r279_shipping_template, 'jluxe-shipping-card__hint' ) &&
 	false === strpos( $r279_review_template, 'jluxe-shipping-freight-note' ) &&
@@ -10328,12 +10550,14 @@ check(
 	true === $r279_settings_defaults['cart_checkout']['require_last_name'] &&
 	true === $r279_settings_defaults['cart_checkout']['require_phone'] &&
 	true === $r279_settings_defaults['cart_checkout']['require_address'] &&
-	true === $r279_settings_defaults['cart_checkout']['require_postcode_for_post'],
-	'R308 checkout requirement switches default to the current required behavior, including Post-only postcode enforcement'
+	false === $r279_settings_defaults['cart_checkout']['require_postcode_for_post'],
+	'R308 legacy postcode toggle stays off while a separate server check enforces postcode after a postal rate is selected'
 );
 check(
-	'classic' === $r279_settings_defaults['cart_checkout']['checkout_layout'] && true === $r279_settings_defaults['cart_checkout']['checkout_map_enabled'],
-	'R425 the legacy checkout stays the default and the guided layout has its optional OpenStreetMap picker enabled by default'
+	! array_key_exists( 'checkout_layout', $r279_settings_defaults['cart_checkout'] ) &&
+	! array_key_exists( 'checkout_map_enabled', $r279_settings_defaults['cart_checkout'] ) &&
+	! function_exists( 'jluxe_checkout_layout' ),
+	'The unfinished mobile-guided checkout and its map option are removed; legacy layout lookups resolve to classic'
 );
 $r425_guided_settings = jluxe_sanitize_cart_checkout(
 	array_merge( $r279_settings_defaults['cart_checkout'], array( 'checkout_layout' => 'guided', 'checkout_map_enabled' => '1' ) ),
@@ -10344,9 +10568,10 @@ $r425_invalid_layout = jluxe_sanitize_cart_checkout(
 	$r279_settings_defaults['cart_checkout']
 );
 check(
-	'guided' === $r425_guided_settings['checkout_layout'] && true === $r425_guided_settings['checkout_map_enabled'] &&
-	'classic' === $r425_invalid_layout['checkout_layout'] && false === $r425_invalid_layout['checkout_map_enabled'],
-	'R425 checkout layout is allow-listed and the map toggle is safely persisted as a boolean'
+	! array_key_exists( 'checkout_layout', $r425_guided_settings ) && ! array_key_exists( 'checkout_map_enabled', $r425_guided_settings ) &&
+	! array_key_exists( 'checkout_layout', $r425_invalid_layout ) && ! array_key_exists( 'checkout_map_enabled', $r425_invalid_layout ) &&
+	! function_exists( 'jluxe_checkout_layout' ),
+	'Sanitization drops stale guided/map settings and retains only the supported classic checkout'
 );
 check(
 	'35.689200' === jluxe_checkout_map_coordinate( '35.6892', -90.0, 90.0 ) &&
@@ -10446,7 +10671,7 @@ check(
 	true === $r279_merged_section['cart_checkout']['require_last_name'] &&
 	true === $r279_merged_section['cart_checkout']['require_phone'] &&
 	true === $r279_merged_section['cart_checkout']['require_address'] &&
-	true === $r279_merged_section['cart_checkout']['require_postcode_for_post'] &&
+	false === $r279_merged_section['cart_checkout']['require_postcode_for_post'] &&
 	10 === $r279_merged_section['cart_checkout']['shipping_card_radius'] &&
 	'#F0FDF4' === $r279_merged_section['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
 	'سبد خرید' === $r279_merged_section['cart_checkout']['copy']['cart_page_title'] &&
@@ -10461,16 +10686,6 @@ $r279_live_settings['cart_checkout'] = $r279_clean_checkout;
 update_test_settings( $r279_live_settings );
 $r425_old_post = $_POST;
 $_POST = array( 'jluxe_delivery_latitude' => '35.6892004', 'jluxe_delivery_longitude' => '51.3890002' );
-$r425_guided_live_settings = $r279_live_settings;
-$r425_guided_live_settings['cart_checkout']['checkout_layout'] = 'guided';
-$r425_guided_live_settings['cart_checkout']['checkout_map_enabled'] = true;
-update_test_settings( $r425_guided_live_settings );
-$r425_valid_map_coordinates = jluxe_checkout_map_coordinates_from_request();
-$r425_guided_live_settings['cart_checkout']['checkout_map_enabled'] = false;
-update_test_settings( $r425_guided_live_settings );
-$r425_disabled_map_coordinates = jluxe_checkout_map_coordinates_from_request();
-$r425_guided_live_settings['cart_checkout']['checkout_map_enabled'] = true;
-update_test_settings( $r425_guided_live_settings );
 $r425_order_stub = new class() {
 	public $meta = array();
 	public $saved = false;
@@ -10479,18 +10694,17 @@ $r425_order_stub = new class() {
 	public function delete_meta_data( $key ) { unset( $this->meta[ $key ] ); }
 	public function save_meta_data() { $this->saved = true; }
 };
-jluxe_checkout_store_map_coordinates( $r425_order_stub, array() );
+$r425_order_stub->update_meta_data( '_jluxe_delivery_coordinates', array( 'latitude' => 35.6892, 'longitude' => 51.389 ) );
 $r425_saved_map_meta = $r425_order_stub->meta['_jluxe_delivery_coordinates'] ?? null;
 $r425_exported_map_data = jluxe_checkout_export_delivery_map_location( array(), $r425_order_stub );
 jluxe_checkout_erase_delivery_map_location( $r425_order_stub );
 check(
-	'guided' === jluxe_checkout_layout() &&
-	array( 'latitude' => '35.689200', 'longitude' => '51.389000' ) === $r425_valid_map_coordinates &&
-	null === $r425_disabled_map_coordinates &&
+	! function_exists( 'jluxe_checkout_layout' ) &&
+	! function_exists( 'jluxe_checkout_map_coordinates_from_request' ) && ! function_exists( 'jluxe_checkout_store_map_coordinates' ) &&
 	array( 'latitude' => 35.6892, 'longitude' => 51.389 ) === $r425_saved_map_meta &&
 	'35.689200, 51.389000' === $r425_exported_map_data[0]['value'] &&
 	! isset( $r425_order_stub->meta['_jluxe_delivery_coordinates'] ) && $r425_order_stub->saved,
-	'R425 the optional map pin is accepted only when enabled, saved to the order, included in privacy export, and erased with order personal data'
+	'New checkout no longer accepts map-pin input while historic order-coordinate privacy export and erase remain supported'
 );
 $_POST = $r425_old_post;
 update_test_settings( $r279_live_settings );
@@ -10515,10 +10729,16 @@ check(
 // R363 (audit P1 #12): pending/on-hold orders must not show the success
 // celebration — they get a neutral "awaiting confirmation" state.
 check(
-	false !== strpos( $r210_thankyou_source, "\$jluxe_ty_awaiting = \$order->has_status( array( 'pending', 'on-hold' ) )" ) &&
+	false !== strpos( $r210_thankyou_source, "\$order->has_status( array( 'pending', 'on-hold' ) )" ) &&
 	false !== strpos( $r210_thankyou_source, 'در انتظار تأیید' ) &&
-	false !== strpos( $r210_thankyou_source, 'پرداخت یا تأیید نهایی سفارش هنوز انجام نشده است' ),
-	'R363 thank-you shows an awaiting-confirmation state for pending/on-hold orders instead of the success celebration'
+	false !== strpos( $r210_thankyou_source, 'پرداخت یا تأیید نهایی سفارش هنوز انجام نشده است' ) &&
+		false !== strpos( $r210_thankyou_source, "\$jluxe_ty_cancelled = \$order->has_status( 'cancelled' )" ) &&
+		false !== strpos( $r210_thankyou_source, "\$jluxe_ty_refunded  = \$order->has_status( 'refunded' )" ) &&
+		false !== strpos( $r210_thankyou_source, 'سفارش لغو شده است' ) &&
+		false !== strpos( $r210_thankyou_source, 'سفارش بازپرداخت شده است' ) &&
+		false !== strpos( $r210_thankyou_source, 'دیگر قابل پرداخت نیست' ) &&
+		false !== strpos( $r210_thankyou_source, '! $jluxe_ty_cancelled && ! $jluxe_ty_refunded' ),
+	'R363 thank-you distinguishes pending/on-hold and cancelled orders from the success celebration'
 );
 
 // R216 — private A6 shipping labels use only configured store/order data and customer checkout notes.
@@ -12352,11 +12572,107 @@ check(
 	'DSN flow registers its shortcode, reads live WooCommerce gateways, and never registers as a main payment gateway'
 );
 check(
+	false !== strpos( $dsn_source, "is_file( \$css_path ) ? (string) filemtime( \$css_path )" ) &&
+	false !== strpos( $dsn_source, "is_file( \$js_path ) ? (string) filemtime( \$js_path )" ) &&
+	false === strpos( $dsn_source, "'1.3.0'" ),
+	'R566 DSN stylesheet and script versions follow their own file modification times instead of stale hard-coded versions'
+);
+check(
+	false !== strpos( $dsn_source, 'foreach ( $cart->get_fees() as $fee )' ) &&
+	false !== strpos( $dsn_source, '$order->add_item( $fee_item )' ) &&
+	false !== strpos( $dsn_source, 'jluxe_checkout_store_gift_wrap( $order )' ) &&
+	false !== strpos( $dsn_source, 'get_billing_email()' ),
+	'R578 DSN-created orders retain cart fees, gift-wrap metadata and the guest checkout email when available'
+);
+$r_dsn_previous_wc = $GLOBALS['wc'];
+$GLOBALS['wc'] = new class() {
+	public $countries;
+	public function __construct() {
+		$this->countries = new class() {
+			public function get_states( $country ) { return 'IR' === $country ? array( 'THR' => 'تهران', 'KHZ' => 'خوزستان' ) : array(); }
+		};
+	}
+};
+$r_dsn_persian_state_order = DSN_ACF::order_address( array(
+	'first_name' => 'آزمایشی', 'last_name' => 'خریدار', 'province' => 'تهران', 'city' => 'تهران',
+	'address' => 'خیابان نمونه', 'plaque' => '۱', 'postcode' => '1234567890',
+) );
+$r_dsn_code_state_order = DSN_ACF::order_address( array(
+	'first_name' => 'آزمایشی', 'last_name' => 'خریدار', 'province' => 'THR', 'city' => 'تهران',
+	'address' => 'خیابان نمونه', 'plaque' => '۱', 'postcode' => '1234567890',
+) );
+$r_dsn_unknown_state_order = DSN_ACF::order_address( array(
+	'first_name' => 'آزمایشی', 'last_name' => 'خریدار', 'province' => 'استان سفارشی', 'city' => 'شهرک',
+	'address' => 'خیابان نمونه', 'plaque' => '۱', 'postcode' => '1234567890',
+) );
+$GLOBALS['wc'] = $r_dsn_previous_wc;
+check(
+	'THR' === $r_dsn_persian_state_order['state'] && 'THR' === $r_dsn_code_state_order['state'] &&
+	'استان سفارشی' === $r_dsn_unknown_state_order['state'] &&
+	false !== strpos( $r_dsn_persian_state_order['address_1'], 'تهران' ) &&
+	DSN_ACF::city_matches_province( 'تهران', 'تهران' ) &&
+	! DSN_ACF::city_matches_province( 'اصفهان', 'تهران' ) &&
+	DSN_ACF::city_matches_province( 'اصفهان', 'روستای آزمایشی' ),
+	'R577 DSN maps known province labels to WooCommerce state codes, validates known city/province pairs, and preserves readable labels and custom localities'
+);
+$r_dsn_rate_a = (object) array( 'id' => 'flat_rate:1' );
+$r_dsn_rate_b = (object) array( 'id' => 'local_pickup:2' );
+$r_dsn_rate_packages = array(
+	0 => array( 'rates' => array( 'flat_rate:1' => $r_dsn_rate_a ) ),
+	1 => array( 'rates' => array( 'local_pickup:2' => $r_dsn_rate_b ) ),
+);
+$r_dsn_selected_rates = DSN_ACF::chosen_shipping_rates( $r_dsn_rate_packages, array( 0 => 'flat_rate:1', 1 => 'local_pickup:2' ) );
+check(
+	isset( $r_dsn_selected_rates[0], $r_dsn_selected_rates[1] ) &&
+	$r_dsn_rate_a === $r_dsn_selected_rates[0] && $r_dsn_rate_b === $r_dsn_selected_rates[1] &&
+	false === DSN_ACF::chosen_shipping_rates( $r_dsn_rate_packages, array( 0 => 'flat_rate:missing', 1 => 'local_pickup:2' ) ) &&
+	false === DSN_ACF::chosen_shipping_rates( $r_dsn_rate_packages, array() ) &&
+	2 === substr_count( $dsn_source, 'self::recalculate_for_address( $addr )' ) &&
+	false !== strpos( $dsn_source, 'set_shipping_city( $base[\'city\'] )' ) &&
+	false !== strpos( $dsn_source, "set( 'chosen_shipping_methods', \$chosen )" ),
+	'DSN summary and payment recalculate at the selected destination, preserve explicit shipping choices, and reject missing/stale rates'
+);
+$r_dsn_recalc_start = strpos( $dsn_source, 'static function recalculate_for_address' );
+$r_dsn_recalc_end = strpos( $dsn_source, 'static function shipping_method_unavailable_message', $r_dsn_recalc_start );
+$r_dsn_recalc_source = substr( $dsn_source, $r_dsn_recalc_start, $r_dsn_recalc_end - $r_dsn_recalc_start );
+check(
+	false !== strpos( $r_dsn_recalc_source, 'finally' ) &&
+	false !== strpos( $r_dsn_recalc_source, "set( 'chosen_shipping_methods', \$chosen )" ) &&
+	false !== strpos( $r_dsn_recalc_source, "set_shipping_city( \$previous_shipping['city'] )" ) &&
+	false !== strpos( $r_dsn_recalc_source, "set_shipping_postcode( \$previous_shipping['postcode'] )" ),
+	'R569 DSN-only rate recalculation restores the main-checkout destination and chosen methods even when calculation throws'
+);
+check(
 	false !== strpos( file_get_contents( ABSPATH . 'woocommerce/checkout/payment.php' ), 'woocommerce_checkout_payment' ) &&
 	false !== strpos( file_get_contents( ABSPATH . 'woocommerce/checkout/form-checkout.php' ), 'woocommerce_checkout_payment()' ) &&
 	false === strpos( file_get_contents( ABSPATH . 'woocommerce/checkout/payment.php' ), 'dsn_address_flow' ) &&
 	false === strpos( file_get_contents( ABSPATH . 'woocommerce/checkout/form-checkout.php' ), 'dsn_address_flow' ),
 	'Main checkout templates contain no DSN hooks'
+);
+
+// ثبت‌نام خودکار مشتریان مهمان در خرید بدون چک‌باکس.
+$r_auto_account_template = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/form-billing.php' );
+$r_auto_account_hooks = (string) file_get_contents( ABSPATH . 'inc/woocommerce/hooks.php' );
+$r_auto_account_fields = (string) file_get_contents( ABSPATH . 'inc/woocommerce/checkout-fields.php' );
+$r_auto_account_previous_user = $GLOBALS['authenticated_user'] ?? null;
+unset( $GLOBALS['authenticated_user'] );
+$r_auto_account_guest_data = jluxe_checkout_force_account_creation( array( 'billing_email' => 'buyer@example.test' ) );
+$GLOBALS['authenticated_user'] = 7;
+$r_auto_account_logged_data = jluxe_checkout_force_account_creation( array( 'billing_email' => 'member@example.test' ) );
+if ( null === $r_auto_account_previous_user ) { unset( $GLOBALS['authenticated_user'] ); } else { $GLOBALS['authenticated_user'] = $r_auto_account_previous_user; }
+check(
+	false === strpos( $r_auto_account_template, 'id="createaccount"' ) &&
+	false === strpos( $r_auto_account_template, 'name="createaccount"' ) &&
+	false === strpos( $r_auto_account_template, 'ایجاد حساب کاربری؟' ) &&
+	false === strpos( $r_auto_account_template, 'woocommerce-account-fields' ) &&
+	false === strpos( $r_auto_account_template, 'create-account' ) &&
+	false !== strpos( $r_auto_account_hooks, "add_filter( 'woocommerce_checkout_registration_enabled', '__return_true' )" ) &&
+	false !== strpos( $r_auto_account_hooks, "add_filter( 'woocommerce_checkout_registration_required', '__return_false' )" ) &&
+	false !== strpos( $r_auto_account_hooks, "add_filter( 'woocommerce_checkout_posted_data', 'jluxe_checkout_force_account_creation' )" ) &&
+	false !== strpos( $r_auto_account_fields, '$data[\'createaccount\'] = true' ) &&
+	true === $r_auto_account_guest_data['createaccount'] &&
+	! array_key_exists( 'createaccount', $r_auto_account_logged_data ),
+	'Guest checkout automatically creates a WooCommerce customer without showing the create-account checkbox or requiring prior login'
 );
 
 // ریدایرکت به ورود پیامکی و مدیریت آدرس در تسویه‌حساب اصلی.
@@ -12430,7 +12746,7 @@ $ty_previous_order = $order ?? null;
 $GLOBALS['test_filters']['woocommerce_thankyou_order_failed_text'] = static function ( $message, $failed_order ) {
 	return $failed_order instanceof WC_Order ? '<strong>Gateway supplied failure guidance.</strong>' : $message;
 };
-foreach ( array( 'failed', 'on-hold', 'processing' ) as $ty_status ) {
+foreach ( array( 'failed', 'pending', 'on-hold', 'processing', 'cancelled', 'refunded' ) as $ty_status ) {
  $order = new ThankyouRenderFixture();
  $order->status = $ty_status;
  $GLOBALS['fired'] = array();
@@ -12440,6 +12756,13 @@ foreach ( array( 'failed', 'on-hold', 'processing' ) as $ty_status ) {
  check( count( $ty_open_divs[0] ) === count( $ty_close_divs[0] ), 'Thank-you markup has balanced divs for ' . $ty_status );
  if ( 'failed' === $ty_status ) {
   check( false !== strpos( $ty_html, '<strong>Gateway supplied failure guidance.</strong>' ), 'Thank-you preserves WooCommerce 11.2 gateway-specific failed-order messaging' );
+  check( false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you does not mark a failed order as completing the checkout stepper' );
+ } elseif ( 'cancelled' === $ty_status ) {
+  check( false !== strpos( $ty_html, 'سفارش لغو شده است' ) && false === strpos( $ty_html, 'سفارش شما با موفقیت ثبت شد' ) && false === strpos( $ty_html, 'jluxe-ty-check-path' ) && false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you shows a cancelled state without success celebration or a completed checkout stepper' );
+ } elseif ( 'refunded' === $ty_status ) {
+  check( false !== strpos( $ty_html, 'سفارش بازپرداخت شده است' ) && false === strpos( $ty_html, 'سفارش شما با موفقیت ثبت شد' ) && false === strpos( $ty_html, 'jluxe-ty-check-path' ) && false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you shows a refunded state without success celebration or a completed checkout stepper' );
+ } elseif ( in_array( $ty_status, array( 'pending', 'on-hold' ), true ) ) {
+  check( false !== strpos( $ty_html, 'در انتظار تأیید' ) && false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you does not mark an unconfirmed ' . $ty_status . ' order as completing the checkout stepper' );
  } else {
   $ty_hero_at = strpos( $ty_html, 'class="jluxe-ty-hero' );
   $ty_badge_at = strpos( $ty_html, 'class="mt-6 inline-flex', $ty_hero_at );
@@ -12448,7 +12771,11 @@ foreach ( array( 'failed', 'on-hold', 'processing' ) as $ty_status ) {
   $ty_hero_close = strpos( $ty_html, '</div>', $ty_badge_close + 6 );
   check( false !== $ty_hero_at && false !== $ty_badge_at && false !== $ty_copy_at && $ty_hero_at < $ty_badge_at && $ty_badge_at < $ty_copy_at && $ty_copy_at < $ty_badge_close && $ty_badge_close < $ty_hero_close, 'Thank-you order badge and copy action are nested inside the hero for ' . $ty_status );
  }
- check( in_array( 'woocommerce_thankyou_test_gateway', $GLOBALS['fired'], true ) && in_array( 'woocommerce_thankyou', $GLOBALS['fired'], true ), 'Thank-you invokes gateway and general hooks for ' . $ty_status );
+ if ( in_array( $ty_status, array( 'cancelled', 'refunded' ), true ) ) {
+  check( ! in_array( 'woocommerce_thankyou_test_gateway', $GLOBALS['fired'], true ) && in_array( 'woocommerce_thankyou', $GLOBALS['fired'], true ), 'Thank-you suppresses gateway payment instructions but preserves general order hooks for ' . $ty_status );
+ } else {
+  check( in_array( 'woocommerce_thankyou_test_gateway', $GLOBALS['fired'], true ) && in_array( 'woocommerce_thankyou', $GLOBALS['fired'], true ), 'Thank-you invokes gateway and general hooks for ' . $ty_status );
+ }
 }
 unset( $GLOBALS['test_filters']['woocommerce_thankyou_order_failed_text'] );
 $order = $ty_previous_order;
@@ -12468,59 +12795,201 @@ check(
 );
 $guided_checkout = ABSPATH . 'woocommerce/checkout/form-checkout-guided.php';
 $checkout_source = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/form-checkout.php' );
-check( ! is_file( $guided_checkout ) && false !== strpos( $checkout_source, "is_file( __DIR__ . '/form-checkout-guided.php' )" ), 'Missing guided checkout template selects the standard checkout instead of including a nonexistent file' );
+check(
+	! is_file( $guided_checkout ) && false === strpos( $checkout_source, 'form-checkout-guided.php' ) &&
+	false === strpos( $checkout_source, 'jluxe-guided-checkout' ) &&
+	false !== strpos( $checkout_source, "jluxe_render_checkout_stepper( 'shipping' )" ) && ! function_exists( 'jluxe_checkout_layout' ),
+	'The incomplete mobile-guided checkout is removed and only the supported classic checkout is rendered'
+);
 
-// R531: WordPress deletes an uploaded ZIP after a folder_exists result, before its Replace link can reuse the package attachment.
+// R531: pending plugin/theme upload ZIP attachments must survive overwrite prompts until Replace or Cancel.
 $upload_guard_old_get = $_GET;
 $upload_guard_old_files = $_FILES;
 $upload_guard_old_globals = array(
-	'jluxe_uploaded_theme_package_id' => $GLOBALS['jluxe_uploaded_theme_package_id'] ?? null,
-	'jluxe_preserve_theme_package_for_overwrite' => $GLOBALS['jluxe_preserve_theme_package_for_overwrite'] ?? null,
+	'jluxe_uploaded_package_id' => $GLOBALS['jluxe_uploaded_package_id'] ?? null,
+	'jluxe_uploaded_package_type' => $GLOBALS['jluxe_uploaded_package_type'] ?? null,
+	'jluxe_preserve_uploaded_package_for_overwrite' => $GLOBALS['jluxe_preserve_uploaded_package_for_overwrite'] ?? null,
 );
-$_GET = array( 'action' => 'upload-theme' );
-$_FILES = array( 'themezip' => array( 'name' => 'zarrin.zip' ) );
-unset( $GLOBALS['jluxe_uploaded_theme_package_id'], $GLOBALS['jluxe_preserve_theme_package_for_overwrite'] );
-jluxe_track_uploaded_theme_package( 731 );
-$upload_guard_folder_error = new WP_Error( 'folder_exists', 'Destination folder already exists.' );
-$upload_guard_hook_extra = array( 'type' => 'theme', 'action' => 'install' );
-check(
-	$upload_guard_folder_error === jluxe_keep_theme_package_for_overwrite( $upload_guard_folder_error, $upload_guard_hook_extra ) &&
-	731 === $GLOBALS['jluxe_uploaded_theme_package_id'] &&
-	! empty( $GLOBALS['jluxe_preserve_theme_package_for_overwrite'] ),
-	'R531 recognizes only the uploaded theme folder-conflict flow and retains its package attachment for the Replace link'
+$upload_guard_cases = array(
+	array( 'action' => 'upload-theme', 'field' => 'themezip', 'type' => 'theme', 'id' => 731 ),
+	array( 'action' => 'upload-plugin', 'field' => 'pluginzip', 'type' => 'plugin', 'id' => 741 ),
 );
-$upload_guard_attachment = (object) array( 'ID' => 731, 'post_type' => 'attachment', 'post_status' => 'private' );
+foreach ( $upload_guard_cases as $upload_guard_case ) {
+	$_GET = array( 'action' => $upload_guard_case['action'] );
+	$_FILES = array( $upload_guard_case['field'] => array( 'name' => 'package.zip' ) );
+	unset( $GLOBALS['jluxe_uploaded_package_id'], $GLOBALS['jluxe_uploaded_package_type'], $GLOBALS['jluxe_preserve_uploaded_package_for_overwrite'] );
+	jluxe_track_uploaded_package( $upload_guard_case['id'] );
+	$upload_guard_folder_error = new WP_Error( 'folder_exists', 'Destination folder already exists.' );
+	$upload_guard_hook_extra = array( 'type' => $upload_guard_case['type'], 'action' => 'install' );
+	check(
+		$upload_guard_case['id'] === $GLOBALS['jluxe_uploaded_package_id'] &&
+		$upload_guard_case['type'] === $GLOBALS['jluxe_uploaded_package_type'] &&
+		$upload_guard_folder_error === jluxe_keep_uploaded_package_for_overwrite( $upload_guard_folder_error, $upload_guard_hook_extra ) &&
+		! empty( $GLOBALS['jluxe_preserve_uploaded_package_for_overwrite'] ),
+		'R531 tracks and preserves the uploaded ' . $upload_guard_case['type'] . ' package after a folder conflict'
+	);
+	$upload_guard_attachment = (object) array( 'ID' => $upload_guard_case['id'], 'post_type' => 'attachment', 'post_status' => 'private' );
+	check(
+		$upload_guard_attachment === jluxe_preserve_uploaded_package_attachment( null, $upload_guard_attachment, false ),
+		'R531 keeps the exact uploaded ' . $upload_guard_case['type'] . ' attachment available for its Replace link'
+	);
+	$upload_guard_other_attachment = (object) array( 'ID' => $upload_guard_case['id'] + 1, 'post_type' => 'attachment', 'post_status' => 'private' );
+	check(
+		null === jluxe_preserve_uploaded_package_attachment( null, $upload_guard_other_attachment, false ),
+		'R531 does not retain unrelated attachments during ' . $upload_guard_case['type'] . ' overwrite handling'
+	);
+	$_GET['overwrite'] = 'update-' . $upload_guard_case['type'];
+	check(
+		null === jluxe_preserve_uploaded_package_attachment( null, $upload_guard_attachment, false ),
+		'R531 allows normal cleanup after the ' . $upload_guard_case['type'] . ' replacement request begins'
+	);
+}
+$_GET = array( 'action' => 'upload-plugin' );
+ob_start();
+jluxe_upload_overwrite_click_guard();
+$upload_guard_click_script = (string) ob_get_clean();
 check(
-	$upload_guard_attachment === jluxe_preserve_theme_package_attachment( null, $upload_guard_attachment, false ),
-	'R531 short-circuits core deletion for the exact ZIP attachment used by the theme overwrite prompt'
-);
-$upload_guard_other_attachment = (object) array( 'ID' => 732, 'post_type' => 'attachment', 'post_status' => 'private' );
-check(
-	null === jluxe_preserve_theme_package_attachment( null, $upload_guard_other_attachment, false ),
-	'R531 does not interfere with deletion of any unrelated attachment'
-);
-check(
-	$upload_guard_folder_error === jluxe_keep_theme_package_for_overwrite( $upload_guard_folder_error, array( 'type' => 'plugin', 'action' => 'install' ) ),
-	'R531 leaves WordPress plugin uploads and their overwrite flow untouched'
-);
-check(
-	array( 'source' => '/tmp/theme' ) === jluxe_keep_theme_package_for_overwrite( array( 'source' => '/tmp/theme' ), $upload_guard_hook_extra ),
-	'R531 leaves successful theme installs and ordinary cleanup unchanged'
-);
-$_GET['overwrite'] = 'update-theme';
-check(
-	null === jluxe_preserve_theme_package_attachment( null, $upload_guard_attachment, false ),
-	'R531 allows WordPress cleanup to proceed normally on the subsequent Replace request'
+	false !== strpos( $upload_guard_click_script, 'upload-plugin' ) && false !== strpos( $upload_guard_click_script, 'overwrite' ),
+	'R531 applies the duplicate Replace-click guard to plugin overwrite links too'
 );
 $_GET = $upload_guard_old_get;
 $_FILES = $upload_guard_old_files;
 foreach ( $upload_guard_old_globals as $upload_guard_key => $upload_guard_value ) {
-	if ( null === $upload_guard_value ) {
+	if ( null === $upload_guard_old_globals[ $upload_guard_key ] ) {
 		unset( $GLOBALS[ $upload_guard_key ] );
 	} else {
 		$GLOBALS[ $upload_guard_key ] = $upload_guard_value;
 	}
 }
+
+// R572: ignore a late duplicate Replace request only when this user/package completed successfully.
+$overwrite_replay_old_get = $_GET;
+$overwrite_replay_old_request = $_REQUEST;
+$overwrite_replay_old_user = $GLOBALS['authenticated_user'] ?? null;
+$overwrite_replay_old_nonce = $GLOBALS['valid_wp_nonce'] ?? null;
+$overwrite_replay_old_transients = $GLOBALS['transients'] ?? array();
+$overwrite_replay_old_posts = $GLOBALS['posts'] ?? array();
+$overwrite_replay_old_options = $GLOBALS['options'] ?? array();
+$overwrite_replay_user_id = 7701;
+$overwrite_replay_package_id = 88021;
+$overwrite_replay_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_package_id );
+$overwrite_replay_notice_key = 'jluxe_theme_upload_replay_notice_' . $overwrite_replay_user_id;
+$GLOBALS['authenticated_user'] = $overwrite_replay_user_id;
+$GLOBALS['valid_wp_nonce'] = true;
+$_GET = array(
+	'action'    => 'upload-theme',
+	'package'   => (string) $overwrite_replay_package_id,
+	'overwrite' => 'update-theme',
+);
+$_REQUEST = array( '_wpnonce' => 'valid-theme-upload-nonce' );
+unset( $GLOBALS['posts'][ $overwrite_replay_package_id ] );
+$overwrite_replay_unrelated_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_package_id + 1 );
+jluxe_record_completed_theme_upload_overwrite( '/tmp/plugin.zip', array(), 'plugin' );
+check(
+	false === get_transient( $overwrite_replay_key ) && false === get_transient( $overwrite_replay_unrelated_key ),
+	'R572 does not mark plugin installs or unrelated packages as completed theme replacements'
+);
+jluxe_record_completed_theme_upload_overwrite( '/tmp/theme.zip', array(), 'theme' );
+check(
+	1 === get_transient( $overwrite_replay_key ),
+	'R572 records a user-scoped marker only after WordPress reports a successful uploaded-theme overwrite'
+);
+check(
+	jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
+	'R572 recognizes the completed replacement when a later request reuses its now-deleted ZIP attachment'
+);
+check(
+	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id + 1, 'valid-theme-upload-nonce' ) &&
+	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id + 1, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
+	'R572 does not treat another user or an unrelated package ID as a successful replacement replay'
+);
+$GLOBALS['posts'][ $overwrite_replay_package_id ] = array( 'ID' => $overwrite_replay_package_id, 'post_type' => 'attachment' );
+check(
+	jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
+	'R572 recognizes a completed overwrite even before cleanup removes its attachment, closing the completion-to-cleanup race'
+);
+unset( $GLOBALS['posts'][ $overwrite_replay_package_id ] );
+
+$overwrite_replay_lock_token = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id );
+$overwrite_replay_duplicate_lock = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id );
+check(
+	'' !== $overwrite_replay_lock_token && '' === $overwrite_replay_duplicate_lock,
+	'R572 an atomic per-user/package lock rejects a concurrent duplicate before it reaches File_Upload_Upgrader'
+);
+jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id, $overwrite_replay_lock_token );
+$overwrite_replay_retry_token = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id );
+check(
+	'' !== $overwrite_replay_retry_token,
+	'R572 the upload lock releases after the active request so a later deliberate retry remains possible'
+);
+jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id, $overwrite_replay_retry_token );
+$GLOBALS['options'][ jluxe_theme_upload_lock_key( $overwrite_replay_user_id, $overwrite_replay_package_id ) ] = array( 'token' => 'expired-lock', 'created_at' => time() - 16 * MINUTE_IN_SECONDS );
+$overwrite_replay_recovered_lock = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id );
+check(
+	'' !== $overwrite_replay_recovered_lock,
+	'R572 an abandoned overwrite lock can be recovered after its lease expires'
+);
+jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id, $overwrite_replay_recovered_lock );
+$GLOBALS['valid_wp_nonce'] = false;
+check(
+	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'invalid-nonce' ),
+	'R572 leaves requests with an invalid theme-upload nonce to WordPress core validation'
+);
+$GLOBALS['valid_wp_nonce'] = true;
+$GLOBALS['posts'][ $overwrite_replay_package_id ] = array( 'ID' => $overwrite_replay_package_id, 'post_type' => 'attachment' );
+check(
+	jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
+	'R572 suppresses a replay after successful replacement even while cleanup still has the attachment row'
+);
+unset( $GLOBALS['posts'][ $overwrite_replay_package_id ] );
+$_GET = array( 'jluxe_theme_upload_replayed' => '1' );
+set_transient( $overwrite_replay_notice_key, 'completed', 300 );
+ob_start();
+jluxe_theme_upload_replay_admin_notice();
+$overwrite_replay_notice = (string) ob_get_clean();
+check(
+	false !== strpos( $overwrite_replay_notice, 'درخواست تکراری نادیده گرفته شد' ) && ! get_transient( $overwrite_replay_notice_key ),
+	'R572 explains the successful replay redirect once and consumes its one-time notice'
+);
+$_GET = array( 'jluxe_theme_upload_status' => 'in_progress' );
+set_transient( $overwrite_replay_notice_key, 'in_progress', 300 );
+ob_start();
+jluxe_theme_upload_replay_admin_notice();
+$overwrite_in_progress_notice = (string) ob_get_clean();
+$_GET = array( 'jluxe_theme_upload_status' => 'missing' );
+set_transient( $overwrite_replay_notice_key, 'missing', 300 );
+ob_start();
+jluxe_theme_upload_replay_admin_notice();
+$overwrite_missing_notice = (string) ob_get_clean();
+check(
+	false !== strpos( $overwrite_in_progress_notice, 'درخواست تکراری اجرا نشد' ) &&
+	false !== strpos( $overwrite_missing_notice, 'فایل ZIP این درخواست دیگر در دسترس نیست' ) &&
+	! get_transient( $overwrite_replay_notice_key ),
+	'R574 concurrent and missing-package cases get distinct accurate notices instead of WordPress core file-selection errors'
+);
+$overwrite_guard_source = (string) file_get_contents( ABSPATH . 'inc/theme-upload-overwrite-guard.php' );
+check(
+	false !== strpos( $overwrite_guard_source, "add_action( 'admin_init', 'jluxe_redirect_completed_theme_upload_replay', 0 )" ) &&
+	false !== strpos( $overwrite_guard_source, "add_option( \$key, \$lock, '', false )" ) &&
+	false !== strpos( $overwrite_guard_source, "! get_post( \$package_id )" ) &&
+	false !== strpos( $overwrite_guard_source, "'jluxe_theme_upload_status', 'missing'" ),
+	'R574 server preflight acquires the per-package lock and redirects missing ZIP references before the core upgrader constructor'
+);
+$_GET = $overwrite_replay_old_get;
+$_REQUEST = $overwrite_replay_old_request;
+if ( null === $overwrite_replay_old_user ) {
+	unset( $GLOBALS['authenticated_user'] );
+} else {
+	$GLOBALS['authenticated_user'] = $overwrite_replay_old_user;
+}
+if ( null === $overwrite_replay_old_nonce ) {
+	unset( $GLOBALS['valid_wp_nonce'] );
+} else {
+	$GLOBALS['valid_wp_nonce'] = $overwrite_replay_old_nonce;
+}
+$GLOBALS['transients'] = $overwrite_replay_old_transients;
+$GLOBALS['posts'] = $overwrite_replay_old_posts;
+$GLOBALS['options'] = $overwrite_replay_old_options;
 
 $postcode_guard_query_kind = $GLOBALS['query_kind'] ?? null;
 $GLOBALS['query_kind'] = 'account';

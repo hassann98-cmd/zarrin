@@ -802,6 +802,17 @@
 		});
 		if (firstVisible < 0) firstVisible = 0;
 
+		// Read every candidate's geometry before mutating classes. Interleaving
+		// getBoundingClientRect() with class writes can force repeated style/layout
+		// work during homepage startup on slower mobile CPUs.
+		var revealTargets = [];
+		sections.forEach(function (section, index) {
+			if (index <= firstVisible || section.matches(".jluxe-hero") || section.closest(".jluxe-hero") || section.querySelector(".jluxe-hero")) return;
+			var rect = section.getBoundingClientRect();
+			if (rect.top >= viewportHeight && rect.bottom > 0) revealTargets.push(section);
+		});
+		if (!revealTargets.length) return;
+
 		var observer = new IntersectionObserver(function (entries) {
 			entries.forEach(function (entry) {
 				if (!entry.isIntersecting) return;
@@ -810,10 +821,7 @@
 			});
 		}, { threshold: 0.08 });
 
-		sections.forEach(function (section, index) {
-			if (index <= firstVisible || section.matches(".jluxe-hero") || section.closest(".jluxe-hero") || section.querySelector(".jluxe-hero")) return;
-			var rect = section.getBoundingClientRect();
-			if (rect.top < viewportHeight || rect.bottom <= 0) return;
+		revealTargets.forEach(function (section) {
 			section.classList.add("jluxe-home-reveal");
 			observer.observe(section);
 		});

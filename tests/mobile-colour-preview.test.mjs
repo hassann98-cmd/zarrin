@@ -34,14 +34,16 @@ test('dynamic stock quantities are rendered once and are not relocated after loa
  assert.match(template,/data-jluxe-stock-quantity/);
 });
 
-test('selected-variation stock warning is nested in the mobile options frame at its upper-left corner',()=>{
+test('selected-variation stock warning shares the first variation-label row to keep the mobile frame compact',()=>{
  const template=fs.readFileSync(new URL('../woocommerce/content-single-product-reference.php',import.meta.url),'utf8');
  const options=template.indexOf('data-reference-variation-options');
  const warning=template.indexOf('data-reference-low-stock data-cp3-low-stock',options);
- assert.ok(options>=0&&warning>options,'the variation warning is emitted after the options frame opens');
- assert.ok(template.slice(options,warning).includes('<div class="reference-mobile-stock-warning"'),'the warning is a direct child of the options frame');
- assert.match(template,/\.reference-mobile-variation-options:has\(>\.reference-mobile-stock-warning:not\(\[hidden\]\)\)\{padding-top:42px\}/);
- assert.match(template,/\.reference-mobile-variation-options>\.reference-mobile-stock-warning\{position:absolute;top:8px;left:8px/);
+ assert.ok(options>=0&&warning>options,'the variation warning is rendered inside the mobile options frame');
+ const firstLabel=template.lastIndexOf('<div class="cp3-varlabel">',warning);
+ assert.ok(firstLabel>options&&template.slice(firstLabel,warning).includes('reference-mobile-variation-option__name'),'the warning shares the variable-name label row');
+ assert.match(template,/\.reference-mobile-variation-option \.cp3-varlabel\{display:flex;align-items:center;justify-content:space-between;gap:8px\}/);
+ assert.match(template,/\.reference-mobile-variation-option \.reference-mobile-stock-warning\{flex:none;gap:4px;margin:0;padding:3px 7px/);
+ assert.doesNotMatch(template,/reference-mobile-variation-options:has\(>\.reference-mobile-stock-warning|position:absolute;top:8px;left:8px/,'the count no longer consumes a separate row above the label');
  assert.match(template,/! \$jluxe_is_variable && \$cp3_mobile_in_stock && \$cp3_stock_warning_is_low/,'simple-product stock warning remains in its original standalone presentation');
 });
 

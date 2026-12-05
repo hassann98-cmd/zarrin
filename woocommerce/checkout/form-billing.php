@@ -55,26 +55,3 @@ uasort(
 
 	<?php do_action( 'woocommerce_after_checkout_billing_form', $checkout ); ?>
 </div>
-
-<?php if ( ! is_user_logged_in() && $checkout->is_registration_enabled() ) : ?>
-	<div class="woocommerce-account-fields mt-4">
-		<?php if ( ! $checkout->is_registration_required() ) : ?>
-			<label class="flex items-center gap-2 text-small text-text-secondary">
-				<input class="input-checkbox size-4" id="createaccount" <?php checked( ( true === $checkout->get_value( 'createaccount' ) || ( true === apply_filters( 'woocommerce_create_account_default_checked', false ) ) ), true ); ?> type="checkbox" name="createaccount" value="1" />
-				<span><?php echo esc_html( jluxe_cart_checkout_required_copy( 'checkout_create_account_label', 'ایجاد حساب کاربری؟' ) ); ?></span>
-			</label>
-		<?php endif; ?>
-
-		<?php do_action( 'woocommerce_before_checkout_registration_form', $checkout ); ?>
-
-		<?php if ( $checkout->get_checkout_fields( 'account' ) ) : ?>
-			<div class="create-account mt-3 flex flex-col gap-4">
-				<?php foreach ( $checkout->get_checkout_fields( 'account' ) as $key => $account_field ) : ?>
-					<?php woocommerce_form_field( $key, $account_field, $checkout->get_value( $key ) ); ?>
-				<?php endforeach; ?>
-			</div>
-		<?php endif; ?>
-
-		<?php do_action( 'woocommerce_after_checkout_registration_form', $checkout ); ?>
-	</div>
-<?php endif; ?>

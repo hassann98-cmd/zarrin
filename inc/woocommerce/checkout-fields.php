@@ -20,6 +20,14 @@ function jluxe_cart_checkout_option( string $key, bool $fallback = false ): bool
 	return (bool) jluxe_get_setting( 'cart_checkout.' . $key, $fallback );
 }
 
+/** Checkout customers are registered automatically; do not require prior login or expose a signup toggle. */
+function jluxe_checkout_force_account_creation( array $data ): array {
+	if ( ! is_user_logged_in() ) {
+		$data['createaccount'] = true;
+	}
+	return $data;
+}
+
 /** Gift-wrap labels, price, and note permissions always come from sanitized server settings. */
 function jluxe_get_gift_wrap_config(): array {
 	$settings = jluxe_get_theme_settings()['cart_checkout'] ?? array();
@@ -233,29 +241,6 @@ function jluxe_checkout_erase_gift_wrap( $order ): void {
 	if ( method_exists( $order, 'save_meta_data' ) ) { $order->save_meta_data(); }
 }
 
-/** Return the allow-listed checkout layout; missing or corrupted settings preserve the released classic flow. */
-function jluxe_checkout_layout(): string {
-	$layout = jluxe_get_setting( 'cart_checkout.checkout_layout', 'classic' );
-	$layout = is_scalar( $layout ) ? sanitize_key( (string) $layout ) : 'classic';
-	return in_array( $layout, array( 'classic', 'guided' ), true ) ? $layout : 'classic';
-}
-
-/**
- * Keep WooCommerce's bound-to-native coupon form available for the guided
- * payment-step proxy, but omit the default pre-checkout placement. The guided
- * template renders that native form outside the checkout form to avoid nested
- * forms; the classic checkout keeps WooCommerce's original placement intact.
- */
-function jluxe_defer_guided_checkout_coupon_form(): void {
-	if ( 'guided' !== jluxe_checkout_layout() ) {
-		return;
-	}
-	if ( function_exists( 'is_checkout' ) && ! is_checkout() ) {
-		return;
-	}
-	remove_action( 'woocommerce_before_checkout_form', 'woocommerce_checkout_coupon_form', 10 );
-}
-
 /** Validate a single decimal coordinate and normalize it to six places. */
 function jluxe_checkout_map_coordinate( $value, float $minimum, float $maximum ): ?string {
 	if ( ! is_scalar( $value ) ) {
@@ -274,41 +259,6 @@ function jluxe_checkout_map_coordinate( $value, float $minimum, float $maximum )
 		$number = 0.0;
 	}
 	return number_format( $number, 6, '.', '' );
-}
-
-/** Coordinates are optional, separate from WooCommerce's text address, and never used in shipping calculations. */
-function jluxe_checkout_map_coordinates_from_request(): ?array {
-	if ( 'guided' !== jluxe_checkout_layout() || ! jluxe_cart_checkout_option( 'checkout_map_enabled', true ) ) {
-		return null;
-	}
-	if ( ! isset( $_POST['jluxe_delivery_latitude'], $_POST['jluxe_delivery_longitude'] ) ) {
-		return null;
-	}
-	$latitude = is_scalar( $_POST['jluxe_delivery_latitude'] ) ? wp_unslash( (string) $_POST['jluxe_delivery_latitude'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Optional map metadata is validated and stored only after WooCommerce validates its checkout nonce.
-	$longitude = is_scalar( $_POST['jluxe_delivery_longitude'] ) ? wp_unslash( (string) $_POST['jluxe_delivery_longitude'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- See above.
-	$latitude = jluxe_checkout_map_coordinate( $latitude, -90.0, 90.0 );
-	$longitude = jluxe_checkout_map_coordinate( $longitude, -180.0, 180.0 );
-	if ( null === $latitude || null === $longitude ) {
-		return null;
-	}
-	return array( 'latitude' => $latitude, 'longitude' => $longitude );
-}
-
-/** Save only validated map coordinates as private order metadata; the address/rates remain WooCommerce-owned. */
-function jluxe_checkout_store_map_coordinates( $order, array $data = array() ): void {
-	if ( ! is_object( $order ) || ! method_exists( $order, 'update_meta_data' ) ) {
-		return;
-	}
-	$coordinates = jluxe_checkout_map_coordinates_from_request();
-	if ( null !== $coordinates ) {
-		$order->update_meta_data(
-			'_jluxe_delivery_coordinates',
-			array(
-				'latitude'  => (float) $coordinates['latitude'],
-				'longitude' => (float) $coordinates['longitude'],
-			)
-		);
-	}
 }
 
 /** Show the optional delivery pin to store staff in the order admin. */
@@ -770,6 +720,31 @@ function jluxe_validate_checkout_iran_city_province( $data, $errors ): void {
 	}
 }
 
+/** Validate an entered Iranian checkout mobile number for guests and signed-in customers alike. */
+function jluxe_validate_checkout_mobile_number( $data, $errors ): void {
+	if ( ! is_array( $data ) || ! is_object( $errors ) || ! method_exists( $errors, 'add' ) ) {
+		return;
+	}
+	$country = isset( $data['billing_country'] ) && is_scalar( $data['billing_country'] )
+		? strtoupper( trim( (string) $data['billing_country'] ) )
+		: 'IR';
+	if ( 'IR' !== $country || ! isset( $data['billing_phone'] ) || ! is_scalar( $data['billing_phone'] ) ) {
+		return;
+	}
+	$phone = trim( jluxe_ascii_digits( (string) $data['billing_phone'] ) );
+	if ( '' === $phone ) {
+		return; // Required/optional status remains controlled by WooCommerce checkout field settings.
+	}
+	$phone = preg_replace( '/[^0-9+]/', '', $phone );
+	if ( '' === jluxe_normalize_phone( $phone ) ) {
+		$errors->add(
+			'jluxe_invalid_billing_mobile',
+			'شمارهٔ موبایل معتبر نیست؛ شماره‌ای مانند ۰۹۱۲۳۴۵۶۷۸۹ وارد کنید.',
+			array( 'id' => 'billing_phone' )
+		);
+	}
+}
+
 /**
  * Never revive billing province/city from a saved checkout session or browser cache.
  * Explicitly posted checkout values remain available when WooCommerce redisplays errors.
@@ -1101,16 +1076,12 @@ function jluxe_account_edit_address_country_value( $value, string $key, string $
 /**
  * وضعیتِ اجباری‌بودنِ نام، موبایل و آدرس را در checkout طبقِ تنظیمات مدیر
  * برای billing/shipping اعمال می‌کند؛ استان و شهر همیشه اجباری می‌مانند.
- * کد پستی فقط با روشن‌بودن گزینه و انتخاب نرخِ ادارهٔ پست در UI/اعتبارسنجی
- * سمتِ سرور لازم است؛ راهنما فقط به‌صورت placeholder می‌آید و شرح جداگانه ندارد.
- * کدِ خالیِ تیپاکس/چاپار پذیرفته می‌شود و اعتبارسنجی مقدارِ واردشده (از جمله
- * افزونهٔ ووکامرس فارسی) دست‌نخورده می‌ماند.
+ * کد پستی تا پیش از انتخاب روش ارسال در markup اختیاری می‌ماند تا popup زودهنگام
+ * مرورگر ایجاد نشود؛ اعتبارسنجیِ سمت سرور پس از انتخاب روش پست آن را لازم می‌کند.
+ * اعتبارسنجیِ مقدارِ واردشده (از جمله افزونهٔ ووکامرس فارسی) دست‌نخورده می‌ماند.
  */
 function jluxe_optional_checkout_postcodes( array $fields ): array {
-	$postcode_required_for_post = jluxe_cart_checkout_option( 'require_postcode_for_post', true );
-	$postcode_placeholder = $postcode_required_for_post
-		? 'برای ارسال پستی، کد پستی الزامی است'
-		: 'کد پستی (اختیاری)';
+	$postcode_placeholder = 'اختیاری؛ برای ارسال پستی کد پستی لازم است';
 	$field_requirements = array(
 		'first_name' => 'require_first_name',
 		'last_name'  => 'require_last_name',
@@ -1169,84 +1140,91 @@ function jluxe_optional_checkout_postcodes( array $fields ): array {
 	return $fields;
 }
 
-/** Check the selected rate in each live WooCommerce package, not its cost or checkout styling. */
-function jluxe_checkout_shipping_methods_require_postcode( array $data ): bool {
-	if ( ! jluxe_cart_checkout_option( 'require_postcode_for_post', true ) ) {
-		return false;
+/** Return true when one of the selected WooCommerce rates is a postal service. */
+function jluxe_checkout_postal_shipping_selected( array $data, array $packages ): bool {
+	$selected_methods = $data['shipping_method'] ?? null;
+	if ( ! is_array( $selected_methods ) || empty( $selected_methods ) ) {
+		$posted_methods = isset( $_POST['shipping_method'] ) ? wp_unslash( $_POST['shipping_method'] ) : null;
+		$selected_methods = is_array( $posted_methods ) ? $posted_methods : array();
 	}
-	$selected_methods = $data['shipping_method'] ?? array();
-	if ( is_scalar( $selected_methods ) ) {
-		$selected_methods = array( 0 => $selected_methods );
-	}
-	if ( ! is_array( $selected_methods ) || ! $selected_methods ) {
-		return false;
-	}
-
-	$packages = array();
-	if ( function_exists( 'WC' ) ) {
+	if ( empty( $selected_methods ) && function_exists( 'WC' ) ) {
 		$woocommerce = WC();
-		if ( is_object( $woocommerce ) && method_exists( $woocommerce, 'shipping' ) ) {
-			$shipping = $woocommerce->shipping();
-			if ( is_object( $shipping ) && method_exists( $shipping, 'get_packages' ) ) {
-				$packages = (array) $shipping->get_packages();
-			}
+		$session = is_object( $woocommerce ) && isset( $woocommerce->session ) ? $woocommerce->session : null;
+		if ( is_object( $session ) && method_exists( $session, 'get' ) ) {
+			$session_methods = $session->get( 'chosen_shipping_methods' );
+			$selected_methods = is_array( $session_methods ) ? $session_methods : array();
 		}
 	}
 
-	foreach ( $selected_methods as $package_index => $selected_rate_id ) {
-		if ( ! is_scalar( $selected_rate_id ) ) {
+	if ( ! function_exists( 'jluxe_shipping_method_presentation' ) ) {
+		return false;
+	}
+	foreach ( $selected_methods as $package_index => $method_id ) {
+		if ( ! is_scalar( $method_id ) ) {
 			continue;
 		}
-		$selected_rate_id = trim( (string) $selected_rate_id );
-		if ( '' === $selected_rate_id ) {
+		$rates = $packages[ $package_index ]['rates'] ?? array();
+		$rate = is_array( $rates ) ? ( $rates[ (string) $method_id ] ?? null ) : null;
+		if ( ! is_object( $rate ) ) {
 			continue;
 		}
-
-		$method = $selected_rate_id;
-		if (
-			isset( $packages[ $package_index ]['rates'] ) &&
-			is_array( $packages[ $package_index ]['rates'] ) &&
-			isset( $packages[ $package_index ]['rates'][ $selected_rate_id ] )
-		) {
-			$method = $packages[ $package_index ]['rates'][ $selected_rate_id ];
-		}
-
-		$presentation = jluxe_shipping_method_presentation( $method );
+		$presentation = jluxe_shipping_method_presentation( $rate );
 		if ( 'post' === ( $presentation['kind'] ?? '' ) ) {
 			return true;
 		}
 	}
-
 	return false;
 }
 
-/** Require only the destination postcode when a selected live rate is classified as Post. */
+/** Require a postcode only for a selected postal rate when the customer did not opt out. */
 function jluxe_validate_required_checkout_postcode_for_post_shipping( array $data, $errors ): void {
-	if ( ! is_object( $errors ) || ! method_exists( $errors, 'add' ) ) {
+	if ( ! is_object( $errors ) || ! method_exists( $errors, 'add' ) || ! function_exists( 'WC' ) ) {
 		return;
 	}
-	if ( ! jluxe_checkout_shipping_methods_require_postcode( $data ) ) {
+	$woocommerce = WC();
+	if ( ! is_object( $woocommerce ) || ! method_exists( $woocommerce, 'shipping' ) ) {
+		return;
+	}
+	$shipping = $woocommerce->shipping();
+	if ( ! is_object( $shipping ) || ! method_exists( $shipping, 'get_packages' ) ) {
+		return;
+	}
+	$packages = $shipping->get_packages();
+	if ( ! is_array( $packages ) || ! jluxe_checkout_postal_shipping_selected( $data, $packages ) ) {
 		return;
 	}
 
-	$postcode_key = ! empty( $data['ship_to_different_address'] ) ? 'shipping_postcode' : 'billing_postcode';
-	$postcode     = $data[ $postcode_key ] ?? '';
-	if ( is_scalar( $postcode ) && '' !== trim( (string) $postcode ) ) {
-		return;
+	$address_type = ! empty( $data['ship_to_different_address'] ) ? 'shipping' : 'billing';
+	$field_key = $address_type . '_postcode';
+	$postcode = isset( $data[ $field_key ] ) && is_scalar( $data[ $field_key ] )
+		? trim( jluxe_ascii_digits( (string) $data[ $field_key ] ) )
+		: '';
+	$unknown_postcodes = isset( $_POST['jluxe_unknown_postcode'] ) && is_array( $_POST['jluxe_unknown_postcode'] )
+		? wp_unslash( $_POST['jluxe_unknown_postcode'] )
+		: array();
+	$is_marked_unknown = ! empty( $unknown_postcodes[ $field_key ] );
+	if ( '' === $postcode && ! $is_marked_unknown ) {
+		$errors->add(
+			'jluxe_postal_shipping_requires_postcode',
+			'برای ارسال با پست، کدپستی را وارد کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را انتخاب کنید.',
+			array( 'id' => $field_key )
+		);
 	}
-
-	$errors->add(
-		'jluxe_postcode_required_for_post_shipping',
-		'برای ارسال با پست، کد پستی مقصد را وارد کنید.',
-		array( 'id' => $postcode_key )
-	);
 }
 
 /** Normalize checkout postal/contact digits before WooCommerce validation and order/customer persistence. */
 function jluxe_normalize_checkout_numeric_fields( array $data ): array {
+	$unknown_postcodes = isset( $_POST['jluxe_unknown_postcode'] ) && is_array( $_POST['jluxe_unknown_postcode'] )
+		? wp_unslash( $_POST['jluxe_unknown_postcode'] )
+		: array();
 	foreach ( array( 'billing_postcode', 'shipping_postcode', 'billing_phone', 'shipping_phone', 'billing_landline' ) as $key ) {
 		if ( isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ) {
 			$data[ $key ] = jluxe_ascii_digits( (string) $data[ $key ] );
+			// Drop the UI's sentinel from persisted order data when the customer
+			// explicitly selected the unknown-postcode option.
+			if ( in_array( $key, array( 'billing_postcode', 'shipping_postcode' ), true ) && '1111111111' === $data[ $key ] && ! empty( $unknown_postcodes[ $key ] ) ) {
+				$data[ $key ] = '';
+			}
 		}
 	}
 	return $data;
@@ -1368,6 +1346,21 @@ function jluxe_enqueue_woocommerce_assets(): void {
 	// هنوز تعریف‌نشده و انتخاب سواچ هیچ اتفاقی نمی‌ندازه.
 	wp_enqueue_script( 'wc-add-to-cart-variation' );
 
+	// Filters and custom catalog sorting are archive-only; keep them out of
+	// the homepage's shared WooCommerce bundle and load them on shop/search.
+	if ( ! jluxe_is_dev() && in_array( jluxe_page_context(), array( 'shop', 'search' ), true ) ) {
+		$catalog_path = JLUXE_ASSET_DIR . '/woocommerce.catalog.min.js';
+		if ( is_file( $catalog_path ) ) {
+			wp_enqueue_script(
+				'jluxe-woocommerce-catalog',
+				JLUXE_ASSET_URI . '/woocommerce.catalog.min.js',
+				array( 'jluxe-woocommerce' ),
+				(string) filemtime( $catalog_path ),
+				array( 'in_footer' => true, 'strategy' => 'defer' )
+			);
+		}
+	}
+
 	// جزئیاتِ فرم محصول و نوار/آکاردئون خرید، فقط روی صفحهٔ محصول اجرا شوند.
 	if ( ! jluxe_is_dev() && function_exists( 'is_product' ) && is_product() ) {
 		$product_path = JLUXE_ASSET_DIR . '/woocommerce.product.min.js';
@@ -1397,40 +1390,6 @@ function jluxe_enqueue_woocommerce_assets(): void {
 			);
 		}
 	}
-}
-
-/** Load the guided checkout state machine only when that optional template is active. */
-function jluxe_enqueue_guided_checkout_assets(): void {
-	// order-pay (پرداختِ سفارشِ موجود/بازگشت از درگاه) فرمِ پیش‌فرضِ ووکامرس
-	// (pay_for_order) را رندر می‌کند، نه قالبِ guided؛ assetهای guided این‌جا
-	// بی‌اثر و فقط سربارند. is_checkout() روی order-pay هم true است، پس صراحتاً
-	// مستثنی می‌شود (مثلِ order-received).
-	if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) || ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'order-pay' ) ) || 'guided' !== jluxe_checkout_layout() ) {
-		return;
-	}
-	if ( function_exists( 'jluxe_asset_plan' ) && empty( jluxe_asset_plan()['theme_woo_ux'] ) ) {
-		return;
-	}
-	$style_path = JLUXE_THEME_DIR . '/assets/css/checkout-guided.css';
-	if ( is_file( $style_path ) ) {
-		wp_enqueue_style(
-			'jluxe-guided-checkout',
-			JLUXE_THEME_URI . '/assets/css/checkout-guided.css',
-			array(),
-			(string) filemtime( $style_path )
-		);
-	}
-	$path = JLUXE_THEME_DIR . '/assets/js/checkout-guided.js';
-	if ( ! is_file( $path ) ) {
-		return;
-	}
-	wp_enqueue_script(
-		'jluxe-guided-checkout',
-		JLUXE_THEME_URI . '/assets/js/checkout-guided.js',
-		array( 'jquery', 'wc-checkout', 'jluxe-woocommerce' ),
-		(string) filemtime( $path ),
-		array( 'in_footer' => true, 'strategy' => 'defer' )
-	);
 }
 
 /** Load notice suppression and the classic payment-step coupon proxy on checkout layouts. */

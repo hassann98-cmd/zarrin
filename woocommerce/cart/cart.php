@@ -82,7 +82,7 @@ jluxe_render_checkout_stepper( 'cart' );
 										$cart_item_key
 									);
 									?>
-									<a href="<?php echo esc_url( $product_permalink ); ?>" class="size-16 shrink-0 overflow-hidden rounded-xl border border-border">
+									<a href="<?php echo esc_url( $product_permalink ); ?>" class="jluxe-cart-item-thumbnail size-16 shrink-0 overflow-hidden rounded-xl border border-border">
 										<?php echo $thumbnail; // phpcs:ignore ?>
 									</a>
 									<div class="min-w-0">

@@ -277,10 +277,13 @@ function FloatingMobileNav() {
                 transition: animate ? "color 180ms ease" : "none",
               },
               ...(cartAction ? { "data-jluxe-cart-icon-mobile": "" } : {}),
+              ...(item.icon === "order-tracking" ? { "data-jluxe-mobile-nav-icon-name": "order-tracking" } : {}),
               children: [
                 Icon
                   ? jsx.jsx(Icon, {
                       className: "size-[23px]",
+                      strokeWidth: 1.8,
+                      preferFallback: item.icon === "order-tracking",
                       "aria-hidden": true,
                     })
                   : null,

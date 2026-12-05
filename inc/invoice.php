@@ -31,8 +31,11 @@ function jluxe_invoice_default_settings(): array {
 		'company_address'  => (string) ( $store['address'] ?? '' ),
 		'company_logo_id'  => $logo_id,
 		'company_logo_url' => $logo_url,
+		'stamp_image_id'   => 0,
+		'stamp_image_url'  => '',
 		'enable_invoice'   => true,
 		'show_logo'        => true,
+		'show_stamp'       => true,
 		'auto_print'       => true,
 		'default_size'     => 'a5',
 		'footer_text'      => 'سپاس از خرید شما',
@@ -76,13 +79,33 @@ function jluxe_invoice_sanitize_settings( $input, array $base = array() ): array
 		$scheme = '' !== $url ? strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) ) : '';
 		$settings['company_logo_url'] = in_array( $scheme, array( 'http', 'https' ), true ) ? $url : '';
 	}
+	if ( array_key_exists( 'stamp_image_id', $input ) ) {
+		$settings['stamp_image_id'] = is_scalar( $input['stamp_image_id'] ) ? absint( $input['stamp_image_id'] ) : 0;
+	}
+	if ( array_key_exists( 'stamp_image_url', $input ) ) {
+		$url = is_scalar( $input['stamp_image_url'] ) ? esc_url_raw( trim( (string) $input['stamp_image_url'] ) ) : '';
+		$scheme = '' !== $url ? strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) ) : '';
+		$settings['stamp_image_url'] = in_array( $scheme, array( 'http', 'https' ), true ) ? $url : '';
+	}
+	if ( ! empty( $settings['stamp_image_id'] ) ) {
+		$is_image = function_exists( 'wp_attachment_is_image' ) && wp_attachment_is_image( (int) $settings['stamp_image_id'] );
+		$attachment_url = $is_image && function_exists( 'wp_get_attachment_image_url' )
+			? wp_get_attachment_image_url( (int) $settings['stamp_image_id'], 'full' )
+			: false;
+		if ( is_string( $attachment_url ) && '' !== $attachment_url ) {
+			$settings['stamp_image_url'] = esc_url_raw( $attachment_url );
+		} else {
+			$settings['stamp_image_id'] = 0;
+			$settings['stamp_image_url'] = '';
+		}
+	}
 	if ( ! empty( $settings['company_logo_id'] ) && function_exists( 'wp_get_attachment_image_url' ) ) {
 		$attachment_url = wp_get_attachment_image_url( (int) $settings['company_logo_id'], 'full' );
 		if ( is_string( $attachment_url ) && '' !== $attachment_url ) {
 			$settings['company_logo_url'] = esc_url_raw( $attachment_url );
 		}
 	}
-	foreach ( array( 'enable_invoice', 'show_logo', 'auto_print' ) as $flag ) {
+	foreach ( array( 'enable_invoice', 'show_logo', 'show_stamp', 'auto_print' ) as $flag ) {
 		if ( array_key_exists( $flag, $input ) ) {
 			$value = $input[ $flag ];
 			$settings[ $flag ] = is_scalar( $value ) && ! empty( $value ) && '0' !== (string) $value;
@@ -275,6 +298,21 @@ function jluxe_invoice_render_admin_page(): void {
 						<div class="jib-field"><label for="jib-footer-text">متن پایانی فاکتور</label><input id="jib-footer-text" type="text" name="invoice_settings[footer_text]" value="<?php echo esc_attr( $settings['footer_text'] ); ?>"><p>برای حذف متن پایانی، این کادر را خالی بگذارید.</p></div>
 					</div>
 					<?php jluxe_invoice_render_toggle( 'show_logo', 'نمایش لوگو', 'لوگوی فروشگاه در سربرگ فاکتور چاپی دیده شود.', (bool) $settings['show_logo'] ); ?>
+					<div class="jib-grid jib-stamp-fields">
+						<div class="jib-field jib-field-wide">
+							<label for="jib-stamp-image-url">مهر فروشگاه</label>
+							<input type="hidden" name="invoice_settings[stamp_image_id]" value="<?php echo esc_attr( (string) $settings['stamp_image_id'] ); ?>" data-jib-image-id="stamp">
+							<div class="jib-logo-row">
+								<div class="jib-logo-preview" data-jib-image-preview="stamp"><?php if ( '' !== $settings['stamp_image_url'] ) : ?><img src="<?php echo esc_url( $settings['stamp_image_url'] ); ?>" alt="پیش‌نمایش مهر فروشگاه"><?php else : ?><span class="dashicons dashicons-format-image" aria-hidden="true"></span><?php endif; ?></div>
+								<div class="jib-logo-actions">
+									<input id="jib-stamp-image-url" type="url" name="invoice_settings[stamp_image_url]" value="<?php echo esc_attr( $settings['stamp_image_url'] ); ?>" placeholder="بارگذاری یا انتخاب تصویر مهر" data-jib-image-url="stamp">
+									<div><button class="button" type="button" data-jib-select-image="stamp">بارگذاری تصویر مهر</button> <button class="button" type="button" data-jib-remove-image="stamp">حذف مهر</button></div>
+									<p>تصویر در بخش پایین فاکتور چاپ می‌شود. فایل PNG با پس‌زمینهٔ شفاف نتیجهٔ بهتری دارد.</p>
+								</div>
+							</div>
+						</div>
+					</div>
+					<?php jluxe_invoice_render_toggle( 'show_stamp', 'نمایش بخش مهر', 'جای مهر پایین فاکتور نمایش داده شود؛ اگر تصویر بارگذاری شده باشد همان‌جا چاپ می‌شود.', (bool) $settings['show_stamp'] ); ?>
 					<?php jluxe_invoice_render_toggle( 'auto_print', 'بازکردن پنجرهٔ چاپ', 'پس از بارگذاری فاکتور، پنجرهٔ چاپ مرورگر باز شود؛ افزودن noprint=1 به لینک آن را متوقف می‌کند.', (bool) $settings['auto_print'] ); ?>
 				</section>
 				<footer class="jib-form-footer"><span>سربرگ و جدول از اطلاعات واقعی سفارش رندر می‌شوند.</span><button class="button button-primary" type="submit">ذخیرهٔ ظاهر فاکتور</button></footer>
@@ -628,6 +666,8 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 	$totals  = isset( $data['totals'] ) && is_array( $data['totals'] ) ? $data['totals'] : array();
 	$currency = isset( $data['currency'] ) && is_string( $data['currency'] ) ? $data['currency'] : '';
 	$logo_url = ! empty( $seller['show_logo'] ) && ! empty( $seller['company_logo_url'] ) ? (string) $seller['company_logo_url'] : '';
+	$stamp_url = ! empty( $seller['show_stamp'] ) && ! empty( $seller['stamp_image_url'] ) ? (string) $seller['stamp_image_url'] : '';
+	$show_stamp = ! array_key_exists( 'show_stamp', $seller ) || ! empty( $seller['show_stamp'] );
 	$company_name = jluxe_invoice_plain_text( $seller['company_name'] ?? '' );
 	$company_address = jluxe_invoice_plain_text( $seller['company_address'] ?? '' );
 	$company_postcode = jluxe_invoice_plain_text( $seller['company_postcode'] ?? '' );
@@ -664,7 +704,7 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 			*{box-sizing:border-box}
 			html,body{margin:0;min-height:100%;direction:rtl}
 			body{padding:18px;background:#f3f4f6;color:#1F2937;font-family:JLuxeInvoice,Tahoma,Arial,sans-serif;font-size:12px;line-height:1.8;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-			@page{size:<?php echo esc_html( $letter ); ?> portrait;margin:8mm}
+			@page{size:<?php echo esc_html( $letter ); ?> portrait;margin:5mm}
 			.size-selector{width:100%;max-width:210mm;margin:0 auto 12px;display:flex;align-items:center;gap:8px}.invoice-a5 .size-selector{max-width:148mm}
 			.size-selector a,.size-selector span,.invoice-print-button{display:inline-flex;min-height:34px;align-items:center;justify-content:center;padding:0 13px;border:1px solid #d8dee8;border-radius:7px;background:#fff;color:#334155;text-decoration:none;font:inherit;cursor:pointer}
 			.size-selector .active{border-color:#A313B9;background:#FAE8FD;color:#7A0F8A;font-weight:700}
@@ -684,15 +724,15 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 			.party-info strong{color:#475569}
 			.invoice-top-row .top-sender{align-self:stretch}
 			.products-table-wrapper{width:100%;overflow:visible;border:1px solid #e5e7eb;border-radius:7px}
-			.products-table{width:100%;border-collapse:collapse;font-size:10px;line-height:1.65}
-			.products-table th,.products-table td{padding:6px 5px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:top}
+			.products-table{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:10px;line-height:1.65}
+			.products-table th,.products-table td{padding:6px 5px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:top;overflow-wrap:anywhere;word-break:normal}
 			.products-table thead th{background:#FAE8FD;color:#1F2937;font-weight:700}
 			.products-table tbody tr:last-child td{border-bottom:0}
 			.products-table .row-number-cell{width:7%;white-space:nowrap}
 			.products-table .product-name-cell{width:31%;text-align:right;overflow-wrap:anywhere}
 			.products-table .total-row{background:#fafafa;font-weight:700}
 			.products-table .total-row td{vertical-align:middle}
-			.price-cell{white-space:nowrap}
+			.price-cell{white-space:nowrap;overflow-wrap:anywhere}
 			.buyer-financial{display:none;margin-top:8px;padding:8px 10px;border:1px solid #e5e7eb;border-radius:7px}
 			.buyer-financial-item{display:flex;justify-content:space-between;gap:10px;padding:2px 0;font-size:10px}
 			.bf-label{color:#475569}
@@ -703,16 +743,59 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 			.summary-value{margin-top:2px;font-size:11px;font-weight:700;overflow-wrap:anywhere}
 			.summary-box.total{border-color:#A313B9;background:#FAE8FD}
 			.invoice-footer{margin-top:14px;padding-top:8px;border-top:1px solid #e5e7eb;color:#475569;text-align:center;font-size:10px}
+			.invoice-stamp{display:flex;min-height:30mm;align-items:center;justify-content:flex-start;gap:8px;margin-top:8mm;break-inside:avoid;page-break-inside:avoid}
+			.invoice-stamp-label{align-self:flex-start;color:#334155;font-size:9px;font-weight:700;white-space:nowrap}
+			.invoice-stamp-image{display:block;width:auto;height:auto;max-width:42mm;max-height:28mm;object-fit:contain}
+			.invoice-stamp-placeholder{display:grid;width:42mm;height:25mm;place-items:center;border:1px dashed #94a3b8;border-radius:4px;color:#64748b;font-size:9px}
 			.invoice-a5 .invoice-container{font-size:10px}
 			.invoice-a5 .invoice-top-row{gap:6px}
 			.invoice-a5 .top-buyer,.invoice-a5 .top-sender{padding:7px}
-			.invoice-a5 .products-table{font-size:8px}
-			.invoice-a5 .products-table th,.invoice-a5 .products-table td{padding:4px 3px}
+			.invoice-a5 .products-table{font-size:7.2px;line-height:1.45}
+			.invoice-a5 .products-table th,.invoice-a5 .products-table td{padding:3px 2px}
+			.invoice-a5 .products-table th:nth-child(1),.invoice-a5 .products-table td:nth-child(1){width:6%}
+			.invoice-a5 .products-table th:nth-child(2),.invoice-a5 .products-table td:nth-child(2){width:27%}
+			.invoice-a5 .products-table th:nth-child(3),.invoice-a5 .products-table td:nth-child(3){width:13%}
+			.invoice-a5 .products-table th:nth-child(4),.invoice-a5 .products-table td:nth-child(4){width:8%}
+			.invoice-a5 .products-table th:nth-child(5),.invoice-a5 .products-table td:nth-child(5){width:15%}
+			.invoice-a5 .products-table th:nth-child(6),.invoice-a5 .products-table td:nth-child(6){width:14%}
+			.invoice-a5 .products-table th:nth-child(7),.invoice-a5 .products-table td:nth-child(7){width:17%}
+			.invoice-a5 .price-cell{white-space:normal;overflow-wrap:anywhere;word-break:break-all}
 			.invoice-a5 .buyer-financial{display:block}
 			.invoice-a5 .summary-section{display:none}
 			.invoice-a5 .invoice-footer{margin-top:8px}
+			.invoice-a5 .invoice-stamp{min-height:24mm;margin-top:5mm}
+			.invoice-a5 .invoice-stamp-image{max-width:36mm;max-height:22mm}
+			.invoice-a5 .invoice-stamp-placeholder{width:36mm;height:20mm}
 			@media(max-width:650px){body{padding:10px}.invoice-container{max-width:100%;overflow-x:auto}.invoice-top-row{grid-template-columns:1fr}.invoice-meta{font-size:9px}.products-table{min-width:620px}.size-selector{flex-wrap:wrap}}
-			@media print{html,body{min-height:0;background:#fff}body{padding:0}.size-selector{display:none}.invoice-container{width:auto!important;min-height:0!important;margin:0;padding:0;border:0;border-radius:0;box-shadow:none}.invoice-a5 .invoice-container{padding:0}.top-buyer,.top-sender,.summary-box,.buyer-financial{break-inside:avoid;page-break-inside:avoid}.products-table thead{display:table-header-group}.products-table tr{break-inside:avoid;page-break-inside:avoid}.invoice-footer{break-inside:avoid;page-break-inside:avoid}.invoice-print-button{display:none}}
+			@media print{
+				html,body{width:100%;min-height:0;margin:0;padding:0;background:#fff!important;color:#000!important}
+				body,body *{color:#000!important;text-shadow:none!important;box-shadow:none!important}
+				body{font-size:9pt;-webkit-print-color-adjust:economy;print-color-adjust:economy}
+				.size-selector,.invoice-print-button{display:none!important}
+				.invoice-container{width:100%!important;max-width:100%!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important;border:0!important;border-radius:0!important;background:#fff!important}
+				.invoice-top-row{grid-template-columns:1.25fr .9fr;gap:2mm;margin-bottom:3mm}
+				.top-buyer,.top-sender,.summary-box,.buyer-financial{break-inside:avoid;page-break-inside:avoid;background:#fff!important;border-color:#555!important}
+				.party-label,.summary-box.total,.products-table thead th{background:#fff!important;color:#000!important}
+				.party-label{border:1px solid #555!important}
+				.products-table-wrapper{width:100%!important;max-width:100%!important;overflow:visible!important;border-color:#555!important}
+				.products-table{width:100%!important;max-width:100%!important;table-layout:fixed!important}
+				.products-table th,.products-table td{border-color:#777!important}
+				.products-table thead{display:table-header-group}
+				.products-table tr{break-inside:avoid;page-break-inside:avoid}
+				.invoice-footer,.invoice-stamp{break-inside:avoid;page-break-inside:avoid}
+				.invoice-stamp-placeholder{border-color:#777!important}
+				.invoice-a5 .invoice-container{width:100%!important;max-width:100%!important;padding:0!important}
+				.invoice-a5 .products-table{font-size:7pt!important;line-height:1.35}
+				.invoice-a5 .products-table th,.invoice-a5 .products-table td{padding:1.2mm .6mm!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-all!important}
+				.invoice-a5 .products-table th:nth-child(1),.invoice-a5 .products-table td:nth-child(1){width:6%!important}
+				.invoice-a5 .products-table th:nth-child(2),.invoice-a5 .products-table td:nth-child(2){width:27%!important}
+				.invoice-a5 .products-table th:nth-child(3),.invoice-a5 .products-table td:nth-child(3){width:13%!important}
+				.invoice-a5 .products-table th:nth-child(4),.invoice-a5 .products-table td:nth-child(4){width:8%!important}
+				.invoice-a5 .products-table th:nth-child(5),.invoice-a5 .products-table td:nth-child(5){width:15%!important}
+				.invoice-a5 .products-table th:nth-child(6),.invoice-a5 .products-table td:nth-child(6){width:14%!important}
+				.invoice-a5 .products-table th:nth-child(7),.invoice-a5 .products-table td:nth-child(7){width:17%!important}
+				.invoice-a5 .price-cell{white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-all!important}
+			}
 		</style>
 	</head>
 	<body class="invoice-<?php echo esc_attr( $size ); ?>" data-auto-print="<?php echo $auto_print ? '1' : '0'; ?>">
@@ -778,6 +861,12 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 				<div class="summary-box total"><div class="summary-label">مجموع سفارش</div><div class="summary-value"><?php echo jluxe_invoice_money_html( $totals['order'] ?? 0, $currency ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wc_price() is sanitized with wp_kses_post. ?></div></div>
 			</div>
 			<?php if ( '' !== $footer_text ) : ?><footer class="invoice-footer"><?php echo esc_html( $footer_text ); ?></footer><?php endif; ?>
+			<?php if ( $show_stamp ) : ?>
+				<section class="invoice-stamp" aria-label="مهر فروشگاه">
+					<span class="invoice-stamp-label">مهر فروشگاه:</span>
+					<?php if ( '' !== $stamp_url ) : ?><img class="invoice-stamp-image" src="<?php echo esc_url( $stamp_url ); ?>" alt="مهر فروشگاه"><?php else : ?><span class="invoice-stamp-placeholder">محل مهر فروشگاه</span><?php endif; ?>
+				</section>
+			<?php endif; ?>
 		</main>
 		<?php if ( '' !== $print_script_url ) : ?><script src="<?php echo esc_url( $print_script_url ); ?>" defer></script><?php endif; ?>
 	</body>

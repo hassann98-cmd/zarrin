@@ -12,22 +12,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$jluxe_is_guided_checkout = function_exists( 'jluxe_checkout_layout' ) && 'guided' === jluxe_checkout_layout() && is_file( __DIR__ . '/form-checkout-guided.php' );
-if ( $jluxe_is_guided_checkout ) : ?>
-<div class="jluxe-guided-checkout__before-form-notices" data-guided-before-form-notices aria-hidden="false">
-<?php endif; ?>
-<?php do_action( 'woocommerce_before_checkout_form', $checkout ); ?>
-<?php if ( $jluxe_is_guided_checkout ) : ?>
-</div>
-<?php endif; ?>
+do_action( 'woocommerce_before_checkout_form', $checkout );
 
-<?php if ( ! $checkout->is_registration_enabled() && $checkout->is_registration_required() && ! is_user_logged_in() ) {
+if ( ! $checkout->is_registration_enabled() && $checkout->is_registration_required() && ! is_user_logged_in() ) {
 	echo esc_html( apply_filters( 'woocommerce_checkout_must_be_logged_in_message', __( 'You must be logged in to checkout.', 'woocommerce' ) ) );
-	return;
-}
-
-if ( $jluxe_is_guided_checkout ) {
-	include __DIR__ . '/form-checkout-guided.php';
 	return;
 }
 
@@ -69,17 +57,6 @@ jluxe_render_checkout_stepper( 'shipping' );
 				 */
 				?>
 				<div id="jluxe-payment-column">
-					<?php if ( function_exists( 'wc_coupons_enabled' ) && wc_coupons_enabled() ) : ?>
-						<section class="jluxe-checkout-coupon" data-classic-checkout-coupon aria-labelledby="jluxe-classic-checkout-coupon-title">
-							<h3 id="jluxe-classic-checkout-coupon-title" class="jluxe-checkout-coupon__title">کد تخفیف</h3>
-							<label class="jluxe-checkout-coupon__label" for="jluxe-classic-checkout-coupon-code">کد تخفیف</label>
-							<div class="jluxe-checkout-coupon__controls">
-								<input id="jluxe-classic-checkout-coupon-code" type="text" data-classic-checkout-coupon-input autocomplete="off" aria-describedby="jluxe-classic-checkout-coupon-status" />
-								<button type="button" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary" data-classic-checkout-coupon-apply>اعمال کد</button>
-							</div>
-							<p id="jluxe-classic-checkout-coupon-status" class="jluxe-checkout-coupon__status" data-classic-checkout-coupon-status role="status" aria-live="polite" hidden></p>
-						</section>
-					<?php endif; ?>
 					<?php woocommerce_checkout_payment(); ?>
 				</div>
 			</div>

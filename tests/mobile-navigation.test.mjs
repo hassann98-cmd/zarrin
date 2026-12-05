@@ -300,6 +300,7 @@ test("mobile overlays and inline popovers clear the sticky header and dock", () 
   const headerZ = Number(layering.match(/#masthead \.jluxe-header-bar \{\s*z-index: (\d+);/)?.[1]);
   const headerResultsZ = Number(layering.match(/#masthead \.jluxe-header-bar:has\(\.jluxe-header-search-results--mobile\)\s*\{\s*z-index:\s*(\d+);/)?.[1]);
   const dockZ = Number(layering.match(/\.jluxe-mobile-nav\[data-jluxe-mobile-nav-dock\] \{\s*z-index: (\d+);/)?.[1]);
+  const dockAboveSuggestionZ = Number(storefrontStyles.match(/body:has\(\.jluxe-pa:not\(\.hidden\)\) \.jluxe-mobile-nav\[data-jluxe-mobile-nav-dock\]\s*\{\s*z-index: (\d+);/)?.[1]);
   const drawerZ = Number(drawerStateSource.match(/MOBILE_DRAWER_Z_INDEX = (\d+)/)?.[1]);
   const [assistantOpenZ, assistantIdleZ] = assistantSource
     .match(/zIndex: isMobile && open \? (\d+) : (\d+)/)
@@ -308,13 +309,14 @@ test("mobile overlays and inline popovers clear the sticky header and dock", () 
 
   assert.equal(headerZ, 130, "the sticky search/logo header keeps its established layer");
   assert.equal(skipLinkZ, 150, "the focused skip link remains visible above the sticky header");
-  assert.equal(dockZ, 160, "the mobile dock keeps its established layer");
+  assert.equal(dockZ, 160, "the mobile dock keeps its established base layer");
+  assert.equal(dockAboveSuggestionZ, 195, "the mobile dock remains tappable above the post-add suggestions overlay");
   assert.equal(sortZ, 165, "the catalog sort menu can be used above the dock");
   assert.equal(headerResultsZ, 165, "mobile header search suggestions can be used above the dock");
   assert.equal(drawerZ, 170, "cart and category drawers cover both sticky controls");
   assert.equal(assistantIdleZ, 90, "the closed/desktop assistant launcher preserves its base layer");
   assert.equal(assistantOpenZ, 180, "the open mobile assistant covers sticky chrome and drawers");
-  assert.equal(suggestionZ, 190, "the post-add suggestions sheet covers mobile chrome");
+  assert.equal(suggestionZ, 190, "the post-add suggestions sheet covers the page while the dock has its explicit reachable layer");
   assert.equal(reviewZ, 200, "the review dialog covers mobile chrome");
   assert.equal(filterZ, 200, "the catalog filter drawer covers mobile chrome");
   assert.equal(variationZ, 210, "the product-card variation picker covers mobile chrome");
