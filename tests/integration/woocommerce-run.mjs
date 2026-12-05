@@ -897,24 +897,36 @@ try {
     const termsPageId = await phpJson(`
       $id=wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>'Integration terms','post_content'=>'Sandbox checkout terms'));
       update_option('woocommerce_terms_page_id',$id);
-      return $id;
+      $userId=wp_insert_user(array('user_login'=>'woo-integration-buyer','user_pass'=>'integration-only-password-2026','user_email'=>'integration-buyer@example.com','role'=>'customer'));
+      if (is_wp_error($userId)) throw new RuntimeException($userId->get_error_message());
+      update_user_meta($userId,'billing_email','integration-buyer@example.com');
+      return array('termsPageId'=>$id,'userId'=>$userId);
     `);
+    const orderLogin = await request(`${root}?rest_route=${encodeURIComponent('/jluxe/v1/auth/login')}`, {
+      body: { login: "woo-integration-buyer", password: "integration-only-password-2026" },
+    });
+    const orderSession = await getSession();
+    check(
+      termsPageId.termsPageId > 0 && termsPageId.userId > 0 &&
+        orderLogin.status === 200 && orderLogin.json().success === true && orderSession.auth.isLoggedIn,
+      "The real checkout runs as an authenticated customer with a saved account email, matching the theme's email-free checkout fields",
+    );
     const orderSimple = await ajax({
-      action: "jluxe_cart", nonce: session.cartNonce, op: "add",
+      action: "jluxe_cart", nonce: orderSession.cartNonce, op: "add",
       product_id: String(fixtures.simple), quantity: "1",
     });
     const orderVariable = await ajax({
-      action: "jluxe_cart", nonce: session.cartNonce, op: "add",
+      action: "jluxe_cart", nonce: orderSession.cartNonce, op: "add",
       product_id: String(fixtures.variable), variation_id: String(fixtures.variation),
       quantity: "1", [`attribute_${fixtures.taxonomy}`]: "red",
     });
     const orderCoupon = await ajax({
-      action: "jluxe_cart", nonce: session.cartNonce, op: "apply_coupon",
+      action: "jluxe_cart", nonce: orderSession.cartNonce, op: "apply_coupon",
       coupon_code: "integration-fixed",
     });
     check(
-      termsPageId > 0 && orderSimple.json().success === true &&
-        orderVariable.json().success === true && orderCoupon.json().success === true,
+      orderSimple.json().success === true && orderVariable.json().success === true &&
+        orderCoupon.json().success === true,
       "The isolated order fixture has a shippable cart, a real coupon, and a required terms page",
     );
 
@@ -936,7 +948,6 @@ try {
       billing_address_1: "10 Integration Road",
       billing_postcode: "90001",
       billing_phone: "09120000000",
-      billing_email: "integration-buyer@example.com",
       shipping_first_name: "Integration",
       shipping_last_name: "Buyer",
       shipping_country: "US",
@@ -993,6 +1004,7 @@ try {
         'billingCity'=>$order->get_billing_city(),
         'billingPostcode'=>$order->get_billing_postcode(),
         'billingPhone'=>$order->get_billing_phone(),
+        'billingEmail'=>$order->get_billing_email(),
         'items'=>count($order->get_items()),
         'couponCodes'=>$order->get_coupon_codes(),
         'shippingMethod'=>isset($shipping[0])?$shipping[0]->get_method_id():'',
