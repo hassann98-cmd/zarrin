@@ -936,7 +936,7 @@ try {
       billing_address_1: "10 Integration Road",
       billing_postcode: "90001",
       billing_phone: "09120000000",
-      billing_email: "integration-buyer@example.test",
+      billing_email: "integration-buyer@example.com",
       shipping_first_name: "Integration",
       shipping_last_name: "Buyer",
       shipping_country: "US",
