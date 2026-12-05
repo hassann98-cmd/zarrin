@@ -47,7 +47,7 @@
     });
   }
   function normalizePhone(value) {
-    var match = normalizeDigits(value).replace(/[\s()\-]+/g, '').match(/^(?:(?:\+|00)?98|0)?(9[0-9]{9})$/);
+    var match = normalizeDigits(value).replace(/[\s()\-]+/g, '').match(/^(?:(?:\+|00)?98(?:0)?|0)?(9[0-9]{9})$/);
     return match ? match[1] : '';
   }
   function buildFilterUrl(base, current, values) {

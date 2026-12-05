@@ -47,8 +47,11 @@ test("R12 Persian/Arabic digits and strict mobile normalization match PHP", () =
     "۰۹۱۲۰۰۰۰۰۰۰",
     "٠٩١٢٠٠٠٠٠٠٠",
     "+98 (912) 000-0000",
+    "+98 (0912) 000-0000",
     "00989120000000",
+    "009809120000000",
     "989120000000",
+    "9809120000000",
     "9120000000",
   ]) {
     assert.equal(normalizePhone(phone), "9120000000");

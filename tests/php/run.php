@@ -758,7 +758,7 @@ $settings['sms']['provider'] = 'kavenegar';
 update_test_settings($settings);
 update_option(JLUXE_SMS_API_KEY_OPTION, 'dummy-test-key');
 
-foreach (array('09120000000','۰۹۱۲۰۰۰۰۰۰۰','٠٩١٢٠٠٠٠٠٠٠','+98 (912) 000-0000','00989120000000','989120000000','9120000000') as $input) {
+foreach (array('09120000000','۰۹۱۲۰۰۰۰۰۰۰','٠٩١٢٠٠٠٠٠٠٠','+98 (912) 000-0000','+98 (0912) 000-0000','00989120000000','009809120000000','989120000000','9809120000000','9120000000') as $input) {
 	check(jluxe_normalize_phone($input) === '9120000000', 'R12 mobile digits/prefix accepted: '.$input);
 }
 foreach (array('abc09120000000','12309120000000','009909120000000','9120000000extra','۱۲۳۴','02112345678') as $input) {
@@ -9622,21 +9622,26 @@ check(
 	$r267_city_validation_hook_registered,
 	'R267 city/province validation rejects only a known cross-province mismatch, accepts ZWNJ variants/unknown cities/non-Iran addresses, and checks a separately supplied shipping address'
 );
-$r_checkout_phone_errors = new class() {
-	public $items = array();
-	public function add( $code, $message, $data = array() ) { $this->items[] = array( 'code' => $code, 'message' => $message, 'data' => $data ); }
+$r_checkout_phone_make_errors = static function () {
+	return new class() {
+		public $items = array();
+		public function add( $code, $message, $data = array() ) { $this->items[] = array( 'code' => $code, 'message' => $message, 'data' => $data ); }
+	};
 };
-jluxe_validate_checkout_mobile_number( array( 'billing_country' => 'IR', 'billing_phone' => '۰۹۱۲۳۴۵۶۷۸۹' ), $r_checkout_phone_errors );
-$r_checkout_phone_persian_accepted = empty( $r_checkout_phone_errors->items );
-jluxe_validate_checkout_mobile_number( array( 'billing_country' => 'IR', 'billing_phone' => '+98 912 345 6789' ), $r_checkout_phone_errors );
-$r_checkout_phone_international_accepted = empty( $r_checkout_phone_errors->items );
+$r_checkout_phone_accepted = true;
+foreach ( array( '۰۹۱۲۳۴۵۶۷۸۹', '+989123456789', '989123456789', '+9809123456789', '9809123456789', '00989123456789', '009809123456789' ) as $r_phone_input ) {
+	$r_phone_errors = $r_checkout_phone_make_errors();
+	jluxe_validate_checkout_mobile_number( array( 'billing_country' => 'IR', 'billing_phone' => $r_phone_input ), $r_phone_errors );
+	$r_checkout_phone_accepted = $r_checkout_phone_accepted && empty( $r_phone_errors->items );
+}
+$r_checkout_phone_errors = $r_checkout_phone_make_errors();
 jluxe_validate_checkout_mobile_number( array( 'billing_country' => 'IR', 'billing_phone' => '09123' ), $r_checkout_phone_errors );
 $r_checkout_phone_invalid_error = $r_checkout_phone_errors->items[0] ?? array();
 check(
-	$r_checkout_phone_persian_accepted && $r_checkout_phone_international_accepted &&
+	$r_checkout_phone_accepted &&
 	'jluxe_invalid_billing_mobile' === ( $r_checkout_phone_invalid_error['code'] ?? '' ) &&
 	'billing_phone' === ( $r_checkout_phone_invalid_error['data']['id'] ?? '' ),
-	'checkout accepts Persian digits and +98 mobile formats while identifying an invalid number on the phone field'
+	'checkout normalizes local 0, 98, +98 and 0098 Iranian mobile prefixes to the same number and still rejects malformed input'
 );
 
 check(

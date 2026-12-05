@@ -736,12 +736,7 @@ function jluxe_validate_checkout_mobile_number( $data, $errors ): void {
 		return; // Required/optional status remains controlled by WooCommerce checkout field settings.
 	}
 	$phone = preg_replace( '/[^0-9+]/', '', $phone );
-	if ( 0 === strpos( $phone, '+98' ) ) {
-		$phone = '0' . substr( $phone, 3 );
-	} elseif ( 0 === strpos( $phone, '0098' ) ) {
-		$phone = '0' . substr( $phone, 4 );
-	}
-	if ( ! preg_match( '/^09[0-9]{9}$/', $phone ) ) {
+	if ( '' === jluxe_normalize_phone( $phone ) ) {
 		$errors->add(
 			'jluxe_invalid_billing_mobile',
 			'شمارهٔ موبایل معتبر نیست؛ شماره‌ای مانند ۰۹۱۲۳۴۵۶۷۸۹ وارد کنید.',

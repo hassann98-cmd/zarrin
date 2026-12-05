@@ -12,7 +12,7 @@ function jluxe_ascii_digits( string $value ): string {
 /** Iranian mobile numbers only; never turn arbitrary trailing digits into an identity. */
 function jluxe_normalize_phone( string $phone ): string {
 	$phone = preg_replace( '/[\s()\-]+/u', '', jluxe_ascii_digits( $phone ) );
-	if ( ! is_string( $phone ) || ! preg_match( '/^(?:(?:\+|00)?98|0)?(9[0-9]{9})$/D', $phone, $match ) ) {
+	if ( ! is_string( $phone ) || ! preg_match( '/^(?:(?:\+|00)?98(?:0)?|0)?(9[0-9]{9})$/D', $phone, $match ) ) {
 		return '';
 	}
 	return $match[1];
