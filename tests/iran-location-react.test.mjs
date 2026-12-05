@@ -80,7 +80,7 @@ test("React location picker searches, switches provinces synchronously, and subm
   await act(async () => provinceTrigger.click());
   const provinceSearch = window.document.querySelector(".jluxe-location-picker__search");
   await act(async () => {
-    provinceSearch.value = "خراسان";
+    provinceSearch.value = "خراسان رضوي";
     provinceSearch.dispatchEvent(new window.Event("input", { bubbles: true }));
   });
   const provinceOption = Array.from(window.document.querySelectorAll(".jluxe-location-picker__option")).find((button) => button.textContent === "خراسان رضوی");

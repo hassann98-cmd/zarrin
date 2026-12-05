@@ -740,7 +740,8 @@ function jluxeHaptic() {
 	function setPending(pending) {
 		refreshPending = !!pending;
 		button.disabled = refreshPending;
-		button.removeAttribute("aria-busy");
+		if (refreshPending) button.setAttribute("aria-busy", "true");
+		else button.removeAttribute("aria-busy");
 		if (error && refreshPending) {
 			error.textContent = "در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید.";
 			error.hidden = false;
@@ -5253,49 +5254,7 @@ function jluxeEnhanceShopSort(root) {
 })();
 
 
-/** Keep the separately rendered place-order control in sync with live WooCommerce totals. */
-(function () {
-	var form = document.querySelector("form.checkout");
-	var button = document.getElementById("place_order");
-	if (!form || !button || !window.jQuery) return;
-	var pendingRequests = 0;
-	var refreshPending = false;
-	var error = document.querySelector("[data-jluxe-payment-error]");
-	function setPending(pending) {
-		refreshPending = !!pending;
-		button.disabled = refreshPending;
-		button.removeAttribute("aria-busy");
-		if (error && refreshPending) {
-			error.textContent = "در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید.";
-			error.hidden = false;
-			error.setAttribute("data-jluxe-checkout-refresh-pending", "");
-		} else if (error && error.hasAttribute("data-jluxe-checkout-refresh-pending")) {
-			error.hidden = true;
-			error.removeAttribute("data-jluxe-checkout-refresh-pending");
-		}
-	}
-	function isOrderReviewRequest(settings) {
-		return /(?:[?&])wc-ajax=update_order_review(?:&|$)/.test(String(settings && settings.url || ""));
-	}
-	window.jQuery(document.body).on("update_checkout.jluxeCheckoutRefresh", function () { setPending(true); });
-	window.jQuery(document).on("ajaxSend.jluxeCheckoutRefresh", function (_event, _xhr, settings) {
-		if (isOrderReviewRequest(settings)) { pendingRequests += 1; setPending(true); }
-	});
-	window.jQuery(document).on("ajaxComplete.jluxeCheckoutRefresh", function (_event, _xhr, settings) {
-		if (!isOrderReviewRequest(settings)) return;
-		pendingRequests = Math.max(0, pendingRequests - 1);
-		if (pendingRequests === 0) setPending(false);
-	});
-	window.jQuery(document.body).on("updated_checkout.jluxeCheckoutRefresh", function () {
-		if (pendingRequests === 0) setPending(false);
-	});
-	document.addEventListener("submit", function (event) {
-		if (event.target === form && refreshPending) {
-			event.preventDefault();
-			event.stopImmediatePropagation();
-		}
-	}, true);
-})();
+
 
 /* @jluxe-bundle:cart-checkout:end */
 

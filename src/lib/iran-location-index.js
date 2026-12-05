@@ -39,6 +39,8 @@ export function normalizeIranPlaceName(value) {
   return String(value ?? "")
     .replace(/[يى]/g, "ی")
     .replace(/ك/g, "ک")
+    .replace(/[آأإٱ]/g, "ا")
+    .replace(/[ةۀ]/g, "ه")
     .replace(/ـ/g, "")
     .replace(NORMALIZE_RE, "")
     .trim()

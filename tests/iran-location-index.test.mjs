@@ -32,6 +32,8 @@ test("WooCommerce's official state codes are the keys while legacy and source da
   assert.equal(merged.codeForState("THR"), "THR");
   assert.equal(merged.codeForState("تهران"), "THR");
   assert.equal(normalizeIranPlaceName("خراسان‌رضوی"), normalizeIranPlaceName("خراسان رضوی"));
+  assert.equal(normalizeIranPlaceName("آذربایجان شرقی"), normalizeIranPlaceName("اذربايجان‌شرقى"));
+  assert.equal(normalizeIranPlaceName("کهگیلویه"), normalizeIranPlaceName("کهگیلویة"));
 });
 
 test("versioned localStorage is validated, corrupt entries fall back to trusted source data", () => {

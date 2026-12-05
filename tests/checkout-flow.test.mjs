@@ -54,7 +54,7 @@ const checkoutKeyboardScript = extractDocumentedIife(
 );
 const checkoutDigitsScript = extractDocumentedIife(
   " * R289 — ارقامِ فارسی/عربی را پیش از validation",
-  "/** Keep the separately rendered place-order control in sync with live WooCommerce totals.",
+  "/* @jluxe-bundle:cart-checkout:end */",
 );
 const paginationScript = extractDocumentedIife(
   " * اینپوتِ پرشِ صفحه در پاژینیشنِ آرشیوِ محصولات",
@@ -974,12 +974,15 @@ test("checkout uses one responsive WooCommerce form with no staged or guided lay
 });
 
 test("a live WooCommerce order-review refresh blocks only stale place-order submission", (t) => {
+  assert.equal((source.match(/Keep the separately rendered place-order control in sync with live WooCommerce totals\./g) || []).length, 1, "the checkout refresh handler is included only once in the combined bundle");
+  assert.match(checkoutScript, /button\.setAttribute\("aria-busy", "true"\)/);
   const { window, $ } = bootCheckout({ shippingRates: ["flat_rate:1"], paymentMethods: ["bacs"] });
   t.after(() => window.close());
   const { document } = window;
   const button = document.getElementById("place_order");
   $(document.body).trigger("update_checkout");
   assert.equal(button.disabled, true);
+  assert.equal(button.getAttribute("aria-busy"), "true");
   assert.match(document.querySelector("[data-jluxe-payment-error]").textContent, /در حال به‌روزرسانی مبلغ/);
   const request = { url: "https://shop.test/?wc-ajax=update_order_review" };
   $(document).trigger("ajaxSend", [{}, request]);
@@ -988,6 +991,7 @@ test("a live WooCommerce order-review refresh blocks only stale place-order subm
   assert.equal(blocked.reachedForm, false);
   $(document).trigger("ajaxComplete", [{}, request]);
   assert.equal(button.disabled, false);
+  assert.equal(button.hasAttribute("aria-busy"), false);
   assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true);
   assert.equal(dispatchSubmit(window).reachedForm, true);
 });

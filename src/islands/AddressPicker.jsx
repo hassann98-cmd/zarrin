@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { getIranLocationIndex } from "../lib/iran-location-data.js";
+import { normalizeIranPlaceName } from "../lib/iran-location-index.js";
 import { j as e } from "../lib/jsx.js";
 
 function nativeField(id) {
@@ -45,9 +46,9 @@ function LocationCombobox({ label, value, options, placeholder, disabled, onSele
   const [query, setQuery] = useState("");
   const selected = options.find((option) => option.value === value);
   const filtered = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase("fa-IR");
+    const needle = normalizeIranPlaceName(query);
     return needle
-      ? options.filter((option) => option.label.toLocaleLowerCase("fa-IR").includes(needle))
+      ? options.filter((option) => normalizeIranPlaceName(option.label).includes(needle))
       : options;
   }, [options, query]);
 

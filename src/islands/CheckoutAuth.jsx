@@ -119,6 +119,9 @@ export default function CheckoutAuth({ root }) {
   function addAddress() {
     setSelected(-1);
     ["billing_address_1", "billing_address_2", "billing_postcode", "billing_state", "billing_city"].forEach((id) => writeField(id, ""));
+    if (field("ship-to-different-address-checkbox")?.checked) {
+      ["shipping_address_1", "shipping_address_2", "shipping_postcode", "shipping_state", "shipping_city"].forEach((id) => writeField(id, ""));
+    }
     field("billing_address_1")?.scrollIntoView({ behavior: "smooth", block: "center" });
     field("billing_address_1")?.focus({ preventScroll: true });
     setMessage("آدرس جدید را در فرم تسویه‌حساب وارد کنید.");

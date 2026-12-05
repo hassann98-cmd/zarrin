@@ -55,6 +55,7 @@ test("guest OTP login stays on checkout, returns saved profile data, and synchro
   assert.match(authIsland, /applyAddress\(nextProfile\.addresses\[0\]\.address/);
   assert.match(authIsland, /billing_state/);
   assert.match(authIsland, /billing_city/);
+  assert.match(authIsland, /shipping_state.*shipping_city/);
   assert.match(authIsland, /credentials: "same-origin"/);
   assert.match(authJs, /function installCheckoutDigitNormalization/);
   assert.match(authJs, /function installCheckoutErrorFocus/);
