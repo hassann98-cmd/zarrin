@@ -2051,13 +2051,34 @@ function jluxeEnhanceShopSort(root) {
 			return String(stateSelect.value || "").trim().toUpperCase();
 		}
 
+		var provinceCodesByName = {
+			"تهران": "THR", "البرز": "ABZ", "آذربایجانشرقی": "EAZ", "آذربایجانغربی": "WAZ",
+			"اردبیل": "ADL", "اصفهان": "ESF", "ایلام": "ILM", "بوشهر": "BHR",
+			"چهارمحالوبختیاری": "CHB", "چهارمحالبختیاری": "CHB", "خوزستان": "KHZ", "فارس": "FRS",
+			"قزوین": "GZN", "گیلان": "GIL", "گلستان": "GLS", "لرستان": "LRS", "مرکزی": "MKZ",
+			"مازندران": "MZN", "هرمزگان": "HRZ", "همدان": "HDN", "یزد": "YZD",
+			"کرمانشاه": "KRH", "کرمان": "KRN", "کردستان": "KRD", "کهگیلویهوبویراحمد": "KBD",
+			"خراسانجنوبی": "SKH", "خراسانرضوی": "RKH", "خراسانشمالی": "NKH", "سمنان": "SMN",
+			"سیستانوبلوچستان": "SBN", "زنجان": "ZJN", "قم": "QHM"
+		};
+		function normalizeLocationName(value) {
+			return String(value || "").replace(/[يى]/g, "ی").replace(/ك/g, "ک")
+				.replace(/[\s\u200c\u200d\u200e\u200f\ufeff]+/g, "").trim();
+		}
+		function getProvinceMapKey(provinceCode) {
+			if (Array.isArray(cities[provinceCode])) return provinceCode;
+			var provinceOption = stateSelect.options[stateSelect.selectedIndex];
+			var name = provinceOption ? normalizeLocationName(provinceOption.textContent) : "";
+			return provinceCodesByName[name] || "";
+		}
 		function getProvinceCities(provinceCode) {
 			var currentSettings = window.JLuxeThemeSettings || {};
 			var currentCities = currentSettings.iranCities;
 			if (currentCities && "object" === typeof currentCities) {
 				cities = currentCities;
 			}
-			var list = cities[provinceCode];
+			var mapKey = getProvinceMapKey(provinceCode);
+			var list = mapKey ? cities[mapKey] : null;
 			return Array.isArray(list) ? list : [];
 		}
 
@@ -2087,11 +2108,88 @@ function jluxeEnhanceShopSort(root) {
 
 		var renderedProvince = null;
 		var renderedCitySignature = null;
+		var externalCityAwaiting = null;
+		var externalProvinceChange = null;
+		function getCityOptionsSignature() {
+			return Array.prototype.map.call(citySelect.options, function (option) {
+				return String(option.value) + "\u0001" + String(option.textContent || "");
+			}).join("\u0000");
+		}
+		function usesExternalCityControl(provinceCode) {
+			if (/^\d+$/.test(String(provinceCode || ""))) return true;
+			if (Array.prototype.slice.call(citySelect.options, 1).some(function (option) {
+				return /^\d+$/.test(String(option.value || "")) && !/^\d+$/.test(String(option.textContent || "").trim());
+			})) return true;
+			return false;
+		}
+		function hasExternalCityOptionsReady() {
+			return Array.prototype.slice.call(citySelect.options, 1).some(function (option) {
+				return !!option.value && !option.hasAttribute("data-jluxe-saved-location");
+			});
+		}
+		function externalOptionsMatchProvince(list) {
+			if (!list.length) return false;
+			var expected = Object.create(null);
+			list.forEach(function (name) { expected[normalizeLocationName(name)] = true; });
+			return Array.prototype.slice.call(citySelect.options, 1).some(function (option) {
+				return !option.hasAttribute("data-jluxe-saved-location") && !!expected[normalizeLocationName(option.textContent)];
+			});
+		}
+		function refreshSelectWooCity() {
+			if (!window.jQuery) return;
+			try {
+				window.jQuery(citySelect).trigger("change.select2");
+			} catch (error) {
+				// The native select remains usable if optional SelectWoo is absent.
+			}
+		}
+		function setCityDisabled(disabled) {
+			var nextDisabled = !!disabled;
+			if (citySelect.disabled !== nextDisabled) citySelect.disabled = nextDisabled;
+			refreshSelectWooCity();
+		}
+		function syncExternalCityOptions() {
+			var provinceCode = getProvinceCode();
+			var list = getProvinceCities(provinceCode);
+			if (!provinceCode || (!usesExternalCityControl(provinceCode) && list.length)) return;
+			var signature = getCityOptionsSignature();
+			var waitingForThisProvince = externalCityAwaiting && externalCityAwaiting.province === provinceCode;
+			var optionsChanged = waitingForThisProvince && signature !== externalCityAwaiting.signature;
+			var optionsMatch = externalOptionsMatchProvince(list);
+			if (waitingForThisProvince && !optionsChanged && !optionsMatch) {
+				setCityDisabled(true);
+				return;
+			}
+			if (hasExternalCityOptionsReady()) {
+				externalCityAwaiting = null;
+				setCityDisabled(false);
+			} else {
+				setCityDisabled(true);
+			}
+		}
 		function rebuildCityOptions(preserveMode) {
 			var provinceCode = getProvinceCode();
 			var list = getProvinceCities(provinceCode);
 			renderedProvince = provinceCode;
 			renderedCitySignature = list.join("\u0000");
+			// Some Iranian checkout integrations use numeric province/city IDs and
+			// load their own city options asynchronously. Keep their option values
+			// intact; only release the disabled gate once that province's list arrives.
+			if (provinceCode && usesExternalCityControl(provinceCode)) {
+				var optionsSignature = getCityOptionsSignature();
+				var waitingForThisProvince = externalCityAwaiting && externalCityAwaiting.province === provinceCode;
+				var optionsMatch = externalOptionsMatchProvince(list);
+				if (waitingForThisProvince && optionsSignature === externalCityAwaiting.signature && !optionsMatch) {
+					setCityDisabled(true);
+				} else if (hasExternalCityOptionsReady()) {
+					externalCityAwaiting = null;
+					setCityDisabled(false);
+				} else {
+					setCityDisabled(true);
+				}
+				return;
+			}
+			externalCityAwaiting = null;
 			var currentCity = citySelect.value;
 			if ("clear" === preserveMode || !currentCity || ("valid" === preserveMode && list.indexOf(currentCity) === -1)) {
 				currentCity = "";
@@ -2126,16 +2224,7 @@ function jluxeEnhanceShopSort(root) {
 			}
 			// A dependent city control is not interactive until its province has
 			// a usable option list (or a preserved legacy city value).
-			citySelect.disabled = !provinceCode || citySelect.options.length < 2;
-			// Keep SelectWoo's rendered control in sync with both its options and
-			// disabled state without bubbling a second WooCommerce checkout change.
-			if (checkoutForm && window.jQuery) {
-				try {
-					window.jQuery(citySelect).trigger("change.select2");
-				} catch (error) {
-					// The native select remains usable if optional SelectWoo is absent.
-				}
-			}
+			setCityDisabled(!provinceCode || citySelect.options.length < 2);
 		}
 
 		var activeProvince = getProvinceCode();
@@ -2151,6 +2240,20 @@ function jluxeEnhanceShopSort(root) {
 				return false;
 			}
 			activeProvince = nextProvince;
+			if (provinceChanged && nextProvince && usesExternalCityControl(nextProvince)) {
+				var capturedChange = externalProvinceChange && externalProvinceChange.province === nextProvince
+					? externalProvinceChange
+					: null;
+				var loadedListMatches = externalOptionsMatchProvince(nextCities);
+				externalCityAwaiting = capturedChange
+					? { province: nextProvince, signature: capturedChange.signature }
+					: loadedListMatches
+						? null
+						: { province: nextProvince, signature: getCityOptionsSignature() };
+			} else {
+				externalCityAwaiting = null;
+			}
+			externalProvinceChange = null;
 			rebuildCityOptions(provinceChanged ? preserveMode : "valid");
 			// On checkout, the province change itself is held by the address
 			// coalescer and replayed after this synchronous rebuild. Let that one
@@ -2192,6 +2295,19 @@ function jluxeEnhanceShopSort(root) {
 			// duplicate native/SelectWoo events are harmless because the rendered
 			// province and dataset signature are already current.
 			syncProvince("valid");
+		}
+
+		stateSelect.addEventListener("change", function () {
+			var nextProvince = getProvinceCode();
+			externalProvinceChange = nextProvince && !getProvinceCities(nextProvince).length
+				? { province: nextProvince, signature: getCityOptionsSignature() }
+				: null;
+		}, true);
+		if (window.MutationObserver) {
+			var cityOptionsObserver = new MutationObserver(function () {
+				syncExternalCityOptions();
+			});
+			cityOptionsObserver.observe(citySelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
 		}
 
 		if (window.jQuery) {

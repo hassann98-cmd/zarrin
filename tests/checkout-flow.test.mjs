@@ -1195,6 +1195,77 @@ test("checkout city prompts distinguish no selected province from an unavailable
   assert.equal(city.disabled, true, "an unavailable city list remains non-interactive");
 });
 
+test("numeric-ID province integrations retain their loaded city options and become selectable", (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout">
+    <form class="checkout"><div class="jluxe-checkout-addresses__form" data-jluxe-address-form>
+      <select id="billing_state" name="billing_state" data-jluxe-preserve-checkout-location>
+        <option value="">استان</option><option value="2409" selected>گلستان</option>
+      </select>
+      <select id="billing_city" name="billing_city" data-jluxe-preserve-checkout-location disabled>
+        <option value="0">لطفا شهر خود را انتخاب نمایید</option>
+        <option value="2412">آزادشهر</option><option value="2424">گرگان</option>
+        <option value="2426">گنبدکاووس</option>
+      </select>
+    </div></form>
+  </body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only" });
+  const { window } = dom;
+  t.after(() => window.close());
+  window.JLuxeThemeSettings = { iranCities: { GLS: ["گرگان", "گنبدکاووس"] }, cartCheckout: { copy: {} } };
+  window.jQuery = jqueryFactory(window);
+  const city = window.document.getElementById("billing_city");
+  let selectWooRefreshes = 0;
+  window.jQuery(city).on("change.select2", () => { selectWooRefreshes += 1; });
+
+  window.eval(cityScript);
+
+  assert.equal(city.disabled, false, "a populated third-party city select is enabled for its selected province");
+  assert.deepEqual(Array.from(city.options, (option) => option.value), ["0", "2412", "2424", "2426"], "numeric city IDs required by the integration are preserved");
+  assert.equal(city.options[2].textContent, "گرگان");
+  assert.ok(selectWooRefreshes > 0, "SelectWoo is told to refresh after the disabled state is corrected");
+});
+
+test("numeric-ID province integrations stay gated while loading, then unlock the real loaded options", async (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout">
+    <form class="checkout"><p class="form-row" id="billing_state_field">
+      <select id="billing_state" name="billing_state"><option value="">استان</option><option value="2409">گلستان</option></select>
+    </p><p class="form-row" id="billing_city_field">
+      <select id="billing_city" name="billing_city" disabled><option value="0">لطفا شهر خود را انتخاب نمایید</option></select>
+    </p></form>
+  </body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only" });
+  const { window } = dom;
+  t.after(() => window.close());
+  window.JLuxeThemeSettings = { iranCities: { GLS: ["گرگان", "گنبدکاووس"] }, cartCheckout: { copy: {} } };
+  window.jQuery = jqueryFactory(window);
+  window.eval(cityScript);
+  const state = window.document.getElementById("billing_state");
+  const city = window.document.getElementById("billing_city");
+  assert.equal(city.disabled, true, "the city control stays disabled before a province is chosen");
+
+  state.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
+  state.value = "2409";
+  state.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(city.disabled, true, "the city control remains gated until the integration supplies the selected province's options");
+
+  const savedCity = window.document.createElement("option");
+  savedCity.value = "گرگان";
+  savedCity.textContent = "گرگان";
+  savedCity.setAttribute("data-jluxe-saved-location", "");
+  city.appendChild(savedCity);
+  await new Promise((resolve) => window.setTimeout(resolve, 0));
+  assert.equal(city.disabled, true, "a temporarily preserved saved city is not mistaken for the completed plugin list");
+
+  city.innerHTML = '<option value="0">لطفا شهر خود را انتخاب نمایید</option><option value="2412">آزادشهر</option><option value="2424">گرگان</option><option value="2426">گنبدکاووس</option>';
+  city.disabled = true; // reproduce integrations that populate options but forget to re-enable the select
+  await new Promise((resolve) => window.setTimeout(resolve, 0));
+
+  assert.equal(city.disabled, false, "the city control becomes enabled after the plugin's options arrive");
+  assert.deepEqual(Array.from(city.options, (option) => option.value), ["0", "2412", "2424", "2426"], "the real plugin values are not replaced by theme labels");
+
+  city.disabled = true; // some providers apply their final disabled flag after rendering the options
+  await new Promise((resolve) => window.setTimeout(resolve, 0));
+  assert.equal(city.disabled, false, "the loaded selector stays enabled even if the provider's final disabled flag arrives late");
+});
+
 test("an empty required city stays empty; no hidden label or Select2 text is used as a substitute", (t) => {
   const { window, city } = bootCity({ state: "THR" });
   t.after(() => window.close());
