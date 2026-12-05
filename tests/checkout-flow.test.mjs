@@ -1040,12 +1040,15 @@ test("checkout batches the province cascade into one order-review change with th
   const state = document.getElementById("billing_state");
   const city = document.getElementById("billing_city");
   const checkoutRefreshFields = [];
+  let selectWooRefreshes = 0;
+  window.jQuery(city).on("change.select2", () => { selectWooRefreshes += 1; });
   document.body.addEventListener("change", (event) => checkoutRefreshFields.push([event.target.name, event.target.value]));
   state.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
   state.value = "THR";
   state.dispatchEvent(new window.Event("change", { bubbles: true }));
 
   assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"]);
+  assert.equal(selectWooRefreshes, 1, "SelectWoo is refreshed immediately after the options are rebuilt, before the customer can open the city list");
   city.value = "تهران";
   city.dispatchEvent(new window.Event("change", { bubbles: true }));
   const address = document.getElementById("billing_address_1");
