@@ -761,7 +761,7 @@ test("R541 selecting a different gateway refreshes the order review once per sel
   assert.equal(refreshes, 2, "choosing another gateway requests fresh WooCommerce totals");
 });
 
-test("R417 place-order stays locked until all order-review refreshes finish", (t) => {
+test("R417 place-order stays locked during order-review refresh without a false loading spinner", (t) => {
   const { window, $ } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bank", "installments"] });
   t.after(() => window.close());
   const { document } = window;
@@ -772,7 +772,7 @@ test("R417 place-order stays locked until all order-review refreshes finish", (t
 
   const submitButton = document.getElementById("place_order");
   assert.equal(submitButton.disabled, true, "the theme's payment-change update locks place-order immediately");
-  assert.equal(submitButton.getAttribute("aria-busy"), "true");
+  assert.equal(submitButton.hasAttribute("aria-busy"), false, "background total recalculation is not shown as order submission");
   assert.match(document.querySelector("[data-jluxe-payment-error]").textContent, /در حال به‌روزرسانی مبلغ/);
 
   const firstRequest = { url: "https://shop.test/?wc-ajax=update_order_review" };
@@ -794,6 +794,14 @@ test("R417 place-order stays locked until all order-review refreshes finish", (t
   assert.equal(submitButton.hasAttribute("aria-busy"), false);
   assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true);
   assert.equal(dispatchSubmit(window).reachedForm, true, "a settled order review permits normal checkout validation");
+});
+
+test("checkout text in rounded shipping/payment/notices cards has comfortable inset spacing", () => {
+  assert.match(storefrontStyles, /\.jluxe-shipping-card \{[\s\S]*?padding: 0\.85rem 1\.125rem/);
+  assert.match(storefrontStyles, /\.jluxe-shipping-note \{[\s\S]*?padding: 0\.3rem 0\.65rem/);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout #payment ul\.payment_methods li label\.jluxe-payment-card \{[\s\S]*?padding-inline-start: 1\.125rem;[\s\S]*?padding-inline-end: 3\.5rem/);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-summary \.jluxe-shipping-card__text \{[\s\S]*?width: auto;[\s\S]*?flex: 1 1 0%/);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-alert \{[\s\S]*?padding: 0\.8rem 1rem/);
 });
 
 test("payment gateways render as full-width horizontal cards and paid orders mark the no-gateway state", () => {

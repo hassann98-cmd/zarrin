@@ -27,7 +27,7 @@ test("neumorphic theme stylesheets parse and new selectors remain opt-in scoped"
 });
 
 test("neumorphism palette and sale/action foregrounds meet WCAG AA", () => {
-  assert.match(theme, /--neu-bg:\s*#CAD8DB/i);
+  assert.match(theme, /--neu-bg:\s*#DDE5E8/i);
   assert.match(theme, /--neu-surface-soft:\s*#FAFAFC/i);
   assert.match(theme, /--neu-recessed:\s*#E4EAEE/i);
   assert.match(theme, /--neu-raised-small:\s*7px 8px 18px rgba\(91, 111, 127, \.24\)/i);

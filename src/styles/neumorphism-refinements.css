@@ -45,7 +45,7 @@ body.jluxe-design-neumorphism .woocommerce span.onsale {
 /* Header: raised navigation, recessed search and a cool blue-gray and cobalt palette. */
 body.jluxe-design-neumorphism #masthead .jluxe-header-bar {
   background-color: var(--neu-bg);
-  background-image: linear-gradient(115deg, #F7F7F9 0%, #CAD8DB 55%, #F5F6F8 100%);
+  background-image: linear-gradient(115deg, #F7F7F9 0%, #DDE5E8 55%, #F5F6F8 100%);
   box-shadow: 0 5px 16px rgba(83, 101, 116,.07);
 }
 body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="account"] {
@@ -86,7 +86,7 @@ body.jluxe-design-neumorphism .jluxe-blog-listing__header {
   padding: clamp(20px, 3vw, 30px);
   border: 1px solid rgba(255, 255, 255,.82);
   border-radius: 24px;
-  background: linear-gradient(135deg, #F7F7F9 0%, #CAD8DB 68%, #F5F6F8 100%);
+  background: linear-gradient(135deg, #F7F7F9 0%, #DDE5E8 68%, #F5F6F8 100%);
   box-shadow: var(--neu-raised-small);
 }
 body.jluxe-design-neumorphism .jluxe-blog-listing__eyebrow {
@@ -439,7 +439,7 @@ body.jluxe-design-neumorphism.woocommerce-account .woocommerce-Address-title a.e
 /* Optional global neumorphism visual design, split from the shared stylesheet. */
 
 body.jluxe-design-neumorphism {
-  --neu-bg: #CAD8DB;
+  --neu-bg: #DDE5E8;
   --neu-surface: #F7F7F9;
   --neu-surface-soft: #FAFAFC;
   --neu-recessed: #E4EAEE;
@@ -452,7 +452,7 @@ body.jluxe-design-neumorphism {
   --neu-raised-small: 7px 8px 18px rgba(91, 111, 127, .24), -6px -6px 18px rgba(255, 255, 255, .9);
   --neu-raised: 12px 14px 28px rgba(91, 111, 127, .25), -10px -10px 26px rgba(255, 255, 255, .9);
   --neu-inset: inset 4px 5px 10px rgba(111, 127, 142, .24), inset -4px -4px 10px rgba(255, 255, 255, .9);
-  --background: 195 20% 84%;
+  --background: 195 20% 89%;
   --foreground: 210 8% 22%;
   --primary: 243 100% 60%;
   --primary-foreground: 0 0% 100%;
@@ -483,7 +483,7 @@ body.jluxe-design-neumorphism :focus-visible {
 
 body.jluxe-design-neumorphism #masthead,
 body.jluxe-design-neumorphism #jluxe-footer-root {
-  --background: 195 20% 84%;
+  --background: 195 20% 89%;
   --foreground: 210 8% 22%;
   --primary: 243 100% 60%;
   --primary-foreground: 0 0% 100%;
@@ -850,4 +850,43 @@ body.jluxe-design-neumorphism.woocommerce-cart .jluxe-cart-actions .jluxe-checko
   body.jluxe-design-neumorphism *,
   body.jluxe-design-neumorphism *::before,
   body.jluxe-design-neumorphism *::after { transition-duration: .01ms !important; }
+}
+
+/* Mobile dock: raised, brighter surfaces with legible active states; all rules stay opt-in. */
+body.jluxe-design-neumorphism .jluxe-mobile-nav:not(.jluxe-mobile-nav--floating) {
+  border-color: rgba(255, 255, 255, .9) !important;
+  background: var(--neu-bg) !important;
+  box-shadow: 0 -8px 20px rgba(83, 101, 116, .16), inset 0 1px 0 rgba(255, 255, 255, .78) !important;
+  color: var(--neu-ink) !important;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav--floating {
+  border-color: rgba(255, 255, 255, .9) !important;
+  background: var(--neu-bg) !important;
+  box-shadow: var(--neu-raised-small) !important;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav-icon {
+  border: 1px solid rgba(255, 255, 255, .86) !important;
+  background: var(--neu-surface) !important;
+  box-shadow: var(--neu-raised-small) !important;
+  color: var(--neu-accent-dark) !important;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav-item[aria-current="page"] .jluxe-mobile-nav-icon,
+body.jluxe-design-neumorphism .jluxe-mobile-nav-item[data-jluxe-drawer-open="true"] .jluxe-mobile-nav-icon {
+  border-color: rgba(255, 255, 255, .48) !important;
+  background: var(--neu-accent-gradient) !important;
+  box-shadow: 3px 3px 8px rgba(54, 46, 255, .2), -3px -3px 8px rgba(255, 255, 255, .72) !important;
+  color: #fff !important;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav-item[aria-current="page"],
+body.jluxe-design-neumorphism .jluxe-mobile-nav-item[data-jluxe-drawer-open="true"] {
+  color: var(--neu-accent-dark) !important;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav--floating .jluxe-mobile-nav-icon--floating {
+  width: 30px;
+  height: 30px;
+  flex-basis: 30px;
+  border-radius: 10px !important;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav-icon > svg {
+  stroke-width: 1.8px;
 }

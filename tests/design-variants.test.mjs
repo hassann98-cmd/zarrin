@@ -223,7 +223,7 @@ test("R367 neumorphism is an opt-in, fully scoped site skin with a saved one-ste
   }
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism :focus-visible/);
   assert.match(neumorphismCss, /--neu-accent:\s*#362EFF/i);
-  assert.match(neumorphismCss, /--neu-bg:\s*#CAD8DB/i);
+  assert.match(neumorphismCss, /--neu-bg:\s*#DDE5E8/i);
   assert.match(neumorphismCss, /--neu-accent-gradient:\s*linear-gradient\(110deg, #176CC1 0%, #362EFF 100%\)/i);
   assert.match(neumorphismCss, /@media \(prefers-reduced-motion: reduce\)/);
   assert.doesNotMatch(neumorphismCss, /ul\.products li\.product/);

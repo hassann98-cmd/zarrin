@@ -5333,12 +5333,11 @@ function jluxeEnhanceShopSort(root) {
 		var placeOrderButton = document.getElementById("place_order");
 		var paymentError = document.querySelector("[data-jluxe-payment-error]");
 		if (placeOrderButton) {
+			// Background total refresh disables stale submissions, but is not an
+			// order-submit operation; announce progress in the status text instead
+			// of showing a misleading spinner on the final payment button.
 			placeOrderButton.disabled = !!noPaymentMethods || checkoutRefreshPending;
-			if (checkoutRefreshPending) {
-				placeOrderButton.setAttribute("aria-busy", "true");
-			} else {
-				placeOrderButton.removeAttribute("aria-busy");
-			}
+			placeOrderButton.removeAttribute("aria-busy");
 		}
 		if (paymentError && checkoutRefreshPending) {
 			paymentError.textContent = getCheckoutCopy(

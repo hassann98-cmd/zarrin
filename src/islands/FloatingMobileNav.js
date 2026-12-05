@@ -281,6 +281,7 @@ function FloatingMobileNav() {
                 Icon
                   ? jsx.jsx(Icon, {
                       className: "size-[23px]",
+                      strokeWidth: 1.8,
                       "aria-hidden": true,
                     })
                   : null,

@@ -264,6 +264,7 @@ function MobileNav() {
                 children: [
                   Icon ? jsx.jsx(Icon, {
                     className: "size-[21px]",
+                    strokeWidth: 1.8,
                     "aria-hidden": true,
                   }) : null,
                   item.id === "cart" && snapshot.itemCount > 0

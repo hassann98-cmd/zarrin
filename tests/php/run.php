@@ -9774,6 +9774,7 @@ $r425_checkout_js = file_exists( ABSPATH . 'assets/js/checkout-guided.js' ) ? (s
 $r425_guided_css = file_exists( ABSPATH . 'assets/css/checkout-guided.css' ) ? (string) file_get_contents( ABSPATH . 'assets/css/checkout-guided.css' ) : '';
 $r433_checkout_notices_js = file_exists( ABSPATH . 'assets/js/checkout-notices.js' ) ? (string) file_get_contents( ABSPATH . 'assets/js/checkout-notices.js' ) : '';
 $r433_storefront_css = (string) file_get_contents( ABSPATH . 'src/styles/route-cart-checkout.css' );
+$r433_cart_template = (string) file_get_contents( ABSPATH . 'woocommerce/cart/cart.php' );
 $r425_woocommerce_source = theme_test_php_source( 'woocommerce' );
 $r425_review_template = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/review-order.php' );
 $r425_map_module = (string) file_get_contents( ABSPATH . 'src/lib/checkout-map.js' );
@@ -9887,13 +9888,14 @@ check(
 	false !== strpos( $r433_checkout_notices_js, 'content.indexOf("بازپرداخت")' ) &&
 	false !== strpos( $r433_checkout_notices_js, 'content.indexOf("کیف پول")' ) &&
 	false !== strpos( $r433_checkout_notices_js, 'updated_checkout.jluxeCheckoutNotices' ) &&
-	false !== strpos( $r433_checkout_notices_js, 'form.checkout:not([data-jluxe-checkout-flow="guided"])' ) &&
-	false !== strpos( $r425_checkout_form, 'data-classic-checkout-coupon' ) &&
-	false !== strpos( $r425_checkout_form, "function_exists( 'wc_coupons_enabled' )" ) &&
+	false === strpos( $r425_checkout_form, 'data-classic-checkout-coupon' ) &&
+	false === strpos( $r425_checkout_form, 'jluxe-checkout-coupon' ) &&
+	false !== strpos( $r433_cart_template, 'name="coupon_code"' ) &&
+	false !== strpos( $r433_cart_template, 'name="apply_coupon"' ) &&
 	false !== strpos( $r425_woocommerce_source, "add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_checkout_notice_assets', 22 )" ) &&
 	false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .woocommerce-form-coupon-toggle' ) &&
 	false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .jluxe-checkout-suppressed-notice' )),
-	'R433 both checkout layouts suppress only the specified notices, while classic keeps its coupon via a payment-step proxy'
+	'R433 checkout hides the default duplicate prompt without rendering a payment-step coupon; cart retains coupon entry'
 );
 if ( $r430_saved_option_exists ) {
 	$GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = $r430_saved_option;

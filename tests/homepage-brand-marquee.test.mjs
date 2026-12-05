@@ -21,4 +21,6 @@ test("brand marquee uses small uncropped responsive logo assets and fits them wi
     source,
     /\.jluxe-brand-strip-logo img\{max-width:78px!important;max-height:32px!important\}/,
   );
+  assert.match(source, /transition:opacity \.24s ease,filter \.24s ease/);
+  assert.doesNotMatch(source, /\.jluxe-brand-strip-link:hover img[^}]*transform:\s*scale/);
 });

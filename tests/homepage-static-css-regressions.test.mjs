@@ -139,7 +139,11 @@ test("homepage frame widths, transparent showcase images and trust icon alias st
   assert.match(php, /\.jluxe-category-grid-ref-head\{padding:0 12px\}/);
   assert.match(php, /\.jluxe-category-grid-ref-scroll\{gap:8px;padding:20px 12px 24px\}/);
   assert.match(php, /\.jluxe-brand-strip\{width:calc\(100% - 24px\);padding-inline:0/);
+  assert.match(routeHomeCss, /\.jluxe-brand-strip-link:hover \.jluxe-brand-strip-logo img \{ opacity: 1; \}/);
+  assert.doesNotMatch(routeHomeCss, /\.jluxe-brand-strip-link:hover \.jluxe-brand-strip-logo img \{[^}]*transform:/);
   assert.match(php, /\.jluxe-category-grid-ref\{[^}]*width:100%;padding-inline:0/);
+  assert.match(php, /\.jluxe-category-grid-ref-card\{[^}]*background:#fff/);
+  assert.match(php, /\.jluxe-category-grid-ref-image\{[^}]*background:#fff/);
   assert.match(php, /\.jluxe-category-showcase-image\{[^}]*background:transparent!important/);
   assert.match(php, /\$icon_alias = array\( 'badge-percent' => 'percent' \)/);
   assert.match(php, /\$icon_alias\[ \$icon_name \] \?\? \$icon_name/);
