@@ -81,6 +81,7 @@
       }
     }
     cityEl.value = cityValue;
+    if (cityValue && stateEl.value) cityEl.disabled = false;
     try {
       cityEl.dispatchEvent(new Event("change", { bubbles: true }));
     } catch (e) { /* یکپارچگی فرم نباید به افزونه وابسته باشد. */ }

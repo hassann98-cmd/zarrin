@@ -1039,6 +1039,7 @@ test("checkout batches the province cascade into one order-review change with th
 
   const state = document.getElementById("billing_state");
   const city = document.getElementById("billing_city");
+  assert.equal(city.disabled, true, "customers cannot open the city selector before choosing a province");
   const checkoutRefreshFields = [];
   let selectWooRefreshes = 0;
   window.jQuery(city).on("change.select2", () => { selectWooRefreshes += 1; });
@@ -1048,6 +1049,7 @@ test("checkout batches the province cascade into one order-review change with th
   state.dispatchEvent(new window.Event("change", { bubbles: true }));
 
   assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"]);
+  assert.equal(city.disabled, false, "the city selector becomes clickable only after the province-specific options are ready");
   assert.equal(selectWooRefreshes, 1, "SelectWoo is refreshed immediately after the options are rebuilt, before the customer can open the city list");
   city.value = "تهران";
   city.dispatchEvent(new window.Event("change", { bubbles: true }));
@@ -1097,6 +1099,7 @@ test("checkout starts with no cached province or city, clears silent autofill, a
   const city = window.document.getElementById("billing_city");
   assert.equal(state.value, "", "server/cache values are cleared before the customer chooses a province");
   assert.equal(city.value, "", "the dependent city starts at its empty prompt");
+  assert.equal(city.disabled, true, "the city control cannot be opened until a province is deliberately chosen");
   assert.equal(state.getAttribute("autocomplete"), "off");
   assert.equal(city.getAttribute("autocomplete"), "off");
   assert.deepEqual(Array.from(city.options, (option) => option.value), [""]);
@@ -1110,6 +1113,7 @@ test("checkout starts with no cached province or city, clears silent autofill, a
   state.value = "KHZ";
   state.dispatchEvent(new window.Event("change", { bubbles: true }));
   assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "اهواز", "آبادان"]);
+  assert.equal(city.disabled, false, "the city control is enabled only after province cities have been installed");
   assert.equal(city.value, "", "a deliberate province choice loads cities but still requires a city choice");
 
   const cachedPageShow = new window.Event("pageshow");
@@ -1178,12 +1182,15 @@ test("checkout city prompts distinguish no selected province from an unavailable
   });
   t.after(() => window.close());
   assert.equal(city.options[0].textContent, "استان را برای فهرست شهرها تعیین کنید");
+  assert.equal(city.disabled, true, "the city control is not interactive until a province is selected");
   state.value = "THR";
   window.jQuery(state).trigger("change");
   assert.equal(city.options[0].textContent, "شهرستان را انتخاب کنید");
+  assert.equal(city.disabled, false, "the available city choices enable the control");
   state.value = "UNKNOWN";
   window.jQuery(state).trigger("change");
   assert.equal(city.options[0].textContent, "فهرست این شهرستان‌ها آماده نیست");
+  assert.equal(city.disabled, true, "an unavailable city list remains non-interactive");
 });
 
 test("an empty required city stays empty; no hidden label or Select2 text is used as a substitute", (t) => {

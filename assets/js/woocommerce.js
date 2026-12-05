@@ -2124,6 +2124,18 @@ function jluxeEnhanceShopSort(root) {
 				}
 				citySelect.value = currentCity;
 			}
+			// A dependent city control is not interactive until its province has
+			// a usable option list (or a preserved legacy city value).
+			citySelect.disabled = !provinceCode || citySelect.options.length < 2;
+			// Keep SelectWoo's rendered control in sync with both its options and
+			// disabled state without bubbling a second WooCommerce checkout change.
+			if (checkoutForm && window.jQuery) {
+				try {
+					window.jQuery(citySelect).trigger("change.select2");
+				} catch (error) {
+					// The native select remains usable if optional SelectWoo is absent.
+				}
+			}
 		}
 
 		var activeProvince = getProvinceCode();
@@ -2140,16 +2152,6 @@ function jluxeEnhanceShopSort(root) {
 			}
 			activeProvince = nextProvince;
 			rebuildCityOptions(provinceChanged ? preserveMode : "valid");
-			// Rebuilding native options does not automatically refresh SelectWoo's
-			// rendered dropdown. Notify only its namespaced listener on checkout:
-			// a plain change would trigger a duplicate WooCommerce totals refresh.
-			if (checkoutForm && window.jQuery) {
-				try {
-					window.jQuery(citySelect).trigger("change.select2");
-				} catch (error) {
-					// Native options stay usable even if optional SelectWoo is absent.
-				}
-			}
 			// On checkout, the province change itself is held by the address
 			// coalescer and replayed after this synchronous rebuild. Let that one
 			// event refresh the order review with the final city value; emitting a
