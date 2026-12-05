@@ -141,6 +141,15 @@ body.woocommerce-checkout .jluxe-checkout-addresses__card input[type="radio"] {
   pointer-events: none;
 }
 
+body.woocommerce-checkout .jluxe-checkout-addresses__choice {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
 body.woocommerce-checkout .jluxe-checkout-addresses__radio {
   flex: 0 0 auto;
   width: 1.25rem;

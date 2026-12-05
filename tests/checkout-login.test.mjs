@@ -156,6 +156,8 @@ test("accordion collects landline (not email) and billing section is hidden for 
 test("address selector renders saved addresses and identity from OTP", () => {
   const php = read("inc/checkout-login.php");
   assert.match(php, /jluxe_render_address_selector/);
+  assert.match(php, /<div class="jluxe-checkout-addresses__card[\s\S]*?data-jluxe-address-card/);
+  assert.match(php, /<label class="jluxe-checkout-addresses__choice" for=/);
   assert.match(php, /value="<\?php echo esc_attr\( 'address-' \. \$address_id \); \?>"/);
   assert.match(php, /data-jluxe-address-type="<\?php echo esc_attr\( \$entry\['type'\] \); \?>"/);
   assert.match(php, /billing_address_1/);
@@ -533,8 +535,11 @@ test("address edit/delete buttons are icon-only and delete resets an open edit f
   // حذف هنگام باز بودن ویرایش: اول state ویرایش ریست می‌شود تا حذف تمیز انجام شود.
   assert.match(js, /اگر ویرایشِ آدرس دیگری باز است/);
   assert.match(js, /editingAddressId = null;/);
-  // جلوگیری از فعال‌شدنِ label هنگام کلیک روی دکمه‌ها.
-  assert.match(js, /addEventListener\("mousedown"/);
+  // دکمه‌های عملیاتی بیرون از label مستقل رادیو قرار دارند؛ نیازی به
+  // جلوگیری مصنوعی از فوکوس/فعال‌شدن با mousedown نیست.
+  assert.doesNotMatch(js, /editBtn\.addEventListener\("mousedown"/);
+  assert.doesNotMatch(js, /deleteBtn\.addEventListener\("mousedown"/);
+  assert.match(php, /<div class="jluxe-checkout-addresses__card[\s\S]*?<label class="jluxe-checkout-addresses__choice"/);
   const css = read("assets/css/checkout-login.css");
   // دکمه‌ها مربعی/آیکونی‌اند.
   assert.match(css, /jluxe-checkout-addresses__action \{[\s\S]*?width: 2\.25rem/);
@@ -570,11 +575,16 @@ test("checkout address changes are replayed once after the user pauses, includin
   const state = form.querySelector('[name="billing_state"]');
   const city = form.querySelector('[name="billing_city"]');
   const changes = [];
-  form.addEventListener("change", event => changes.push(event.target.name));
+  // WooCommerce delegates checkout refreshes above the form; local listeners
+  // inside the form still see dependent-field changes, but only one event
+  // should escape each coalesced address batch.
+  document.body.addEventListener("change", event => changes.push(event.target.name));
   state.addEventListener("change", () => {
     if (state.value === "THR" && !city.value) {
+      // The production province cascade updates the dependent control before
+      // the coalesced state change reaches WooCommerce; it does not emit a
+      // second checkout refresh for that derived value.
       city.value = "city";
-      city.dispatchEvent(new window.Event("change", { bubbles: true }));
     }
   });
 
@@ -596,9 +606,13 @@ test("checkout address changes are replayed once after the user pauses, includin
 
   state.value = "THR";
   state.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.deepEqual(changes, ["billing_address_1", "billing_state"], "province change immediately reaches the cascade handler");
+  assert.equal(city.value, "city", "the province cascade updates the dependent city synchronously");
+  city.dispatchEvent(new window.Event("change", { bubbles: true }));
+  address.value = "نشانی تازه پس از تغییر استان";
+  address.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.deepEqual(changes, ["billing_address_1"], "the province, city and address refreshes are held until all values are final");
   await new Promise(resolve => window.setTimeout(resolve, 280));
-  assert.deepEqual(changes, ["billing_address_1", "billing_state", "billing_city"], "only the final city change is replayed after the province has synchronously populated its options");
+  assert.deepEqual(changes, ["billing_address_1", "billing_state"], "only the final province event reaches WooCommerce for this address batch");
 });
 
 test("unknown-postcode shortcut hides and restores the field while its native change is coalesced by checkout throttling", async (t) => {
@@ -901,4 +915,71 @@ test("saved-address radios have unique values and checked state wins over stale 
   assert.equal(cards[0].classList.contains("is-selected"), false);
   assert.equal(cards[1].classList.contains("is-selected"), true);
   assert.equal(document.getElementById("billing_address_1").value, "آدرس دوم", "the second address is applied based on its explicit billing type, not its unique value");
+});
+
+test("editing a non-selected saved address loads and saves that record's own province and city", async (t) => {
+  const dom = new JSDOM(
+    '<form><input id="billing_first_name"><input id="billing_last_name"><input id="billing_phone"><input id="billing_address_1"><input id="billing_address_2"><input id="billing_postcode"><input id="billing_country"><input id="billing_landline">' +
+      '<select id="billing_state"><option value="">استان</option><option value="THR">تهران</option><option value="FAR">فارس</option></select>' +
+      '<select id="billing_city"><option value="">شهر</option><option value="1">تهران</option><option value="2">شیراز</option></select>' +
+      '<section data-jluxe-address-selector><div data-jluxe-address-list>' +
+      '<label data-jluxe-address-card><input type="radio" name="jluxe_saved_address" value="address-one" data-jluxe-address-type="billing" checked data-jluxe-address-option><span data-jluxe-address-data hidden></span><button type="button" data-jluxe-address-edit>ویرایش اول</button></label>' +
+      '<label data-jluxe-address-card><input type="radio" name="jluxe_saved_address" value="address-two" data-jluxe-address-type="billing" data-jluxe-address-option><span data-jluxe-address-data hidden></span><button type="button" data-jluxe-address-edit>ویرایش دوم</button></label>' +
+      '</div><p data-jluxe-address-selection-status hidden></p><button type="button" data-jluxe-address-toggle></button>' +
+      '<div data-jluxe-address-modal hidden><div data-jluxe-address-form hidden role="dialog" aria-modal="true"><h3 data-jluxe-address-form-title></h3>' +
+      '<input data-jluxe-identity-field="first_name"><input data-jluxe-identity-field="last_name"><input data-jluxe-identity-field="phone">' +
+      '<input data-jluxe-new-field="address_1"><input data-jluxe-new-field="postcode"><input data-jluxe-new-field="landline">' +
+      '<button type="button" data-jluxe-address-close>بستن</button><button type="button" data-jluxe-address-save>ذخیره</button><p data-jluxe-address-status hidden></p>' +
+      '</div></div></section></form>',
+    { url: "https://shop.test/checkout/", runScripts: "outside-only" },
+  );
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  const cards = Array.from(document.querySelectorAll("[data-jluxe-address-card]"));
+  cards[0].querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({
+    id: "one", first_name: "نام اول", last_name: "خانواده اول", phone: "09120000001", address_1: "نشانی اول", state: "THR", state_name: "تهران", city: "1", city_name: "تهران", country: "IR",
+  });
+  cards[1].querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({
+    id: "two", first_name: "نام دوم", last_name: "خانواده دوم", phone: "09120000002", address_1: "نشانی دوم", state: "FAR", state_name: "فارس", city: "2", city_name: "شیراز", country: "IR",
+  });
+  window.JLUXE_CHECKOUT_ADDRESS = { ajaxUrl: "https://shop.test/admin-ajax.php", nonce: "test-nonce" };
+  window.eval(read("assets/js/checkout-login.js"));
+  if (document.readyState === "loading") {
+    await new Promise((resolve) => document.addEventListener("DOMContentLoaded", resolve, { once: true }));
+  }
+  assert.equal(document.getElementById("billing_state").value, "THR");
+  assert.equal(document.getElementById("billing_city").value, "1");
+
+  cards[1].querySelector("[data-jluxe-address-edit]").click();
+  assert.equal(document.getElementById("billing_state").value, "FAR", "editing another card loads its province rather than the currently selected card's province");
+  assert.equal(document.getElementById("billing_city").value, "2", "the edited address's city is resolved after its province");
+  assert.equal(document.querySelector('[data-jluxe-address-form-title]').textContent, "ویرایش آدرس");
+
+  let saveRequest;
+  window.fetch = (_url, options) => {
+    saveRequest = new URLSearchParams(options.body);
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify({ success: true, data: {
+        saved_id: "two",
+        addresses: [{ type: "billing", label: "آدرس ویرایش‌شده", address: {
+          id: "two", first_name: "نام دوم", last_name: "خانواده دوم", phone: "09120000002", address_1: "نشانی ویرایش‌شده", state: "FAR", state_name: "فارس", city: "2", city_name: "شیراز", country: "IR",
+        } }],
+      } })),
+    });
+  };
+  document.querySelector("[data-jluxe-new-field='address_1']").value = "نشانی ویرایش‌شده";
+  document.querySelector("[data-jluxe-address-save]").click();
+  await new Promise((resolve) => window.setTimeout(resolve, 0));
+  assert.equal(saveRequest.get("address_id"), "two", "the edit keeps the original record identifier");
+  assert.equal(saveRequest.get("state"), "FAR");
+  assert.equal(saveRequest.get("city"), "2");
+  assert.equal(saveRequest.get("state_name"), "فارس");
+  assert.equal(saveRequest.get("city_name"), "شیراز");
+  const renderedCard = document.querySelector("[data-jluxe-address-card]");
+  const editButton = renderedCard.querySelector("[data-jluxe-address-edit]");
+  assert.equal(renderedCard.tagName, "DIV", "interactive card actions are not placed inside a label");
+  assert.equal(renderedCard.querySelector("label").contains(editButton), false, "edit and delete controls are outside the radio's clickable label");
 });

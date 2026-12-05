@@ -2140,10 +2140,16 @@ function jluxeEnhanceShopSort(root) {
 			}
 			activeProvince = nextProvince;
 			rebuildCityOptions(provinceChanged ? preserveMode : "valid");
-			try {
-				citySelect.dispatchEvent(new Event("change", { bubbles: true }));
-			} catch (error) {
-				// Keep the rebuilt native select usable if an optional plugin fails.
+			// On checkout, the province change itself is held by the address
+			// coalescer and replayed after this synchronous rebuild. Let that one
+			// event refresh the order review with the final city value; emitting a
+			// second synthetic city change would request the same totals twice.
+			if (!checkoutForm) {
+				try {
+					citySelect.dispatchEvent(new Event("change", { bubbles: true }));
+				} catch (error) {
+					// Keep the rebuilt native select usable if an optional plugin fails.
+				}
 			}
 			return true;
 		}

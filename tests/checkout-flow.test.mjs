@@ -12,6 +12,7 @@ const cartTemplate = fs.readFileSync(new URL("../woocommerce/cart/cart.php", imp
 const cartTotalsTemplate = fs.readFileSync(new URL("../woocommerce/cart/cart-totals.php", import.meta.url), "utf8");
 const checkoutTemplate = fs.readFileSync(new URL("../woocommerce/checkout/form-checkout.php", import.meta.url), "utf8");
 const checkoutBillingTemplate = fs.readFileSync(new URL("../woocommerce/checkout/form-billing.php", import.meta.url), "utf8");
+const checkoutLoginScript = fs.readFileSync(new URL("../assets/js/checkout-login.js", import.meta.url), "utf8");
 const reviewOrderTemplate = fs.readFileSync(new URL("../woocommerce/checkout/review-order.php", import.meta.url), "utf8");
 const paymentTemplate = fs.readFileSync(new URL("../woocommerce/checkout/payment.php", import.meta.url), "utf8");
 const paymentMethodTemplate = fs.readFileSync(new URL("../woocommerce/checkout/payment-method.php", import.meta.url), "utf8");
@@ -1015,6 +1016,44 @@ test("province changes rebuild the local city list immediately; silent autofill 
   assert.equal(city.value, "", "changing province clears the old city and requires an explicit city choice");
   assert.equal(city.options[0].textContent, "انتخاب شهرستان");
   assert.equal(cityChanges(), 1, "the province selection rebuilds and notifies in the same turn");
+});
+
+test("checkout batches the province cascade into one order-review change with the final city value", async (t) => {
+  const dom = new JSDOM(
+    '<!doctype html><html><body class="woocommerce-checkout"><form class="checkout">' +
+      '<select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR">تهران</option><option value="KHZ">خوزستان</option></select>' +
+      '<select id="billing_city" name="billing_city"><option value="">شهر</option></select><input id="billing_address_1" name="billing_address_1">' +
+      '</form></body></html>',
+    { url: "https://shop.test/checkout/", runScripts: "outside-only" },
+  );
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  window.JLuxeThemeSettings = { iranCities: cityMap, cartCheckout: { copy: {} } };
+  window.jQuery = jqueryFactory(window);
+  window.eval(cityScript);
+  window.eval(checkoutLoginScript);
+  if (document.readyState === "loading") {
+    document.dispatchEvent(new window.Event("DOMContentLoaded"));
+  }
+
+  const state = document.getElementById("billing_state");
+  const city = document.getElementById("billing_city");
+  const checkoutRefreshFields = [];
+  document.body.addEventListener("change", (event) => checkoutRefreshFields.push([event.target.name, event.target.value]));
+  state.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
+  state.value = "THR";
+  state.dispatchEvent(new window.Event("change", { bubbles: true }));
+
+  assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"]);
+  city.value = "تهران";
+  city.dispatchEvent(new window.Event("change", { bubbles: true }));
+  const address = document.getElementById("billing_address_1");
+  address.value = "خیابان تازه";
+  address.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.deepEqual(checkoutRefreshFields, [], "the synchronous province cascade and related address events are held before WooCommerce receives a refresh");
+  await new Promise((resolve) => window.setTimeout(resolve, 300));
+  assert.deepEqual(checkoutRefreshFields, [["billing_state", "THR"]], "one coalesced province event carries final province, city and address values to WooCommerce");
 });
 
 test("R305 the province list is rechecked if public city settings become available just after initialization", async (t) => {

@@ -936,17 +936,22 @@ function jluxe_render_address_selector(): void {
 			// آدرس بلافاصله به لیست اضافه و قابل انتخاب شود. ?>
 			<div class="jluxe-checkout-addresses__list" role="radiogroup" aria-label="انتخاب آدرس تحویل" data-jluxe-address-list>
 				<?php foreach ( $addresses as $index => $entry ) : ?>
-					<label class="jluxe-checkout-addresses__card<?php echo 0 === $index ? ' is-selected' : ''; ?>" data-jluxe-address-card>
-						<?php $address_id = (string) ( $entry['address']['id'] ?? ( $entry['type'] . '-' . $index ) ); ?>
-						<input type="radio" name="jluxe_saved_address" value="<?php echo esc_attr( 'address-' . $address_id ); ?>" data-jluxe-address-type="<?php echo esc_attr( $entry['type'] ); ?>"<?php checked( 0 === $index ); ?> data-jluxe-address-option />
-						<span class="jluxe-checkout-addresses__radio" aria-hidden="true"></span>
-						<span class="jluxe-checkout-addresses__card-body">
-							<span class="jluxe-checkout-addresses__card-label"><?php echo esc_html( $entry['label'] ); ?></span>
-							<span class="jluxe-checkout-addresses__card-line"><?php echo esc_html( jluxe_format_address_line( $entry['address'] ) ); ?></span>
-							<?php if ( ! empty( $entry['address']['phone'] ) ) : ?>
-								<span class="jluxe-checkout-addresses__card-phone" dir="ltr"><?php echo esc_html( $entry['address']['phone'] ); ?></span>
-							<?php endif; ?>
-						</span>
+					<?php
+					$address_id = (string) ( $entry['address']['id'] ?? ( $entry['type'] . '-' . $index ) );
+					$radio_id   = 'jluxe-saved-address-' . $address_id;
+					?>
+					<div class="jluxe-checkout-addresses__card<?php echo 0 === $index ? ' is-selected' : ''; ?>" data-jluxe-address-card>
+						<input id="<?php echo esc_attr( $radio_id ); ?>" type="radio" name="jluxe_saved_address" value="<?php echo esc_attr( 'address-' . $address_id ); ?>" data-jluxe-address-type="<?php echo esc_attr( $entry['type'] ); ?>"<?php checked( 0 === $index ); ?> data-jluxe-address-option />
+						<label class="jluxe-checkout-addresses__choice" for="<?php echo esc_attr( $radio_id ); ?>">
+							<span class="jluxe-checkout-addresses__radio" aria-hidden="true"></span>
+							<span class="jluxe-checkout-addresses__card-body">
+								<span class="jluxe-checkout-addresses__card-label"><?php echo esc_html( $entry['label'] ); ?></span>
+								<span class="jluxe-checkout-addresses__card-line"><?php echo esc_html( jluxe_format_address_line( $entry['address'] ) ); ?></span>
+								<?php if ( ! empty( $entry['address']['phone'] ) ) : ?>
+									<span class="jluxe-checkout-addresses__card-phone" dir="ltr"><?php echo esc_html( $entry['address']['phone'] ); ?></span>
+								<?php endif; ?>
+							</span>
+						</label>
 						<span class="jluxe-checkout-addresses__actions">
 							<button type="button" class="jluxe-checkout-addresses__action" data-jluxe-address-edit aria-label="ویرایش آدرس" title="ویرایش آدرس">
 								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
@@ -956,7 +961,7 @@ function jluxe_render_address_selector(): void {
 							</button>
 						</span>
 						<span class="jluxe-checkout-addresses__data" data-jluxe-address-data hidden><?php echo esc_attr( wp_json_encode( $entry['address'] ) ); ?></span>
-					</label>
+					</div>
 				<?php endforeach; ?>
 			</div>
 

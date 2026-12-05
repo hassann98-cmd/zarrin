@@ -151,10 +151,10 @@
     if (!form || form.dataset.jluxeAddressThrottle === "1") return;
     form.dataset.jluxeAddressThrottle = "1";
 
-    // WooCommerce refreshes order review/payment on change. Coalesce rapid
-    // address edits and province→city cascades into one trailing change after
-    // the customer pauses, while leaving input editing and unrelated controls
-    // (shipping/payment methods, coupons, etc.) untouched.
+    // WooCommerce refreshes order review/payment on change. Let field-level
+    // handlers (especially the province→city cascade) run first, then stop the
+    // address event at the form boundary and replay one trailing change after
+    // the customer pauses. Unrelated controls remain untouched.
     var selector = [
       'form.checkout input[name^="billing_"]',
       'form.checkout select[name^="billing_"]',
@@ -174,6 +174,7 @@
     var lastSent = new WeakMap();
     var timer = null;
     var replaying = false;
+    var checkoutRefreshTarget = null;
 
     function queueChange(target) {
       pending.set(target, true);
@@ -183,15 +184,24 @@
 
     function flushChanges() {
       timer = null;
-      var targets = Array.from(pending.keys());
+      var targets = Array.from(pending.keys()).filter(function (target) {
+        return target.isConnected && form.contains(target);
+      });
       pending.clear();
+      // Every replayed change reaches field-level listeners, but only one
+      // bubbles beyond the form to WooCommerce's order-review updater. Prefer
+      // the province event because it carries the completed province→city
+      // cascade; all field values are already final before this batch runs.
+      checkoutRefreshTarget = targets.find(function (target) {
+        return target.matches('select[name="billing_state"], select[name="shipping_state"]');
+      }) || targets[0] || null;
       replaying = true;
       targets.forEach(function (target) {
-        if (!target.isConnected || !form.contains(target)) return;
         lastSent.set(target, String(target.value || ""));
         target.dispatchEvent(new Event("change", { bubbles: true }));
       });
       replaying = false;
+      checkoutRefreshTarget = null;
     }
 
     document.addEventListener("input", function (event) {
@@ -199,11 +209,17 @@
       queueChange(event.target);
     }, true);
 
-    document.addEventListener("change", function (event) {
+    form.addEventListener("change", function (event) {
       var target = event.target;
-      if (!target || !target.matches) return;
-      if (target.matches('select[name="billing_state"], select[name="shipping_state"]')) return;
-      if (replaying || !target.matches(selector)) return;
+      if (!target || !target.matches || !target.matches(selector)) return;
+      if (replaying) {
+        if (target !== checkoutRefreshTarget) {
+          // Keep same-form extension listeners intact, but prevent duplicate
+          // bubbling to WooCommerce's delegated body-level refresh handler.
+          event.stopPropagation();
+        }
+        return;
+      }
       var value = String(target.value || "");
       if (!pending.has(target) && lastSent.has(target) && lastSent.get(target) === value) {
         event.stopImmediatePropagation();
@@ -215,7 +231,7 @@
       event.stopImmediatePropagation();
       event.stopPropagation();
       queueChange(target);
-    }, true);
+    }, false);
   }
 
   function init() {
@@ -358,8 +374,10 @@
       }
       var ll = newField("landline");
       if (ll) ll.value = address.landline || "";
-      // استان/شهر از نشانی قبلی عمداً به فرم checkout منتقل نمی‌شوند؛
-      // انتخاب دستی استان برای بارگذاری فهرست شهرها الزامی است.
+      // Editing any saved address must load that record's own location, even
+      // when a different card is currently selected. The province cascade runs
+      // synchronously before the saved city is resolved against its options.
+      applyStateCity(address.state, address.city, address.state_name, address.city_name);
       // همگام‌سازی هویت با فرم تسویه‌حساب.
       setField("billing_first_name", address.first_name);
       setField("billing_last_name", address.last_name);
@@ -390,9 +408,6 @@
         var editBtn = card.querySelector("[data-jluxe-address-edit]");
         if (editBtn && !editBtn.dataset.jluxeBound) {
           editBtn.dataset.jluxeBound = "1";
-          editBtn.addEventListener("mousedown", function (event) {
-            event.preventDefault();
-          });
           editBtn.addEventListener("click", function (event) {
             event.preventDefault();
             event.stopPropagation();
@@ -410,11 +425,8 @@
         var deleteBtn = card.querySelector("[data-jluxe-address-delete]");
         if (deleteBtn && !deleteBtn.dataset.jluxeBound) {
           deleteBtn.dataset.jluxeBound = "1";
-          // جلوگیری از فعال‌شدنِ label (کارت یک <label> است) هنگام کلیک روی
-          // دکمه؛ وگرنه انتخابِ کارت/آکاردئونِ ویرایش با حذف تداخل می‌کند.
-          deleteBtn.addEventListener("mousedown", function (event) {
-            event.preventDefault();
-          });
+          // Keep destructive actions separate from radio activation and allow
+          // native button focus so pointer and keyboard users get the same path.
           deleteBtn.addEventListener("click", function (event) {
             event.preventDefault();
             event.stopPropagation();
@@ -709,16 +721,20 @@
 
     function appendAddress(entry, selectIt, applySelectedAddress) {
       var targetList = ensureList();
-      var card = document.createElement("label");
+      var card = document.createElement("div");
       card.className = "jluxe-checkout-addresses__card" + (selectIt ? " is-selected" : "");
       card.setAttribute("data-jluxe-address-card", "");
       var input = document.createElement("input");
       input.type = "radio";
       input.name = "jluxe_saved_address";
       input.value = "address-" + String((entry.address && entry.address.id) || entry.type);
+      input.id = "jluxe-saved-address-" + String((entry.address && entry.address.id) || entry.type);
       input.setAttribute("data-jluxe-address-type", entry.type);
       input.setAttribute("data-jluxe-address-option", "");
       if (selectIt) input.checked = true;
+      var choice = document.createElement("label");
+      choice.className = "jluxe-checkout-addresses__choice";
+      choice.htmlFor = input.id;
       var radio = document.createElement("span");
       radio.className = "jluxe-checkout-addresses__radio";
       radio.setAttribute("aria-hidden", "true");
@@ -765,9 +781,10 @@
       data.setAttribute("data-jluxe-address-data", "");
       data.hidden = true;
       data.textContent = JSON.stringify(entry.address);
+      choice.appendChild(radio);
+      choice.appendChild(body);
       card.appendChild(input);
-      card.appendChild(radio);
-      card.appendChild(body);
+      card.appendChild(choice);
       card.appendChild(actions);
       card.appendChild(data);
       targetList.appendChild(card);
