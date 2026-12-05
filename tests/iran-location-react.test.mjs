@@ -12,11 +12,12 @@ const vite = await createServer({
   logLevel: "silent",
 });
 const { default: AddressPicker } = await vite.ssrLoadModule("/src/islands/AddressPicker.jsx");
+const { deduplicateLocationMarkup } = await vite.ssrLoadModule("/src/lib/observe-location-islands.js");
 
 after(async () => vite.close());
 
 test("React location picker searches, switches provinces synchronously, and submits WooCommerce's native values", async (t) => {
-  const dom = new JSDOM(`<!doctype html><html><body>
+  const dom = new JSDOM(`<!doctype html><html><body><form class="checkout">
     <p class="form-row" id="billing_state_field">
       <label for="billing_state">استان</label>
       <span class="woocommerce-input-wrapper"><select id="billing_state" name="billing_state">
@@ -28,10 +29,13 @@ test("React location picker searches, switches provinces synchronously, and subm
       <span class="woocommerce-input-wrapper"><select id="billing_city" name="billing_city">
         <option value="">انتخاب شهر</option><option value="تهران" selected>تهران</option>
       </select></span>
-      <div id="location-root" data-state-id="billing_state" data-city-id="billing_city" data-country-id="billing_country"></div>
+      <div id="location-root" data-jluxe-island="iran-location-picker" data-state-id="billing_state" data-city-id="billing_city" data-country-id="billing_country"></div>
     </p>
+    <p class="form-row" id="billing_state_field"><select id="billing_state" name="billing_state"><option value="">انتخاب استان</option></select></p>
+    <p class="form-row" id="billing_city_field"><select id="billing_city" name="billing_city"><option value="">انتخاب شهر</option></select></p>
+    <div id="duplicate-location-root" data-jluxe-island="iran-location-picker" data-state-id="billing_state" data-city-id="billing_city" data-country-id="billing_country"></div>
     <input id="billing_country" value="IR">
-  </body></html>`, { url: "https://shop.test/checkout/" });
+  </form></body></html>`, { url: "https://shop.test/checkout/" });
   const { window } = dom;
   const oldGlobals = {
     window: globalThis.window,
@@ -53,6 +57,10 @@ test("React location picker searches, switches provinces synchronously, and subm
     iranCities: { THR: ["تهران", "پردیس"], RKH: ["مشهد", "نیشابور"] },
     iranCitiesVersion: "picker-test-v1",
   };
+  deduplicateLocationMarkup(window.document);
+  assert.equal(window.document.querySelectorAll("#billing_state").length, 1, "duplicate province controls are removed instead of appearing twice");
+  assert.equal(window.document.querySelectorAll("#billing_city").length, 1, "duplicate city controls are removed instead of appearing twice");
+  assert.equal(window.document.querySelectorAll('[data-jluxe-island="iran-location-picker"]').length, 1, "only one picker root survives for a billing location pair");
   const rootElement = window.document.getElementById("location-root");
   const root = createRoot(rootElement);
   const changedFields = [];
