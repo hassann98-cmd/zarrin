@@ -5522,11 +5522,40 @@ function jluxeEnhanceShopSort(root) {
 		// بررسی می‌شوند تا کاربر قبل از مرحلهٔ پرداخت بفهمد.
 		var stateField = document.getElementById("billing_state");
 		var cityField = document.getElementById("billing_city");
+		function locationValidationTarget(field) {
+			var addressSelector = document.querySelector("[data-jluxe-address-selector]");
+			if (!addressSelector) return field.closest(".form-row") || field;
+			var selectedInput = addressSelector.querySelector("[data-jluxe-address-option]:checked");
+			var selectedCard = selectedInput && selectedInput.closest("[data-jluxe-address-card]");
+			if (!selectedCard && addressSelector.querySelector("[data-jluxe-address-card]")) {
+				var selectionStatus = addressSelector.querySelector("[data-jluxe-address-selection-status]");
+				if (selectionStatus) {
+					selectionStatus.textContent = "برای ادامه، یک نشانی ذخیره‌شده را انتخاب کنید یا آدرس جدید وارد کنید.";
+					selectionStatus.hidden = false;
+					selectionStatus.classList.add("is-error");
+				}
+				if (typeof addressSelector.scrollIntoView === "function") addressSelector.scrollIntoView({ behavior: "smooth", block: "center" });
+				return selectionStatus || addressSelector;
+			}
+			if (selectedCard) {
+				var editAddress = selectedCard.querySelector("[data-jluxe-address-edit]");
+				if (editAddress) editAddress.click();
+				var addressStatus = addressSelector.querySelector("[data-jluxe-address-status]");
+				if (addressStatus) {
+					addressStatus.textContent = "استان و شهر این نشانی را انتخاب کنید تا فهرست شهرها بارگذاری شود.";
+					addressStatus.hidden = false;
+					addressStatus.classList.add("is-error");
+					return addressStatus;
+				}
+				if (field && typeof field.focus === "function") field.focus();
+			}
+			return field.closest(".form-row") || field;
+		}
 		if (stateField && String(stateField.value || "").trim() === "") {
-			return stateField.closest(".form-row") || stateField;
+			return locationValidationTarget(stateField);
 		}
 		if (cityField && String(cityField.value || "").trim() === "") {
-			return cityField.closest(".form-row") || cityField;
+			return locationValidationTarget(cityField);
 		}
 		return null;
 	}

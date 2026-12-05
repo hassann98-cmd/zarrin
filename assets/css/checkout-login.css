@@ -244,6 +244,12 @@ body.woocommerce-checkout .jluxe-checkout-addresses__form[hidden] {
   display: none !important;
 }
 
+body.woocommerce-checkout.jluxe-address-dialog-open .select2-container--open,
+body.woocommerce-checkout.jluxe-address-dialog-open .select2-dropdown {
+  /* SelectWoo appends dropdowns to body by default; keep them above the address modal. */
+  z-index: 100002 !important;
+}
+
 body.woocommerce-checkout .jluxe-checkout-addresses__modal {
   position: fixed;
   z-index: 100000;

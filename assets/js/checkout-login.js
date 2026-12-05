@@ -100,19 +100,22 @@
     setHidden(wrapper, unknown);
   }
 
-  function applyAddress(address, prefix) {
+  function applyAddress(address, prefix, skipLocation) {
     if (!address) return;
+    skipLocation = true === skipLocation;
     setField(prefix + "_first_name", address.first_name);
     setField(prefix + "_last_name", address.last_name);
     setField(prefix + "_company", address.company);
     setField(prefix + "_address_1", address.address_1);
     setField(prefix + "_address_2", address.address_2);
-    if (prefix === "billing") {
-      // استان/شهر همان فیلدهای آکاردئون‌اند و cascade مخصوص خودشان را دارند.
-      applyStateCity(address.state, address.city);
-    } else {
-      setField(prefix + "_city", address.city);
-      setField(prefix + "_state", address.state);
+    if (!skipLocation) {
+      if (prefix === "billing") {
+        // استان/شهر همان فیلدهای آکاردئون‌اند و cascade مخصوص خودشان را دارند.
+        applyStateCity(address.state, address.city);
+      } else {
+        setField(prefix + "_city", address.city);
+        setField(prefix + "_state", address.state);
+      }
     }
     var postcodeInput = field(prefix + "_postcode");
     setField(prefix + "_postcode", address.postcode);
@@ -227,6 +230,7 @@
 
     var list = selector.querySelector("[data-jluxe-address-list]");
     var toggle = selector.querySelector("[data-jluxe-address-toggle]");
+    var selectionStatus = selector.querySelector("[data-jluxe-address-selection-status]");
     var form = selector.querySelector("[data-jluxe-address-form]");
     var modal = selector.querySelector("[data-jluxe-address-modal]");
     var closeBtn = selector.querySelector("[data-jluxe-address-close]");
@@ -262,7 +266,8 @@
       return Array.prototype.slice.call(selector.querySelectorAll("[data-jluxe-address-card]"));
     }
 
-    function select(card) {
+    function select(card, skipLocation) {
+      skipLocation = true === skipLocation;
       cards().forEach(function (c) {
         c.classList.toggle("is-selected", c === card);
       });
@@ -276,11 +281,16 @@
       } catch (e) {
         return;
       }
+      if (selectionStatus) {
+        selectionStatus.hidden = true;
+        selectionStatus.textContent = "";
+        selectionStatus.classList.remove("is-error");
+      }
       if (value === "billing") {
-        applyAddress(address, "billing");
+        applyAddress(address, "billing", skipLocation);
         var shipDifferent = field("ship-to-different-address-checkbox");
         if (!shipDifferent || !shipDifferent.checked) {
-          applyAddress(address, "shipping");
+          applyAddress(address, "shipping", skipLocation);
         }
       } else if (value === "shipping") {
         // ship-to-different همیشه غیرفعال است (فیلتر woocommerce_ship_to_different_address_checkbox_enabled)،
@@ -429,6 +439,7 @@
       if (!form || !toggle) return;
       form.hidden = !open;
       if (modal) modal.hidden = !open;
+      if (document.body) document.body.classList.toggle("jluxe-address-dialog-open", open);
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
       if (open) {
         var stateField = field("billing_state");
@@ -448,9 +459,21 @@
 
     function restoreSelectedAddress() {
       var checkedInput = selector.querySelector("[data-jluxe-address-option]:checked");
-      if (!checkedInput) return;
-      var checkedCard = checkedInput.closest("[data-jluxe-address-card]");
-      if (checkedCard) select(checkedCard);
+      if (checkedInput) {
+        var checkedCard = checkedInput.closest("[data-jluxe-address-card]");
+        if (checkedCard) select(checkedCard);
+        return;
+      }
+      // If no saved address was deliberately chosen, closing/canceling the
+      // editor must not leave its province, city, or address in checkout fields.
+      [
+        "billing_address_1", "billing_address_2", "billing_postcode",
+        "shipping_address_1", "shipping_address_2", "shipping_postcode",
+      ].forEach(function (id) {
+        setField(id, "");
+      });
+      applyStateCity("", "");
+      syncUnknownPostcodeFor(field("billing_postcode"));
     }
 
     // آکاردئون به‌صورت پیش‌فرض بسته است؛ بدون JS فرم باز می‌ماند تا
@@ -462,6 +485,11 @@
         if (form.hidden) {
           // Opening a new address starts blank and exits any previous edit.
           editingAddressId = null;
+          if (selectionStatus) {
+            selectionStatus.hidden = true;
+            selectionStatus.textContent = "";
+            selectionStatus.classList.remove("is-error");
+          }
           if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
           if (formTitle) formTitle.textContent = "افزودن آدرس جدید";
           clearNewForm();
@@ -689,14 +717,18 @@
         var json = result.json;
         if (json && json.success && json.data && Array.isArray(json.data.addresses)) {
           if (list) list.innerHTML = "";
-          json.data.addresses.forEach(function (entry, idx) {
-            appendAddress(entry, idx === 0);
+          json.data.addresses.forEach(function (entry) {
+            appendAddress(entry, false);
           });
+          [
+            "billing_address_1", "billing_address_2", "billing_postcode",
+            "shipping_address_1", "shipping_address_2", "shipping_postcode",
+          ].forEach(function (id) {
+            setField(id, "");
+          });
+          applyStateCity("", "");
+          syncUnknownPostcodeFor(field("billing_postcode"));
           if (json.data.addresses.length === 0) {
-            ["billing_address_1", "billing_postcode"].forEach(function (id) {
-              setField(id, "");
-            });
-            syncUnknownPostcodeFor(field("billing_postcode"));
             clearNewForm(false);
             setFormOpen(true);
           }
@@ -884,17 +916,14 @@
 
     bindCards();
 
-    // آدرسِ از قبل انتخاب‌شده (اولین کارت) باید روی فرم تسویه‌حساب اعمال شود؛
-    // وگرنه فیلدهای استان/شهر خالی می‌مانند و ثبت سفارش در اعتبارسنجی
-    // ووکامرس می‌خورد، در حالی که کاربر یک آدرس را انتخاب‌شده می‌بیند.
+    // آدرس پیش‌فرض را برای پرشدن نشانی و کدپستی اعمال می‌کنیم، اما استان/شهر
+    // را خالی می‌گذاریم تا انتخاب دستی استان، فهرست شهرها را به‌درستی بارگذاری کند.
     var checkedInput = selector.querySelector("[data-jluxe-address-option]:checked");
     if (checkedInput) {
       var checkedCard = checkedInput.closest("[data-jluxe-address-card]");
-      if (checkedCard) select(checkedCard);
-    } else {
-      // کاربر بار اول (هیچ آدرس ذخیره‌شده‌ای نیست): آکاردئونِ آدرس جدید را
-      // خودکار باز کن تا استان/شهر را همان‌جا پر کند؛ وگرنه فیلدها خالی
-      // می‌مانند و ثبت سفارش در اعتبارسنجی ووکامرس می‌خورد.
+      if (checkedCard) select(checkedCard, true);
+    } else if (cards().length === 0) {
+      // مشتریِ بدون آدرس ذخیره‌شده می‌تواند همان ابتدا نشانی تازه وارد کند.
       setFormOpen(true);
     }
   }

@@ -1016,6 +1016,35 @@ test("an empty required city stays empty; no hidden label or Select2 text is use
   assert.equal(city.options[0].textContent, "انتخاب شهرستان", "placeholder text is not submitted as a city value");
 });
 
+test("checkout gives guidance when saved-address cards exist but none is selected", (t) => {
+  const { window } = bootCheckout({ shippingChecked: true });
+  t.after(() => window.close());
+  const { document } = window;
+  document.getElementById("customer_details").insertAdjacentHTML("afterbegin", `
+    <section data-jluxe-address-selector>
+      <div data-jluxe-address-list><label data-jluxe-address-card><input type="radio" data-jluxe-address-option></label></div>
+      <p data-jluxe-address-selection-status hidden></p>
+      <div data-jluxe-address-modal hidden><div data-jluxe-address-form hidden>
+        <p class="form-row validate-required" id="billing_state_field"><label for="billing_state">استان</label><select id="billing_state" name="billing_state"><option value="">انتخاب استان</option><option value="THR">تهران</option></select></p>
+        <p class="form-row validate-required" id="billing_city_field"><label for="billing_city">شهر</label><select id="billing_city" name="billing_city"><option value="">ابتدا استان را انتخاب کنید</option></select></p>
+      </div></div>
+    </section>
+  `);
+
+  const state = document.getElementById("billing_state");
+  const city = document.getElementById("billing_city");
+  const savedOption = document.querySelector("[data-jluxe-address-option]");
+  const selectionStatus = document.querySelector("[data-jluxe-address-selection-status]");
+  assert.equal(savedOption.checked, false, "saved-address radio starts unselected");
+  assert.equal(state.value, "");
+  assert.equal(city.value, "");
+
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  assert.equal(activeStep(document), "shipping", "checkout cannot continue with no address chosen");
+  assert.equal(selectionStatus.hidden, false);
+  assert.match(selectionStatus.textContent, /یک نشانی ذخیره‌شده را انتخاب کنید/);
+});
+
 test("an empty postcode never blocks the payment step for postal shipping", (t) => {
   for (const shippingPostcodeValue of ["1234567890", "1111111111"]) {
     const { dom, window } = bootCheckout({ shippingKinds: ["post"], shippingChecked: true });

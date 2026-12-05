@@ -750,6 +750,7 @@ function jluxe_render_address_selector(): void {
 	<section class="jluxe-checkout-addresses" data-jluxe-address-selector aria-labelledby="jluxe-checkout-addresses-title" data-jluxe-address-nonce="<?php echo esc_attr( wp_create_nonce( 'jluxe_checkout_address' ) ); ?>">
 		<header class="jluxe-checkout-addresses__heading">
 			<h2 class="jluxe-checkout-addresses__title" id="jluxe-checkout-addresses-title">آدرس تحویل</h2>
+			<p class="jluxe-checkout-addresses__hint">آدرس پیش‌فرض وارد می‌شود؛ استان را دستی انتخاب کنید تا فهرست شهرها بارگذاری شود. برای نشانی تازه، گزینهٔ پایین را بزنید.</p>
 		</header>
 		<div class="jluxe-checkout-addresses__identity">
 			<div class="jluxe-checkout-addresses__field">
@@ -792,6 +793,8 @@ function jluxe_render_address_selector(): void {
 					</label>
 				<?php endforeach; ?>
 			</div>
+
+		<p class="jluxe-checkout-addresses__status" data-jluxe-address-selection-status role="status" aria-live="polite" hidden></p>
 
 		<button type="button" class="jluxe-checkout-addresses__add jluxe-checkout-action-button jluxe-checkout-action-button--secondary" data-jluxe-address-toggle aria-expanded="false" aria-haspopup="dialog">
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
