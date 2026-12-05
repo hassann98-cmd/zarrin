@@ -684,7 +684,7 @@ try {
         response.text.includes('class="checkout woocommerce-checkout"') &&
         response.text.includes("payment_method") && paymentListHasHorizontalGatewayCard && cityIsV1758Select && cityIsRequired && cityOptionCount >= 1 && stateOptionCount >= 2 &&
         legacyCityMapLoaded && expandedCityMapLoaded && checkoutAddressDataRemoved && cityLabelPayloadRemoved && baselineProgress &&
-        billingPostcodeOptional && billingPostcodePlaceholder === "برای ارسال پستی، کد پستی الزامی است" && billingPostcodeHelpRemoved && shipsToBillingByDefault && hiddenShippingRecipientIsRequired && hasPlaceOrderButton && noJsPaymentFallback && hasCheckoutNonce,
+        billingPostcodeOptional && billingPostcodePlaceholder === "اختیاری؛ برای ارسال پستی کد پستی لازم است" && billingPostcodeHelpRemoved && shipsToBillingByDefault && hiddenShippingRecipientIsRequired && hasPlaceOrderButton && noJsPaymentFallback && hasCheckoutNonce,
       `The real classic checkout renders the required dependent city, native postcode placeholder, a single-column real gateway, order button and nonce, plus visible no-JavaScript payment/Update Totals fallback (${checkoutDiagnostic})`,
     );
 
@@ -772,7 +772,7 @@ try {
         coreCityValidation.emptyCityError && coreCityValidation.emptyCityRemainsEmpty &&
         coreCityValidation.postedCityOptionAdded && !coreCityValidation.nonemptyCityError &&
         !coreCityValidation.postcodeRequired && !coreCityValidation.emptyPostcodeError &&
-        coreCityValidation.postcodePlaceholder === "برای ارسال پستی، کد پستی الزامی است" &&
+        coreCityValidation.postcodePlaceholder === "اختیاری؛ برای ارسال پستی کد پستی لازم است" &&
         coreCityValidation.postcodeDescriptionMissing &&
         !coreCityValidation.shippingPostcodeRequired &&
         coreCityValidation.shippingPostcodePlaceholder === coreCityValidation.postcodePlaceholder &&
