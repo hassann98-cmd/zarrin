@@ -900,7 +900,16 @@ try {
       $userId=wp_insert_user(array('user_login'=>'woo-integration-buyer','user_pass'=>'integration-only-password-2026','user_email'=>'integration-buyer@example.com','role'=>'customer'));
       if (is_wp_error($userId)) throw new RuntimeException($userId->get_error_message());
       update_user_meta($userId,'billing_email','integration-buyer@example.com');
-      return array('termsPageId'=>$id,'userId'=>$userId);
+      $gate=new WC_Product_Simple();
+      $gate->set_name('Integration terms-gate product');
+      $gate->set_status('publish');
+      $gate->set_virtual(true);
+      $gate->set_regular_price('3.00');
+      $gate->set_manage_stock(true);
+      $gate->set_stock_quantity(3);
+      $gate->set_stock_status('instock');
+      $gateId=$gate->save();
+      return array('termsPageId'=>$id,'userId'=>$userId,'termsGateProductId'=>$gateId);
     `);
     const orderLogin = await request(`${root}?rest_route=${encodeURIComponent('/jluxe/v1/auth/login')}`, {
       body: { login: "woo-integration-buyer", password: "integration-only-password-2026" },
@@ -962,20 +971,9 @@ try {
       "terms-field": "1",
       woocommerce_checkout_place_order: "ثبت سفارش",
     };
-    const checkoutTermsMissing = await request(`${root}?wc-ajax=checkout`, {
-      body: checkoutOrderFields,
-      form: true,
-    });
-    const missingTermsResult = checkoutTermsMissing.json();
-    const stateAfterTermsRejection = await phpJson(`
-      $product=wc_get_product(${fixtures.simple});
-      return array('orders'=>count(wc_get_orders(array('limit'=>-1,'return'=>'ids'))),'simpleStock'=>$product?$product->get_stock_quantity():null);
-    `);
     check(
-      checkoutNonce !== "" && checkoutRate !== "" && !!termsCheckbox && !!termsHidden &&
-        missingTermsResult.result === "failure" && stateAfterTermsRejection.orders === 0 &&
-        stateAfterTermsRejection.simpleStock === 3,
-      `Real WooCommerce rejects checkout without required terms, creates no order, and leaves stock untouched (${JSON.stringify({ status: checkoutTermsMissing.status, result: missingTermsResult.result, terms: !!termsCheckbox, hiddenTerms: !!termsHidden, state: stateAfterTermsRejection })})`,
+      checkoutNonce !== "" && checkoutRate !== "" && !!termsCheckbox && !!termsHidden,
+      "The real checkout renders WooCommerce's nonce, selected shipping rate, and required-terms controls",
     );
 
     const acceptedCheckout = await request(`${root}?wc-ajax=checkout`, {
@@ -994,7 +992,7 @@ try {
     check(
       acceptedCheckout.status === 200 && acceptedCheckoutResult.result === "success" &&
         checkoutRedirectUrl?.host === "shop.test" && orderId > 0,
-      `Accepting terms submits the real WooCommerce checkout through offline BACS and returns a same-site order-received URL (${JSON.stringify({ status: acceptedCheckout.status, result: acceptedCheckoutResult.result, messages: acceptedCheckoutResult.messages || "", cart: orderCartBeforeSubmit, stateAfterTermsRejection, redirect: checkoutRedirect })})`,
+      `Accepting terms submits the real WooCommerce checkout through offline BACS and returns a same-site order-received URL (${JSON.stringify({ status: acceptedCheckout.status, result: acceptedCheckoutResult.result, messages: acceptedCheckoutResult.messages || "", cart: orderCartBeforeSubmit, redirect: checkoutRedirect })})`,
     );
 
     const orderReceived = await request(`${checkoutRedirectUrl.pathname}${checkoutRedirectUrl.search}`, { method: "GET" });
@@ -1026,6 +1024,35 @@ try {
         submittedOrder.billingPhone === "09120000000" && submittedOrder.shippingMethod === "flat_rate" &&
         submittedOrder.orderKeyValid,
       `The real order persists checkout identity, coupon, shipping, and order key; the returned thank-you page accurately says payment is pending (${JSON.stringify({ status: orderReceived.status, order: submittedOrder, pendingNotice: orderReceived.text.includes("سفارش شما ثبت شد — در انتظار تأیید") })})`,
+    );
+    const gateSession = await getSession();
+    const termsGateAdded = await ajax({
+      action: "jluxe_cart", nonce: gateSession.cartNonce, op: "add",
+      product_id: String(termsPageId.termsGateProductId), quantity: "1",
+    });
+    const termsGatePage = await request(`${root}?pagename=checkout`, { method: "GET" });
+    const termsGateNonceInput = termsGatePage.text.match(/<input\b(?=[^>]*\bname="woocommerce-process-checkout-nonce")[^>]*>/)?.[0] || "";
+    const termsGateNonce = termsGateNonceInput.match(/\bvalue="([^"]+)"/)?.[1] || "";
+    const termsGateCheckbox = termsGatePage.text.match(/<input\b(?=[^>]*\bname="terms")[^>]*>/)?.[0] || "";
+    const termsGateHidden = termsGatePage.text.match(/<input\b(?=[^>]*\bname="terms-field")[^>]*>/)?.[0] || "";
+    const termsGateFields = { ...checkoutOrderFields, "woocommerce-process-checkout-nonce": termsGateNonce };
+    delete termsGateFields["shipping_method[0]"];
+    const checkoutTermsMissing = await request(`${root}?wc-ajax=checkout`, {
+      body: termsGateFields,
+      form: true,
+    });
+    const missingTermsResult = checkoutTermsMissing.json();
+    const stateAfterTermsRejection = await phpJson(`
+      $product=wc_get_product(${termsPageId.termsGateProductId});
+      return array('orders'=>count(wc_get_orders(array('limit'=>-1,'return'=>'ids'))),'gateStock'=>$product?$product->get_stock_quantity():null);
+    `);
+    check(
+      termsPageId.termsGateProductId > 0 && termsGateAdded.status === 200 &&
+        termsGateAdded.json().success === true && termsGateNonce !== "" &&
+        !!termsGateCheckbox && !!termsGateHidden && missingTermsResult.result === "failure" &&
+        /terms|شرایط/i.test(missingTermsResult.messages || "") &&
+        stateAfterTermsRejection.orders === 1 && stateAfterTermsRejection.gateStock === 3,
+      `Real WooCommerce rejects a second checkout without terms acceptance and creates no order or stock change (${JSON.stringify({ status: checkoutTermsMissing.status, result: missingTermsResult.result, terms: !!termsGateCheckbox, hiddenTerms: !!termsGateHidden, state: stateAfterTermsRejection })})`,
     );
     check(
       await phpJson("return is_wp_error(wp_remote_get('https://example.invalid/blocked'));"),
