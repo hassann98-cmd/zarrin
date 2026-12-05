@@ -109,6 +109,28 @@ function jluxe_checkout_remove_default_login_form(): void {
 }
 add_action( 'wp', 'jluxe_checkout_remove_default_login_form', 20 );
 
+/** Convert the legacy DSN address shape to the checkout address contract. */
+function jluxe_convert_dsn_checkout_address( array $dsn ): array {
+	return array(
+		'first_name' => (string) ( $dsn['first_name'] ?? '' ),
+		'last_name'  => (string) ( $dsn['last_name'] ?? '' ),
+		'company'    => '',
+		'address_1'  => (string) ( $dsn['address'] ?? '' ),
+		'address_2'  => '',
+		'city'       => (string) ( $dsn['city'] ?? '' ),
+		'state'      => (string) ( $dsn['province'] ?? '' ),
+		'postcode'   => (string) ( $dsn['postcode'] ?? '' ),
+		'country'    => 'IR',
+		'phone'      => (string) ( $dsn['phone'] ?? '' ),
+		'landline'   => '',
+	);
+}
+
+/** Stable ID shared by checkout rendering, editing, and deletion for a DSN address. */
+function jluxe_dsn_checkout_address_id( array $dsn ): string {
+	return 'dsn-' . substr( md5( json_encode( jluxe_convert_dsn_checkout_address( $dsn ) ) ), 0, 12 );
+}
+
 /**
  * دریافت آدرس‌های ذخیره‌شدهٔ مشتری (صورتحساب + ارسال) از ووکامرس.
  *
@@ -230,19 +252,7 @@ function jluxe_get_customer_addresses(): array {
 			if ( ! is_array( $dsn ) ) {
 				continue;
 			}
-			$converted = array(
-				'first_name' => (string) ( $dsn['first_name'] ?? '' ),
-				'last_name'  => (string) ( $dsn['last_name'] ?? '' ),
-				'company'    => '',
-				'address_1'  => (string) ( $dsn['address'] ?? '' ),
-				'address_2'  => '',
-				'city'       => (string) ( $dsn['city'] ?? '' ),
-				'state'      => (string) ( $dsn['province'] ?? '' ),
-				'postcode'   => (string) ( $dsn['postcode'] ?? '' ),
-				'country'    => 'IR',
-				'phone'      => (string) ( $dsn['phone'] ?? '' ),
-				'landline'   => '',
-			);
+			$converted = jluxe_convert_dsn_checkout_address( $dsn );
 			if ( ! jluxe_address_has_content( $converted ) ) {
 				continue;
 			}
@@ -255,7 +265,7 @@ function jluxe_get_customer_addresses(): array {
 			}
 			if ( ! $duplicate ) {
 				// شناسهٔ پایدار بر اساس محتوای آدرس (برای ویرایش/حذف).
-				$converted['id'] = 'dsn-' . substr( md5( json_encode( $converted ) ), 0, 12 );
+				$converted['id'] = jluxe_dsn_checkout_address_id( $dsn );
 				$out[] = array(
 					'type'    => 'billing',
 					'label'   => 'آدرس ذخیره‌شده',
@@ -389,8 +399,29 @@ function jluxe_save_customer_address( array $data ): string {
 	);
 	// شناسهٔ پایدار برای ویرایش/حذف.
 	$address_id = isset( $data['address_id'] ) ? sanitize_text_field( $data['address_id'] ) : '';
-	// ویرایش آدرس صورتحساب/ارسال: فقط متای مربوطه به‌روز می‌شود (بخش پایین‌تر)،
-	// لیست اختصاصی دست نمی‌خورد.
+	// آدرس‌های قدیمی DSN در متای جداگانه ذخیره شده‌اند؛ هنگام ویرایش، رکورد
+	// منبع را پیدا و به لیست چندآدرسی checkout منتقل می‌کنیم تا نسخهٔ قدیمی
+	// پس از ذخیره دوباره به‌صورت تکراری نمایش داده نشود.
+	if ( 0 === strpos( $address_id, 'dsn-' ) ) {
+		$dsn_addresses = get_user_meta( $user_id, 'dsn_addresses', true );
+		$dsn_found = false;
+		if ( is_array( $dsn_addresses ) ) {
+			foreach ( $dsn_addresses as $idx => $dsn ) {
+				if ( is_array( $dsn ) && jluxe_dsn_checkout_address_id( $dsn ) === $address_id ) {
+					unset( $dsn_addresses[ $idx ] );
+					$dsn_found = true;
+					break;
+				}
+			}
+		}
+		if ( ! $dsn_found ) {
+			return '';
+		}
+		if ( ! update_user_meta( $user_id, 'dsn_addresses', array_values( $dsn_addresses ) ) ) {
+			return '';
+		}
+	}
+	// ویرایش آدرس صورتحساب/ارسال فقط متای همان نوع را به‌روز می‌کند.
 	$is_meta_address = in_array( $address_id, array( 'billing', 'shipping' ), true );
 	$updated = $is_meta_address;
 	if ( '' !== $address_id && ! $is_meta_address ) {
@@ -435,33 +466,35 @@ function jluxe_save_customer_address( array $data ): string {
 		update_user_meta( $user_id, 'jluxe_saved_addresses', $saved );
 	}
 
-	$fields = array(
-		'billing_first_name'  => sanitize_text_field( $data['first_name'] ?? '' ),
-		'billing_last_name'   => sanitize_text_field( $data['last_name'] ?? '' ),
-		'billing_state'       => sanitize_text_field( $data['state'] ?? '' ),
-		'billing_city'        => sanitize_text_field( $data['city'] ?? '' ),
-		'billing_address_1'   => sanitize_text_field( $data['address_1'] ?? '' ),
-		'billing_postcode'    => sanitize_text_field( $data['postcode'] ?? '' ),
-		'billing_country'     => 'IR',
-		'shipping_first_name' => sanitize_text_field( $data['first_name'] ?? '' ),
-		'shipping_last_name'  => sanitize_text_field( $data['last_name'] ?? '' ),
-		'shipping_state'      => sanitize_text_field( $data['state'] ?? '' ),
-		'shipping_city'       => sanitize_text_field( $data['city'] ?? '' ),
-		'shipping_address_1'  => sanitize_text_field( $data['address_1'] ?? '' ),
-		'shipping_postcode'   => sanitize_text_field( $data['postcode'] ?? '' ),
-		'shipping_country'    => 'IR',
-	);
-	if ( ! empty( $data['landline'] ) ) {
-		$fields['billing_landline'] = preg_replace( '/\D/', '', sanitize_text_field( $data['landline'] ) );
-	}
-	if ( ! empty( $data['phone'] ) ) {
-		$fields['billing_phone'] = preg_replace( '/\D/', '', sanitize_text_field( $data['phone'] ) );
+	// ذخیرهٔ یک نشانی اضافی نباید پیش‌فرض billing/shipping حساب را عوض کند.
+	// فقط وقتی خودِ کارت billing یا shipping در حال ویرایش است، همان مجموعهٔ متا
+	// به‌روزرسانی می‌شود؛ ثبت سفارش، نشانی انتخاب‌شده را از فرم checkout دریافت می‌کند.
+	$fields = array();
+	if ( $is_meta_address ) {
+		$prefix = $address_id;
+		$fields = array(
+			$prefix . '_first_name' => sanitize_text_field( $data['first_name'] ?? '' ),
+			$prefix . '_last_name'  => sanitize_text_field( $data['last_name'] ?? '' ),
+			$prefix . '_state'      => sanitize_text_field( $data['state'] ?? '' ),
+			$prefix . '_city'       => sanitize_text_field( $data['city'] ?? '' ),
+			$prefix . '_address_1'  => sanitize_text_field( $data['address_1'] ?? '' ),
+			$prefix . '_postcode'   => sanitize_text_field( $data['postcode'] ?? '' ),
+			$prefix . '_country'    => 'IR',
+		);
+		if ( 'billing' === $prefix ) {
+			if ( ! empty( $data['landline'] ) ) {
+				$fields['billing_landline'] = preg_replace( '/\D/', '', sanitize_text_field( $data['landline'] ) );
+			}
+			if ( ! empty( $data['phone'] ) ) {
+				$fields['billing_phone'] = preg_replace( '/\D/', '', sanitize_text_field( $data['phone'] ) );
+			}
+		}
 	}
 	foreach ( $fields as $key => $value ) {
 		update_user_meta( $user_id, $key, $value );
 	}
-	// به‌روزرسانی کش مشتری ووکامرس تا فرم تسویه‌حساب مقادیر جدید را بگیرد.
-	if ( function_exists( 'WC_Customer' ) ) {
+	// به‌روزرسانی کش فقط وقتی متای پیش‌فرض ووکامرس واقعاً تغییر کرده است.
+	if ( ! empty( $fields ) && function_exists( 'WC_Customer' ) ) {
 		$customer = new WC_Customer( $user_id, true );
 		$customer->save();
 	}
@@ -563,20 +596,7 @@ function jluxe_ajax_delete_checkout_address(): void {
 					$remaining[] = $dsn;
 					continue;
 				}
-				$converted = array(
-					'first_name' => (string) ( $dsn['first_name'] ?? '' ),
-					'last_name'  => (string) ( $dsn['last_name'] ?? '' ),
-					'company'    => '',
-					'address_1'  => (string) ( $dsn['address'] ?? '' ),
-					'address_2'  => '',
-					'city'       => (string) ( $dsn['city'] ?? '' ),
-					'state'      => (string) ( $dsn['province'] ?? '' ),
-					'postcode'   => (string) ( $dsn['postcode'] ?? '' ),
-					'country'    => 'IR',
-					'phone'      => (string) ( $dsn['phone'] ?? '' ),
-					'landline'   => '',
-				);
-				$dsn_id = 'dsn-' . substr( md5( json_encode( $converted ) ), 0, 12 );
+					$dsn_id = jluxe_dsn_checkout_address_id( $dsn );
 				if ( $dsn_id === $address_id ) {
 					continue;
 				}

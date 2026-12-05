@@ -9178,6 +9178,11 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
   .jluxe-mobile-nav[data-jluxe-mobile-nav-dock] {
     z-index: 160;
   }
+  /* Keep the dock reachable above the post-add suggestions overlay. Its click
+     handler dismisses that overlay and opens the requested mobile drawer. */
+  body:has(.jluxe-pa:not(.hidden)) .jluxe-mobile-nav[data-jluxe-mobile-nav-dock] {
+    z-index: 195;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .jluxe-mobile-drawer-backdrop,

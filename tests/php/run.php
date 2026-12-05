@@ -10185,6 +10185,60 @@ check(
 $GLOBALS['authenticated_user'] = $r561_previous_user;
 $_POST = array();
 
+// R562 — checkout address edits preserve unrelated account defaults and migrate DSN records in place.
+$r562_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r562_user_id = 456790;
+$GLOBALS['authenticated_user'] = $r562_user_id;
+update_user_meta( $r562_user_id, 'billing_address_1', 'آدرس پیش‌فرض صورتحساب' );
+update_user_meta( $r562_user_id, 'shipping_address_1', 'آدرس پیش‌فرض ارسال' );
+$r562_data = array(
+	'first_name' => 'نام تازه', 'last_name' => 'نام خانوادگی', 'state' => 'THR', 'city' => 'تهران',
+	'address_1' => 'نشانی جدید', 'postcode' => '1234567890', 'phone' => '09120000000',
+);
+$r562_new_id = jluxe_save_customer_address( $r562_data );
+check(
+	'' !== $r562_new_id &&
+	'آدرس پیش‌فرض صورتحساب' === $GLOBALS['user_meta'][ $r562_user_id ]['billing_address_1'] &&
+	'آدرس پیش‌فرض ارسال' === $GLOBALS['user_meta'][ $r562_user_id ]['shipping_address_1'],
+	'R562 saving an additional checkout address does not overwrite the account billing/shipping defaults'
+);
+$r562_edit_custom_data = array_merge( $r562_data, array( 'address_id' => $r562_new_id, 'address_1' => 'نشانی فرعی ویرایش‌شده' ) );
+$r562_edited_custom_id = jluxe_save_customer_address( $r562_edit_custom_data );
+check(
+	$r562_new_id === $r562_edited_custom_id &&
+	'آدرس پیش‌فرض صورتحساب' === $GLOBALS['user_meta'][ $r562_user_id ]['billing_address_1'] &&
+	'آدرس پیش‌فرض ارسال' === $GLOBALS['user_meta'][ $r562_user_id ]['shipping_address_1'] &&
+	'نشانی فرعی ویرایش‌شده' === $GLOBALS['user_meta'][ $r562_user_id ]['jluxe_saved_addresses'][0]['address_1'],
+	'R562 editing a secondary saved address leaves both account defaults untouched'
+);
+$r562_dsn = array(
+	'first_name' => 'قدیمی', 'last_name' => 'نام خانوادگی', 'address' => 'نشانی DSN',
+	'city' => 'تهران', 'province' => 'THR', 'postcode' => '1234567890', 'phone' => '09120000000',
+);
+update_user_meta( $r562_user_id, 'dsn_addresses', array( $r562_dsn ) );
+$r562_dsn_id = jluxe_dsn_checkout_address_id( $r562_dsn );
+$r562_dsn_data = array_merge( $r562_data, array( 'address_id' => $r562_dsn_id, 'address_1' => 'نشانی DSN ویرایش‌شده' ) );
+$r562_migrated_id = jluxe_save_customer_address( $r562_dsn_data );
+$r562_saved_after_migration = $GLOBALS['user_meta'][ $r562_user_id ]['jluxe_saved_addresses'] ?? array();
+check(
+	'' !== $r562_migrated_id && $r562_migrated_id !== $r562_dsn_id &&
+	array() === ( $GLOBALS['user_meta'][ $r562_user_id ]['dsn_addresses'] ?? null ) &&
+	count( $r562_saved_after_migration ) === 2 &&
+	$r562_saved_after_migration[1]['id'] === $r562_migrated_id &&
+	'نشانی DSN ویرایش‌شده' === $r562_saved_after_migration[1]['address_1'],
+	'R562 editing a DSN address migrates one updated record instead of leaving a duplicate'
+);
+$r562_before_shipping = $GLOBALS['user_meta'][ $r562_user_id ]['shipping_address_1'];
+$r562_billing_data = array_merge( $r562_data, array( 'address_id' => 'billing', 'address_1' => 'صورتحساب ویرایش‌شده' ) );
+$r562_billing_id = jluxe_save_customer_address( $r562_billing_data );
+check(
+	'billing' === $r562_billing_id &&
+	'صورتحساب ویرایش‌شده' === $GLOBALS['user_meta'][ $r562_user_id ]['billing_address_1'] &&
+	$r562_before_shipping === $GLOBALS['user_meta'][ $r562_user_id ]['shipping_address_1'],
+	'R562 editing a billing card does not overwrite the separate shipping default'
+);
+$GLOBALS['authenticated_user'] = $r562_previous_user;
+
 // R307 — postcode stays optional regardless of selected shipping method; the postal guidance remains.
 $r307_errors = new class() {
 	public $items = array();

@@ -306,6 +306,22 @@ test("editing a billing/shipping meta address skips the saved-list write", () =>
   assert.match(php, /if \( ! \$is_meta_address \) \{\s*\n\s*update_user_meta\( \$user_id, 'jluxe_saved_addresses', \$saved \);\s*\n\s*\}/);
 });
 
+test("editing a legacy DSN address migrates its source record instead of duplicating it", () => {
+  const php = read("inc/checkout-login.php");
+  assert.match(php, /function jluxe_dsn_checkout_address_id\( array \$dsn \): string/);
+  assert.match(php, /if \( 0 === strpos\( \$address_id, 'dsn-' \) \)[\s\S]*?jluxe_dsn_checkout_address_id\( \$dsn \) === \$address_id[\s\S]*?unset\( \$dsn_addresses\[ \$idx \] \)/);
+  assert.match(php, /update_user_meta\( \$user_id, 'dsn_addresses', array_values\( \$dsn_addresses \) \)/);
+});
+
+test("saving an extra address preserves account defaults and only meta-card edits update that address type", () => {
+  const php = read("inc/checkout-login.php");
+  const saveFunction = php.slice(php.indexOf("function jluxe_save_customer_address"), php.indexOf("function jluxe_ajax_save_checkout_address"));
+  assert.match(saveFunction, /if \( \$is_meta_address \) \{\s*\$prefix = \$address_id/);
+  assert.match(saveFunction, /\$prefix \. '_address_1'/);
+  assert.doesNotMatch(saveFunction, /'billing_first_name'\s*=>| 'shipping_first_name'\s*=>/);
+  assert.match(saveFunction, /if \( 'billing' === \$prefix \)/);
+});
+
 test("identity fields are validated before proceeding in both layouts", () => {
   const guided = exists("assets/js/checkout-guided.js") ? read("assets/js/checkout-guided.js") : "";
   if (guided) { assert.match(guided, /data-jluxe-identity-field/); assert.match(guided, /jluxe-identity-invalid/); }
@@ -501,7 +517,7 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
         '<input type="radio" checked value="billing" data-jluxe-address-option>' +
         '<span hidden data-jluxe-address-data></span><button type="button" data-jluxe-address-edit>ویرایش</button>' +
       '</article></div><button type="button" data-jluxe-address-toggle>آدرس جدید</button>' +
-      '<div data-jluxe-address-modal hidden><div data-jluxe-address-form hidden role="dialog" aria-modal="true"><h3 data-jluxe-address-form-title>افزودن آدرس جدید</h3><input data-jluxe-identity-field="first_name"><input data-jluxe-identity-field="last_name"><input data-jluxe-identity-field="phone">' +
+      '<div data-jluxe-address-modal hidden><div data-jluxe-address-form hidden role="dialog" aria-modal="true"><h3 data-jluxe-address-form-title>افزودن آدرس جدید</h3><input data-jluxe-identity-field="first_name" value="نام حساب"><input data-jluxe-identity-field="last_name" value="خانوادگی حساب"><input data-jluxe-identity-field="phone" value="09129999999">' +
         '<input data-jluxe-new-field="postcode" id="jluxe-new-address-postcode">' +
         '<label for="jluxe-new-address-postcode">کد پستی جدید</label>' +
         '<input type="checkbox" class="jluxe-unknown-postcode-checkbox" id="jluxe-unknown-postcode-jluxe-new-address-postcode" data-jluxe-postcode-target="jluxe-new-address-postcode">' +
@@ -536,6 +552,9 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
   assert.equal(document.getElementById("billing_address_1").value, "خیابان", "the saved street address may be applied by default");
   assert.equal(billingPostcode.value, postcode, "the saved postcode may be applied by default");
   assert.equal(billingCheckbox.checked, true, "the postcode shortcut stays synchronized with the default address");
+  assert.equal(document.querySelector('[data-jluxe-identity-field="first_name"]').value, "الف", "visible recipient name follows the selected saved address");
+  assert.equal(document.querySelector('[data-jluxe-identity-field="last_name"]').value, "ب");
+  assert.equal(document.querySelector('[data-jluxe-identity-field="phone"]').value, "09120000000");
   assert.equal(document.getElementById("billing_state").value, "", "default selection does not prefill the province");
   assert.equal(document.getElementById("billing_city").value, "", "default selection does not prefill the city");
   document.querySelector("[data-jluxe-address-edit]").click();
@@ -592,11 +611,18 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
     status: 200,
     text: () => Promise.resolve(JSON.stringify({ success: true, data: {
       saved_id: "saved-2",
-      addresses: [{ type: "billing", label: "آدرس جدید", address: {
-        id: "saved-2", first_name: "نام", last_name: "خانوادگی", phone: "09121111111",
-        address_1: "خیابان جدید", postcode: "2222222222", state: "FAR", state_name: "فارس",
-        city: "2", city_name: "شیراز", country: "IR",
-      } }],
+      addresses: [
+        { type: "billing", label: "آدرس قبلی", address: {
+          id: "saved-1", first_name: "الف", last_name: "ب", phone: "09120000000",
+          address_1: "خیابان", postcode: "1111111111", state: "THR", state_name: "تهران",
+          city: "1", city_name: "تهران", country: "IR",
+        } },
+        { type: "billing", label: "آدرس جدید", address: {
+          id: "saved-2", first_name: "نام", last_name: "خانوادگی", phone: "09121111111",
+          address_1: "خیابان جدید", postcode: "2222222222", state: "FAR", state_name: "فارس",
+          city: "2", city_name: "شیراز", country: "IR",
+        } },
+      ],
     } })) ,
   });
   toggle.click();
@@ -615,16 +641,32 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
   let deleteRequest;
   window.fetch = (url, options) => {
     deleteRequest = new URLSearchParams(options.body);
+    const remaining = deleteRequest.get("address_id") === "saved-1"
+      ? [{ type: "billing", label: "آدرس جدید", address: {
+          id: "saved-2", first_name: "نام", last_name: "خانوادگی", phone: "09121111111",
+          address_1: "خیابان جدید", postcode: "2222222222", state: "FAR", state_name: "فارس",
+          city: "2", city_name: "شیراز", country: "IR",
+        } }]
+      : [];
     return Promise.resolve({
       ok: true,
       status: 200,
-      text: () => Promise.resolve(JSON.stringify({ success: true, data: { addresses: [] } })),
+      text: () => Promise.resolve(JSON.stringify({ success: true, data: { addresses: remaining } })),
     });
   };
-  const deleteButton = document.querySelector("[data-jluxe-address-delete]");
-  deleteButton.click();
+  const firstDeleteButton = document.querySelector("[data-jluxe-address-card] [data-jluxe-address-delete]");
+  firstDeleteButton.click();
   await new Promise((resolve) => window.setTimeout(resolve, 0));
   assert.equal(deleteRequest.get("action"), "jluxe_delete_checkout_address");
+  assert.equal(deleteRequest.get("address_id"), "saved-1", "the unselected address is deleted");
+  assert.equal(document.querySelector("[data-jluxe-address-option]:checked")?.closest("[data-jluxe-address-card]")?.querySelector("[data-jluxe-address-data]").textContent.includes("saved-2"), true, "the surviving selected address remains selected");
+  assert.equal(document.getElementById("billing_address_1").value, "خیابان جدید", "deleting another card preserves the selected checkout address");
+  assert.equal(billingPostcode.value, "2222222222");
+  assert.equal(state.value, "FAR");
+  assert.equal(city.value, "2");
+
+  document.querySelector("[data-jluxe-address-card] [data-jluxe-address-delete]").click();
+  await new Promise((resolve) => window.setTimeout(resolve, 0));
   assert.equal(deleteRequest.get("address_id"), "saved-2");
   assert.equal(document.getElementById("billing_address_1").value, "");
   assert.equal(billingPostcode.value, "");

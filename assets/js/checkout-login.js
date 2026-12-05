@@ -286,6 +286,7 @@
         selectionStatus.textContent = "";
         selectionStatus.classList.remove("is-error");
       }
+      address = syncSelectedIdentity(address);
       if (value === "billing") {
         applyAddress(address, "billing", skipLocation);
         var shipDifferent = field("ship-to-different-address-checkbox");
@@ -520,6 +521,26 @@
       return selector.querySelector('[data-jluxe-identity-field="' + name + '"]');
     }
 
+    // Keep the visible recipient identity and WooCommerce's submitted fields
+    // aligned when a saved address is selected. Legacy addresses without a
+    // recipient name/phone inherit the current visible account identity.
+    function syncSelectedIdentity(address) {
+      var selected = Object.assign({}, address || {});
+      [
+        { key: "first_name", target: "billing_first_name" },
+        { key: "last_name", target: "billing_last_name" },
+        { key: "phone", target: "billing_phone" },
+      ].forEach(function (entry) {
+        var input = identityField(entry.key);
+        var savedValue = String(selected[entry.key] || "").trim();
+        if (input && savedValue) input.value = savedValue;
+        var value = savedValue || (input ? String(input.value || "").trim() : "");
+        selected[entry.key] = value;
+        setField(entry.target, value);
+      });
+      return selected;
+    }
+
     // نام نمایشی استان/شهر از روی گزینهٔ انتخاب‌شده (مقدارها ID عددی‌اند).
     function selectedOptionText(selectEl) {
       if (!selectEl || selectEl.selectedIndex < 0) return "";
@@ -620,7 +641,7 @@
       return list;
     }
 
-    function appendAddress(entry, selectIt) {
+    function appendAddress(entry, selectIt, applySelectedAddress) {
       var targetList = ensureList();
       var card = document.createElement("label");
       card.className = "jluxe-checkout-addresses__card" + (selectIt ? " is-selected" : "");
@@ -684,7 +705,7 @@
       card.appendChild(data);
       targetList.appendChild(card);
       bindCards();
-      if (selectIt) select(card);
+      if (selectIt && applySelectedAddress !== false) select(card);
     }
 
     function resolveAjaxUrl() {
@@ -706,6 +727,12 @@
     }
 
     function deleteAddress(addressId) {
+      var checkedBeforeDelete = selector.querySelector("[data-jluxe-address-option]:checked");
+      var selectedCardBeforeDelete = checkedBeforeDelete && checkedBeforeDelete.closest("[data-jluxe-address-card]");
+      var selectedAddressBeforeDelete = selectedCardBeforeDelete && getCardAddress(selectedCardBeforeDelete);
+      var selectedAddressIdBeforeDelete = selectedAddressBeforeDelete && selectedAddressBeforeDelete.id
+        ? String(selectedAddressBeforeDelete.id)
+        : "";
       var body = new URLSearchParams();
       body.set("action", "jluxe_delete_checkout_address");
       body.set("nonce", resolveNonce());
@@ -717,17 +744,37 @@
         var json = result.json;
         if (json && json.success && json.data && Array.isArray(json.data.addresses)) {
           if (list) list.innerHTML = "";
-          json.data.addresses.forEach(function (entry) {
-            appendAddress(entry, false);
+          var selectedStillExists = selectedAddressIdBeforeDelete && selectedAddressIdBeforeDelete !== String(addressId)
+            ? json.data.addresses.findIndex(function (entry) {
+                return entry.address && String(entry.address.id || "") === selectedAddressIdBeforeDelete;
+              })
+            : -1;
+          json.data.addresses.forEach(function (entry, index) {
+            // Rebuild the radio list without reapplying saved data: deleting an
+            // unrelated card must not overwrite the customer's live checkout
+            // edits or silently refill province/city.
+            appendAddress(entry, index === selectedStillExists, false);
           });
-          [
-            "billing_address_1", "billing_address_2", "billing_postcode",
-            "shipping_address_1", "shipping_address_2", "shipping_postcode",
-          ].forEach(function (id) {
-            setField(id, "");
-          });
-          applyStateCity("", "");
-          syncUnknownPostcodeFor(field("billing_postcode"));
+          if (selectedStillExists >= 0 && selectionStatus) {
+            selectionStatus.hidden = true;
+            selectionStatus.textContent = "";
+            selectionStatus.classList.remove("is-error");
+          }
+          if (selectedStillExists === -1) {
+            [
+              "billing_address_1", "billing_address_2", "billing_postcode",
+              "shipping_address_1", "shipping_address_2", "shipping_postcode",
+            ].forEach(function (id) {
+              setField(id, "");
+            });
+            applyStateCity("", "");
+            syncUnknownPostcodeFor(field("billing_postcode"));
+            if (json.data.addresses.length > 0 && selectionStatus) {
+              selectionStatus.textContent = "آدرس انتخاب‌شده حذف شد؛ لطفاً یک نشانی باقی‌مانده را انتخاب کنید.";
+              selectionStatus.hidden = false;
+              selectionStatus.classList.add("is-error");
+            }
+          }
           if (json.data.addresses.length === 0) {
             clearNewForm(false);
             setFormOpen(true);
