@@ -275,6 +275,39 @@ function jluxe_get_customer_addresses(): array {
 }
 
 /**
+ * نرمال‌سازی تلفن واردشده در دفترچهٔ آدرس؛ موبایل و تلفن ثابت ایران را
+ * با رقم فارسی/عربی، فاصله و پیش‌شمارهٔ بین‌المللی می‌پذیرد.
+ * موبایل به قالب محلی ۰۹xxxxxxxxx برمی‌گردد تا قالب‌های +98/0098/98/09 یکی باشند.
+ */
+function jluxe_normalize_checkout_contact_phone( string $phone ): string {
+	$phone = trim( jluxe_ascii_digits( $phone ) );
+	if ( ! preg_match( '/^\+?[0-9\s().-]+$/u', $phone ) ) {
+		return '';
+	}
+	$phone = preg_replace( '/[\s().-]+/u', '', $phone );
+	$mobile = jluxe_normalize_phone( $phone );
+	if ( '' !== $mobile ) {
+		return '0' . $mobile;
+	}
+
+	$digits = preg_replace( '/[^0-9]/', '', $phone );
+	if ( ! is_string( $digits ) || '' === $digits ) {
+		return '';
+	}
+	// پیش‌شمارهٔ کشور برای تلفن ثابت؛ «98» تنها وقتی حذف می‌شود که طول،
+	// با یک شمارهٔ ثابت کامل سازگار باشد.
+	if ( 0 === strpos( $digits, '0098' ) ) {
+		$digits = substr( $digits, 4 );
+	} elseif ( 0 === strpos( $digits, '98' ) && in_array( strlen( $digits ), array( 12, 13 ), true ) ) {
+		$digits = substr( $digits, 2 );
+	}
+	if ( 10 === strlen( $digits ) && preg_match( '/^[1-8][0-9]{9}$/D', $digits ) ) {
+		$digits = '0' . $digits;
+	}
+	return preg_match( '/^0[1-8][0-9]{9}$/D', $digits ) ? $digits : '';
+}
+
+/**
  * آیا آدرس محتوای معناداری دارد؟
  */
 function jluxe_address_has_content( array $address ): bool {
@@ -304,7 +337,8 @@ function jluxe_saved_address_dedupe_key( array $address ): string {
 	foreach ( array( 'address_1', 'postcode', 'city', 'state', 'first_name', 'last_name', 'phone' ) as $key ) {
 		$value = trim( preg_replace( '/\\s+/u', ' ', (string) ( $address[ $key ] ?? '' ) ) );
 		if ( 'phone' === $key ) {
-			$value = preg_replace( '/\\D/u', '', $value );
+			$normalized_phone = jluxe_normalize_phone( $value );
+			$value = '' !== $normalized_phone ? $normalized_phone : preg_replace( '/\D/u', '', jluxe_ascii_digits( $value ) );
 		} else {
 			$value = strtolower( $value );
 		}
@@ -367,7 +401,8 @@ function jluxe_format_address_line( array $address ): string {
 	}
 	$line = implode( '، ', $parts );
 	$postcode = trim( (string) ( $address['postcode'] ?? '' ) );
-	if ( '' !== $postcode ) {
+	// 1111111111 is an internal opt-out marker, not a customer postcode.
+	if ( '1111111111' !== $postcode && '' !== $postcode ) {
 		$line .= ( '' !== $line ? ' — کدپستی ' : 'کدپستی ' ) . $postcode;
 	}
 	return $line;
@@ -455,8 +490,8 @@ function jluxe_save_customer_address( array $data ): string {
 		'city_name'  => sanitize_text_field( $data['city_name'] ?? '' ),
 		'postcode'   => sanitize_text_field( $data['postcode'] ?? '' ),
 		'country'    => 'IR',
-		'phone'      => ! empty( $data['phone'] ) ? preg_replace( '/\D/', '', sanitize_text_field( $data['phone'] ) ) : '',
-		'landline'   => ! empty( $data['landline'] ) ? preg_replace( '/\D/', '', sanitize_text_field( $data['landline'] ) ) : '',
+		'phone'      => ! empty( $data['phone'] ) ? ( '0' . jluxe_normalize_phone( sanitize_text_field( $data['phone'] ) ) ) : '',
+		'landline'   => ! empty( $data['landline'] ) ? jluxe_normalize_checkout_contact_phone( sanitize_text_field( $data['landline'] ) ) : '',
 	);
 	// شناسهٔ پایدار برای ویرایش/حذف.
 	$address_id = isset( $data['address_id'] ) ? sanitize_text_field( $data['address_id'] ) : '';
@@ -580,7 +615,7 @@ function jluxe_ajax_save_checkout_address(): void {
 		'city_name'  => isset( $_POST['city_name'] ) ? sanitize_text_field( wp_unslash( $_POST['city_name'] ) ) : '',
 		'address_1'  => isset( $_POST['address_1'] ) ? sanitize_text_field( wp_unslash( $_POST['address_1'] ) ) : '',
 		'postcode'   => isset( $_POST['postcode'] ) ? preg_replace( '/\D/', '', sanitize_text_field( wp_unslash( $_POST['postcode'] ) ) ) : '',
-		'landline'   => isset( $_POST['landline'] ) ? preg_replace( '/\D/', '', sanitize_text_field( wp_unslash( $_POST['landline'] ) ) ) : '',
+		'landline'   => isset( $_POST['landline'] ) ? sanitize_text_field( wp_unslash( $_POST['landline'] ) ) : '',
 		// شناسهٔ آدرس در حال ویرایش (خالی = آدرس جدید). بدون این، ویرایش
 		// همیشه به‌عنوان آدرس جدید اضافه می‌شد و تکراری می‌ساخت.
 		'address_id' => isset( $_POST['address_id'] ) ? sanitize_text_field( wp_unslash( $_POST['address_id'] ) ) : '',
@@ -627,8 +662,11 @@ function jluxe_ajax_save_checkout_address(): void {
 	if ( '' !== (string) $data['postcode'] && ! preg_match( '/^\d{10}$/', (string) $data['postcode'] ) ) {
 		wp_send_json_error( array( 'message' => 'کدپستی باید ۱۰ رقم باشد.' ) );
 	}
-	if ( '' !== (string) $data['landline'] && ! preg_match( '/^\d{10,11}$/', (string) $data['landline'] ) ) {
-		wp_send_json_error( array( 'message' => 'تلفن معتبر نیست.' ) );
+	if ( '' !== (string) $data['landline'] ) {
+		$data['landline'] = jluxe_normalize_checkout_contact_phone( (string) $data['landline'] );
+		if ( '' === $data['landline'] ) {
+			wp_send_json_error( array( 'message' => 'تلفن معتبر نیست.' ) );
+		}
 	}
 	$saved_id = jluxe_save_customer_address( $data );
 	if ( '' === $saved_id ) {
@@ -878,7 +916,6 @@ function jluxe_render_address_selector(): void {
 	<section class="jluxe-checkout-addresses" data-jluxe-address-selector aria-labelledby="jluxe-checkout-addresses-title" data-jluxe-address-nonce="<?php echo esc_attr( wp_create_nonce( 'jluxe_checkout_address' ) ); ?>">
 		<header class="jluxe-checkout-addresses__heading">
 			<h2 class="jluxe-checkout-addresses__title" id="jluxe-checkout-addresses-title">آدرس تحویل</h2>
-			<p class="jluxe-checkout-addresses__hint">آدرس پیش‌فرض وارد می‌شود. استان و شهر برای جلوگیری از انتخاب نادرست به‌صورت خودکار پر نمی‌شوند؛ استان را انتخاب کنید تا شهرهای همان استان فوراً نمایش داده شوند. برای نشانی تازه، گزینهٔ پایین را بزنید.</p>
 		</header>
 		<div class="jluxe-checkout-addresses__identity">
 			<div class="jluxe-checkout-addresses__field">

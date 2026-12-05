@@ -1176,7 +1176,7 @@ function jluxe_checkout_postal_shipping_selected( array $data, array $packages )
 	return false;
 }
 
-/** Require a postcode only after a postal shipping rate has actually been selected. */
+/** Require a postcode only for a selected postal rate when the customer did not opt out. */
 function jluxe_validate_required_checkout_postcode_for_post_shipping( array $data, $errors ): void {
 	if ( ! is_object( $errors ) || ! method_exists( $errors, 'add' ) || ! function_exists( 'WC' ) ) {
 		return;
@@ -1203,10 +1203,10 @@ function jluxe_validate_required_checkout_postcode_for_post_shipping( array $dat
 		? wp_unslash( $_POST['jluxe_unknown_postcode'] )
 		: array();
 	$is_marked_unknown = ! empty( $unknown_postcodes[ $field_key ] );
-	if ( '' === $postcode || $is_marked_unknown ) {
+	if ( '' === $postcode && ! $is_marked_unknown ) {
 		$errors->add(
 			'jluxe_postal_shipping_requires_postcode',
-			'برای ارسال با پست، وارد کردن کدپستی الزامی است. آدرس را ویرایش کنید و کدپستی را وارد کنید.',
+			'برای ارسال با پست، کدپستی را وارد کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را انتخاب کنید.',
 			array( 'id' => $field_key )
 		);
 	}
@@ -1214,9 +1214,17 @@ function jluxe_validate_required_checkout_postcode_for_post_shipping( array $dat
 
 /** Normalize checkout postal/contact digits before WooCommerce validation and order/customer persistence. */
 function jluxe_normalize_checkout_numeric_fields( array $data ): array {
+	$unknown_postcodes = isset( $_POST['jluxe_unknown_postcode'] ) && is_array( $_POST['jluxe_unknown_postcode'] )
+		? wp_unslash( $_POST['jluxe_unknown_postcode'] )
+		: array();
 	foreach ( array( 'billing_postcode', 'shipping_postcode', 'billing_phone', 'shipping_phone', 'billing_landline' ) as $key ) {
 		if ( isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ) {
 			$data[ $key ] = jluxe_ascii_digits( (string) $data[ $key ] );
+			// Drop the UI's sentinel from persisted order data when the customer
+			// explicitly selected the unknown-postcode option.
+			if ( in_array( $key, array( 'billing_postcode', 'shipping_postcode' ), true ) && '1111111111' === $data[ $key ] && ! empty( $unknown_postcodes[ $key ] ) ) {
+				$data[ $key ] = '';
+			}
 		}
 	}
 	return $data;

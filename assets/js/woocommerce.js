@@ -4838,7 +4838,7 @@ function jluxeEnhanceShopSort(root) {
 		input.required = false;
 		input.removeAttribute("required");
 		input.removeAttribute("aria-required");
-		input.setAttribute("placeholder", requiredForPost ? "برای ارسال با پست الزامی است" : "اختیاری؛ برای ارسال پستی کد پستی لازم است");
+		input.setAttribute("placeholder", requiredForPost ? "برای ارسال پستی، کد یا «نمی‌دانم» را انتخاب کنید" : "اختیاری؛ برای ارسال پستی کد پستی لازم است");
 		var row = input.closest(".form-row");
 		if (!row) return;
 		row.classList.remove("validate-required", "woocommerce-invalid", "woocommerce-invalid-required-field");
@@ -4853,7 +4853,7 @@ function jluxeEnhanceShopSort(root) {
 			optionalMarker.className = "optional";
 			label.appendChild(optionalMarker);
 		}
-		optionalMarker.textContent = requiredForPost ? " (برای روش پست الزامی است)" : " (اختیاری؛ برای ارسال پستی کد پستی لازم است)";
+		optionalMarker.textContent = requiredForPost ? " (برای پست کد پستی یا گزینهٔ «نمی‌دانم» لازم است)" : " (اختیاری؛ برای ارسال پستی کد پستی لازم است)";
 	}
 
 	function updatePostcodeGuidance() {
@@ -5361,7 +5361,8 @@ function jluxeEnhanceShopSort(root) {
 		var unknown = Array.prototype.find.call(form.querySelectorAll(".jluxe-unknown-postcode-checkbox"), function (checkbox) {
 			return checkbox.getAttribute("data-jluxe-postcode-target") === postcode.id;
 		});
-		if (String(postcode.value || "").trim() && !(unknown && unknown.checked)) return null;
+		if (unknown && unknown.checked) return null;
+		if (String(postcode.value || "").trim()) return null;
 		return { input: postcode, unknown: unknown || null };
 	}
 
@@ -5370,7 +5371,7 @@ function jluxeEnhanceShopSort(root) {
 		if (addressSelector) {
 			var status = addressSelector.querySelector("[data-jluxe-address-selection-status]");
 			if (status) {
-				status.textContent = "برای روش ارسال پست، کدپستی واقعی الزامی است؛ آدرس انتخاب‌شده را ویرایش کنید یا آدرسی با کدپستی وارد کنید.";
+				status.textContent = "برای ارسال پستی کدپستی را وارد کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید.";
 				status.hidden = false;
 				status.classList.add("is-error");
 				status.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -5385,7 +5386,7 @@ function jluxeEnhanceShopSort(root) {
 		error.className = "jluxe-checkout-required-error";
 		error.setAttribute("role", "alert");
 		error.setAttribute("data-jluxe-required-error", "");
-		error.textContent = "برای روش ارسال پست، کدپستی واقعی را وارد کنید؛ گزینهٔ «کد پستی خود را نمی‌دانم» برای این روش کافی نیست.";
+		error.textContent = "برای ارسال با پست، کدپستی وارد کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید.";
 		control.setAttribute("aria-invalid", "true");
 		control.setAttribute("data-jluxe-required-error-field", "");
 		if (row) {

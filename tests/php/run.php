@@ -758,7 +758,7 @@ $settings['sms']['provider'] = 'kavenegar';
 update_test_settings($settings);
 update_option(JLUXE_SMS_API_KEY_OPTION, 'dummy-test-key');
 
-foreach (array('09120000000','۰۹۱۲۰۰۰۰۰۰۰','٠٩١٢٠٠٠٠٠٠٠','+98 (912) 000-0000','+98 (0912) 000-0000','00989120000000','009809120000000','989120000000','9809120000000','9120000000') as $input) {
+foreach (array('09120000000','۰۹۱۲۰۰۰۰۰۰۰','٠٩١٢٠٠٠٠٠٠٠','+98 (912) 000-0000','+98 (0912) 000-0000','00989120000000','009809120000000','989120000000','9809120000000','0989120000000','+0989120000000','9120000000') as $input) {
 	check(jluxe_normalize_phone($input) === '9120000000', 'R12 mobile digits/prefix accepted: '.$input);
 }
 foreach (array('abc09120000000','12309120000000','009909120000000','9120000000extra','۱۲۳۴','02112345678') as $input) {
@@ -10297,6 +10297,24 @@ check(
 $GLOBALS['authenticated_user'] = $r568_previous_user;
 $_POST = array();
 
+// Iranian phone inputs in national and country-code formats normalize to one local identity.
+check(
+	'09120902336' === jluxe_normalize_checkout_contact_phone( '+989120902336' ) &&
+	'09362420232' === jluxe_normalize_checkout_contact_phone( '0989362420232' ) &&
+	'09362420232' === jluxe_normalize_checkout_contact_phone( '989362420232' ) &&
+	'09362420232' === jluxe_normalize_checkout_contact_phone( '۰۹۳۶۲۴۲۰۲۳۲' ) &&
+	'02112345678' === jluxe_normalize_checkout_contact_phone( '+98 (21) 1234-5678' ) &&
+	'' === jluxe_normalize_checkout_contact_phone( 'تلفن 09123456789' ),
+	'R589 checkout address phone accepts Iranian country-code/digit formats and canonicalizes mobile variants without accepting other text'
+);
+$r589_address_variant_a = array( 'address_1' => 'test', 'postcode' => '1234567890', 'city' => 'تهران', 'state' => 'THR', 'first_name' => 'نام', 'last_name' => 'نام خانوادگی', 'phone' => '+989362420232' );
+$r589_address_variant_b = array_merge( $r589_address_variant_a, array( 'phone' => '09362420232' ) );
+check(
+	jluxe_saved_address_dedupe_key( $r589_address_variant_a ) === jluxe_saved_address_dedupe_key( $r589_address_variant_b ) &&
+	jluxe_saved_address_dedupe_key( $r589_address_variant_a ) !== jluxe_saved_address_dedupe_key( array_merge( $r589_address_variant_a, array( 'phone' => '+989120902336' ) ) ),
+	'R589 address dedupe treats +98 and local forms of the same phone as one while retaining distinct actual mobile numbers'
+);
+
 // R563 — saved-address dedupe preserves separate recipients at the same location.
 $r563_previous_user = $GLOBALS['authenticated_user'] ?? 0;
 $r563_user_id = 456791;
@@ -10330,7 +10348,7 @@ $r565_post = array(
 );
 $_POST = $r565_post;
 $r565_mismatch_reply = json_call( 'jluxe_ajax_save_checkout_address' );
-$_POST = array_merge( $r565_post, array( 'city' => 'روستای چشمه‌سار', 'phone' => '۰۹۱۲۳۴۵۶۷۸۹' ) );
+$_POST = array_merge( $r565_post, array( 'city' => 'روستای چشمه‌سار', 'phone' => '۰۹۱۲۳۴۵۶۷۸۹', 'landline' => '+989120902336' ) );
 $r565_custom_city_reply = json_call( 'jluxe_ajax_save_checkout_address' );
 $_POST = array_merge( $r565_post, array( 'city' => 'تهران', 'phone' => '' ) );
 $r565_missing_phone_reply = json_call( 'jluxe_ajax_save_checkout_address' );
@@ -10340,6 +10358,7 @@ check(
 	$r565_custom_city_reply->success &&
 	'روستای چشمه‌سار' === ( $r565_custom_city_reply->data['addresses'][0]['address']['city'] ?? '' ) &&
 	'09123456789' === ( $r565_custom_city_reply->data['addresses'][0]['address']['phone'] ?? '' ) &&
+	'09120902336' === ( $r565_custom_city_reply->data['addresses'][0]['address']['landline'] ?? '' ) &&
 	! $r565_missing_phone_reply->success &&
 	false !== strpos( (string) ( $r565_missing_phone_reply->data['message'] ?? '' ), 'شمارهٔ موبایل' ),
 	'R565 saved-address endpoint validates known city/province pairs, permits unlisted localities, and requires a normalized recipient mobile'
@@ -10406,6 +10425,13 @@ jluxe_validate_required_checkout_postcode_for_post_shipping(
 	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '1111111111', 'ship_to_different_address' => '0' ),
 	$r307_unknown_errors
 );
+$r307_unknown_blank_errors = $r307_make_errors();
+jluxe_validate_required_checkout_postcode_for_post_shipping(
+	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '', 'ship_to_different_address' => '0' ),
+	$r307_unknown_blank_errors
+);
+$r307_unknown_order_data = jluxe_normalize_checkout_numeric_fields( array( 'billing_postcode' => '1111111111' ) );
+$r307_unknown_address_line = jluxe_format_address_line( array( 'address_1' => 'نشانی نمونه', 'postcode' => '1111111111' ) );
 $r307_different_address_errors = $r307_make_errors();
 $_POST = array();
 jluxe_validate_required_checkout_postcode_for_post_shipping(
@@ -10429,12 +10455,13 @@ check(
 	$r307_action_registered && count( $r307_post_errors->items ) === 1 &&
 	'jluxe_postal_shipping_requires_postcode' === $r307_post_errors->items[0]['code'] &&
 	array() === $r307_valid_errors->items && array() === $r307_courier_errors->items &&
-	array() === $r307_unselected_errors->items && count( $r307_unknown_errors->items ) === 1 &&
-	count( $r307_different_address_errors->items ) === 1 &&
+	array() === $r307_unselected_errors->items && array() === $r307_unknown_errors->items &&
+	array() === $r307_unknown_blank_errors->items && count( $r307_different_address_errors->items ) === 1 &&
+	'' === ( $r307_unknown_order_data['billing_postcode'] ?? null ) && false === strpos( $r307_unknown_address_line, '1111111111' ) &&
 	false === $r307_postcode_fields['billing']['billing_postcode']['required'] &&
 	'اختیاری؛ برای ارسال پستی کد پستی لازم است' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
 	false !== strpos( $r307_unknown_shortcode, 'name="jluxe_unknown_postcode[billing_postcode]"' ),
-	'R307 postcode is not forced before method selection, but server validation requires a real postcode for selected postal rates only'
+	'R307 postcode stays optional before method selection; selected postal rates accept either a postcode or the explicit unknown-postcode choice'
 );
 
 // R308 — administrator toggles independently control checkout requirements, never province/city.

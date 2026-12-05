@@ -445,8 +445,8 @@ test("postcode guidance stays optional before selection and changes after a post
   postRate.checked = true;
   postRate.dispatchEvent(new window.Event("change", { bubbles: true }));
   assert.equal(billingPostcode.required, false, "validation stays inline rather than triggering a browser popup");
-  assert.match(billingPostcode.placeholder, /برای ارسال با پست الزامی است/);
-  assert.match(billingPostcode.closest(".form-row").querySelector("label .optional").textContent, /برای روش پست الزامی است/);
+  assert.match(billingPostcode.placeholder, /برای ارسال پستی، کد یا «نمی‌دانم» را انتخاب کنید/);
+  assert.match(billingPostcode.closest(".form-row").querySelector("label .optional").textContent, /کد پستی یا گزینهٔ «نمی‌دانم» لازم است/);
 
   postRate.checked = false;
   courierRate.checked = true;
@@ -892,6 +892,7 @@ test("R417 place-order stays locked during order-review refresh without a false 
 });
 
 test("cart quantity steps stay inside their oval and checkout payable total has inset spacing", () => {
+  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-layout #order_review\s*\{[^}]*padding:\s*1\.25rem clamp\(1\.5rem, 4vw, 1\.75rem\)/s);
   assert.match(storefrontStyles, /body\.woocommerce-cart \.jluxe-qty\s*\{[^}]*width:\s*7\.25rem;[^}]*overflow:\s*hidden/s);
   assert.match(storefrontStyles, /body\.woocommerce-cart \.jluxe-qty \[data-jluxe-qty-step\]\s*\{[^}]*width:\s*2\.5rem;[^}]*flex:\s*0 0 2\.5rem/s);
   assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-summary \[data-jluxe-order-total\]\s*\{[^}]*padding-inline:\s*1rem/s);
@@ -1207,11 +1208,12 @@ test("a blank default-address province names the location field that needs atten
   assert.equal(activeStep(document), "shipping");
 });
 
-test("selected postal shipping blocks progression without a postcode or when the unknown-postcode shortcut is active", (t) => {
+test("selected postal shipping blocks progression only when postcode is missing and unknown is not selected", (t) => {
   for (const scenario of [
     { postcode: "", unknown: false, shouldBlock: true },
     { postcode: "1234567890", unknown: false, shouldBlock: false },
-    { postcode: "1111111111", unknown: true, shouldBlock: true },
+    { postcode: "1111111111", unknown: true, shouldBlock: false },
+    { postcode: "", unknown: true, shouldBlock: false },
   ]) {
     const { window } = bootCheckout({ shippingKinds: ["post"], shippingChecked: true });
     t.after(() => window.close());
@@ -1229,10 +1231,10 @@ test("selected postal shipping blocks progression without a postcode or when the
     if (scenario.shouldBlock) {
       assert.equal(activeStep(document), "shipping", "postal method stays on the shipping step until a known code is provided");
       assert.equal(status.hidden, false);
-      assert.match(status.textContent, /کدپستی واقعی الزامی است/);
+      assert.match(status.textContent, /کدپستی را وارد کنید یا گزینهٔ/);
       assert.equal(document.getElementById("jluxe-payment-column").hidden, true);
     } else {
-      assert.equal(activeStep(document), "payment", "a real selected shipping postcode allows progression");
+      assert.equal(activeStep(document), "payment", "a real postcode or explicit unknown-postcode choice allows progression");
       assert.equal(status.hidden, true);
       assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
     }
@@ -1253,7 +1255,7 @@ test("separate shipping uses its postcode for postal validation, not the billing
   document.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(document), "shipping");
   assert.equal(document.querySelector("[data-jluxe-address-selection-status]").hidden, false);
-  assert.match(document.querySelector("[data-jluxe-address-selection-status]").textContent, /کدپستی واقعی الزامی است/);
+  assert.match(document.querySelector("[data-jluxe-address-selection-status]").textContent, /کدپستی را وارد کنید یا گزینهٔ/);
 });
 
 test("native format errors such as an invalid email are caught before entering the payment step", (t) => {

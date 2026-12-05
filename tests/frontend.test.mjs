@@ -200,7 +200,7 @@ test("the production postal-rate helper shows inline guidance for a missing post
   );
   assert.ok(context.issue, "the selected postal rate detects the blank billing postcode");
   assert.equal(addressStatus.hidden, false, "the address selector shows the inline requirement");
-  assert.match(addressStatus.textContent, /کدپستی واقعی الزامی است/);
+  assert.match(addressStatus.textContent, /کدپستی را وارد کنید یا گزینهٔ/);
   assert.equal(addressStatus.scrolled, true);
 });
 

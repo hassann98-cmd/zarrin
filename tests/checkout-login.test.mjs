@@ -38,6 +38,7 @@ test("saved address preview first, new-address accordion below", () => {
   assert.match(php, /ذخیره آدرس/);
   // متن راهنما حذف شده.
   assert.doesNotMatch(php, /مشخصات شما از حساب/);
+  assert.doesNotMatch(php, /آدرس پیش‌فرض وارد می‌شود/);
   // لیست آدرس‌های قبلی قبل از فرم آدرس جدید رندر می‌شود.
   const listIdx = php.indexOf("data-jluxe-address-list");
   const formIdx = php.indexOf("data-jluxe-address-form");
@@ -313,7 +314,6 @@ test("checkout login CSS matches theme tokens and keeps province/city SelectWoo 
   assert.match(css, /z-index: 100002 !important/);
   assert.match(css, /body\.woocommerce-checkout form\.checkout :is\(input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="hidden"\]\), select, textarea\)[\s\S]*?font-size: 16px !important/);
   assert.match(css, /body\.woocommerce-checkout \.select2-container--open \.select2-search__field\s*\{\s*font-size: 16px !important/);
-  assert.match(read("inc/checkout-login.php"), /شهرهای همان استان فوراً نمایش داده شوند/);
 });
 
 test("save AJAX handler forwards address_id so edits update in place instead of duplicating", () => {

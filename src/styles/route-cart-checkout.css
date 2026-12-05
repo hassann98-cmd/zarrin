@@ -472,7 +472,9 @@ body.woocommerce-checkout .jluxe-checkout-panel :is(.woocommerce-billing-fields 
   line-height: 1.65;
 }
 body.woocommerce-checkout .jluxe-checkout-layout #order_review {
+  box-sizing: border-box;
   min-width: 0;
+  padding: 1.25rem clamp(1.5rem, 4vw, 1.75rem);
 }
 body.woocommerce-checkout .jluxe-checkout-shipping {
   box-sizing: border-box;
