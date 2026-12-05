@@ -2161,6 +2161,10 @@ function jluxeEnhanceShopSort(root) {
 			if (checkoutForm) checkoutProvinceTouched = true;
 		}
 
+		// انتخاب کارت آدرس یک مقدار معتبر و صریح است، نه autofill خاموش؛
+		// اجازه بده cascade آن را حفظ کند و شهر متناظر را بارگذاری کند.
+		stateSelect.addEventListener("jluxe:apply-saved-location", markManualProvinceChoice);
+
 		function handleProvinceEvent() {
 			if (checkoutForm && !checkoutProvinceTouched) {
 				clearUnchosenCheckoutLocation();

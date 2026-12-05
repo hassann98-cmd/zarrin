@@ -21,13 +21,41 @@
      انتخاب‌گر محلیِ woocommerce.js هم‌زمان و synchronous گزینه‌های شهر را
      بازسازی می‌کند؛ polling/timeout قدیمی باعث رویدادهای تکراری و انتخاب
      دیرهنگامِ شهرِ نامرتبط می‌شد. خطای Select2 نباید cascade بومی را متوقف کند. */
-  function applyStateCity(state, city) {
+  function normalizeLocationName(value) {
+    return String(value == null ? "" : value)
+      .replace(/[يى]/g, "ی")
+      .replace(/ك/g, "ک")
+      .replace(/[\u200c\u200f\u200e\s]+/g, " ")
+      .trim()
+      .toLowerCase();
+  }
+
+  function optionValueForLocation(select, value, label) {
+    if (!select) return "";
+    var candidates = [value, label].map(normalizeLocationName).filter(Boolean);
+    if (!candidates.length) return "";
+    var options = Array.prototype.slice.call(select.options || []);
+    var byValue = options.find(function (option) {
+      return candidates.indexOf(normalizeLocationName(option.value)) !== -1;
+    });
+    if (byValue) return byValue.value;
+    var byLabel = options.find(function (option) {
+      return candidates.indexOf(normalizeLocationName(option.textContent)) !== -1;
+    });
+    return byLabel ? byLabel.value : "";
+  }
+
+  function applyStateCity(state, city, stateName, cityName) {
     var stateEl = field("billing_state");
     var cityEl = field("billing_city");
     if (!stateEl) return;
-    var stateValue = state == null ? "" : String(state);
-    var cityValue = city == null ? "" : String(city);
+    var stateValue = optionValueForLocation(stateEl, state, stateName);
     stateEl.value = stateValue;
+    // Tell the checkout cascade this change came from an explicitly selected
+    // saved address, not silent browser autofill that should be rejected.
+    if (stateValue) {
+      stateEl.dispatchEvent(new CustomEvent("jluxe:apply-saved-location", { bubbles: true }));
+    }
     try {
       if (window.jQuery) window.jQuery(stateEl).trigger("select2:select");
     } catch (e) { /* پلاگین اختیاری است؛ جریان native را ادامه می‌دهیم. */ }
@@ -35,10 +63,8 @@
       stateEl.dispatchEvent(new Event("change", { bubbles: true }));
     } catch (e) { /* مقدار استان حفظ شود، حتی اگر افزونه خطا بدهد. */ }
     if (!cityEl) return;
-    var hasOption = Array.prototype.some.call(cityEl.options, function (opt) {
-      return opt.value === cityValue;
-    });
-    cityEl.value = hasOption ? cityValue : "";
+    var cityValue = optionValueForLocation(cityEl, city, cityName);
+    cityEl.value = cityValue;
     try {
       cityEl.dispatchEvent(new Event("change", { bubbles: true }));
     } catch (e) { /* یکپارچگی فرم نباید به افزونه وابسته باشد. */ }
@@ -81,8 +107,12 @@
     setField(prefix + "_company", address.company);
     setField(prefix + "_address_1", address.address_1);
     setField(prefix + "_address_2", address.address_2);
-    // استان و شهر عمداً از آدرس ذخیره‌شده/کلیپ‌بورد پر نمی‌شوند؛ مشتری
-    // باید استان را خودش انتخاب کند تا فهرست شهرهای محلی همان استان ساخته شود.
+    // انتخاب آدرس ذخیره‌شده باید استان و شهر همان نشانی را هم در فیلدهای
+    // checkout اعمال کند؛ cascade شهر به‌صورت synchronous پس از انتخاب استان
+    // فهرست شهرهای همان استان را می‌سازد.
+    if (prefix === "billing") {
+      applyStateCity(address.state, address.city, address.state_name, address.city_name);
+    }
     var postcodeInput = field(prefix + "_postcode");
     setField(prefix + "_postcode", address.postcode);
     syncUnknownPostcodeFor(postcodeInput);
