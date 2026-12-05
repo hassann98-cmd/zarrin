@@ -2017,8 +2017,8 @@ function jluxeEnhanceShopSort(root) {
  * shipping فقط در فرم حساب فعال می‌شود تا جریان/فیلدهای ارسال در checkout
  * دست‌نخورده بمانند. فقط cityهای native از نوع select بازسازی می‌شوند.
  *
- * در checkout استان/شهر از Autofill یا آدرس ذخیره‌شده پذیرفته نمی‌شوند؛
- * فقط رویداد انتخاب دستی استان فهرست محلی شهرها را فوراً بازسازی می‌کند.
+ * در checkout مقدار خام Autofill پذیرفته نمی‌شود؛ انتخاب دستی یا انتخابِ
+ * صریحِ آدرس ذخیره‌شده، cascade محلی شهرها را فوراً بازسازی می‌کند.
  */
 (function () {
 	var cities = window.JLuxeThemeSettings && window.JLuxeThemeSettings.iranCities;

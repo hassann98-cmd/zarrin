@@ -64,6 +64,22 @@
     } catch (e) { /* مقدار استان حفظ شود، حتی اگر افزونه خطا بدهد. */ }
     if (!cityEl) return;
     var cityValue = optionValueForLocation(cityEl, city, cityName);
+    if (!cityValue) {
+      // Older/custom city datasets can store an ID that is no longer present
+      // in the province's current option list. Keep the saved human-readable
+      // city as a valid select option instead of silently blanking checkout.
+      var savedCityName = String(cityName == null ? "" : cityName).trim();
+      var storedCityValue = String(city == null ? "" : city).trim();
+      var savedCityValue = savedCityName || (/^\d+$/.test(storedCityValue) ? "" : storedCityValue);
+      if (savedCityValue) {
+        var savedCityOption = document.createElement("option");
+        savedCityOption.value = savedCityValue;
+        savedCityOption.textContent = savedCityName || savedCityValue;
+        savedCityOption.setAttribute("data-jluxe-saved-location", "");
+        cityEl.appendChild(savedCityOption);
+        cityValue = savedCityOption.value;
+      }
+    }
     cityEl.value = cityValue;
     try {
       cityEl.dispatchEvent(new Event("change", { bubbles: true }));
@@ -1050,8 +1066,8 @@
     // card classes (e.g. markup restored by a cache or a third-party script).
     syncCardSelectionState();
 
-    // آدرس پیش‌فرض را برای پرشدن نشانی و کدپستی اعمال می‌کنیم، اما استان/شهر
-    // را خالی می‌گذاریم تا انتخاب دستی استان، فهرست شهرها را به‌درستی بارگذاری کند.
+    // آدرس پیش‌فرض و مکان ذخیره‌شده‌اش را روی checkout اعمال می‌کنیم؛
+    // applyStateCity فهرست شهر را از cascade استان بازسازی و مقدار legacy را حفظ می‌کند.
     var checkedInput = selector.querySelector("[data-jluxe-address-option]:checked");
     if (checkedInput) {
       var checkedCard = checkedInput.closest("[data-jluxe-address-card]");

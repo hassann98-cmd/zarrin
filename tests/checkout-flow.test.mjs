@@ -1225,6 +1225,45 @@ test("checkout gives guidance when saved-address cards exist but none is selecte
   assert.match(selectionStatus.textContent, /یک نشانی ذخیره‌شده را انتخاب کنید/);
 });
 
+test("saved addresses with a legacy city ID do not block checkout when the province city list omits that city", (t) => {
+  const { window } = bootCheckout({ shippingChecked: true });
+  t.after(() => window.close());
+  const { document } = window;
+  window.JLuxeThemeSettings.iranCities = { THR: ["ری", "اسلامشهر"] };
+  document.getElementById("customer_details").insertAdjacentHTML("afterbegin", `
+    <p class="form-row validate-required" id="billing_state_field"><label for="billing_state">استان</label>
+      <select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR">تهران</option></select>
+    </p>
+    <p class="form-row validate-required" id="billing_city_field"><label for="billing_city">شهر</label>
+      <select id="billing_city" name="billing_city"><option value="">شهر</option></select>
+    </p>
+    <section data-jluxe-address-selector>
+      <div data-jluxe-address-list><div data-jluxe-address-card><input type="radio" checked data-jluxe-address-option data-jluxe-address-type="billing">
+        <span data-jluxe-address-data hidden>{"state":"THR","state_name":"تهران","city":"1973","city_name":"تهران","address_1":"خیابان نمونه","country":"IR"}</span>
+      </div></div>
+      <p data-jluxe-address-selection-status hidden></p>
+      <button type="button" data-jluxe-address-toggle></button>
+      <div data-jluxe-address-modal hidden><div data-jluxe-address-form hidden role="dialog" aria-modal="true">
+        <button type="button" data-jluxe-address-close>بستن</button><button type="button" data-jluxe-address-save>ذخیره</button>
+      </div></div>
+    </section>`);
+
+  window.eval(cityScript);
+  window.eval(checkoutLoginScript);
+  document.dispatchEvent(new window.Event("DOMContentLoaded"));
+
+  const state = document.getElementById("billing_state");
+  const city = document.getElementById("billing_city");
+  assert.equal(state.value, "THR", "the saved province is applied to the WooCommerce checkout field");
+  assert.equal(city.value, "تهران", "the saved city display name remains selectable when its legacy ID is not in the current city list");
+  assert.equal(city.options[city.selectedIndex].textContent, "تهران");
+
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  assert.equal(activeStep(document), "payment", "a complete saved location passes checkout validation");
+  assert.equal(document.querySelector("[data-jluxe-address-selection-status]").hidden, true, "checkout does not show a false province/city warning");
+  assert.equal(document.querySelector("[data-jluxe-address-modal]").hidden, true, "validation does not open the address popup");
+});
+
 test("a blank saved-address province reports the issue without opening the edit popup", (t) => {
   const { window } = bootCheckout({ shippingChecked: true });
   t.after(() => window.close());
