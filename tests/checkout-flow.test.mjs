@@ -567,8 +567,8 @@ test("shipping cards are responsive and customizable without changing real WooCo
   const shippingLabelRule = storefrontStyles.match(/\.jluxe-shipping-card__label\s*\{([^}]+)\}/s)?.[1] || "";
   const shippingAmountRule = storefrontStyles.match(/\.jluxe-shipping-card__label \.woocommerce-Price-amount\s*\{([^}]+)\}/s)?.[1] || "";
   const shippingNoteRule = storefrontStyles.match(/\.jluxe-shipping-note\s*\{([^}]+)\}/s)?.[1] || "";
-  const checkoutSummaryShippingRule = storefrontStyles.match(/body\.woocommerce-checkout \.jluxe-checkout-summary \.jluxe-shipping-card:not\(\.jluxe-shipping-card--no-note\)\s*\{([^}]+)\}/s)?.[1] || "";
-  const checkoutSummaryNoteRule = storefrontStyles.match(/body\.woocommerce-checkout \.jluxe-checkout-summary \.jluxe-shipping-note\s*\{([^}]+)\}/s)?.[1] || "";
+  const checkoutShippingRule = storefrontStyles.match(/body\.woocommerce-checkout :is\(\.jluxe-checkout-summary, \.jluxe-checkout-panel\) \.jluxe-shipping-card:not\(\.jluxe-shipping-card--no-note\)\s*\{([^}]+)\}/s)?.[1] || "";
+  const checkoutNoteRule = storefrontStyles.match(/body\.woocommerce-checkout :is\(\.jluxe-checkout-summary, \.jluxe-checkout-panel\) \.jluxe-shipping-note\s*\{([^}]+)\}/s)?.[1] || "";
   const shippingDetailsRule = storefrontStyles.match(/\.jluxe-shipping-method-accordion\s*\{([^}]+)\}/s)?.[1] || "";
   const selectedRule = storefrontStyles.match(/input\.shipping_method:checked \+ \.jluxe-shipping-card,\s*\.jluxe-shipping-card--selected\s*\{([^}]+)\}/s)?.[1] || "";
   assert.match(listRule, /display:\s*grid/);
@@ -608,11 +608,11 @@ test("shipping cards are responsive and customizable without changing real WooCo
   // 1.7.356: سازگاری با قالب قدیمی که توضیح را فرزند مستقیم کارت رندر می‌کند.
   assert.match(storefrontStyles, /\.jluxe-shipping-card:has\(> \.jluxe-shipping-note\)\s*\{[^}]*flex-direction:\s*row/, "old template note as direct child stays on one row");
   assert.match(storefrontStyles, /\.jluxe-shipping-card:has\(> \.jluxe-shipping-note\) > \.jluxe-shipping-card__details\s*\{[^}]*width:\s*auto/, "old template details shrink to content so the note sits beside the name");
-  assert.match(checkoutSummaryShippingRule, /flex-direction:\s*row/, "checkout summary keeps row layout");
-  // 1.7.5: در خلاصهٔ چک‌اوت هم آیکون و اسم کنار هم‌اند (row)، توضیح زیر اسم.
-  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-summary \.jluxe-shipping-card__details\s*\{[^}]*flex-direction:\s*row/, "checkout summary keeps icon and name on one row with the note below");
-  assert.match(checkoutSummaryNoteRule, /max-width:\s*100%/);
-  assert.doesNotMatch(checkoutSummaryNoteRule, /width:\s*fit-content/, "the note is plain text, not a pill");
+  assert.match(checkoutShippingRule, /flex-direction:\s*row/, "checkout shipping cards keep their horizontal carrier layout in either column");
+  // Shipping radios are placed below address fields on the shipping step; keep their icon and label on one row.
+  assert.match(storefrontStyles, /body\.woocommerce-checkout :is\(\.jluxe-checkout-summary, \.jluxe-checkout-panel\) \.jluxe-shipping-card__details\s*\{[^}]*flex-direction:\s*row/, "shipping cards keep icon/name on one row");
+  assert.match(checkoutNoteRule, /max-width:\s*100%/);
+  assert.doesNotMatch(checkoutNoteRule, /width:\s*fit-content/, "the note is plain text, not a pill");
   assert.match(selectedRule, /border-color:\s*var\(--jluxe-shipping-card-selected-border, hsl\(var\(--primary\)\)\)/);
   assert.match(selectedRule, /background-color:\s*var\(--jluxe-shipping-card-selected-bg, hsl\(var\(--primary\) \/ 0\.05\)\)/);
   assert.match(selectedRule, /box-shadow:/);
@@ -716,6 +716,46 @@ test("R541 changing gateway clears stale errors without refreshing totals or sho
   assert.equal(window.document.getElementById("place_order").hasAttribute("aria-busy"), false);
 });
 
+test("shipping carrier choices stay directly below the address fields after order-review refresh", (t) => {
+  assert.match(reviewOrderTemplate, /WC\(\)->cart->needs_shipping\(\) && WC\(\)->cart->show_shipping\(\)/);
+  assert.match(reviewOrderTemplate, /wc_cart_totals_shipping_html\(\)/, "actual WooCommerce Post/Tipax/Chapar rates are still rendered, not removed");
+  assert.match(source, /function placeShippingMethodsBelowAddress\(\)/);
+  const { window, $ } = bootCheckout({ shippingRates: ["post:1", "tipax:2", "chapar:3"] });
+  t.after(() => window.close());
+  const { document } = window;
+  let shippingSection = document.getElementById("jluxe-shipping-section");
+  assert.equal(shippingSection.previousElementSibling.id, "customer_details");
+  assert.equal(shippingSection.closest("#order_review"), null, "shipping rate radios are moved into the address column");
+  assert.equal(shippingSection.querySelectorAll("input.shipping_method").length, 3, "WooCommerce carrier rates remain present");
+
+  // WooCommerce replaces #order_review contents on updated_checkout; the newly
+  // rendered carrier cards must be relocated beside the address again.
+  document.getElementById("order_review").innerHTML = `
+    <section id="jluxe-shipping-section">
+      <input class="shipping_method" type="radio" name="shipping_method[0]" value="post:1">
+      <input class="shipping_method" type="radio" name="shipping_method[0]" value="tipax:2">
+      <input class="shipping_method" type="radio" name="shipping_method[0]" value="chapar:3">
+    </section>`;
+  $(document.body).trigger("updated_checkout");
+  shippingSection = document.getElementById("jluxe-shipping-section");
+  assert.equal(shippingSection.previousElementSibling.id, "customer_details");
+  assert.equal(shippingSection.closest("#order_review"), null);
+  assert.equal(shippingSection.querySelectorAll("input.shipping_method").length, 3);
+});
+
+test("checkout tells the customer exactly which required field is empty", (t) => {
+  const { window } = bootCheckout({ requiredCity: true });
+  t.after(() => window.close());
+  const { document } = window;
+  const city = document.getElementById("billing_city");
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  const error = city.closest(".form-row").nextElementSibling;
+  assert.ok(error.matches("[data-jluxe-required-error][role=alert]"));
+  assert.match(error.textContent, /کادر «شهر» خالی است/);
+  assert.equal(city.getAttribute("aria-invalid"), "true");
+  assert.equal(activeStep(document), "shipping", "a missing field blocks advancement");
+});
+
 test("R417 place-order stays locked during order-review refresh without a false loading spinner", (t) => {
   const { window, $ } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bank", "installments"] });
   t.after(() => window.close());
@@ -764,7 +804,7 @@ test("checkout text in rounded shipping/payment/notices cards has comfortable in
   assert.match(storefrontStyles, /\.jluxe-shipping-card \{[\s\S]*?padding: 0\.85rem 1\.125rem/);
   assert.match(storefrontStyles, /\.jluxe-shipping-note \{[\s\S]*?padding: 0\.3rem 0\.65rem/);
   assert.match(storefrontStyles, /body\.woocommerce-checkout #payment ul\.payment_methods li label\.jluxe-payment-card \{[\s\S]*?padding-inline-start: 1\.125rem;[\s\S]*?padding-inline-end: 3\.5rem/);
-  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-summary \.jluxe-shipping-card__text \{[\s\S]*?width: auto;[\s\S]*?flex: 1 1 0%/);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout :is\(\.jluxe-checkout-summary, \.jluxe-checkout-panel\) \.jluxe-shipping-card__text \{[\s\S]*?width: auto;[\s\S]*?flex: 1 1 0%/);
   assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-alert \{[\s\S]*?padding: 0\.8rem 1rem/);
 });
 
@@ -1045,6 +1085,28 @@ test("checkout gives guidance when saved-address cards exist but none is selecte
   assert.match(selectionStatus.textContent, /یک نشانی ذخیره‌شده را انتخاب کنید/);
 });
 
+test("a blank default-address province names the location field that needs attention", (t) => {
+  const { window } = bootCheckout({ shippingChecked: true });
+  t.after(() => window.close());
+  const { document } = window;
+  document.getElementById("customer_details").insertAdjacentHTML("afterbegin", `
+    <section data-jluxe-address-selector>
+      <div data-jluxe-address-list><label data-jluxe-address-card><input type="radio" checked data-jluxe-address-option><button type="button" data-jluxe-address-edit>ویرایش</button></label></div>
+      <div data-jluxe-address-modal hidden>
+        <p data-jluxe-address-status hidden role="status"></p>
+        <div data-jluxe-address-form hidden>
+          <p class="form-row validate-required"><label for="billing_state">استان</label><select id="billing_state" name="billing_state"><option value="">انتخاب استان</option><option value="THR">تهران</option></select></p>
+          <p class="form-row validate-required"><label for="billing_city">شهر</label><select id="billing_city" name="billing_city"><option value="">انتخاب شهر</option></select></p>
+        </div>
+      </div>
+    </section>`);
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  const status = document.querySelector("[data-jluxe-address-status]");
+  assert.equal(status.hidden, false);
+  assert.match(status.textContent, /کادر «استان» خالی است/);
+  assert.equal(activeStep(document), "shipping");
+});
+
 test("an empty postcode never blocks the payment step for postal shipping", (t) => {
   for (const shippingPostcodeValue of ["1234567890", "1111111111"]) {
     const { dom, window } = bootCheckout({ shippingKinds: ["post"], shippingChecked: true });
@@ -1144,7 +1206,7 @@ test("checkout keeps required-city and explicit-shipping checks before the 1.7.5
   next.click();
   assert.equal(activeStep(document), "shipping");
   assert.equal(shippingError.hidden, false);
-  assert.equal(shippingError.textContent, "روش ارسال را انتخاب کنید.");
+  assert.equal(shippingError.textContent, "کادر «روش ارسال» خالی است؛ لطفاً یکی از روش‌های ارسال را انتخاب کنید.");
 
   const rate = document.querySelector("input.shipping_method");
   rate.checked = true;
@@ -1227,6 +1289,18 @@ test("a shippable cart with no available rate stays on shipping and explains the
   t.after(() => digitalWindow.close());
   digitalWindow.document.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(digitalWindow.document), "payment", "a cart with no shipping section (for example digital-only) does not require a rate");
+});
+
+test("missing shipping-rate errors stay visible even when the template warning is disabled", (t) => {
+  const { window } = bootCheckout({ shippingRates: [] });
+  t.after(() => window.close());
+  const { document } = window;
+  document.querySelector("[data-jluxe-shipping-error]").remove();
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  const error = document.querySelector("[data-jluxe-shipping-error]");
+  assert.ok(error, "checkout creates an accessible fallback warning when the optional template warning is absent");
+  assert.equal(error.getAttribute("role"), "alert");
+  assert.match(error.textContent, /روش ارسالی در دسترس نیست/);
 });
 
 test("a gateway must be selected explicitly; zero-total orders pass while paid orders with no gateway are blocked", (t) => {

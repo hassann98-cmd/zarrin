@@ -5167,11 +5167,11 @@ function jluxeEnhanceShopSort(root) {
  * نمی‌کنن) — پس این‌جا هم قبلِ رفتنِ به مرحله‌ی بعد واقعاً چک می‌کنیم که
  * کاربر خودش یکی رو زده باشه، وگرنه پیغامِ خطای واقعی نشون می‌دیم.
  *
- * چون #jluxe-shipping-section و #payment هر دو داخلِ #order_review
- * هستن و با هر AJAX ووکامرس (تغییرِ آدرس/روشِ ارسال → updated_checkout)
- * کاملاً از نو رندر می‌شن، وضعیتِ نمایش/مخفی‌بودن باید رویِ همون رویداد
- * دوباره اعمال بشه. دکمه‌های «ادامه»/«بازگشت» عمداً بیرونِ #order_review
- * (بلافاصله بعدش) قرار می‌گیرن تا خودِ همون AJAX پاکشون نکنه.
+ * #jluxe-shipping-section ابتدا در fragmentِ #order_review تولید می‌شود،
+ * سپس پایینِ فرم آدرس قرار می‌گیرد؛ با هر AJAX ووکامرس fragment جایگزین
+ * می‌شود، پس نرخ‌های ارسال و وضعیتِ مرحله را بعد از updated_checkout
+ * دوباره به محل/حالتِ درست برمی‌گردانیم. دکمه‌های «ادامه»/«بازگشت» عمداً
+ * بیرونِ #order_review می‌مانند تا خودِ همان AJAX پاکشان نکند.
  */
 (function () {
 	var form = document.querySelector("form.checkout");
@@ -5254,9 +5254,22 @@ function jluxeEnhanceShopSort(root) {
 		applyStepVisibility();
 	}
 
-	// #jluxe-shipping-section/#payment داخل #order_review هستن و با هر
-	// AJAX از نو ساخته می‌شن، پس هر بار از DOM واقعی (نه یک متغیرِ ذخیره‌شده)
-	// خونده می‌شن.
+	// WooCommerce rebuilds the order-review fragment during address/rate
+	// refreshes. Keep its live shipping radios immediately below the address
+	// fields, then place the replacement fragment there again after each refresh.
+	function placeShippingMethodsBelowAddress() {
+		var shippingSection = document.getElementById("jluxe-shipping-section");
+		var addressAnchor = customerDetails || document.querySelector("[data-jluxe-address-selector]");
+		if (!shippingSection || !addressAnchor || !addressAnchor.parentNode) {
+			return;
+		}
+		if (shippingSection.previousElementSibling !== addressAnchor) {
+			addressAnchor.insertAdjacentElement("afterend", shippingSection);
+		}
+	}
+
+	// #jluxe-shipping-section بازسازی‌شده در #order_review fragment هست؛
+	// #payment هم ممکن است با هر AJAX عوض شود، پس هر دو را از DOM تازه می‌خوانیم.
 	function applyStepVisibility() {
 		var shippingSection = document.getElementById("jluxe-shipping-section");
 		var payment = document.getElementById("payment");
@@ -5542,7 +5555,11 @@ function jluxeEnhanceShopSort(root) {
 				if (editAddress) editAddress.click();
 				var addressStatus = addressSelector.querySelector("[data-jluxe-address-status]");
 				if (addressStatus) {
-					addressStatus.textContent = "استان و شهر این نشانی را انتخاب کنید تا فهرست شهرها بارگذاری شود.";
+					var missingLocation = field.id === "billing_state" ? "استان" : "شهر";
+					addressStatus.textContent = field.id === "billing_state"
+						? "کادر «استان» خالی است؛ استان را انتخاب کنید تا فهرست شهرها بارگذاری شود."
+						: "کادر «شهر» خالی است؛ پس از انتخاب استان، شهر را هم انتخاب کنید.";
+					addressStatus.setAttribute("aria-label", "فیلد خالی: " + missingLocation);
 					addressStatus.hidden = false;
 					addressStatus.classList.add("is-error");
 					return addressStatus;
@@ -5560,9 +5577,57 @@ function jluxeEnhanceShopSort(root) {
 		return null;
 	}
 
+	function clearCheckoutFieldErrors() {
+		if (!form || typeof form.querySelectorAll !== "function") return;
+		form.querySelectorAll("[data-jluxe-required-error]").forEach(function (message) {
+			message.remove();
+		});
+		form.querySelectorAll("[data-jluxe-required-error-field]").forEach(function (field) {
+			field.removeAttribute("data-jluxe-required-error-field");
+			field.removeAttribute("aria-invalid");
+		});
+		form.querySelectorAll("[data-jluxe-address-status].is-error, [data-jluxe-address-selection-status].is-error").forEach(function (status) {
+			status.hidden = true;
+			status.textContent = "";
+			status.classList.remove("is-error");
+			status.removeAttribute("aria-label");
+		});
+	}
+
+	function showCheckoutFieldError(target) {
+		if (!target) return;
+		var field = target.matches && target.matches("input, select, textarea")
+			? target
+			: target.querySelector && target.querySelector("input, select, textarea");
+		if (!field) return;
+		var row = field.closest(".form-row");
+		var identityWrap = field.closest(".jluxe-checkout-addresses__field");
+		var container = row || identityWrap || target;
+		var label = container.querySelector && container.querySelector("label");
+		var labelText = label ? label.textContent.replace(/[＊*]/g, "").trim() : "";
+		var error = document.createElement("div");
+		error.className = "jluxe-checkout-required-error";
+		error.setAttribute("role", "alert");
+		error.setAttribute("data-jluxe-required-error", "");
+		error.textContent = labelText
+			? "کادر «" + labelText + "» خالی است؛ لطفاً آن را تکمیل کنید."
+			: "یک کادر الزامی خالی است؛ لطفاً آن را تکمیل کنید.";
+		field.setAttribute("aria-invalid", "true");
+		field.setAttribute("data-jluxe-required-error-field", "");
+		if (row) {
+			row.insertAdjacentElement("afterend", error);
+		} else {
+			container.appendChild(error);
+		}
+	}
+
 	nextBtn.addEventListener("click", function () {
+		clearCheckoutFieldErrors();
 		var invalid = findFirstInvalidRequiredField();
 		if (invalid) {
+			if (!(invalid.matches && invalid.matches("[data-jluxe-address-status], [data-jluxe-address-selection-status]"))) {
+				showCheckoutFieldError(invalid);
+			}
 			invalid.scrollIntoView({ behavior: "smooth", block: "center" });
 			var focusable = invalid.querySelector("input, select, textarea");
 			if (focusable) {
@@ -5571,15 +5636,25 @@ function jluxeEnhanceShopSort(root) {
 			return;
 		}
 		if (!hasShippingMethodSelected()) {
-			var errorEl = toggleError('[data-jluxe-shipping-error]', true);
 			var shippingSection = document.getElementById("jluxe-shipping-section");
 			var shippingRates = shippingSection ? shippingSection.querySelectorAll("input.shipping_method") : [];
 			var noShippingRates = !!shippingSection && !shippingRates.length;
-			if (errorEl && noShippingRates) {
-				errorEl.textContent = getCheckoutCopy(
-					"checkout_no_shipping_methods",
-					"برای این نشانی روش ارسالی در دسترس نیست؛ نشانی را بررسی کنید یا با پشتیبانی تماس بگیرید."
-				);
+			var errorEl = toggleError('[data-jluxe-shipping-error]', true);
+			if (!errorEl && shippingSection) {
+				errorEl = document.createElement("p");
+				errorEl.setAttribute("data-jluxe-shipping-error", "");
+				errorEl.setAttribute("role", "alert");
+				errorEl.className = "mt-2 text-caption text-error";
+				shippingSection.appendChild(errorEl);
+			}
+			if (errorEl) {
+				errorEl.textContent = noShippingRates
+					? getCheckoutCopy(
+						"checkout_no_shipping_methods",
+						"برای این نشانی روش ارسالی در دسترس نیست؛ نشانی را بررسی کنید یا با پشتیبانی تماس بگیرید."
+					)
+					: "کادر «روش ارسال» خالی است؛ لطفاً یکی از روش‌های ارسال را انتخاب کنید.";
+				errorEl.hidden = false;
 			}
 			var shippingErrorTarget = errorEl || shippingSection;
 			if (shippingErrorTarget) {
@@ -5740,8 +5815,10 @@ function jluxeEnhanceShopSort(root) {
 			setCheckoutRefreshPending(false);
 		}
 	});
+	placeShippingMethodsBelowAddress();
 	applyStepVisibility();
 	window.jQuery(document.body).on("updated_checkout", function () {
+		placeShippingMethodsBelowAddress();
 		if (0 === checkoutRefreshRequestCount) {
 			setCheckoutRefreshPending(false);
 		} else {

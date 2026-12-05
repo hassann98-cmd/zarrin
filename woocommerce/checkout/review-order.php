@@ -73,8 +73,8 @@ $jluxe_guided_checkout_review = function_exists( 'jluxe_checkout_layout' ) && 'g
 	<?php if ( WC()->cart->needs_shipping() && WC()->cart->show_shipping() ) : ?>
 		<?php
 /*
-		 * نرخ‌های ارسالِ واقعی WooCommerce اینجا در خلاصهٔ سفارش نمایش
-		 * داده می‌شوند؛ چیدمان guided آن‌ها را پیش از انتخاب درگاه نشان می‌دهد.
+		 * نرخ‌های واقعی WooCommerce در fragment خلاصهٔ سفارش تولید می‌شوند؛
+		 * JS چک‌اوت آن‌ها را در مرحلهٔ ارسال، زیر اطلاعات آدرس قرار می‌دهد.
 		 */
 		?>
 		<div id="jluxe-shipping-section" class="jluxe-checkout-shipping">

@@ -483,25 +483,32 @@ body.woocommerce-checkout .jluxe-checkout-shipping {
   border-radius: 1rem;
   background: hsl(var(--surface) / 0.65);
 }
-body.woocommerce-checkout .jluxe-checkout-summary .jluxe-shipping-card:not(.jluxe-shipping-card--no-note) {
+body.woocommerce-checkout .jluxe-checkout-required-error {
+  margin-block: 0.35rem 0.75rem;
+  color: hsl(var(--error, 0 72% 45%));
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1.6;
+}
+body.woocommerce-checkout :is(.jluxe-checkout-summary, .jluxe-checkout-panel) .jluxe-shipping-card:not(.jluxe-shipping-card--no-note) {
   flex-direction: row;
   align-items: center;
   gap: 0.6rem;
 }
-body.woocommerce-checkout .jluxe-checkout-summary .jluxe-shipping-card__details {
+body.woocommerce-checkout :is(.jluxe-checkout-summary, .jluxe-checkout-panel) .jluxe-shipping-card__details {
   flex-direction: row;
   align-items: center;
   gap: 0.6rem;
   width: 100%;
 }
-body.woocommerce-checkout .jluxe-checkout-summary .jluxe-shipping-card__text {
+body.woocommerce-checkout :is(.jluxe-checkout-summary, .jluxe-checkout-panel) .jluxe-shipping-card__text {
   width: auto;
   flex: 1 1 0%;
 }
-body.woocommerce-checkout .jluxe-checkout-summary .jluxe-shipping-note {
+body.woocommerce-checkout :is(.jluxe-checkout-summary, .jluxe-checkout-panel) .jluxe-shipping-note {
   max-width: 100%;
 }
-body.woocommerce-checkout .jluxe-checkout-summary #jluxe-shipping-section > p:first-child {
+body.woocommerce-checkout :is(.jluxe-checkout-summary, .jluxe-checkout-panel) #jluxe-shipping-section > p:first-child {
   margin-block: 0 0.75rem;
   font-size: 0.8125rem;
   font-weight: 700;
