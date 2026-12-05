@@ -532,7 +532,7 @@ test("WooCommerce pagination expands base/format pairs and the page-jump input u
 
 test("shipping cards are responsive and customizable without changing real WooCommerce rates", () => {
   assert.match(shippingTemplate, /<ul id="shipping_method" class="jluxe-shipping-method-list">/);
-  assert.match(shippingTemplate, /<input type="radio" name="shipping_method\[%1\$d\]" data-index="%1\$d" id="%2\$s" value="%3\$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4\$s" \/>/);
+  assert.match(shippingTemplate, /<input type="radio" name="shipping_method\[%1\$d\]" data-index="%1\$d" id="%2\$s" value="%3\$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4\$s" %5\$s \/>/);
   assert.match(shippingTemplate, /<label for="<\?php echo esc_attr\( \$input_id \); \?>" class="jluxe-shipping-card jluxe-shipping-card--<\?php echo esc_attr\( \$kind \); \?>[\s\S]*?style=/);
   assert.match(shippingTemplate, /jluxe-shipping-card--no-note/);
   assert.match(shippingTemplate, /--jluxe-shipping-card-bg:/);

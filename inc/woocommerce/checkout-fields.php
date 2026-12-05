@@ -578,6 +578,37 @@ function jluxe_iran_cities(): array {
 	return $cities;
 }
 
+/** Add a progressive React location picker beside WooCommerce's real fields; native controls remain the submitted source of truth. */
+function jluxe_add_instant_iran_location_picker( string $field_html, string $key ): string {
+	$pairs = array(
+		'billing_city'       => array( 'billing_state', 'billing_country' ),
+		'shipping_city'      => array( 'shipping_state', 'shipping_country' ),
+		'calc_shipping_city' => array( 'calc_shipping_state', 'calc_shipping_country' ),
+	);
+	if ( ! isset( $pairs[ $key ] ) ) {
+		return $field_html;
+	}
+	if ( 'calc_shipping_city' === $key ) {
+		if ( ! function_exists( 'is_cart' ) || ! is_cart() ) {
+			return $field_html;
+		}
+	} elseif ( ! function_exists( 'is_checkout' ) || ! is_checkout() ) {
+		return $field_html;
+	}
+	if ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) {
+		return $field_html;
+	}
+	[ $state_id, $country_id ] = $pairs[ $key ];
+	$picker = sprintf(
+		'<div class="jluxe-location-picker-root" data-jluxe-island="iran-location-picker" data-state-id="%1$s" data-city-id="%2$s" data-country-id="%3$s"></div>',
+		esc_attr( $state_id ),
+		esc_attr( $key ),
+		esc_attr( $country_id )
+	);
+	return $field_html . $picker;
+}
+add_filter( 'woocommerce_form_field', 'jluxe_add_instant_iran_location_picker', 30, 2 );
+
 /**
  * Reject only a listed Iranian city paired with a different known province.
  * Unknown/custom/legacy city values remain valid so rural and customer-entered

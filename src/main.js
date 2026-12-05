@@ -69,6 +69,9 @@ const islands = {
   "ai-assistant": () => import("./islands/AiAssistant.js"),
   "auth-page": () => import("./islands/AuthPage.jsx"),
   "categories-browser": () => import("./islands/CategoriesBrowser.js"),
+  "iran-location-picker": () => import("./islands/AddressPicker.jsx"),
+  "cart-checkout-action": () => import("./islands/CartCheckoutAction.jsx"),
+  "checkout-auth": () => import("./islands/CheckoutAuth.jsx"),
 };
 // R88 — Lenis فقط روی دستگاهِ دارای ماوس، به‌صورتِ chunkِ جدا و بعد از بیکار شدنِ مرورگر.
 const whenIdle = window.requestIdleCallback
@@ -83,6 +86,7 @@ for (const element of document.querySelectorAll("[data-jluxe-island]")) {
   const name = element.dataset.jluxeIsland;
   const load = islands[name];
   if (!load) continue;
+  if (name === "iran-location-picker") continue;
   if (name === "ai-assistant") {
     // The optional floating support UI is not part of first paint. Skip its
     // chunk entirely when disabled; when enabled, fetch/mount it after eager
@@ -108,4 +112,10 @@ for (const element of document.querySelectorAll("[data-jluxe-island]")) {
   );
   // R88 — ریشهٔ آیلند داخلِ پوستهٔ سمتِ سرورِ فوتر خالی (بدونِ ارتفاع) است؛ خودِ فوتر مشاهده می‌شود.
   observer.observe(element.closest("[data-jluxe-footer]") || element);
+}
+
+if (document.querySelector('[data-jluxe-island="iran-location-picker"]')) {
+  import("./lib/observe-location-islands.js").then(({ mountLocationIslands }) =>
+    mountLocationIslands(islands["iran-location-picker"]),
+  );
 }

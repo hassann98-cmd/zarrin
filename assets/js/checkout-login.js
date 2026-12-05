@@ -219,7 +219,61 @@
     }, true);
   }
 
+  function installCheckoutDigitNormalization() {
+    var form = document.querySelector("form.checkout");
+    if (!form || form.dataset.jluxeDigitNormalization === "1") return;
+    form.dataset.jluxeDigitNormalization = "1";
+    var selector = [
+      'input[name="billing_phone"]', 'input[name="shipping_phone"]',
+      'input[name="billing_postcode"]', 'input[name="shipping_postcode"]',
+      'input[data-jluxe-identity-field="phone"]', 'input[data-jluxe-new-field="postcode"]',
+    ].join(",");
+    function normalize(target) {
+      if (!target?.matches?.(selector)) return;
+      target.value = String(target.value || "").replace(/[۰-۹٠-٩]/g, function (digit) {
+        var code = digit.charCodeAt(0);
+        return String(code >= 0x06f0 && code <= 0x06f9 ? code - 0x06f0 : code - 0x0660);
+      });
+    }
+    form.addEventListener("input", function (event) { normalize(event.target); }, true);
+    form.addEventListener("change", function (event) { normalize(event.target); }, true);
+    form.addEventListener("submit", function () {
+      form.querySelectorAll(selector).forEach(normalize);
+    }, true);
+  }
+
+  function installCheckoutErrorFocus() {
+    var form = document.querySelector("form.checkout");
+    if (!form || form.dataset.jluxeErrorFocus === "1") return;
+    form.dataset.jluxeErrorFocus = "1";
+    function focusFirstError() {
+      window.setTimeout(function () {
+        var invalid = form.querySelector(".woocommerce-invalid input, .woocommerce-invalid select, .woocommerce-invalid textarea, [aria-invalid=\"true\"]");
+        if (!invalid) return;
+        var target = invalid;
+        if (invalid.id) {
+          var picker = Array.from(document.querySelectorAll("[data-jluxe-city-id], [data-city-id], [data-state-id]"))
+            .find(function (root) { return root.getAttribute("data-city-id") === invalid.id || root.getAttribute("data-state-id") === invalid.id; });
+          if (picker) {
+            var controls = picker.querySelectorAll("[role=\"combobox\"]");
+            var controlIndex = picker.getAttribute("data-city-id") === invalid.id ? 1 : 0;
+            target = controls[controlIndex] || picker;
+          }
+        }
+        if (target.scrollIntoView) {
+          var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+        }
+        if (target.focus) target.focus({ preventScroll: true });
+      }, 0);
+    }
+    form.addEventListener("invalid", focusFirstError, true);
+    if (window.jQuery) window.jQuery(document.body).on("checkout_error.jluxeCheckoutErrorFocus", focusFirstError);
+  }
+
   function init() {
+    installCheckoutDigitNormalization();
+    installCheckoutErrorFocus();
     installCheckoutAddressThrottle();
     installUnknownPostcodeShortcuts();
     var selector = document.querySelector("[data-jluxe-address-selector]");

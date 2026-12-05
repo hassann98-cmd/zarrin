@@ -130,12 +130,15 @@ do_action( 'woocommerce_before_cart' );
 
 				<div class="mt-4 flex flex-wrap items-center gap-3">
 					<?php if ( wc_coupons_enabled() && jluxe_cart_checkout_option( 'show_cart_coupon', true ) ) : ?>
-						<div class="flex min-w-0 flex-1 items-center gap-2">
-							<label for="coupon_code" class="screen-reader-text"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_coupon_label', 'کد تخفیف' ) ); ?></label>
-							<input type="text" name="coupon_code" id="coupon_code" value="" placeholder="<?php echo esc_attr( jluxe_cart_checkout_copy( 'cart_coupon_placeholder', 'کد تخفیف' ) ); ?>" class="h-11 min-w-0 flex-1 rounded-lg border border-border px-3 text-small text-foreground placeholder:text-text-muted" />
-							<button type="submit" class="h-11 shrink-0 rounded-lg border border-border px-4 text-button text-foreground transition-colors hover:bg-muted" name="apply_coupon" value="<?php echo esc_attr( jluxe_cart_checkout_required_copy( 'cart_coupon_apply', 'اعمال تخفیف' ) ); ?>"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_coupon_apply', 'اعمال تخفیف' ) ); ?></button>
-							<?php do_action( 'woocommerce_cart_coupon' ); ?>
-						</div>
+						<details class="jluxe-cart-coupon w-full">
+							<summary><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_coupon_toggle', 'کد تخفیف دارید؟' ) ); ?></summary>
+							<div class="jluxe-cart-coupon__form">
+								<label for="coupon_code" class="screen-reader-text"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_coupon_label', 'کد تخفیف' ) ); ?></label>
+								<input type="text" name="coupon_code" id="coupon_code" value="" autocomplete="off" placeholder="<?php echo esc_attr( jluxe_cart_checkout_copy( 'cart_coupon_placeholder', 'کد تخفیف' ) ); ?>" />
+								<button type="submit" class="h-11 shrink-0 rounded-lg border border-border px-4 text-button text-foreground transition-colors hover:bg-muted" name="apply_coupon" value="<?php echo esc_attr( jluxe_cart_checkout_required_copy( 'cart_coupon_apply', 'اعمال تخفیف' ) ); ?>"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_coupon_apply', 'اعمال تخفیف' ) ); ?></button>
+								<?php do_action( 'woocommerce_cart_coupon' ); ?>
+							</div>
+						</details>
 					<?php endif; ?>
 
 					<button type="submit" class="sr-only" name="update_cart" value="<?php echo esc_attr( jluxe_cart_checkout_required_copy( 'cart_update_button', 'بروزرسانی سبد خرید' ) ); ?>"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_update_button', 'بروزرسانی سبد خرید' ) ); ?></button>
@@ -158,6 +161,7 @@ do_action( 'woocommerce_before_cart' );
 			?>
 		</div>
 	</div>
+	<div data-jluxe-island="cart-checkout-action" data-route="cart"></div>
 </div>
 
 <?php do_action( 'woocommerce_after_cart' ); ?>

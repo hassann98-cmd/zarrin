@@ -27,6 +27,7 @@ if ( ! $checkout->is_registration_enabled() && $checkout->is_registration_requir
 
 		<div class="jluxe-checkout-layout grid gap-6 lg:grid-cols-[1fr_320px]">
 			<div class="jluxe-checkout-panel">
+				<?php if ( function_exists( 'jluxe_render_checkout_inline_login' ) ) { jluxe_render_checkout_inline_login(); } ?>
 				<?php if ( $checkout->get_checkout_fields() ) : ?>
 					<?php do_action( 'woocommerce_checkout_before_customer_details' ); ?>
 
@@ -71,6 +72,7 @@ if ( ! $checkout->is_registration_enabled() && $checkout->is_registration_requir
 			</div>
 		</div>
 	</form>
+	<div data-jluxe-island="cart-checkout-action" data-route="checkout"></div>
 </div>
 
 <?php do_action( 'woocommerce_after_checkout_form', $checkout ); ?>

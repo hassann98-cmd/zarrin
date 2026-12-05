@@ -24,6 +24,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/** Inline OTP is available only for a new checkout session; existing order-pay remains untouched. */
+function jluxe_checkout_inline_login_enabled(): bool {
+	return ! is_user_logged_in() &&
+		function_exists( 'is_checkout' ) && is_checkout() &&
+		( ! function_exists( 'is_order_received_page' ) || ! is_order_received_page() ) &&
+		( ! function_exists( 'is_wc_endpoint_url' ) || ! is_wc_endpoint_url( 'order-pay' ) ) &&
+		function_exists( 'jluxe_otp_available' ) && jluxe_otp_available();
+}
+
 /**
  * آیا مشتری مهمان باید مستقیم به صفحهٔ ورود پیامکی هدایت شود؟
  *
@@ -58,6 +67,9 @@ function jluxe_checkout_login_redirect_needed(): bool {
 	if ( ! function_exists( 'jluxe_otp_available' ) || ! jluxe_otp_available() ) {
 		return false;
 	}
+	if ( function_exists( 'jluxe_checkout_inline_login_enabled' ) && jluxe_checkout_inline_login_enabled() ) {
+		return false;
+	}
 	return true;
 }
 
@@ -86,6 +98,9 @@ add_action( 'template_redirect', 'jluxe_checkout_redirect_to_otp_login', 5 );
 function jluxe_checkout_hide_default_login_form(): bool {
 	if ( is_user_logged_in() ) {
 		return false;
+	}
+	if ( jluxe_checkout_inline_login_enabled() ) {
+		return true;
 	}
 	if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->checkout ) {
 		return false;
@@ -267,6 +282,29 @@ function jluxe_get_customer_addresses(): array {
 
 	return $out;
 }
+
+/** Read the current customer's saved checkout profile after an inline OTP login. */
+function jluxe_ajax_checkout_profile(): void {
+	if ( ! is_user_logged_in() ) {
+		wp_send_json_error( array( 'message' => 'برای دریافت آدرس‌ها ابتدا وارد حساب کاربری شوید.' ), 401 );
+	}
+	$user_id = get_current_user_id();
+	$addresses = jluxe_get_customer_addresses();
+	$user = wp_get_current_user();
+	$phone = get_user_meta( $user_id, 'jluxe_phone', true );
+	if ( '' === $phone ) {
+		$phone = get_user_meta( $user_id, 'billing_phone', true );
+	}
+	wp_send_json_success( array(
+		'first_name' => (string) ( get_user_meta( $user_id, 'billing_first_name', true ) ?: $user->first_name ),
+		'last_name'  => (string) ( get_user_meta( $user_id, 'billing_last_name', true ) ?: $user->last_name ),
+		'phone'      => (string) $phone,
+		'email'      => (string) ( get_user_meta( $user_id, 'billing_email', true ) ?: $user->user_email ),
+		'addresses'  => $addresses,
+		'nonce'      => wp_create_nonce( 'jluxe_checkout_address' ),
+	) );
+}
+add_action( 'wp_ajax_jluxe_checkout_profile', 'jluxe_ajax_checkout_profile' );
 
 /**
  * آیا آدرس محتوای معناداری دارد؟
@@ -699,6 +737,24 @@ function jluxe_add_unknown_postcode_checkbox( string $field_html, string $key ):
 	return $field_html . jluxe_render_unknown_postcode_checkbox( $key );
 }
 add_filter( 'woocommerce_form_field', 'jluxe_add_unknown_postcode_checkbox', 20, 2 );
+
+/** Render the progressive checkout sign-in island with a same-page no-JS fallback. */
+function jluxe_render_checkout_inline_login(): void {
+	if ( ! jluxe_checkout_inline_login_enabled() ) {
+		return;
+	}
+	$force_login = function_exists( 'WC' ) && WC() && WC()->checkout && WC()->checkout->is_registration_required();
+	$account_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/my-account/' );
+	$checkout_url = function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : home_url( '/checkout/' );
+	$fallback_url = add_query_arg( 'redirect_to', $checkout_url, $account_url );
+	printf(
+		'<div class="jluxe-checkout-inline-auth" data-jluxe-island="checkout-auth" data-force-login="%1$s" data-ajax-url="%2$s" data-jluxe-keep-ssr><a href="%3$s">%4$s</a></div>',
+		esc_attr( $force_login ? '1' : '0' ),
+		esc_url( admin_url( 'admin-ajax.php' ) ),
+		esc_url( $fallback_url ),
+		esc_html__( 'ورود با شماره موبایل برای استفاده از اطلاعات حساب', 'jluxe' )
+	);
+}
 
 /**
  * رندر بخش آدرس در تسویه‌حساب اصلی: نام/نام خانوادگی + تلفن (از OTP) +

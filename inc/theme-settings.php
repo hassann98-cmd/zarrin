@@ -3403,7 +3403,7 @@ function jluxe_categories_mega_menu_style( array $config ): string {
 function jluxe_localize_public_settings(): void {
 	$settings = jluxe_get_theme_settings();
 	$categories_menu = jluxe_categories_mega_menu_config();
-	$include_iran_cities = function_exists( 'is_checkout' ) && is_checkout();
+	$include_iran_cities = ( function_exists( 'is_checkout' ) && is_checkout() ) || ( function_exists( 'is_cart' ) && is_cart() );
 	if ( $include_iran_cities && function_exists( 'is_order_received_page' ) && is_order_received_page() ) {
 		$include_iran_cities = false;
 	}
@@ -3449,6 +3449,7 @@ function jluxe_localize_public_settings(): void {
 			'cartCheckout'     => $settings['cart_checkout'],
 			// v1.7.58 checkout contract: ship the province-scoped map only on forms that use it.
 			'iranCities'       => $iran_cities,
+			'iranCitiesVersion' => function_exists( 'jluxe_iran_cities' ) ? implode( '-', array_filter( array( @filemtime( JLUXE_THEME_DIR . '/inc/data/iran-cities.json' ), @filemtime( JLUXE_THEME_DIR . '/inc/woocommerce/checkout-fields.php' ) ) ) ) : 'bundled-iran-cities-v1',
 			'urls' => jluxe_public_urls(),
 			'pwa'  => function_exists( 'jluxe_pwa_public_settings' ) ? jluxe_pwa_public_settings() : array( 'enabled' => false ),
 			'rest' => array(
