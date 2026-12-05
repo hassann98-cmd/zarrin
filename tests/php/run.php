@@ -9798,6 +9798,7 @@ $r425_woocommerce_source = theme_test_php_source( 'woocommerce' );
 $r433_checkout_notices_js = file_exists( ABSPATH . 'assets/js/checkout-notices.js' ) ? (string) file_get_contents( ABSPATH . 'assets/js/checkout-notices.js' ) : '';
 $r433_storefront_css = (string) file_get_contents( ABSPATH . 'src/styles/route-cart-checkout.css' );
 $r433_cart_template = (string) file_get_contents( ABSPATH . 'woocommerce/cart/cart.php' );
+$r433_cart_totals_template = (string) file_get_contents( ABSPATH . 'woocommerce/cart/cart-totals.php' );
 $r425_review_template = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/review-order.php' );
 $r425_settings_ui = (string) file_get_contents( ABSPATH . 'inc/theme-settings-render.php' );
 $r425_payment_template = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/payment.php' );
@@ -9855,6 +9856,10 @@ check(
 	false === strpos( $r425_checkout_form, 'jluxe-checkout-coupon' ) &&
 	false !== strpos( $r433_cart_template, 'name="coupon_code"' ) &&
 	false !== strpos( $r433_cart_template, 'name="apply_coupon"' ) &&
+	false !== strpos( $r425_review_template, 'wc_cart_totals_coupon_html( $coupon )' ) &&
+	false === strpos( $r425_review_template, '<span>-<?php wc_cart_totals_coupon_html' ) &&
+	false !== strpos( $r433_cart_totals_template, 'wc_cart_totals_coupon_html( $coupon )' ) &&
+	false === strpos( $r433_cart_totals_template, '<span>-<?php wc_cart_totals_coupon_html' ) &&
 	false !== strpos( $r425_woocommerce_source, "add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_checkout_notice_assets', 22 )" ) &&
 	false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .woocommerce-form-coupon-toggle' ) &&
 	false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .jluxe-checkout-suppressed-notice' )),
@@ -10210,6 +10215,21 @@ check(
 	'نشانی DSN ویرایش‌شده' === $r562_saved_after_migration[1]['address_1'],
 	'R562 editing a DSN address migrates one updated record instead of leaving a duplicate'
 );
+$r562_address_source = (string) file_get_contents( ABSPATH . 'inc/checkout-login.php' );
+check(
+	false !== strpos( $r562_address_source, 'for ( $attempt = 0; $attempt < 3; $attempt++ )' ) &&
+	false !== strpos( $r562_address_source, 'array_values( $remaining_dsn_addresses ), $current_dsn_addresses' ),
+	'R579 DSN migration rereads the source and conditionally updates the exact snapshot, preserving concurrent additions'
+);
+$r579_parallel_address = array_merge( $r562_data, array( 'id' => 'parallel-save', 'address_1' => 'نشانی ثبت هم‌زمان' ) );
+$GLOBALS['mutate_user_meta_before_cas'][ $r562_user_id ]['jluxe_saved_addresses'] = array( $r579_parallel_address );
+$r579_saved_id = jluxe_save_customer_address( array_merge( $r562_data, array( 'address_1' => 'نشانی تلاش CAS' ) ) );
+$r579_saved_after = $GLOBALS['user_meta'][ $r562_user_id ]['jluxe_saved_addresses'] ?? array();
+$r579_ids_after = array_column( $r579_saved_after, 'id' );
+check(
+	'' !== $r579_saved_id && in_array( 'parallel-save', $r579_ids_after, true ) && in_array( $r579_saved_id, $r579_ids_after, true ),
+	'R579 a conflicting address-list compare-and-swap retries against a fresh snapshot without dropping the parallel save'
+);
 $r562_before_shipping = $GLOBALS['user_meta'][ $r562_user_id ]['shipping_address_1'];
 $r562_billing_data = array_merge( $r562_data, array( 'address_id' => 'billing', 'address_1' => 'صورتحساب ویرایش‌شده' ) );
 $r562_billing_id = jluxe_save_customer_address( $r562_billing_data );
@@ -10327,17 +10347,72 @@ check(
 $GLOBALS['authenticated_user'] = $r565_previous_user;
 $_POST = array();
 
-// R307 — postcode stays optional regardless of selected shipping method; the postal guidance remains.
-$r307_errors = new class() {
-	public $items = array();
-	public function add( $code, $message, $data = array() ) {
-		$this->items[] = array( 'code' => $code, 'message' => $message, 'data' => $data );
-	}
+// R307 — postcode stays non-required before rate selection; a selected postal rate needs a real postcode.
+$r307_previous_wc = $GLOBALS['wc'];
+$r307_post_rate = new class() {
+	public $id = 'flat_rate:14';
+	public function get_id() { return 'flat_rate'; }
+	public function get_label() { return 'پست پیشتاز'; }
 };
+$r307_courier_rate = new class() {
+	public $id = 'flat_rate:15';
+	public function get_id() { return 'flat_rate'; }
+	public function get_label() { return 'ارسال با پیک'; }
+};
+$r307_shipping = new class() {
+	public $packages = array();
+	public function get_packages() { return $this->packages; }
+};
+$r307_shipping->packages = array(
+	0 => array( 'rates' => array( 'flat_rate:14' => $r307_post_rate, 'flat_rate:15' => $r307_courier_rate ) ),
+);
+$GLOBALS['wc'] = new class( $r307_shipping ) {
+	private $shipping_service;
+	public function __construct( $shipping_service ) { $this->shipping_service = $shipping_service; }
+	public function shipping() { return $this->shipping_service; }
+};
+$r307_make_errors = static function () {
+	return new class() {
+		public $items = array();
+		public function add( $code, $message, $data = array() ) {
+			$this->items[] = array( 'code' => $code, 'message' => $message, 'data' => $data );
+		}
+	};
+};
+$r307_post_errors = $r307_make_errors();
+$_POST = array();
 jluxe_validate_required_checkout_postcode_for_post_shipping(
 	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '', 'ship_to_different_address' => '0' ),
-	$r307_errors
+	$r307_post_errors
 );
+$r307_valid_errors = $r307_make_errors();
+jluxe_validate_required_checkout_postcode_for_post_shipping(
+	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '۱۲۳۴۵۶۷۸۹۰', 'ship_to_different_address' => '0' ),
+	$r307_valid_errors
+);
+$r307_courier_errors = $r307_make_errors();
+jluxe_validate_required_checkout_postcode_for_post_shipping(
+	array( 'shipping_method' => array( 0 => 'flat_rate:15' ), 'billing_postcode' => '', 'ship_to_different_address' => '0' ),
+	$r307_courier_errors
+);
+$r307_unselected_errors = $r307_make_errors();
+jluxe_validate_required_checkout_postcode_for_post_shipping(
+	array( 'billing_postcode' => '', 'ship_to_different_address' => '0' ),
+	$r307_unselected_errors
+);
+$r307_unknown_errors = $r307_make_errors();
+$_POST = array( 'jluxe_unknown_postcode' => array( 'billing_postcode' => '1' ) );
+jluxe_validate_required_checkout_postcode_for_post_shipping(
+	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '1111111111', 'ship_to_different_address' => '0' ),
+	$r307_unknown_errors
+);
+$r307_different_address_errors = $r307_make_errors();
+$_POST = array();
+jluxe_validate_required_checkout_postcode_for_post_shipping(
+	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '1234567890', 'shipping_postcode' => '', 'ship_to_different_address' => '1' ),
+	$r307_different_address_errors
+);
+$_POST = array();
 $r307_action_registered = false;
 foreach ( $GLOBALS['actions'] as $r307_action ) {
 	if ( 'woocommerce_after_checkout_validation' === ( $r307_action[0] ?? '' ) && 'jluxe_validate_required_checkout_postcode_for_post_shipping' === ( $r307_action[1] ?? '' ) ) {
@@ -10348,11 +10423,18 @@ foreach ( $GLOBALS['actions'] as $r307_action ) {
 $r307_postcode_fields = jluxe_optional_checkout_postcodes(
 	array( 'billing' => array( 'billing_postcode' => array( 'required' => true ) ) )
 );
+$r307_unknown_shortcode = jluxe_render_unknown_postcode_checkbox( 'billing_postcode' );
+$GLOBALS['wc'] = $r307_previous_wc;
 check(
-	! $r307_action_registered && array() === $r307_errors->items &&
+	$r307_action_registered && count( $r307_post_errors->items ) === 1 &&
+	'jluxe_postal_shipping_requires_postcode' === $r307_post_errors->items[0]['code'] &&
+	array() === $r307_valid_errors->items && array() === $r307_courier_errors->items &&
+	array() === $r307_unselected_errors->items && count( $r307_unknown_errors->items ) === 1 &&
+	count( $r307_different_address_errors->items ) === 1 &&
 	false === $r307_postcode_fields['billing']['billing_postcode']['required'] &&
-	'اختیاری؛ برای ارسال پستی کد پستی لازم است' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'],
-	'R307 postal shipping accepts a blank postcode on the server and checkout keeps it optional while clearly retaining the postal-service guidance'
+	'اختیاری؛ برای ارسال پستی کد پستی لازم است' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
+	false !== strpos( $r307_unknown_shortcode, 'name="jluxe_unknown_postcode[billing_postcode]"' ),
+	'R307 postcode is not forced before method selection, but server validation requires a real postcode for selected postal rates only'
 );
 
 // R308 — administrator toggles independently control checkout requirements, never province/city.
@@ -10411,7 +10493,7 @@ check(
 	false === strpos( $r308_render_source, 'کد پستی برای ارسال پستی اجباری باشد' ) &&
 	false !== strpos( $r308_render_source, 'کد پستی اختیاری است؛ برای ارسال با ادارهٔ پست' ) &&
 	false === strpos( $r308_render_source, 'checkout_postcode_description' ),
-	'R308 first/last/phone/address switches remain configurable, province/city stay required, and postcode is unconditionally optional with clear postal-service guidance'
+	'R308 identity/address switches remain configurable, province/city stay required, and postcode stays out of the global required-field toggles with clear pre-selection guidance'
 );
 update_test_settings( $r308_previous_settings );
 
@@ -10441,7 +10523,7 @@ check(
 	true === $r279_settings_defaults['cart_checkout']['require_phone'] &&
 	true === $r279_settings_defaults['cart_checkout']['require_address'] &&
 	false === $r279_settings_defaults['cart_checkout']['require_postcode_for_post'],
-	'R308 postcode is optional by default, including for postal shipping, while customer identity/address requirements retain their configured defaults'
+	'R308 legacy postcode toggle stays off while a separate server check enforces postcode after a postal rate is selected'
 );
 check(
 	! array_key_exists( 'checkout_layout', $r279_settings_defaults['cart_checkout'] ) &&
@@ -12466,6 +12548,44 @@ check(
 	false !== strpos( $dsn_source, "is_file( \$js_path ) ? (string) filemtime( \$js_path )" ) &&
 	false === strpos( $dsn_source, "'1.3.0'" ),
 	'R566 DSN stylesheet and script versions follow their own file modification times instead of stale hard-coded versions'
+);
+check(
+	false !== strpos( $dsn_source, 'foreach ( $cart->get_fees() as $fee )' ) &&
+	false !== strpos( $dsn_source, '$order->add_item( $fee_item )' ) &&
+	false !== strpos( $dsn_source, 'jluxe_checkout_store_gift_wrap( $order )' ) &&
+	false !== strpos( $dsn_source, 'get_billing_email()' ),
+	'R578 DSN-created orders retain cart fees, gift-wrap metadata and the guest checkout email when available'
+);
+$r_dsn_previous_wc = $GLOBALS['wc'];
+$GLOBALS['wc'] = new class() {
+	public $countries;
+	public function __construct() {
+		$this->countries = new class() {
+			public function get_states( $country ) { return 'IR' === $country ? array( 'THR' => 'تهران', 'KHZ' => 'خوزستان' ) : array(); }
+		};
+	}
+};
+$r_dsn_persian_state_order = DSN_ACF::order_address( array(
+	'first_name' => 'آزمایشی', 'last_name' => 'خریدار', 'province' => 'تهران', 'city' => 'تهران',
+	'address' => 'خیابان نمونه', 'plaque' => '۱', 'postcode' => '1234567890',
+) );
+$r_dsn_code_state_order = DSN_ACF::order_address( array(
+	'first_name' => 'آزمایشی', 'last_name' => 'خریدار', 'province' => 'THR', 'city' => 'تهران',
+	'address' => 'خیابان نمونه', 'plaque' => '۱', 'postcode' => '1234567890',
+) );
+$r_dsn_unknown_state_order = DSN_ACF::order_address( array(
+	'first_name' => 'آزمایشی', 'last_name' => 'خریدار', 'province' => 'استان سفارشی', 'city' => 'شهرک',
+	'address' => 'خیابان نمونه', 'plaque' => '۱', 'postcode' => '1234567890',
+) );
+$GLOBALS['wc'] = $r_dsn_previous_wc;
+check(
+	'THR' === $r_dsn_persian_state_order['state'] && 'THR' === $r_dsn_code_state_order['state'] &&
+	'استان سفارشی' === $r_dsn_unknown_state_order['state'] &&
+	false !== strpos( $r_dsn_persian_state_order['address_1'], 'تهران' ) &&
+	DSN_ACF::city_matches_province( 'تهران', 'تهران' ) &&
+	! DSN_ACF::city_matches_province( 'اصفهان', 'تهران' ) &&
+	DSN_ACF::city_matches_province( 'اصفهان', 'روستای آزمایشی' ),
+	'R577 DSN maps known province labels to WooCommerce state codes, validates known city/province pairs, and preserves readable labels and custom localities'
 );
 $r_dsn_rate_a = (object) array( 'id' => 'flat_rate:1' );
 $r_dsn_rate_b = (object) array( 'id' => 'local_pickup:2' );

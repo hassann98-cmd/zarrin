@@ -4824,17 +4824,21 @@ function jluxeEnhanceShopSort(root) {
 /* @jluxe-bundle:product:end */
 /* @jluxe-bundle:cart-checkout:start */
 
-/** Postal codes remain optional at checkout; keep the postal-service guidance visible. */
+/** Keep postcode optional before method selection; explain when a postal rate is chosen. */
 (function () {
 	var form = document.querySelector("form.checkout");
 	if (!form) return;
 
-	function keepPostcodeOptional(input) {
+	function postalMethodSelected() {
+		return !!form.querySelector('#jluxe-shipping-section input.shipping_method:checked[data-jluxe-shipping-kind="post"]');
+	}
+
+	function keepPostcodeGuidance(input, requiredForPost) {
 		if (!input) return;
 		input.required = false;
 		input.removeAttribute("required");
 		input.removeAttribute("aria-required");
-		input.setAttribute("placeholder", "اختیاری؛ برای ارسال پستی کد پستی لازم است");
+		input.setAttribute("placeholder", requiredForPost ? "برای ارسال با پست الزامی است" : "اختیاری؛ برای ارسال پستی کد پستی لازم است");
 		var row = input.closest(".form-row");
 		if (!row) return;
 		row.classList.remove("validate-required", "woocommerce-invalid", "woocommerce-invalid-required-field");
@@ -4849,12 +4853,15 @@ function jluxeEnhanceShopSort(root) {
 			optionalMarker.className = "optional";
 			label.appendChild(optionalMarker);
 		}
-		optionalMarker.textContent = " (اختیاری؛ برای ارسال پستی کد پستی لازم است)";
+		optionalMarker.textContent = requiredForPost ? " (برای روش پست الزامی است)" : " (اختیاری؛ برای ارسال پستی کد پستی لازم است)";
 	}
 
 	function updatePostcodeGuidance() {
-		keepPostcodeOptional(form.querySelector('input[name="billing_postcode"]'));
-		keepPostcodeOptional(form.querySelector('input[name="shipping_postcode"]'));
+		var shipToDifferent = form.querySelector("#ship-to-different-address-checkbox");
+		var requiredField = shipToDifferent && shipToDifferent.checked ? "shipping" : "billing";
+		var requirePostalCode = postalMethodSelected();
+		keepPostcodeGuidance(form.querySelector('input[name="billing_postcode"]'), requirePostalCode && "billing" === requiredField);
+		keepPostcodeGuidance(form.querySelector('input[name="shipping_postcode"]'), requirePostalCode && "shipping" === requiredField);
 	}
 
 	document.addEventListener("change", updatePostcodeGuidance, true);
@@ -5343,6 +5350,55 @@ function jluxeEnhanceShopSort(root) {
 		return true;
 	}
 
+	function selectedPostcodeIssue() {
+		if (!form.querySelector('#jluxe-shipping-section input.shipping_method:checked[data-jluxe-shipping-kind="post"]')) {
+			return null;
+		}
+		var shipToDifferent = form.querySelector("#ship-to-different-address-checkbox");
+		var prefix = shipToDifferent && shipToDifferent.checked ? "shipping" : "billing";
+		var postcode = form.querySelector('input[name="' + prefix + '_postcode"]');
+		if (!postcode) return { input: null, unknown: null };
+		var unknown = Array.prototype.find.call(form.querySelectorAll(".jluxe-unknown-postcode-checkbox"), function (checkbox) {
+			return checkbox.getAttribute("data-jluxe-postcode-target") === postcode.id;
+		});
+		if (String(postcode.value || "").trim() && !(unknown && unknown.checked)) return null;
+		return { input: postcode, unknown: unknown || null };
+	}
+
+	function showPostcodeIssue(issue) {
+		var addressSelector = form.querySelector("[data-jluxe-address-selector]");
+		if (addressSelector) {
+			var status = addressSelector.querySelector("[data-jluxe-address-selection-status]");
+			if (status) {
+				status.textContent = "برای روش ارسال پست، کدپستی واقعی الزامی است؛ آدرس انتخاب‌شده را ویرایش کنید یا آدرسی با کدپستی وارد کنید.";
+				status.hidden = false;
+				status.classList.add("is-error");
+				status.scrollIntoView({ behavior: "smooth", block: "center" });
+				return;
+			}
+		}
+		var control = issue.unknown || issue.input;
+		if (!control) return;
+		var row = control.closest(".form-row");
+		var label = control.closest("label");
+		var error = document.createElement("p");
+		error.className = "jluxe-checkout-required-error";
+		error.setAttribute("role", "alert");
+		error.setAttribute("data-jluxe-required-error", "");
+		error.textContent = "برای روش ارسال پست، کدپستی واقعی را وارد کنید؛ گزینهٔ «کد پستی خود را نمی‌دانم» برای این روش کافی نیست.";
+		control.setAttribute("aria-invalid", "true");
+		control.setAttribute("data-jluxe-required-error-field", "");
+		if (row) {
+			row.insertAdjacentElement("afterend", error);
+		} else if (label) {
+			label.insertAdjacentElement("afterend", error);
+		} else {
+			control.insertAdjacentElement("afterend", error);
+		}
+		error.scrollIntoView({ behavior: "smooth", block: "center" });
+		if (typeof control.focus === "function") control.focus();
+	}
+
 	function toggleError(selector, show) {
 		var el = document.querySelector(selector);
 		if (el) {
@@ -5626,6 +5682,11 @@ function jluxeEnhanceShopSort(root) {
 			if (shippingErrorTarget) {
 				shippingErrorTarget.scrollIntoView({ behavior: "smooth", block: "center" });
 			}
+			return;
+		}
+		var postcodeIssue = selectedPostcodeIssue();
+		if (postcodeIssue) {
+			showPostcodeIssue(postcodeIssue);
 			return;
 		}
 		toggleError('[data-jluxe-shipping-error]', false);

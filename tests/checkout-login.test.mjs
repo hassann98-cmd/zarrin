@@ -258,8 +258,10 @@ test("multiple addresses are stored per customer in a dedicated meta", () => {
   const php = read("inc/checkout-login.php");
   // ووکامرس فقط یک صورتحساب/ارسال نگه می‌دارد؛ لیست چند آدرس در متای اختصاصی است.
   assert.match(php, /jluxe_saved_addresses/);
-  assert.match(php, /update_user_meta\( \$user_id, 'jluxe_saved_addresses', \$saved \)/);
-  assert.match(php, /get_user_meta\( \$user_id, 'jluxe_saved_addresses', true \)/);
+  assert.match(php, /function jluxe_upsert_saved_address_atomically\( int \$user_id, array \$new_address, string \$address_id = '' \)/);
+  assert.match(php, /update_user_meta\( \$user_id, \$meta_key, \$saved, \$stored_snapshot \)/);
+  assert.match(php, /add_user_meta\( \$user_id, \$meta_key, \$saved, true \)/);
+  assert.match(php, /get_user_meta\( \$user_id, \$meta_key, true \)/);
   const js = read("assets/js/checkout-login.js");
   // ajaxUrl مستقیم از کانفیگ استفاده می‌شود؛ فقط پروتکل در صورت ناهمخوانی اصلاح می‌شود.
   assert.match(js, /parsed\.protocol !== window\.location\.protocol/);
@@ -408,17 +410,20 @@ test("checkout address localize carries no dead provinces/cities payload", () =>
   assert.doesNotMatch(js, /config\.cities/);
 });
 
-test("editing a billing/shipping meta address skips the saved-list write", () => {
+test("billing/shipping meta edits skip the atomic saved-list write", () => {
   const php = read("inc/checkout-login.php");
-  assert.match(php, /if \( ! \$is_meta_address \) \{\s*\n\s*update_user_meta\( \$user_id, 'jluxe_saved_addresses', \$saved \);\s*\n\s*\$persisted_addresses = get_user_meta\( \$user_id, 'jluxe_saved_addresses', true \);/);
+  const save = php.slice(php.indexOf("function jluxe_save_customer_address"), php.indexOf("function jluxe_ajax_save_checkout_address"));
+  assert.match(save, /if \( ! \$is_meta_address \) \{\s*\$persisted_address = jluxe_upsert_saved_address_atomically\(/);
+  assert.doesNotMatch(save, /update_user_meta\( \$user_id, 'jluxe_saved_addresses'/);
+  assert.match(php, /function jluxe_upsert_saved_address_atomically[\s\S]*?update_user_meta\( \$user_id, \$meta_key, \$saved, \$stored_snapshot \)/);
 });
 
 test("editing a legacy DSN address migrates its source record instead of duplicating it", () => {
   const php = read("inc/checkout-login.php");
   assert.match(php, /function jluxe_dsn_checkout_address_id\( array \$dsn \): string/);
-  assert.match(php, /if \( 0 === strpos\( \$address_id, 'dsn-' \) \)[\s\S]*?jluxe_dsn_checkout_address_id\( \$dsn \) === \$address_id[\s\S]*?\$dsn_addresses_to_migrate = \$dsn_addresses/);
-  assert.match(php, /if \( is_array\( \$dsn_addresses_to_migrate \) && null !== \$dsn_address_index \)[\s\S]*?unset\( \$dsn_addresses_to_migrate\[ \$dsn_address_index \] \)[\s\S]*?update_user_meta\( \$user_id, 'dsn_addresses', array_values\( \$dsn_addresses_to_migrate \) \)/);
-  assert.ok(php.indexOf("$persisted_addresses !== $saved") < php.indexOf("$dsn_addresses_to_migrate[ $dsn_address_index ]"), "the replacement address is persisted before the DSN source is removed");
+  assert.match(php, /if \( 0 === strpos\( \$address_id, 'dsn-' \) \)[\s\S]*?jluxe_dsn_checkout_address_id\( \$dsn \) === \$address_id[\s\S]*?\$dsn_address_to_migrate_id = \$address_id/);
+  assert.match(php, /for \( \$attempt = 0; \$attempt < 3; \$attempt\+\+ \)[\s\S]*?\$current_dsn_addresses = get_user_meta\( \$user_id, 'dsn_addresses', true \)[\s\S]*?update_user_meta\( \$user_id, 'dsn_addresses', array_values\( \$remaining_dsn_addresses \), \$current_dsn_addresses \)/);
+  assert.ok(php.indexOf("$persisted_addresses !== $saved") < php.indexOf("$current_dsn_addresses = get_user_meta"), "the replacement address is persisted before the latest DSN source snapshot is conditionally updated");
 });
 
 test("saving an extra address preserves account defaults and only meta-card edits update that address type", () => {

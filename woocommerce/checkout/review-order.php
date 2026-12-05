@@ -62,7 +62,7 @@ defined( 'ABSPATH' ) || exit;
 	<?php foreach ( WC()->cart->get_coupons() as $code => $coupon ) : ?>
 		<div class="flex items-center justify-between text-small text-success">
 			<span><?php wc_cart_totals_coupon_label( $coupon ); ?></span>
-			<span>-<?php wc_cart_totals_coupon_html( $coupon ); ?></span>
+			<span><?php wc_cart_totals_coupon_html( $coupon ); ?></span>
 		</div>
 	<?php endforeach; ?>
 

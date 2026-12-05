@@ -7,6 +7,8 @@ import jqueryFactory from "jquery";
 
 const source = fs.readFileSync(new URL("../assets/js/checkout-notices.js", import.meta.url), "utf8");
 const classicTemplate = fs.readFileSync(new URL("../woocommerce/checkout/form-checkout.php", import.meta.url), "utf8");
+const reviewOrderTemplate = fs.readFileSync(new URL("../woocommerce/checkout/review-order.php", import.meta.url), "utf8");
+const cartTotalsTemplate = fs.readFileSync(new URL("../woocommerce/cart/cart-totals.php", import.meta.url), "utf8");
 const cartTemplate = fs.readFileSync(new URL("../woocommerce/cart/cart.php", import.meta.url), "utf8");
 const themeStyles = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
 const storefrontStyles = readStorefrontCss();
@@ -18,11 +20,15 @@ test("WooCommerce info notices preserve the currency rendered by wc_price", () =
   assert.doesNotMatch(infoPriceStyles, /\.woocommerce-Price-amount::after\s*\{[^}]*content\s*:/i);
 });
 
-test("checkout has no duplicate coupon entry; coupon application stays on the cart", () => {
+test("coupon entry stays on the cart; cart and checkout render WooCommerce coupon amounts without a duplicate minus", () => {
   const paymentColumn = classicTemplate.indexOf('<div id="jluxe-payment-column">');
   const nativePayment = classicTemplate.indexOf("woocommerce_checkout_payment()", paymentColumn);
   assert.ok(paymentColumn >= 0 && nativePayment > paymentColumn, "payment methods remain in the payment column");
   assert.doesNotMatch(classicTemplate, /data-classic-checkout-coupon|jluxe-checkout-coupon/);
+  assert.match(reviewOrderTemplate, /wc_cart_totals_coupon_html\( \$coupon \)/);
+  assert.doesNotMatch(reviewOrderTemplate, /<span>-<\?php\s+wc_cart_totals_coupon_html/);
+  assert.match(cartTotalsTemplate, /wc_cart_totals_coupon_html\( \$coupon \)/);
+  assert.doesNotMatch(cartTotalsTemplate, /<span>-<\?php\s+wc_cart_totals_coupon_html/);
   assert.match(cartTemplate, /name="coupon_code"/);
   assert.match(cartTemplate, /name="apply_coupon"/);
   assert.match(storefrontStyles, /body\.woocommerce-checkout \.woocommerce-form-coupon-toggle[\s\S]*?display: none;/);

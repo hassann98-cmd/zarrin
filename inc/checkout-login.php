@@ -381,18 +381,68 @@ function jluxe_format_address_line( array $address ): string {
  * @return string شناسهٔ آدرس ذخیره‌شده ('billing'/'shipping' برای متای
  *                ووکامرس، شناسهٔ واقعی برای لیست اختصاصی) یا '' در صورت خطا
  */
+function jluxe_upsert_saved_address_atomically( int $user_id, array $new_address, string $address_id = '' ) {
+	$meta_key = 'jluxe_saved_addresses';
+	$generated_id = 'a' . substr( md5( uniqid( '', true ) ), 0, 12 );
+	for ( $attempt = 0; $attempt < 4; $attempt++ ) {
+		$stored_snapshot = get_user_meta( $user_id, $meta_key, true );
+		$saved = is_array( $stored_snapshot ) ? $stored_snapshot : array();
+		$candidate = $new_address;
+		$updated = false;
+		if ( '' !== $address_id && 0 !== strpos( $address_id, 'dsn-' ) ) {
+			foreach ( $saved as $idx => $existing ) {
+				if ( is_array( $existing ) && ( $existing['id'] ?? '' ) === $address_id ) {
+					$candidate['id'] = $address_id;
+					$saved[ $idx ] = $candidate;
+					$updated = true;
+					break;
+				}
+			}
+		}
+		if ( ! $updated ) {
+			// Duplicate detection is repeated against each fresh snapshot so a
+			// parallel save cannot create two copies for the same recipient/location.
+			$new_key = jluxe_saved_address_dedupe_key( $candidate );
+			$exists = false;
+			foreach ( $saved as $idx => $existing ) {
+				if ( is_array( $existing ) && jluxe_saved_address_dedupe_key( $existing ) === $new_key ) {
+					$candidate['id'] = $existing['id'] ?? $generated_id;
+					$saved[ $idx ] = $candidate;
+					$exists = true;
+					break;
+				}
+			}
+			if ( ! $exists ) {
+				$candidate['id'] = $generated_id;
+				$saved[] = $candidate;
+			}
+		}
+
+		if ( metadata_exists( 'user', $user_id, $meta_key ) ) {
+			$written = update_user_meta( $user_id, $meta_key, $saved, $stored_snapshot );
+		} else {
+			// The unique insert is atomic when two requests both create the first list.
+			$written = add_user_meta( $user_id, $meta_key, $saved, true );
+		}
+		$persisted = get_user_meta( $user_id, $meta_key, true );
+		if ( is_array( $persisted ) && $persisted === $saved ) {
+			return $candidate;
+		}
+		if ( false === $written && ! metadata_exists( 'user', $user_id, $meta_key ) ) {
+			continue;
+		}
+	}
+	return false;
+}
+
 function jluxe_save_customer_address( array $data ): string {
 	if ( ! is_user_logged_in() ) {
 		return '';
 	}
 	$user_id = get_current_user_id();
 
-	// ووکامرس فقط یک آدرس صورتحساب و یک آدرس ارسال نگه می‌دارد؛ برای اینکه
-	// کاربر بتواند چند آدرس ذخیره کند، لیست آدرس‌ها در متای اختصاصی هم نگه داشته می‌شود.
-	$saved = get_user_meta( $user_id, 'jluxe_saved_addresses', true );
-	if ( ! is_array( $saved ) ) {
-		$saved = array();
-	}
+	// WooCommerce stores one default billing/shipping address; additional addresses
+	// live in a dedicated, compare-and-swap protected customer meta list.
 	$new_address = array(
 		'first_name' => sanitize_text_field( $data['first_name'] ?? '' ),
 		'last_name'  => sanitize_text_field( $data['last_name'] ?? '' ),
@@ -412,69 +462,57 @@ function jluxe_save_customer_address( array $data ): string {
 	$address_id = isset( $data['address_id'] ) ? sanitize_text_field( $data['address_id'] ) : '';
 	// مهاجرت آدرس DSN را تا پس از ذخیرهٔ موفق مقصد به تأخیر می‌اندازیم؛
 	// در صورت شکست نوشتن دفترچه، تنها نسخهٔ قدیمی نباید حذف شود.
-	$dsn_addresses_to_migrate = null;
-	$dsn_address_index = null;
+	$dsn_address_to_migrate_id = '';
 	if ( 0 === strpos( $address_id, 'dsn-' ) ) {
 		$dsn_addresses = get_user_meta( $user_id, 'dsn_addresses', true );
 		if ( is_array( $dsn_addresses ) ) {
-			foreach ( $dsn_addresses as $idx => $dsn ) {
+			foreach ( $dsn_addresses as $dsn ) {
 				if ( is_array( $dsn ) && jluxe_dsn_checkout_address_id( $dsn ) === $address_id ) {
-					$dsn_addresses_to_migrate = $dsn_addresses;
-					$dsn_address_index = $idx;
+					$dsn_address_to_migrate_id = $address_id;
 					break;
 				}
 			}
 		}
-		if ( null === $dsn_address_index ) {
+		if ( '' === $dsn_address_to_migrate_id ) {
 			return '';
 		}
 	}
-	// ویرایش آدرس صورتحساب/ارسال فقط متای همان نوع را به‌روز می‌کند.
+	// ویرایش billing/shipping فقط متای همان نوع را تغییر می‌دهد؛ نشانی‌های اضافی
+	// با upsert اتمیک در فهرست اختصاصی ذخیره می‌شوند.
 	$is_meta_address = in_array( $address_id, array( 'billing', 'shipping' ), true );
-	$updated = $is_meta_address;
-	if ( '' !== $address_id && ! $is_meta_address ) {
-		foreach ( $saved as $idx => $existing ) {
-			if ( is_array( $existing ) && ( $existing['id'] ?? '' ) === $address_id ) {
-				$new_address['id'] = $address_id;
-				$saved[ $idx ] = $new_address;
-				$updated = true;
-				break;
-			}
-		}
-	}
-	if ( ! $updated ) {
-		// تکراری‌بودن بر اساس مکان و گیرنده سنجیده می‌شود؛ رکورد هم‌گیرنده به‌روز می‌ماند.
-		$new_key = jluxe_saved_address_dedupe_key( $new_address );
-		$exists = false;
-		foreach ( $saved as $idx => $existing ) {
-			if ( is_array( $existing ) && jluxe_saved_address_dedupe_key( $existing ) === $new_key ) {
-				// آدرس تکراری: همان رکورد قبلی به‌روز می‌شود (شناسه حفظ می‌شود).
-				$new_address['id'] = $existing['id'] ?? ( 'a' . substr( md5( uniqid( '', true ) ), 0, 12 ) );
-				$saved[ $idx ] = $new_address;
-				$exists = true;
-				break;
-			}
-		}
-		if ( ! $exists ) {
-			$new_address['id'] = 'a' . substr( md5( uniqid( '', true ) ), 0, 12 );
-			$saved[] = $new_address;
-		}
-	}
-	// ویرایش آدرس صورتحساب/ارسال فقط متای ووکامرس را تغییر می‌دهد؛ لیست
-	// اختصاصی دست نمی‌خورد و write اضافی روی دیتابیس انجام نمی‌شود.
 	if ( ! $is_meta_address ) {
-		update_user_meta( $user_id, 'jluxe_saved_addresses', $saved );
-		$persisted_addresses = get_user_meta( $user_id, 'jluxe_saved_addresses', true );
-		if ( ! is_array( $persisted_addresses ) || $persisted_addresses !== $saved ) {
+		$persisted_address = jluxe_upsert_saved_address_atomically( $user_id, $new_address, $address_id );
+		if ( ! is_array( $persisted_address ) || empty( $persisted_address['id'] ) ) {
 			return '';
 		}
+		$new_address = $persisted_address;
 	}
 
-	// مقصد جدید اکنون پایدار است؛ فقط حالا رکورد DSN قدیمی را پاک کن.
-	// اگر پاک‌سازی شکست بخورد، رکورد قدیمی باقی می‌ماند (تکراری امن‌تر از حذف داده است).
-	if ( is_array( $dsn_addresses_to_migrate ) && null !== $dsn_address_index ) {
-		unset( $dsn_addresses_to_migrate[ $dsn_address_index ] );
-		update_user_meta( $user_id, 'dsn_addresses', array_values( $dsn_addresses_to_migrate ) );
+	// مقصد جدید اکنون پایدار است؛ رکورد DSN را از تازه‌ترین snapshot پاک کن.
+	// compare-and-swap جلوی بازنویسی آدرس‌های دیگری را می‌گیرد که هم‌زمان اضافه شده‌اند.
+	// اگر چند تلاش پاک‌سازی شکست بخورد، منبع قدیمی باقی می‌ماند (تکراری امن‌تر از حذف داده است).
+	if ( '' !== $dsn_address_to_migrate_id ) {
+		for ( $attempt = 0; $attempt < 3; $attempt++ ) {
+			$current_dsn_addresses = get_user_meta( $user_id, 'dsn_addresses', true );
+			if ( ! is_array( $current_dsn_addresses ) ) {
+				break;
+			}
+			$remaining_dsn_addresses = $current_dsn_addresses;
+			$found_dsn_source = false;
+			foreach ( $remaining_dsn_addresses as $idx => $dsn ) {
+				if ( is_array( $dsn ) && jluxe_dsn_checkout_address_id( $dsn ) === $dsn_address_to_migrate_id ) {
+					unset( $remaining_dsn_addresses[ $idx ] );
+					$found_dsn_source = true;
+					break;
+				}
+			}
+			if ( ! $found_dsn_source ) {
+				break;
+			}
+			if ( update_user_meta( $user_id, 'dsn_addresses', array_values( $remaining_dsn_addresses ), $current_dsn_addresses ) ) {
+				break;
+			}
+		}
 	}
 
 	// ذخیرهٔ یک نشانی اضافی نباید پیش‌فرض billing/shipping حساب را عوض کند.
@@ -796,7 +834,7 @@ function jluxe_render_unknown_postcode_checkbox( string $target_id ): string {
 		return '';
 	}
 
-	return '<label class="jluxe-unknown-postcode" for="jluxe-unknown-postcode-' . esc_attr( $target_id ) . '"><input id="jluxe-unknown-postcode-' . esc_attr( $target_id ) . '" type="checkbox" class="jluxe-unknown-postcode-checkbox" data-jluxe-postcode-target="' . esc_attr( $target_id ) . '"><span>کد پستی خود را نمی‌دانم</span></label>';
+	return '<label class="jluxe-unknown-postcode" for="jluxe-unknown-postcode-' . esc_attr( $target_id ) . '"><input id="jluxe-unknown-postcode-' . esc_attr( $target_id ) . '" name="jluxe_unknown_postcode[' . esc_attr( $target_id ) . ']" value="1" type="checkbox" class="jluxe-unknown-postcode-checkbox" data-jluxe-postcode-target="' . esc_attr( $target_id ) . '"><span>کد پستی خود را نمی‌دانم</span></label>';
 }
 
 /** Append the opt-out directly after either the billing or shipping postcode field. */

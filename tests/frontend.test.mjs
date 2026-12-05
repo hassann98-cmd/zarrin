@@ -166,58 +166,42 @@ const legacy = fs.readFileSync(
   new URL("../assets/js/woocommerce.js", import.meta.url),
   "utf8",
 );
-test("an empty postcode does not block a logged-in customer from proceeding with postal shipping", () => {
-  const start = legacy.indexOf("\tfunction findFirstInvalidRequiredField() {");
-  const end = legacy.indexOf("\n\tif (paymentBackBtn)", start);
-  assert.ok(start >= 0 && end > start, "production checkout validation and next-step handler exist");
+test("the production postal-rate helper shows inline guidance for a missing postcode", () => {
+  const start = legacy.indexOf("\tfunction selectedPostcodeIssue() {");
+  const end = legacy.indexOf("\n\tfunction toggleError", start);
+  assert.ok(start >= 0 && end > start, "production postcode check and inline-error helper exist");
   const addressStatus = {
     textContent: "",
     hidden: true,
     classList: { add(name) { this[name] = true; } },
-    scrollIntoView() {},
-    querySelector() { return null; },
-  };
-  const newPostcode = { focus() { this.focused = true; } };
-  const addressForm = { hidden: true };
-  const editButton = { click() { addressForm.hidden = false; this.clicked = true; }, focus() { this.focused = true; } };
-  const card = { querySelector: (selector) => selector === "[data-jluxe-address-edit]" ? editButton : null };
-  const selected = { closest: () => card };
-  const addressSelector = {
-    querySelector(selector) {
-      if (selector === "[data-jluxe-address-status]") return addressStatus;
-      if (selector === "[data-jluxe-address-option]:checked") return selected;
-      if (selector === '[data-jluxe-new-field="postcode"]') return newPostcode;
-      if (selector === "[data-jluxe-address-form]") return addressForm;
-      return null;
-    },
     scrollIntoView() { this.scrolled = true; },
   };
-  const billingPostcode = { value: "", hidden: true };
-  const postMethod = {};
-  let nextClick;
-  let paymentMoves = 0;
-  const context = {
-    customerDetails: null,
-    form: { querySelector: (selector) => selector.includes('data-jluxe-shipping-kind="post"') ? postMethod : selector === "#billing_postcode" ? billingPostcode : null },
-    nextBtn: { addEventListener: (type, callback) => { if (type === "click") nextClick = callback; } },
-    window: { JLuxeThemeSettings: { cartCheckout: { require_postcode_for_post: true } } },
-    document: {
-      querySelector: (selector) => selector === "[data-jluxe-address-selector]" ? addressSelector : null,
-      getElementById: (id) => id === "billing_postcode" ? billingPostcode : null,
+  const addressSelector = {
+    querySelector(selector) {
+      return selector === "[data-jluxe-address-selection-status]" ? addressStatus : null;
     },
-    goToPayment() { paymentMoves++; },
-    hasShippingMethodSelected() { return true; },
-    toggleError() { return null; },
-    paymentBackBtn: null,
-    actions: {},
   };
-  vm.runInNewContext(legacy.slice(start, end), context);
-  nextClick();
-  assert.equal(paymentMoves, 1, "payment stage is entered with an empty postal code");
-  assert.equal(addressStatus.hidden, true, "no postcode error is shown");
-  assert.equal(addressSelector.scrolled, undefined, "the saved-address editor stays closed");
-  assert.equal(editButton.clicked, undefined);
-  assert.equal(newPostcode.focused, undefined);
+  const billingPostcode = { value: "", id: "billing_postcode" };
+  const postMethod = {};
+  const form = {
+    querySelector(selector) {
+      if (selector.includes('data-jluxe-shipping-kind="post"')) return postMethod;
+      if (selector === 'input[name="billing_postcode"]') return billingPostcode;
+      if (selector === "#ship-to-different-address-checkbox") return null;
+      if (selector === "[data-jluxe-address-selector]") return addressSelector;
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+  const context = { form };
+  vm.runInNewContext(
+    `${legacy.slice(start, end)}\nglobalThis.issue = selectedPostcodeIssue(); showPostcodeIssue(globalThis.issue);`,
+    context,
+  );
+  assert.ok(context.issue, "the selected postal rate detects the blank billing postcode");
+  assert.equal(addressStatus.hidden, false, "the address selector shows the inline requirement");
+  assert.match(addressStatus.textContent, /کدپستی واقعی الزامی است/);
+  assert.equal(addressStatus.scrolled, true);
 });
 
 function submitFilters(fields) {

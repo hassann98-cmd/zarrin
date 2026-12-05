@@ -60,7 +60,17 @@ function get_transient($k){return $GLOBALS['transients'][$k]??false;}
 function set_transient($k,$v,$ttl){$GLOBALS['transients'][$k]=$v; return true;}
 function delete_transient($k){unset($GLOBALS['transients'][$k]);}
 function get_user_meta($id,$key,...$a){return $GLOBALS['user_meta'][$id][$key]??'';}
-function update_user_meta($id,$key,$val){if(!empty($GLOBALS['fail_user_meta']))return false;$GLOBALS['user_meta'][$id][$key]=$val;return true;}
+function metadata_exists($meta_type,$object_id,$meta_key){$store='user'===$meta_type?($GLOBALS['user_meta'][$object_id]??[]):($GLOBALS['post_meta'][$object_id]??[]);return array_key_exists($meta_key,$store);}
+function add_user_meta($id,$key,$val,$unique=false){if(!empty($GLOBALS['fail_user_meta']))return false;if($unique&&array_key_exists($key,$GLOBALS['user_meta'][$id]??[]))return false;$GLOBALS['user_meta'][$id][$key]=$val;return true;}
+function update_user_meta($id,$key,$val,$prev_value=null){
+ if(!empty($GLOBALS['fail_user_meta']))return false;
+ if(func_num_args()>=4){
+  $injected=$GLOBALS['mutate_user_meta_before_cas'][$id][$key]??null;
+  if(is_array($injected)&&is_array($GLOBALS['user_meta'][$id][$key]??null)){$GLOBALS['user_meta'][$id][$key]=array_merge($GLOBALS['user_meta'][$id][$key],$injected);unset($GLOBALS['mutate_user_meta_before_cas'][$id][$key]);}
+  if(!array_key_exists($key,$GLOBALS['user_meta'][$id]??[])||$GLOBALS['user_meta'][$id][$key]!==$prev_value)return false;
+ }
+ $GLOBALS['user_meta'][$id][$key]=$val;return true;
+}
 function delete_user_meta($id,$key){unset($GLOBALS['user_meta'][$id][$key]);return true;}
 function wp_list_pluck($list,$field,$index=null){return array_column($list,$field,$index);}
 function wp_is_numeric_array($a){return is_array($a) && (!$a || array_keys($a)===range(0,count($a)-1));}
@@ -598,7 +608,7 @@ $_SERVER['REMOTE_ADDR']='192.0.2.8';
 set_error_handler(function($severity,$message,$file,$line){if(error_reporting()&$severity)throw new ErrorException($message,0,$severity,$file,$line);return false;});
 
 function get_post_meta($id,$key,...$args){return $GLOBALS['post_meta'][$id][$key]??'';}
-function metadata_exists($meta_type,$object_id,$meta_key){return array_key_exists($meta_key,$GLOBALS['post_meta'][$object_id]??[]);}
+
 function get_locale(){return 'fa_IR';}
 function untrailingslashit($text){return rtrim($text,'/');}
 function get_header(){}

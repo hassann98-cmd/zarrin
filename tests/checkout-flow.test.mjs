@@ -46,7 +46,7 @@ const checkoutNavigationScript = extractDocumentedIife(
   "/** Immediate, truthful product-add feedback; confirmed cart totals stay server-owned. */",
 );
 const postcodeRequirementScript = extractDocumentedIife(
-  "Postal codes remain optional at checkout",
+  "Keep postcode optional before method selection",
   "/**\n * R308 — با بازشدن/تغییر اندازه‌ی کیبورد موبایل",
 );
 const checkoutKeyboardScript = extractDocumentedIife(
@@ -413,38 +413,45 @@ test("R289 checkout phone/postcode autofill stays natively visible while submitt
   dom.window.close();
 });
 
-test("postcode remains optional for every shipping method while postal guidance stays visible", () => {
+test("postcode guidance stays optional before selection and changes after a postal rate is selected", () => {
   const dom = new JSDOM(
     `<!doctype html><html lang="fa"><body><form class="checkout">
-      <input id="post-rate" class="shipping_method" type="radio" data-jluxe-shipping-kind="post">
+      <section id="jluxe-shipping-section">
+        <input id="post-rate" class="shipping_method" type="radio" data-jluxe-shipping-kind="post">
+        <input id="courier-rate" class="shipping_method" type="radio" data-jluxe-shipping-kind="tipax">
+      </section>
       <p class="form-row validate-required" id="billing_postcode_field"><label for="billing_postcode">کد پستی <abbr class="required">*</abbr></label><input id="billing_postcode" name="billing_postcode" required aria-required="true"></p>
       <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی <abbr class="required">*</abbr></label><input id="shipping_postcode" name="shipping_postcode" required aria-required="true"></p>
     </form></body></html>`,
     { url: "https://shop.test/checkout/", runScripts: "outside-only" },
   );
   const { window } = dom;
-  window.JLuxeThemeSettings = { cartCheckout: { require_postcode_for_post: true } };
   window.jQuery = jqueryFactory(window);
   window.eval(postcodeRequirementScript);
   const billingPostcode = window.document.getElementById("billing_postcode");
   const shippingPostcode = window.document.getElementById("shipping_postcode");
+  const postRate = window.document.getElementById("post-rate");
+  const courierRate = window.document.getElementById("courier-rate");
 
   for (const postcode of [billingPostcode, shippingPostcode]) {
-    assert.equal(postcode.required, false);
+    assert.equal(postcode.required, false, "no rate is selected, so no browser required popup is armed");
     assert.equal(postcode.hasAttribute("required"), false);
     assert.equal(postcode.hasAttribute("aria-required"), false);
     assert.ok(postcode.closest(".form-row").classList.contains("validate-optional"));
-    assert.match(postcode.placeholder, /برای ارسال پستی کد پستی لازم است/);
-    assert.match(postcode.closest(".form-row").querySelector("label .optional").textContent, /ارسال پستی کد پستی لازم است/);
+    assert.match(postcode.placeholder, /اختیاری؛ برای ارسال پستی کد پستی لازم است/);
+    assert.match(postcode.closest(".form-row").querySelector("label .optional").textContent, /اختیاری/);
   }
-  window.document.getElementById("post-rate").checked = true;
-  window.document.getElementById("post-rate").dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(billingPostcode.required, false, "postal shipping never sets the browser required flag");
-  assert.equal(shippingPostcode.required, false, "unused and active shipping fields remain optional");
 
-  window.JLuxeThemeSettings.cartCheckout.require_postcode_for_post = false;
-  window.jQuery(window.document.body).trigger("updated_checkout");
-  assert.match(billingPostcode.placeholder, /برای ارسال پستی کد پستی لازم است/, "guidance remains explicit independently of the legacy setting");
+  postRate.checked = true;
+  postRate.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(billingPostcode.required, false, "validation stays inline rather than triggering a browser popup");
+  assert.match(billingPostcode.placeholder, /برای ارسال با پست الزامی است/);
+  assert.match(billingPostcode.closest(".form-row").querySelector("label .optional").textContent, /برای روش پست الزامی است/);
+
+  postRate.checked = false;
+  courierRate.checked = true;
+  courierRate.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.match(billingPostcode.placeholder, /اختیاری؛ برای ارسال پستی کد پستی لازم است/, "non-post methods restore the optional guidance");
   dom.window.close();
 });
 
@@ -1200,42 +1207,53 @@ test("a blank default-address province names the location field that needs atten
   assert.equal(activeStep(document), "shipping");
 });
 
-test("an empty postcode never blocks the payment step for postal shipping", (t) => {
-  for (const shippingPostcodeValue of ["1234567890", "1111111111"]) {
-    const { dom, window } = bootCheckout({ shippingKinds: ["post"], shippingChecked: true });
+test("selected postal shipping blocks progression without a postcode or when the unknown-postcode shortcut is active", (t) => {
+  for (const scenario of [
+    { postcode: "", unknown: false, shouldBlock: true },
+    { postcode: "1234567890", unknown: false, shouldBlock: false },
+    { postcode: "1111111111", unknown: true, shouldBlock: true },
+  ]) {
+    const { window } = bootCheckout({ shippingKinds: ["post"], shippingChecked: true });
     t.after(() => window.close());
     const { document } = window;
-    window.JLuxeThemeSettings.cartCheckout.require_postcode_for_post = true;
     document.getElementById("customer_details").insertAdjacentHTML("beforeend", `
       <label><input id="ship-to-different-address-checkbox" type="checkbox" name="ship_to_different_address" checked> ارسال به آدرس دیگر</label>
       <p class="form-row validate-optional" id="billing_postcode_field"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode" value=""></p>
-      <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی</label><input id="shipping_postcode" name="shipping_postcode" value="${shippingPostcodeValue}"></p>
-      <section data-jluxe-address-selector><p data-jluxe-address-status hidden></p><div data-jluxe-address-form hidden><input data-jluxe-new-field="postcode"></div></section>
+      <p class="form-row validate-optional" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی</label><input id="shipping_postcode" name="shipping_postcode" value="${scenario.postcode}"></p>
+      <label class="jluxe-unknown-postcode"><input id="jluxe-unknown-postcode-shipping_postcode" class="jluxe-unknown-postcode-checkbox" data-jluxe-postcode-target="shipping_postcode" type="checkbox" ${scenario.unknown ? "checked" : ""}>کد پستی خود را نمی‌دانم</label>
+      <section data-jluxe-address-selector><p data-jluxe-address-selection-status hidden></p></section>
     `);
 
     document.querySelector("[data-jluxe-checkout-next]").click();
-    assert.equal(activeStep(document), "payment", "an empty or entered postal code never blocks payment");
-    assert.equal(document.querySelector("[data-jluxe-address-status]").hidden, true, "postcode guidance does not become an error");
-    assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
+    const status = document.querySelector("[data-jluxe-address-selection-status]");
+    if (scenario.shouldBlock) {
+      assert.equal(activeStep(document), "shipping", "postal method stays on the shipping step until a known code is provided");
+      assert.equal(status.hidden, false);
+      assert.match(status.textContent, /کدپستی واقعی الزامی است/);
+      assert.equal(document.getElementById("jluxe-payment-column").hidden, true);
+    } else {
+      assert.equal(activeStep(document), "payment", "a real selected shipping postcode allows progression");
+      assert.equal(status.hidden, true);
+      assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
+    }
   }
 });
 
-test("an empty separate shipping postcode does not block checkout progression", (t) => {
-  const { dom, window } = bootCheckout({ shippingKinds: ["post"], shippingChecked: true });
+test("separate shipping uses its postcode for postal validation, not the billing postcode", (t) => {
+  const { window } = bootCheckout({ shippingKinds: ["post"], shippingChecked: true });
   t.after(() => window.close());
   const { document } = window;
-  window.JLuxeThemeSettings.cartCheckout.require_postcode_for_post = true;
   document.getElementById("customer_details").insertAdjacentHTML("beforeend", `
     <label><input id="ship-to-different-address-checkbox" type="checkbox" name="ship_to_different_address" checked> ارسال به آدرس دیگر</label>
-    <p class="form-row validate-optional" id="billing_postcode_field"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode" value=""></p>
-    <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی</label><input id="shipping_postcode" name="shipping_postcode" value=""></p>
-    <section data-jluxe-address-selector><p data-jluxe-address-status hidden></p></section>
+    <p class="form-row validate-optional" id="billing_postcode_field"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode" value="1234567890"></p>
+    <p class="form-row validate-optional" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی</label><input id="shipping_postcode" name="shipping_postcode" value=""></p>
+    <section data-jluxe-address-selector><p data-jluxe-address-selection-status hidden></p></section>
   `);
 
   document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "payment");
-  assert.equal(document.getElementById("shipping_postcode").getAttribute("aria-invalid"), null);
-  assert.equal(document.querySelector("[data-jluxe-address-status]").hidden, true);
+  assert.equal(activeStep(document), "shipping");
+  assert.equal(document.querySelector("[data-jluxe-address-selection-status]").hidden, false);
+  assert.match(document.querySelector("[data-jluxe-address-selection-status]").textContent, /کدپستی واقعی الزامی است/);
 });
 
 test("native format errors such as an invalid email are caught before entering the payment step", (t) => {

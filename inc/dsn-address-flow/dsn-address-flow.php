@@ -62,6 +62,40 @@ final class DSN_ACF {
 		return $cache;
 	}
 
+	/** Reject a listed city assigned to a different province; keep unlisted localities valid. */
+	static function city_matches_province( $province, $city ) {
+		static $province_cities = null;
+		if ( null === $province_cities ) {
+			$path = dirname( __DIR__ ) . '/data/iran-cities.json';
+			$data = is_readable( $path ) ? json_decode( file_get_contents( $path ), true ) : null;
+			$province_cities = is_array( $data ) ? $data : array();
+		}
+		$location_key = static function ( $value ) {
+			$value = self::norm( $value );
+			return preg_replace( '/[\\s\\p{Z}\\x{200c}\\x{200d}]+/u', '', $value );
+		};
+		$province_key = $location_key( $province );
+		$city_key = $location_key( $city );
+		if ( '' === $province_key || '' === $city_key ) {
+			return false;
+		}
+
+		$listed_here = false;
+		$listed_elsewhere = false;
+		foreach ( $province_cities as $listed_province => $cities ) {
+			if ( ! is_array( $cities ) ) continue;
+			foreach ( $cities as $listed_city ) {
+				if ( $city_key !== $location_key( $listed_city ) ) continue;
+				if ( $province_key === $location_key( $listed_province ) ) {
+					$listed_here = true;
+				} else {
+					$listed_elsewhere = true;
+				}
+			}
+		}
+		return ! $listed_elsewhere || $listed_here;
+	}
+
 	static function need_phone() {
 		return ! is_user_logged_in() || ! get_user_meta( get_current_user_id(), 'billing_phone', true );
 	}
@@ -291,6 +325,7 @@ final class DSN_ACF {
 		if ( ! preg_match( '/^\d{10}$/', $a['postcode'] ) ) wp_send_json_error( [ 'message' => 'کدپستی باید ۱۰ رقم باشد.' ] );
 		if ( $a['lat'] !== '' && ! self::in_bbox( (float) $a['lat'], (float) $a['lng'] ) ) wp_send_json_error( [ 'message' => 'موقعیت انتخاب‌شده خارج از ایران است.' ] );
 		if ( ! in_array( $a['province'], self::provinces(), true ) ) wp_send_json_error( [ 'message' => 'استان نامعتبر است.' ] );
+		if ( ! self::city_matches_province( $a['province'], $a['city'] ) ) wp_send_json_error( [ 'message' => 'شهر انتخاب‌شده با استان هم‌خوانی ندارد.' ] );
 
 		$list = self::addresses();
 		$found = false;
@@ -314,12 +349,42 @@ final class DSN_ACF {
 		wp_send_json_success( self::state() );
 	}
 
+	/** Resolve a DSN province label to the state code WooCommerce expects for Iran. */
+	static function province_state_code( $province ) {
+		$province = trim( (string) $province );
+		$wc = function_exists( 'WC' ) ? WC() : null;
+		$countries = is_object( $wc ) && isset( $wc->countries ) ? $wc->countries : null;
+		if ( '' === $province || ! is_object( $countries ) || ! method_exists( $countries, 'get_states' ) ) {
+			return $province;
+		}
+
+		$states = $countries->get_states( 'IR' );
+		if ( ! is_array( $states ) ) {
+			return $province;
+		}
+		$normalize = static function ( $value ) {
+			$value = trim( (string) $value );
+			if ( function_exists( 'remove_accents' ) ) {
+				$value = remove_accents( $value );
+			}
+			return preg_replace( '/[\\s\\p{Z}\\x{200c}\\x{200d}]+/u', '', $value );
+		};
+		$needle = $normalize( $province );
+		foreach ( $states as $code => $label ) {
+			if ( $needle === $normalize( $label ) || $needle === $normalize( $code ) ) {
+				return (string) $code;
+			}
+		}
+		// Preserve custom/legacy province values rather than silently replacing them.
+		return $province;
+	}
+
 	/** Build the shared billing/shipping address shape used by the DSN order. */
 	static function order_address( $addr ) {
 		return [
 			'first_name' => $addr['first_name'], 'last_name' => $addr['last_name'],
 			'address_1'  => trim( $addr['province'] . '، ' . $addr['city'] . '، ' . $addr['address'] . '، پلاک ' . $addr['plaque'] ),
-			'city' => $addr['city'], 'state' => $addr['province'], 'postcode' => $addr['postcode'], 'country' => 'IR',
+			'city' => $addr['city'], 'state' => self::province_state_code( $addr['province'] ), 'postcode' => $addr['postcode'], 'country' => 'IR',
 		];
 	}
 
@@ -390,6 +455,7 @@ final class DSN_ACF {
 		self::guard();
 		$addr = self::selected();
 		if ( ! $addr ) wp_send_json_error( [ 'message' => 'آدرسی انتخاب نشده است.' ] );
+		if ( ! self::city_matches_province( $addr['province'] ?? '', $addr['city'] ?? '' ) ) wp_send_json_error( [ 'message' => 'شهر آدرس ذخیره‌شده با استان هم‌خوانی ندارد؛ لطفاً آن را ویرایش کنید.' ] );
 		$cart = WC()->cart;
 		if ( $cart->is_empty() ) wp_send_json_error( [ 'message' => 'سبد خرید خالی است.' ] );
 		try {
@@ -427,6 +493,7 @@ final class DSN_ACF {
 		$addr = self::selected();
 		if ( ! isset( $gws[ $gid ] ) ) wp_send_json_error( [ 'message' => 'درگاه نامعتبر است.' ] );
 		if ( ! $addr ) wp_send_json_error( [ 'message' => 'آدرسی انتخاب نشده است.' ] );
+		if ( ! self::city_matches_province( $addr['province'] ?? '', $addr['city'] ?? '' ) ) wp_send_json_error( [ 'message' => 'شهر آدرس ذخیره‌شده با استان هم‌خوانی ندارد؛ لطفاً آن را ویرایش کنید.' ] );
 		if ( WC()->cart->is_empty() ) wp_send_json_error( [ 'message' => 'سبد خرید خالی است.' ] );
 		try {
 			$shipping_rates = self::recalculate_for_address( $addr );
@@ -461,13 +528,32 @@ final class DSN_ACF {
 				$order->add_item( $si );
 			}
 			foreach ( $cart->get_applied_coupons() as $code ) $order->apply_coupon( $code );
+			// The DSN path builds orders directly instead of using WooCommerce's
+			// checkout order-item copier, so preserve cart fees as order fee items.
+			foreach ( $cart->get_fees() as $fee ) {
+				$fee_item = new WC_Order_Item_Fee();
+				$fee_item->set_name( $fee->name );
+				$fee_item->set_amount( $fee->amount );
+				$fee_item->set_tax_class( $fee->tax_class );
+				$fee_item->set_tax_status( $fee->taxable ? 'taxable' : 'none' );
+				$fee_item->set_total( $fee->total );
+				if ( method_exists( $fee_item, 'set_taxes' ) ) {
+					$fee_item->set_taxes( array( 'total' => (array) ( $fee->tax_data ?? array() ) ) );
+				}
+				$order->add_item( $fee_item );
+			}
 
 			$base = self::order_address( $addr );
-			$order->set_address( $base + [ 'email' => $user ? $user->user_email : '', 'phone' => $phone ], 'billing' );
+			$email = $user ? $user->user_email : ( WC()->customer && method_exists( WC()->customer, 'get_billing_email' ) ? WC()->customer->get_billing_email() : '' );
+			$order->set_address( $base + [ 'email' => $email, 'phone' => $phone ], 'billing' );
 			$order->set_address( $base, 'shipping' );
 			$order->update_meta_data( '_dsn_lat', $addr['lat'] );
 			$order->update_meta_data( '_dsn_lng', $addr['lng'] );
 			$order->update_meta_data( '_dsn_plaque', $addr['plaque'] );
+			// Standard checkout normally stores this metadata through its creation hook.
+			if ( function_exists( 'jluxe_checkout_store_gift_wrap' ) ) {
+				jluxe_checkout_store_gift_wrap( $order );
+			}
 			$order->set_payment_method( $gws[ $gid ] );
 			$order->calculate_totals();
 			$order->save();
