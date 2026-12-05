@@ -825,15 +825,15 @@ try {
     const updatedReview = shippingUpdatePayload.fragments?.[".woocommerce-checkout-review-order-table"] || "";
     const refreshedShippingInput = updatedReview.match(/<input\b(?=[^>]*\bclass="[^"]*\bshipping_method\b)[^>]*>/)?.[0] || "";
     const refreshedShippingRate = refreshedShippingInput.match(/\bvalue="([^"]+)"/)?.[1] || "";
-    const refreshedShippingIsUnchecked = !/(?:^|\s)checked(?:\s|=|\/?>)/i.test(refreshedShippingInput);
+    const refreshedShippingIsChecked = /(?:^|\s)checked(?:\s|=|\/?>)/i.test(refreshedShippingInput);
     const refreshedShippingCard = updatedReview.match(/<label\b(?=[^>]*class="[^"]*\bjluxe-shipping-card\b)[^>]*>[\s\S]*?<\/label>/)?.[0] || "";
     const shippingBadgeAndWooCost = /class="jluxe-shipping-note[^"]*"[^>]*>اقتصادی<\/span>/.test(refreshedShippingCard) &&
       /woocommerce-Price-amount/.test(refreshedShippingCard);
     check(
       shippingUpdate.status === 200 && !!updateOrderReviewNonce && !!selectedShippingRate &&
         shippingUpdatePayload.has_errors === false && refreshedShippingRate === selectedShippingRate &&
-        refreshedShippingIsUnchecked && shippingBadgeAndWooCost,
-      `The official WooCommerce update_order_review endpoint preserves its unchecked radio and renders the separate shipping badge alongside WooCommerce's real rate cost (${JSON.stringify({ status: shippingUpdate.status, nonce: !!updateOrderReviewNonce, selectedShippingRate, refreshedShippingRate, unchecked: refreshedShippingIsUnchecked, shippingBadgeAndWooCost, fragments: Object.keys(shippingUpdatePayload.fragments || {}) })})`,
+        refreshedShippingIsChecked && shippingBadgeAndWooCost,
+      `The official WooCommerce update_order_review endpoint preserves the checked WooCommerce shipping choice and renders the separate shipping badge alongside its real rate cost (${JSON.stringify({ status: shippingUpdate.status, nonce: !!updateOrderReviewNonce, selectedShippingRate, refreshedShippingRate, checked: refreshedShippingIsChecked, shippingBadgeAndWooCost, fragments: Object.keys(shippingUpdatePayload.fragments || {}) })})`,
     );
 
     response = await ajax({
