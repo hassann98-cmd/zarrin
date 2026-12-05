@@ -68,6 +68,9 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 // Observe the exact stock inputs WooCommerce uses during a checkout request;
 // preserve its original validation result and never alter the store behavior.
 add_filter( 'woocommerce_cart_item_required_stock_is_not_enough', function ( $insufficient, $product, $values ) {
+	if ( ! defined( 'WOOCOMMERCE_CHECKOUT' ) ) {
+		return $insufficient;
+	}
 	$cart = function_exists( 'WC' ) && WC() && WC()->cart ? WC()->cart : null;
 	$quantities = $cart && method_exists( $cart, 'get_cart_item_quantities' ) ? $cart->get_cart_item_quantities() : array();
 	$managed_id = $product->get_stock_managed_by_id();
@@ -76,6 +79,8 @@ add_filter( 'woocommerce_cart_item_required_stock_is_not_enough', function ( $in
 		'id' => $product->get_id(),
 		'managed' => $managed_id,
 		'stock' => $product->get_stock_quantity(),
+		'inStock' => $product->is_in_stock(),
+		'manages' => $product->managing_stock(),
 		'held' => wc_get_held_stock_quantity( $product ),
 		'required' => $quantities[ $managed_id ] ?? null,
 		'notEnough' => (bool) $insufficient,
