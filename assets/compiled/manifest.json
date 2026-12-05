@@ -90,13 +90,17 @@
     ]
   },
   "src/islands/CartCheckoutAction.jsx": {
-    "file": "assets/CartCheckoutAction-BCERYKty.js",
+    "file": "assets/CartCheckoutAction-DVRX6i4b.js",
     "name": "CartCheckoutAction",
     "src": "src/islands/CartCheckoutAction.jsx",
     "isDynamicEntry": true,
     "imports": [
       "_rolldown-runtime-WkwZ5CU-.js",
-      "_shared-shell-ui-CVG1xJMv.js"
+      "_shared-shell-ui-CVG1xJMv.js",
+      "src/main.js"
+    ],
+    "dynamicImports": [
+      "src/lib/checkout-spa.js"
     ]
   },
   "src/islands/CategoriesBrowser.js": {
@@ -227,8 +231,20 @@
       "assets/SearchDiscovery-DytISSdF.css"
     ]
   },
+  "src/lib/checkout-spa.js": {
+    "file": "assets/checkout-spa-H_4FwYjU.js",
+    "name": "checkout-spa",
+    "src": "src/lib/checkout-spa.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "src/main.js"
+    ],
+    "dynamicImports": [
+      "src/islands/CheckoutAuth.jsx"
+    ]
+  },
   "src/lib/observe-location-islands.js": {
-    "file": "assets/observe-location-islands-BS7KnXyI.js",
+    "file": "assets/observe-location-islands-BFGhZoW8.js",
     "name": "observe-location-islands",
     "src": "src/lib/observe-location-islands.js",
     "isDynamicEntry": true,
@@ -237,7 +253,7 @@
     ]
   },
   "src/main.js": {
-    "file": "assets/main-B0VhFnte.js",
+    "file": "assets/main-TEV7q_Wc.js",
     "name": "main",
     "src": "src/main.js",
     "isEntry": true,
@@ -311,7 +327,7 @@
     "isEntry": true
   },
   "src/styles/route-cart-checkout.css": {
-    "file": "assets/route-cart-checkout-Cv5SVs90.css",
+    "file": "assets/route-cart-checkout-BHmaDGf3.css",
     "name": "route-cart-checkout",
     "names": [
       "route-cart-checkout.css"

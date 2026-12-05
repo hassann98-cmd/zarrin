@@ -12381,7 +12381,7 @@ $ty_previous_order = $order ?? null;
 $GLOBALS['test_filters']['woocommerce_thankyou_order_failed_text'] = static function ( $message, $failed_order ) {
 	return $failed_order instanceof WC_Order ? '<strong>Gateway supplied failure guidance.</strong>' : $message;
 };
-foreach ( array( 'failed', 'on-hold', 'processing' ) as $ty_status ) {
+foreach ( array( 'failed', 'cancelled', 'on-hold', 'processing' ) as $ty_status ) {
  $order = new ThankyouRenderFixture();
  $order->status = $ty_status;
  $GLOBALS['fired'] = array();
@@ -12389,8 +12389,14 @@ foreach ( array( 'failed', 'on-hold', 'processing' ) as $ty_status ) {
  preg_match_all( '/<div\b/i', $ty_html, $ty_open_divs );
  preg_match_all( '/<\/div\s*>/i', $ty_html, $ty_close_divs );
  check( count( $ty_open_divs[0] ) === count( $ty_close_divs[0] ), 'Thank-you markup has balanced divs for ' . $ty_status );
- if ( 'failed' === $ty_status ) {
-  check( false !== strpos( $ty_html, '<strong>Gateway supplied failure guidance.</strong>' ), 'Thank-you preserves WooCommerce 11.2 gateway-specific failed-order messaging' );
+ if ( in_array( $ty_status, array( 'failed', 'cancelled' ), true ) ) {
+  if ( 'failed' === $ty_status ) {
+   check( false !== strpos( $ty_html, '<strong>Gateway supplied failure guidance.</strong>' ), 'Thank-you preserves WooCommerce 11.2 gateway-specific failed-order messaging' );
+   check( false !== strpos( $ty_html, 'تلاش مجدد برای پرداخت' ), 'Failed thank-you offers a real payment retry URL' );
+  } else {
+   check( false !== strpos( $ty_html, 'پرداخت لغو شد' ) && false !== strpos( $ty_html, 'بازگشت به سبد خرید' ), 'Cancelled thank-you clearly explains cancellation and returns to the cart' );
+   check( false === strpos( $ty_html, 'تلاش مجدد برای پرداخت' ), 'Cancelled order does not expose an invalid retry-payment URL' );
+  }
  } else {
   $ty_hero_at = strpos( $ty_html, 'class="jluxe-ty-hero' );
   $ty_badge_at = strpos( $ty_html, 'class="mt-6 inline-flex', $ty_hero_at );

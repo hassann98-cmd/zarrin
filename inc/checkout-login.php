@@ -11,8 +11,8 @@
  * ۲. اگر ثبت‌نام الزامی نباشد، خرید مهمان بدون هیچ بخش ورودی انجام می‌شود.
  * ۳. اگر پیامک فعال نباشد، رفتار پیش‌فرض ووکامرس حفظ می‌شود.
  * ۴. مشتری لاگین‌کرده: نام/نام خانوادگی و تلفن (از OTP) در بالای بخش آدرس،
- *    لیست آدرس‌های ذخیره‌شده به‌صورت کارت انتخابی، و آکاردئون «آدرس جدید»
- *    (استان، شهر، آدرس، کدپستی، ایمیل) با دکمهٔ ذخیره در همان صفحه.
+ *    لیست آدرس‌های ذخیره‌شده به‌صورت کارت انتخابی، و مودال «آدرس جدید»
+ *    (گیرنده، تلفن، استان، شهر، آدرس و کدپستی) با دکمهٔ ذخیره در همان صفحه.
  *    ذخیرهٔ آدرس، متای حساب مشتری را به‌روز می‌کند و آدرس جدید به لیست
  *    اضافه و انتخاب می‌شود.
  *
@@ -832,14 +832,26 @@ function jluxe_render_address_selector(): void {
 			<span>وارد کردن آدرس جدید</span>
 		</button>
 
-		<div class="jluxe-checkout-addresses__form" data-jluxe-address-form>
+		<dialog class="jluxe-checkout-addresses__form jluxe-checkout-addresses__dialog" data-jluxe-address-form aria-labelledby="jluxe-checkout-addresses-form-title">
 			<div class="jluxe-checkout-addresses__form-header">
-				<h3 class="jluxe-checkout-addresses__form-title">افزودن آدرس جدید</h3>
+				<h3 class="jluxe-checkout-addresses__form-title" id="jluxe-checkout-addresses-form-title">افزودن آدرس جدید</h3>
 				<button type="button" class="jluxe-checkout-addresses__close" data-jluxe-address-close aria-label="بستن">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
 				</button>
 			</div>
 			<div class="jluxe-checkout-addresses__fields">
+				<div class="jluxe-checkout-addresses__field">
+					<label for="jluxe-new-address-first-name">نام گیرنده</label>
+					<input type="text" id="jluxe-new-address-first-name" data-jluxe-new-field="first_name" autocomplete="given-name" />
+				</div>
+				<div class="jluxe-checkout-addresses__field">
+					<label for="jluxe-new-address-last-name">نام خانوادگی گیرنده</label>
+					<input type="text" id="jluxe-new-address-last-name" data-jluxe-new-field="last_name" autocomplete="family-name" />
+				</div>
+				<div class="jluxe-checkout-addresses__field jluxe-checkout-addresses__field--wide">
+					<label for="jluxe-new-address-phone">شماره تماس گیرنده</label>
+					<input type="tel" id="jluxe-new-address-phone" data-jluxe-new-field="phone" dir="ltr" autocomplete="tel" />
+				</div>
 				<?php
 				// استان/شهر همان فیلدهای واقعی ووکامرس (billing_state/billing_city)
 				// هستند تا مکانیزم لود شهر (تم/پلاگین) دقیقاً روی همان‌ها کار کند.
@@ -868,7 +880,7 @@ function jluxe_render_address_selector(): void {
 			</div>
 			<p class="jluxe-checkout-addresses__status" data-jluxe-address-status role="status" aria-live="polite" hidden></p>
 			<button type="button" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary" data-jluxe-address-save>ذخیره آدرس</button>
-		</div>
+		</dialog>
 	</section>
 	<?php
 }

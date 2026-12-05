@@ -369,6 +369,12 @@
       if (ln) ln.value = address.last_name || "";
       var ph = identityField("phone");
       if (ph) ph.value = address.phone || "";
+      var newFn = newField("first_name");
+      if (newFn) newFn.value = address.first_name || "";
+      var newLn = newField("last_name");
+      if (newLn) newLn.value = address.last_name || "";
+      var newPhone = newField("phone");
+      if (newPhone) newPhone.value = address.phone || "";
       var a1 = newField("address_1");
       if (a1) a1.value = address.address_1 || "";
       var pc = newField("postcode");
@@ -497,15 +503,25 @@
       }
     }
 
+    function formIsOpen() {
+      return form && form.tagName === "DIALOG" ? form.open : !!(form && !form.hidden);
+    }
+
     function setFormOpen(open) {
       if (!form || !toggle) return;
-      form.hidden = !open;
+      if (form.tagName === "DIALOG" && typeof form.showModal === "function") {
+        if (open && !form.open) form.showModal();
+        else if (!open && form.open) form.close();
+      } else {
+        form.hidden = !open;
+      }
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      document.body.classList.toggle("jluxe-address-modal-open", !!open);
       if (open) {
         var stateField = field("billing_state");
-        if (stateField) {
-          stateField.focus();
-        }
+        var statePicker = selector.querySelector('[data-state-id="billing_state"] [role="combobox"]');
+        var focusTarget = statePicker || stateField;
+        if (focusTarget) window.setTimeout(function () { focusTarget.focus(); }, 0);
       }
     }
 
@@ -520,30 +536,42 @@
     // فیلدهای استان/شهر در دسترس باشند (پشتیبانی پیش‌رونده).
     setFormOpen(false);
 
+    function closeAddressForm() {
+      editingAddressId = null;
+      if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
+      setFormOpen(false);
+      restoreSelectedAddress();
+    }
+
+    if (form && form.tagName === "DIALOG") {
+      form.addEventListener("cancel", function (event) {
+        event.preventDefault();
+        closeAddressForm();
+      });
+      form.addEventListener("click", function (event) {
+        if (event.target === form) closeAddressForm();
+      });
+    }
+
     if (toggle) {
       toggle.addEventListener("click", function () {
-        if (form.hidden) {
+        if (!formIsOpen()) {
           // Opening a new address starts blank and exits any previous edit.
           editingAddressId = null;
           if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
           clearNewForm();
+          prefillNewFormFromIdentity();
           setFormOpen(true);
         } else {
           // Closing via the toggle is equivalent to the explicit close button.
-          editingAddressId = null;
-          if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
-          setFormOpen(false);
-          restoreSelectedAddress();
+          closeAddressForm();
         }
       });
     }
     if (closeBtn) {
       closeBtn.addEventListener("click", function () {
-        editingAddressId = null;
-        if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
-        setFormOpen(false);
         // Closing without saving restores the selected card's checkout fields.
-        restoreSelectedAddress();
+        closeAddressForm();
       });
     }
 
@@ -553,6 +581,14 @@
 
     function identityField(name) {
       return selector.querySelector('[data-jluxe-identity-field="' + name + '"]');
+    }
+
+    function prefillNewFormFromIdentity() {
+      ["first_name", "last_name", "phone"].forEach(function (name) {
+        var target = newField(name);
+        var source = identityField(name);
+        if (target && source) target.value = source.value || "";
+      });
     }
 
     // نام نمایشی استان/شهر از روی گزینهٔ انتخاب‌شده (مقدارها ID عددی‌اند).
@@ -597,11 +633,11 @@
         var el = newField(name);
         data[name] = el ? toLatinDigits(el.value.trim()) : "";
       });
-      var fn = identityField("first_name");
+      var fn = newField("first_name") || identityField("first_name");
       data.first_name = fn ? fn.value.trim() : "";
-      var ln = identityField("last_name");
+      var ln = newField("last_name") || identityField("last_name");
       data.last_name = ln ? ln.value.trim() : "";
-      var ph = identityField("phone");
+      var ph = newField("phone") || identityField("phone");
       data.phone = ph ? toLatinDigits(ph.value.trim()) : "";
       return data;
     }
@@ -954,10 +990,8 @@
       var checkedCard = checkedInput.closest("[data-jluxe-address-card]");
       if (checkedCard) select(checkedCard);
     } else {
-      // کاربر بار اول (هیچ آدرس ذخیره‌شده‌ای نیست): آکاردئونِ آدرس جدید را
-      // خودکار باز کن تا استان/شهر را همان‌جا پر کند؛ وگرنه فیلدها خالی
-      // می‌مانند و ثبت سفارش در اعتبارسنجی ووکامرس می‌خورد.
-      setFormOpen(true);
+      // فرم آدرس تازه فقط پس از کلیک کاربر در مودال باز می‌شود؛ مرحله‌شمار
+      // پیش از پرداخت، خالی بودن استان/شهر/نشانی را اعتبارسنجی می‌کند.
     }
   }
 

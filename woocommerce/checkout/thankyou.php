@@ -36,23 +36,26 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 }
 ?>
 
-<div class="mx-auto w-full max-w-[760px] px-4 py-6">
-	<div data-jluxe-island="cart-checkout-action" data-route="thankyou"></div>
+<div data-jluxe-island="cart-checkout-action" data-route="thankyou" data-cart-url="<?php echo esc_url( wc_get_cart_url() ); ?>" data-checkout-url="<?php echo esc_url( wc_get_checkout_url() ); ?>"></div>
+<div class="mx-auto w-full max-w-[760px] px-4 py-6" data-jluxe-journey-content data-route-content="thankyou">
 	<?php if ( $order ) : ?>
 		<?php do_action( 'woocommerce_before_thankyou', $order->get_id() ); ?>
 
-		<?php if ( $order->has_status( 'failed' ) ) : ?>
+		<?php if ( $order->has_status( array( 'failed', 'cancelled' ) ) ) : ?>
+			<?php $jluxe_ty_cancelled = $order->has_status( 'cancelled' ); ?>
 			<div class="flex flex-col items-center gap-4 rounded-2xl border border-error/30 bg-error/5 py-16 text-center">
 				<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.5" class="text-error" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
-				<h1 class="text-h2 text-foreground">پرداخت ناموفق بود</h1>
+				<h1 class="text-h2 text-foreground"><?php echo $jluxe_ty_cancelled ? 'پرداخت لغو شد' : 'پرداخت ناموفق بود'; ?></h1>
 				<?php
-				$jluxe_failed_order_message = apply_filters(
-					'woocommerce_thankyou_order_failed_text',
-					'متأسفانه سفارش شما توسط بانک/درگاه پرداخت رد شد. لطفاً دوباره تلاش کنید.',
-					$order
-				);
+				$jluxe_failed_order_message = $jluxe_ty_cancelled
+					? 'پرداخت این سفارش کامل نشد و مبلغی تأیید نشده است. می‌توانید دوباره خرید را از سبد آغاز کنید.'
+					: apply_filters(
+						'woocommerce_thankyou_order_failed_text',
+						'متأسفانه سفارش شما توسط بانک/درگاه پرداخت رد شد. لطفاً دوباره تلاش کنید.',
+						$order
+					);
 				if ( ! is_string( $jluxe_failed_order_message ) ) {
-					$jluxe_failed_order_message = 'متأسفانه سفارش شما توسط بانک/درگاه پرداخت رد شد. لطفاً دوباره تلاش کنید.';
+					$jluxe_failed_order_message = 'متأسفانه پرداخت تکمیل نشد. لطفاً دوباره تلاش کنید.';
 				}
 				?>
 				<p class="max-w-md text-body text-text-secondary"><?php echo wp_kses_post( $jluxe_failed_order_message ); ?></p>
@@ -68,7 +71,10 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				}
 				?>
 				<div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-					<a href="<?php echo esc_url( $order->get_checkout_payment_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-6 text-button text-primary-foreground sm:w-auto">تلاش مجدد برای پرداخت</a>
+					<?php if ( ! $jluxe_ty_cancelled ) : ?>
+						<a href="<?php echo esc_url( $order->get_checkout_payment_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-6 text-button text-primary-foreground sm:w-auto">تلاش مجدد برای پرداخت</a>
+					<?php endif; ?>
+					<a href="<?php echo esc_url( wc_get_cart_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg border border-border px-6 text-button text-foreground sm:w-auto">بازگشت به سبد خرید</a>
 					<?php if ( is_user_logged_in() ) : ?>
 						<a href="<?php echo esc_url( jluxe_route_url( 'dashboard' ) ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg border border-border px-6 text-button text-foreground sm:w-auto">حساب کاربری</a>
 					<?php endif; ?>

@@ -331,12 +331,15 @@ test("checkout buttons have press, hover-lift, disabled and loading-spinner effe
   assert.match(loginCss, /jluxe-checkout-addresses__action:focus-visible/);
 });
 
-test("first-time users with no saved address get the new-address accordion auto-opened", () => {
+test("a first-time customer opens the address dialog only after an explicit click", () => {
   const js = read("assets/js/checkout-login.js");
-  // اگر کارتی انتخاب نشده (لیست خالی)، آکاردئون باز می‌شود تا استان/شهر
-  // همان‌جا پر شود و در submit خالی نماند.
-  assert.match(js, /کاربر بار اول \(هیچ آدرس ذخیره‌شده‌ای نیست\)/);
-  assert.match(js, /setFormOpen\(true\)/);
+  const php = read("inc/checkout-login.php");
+  assert.match(php, /<dialog class="jluxe-checkout-addresses__form jluxe-checkout-addresses__dialog"[^>]*data-jluxe-address-form/);
+  assert.match(js, /form\.showModal\(\)/);
+  assert.match(js, /form\.addEventListener\("cancel"/);
+  assert.match(js, /event\.target === form/);
+  assert.match(js, /function formIsOpen\(\)/);
+  assert.doesNotMatch(js, /setFormOpen\(true\);\s*}\s*}\s*\n\s*if \(document\.readyState/);
 });
 
 test("province and city remain required and server-validated in the standard checkout", () => {
@@ -496,7 +499,8 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
         '<input type="radio" checked value="billing" data-jluxe-address-option>' +
         '<span hidden data-jluxe-address-data></span><button type="button" data-jluxe-address-edit>ویرایش</button>' +
       '</article></div><button type="button" data-jluxe-address-toggle>آدرس جدید</button>' +
-      '<div data-jluxe-address-form><input data-jluxe-identity-field="first_name"><input data-jluxe-identity-field="last_name"><input data-jluxe-identity-field="phone">' +
+      '<div data-jluxe-address-form><input data-jluxe-identity-field="first_name" value="نام"><input data-jluxe-identity-field="last_name" value="خانوادگی"><input data-jluxe-identity-field="phone" value="09120000000">' +
+        '<input data-jluxe-new-field="first_name"><input data-jluxe-new-field="last_name"><input data-jluxe-new-field="phone">' +
         '<input data-jluxe-new-field="postcode" id="jluxe-new-address-postcode">' +
         '<label for="jluxe-new-address-postcode">کد پستی جدید</label>' +
         '<input type="checkbox" class="jluxe-unknown-postcode-checkbox" id="jluxe-unknown-postcode-jluxe-new-address-postcode" data-jluxe-postcode-target="jluxe-new-address-postcode">' +
@@ -541,6 +545,9 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
   const newCheckbox = document.getElementById("jluxe-unknown-postcode-jluxe-new-address-postcode");
   document.querySelector("[data-jluxe-address-edit]").click();
   assert.equal(newPostcode.value, postcode);
+  assert.equal(document.querySelector('[data-jluxe-new-field="first_name"]').value, "الف");
+  assert.equal(document.querySelector('[data-jluxe-new-field="last_name"]').value, "ب");
+  assert.equal(document.querySelector('[data-jluxe-new-field="phone"]').value, "09120000000");
   assert.equal(newCheckbox.checked, true, "editing a saved address synchronizes its postcode checkbox");
   assert.equal(newPostcode.hidden, true);
   assert.equal(newPostcode.labels[0].hidden, true);
@@ -578,6 +585,8 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
     } })) ,
   });
   toggle.click();
+  assert.equal(document.querySelector('[data-jluxe-new-field="first_name"]').value, "الف", "new-address modal pre-fills the currently selected recipient identity");
+  assert.equal(document.querySelector('[data-jluxe-new-field="phone"]').value, "09120000000", "new-address modal pre-fills the saved checkout phone");
   document.querySelector('[data-jluxe-identity-field="first_name"]').value = "نام";
   document.querySelector('[data-jluxe-identity-field="last_name"]').value = "خانوادگی";
   document.getElementById("billing_state").value = "FAR";

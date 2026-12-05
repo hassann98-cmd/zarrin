@@ -20,9 +20,9 @@ function isKeyboardLikelyOpen(win) {
 }
 
 export default function CartCheckoutAction({ root }) {
-  const route = ["cart", "checkout", "thankyou"].includes(root?.dataset.route)
+  const [route, setRoute] = useState(() => ["cart", "checkout", "thankyou"].includes(root?.dataset.route)
     ? root.dataset.route
-    : "checkout";
+    : "checkout");
   const [total, setTotal] = useState(() => amountText(route));
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,6 +41,29 @@ export default function CartCheckoutAction({ root }) {
     setVisible(shouldShow);
     document.body.classList.toggle("jluxe-mobile-action-visible", shouldShow);
   }, [route]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let unmount;
+    import("../lib/checkout-spa.js")
+      .then(({ mountCheckoutSpa }) => {
+        if (!cancelled) unmount = mountCheckoutSpa(root, root.dataset.route || route);
+      })
+      .catch(() => {}); // Native route links remain usable if the optional bridge chunk fails.
+    return () => {
+      cancelled = true;
+      unmount?.();
+    };
+  }, [root]);
+
+  useEffect(() => {
+    const onRoute = (event) => {
+      const nextRoute = event.detail?.route;
+      if (["cart", "checkout", "thankyou"].includes(nextRoute)) setRoute(nextRoute);
+    };
+    window.addEventListener("jluxe:checkout-route", onRoute);
+    return () => window.removeEventListener("jluxe:checkout-route", onRoute);
+  }, []);
 
   useEffect(() => {
     const update = () => refresh();

@@ -46,7 +46,7 @@ test("React checkout stepper advances from address details to live shipping/paym
   assert.equal(window.document.getElementById("customer_details").hidden, false);
   assert.equal(window.document.getElementById("jluxe-payment-column").hidden, true);
   assert.equal(window.document.querySelectorAll(".jluxe-checkout-step").length, 4);
-  assert.equal(window.document.querySelector(".woocommerce-shipping-totals").hidden, true);
+  assert.equal(window.document.querySelector(".woocommerce-shipping-totals").hidden, false, "shipping methods are selectable on the address-and-shipping step");
   assert.equal(window.document.getElementById("jluxe-payment-submit").hidden, true);
 
   await act(async () => window.document.querySelector(".jluxe-checkout-step-button").click());

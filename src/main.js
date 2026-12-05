@@ -93,7 +93,7 @@ for (const element of document.querySelectorAll("[data-jluxe-island]")) {
     // content (especially the LCP image) has finished loading.
     if (!window.JLuxeThemeSettings?.aiAssistant?.enabled) continue;
     const mountAssistant = () => mountIsland(element, load);
-    if (document.readyState === "complete") window.setTimeout(mountAssistant, 0);
+    if (document.readyState === "complete") setTimeout(mountAssistant, 0);
     else window.addEventListener("load", mountAssistant, { once: true });
     continue;
   }
@@ -114,7 +114,7 @@ for (const element of document.querySelectorAll("[data-jluxe-island]")) {
   observer.observe(element.closest("[data-jluxe-footer]") || element);
 }
 
-if (document.querySelector('[data-jluxe-island="iran-location-picker"]')) {
+if (document.querySelector("[data-jluxe-island=iran-location-picker]")) {
   import("./lib/observe-location-islands.js").then(({ mountLocationIslands }) =>
     mountLocationIslands(islands["iran-location-picker"]),
   );
