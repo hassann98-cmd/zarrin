@@ -129,8 +129,10 @@ final class DSN_ACF {
 			wp_register_style( 'leaflet', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css', [], '1.9.4' );
 			wp_register_script( 'leaflet', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js', [], '1.9.4', true );
 		}
-		wp_register_style( 'dsn-acf', $u . 'assets/app.css', [ 'leaflet' ], '1.3.0' );
-		wp_register_script( 'dsn-acf', $u . 'assets/app.js', [ 'leaflet' ], '1.3.0', true );
+		$css_path = __DIR__ . '/assets/app.css';
+		$js_path  = __DIR__ . '/assets/app.js';
+		wp_register_style( 'dsn-acf', $u . 'assets/app.css', [ 'leaflet' ], is_file( $css_path ) ? (string) filemtime( $css_path ) : '1.3.1' );
+		wp_register_script( 'dsn-acf', $u . 'assets/app.js', [ 'leaflet' ], is_file( $js_path ) ? (string) filemtime( $js_path ) : '1.3.1', true );
 		wp_localize_script( 'dsn-acf', 'DSN', [
 			'ajax'      => admin_url( 'admin-ajax.php' ),
 			'nonce'     => '',
@@ -312,6 +314,77 @@ final class DSN_ACF {
 		wp_send_json_success( self::state() );
 	}
 
+	/** Build the shared billing/shipping address shape used by the DSN order. */
+	static function order_address( $addr ) {
+		return [
+			'first_name' => $addr['first_name'], 'last_name' => $addr['last_name'],
+			'address_1'  => trim( $addr['province'] . '، ' . $addr['city'] . '، ' . $addr['address'] . '، پلاک ' . $addr['plaque'] ),
+			'city' => $addr['city'], 'state' => $addr['province'], 'postcode' => $addr['postcode'], 'country' => 'IR',
+		];
+	}
+
+	/** Return selected rates only when every shipping package still has its chosen method. */
+	static function chosen_shipping_rates( $packages, $chosen ) {
+		$rates = [];
+		foreach ( $packages as $i => $package ) {
+			$method = isset( $chosen[ $i ] ) ? (string) $chosen[ $i ] : '';
+			$available = isset( $package['rates'] ) && is_array( $package['rates'] ) ? $package['rates'] : [];
+			if ( '' === $method || ! isset( $available[ $method ] ) ) return false;
+			$rates[ $i ] = $available[ $method ];
+		}
+		return $rates;
+	}
+
+	/** Recalculate cart totals/rates against the selected DSN destination, without saving account defaults. */
+	static function recalculate_for_address( $addr ) {
+		if ( ! function_exists( 'WC' ) || ! WC()->cart || ! WC()->customer || ! WC()->shipping() ) return false;
+		$customer = WC()->customer;
+		$base = self::order_address( $addr );
+		$previous_shipping = array(
+			'first_name' => $customer->get_shipping_first_name(),
+			'last_name'  => $customer->get_shipping_last_name(),
+			'address_1'  => $customer->get_shipping_address_1(),
+			'city'       => $customer->get_shipping_city(),
+			'state'      => $customer->get_shipping_state(),
+			'postcode'   => $customer->get_shipping_postcode(),
+			'country'    => $customer->get_shipping_country(),
+		);
+		$session = WC()->session;
+		$chosen = $session ? (array) $session->get( 'chosen_shipping_methods' ) : array();
+		try {
+			$customer->set_shipping_first_name( $base['first_name'] );
+			$customer->set_shipping_last_name( $base['last_name'] );
+			$customer->set_shipping_address_1( $base['address_1'] );
+			$customer->set_shipping_city( $base['city'] );
+			$customer->set_shipping_state( $base['state'] );
+			$customer->set_shipping_postcode( $base['postcode'] );
+			$customer->set_shipping_country( $base['country'] );
+			WC()->cart->calculate_totals();
+			$packages = WC()->shipping()->get_packages();
+		} finally {
+			// Calculate against the DSN destination only for this calculation.
+			// Restore the main-checkout customer destination and explicit rate choice,
+			// even if a shipping extension throws during package calculation.
+			if ( $session ) {
+				$session->set( 'chosen_shipping_methods', $chosen );
+			}
+			$customer->set_shipping_first_name( $previous_shipping['first_name'] );
+			$customer->set_shipping_last_name( $previous_shipping['last_name'] );
+			$customer->set_shipping_address_1( $previous_shipping['address_1'] );
+			$customer->set_shipping_city( $previous_shipping['city'] );
+			$customer->set_shipping_state( $previous_shipping['state'] );
+			$customer->set_shipping_postcode( $previous_shipping['postcode'] );
+			$customer->set_shipping_country( $previous_shipping['country'] );
+		}
+		if ( ! WC()->cart->needs_shipping() ) return array();
+		if ( ! is_array( $packages ) || ! $packages ) return false;
+		return self::chosen_shipping_rates( $packages, $chosen );
+	}
+
+	static function shipping_method_unavailable_message() {
+		return 'برای نشانی انتخاب‌شده روش ارسال معتبری انتخاب نشده یا روش قبلی در دسترس نیست. لطفاً به تسویه‌حساب اصلی برگردید، روش ارسال را دوباره انتخاب کنید و سپس پرداخت را انجام دهید.';
+	}
+
 	/* ---------- summary ---------- */
 	static function ajax_summary() {
 		self::guard();
@@ -319,7 +392,12 @@ final class DSN_ACF {
 		if ( ! $addr ) wp_send_json_error( [ 'message' => 'آدرسی انتخاب نشده است.' ] );
 		$cart = WC()->cart;
 		if ( $cart->is_empty() ) wp_send_json_error( [ 'message' => 'سبد خرید خالی است.' ] );
-		$cart->calculate_totals();
+		try {
+			$shipping_rates = self::recalculate_for_address( $addr );
+		} catch ( Throwable $e ) {
+			$shipping_rates = false;
+		}
+		if ( false === $shipping_rates ) wp_send_json_error( [ 'message' => self::shipping_method_unavailable_message() ] );
 		$items = [];
 		foreach ( $cart->get_cart() as $it ) {
 			$items[] = [ 'name' => esc_html( $it['data']->get_name() ), 'qty' => (int) $it['quantity'], 'total' => wc_price( $it['line_total'] + $it['line_tax'] ) ];
@@ -350,10 +428,15 @@ final class DSN_ACF {
 		if ( ! isset( $gws[ $gid ] ) ) wp_send_json_error( [ 'message' => 'درگاه نامعتبر است.' ] );
 		if ( ! $addr ) wp_send_json_error( [ 'message' => 'آدرسی انتخاب نشده است.' ] );
 		if ( WC()->cart->is_empty() ) wp_send_json_error( [ 'message' => 'سبد خرید خالی است.' ] );
+		try {
+			$shipping_rates = self::recalculate_for_address( $addr );
+		} catch ( Throwable $e ) {
+			$shipping_rates = false;
+		}
+		if ( false === $shipping_rates ) wp_send_json_error( [ 'message' => self::shipping_method_unavailable_message() ] );
 
 		try {
 			$cart = WC()->cart;
-			$cart->calculate_totals();
 			$uid  = get_current_user_id();
 			$user = $uid ? get_userdata( $uid ) : null;
 			$phone = $addr['phone'] ?? '';
@@ -372,22 +455,14 @@ final class DSN_ACF {
 					'totals'    => [ 'subtotal' => $it['line_subtotal'], 'subtotal_tax' => $it['line_subtotal_tax'], 'total' => $it['line_total'], 'tax' => $it['line_tax'], 'tax_data' => $it['line_tax_data'] ],
 				] );
 			}
-			$chosen = WC()->session ? (array) WC()->session->get( 'chosen_shipping_methods' ) : [];
-			foreach ( WC()->shipping()->get_packages() as $i => $pkg ) {
-				$c = $chosen[ $i ] ?? '';
-				if ( $c && isset( $pkg['rates'][ $c ] ) ) {
-					$si = new WC_Order_Item_Shipping();
-					$si->set_shipping_rate( $pkg['rates'][ $c ] );
-					$order->add_item( $si );
-				}
+			foreach ( $shipping_rates as $rate ) {
+				$si = new WC_Order_Item_Shipping();
+				$si->set_shipping_rate( $rate );
+				$order->add_item( $si );
 			}
 			foreach ( $cart->get_applied_coupons() as $code ) $order->apply_coupon( $code );
 
-			$base = [
-				'first_name' => $addr['first_name'], 'last_name' => $addr['last_name'],
-				'address_1'  => trim( $addr['province'] . '، ' . $addr['city'] . '، ' . $addr['address'] . '، پلاک ' . $addr['plaque'] ),
-				'city' => $addr['city'], 'state' => $addr['province'], 'postcode' => $addr['postcode'], 'country' => 'IR',
-			];
+			$base = self::order_address( $addr );
 			$order->set_address( $base + [ 'email' => $user ? $user->user_email : '', 'phone' => $phone ], 'billing' );
 			$order->set_address( $base, 'shipping' );
 			$order->update_meta_data( '_dsn_lat', $addr['lat'] );

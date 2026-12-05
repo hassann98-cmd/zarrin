@@ -163,12 +163,8 @@ function jluxe_get_customer_addresses(): array {
 				$saved['id'] = 'a' . substr( md5( uniqid( '', true ) . $idx ), 0, 12 );
 				$needs_id_save = true;
 			}
-			// dedupe: آدرس تکراری (آدرس دقیق + کدپستی + شهر + استان) فقط یک‌بار نمایش داده می‌شود.
-			$key_parts = array();
-			foreach ( array( 'address_1', 'postcode', 'city', 'state' ) as $k ) {
-				$key_parts[] = strtolower( trim( preg_replace( '/\s+/u', ' ', (string) ( $saved[ $k ] ?? '' ) ) ) );
-			}
-			$dedupe_key = implode( '|', $key_parts );
+			// مکان یکسان برای گیرندگان متفاوت هم‌پوشانی نیست؛ نام و تلفن نیز جزو کلیدند.
+			$dedupe_key = jluxe_saved_address_dedupe_key( $saved );
 			if ( isset( $seen_keys[ $dedupe_key ] ) ) {
 				$needs_id_save = true; // تکراری هست؛ ذخیره‌سازی پاک می‌شود.
 				continue;
@@ -302,6 +298,21 @@ function jluxe_addresses_equal( array $a, array $b ): bool {
 	return true;
 }
 
+/** Build a stable saved-address key that distinguishes different recipients. */
+function jluxe_saved_address_dedupe_key( array $address ): string {
+	$parts = array();
+	foreach ( array( 'address_1', 'postcode', 'city', 'state', 'first_name', 'last_name', 'phone' ) as $key ) {
+		$value = trim( preg_replace( '/\\s+/u', ' ', (string) ( $address[ $key ] ?? '' ) ) );
+		if ( 'phone' === $key ) {
+			$value = preg_replace( '/\\D/u', '', $value );
+		} else {
+			$value = strtolower( $value );
+		}
+		$parts[] = $value;
+	}
+	return serialize( $parts );
+}
+
 /**
  * متن یک‌خطی آدرس برای نمایش در کارت.
  */
@@ -399,25 +410,22 @@ function jluxe_save_customer_address( array $data ): string {
 	);
 	// شناسهٔ پایدار برای ویرایش/حذف.
 	$address_id = isset( $data['address_id'] ) ? sanitize_text_field( $data['address_id'] ) : '';
-	// آدرس‌های قدیمی DSN در متای جداگانه ذخیره شده‌اند؛ هنگام ویرایش، رکورد
-	// منبع را پیدا و به لیست چندآدرسی checkout منتقل می‌کنیم تا نسخهٔ قدیمی
-	// پس از ذخیره دوباره به‌صورت تکراری نمایش داده نشود.
+	// مهاجرت آدرس DSN را تا پس از ذخیرهٔ موفق مقصد به تأخیر می‌اندازیم؛
+	// در صورت شکست نوشتن دفترچه، تنها نسخهٔ قدیمی نباید حذف شود.
+	$dsn_addresses_to_migrate = null;
+	$dsn_address_index = null;
 	if ( 0 === strpos( $address_id, 'dsn-' ) ) {
 		$dsn_addresses = get_user_meta( $user_id, 'dsn_addresses', true );
-		$dsn_found = false;
 		if ( is_array( $dsn_addresses ) ) {
 			foreach ( $dsn_addresses as $idx => $dsn ) {
 				if ( is_array( $dsn ) && jluxe_dsn_checkout_address_id( $dsn ) === $address_id ) {
-					unset( $dsn_addresses[ $idx ] );
-					$dsn_found = true;
+					$dsn_addresses_to_migrate = $dsn_addresses;
+					$dsn_address_index = $idx;
 					break;
 				}
 			}
 		}
-		if ( ! $dsn_found ) {
-			return '';
-		}
-		if ( ! update_user_meta( $user_id, 'dsn_addresses', array_values( $dsn_addresses ) ) ) {
+		if ( null === $dsn_address_index ) {
 			return '';
 		}
 	}
@@ -435,19 +443,11 @@ function jluxe_save_customer_address( array $data ): string {
 		}
 	}
 	if ( ! $updated ) {
-		// dedupe با کلید نرمال‌شده (آدرس دقیق + کدپستی + شهر + استان) تا آدرس
-		// تکراری اضافه نشود؛ اگر تکراری بود، همان آدرس قبلی به‌روز می‌شود.
-		$norm = function ( $addr ) {
-			$parts = array();
-			foreach ( array( 'address_1', 'postcode', 'city', 'state' ) as $k ) {
-				$parts[] = strtolower( trim( preg_replace( '/\s+/u', ' ', (string) ( $addr[ $k ] ?? '' ) ) ) );
-			}
-			return implode( '|', $parts );
-		};
-		$new_key = $norm( $new_address );
+		// تکراری‌بودن بر اساس مکان و گیرنده سنجیده می‌شود؛ رکورد هم‌گیرنده به‌روز می‌ماند.
+		$new_key = jluxe_saved_address_dedupe_key( $new_address );
 		$exists = false;
 		foreach ( $saved as $idx => $existing ) {
-			if ( is_array( $existing ) && $norm( $existing ) === $new_key ) {
+			if ( is_array( $existing ) && jluxe_saved_address_dedupe_key( $existing ) === $new_key ) {
 				// آدرس تکراری: همان رکورد قبلی به‌روز می‌شود (شناسه حفظ می‌شود).
 				$new_address['id'] = $existing['id'] ?? ( 'a' . substr( md5( uniqid( '', true ) ), 0, 12 ) );
 				$saved[ $idx ] = $new_address;
@@ -464,6 +464,17 @@ function jluxe_save_customer_address( array $data ): string {
 	// اختصاصی دست نمی‌خورد و write اضافی روی دیتابیس انجام نمی‌شود.
 	if ( ! $is_meta_address ) {
 		update_user_meta( $user_id, 'jluxe_saved_addresses', $saved );
+		$persisted_addresses = get_user_meta( $user_id, 'jluxe_saved_addresses', true );
+		if ( ! is_array( $persisted_addresses ) || $persisted_addresses !== $saved ) {
+			return '';
+		}
+	}
+
+	// مقصد جدید اکنون پایدار است؛ فقط حالا رکورد DSN قدیمی را پاک کن.
+	// اگر پاک‌سازی شکست بخورد، رکورد قدیمی باقی می‌ماند (تکراری امن‌تر از حذف داده است).
+	if ( is_array( $dsn_addresses_to_migrate ) && null !== $dsn_address_index ) {
+		unset( $dsn_addresses_to_migrate[ $dsn_address_index ] );
+		update_user_meta( $user_id, 'dsn_addresses', array_values( $dsn_addresses_to_migrate ) );
 	}
 
 	// ذخیرهٔ یک نشانی اضافی نباید پیش‌فرض billing/shipping حساب را عوض کند.
@@ -510,7 +521,13 @@ function jluxe_ajax_save_checkout_address(): void {
 	// بررسی دستی nonce تا به‌جای پاسخ متنی «-1»، خطای JSON واضح برگردد.
 	$nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
 	if ( ! wp_verify_nonce( $nonce, 'jluxe_checkout_address' ) ) {
-		wp_send_json_error( array( 'message' => 'نشست شما منقضی شده است؛ صفحه را تازه کنید و دوباره تلاش کنید.' ) );
+		wp_send_json_error(
+			array(
+				'code'    => 'nonce_expired',
+				'message' => 'نشست شما منقضی شده است؛ در حال تازه‌سازی و تلاش دوباره هستیم.',
+			),
+			403
+		);
 	}
 	if ( ! is_user_logged_in() ) {
 		wp_send_json_error( array( 'message' => 'ابتدا وارد شوید.' ) );
@@ -518,7 +535,7 @@ function jluxe_ajax_save_checkout_address(): void {
 	$data = array(
 		'first_name' => isset( $_POST['first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['first_name'] ) ) : '',
 		'last_name'  => isset( $_POST['last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['last_name'] ) ) : '',
-		'phone'      => isset( $_POST['phone'] ) ? preg_replace( '/\D/', '', sanitize_text_field( wp_unslash( $_POST['phone'] ) ) ) : '',
+		'phone'      => isset( $_POST['phone'] ) ? sanitize_text_field( wp_unslash( $_POST['phone'] ) ) : '',
 		'state'      => isset( $_POST['state'] ) ? sanitize_text_field( wp_unslash( $_POST['state'] ) ) : '',
 		'city'       => isset( $_POST['city'] ) ? sanitize_text_field( wp_unslash( $_POST['city'] ) ) : '',
 		'state_name' => isset( $_POST['state_name'] ) ? sanitize_text_field( wp_unslash( $_POST['state_name'] ) ) : '',
@@ -534,6 +551,38 @@ function jluxe_ajax_save_checkout_address(): void {
 		if ( '' === trim( (string) $data[ $required ] ) ) {
 			wp_send_json_error( array( 'message' => 'لطفاً همهٔ فیلدهای آدرس را تکمیل کنید.' ) );
 		}
+	}
+	// شمارهٔ همراه گیرنده برای دفترچه لازم است و با نرمال‌ساز مشترک پوسته ذخیره می‌شود.
+	$normalized_phone = function_exists( 'jluxe_normalize_phone' ) ? jluxe_normalize_phone( (string) $data['phone'] ) : '';
+	if ( '' === $normalized_phone ) {
+		wp_send_json_error( array( 'message' => 'وارد کردن یک شمارهٔ موبایل معتبر برای تحویل‌گیرنده الزامی است.' ) );
+	}
+	$data['phone'] = '0' . $normalized_phone;
+
+	// همان کنترل چک‌اوت اصلی را اجرا می‌کنیم: شهر شناخته‌شده با استان اشتباه رد،
+	// اما نام‌های سفارشی/قدیمی که در فهرست نیستند برای نشانی‌های روستایی مجاز می‌مانند.
+	$city_errors = new class() {
+		public $items = array();
+		public function add( $code, $message, $data = array() ): void {
+			$this->items[] = array( 'code' => $code, 'message' => $message, 'data' => $data );
+		}
+		public function has_errors(): bool {
+			return ! empty( $this->items );
+		}
+		public function get_error_message(): string {
+			return $this->items[0]['message'] ?? '';
+		}
+	};
+	jluxe_validate_checkout_iran_city_province(
+		array(
+			'billing_country' => 'IR',
+			'billing_state'   => $data['state'],
+			'billing_city'    => $data['city'],
+		),
+		$city_errors
+	);
+	if ( $city_errors->has_errors() ) {
+		wp_send_json_error( array( 'message' => $city_errors->get_error_message() ) );
 	}
 	// کدپستی فقط برای ارسال با روش پست الزامی است؛ در ذخیرهٔ آدرس اختیاری می‌ماند
 	// و فرم تسویه‌حساب ووکامرس آن را بر اساس روش ارسال انتخاب‌شده اجباری می‌کند.
@@ -568,7 +617,13 @@ add_action( 'wp_ajax_jluxe_save_checkout_address', 'jluxe_ajax_save_checkout_add
 function jluxe_ajax_delete_checkout_address(): void {
 	$nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
 	if ( ! wp_verify_nonce( $nonce, 'jluxe_checkout_address' ) ) {
-		wp_send_json_error( array( 'message' => 'نشست شما منقضی شده است؛ صفحه را تازه کنید و دوباره تلاش کنید.' ) );
+		wp_send_json_error(
+			array(
+				'code'    => 'nonce_expired',
+				'message' => 'نشست شما منقضی شده است؛ در حال تازه‌سازی و تلاش دوباره هستیم.',
+			),
+			403
+		);
 	}
 	if ( ! is_user_logged_in() ) {
 		wp_send_json_error( array( 'message' => 'ابتدا وارد شوید.' ) );
@@ -577,8 +632,8 @@ function jluxe_ajax_delete_checkout_address(): void {
 	$user_id = get_current_user_id();
 
 	if ( 'billing' === $address_id ) {
-		// حذف آدرس صورتحساب: پاک شدن فیلدهای صورتحساب از متای کاربر.
-		foreach ( array( 'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_postcode', 'billing_country', 'billing_phone', 'billing_landline' ) as $key ) {
+		// حذف آدرس صورتحساب نباید شمارهٔ تماس حساب را پاک کند؛ تلفن مستقل از نشانی نگه داشته می‌شود.
+		foreach ( array( 'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_postcode', 'billing_country', 'billing_landline' ) as $key ) {
 			delete_user_meta( $user_id, $key );
 		}
 	} elseif ( 'shipping' === $address_id ) {
@@ -633,7 +688,12 @@ function jluxe_ajax_delete_checkout_address(): void {
 					'country'   => (string) get_user_meta( $user_id, $type . '_country', true ),
 				);
 				if ( jluxe_addresses_equal( $deleted_address, $mirror ) ) {
-					foreach ( array( 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'phone', 'landline' ) as $field ) {
+					$fields_to_delete = array( 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'landline' );
+					// billing_phone جدا از آدرس، اطلاعات تماس مشتری است و با حذف نشانی حفظ می‌شود.
+					if ( 'billing' !== $type ) {
+						$fields_to_delete[] = 'phone';
+					}
+					foreach ( $fields_to_delete as $field ) {
 						delete_user_meta( $user_id, $type . '_' . $field );
 					}
 				}
@@ -654,6 +714,16 @@ function jluxe_ajax_delete_checkout_address(): void {
 	wp_send_json_success( array( 'addresses' => $formatted ) );
 }
 add_action( 'wp_ajax_jluxe_delete_checkout_address', 'jluxe_ajax_delete_checkout_address' );
+
+/** AJAX: issue a fresh checkout-address nonce for an authenticated customer. */
+function jluxe_ajax_refresh_checkout_address_nonce(): void {
+	if ( ! is_user_logged_in() ) {
+		wp_send_json_error( array( 'message' => 'ابتدا وارد شوید.' ), 401 );
+	}
+	wp_send_json_success( array( 'nonce' => wp_create_nonce( 'jluxe_checkout_address' ) ) );
+}
+add_action( 'wp_ajax_jluxe_refresh_checkout_address_nonce', 'jluxe_ajax_refresh_checkout_address_nonce' );
+
 
 /**
  * نام استان‌های ایران (کد → نام) برای لیست انتخاب استان.
@@ -782,8 +852,8 @@ function jluxe_render_address_selector(): void {
 				<input type="text" id="jluxe-identity-last-name" value="<?php echo esc_attr( $last_name ); ?>" autocomplete="family-name" data-jluxe-identity-field="last_name" />
 			</div>
 			<div class="jluxe-checkout-addresses__field">
-				<label for="jluxe-identity-phone">تلفن تحویل‌گیرنده</label>
-				<input type="tel" id="jluxe-identity-phone" value="<?php echo esc_attr( $phone ); ?>" dir="ltr" inputmode="tel" autocomplete="tel" data-jluxe-identity-field="phone" />
+				<label for="jluxe-identity-phone">تلفن تحویل‌گیرنده (اجباری)</label>
+				<input type="tel" id="jluxe-identity-phone" value="<?php echo esc_attr( $phone ); ?>" dir="ltr" inputmode="tel" autocomplete="tel" required aria-required="true" data-jluxe-identity-field="phone" />
 			</div>
 		</div>
 

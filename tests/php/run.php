@@ -10142,10 +10142,29 @@ check(
 	array() === ( $GLOBALS['user_meta'][ $r561_user_id ]['jluxe_saved_addresses'] ?? null ) &&
 	'' === ( $GLOBALS['user_meta'][ $r561_user_id ]['billing_address_1'] ?? '' ) &&
 	'' === ( $GLOBALS['user_meta'][ $r561_user_id ]['shipping_address_1'] ?? '' ) &&
+	'09120000000' === ( $GLOBALS['user_meta'][ $r561_user_id ]['billing_phone'] ?? '' ) &&
 	array() === ( $r561_delete_reply->data['addresses'] ?? null ),
 	'R561 deleting one saved address removes its saved record and matching billing/shipping mirrors, so it is not listed again'
 );
 $GLOBALS['authenticated_user'] = $r561_previous_user;
+$_POST = array();
+
+// R564 — deleting the billing-address card must preserve the customer's contact phone.
+$r564_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r564_user_id = 456792;
+$GLOBALS['authenticated_user'] = $r564_user_id;
+update_user_meta( $r564_user_id, 'billing_first_name', 'نام' );
+update_user_meta( $r564_user_id, 'billing_address_1', 'نشانی صورتحساب' );
+update_user_meta( $r564_user_id, 'billing_phone', '09123334444' );
+$_POST = array( 'nonce' => 'valid', 'address_id' => 'billing' );
+$r564_delete_reply = json_call( 'jluxe_ajax_delete_checkout_address' );
+check(
+	$r564_delete_reply->success &&
+	'' === ( $GLOBALS['user_meta'][ $r564_user_id ]['billing_address_1'] ?? '' ) &&
+	'09123334444' === ( $GLOBALS['user_meta'][ $r564_user_id ]['billing_phone'] ?? '' ),
+	'R564 deleting the billing address clears address data but retains the billing contact phone'
+);
+$GLOBALS['authenticated_user'] = $r564_previous_user;
 $_POST = array();
 
 // R562 — checkout address edits preserve unrelated account defaults and migrate DSN records in place.
@@ -10201,6 +10220,112 @@ check(
 	'R562 editing a billing card does not overwrite the separate shipping default'
 );
 $GLOBALS['authenticated_user'] = $r562_previous_user;
+
+// R567 — a failed destination write must leave the legacy DSN source address intact.
+$r567_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r567_user_id = 456795;
+$GLOBALS['authenticated_user'] = $r567_user_id;
+$r567_dsn = array(
+	'first_name' => 'الهام', 'last_name' => 'کریمی', 'address' => 'نشانی قدیمی DSN',
+	'city' => 'تهران', 'province' => 'THR', 'postcode' => '1234567890', 'phone' => '09120000000',
+);
+update_user_meta( $r567_user_id, 'dsn_addresses', array( $r567_dsn ) );
+$r567_dsn_id = jluxe_dsn_checkout_address_id( $r567_dsn );
+$r567_fail_meta_before = $GLOBALS['fail_user_meta'] ?? false;
+$GLOBALS['fail_user_meta'] = true;
+$r567_failed_migration_id = jluxe_save_customer_address( array(
+	'address_id' => $r567_dsn_id, 'first_name' => 'الهام', 'last_name' => 'کریمی', 'state' => 'THR',
+	'city' => 'تهران', 'address_1' => 'نشانی ویرایش‌شده', 'postcode' => '1234567890', 'phone' => '09120000000',
+) );
+if ( $r567_fail_meta_before ) { $GLOBALS['fail_user_meta'] = $r567_fail_meta_before; } else { unset( $GLOBALS['fail_user_meta'] ); }
+check(
+	'' === $r567_failed_migration_id &&
+	array( $r567_dsn ) === ( $GLOBALS['user_meta'][ $r567_user_id ]['dsn_addresses'] ?? null ) &&
+	! isset( $GLOBALS['user_meta'][ $r567_user_id ]['jluxe_saved_addresses'] ),
+	'R567 a failed saved-address write does not delete the only legacy DSN source record'
+);
+$GLOBALS['authenticated_user'] = $r567_previous_user;
+
+// R568 — stale address nonces return an explicit pre-mutation 403; authenticated customers can refresh.
+$r568_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r568_user_id = 456796;
+$GLOBALS['authenticated_user'] = $r568_user_id;
+update_user_meta( $r568_user_id, 'jluxe_saved_addresses', array( array( 'id' => 'keep-me', 'address_1' => 'نشانی موجود' ) ) );
+$r568_saved_before = $GLOBALS['user_meta'][ $r568_user_id ]['jluxe_saved_addresses'];
+$r568_nonce_before = $GLOBALS['valid_wp_nonce'] ?? true;
+$GLOBALS['valid_wp_nonce'] = false;
+$_POST = array( 'nonce' => 'stale' );
+$r568_expired_reply = json_call( 'jluxe_ajax_save_checkout_address' );
+check(
+	403 === $r568_expired_reply->status && 'nonce_expired' === ( $r568_expired_reply->data['code'] ?? '' ) &&
+	$r568_saved_before === $GLOBALS['user_meta'][ $r568_user_id ]['jluxe_saved_addresses'],
+	'R568 an expired address nonce returns a machine-readable 403 before mutating saved addresses'
+);
+$GLOBALS['valid_wp_nonce'] = $r568_nonce_before;
+$_POST = array();
+$r568_refresh_reply = json_call( 'jluxe_ajax_refresh_checkout_address_nonce' );
+check(
+	$r568_refresh_reply->success && 'nonce-jluxe_checkout_address' === ( $r568_refresh_reply->data['nonce'] ?? '' ),
+	'R568 logged-in customers can obtain a fresh checkout-address nonce'
+);
+$GLOBALS['authenticated_user'] = 0;
+$r568_guest_refresh_reply = json_call( 'jluxe_ajax_refresh_checkout_address_nonce' );
+check(
+	401 === $r568_guest_refresh_reply->status && empty( $r568_guest_refresh_reply->success ),
+	'R568 guest requests cannot retrieve a fresh checkout-address nonce'
+);
+$GLOBALS['authenticated_user'] = $r568_previous_user;
+$_POST = array();
+
+// R563 — saved-address dedupe preserves separate recipients at the same location.
+$r563_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r563_user_id = 456791;
+$GLOBALS['authenticated_user'] = $r563_user_id;
+$r563_first = array(
+	'first_name' => 'نگار', 'last_name' => 'رضایی', 'state' => 'THR', 'city' => 'تهران',
+	'address_1' => 'خیابان نمونه ۱۰', 'postcode' => '1234567890', 'phone' => '09121111111',
+);
+$r563_first_id = jluxe_save_customer_address( $r563_first );
+$r563_second = array_merge( $r563_first, array(
+	'first_name' => 'آرمان', 'last_name' => 'محمدی', 'phone' => '09122222222',
+) );
+$r563_second_id = jluxe_save_customer_address( $r563_second );
+$r563_duplicate_id = jluxe_save_customer_address( $r563_first );
+$r563_addresses = jluxe_get_customer_addresses();
+check(
+	'' !== $r563_first_id && '' !== $r563_second_id && $r563_first_id !== $r563_second_id &&
+	$r563_first_id === $r563_duplicate_id && count( $r563_addresses ) === 2 &&
+	array( 'نگار', 'آرمان' ) === array_column( array_column( $r563_addresses, 'address' ), 'first_name' ),
+	'R563 saved-address dedupe keeps different recipients at one location separate and updates a same-recipient duplicate'
+);
+$GLOBALS['authenticated_user'] = $r563_previous_user;
+
+// R565 — checkout-address AJAX enforces known city/province pairs but permits unlisted localities.
+$r565_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r565_user_id = 456793;
+$GLOBALS['authenticated_user'] = $r565_user_id;
+$r565_post = array(
+	'nonce' => 'valid', 'first_name' => 'سارا', 'last_name' => 'امینی', 'state' => 'THR',
+	'city' => 'رشت', 'address_1' => 'نشانی آزمون', 'postcode' => '', 'phone' => '09120000000', 'landline' => '',
+);
+$_POST = $r565_post;
+$r565_mismatch_reply = json_call( 'jluxe_ajax_save_checkout_address' );
+$_POST = array_merge( $r565_post, array( 'city' => 'روستای چشمه‌سار', 'phone' => '۰۹۱۲۳۴۵۶۷۸۹' ) );
+$r565_custom_city_reply = json_call( 'jluxe_ajax_save_checkout_address' );
+$_POST = array_merge( $r565_post, array( 'city' => 'تهران', 'phone' => '' ) );
+$r565_missing_phone_reply = json_call( 'jluxe_ajax_save_checkout_address' );
+check(
+	! $r565_mismatch_reply->success &&
+	false !== strpos( (string) ( $r565_mismatch_reply->data['message'] ?? '' ), 'استان انتخابی' ) &&
+	$r565_custom_city_reply->success &&
+	'روستای چشمه‌سار' === ( $r565_custom_city_reply->data['addresses'][0]['address']['city'] ?? '' ) &&
+	'09123456789' === ( $r565_custom_city_reply->data['addresses'][0]['address']['phone'] ?? '' ) &&
+	! $r565_missing_phone_reply->success &&
+	false !== strpos( (string) ( $r565_missing_phone_reply->data['message'] ?? '' ), 'شمارهٔ موبایل' ),
+	'R565 saved-address endpoint validates known city/province pairs, permits unlisted localities, and requires a normalized recipient mobile'
+);
+$GLOBALS['authenticated_user'] = $r565_previous_user;
+$_POST = array();
 
 // R307 — postcode stays optional regardless of selected shipping method; the postal guidance remains.
 $r307_errors = new class() {
@@ -10494,10 +10619,16 @@ check(
 // R363 (audit P1 #12): pending/on-hold orders must not show the success
 // celebration — they get a neutral "awaiting confirmation" state.
 check(
-	false !== strpos( $r210_thankyou_source, "\$jluxe_ty_awaiting = \$order->has_status( array( 'pending', 'on-hold' ) )" ) &&
+	false !== strpos( $r210_thankyou_source, "\$order->has_status( array( 'pending', 'on-hold' ) )" ) &&
 	false !== strpos( $r210_thankyou_source, 'در انتظار تأیید' ) &&
-	false !== strpos( $r210_thankyou_source, 'پرداخت یا تأیید نهایی سفارش هنوز انجام نشده است' ),
-	'R363 thank-you shows an awaiting-confirmation state for pending/on-hold orders instead of the success celebration'
+	false !== strpos( $r210_thankyou_source, 'پرداخت یا تأیید نهایی سفارش هنوز انجام نشده است' ) &&
+		false !== strpos( $r210_thankyou_source, "\$jluxe_ty_cancelled = \$order->has_status( 'cancelled' )" ) &&
+		false !== strpos( $r210_thankyou_source, "\$jluxe_ty_refunded  = \$order->has_status( 'refunded' )" ) &&
+		false !== strpos( $r210_thankyou_source, 'سفارش لغو شده است' ) &&
+		false !== strpos( $r210_thankyou_source, 'سفارش بازپرداخت شده است' ) &&
+		false !== strpos( $r210_thankyou_source, 'دیگر قابل پرداخت نیست' ) &&
+		false !== strpos( $r210_thankyou_source, '! $jluxe_ty_cancelled && ! $jluxe_ty_refunded' ),
+	'R363 thank-you distinguishes pending/on-hold and cancelled orders from the success celebration'
 );
 
 // R216 — private A6 shipping labels use only configured store/order data and customer checkout notes.
@@ -12331,6 +12462,39 @@ check(
 	'DSN flow registers its shortcode, reads live WooCommerce gateways, and never registers as a main payment gateway'
 );
 check(
+	false !== strpos( $dsn_source, "is_file( \$css_path ) ? (string) filemtime( \$css_path )" ) &&
+	false !== strpos( $dsn_source, "is_file( \$js_path ) ? (string) filemtime( \$js_path )" ) &&
+	false === strpos( $dsn_source, "'1.3.0'" ),
+	'R566 DSN stylesheet and script versions follow their own file modification times instead of stale hard-coded versions'
+);
+$r_dsn_rate_a = (object) array( 'id' => 'flat_rate:1' );
+$r_dsn_rate_b = (object) array( 'id' => 'local_pickup:2' );
+$r_dsn_rate_packages = array(
+	0 => array( 'rates' => array( 'flat_rate:1' => $r_dsn_rate_a ) ),
+	1 => array( 'rates' => array( 'local_pickup:2' => $r_dsn_rate_b ) ),
+);
+$r_dsn_selected_rates = DSN_ACF::chosen_shipping_rates( $r_dsn_rate_packages, array( 0 => 'flat_rate:1', 1 => 'local_pickup:2' ) );
+check(
+	isset( $r_dsn_selected_rates[0], $r_dsn_selected_rates[1] ) &&
+	$r_dsn_rate_a === $r_dsn_selected_rates[0] && $r_dsn_rate_b === $r_dsn_selected_rates[1] &&
+	false === DSN_ACF::chosen_shipping_rates( $r_dsn_rate_packages, array( 0 => 'flat_rate:missing', 1 => 'local_pickup:2' ) ) &&
+	false === DSN_ACF::chosen_shipping_rates( $r_dsn_rate_packages, array() ) &&
+	2 === substr_count( $dsn_source, 'self::recalculate_for_address( $addr )' ) &&
+	false !== strpos( $dsn_source, 'set_shipping_city( $base[\'city\'] )' ) &&
+	false !== strpos( $dsn_source, "set( 'chosen_shipping_methods', \$chosen )" ),
+	'DSN summary and payment recalculate at the selected destination, preserve explicit shipping choices, and reject missing/stale rates'
+);
+$r_dsn_recalc_start = strpos( $dsn_source, 'static function recalculate_for_address' );
+$r_dsn_recalc_end = strpos( $dsn_source, 'static function shipping_method_unavailable_message', $r_dsn_recalc_start );
+$r_dsn_recalc_source = substr( $dsn_source, $r_dsn_recalc_start, $r_dsn_recalc_end - $r_dsn_recalc_start );
+check(
+	false !== strpos( $r_dsn_recalc_source, 'finally' ) &&
+	false !== strpos( $r_dsn_recalc_source, "set( 'chosen_shipping_methods', \$chosen )" ) &&
+	false !== strpos( $r_dsn_recalc_source, "set_shipping_city( \$previous_shipping['city'] )" ) &&
+	false !== strpos( $r_dsn_recalc_source, "set_shipping_postcode( \$previous_shipping['postcode'] )" ),
+	'R569 DSN-only rate recalculation restores the main-checkout destination and chosen methods even when calculation throws'
+);
+check(
 	false !== strpos( file_get_contents( ABSPATH . 'woocommerce/checkout/payment.php' ), 'woocommerce_checkout_payment' ) &&
 	false !== strpos( file_get_contents( ABSPATH . 'woocommerce/checkout/form-checkout.php' ), 'woocommerce_checkout_payment()' ) &&
 	false === strpos( file_get_contents( ABSPATH . 'woocommerce/checkout/payment.php' ), 'dsn_address_flow' ) &&
@@ -12434,7 +12598,7 @@ $ty_previous_order = $order ?? null;
 $GLOBALS['test_filters']['woocommerce_thankyou_order_failed_text'] = static function ( $message, $failed_order ) {
 	return $failed_order instanceof WC_Order ? '<strong>Gateway supplied failure guidance.</strong>' : $message;
 };
-foreach ( array( 'failed', 'on-hold', 'processing' ) as $ty_status ) {
+foreach ( array( 'failed', 'pending', 'on-hold', 'processing', 'cancelled', 'refunded' ) as $ty_status ) {
  $order = new ThankyouRenderFixture();
  $order->status = $ty_status;
  $GLOBALS['fired'] = array();
@@ -12444,6 +12608,13 @@ foreach ( array( 'failed', 'on-hold', 'processing' ) as $ty_status ) {
  check( count( $ty_open_divs[0] ) === count( $ty_close_divs[0] ), 'Thank-you markup has balanced divs for ' . $ty_status );
  if ( 'failed' === $ty_status ) {
   check( false !== strpos( $ty_html, '<strong>Gateway supplied failure guidance.</strong>' ), 'Thank-you preserves WooCommerce 11.2 gateway-specific failed-order messaging' );
+  check( false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you does not mark a failed order as completing the checkout stepper' );
+ } elseif ( 'cancelled' === $ty_status ) {
+  check( false !== strpos( $ty_html, 'سفارش لغو شده است' ) && false === strpos( $ty_html, 'سفارش شما با موفقیت ثبت شد' ) && false === strpos( $ty_html, 'jluxe-ty-check-path' ) && false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you shows a cancelled state without success celebration or a completed checkout stepper' );
+ } elseif ( 'refunded' === $ty_status ) {
+  check( false !== strpos( $ty_html, 'سفارش بازپرداخت شده است' ) && false === strpos( $ty_html, 'سفارش شما با موفقیت ثبت شد' ) && false === strpos( $ty_html, 'jluxe-ty-check-path' ) && false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you shows a refunded state without success celebration or a completed checkout stepper' );
+ } elseif ( in_array( $ty_status, array( 'pending', 'on-hold' ), true ) ) {
+  check( false !== strpos( $ty_html, 'در انتظار تأیید' ) && false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you does not mark an unconfirmed ' . $ty_status . ' order as completing the checkout stepper' );
  } else {
   $ty_hero_at = strpos( $ty_html, 'class="jluxe-ty-hero' );
   $ty_badge_at = strpos( $ty_html, 'class="mt-6 inline-flex', $ty_hero_at );
@@ -12452,7 +12623,11 @@ foreach ( array( 'failed', 'on-hold', 'processing' ) as $ty_status ) {
   $ty_hero_close = strpos( $ty_html, '</div>', $ty_badge_close + 6 );
   check( false !== $ty_hero_at && false !== $ty_badge_at && false !== $ty_copy_at && $ty_hero_at < $ty_badge_at && $ty_badge_at < $ty_copy_at && $ty_copy_at < $ty_badge_close && $ty_badge_close < $ty_hero_close, 'Thank-you order badge and copy action are nested inside the hero for ' . $ty_status );
  }
- check( in_array( 'woocommerce_thankyou_test_gateway', $GLOBALS['fired'], true ) && in_array( 'woocommerce_thankyou', $GLOBALS['fired'], true ), 'Thank-you invokes gateway and general hooks for ' . $ty_status );
+ if ( in_array( $ty_status, array( 'cancelled', 'refunded' ), true ) ) {
+  check( ! in_array( 'woocommerce_thankyou_test_gateway', $GLOBALS['fired'], true ) && in_array( 'woocommerce_thankyou', $GLOBALS['fired'], true ), 'Thank-you suppresses gateway payment instructions but preserves general order hooks for ' . $ty_status );
+ } else {
+  check( in_array( 'woocommerce_thankyou_test_gateway', $GLOBALS['fired'], true ) && in_array( 'woocommerce_thankyou', $GLOBALS['fired'], true ), 'Thank-you invokes gateway and general hooks for ' . $ty_status );
+ }
 }
 unset( $GLOBALS['test_filters']['woocommerce_thankyou_order_failed_text'] );
 $order = $ty_previous_order;

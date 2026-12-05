@@ -160,6 +160,10 @@ test("address selector renders saved addresses and identity from OTP", () => {
   assert.match(php, /dsn_addresses/);
   assert.match(php, /jluxe_phone/);
   assert.match(php, /data-jluxe-address-selector/);
+  assert.match(php, /id="jluxe-identity-phone"[\s\S]*?required aria-required="true"/);
+  assert.match(php, /jluxe_normalize_phone/);
+  const js = read("assets/js/checkout-login.js");
+  assert.match(js, /!data\.phone[\s\S]*?شمارهٔ موبایل تحویل‌گیرنده الزامی است/);
 });
 
 test("retired mobile-guided checkout is absent while the classic checkout keeps saved addresses", () => {
@@ -200,6 +204,21 @@ test("province and city display names instead of numeric IDs", () => {
   assert.match(js, /optionTextByValue/);
   assert.match(js, /state_name/);
   assert.match(js, /city_name/);
+});
+
+test("checkout address mutations refresh a stale nonce and retry only a confirmed pre-mutation 403 once", () => {
+  const php = read("inc/checkout-login.php");
+  const js = read("assets/js/checkout-login.js");
+  assert.match(php, /'code'\s*=>\s*'nonce_expired'[\s\S]*?403/);
+  assert.match(php, /function jluxe_ajax_refresh_checkout_address_nonce/);
+  assert.match(php, /is_user_logged_in\(\)[\s\S]*?wp_create_nonce\( 'jluxe_checkout_address' \)/);
+  assert.match(php, /wp_ajax_jluxe_refresh_checkout_address_nonce/);
+  assert.match(js, /expiredResponse\.status !== 403/);
+  assert.match(js, /errorData\.code !== "nonce_expired"/);
+  assert.match(js, /jluxe_refresh_checkout_address_nonce/);
+  assert.match(js, /send\(retryParams, callback\)/);
+  assert.match(js, /پاسخ شبکه مبهم است؛ عملیات تغییردهنده را از مسیر دیگری تکرار نکن/);
+  assert.match(js, /وضعیت درخواست مشخص نیست/);
 });
 
 test("saved addresses can be edited and deleted", () => {
@@ -245,9 +264,10 @@ test("multiple addresses are stored per customer in a dedicated meta", () => {
   // ajaxUrl مستقیم از کانفیگ استفاده می‌شود؛ فقط پروتکل در صورت ناهمخوانی اصلاح می‌شود.
   assert.match(js, /parsed\.protocol !== window\.location\.protocol/);
   assert.match(js, /parsed\.protocol = window\.location\.protocol/);
-  // اگر fetch در سطح شبکه رد شد، XMLHttpRequest به‌عنوان fallback تلاش می‌کند.
+  // XMLHttpRequest فقط وقتی fetch در دسترس نیست استفاده می‌شود؛ خطای شبکهٔ fetch نباید عملیات mutation را مبهم و تکراری کند.
   assert.match(js, /XMLHttpRequest/);
-  assert.match(js, /tryXhr/);
+  assert.match(js, /catch\(function \(\) \{\s*\/\/ پاسخ شبکه مبهم است؛ عملیات تغییردهنده را از مسیر دیگری تکرار نکن/);
+  assert.doesNotMatch(js, /catch\(function \(\) \{\s*tryXhr\(\)/);
 });
 
 test("save AJAX verifies nonce with a JSON error and JS surfaces server messages", () => {
@@ -390,14 +410,15 @@ test("checkout address localize carries no dead provinces/cities payload", () =>
 
 test("editing a billing/shipping meta address skips the saved-list write", () => {
   const php = read("inc/checkout-login.php");
-  assert.match(php, /if \( ! \$is_meta_address \) \{\s*\n\s*update_user_meta\( \$user_id, 'jluxe_saved_addresses', \$saved \);\s*\n\s*\}/);
+  assert.match(php, /if \( ! \$is_meta_address \) \{\s*\n\s*update_user_meta\( \$user_id, 'jluxe_saved_addresses', \$saved \);\s*\n\s*\$persisted_addresses = get_user_meta\( \$user_id, 'jluxe_saved_addresses', true \);/);
 });
 
 test("editing a legacy DSN address migrates its source record instead of duplicating it", () => {
   const php = read("inc/checkout-login.php");
   assert.match(php, /function jluxe_dsn_checkout_address_id\( array \$dsn \): string/);
-  assert.match(php, /if \( 0 === strpos\( \$address_id, 'dsn-' \) \)[\s\S]*?jluxe_dsn_checkout_address_id\( \$dsn \) === \$address_id[\s\S]*?unset\( \$dsn_addresses\[ \$idx \] \)/);
-  assert.match(php, /update_user_meta\( \$user_id, 'dsn_addresses', array_values\( \$dsn_addresses \) \)/);
+  assert.match(php, /if \( 0 === strpos\( \$address_id, 'dsn-' \) \)[\s\S]*?jluxe_dsn_checkout_address_id\( \$dsn \) === \$address_id[\s\S]*?\$dsn_addresses_to_migrate = \$dsn_addresses/);
+  assert.match(php, /if \( is_array\( \$dsn_addresses_to_migrate \) && null !== \$dsn_address_index \)[\s\S]*?unset\( \$dsn_addresses_to_migrate\[ \$dsn_address_index \] \)[\s\S]*?update_user_meta\( \$user_id, 'dsn_addresses', array_values\( \$dsn_addresses_to_migrate \) \)/);
+  assert.ok(php.indexOf("$persisted_addresses !== $saved") < php.indexOf("$dsn_addresses_to_migrate[ $dsn_address_index ]"), "the replacement address is persisted before the DSN source is removed");
 });
 
 test("saving an extra address preserves account defaults and only meta-card edits update that address type", () => {
@@ -694,25 +715,43 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
   assert.equal(state.value, "THR", "closing via the toggle reapplies the selected card's province");
   assert.equal(city.value, "1", "closing via the toggle reapplies the selected card's city");
 
-  window.fetch = () => Promise.resolve({
-    ok: true,
-    status: 200,
-    text: () => Promise.resolve(JSON.stringify({ success: true, data: {
-      saved_id: "saved-2",
-      addresses: [
-        { type: "billing", label: "آدرس قبلی", address: {
-          id: "saved-1", first_name: "الف", last_name: "ب", phone: "09120000000",
-          address_1: "خیابان", postcode: "1111111111", state: "THR", state_name: "تهران",
-          city: "1", city_name: "تهران", country: "IR",
-        } },
-        { type: "billing", label: "آدرس جدید", address: {
-          id: "saved-2", first_name: "نام", last_name: "خانوادگی", phone: "09121111111",
-          address_1: "خیابان جدید", postcode: "2222222222", state: "FAR", state_name: "فارس",
-          city: "2", city_name: "شیراز", country: "IR",
-        } },
-      ],
-    } })) ,
-  });
+  let saveMutationAttempts = 0;
+  let saveNonceRefreshRequests = 0;
+  const addressSelectorForSave = document.querySelector("[data-jluxe-address-selector]");
+  addressSelectorForSave.setAttribute("data-jluxe-address-nonce", "stale-save-nonce");
+  window.fetch = (url, options) => {
+    const request = new URLSearchParams(options.body);
+    if (request.get("action") === "jluxe_refresh_checkout_address_nonce") {
+      saveNonceRefreshRequests += 1;
+      return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ success: true, data: { nonce: "fresh-save-nonce" } })) });
+    }
+    if (request.get("action") === "jluxe_save_checkout_address") {
+      saveMutationAttempts += 1;
+      if (saveMutationAttempts === 1) {
+        return Promise.resolve({ ok: false, status: 403, text: () => Promise.resolve(JSON.stringify({ success: false, data: { code: "nonce_expired", message: "expired" } })) });
+      }
+      assert.equal(request.get("nonce"), "fresh-save-nonce", "the save retry carries the refreshed nonce");
+    }
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify({ success: true, data: {
+        saved_id: "saved-2",
+        addresses: [
+          { type: "billing", label: "آدرس قبلی", address: {
+            id: "saved-1", first_name: "الف", last_name: "ب", phone: "09120000000",
+            address_1: "خیابان", postcode: "1111111111", state: "THR", state_name: "تهران",
+            city: "1", city_name: "تهران", country: "IR",
+          } },
+          { type: "billing", label: "آدرس جدید", address: {
+            id: "saved-2", first_name: "نام", last_name: "خانوادگی", phone: "09121111111",
+            address_1: "خیابان جدید", postcode: "2222222222", state: "FAR", state_name: "فارس",
+            city: "2", city_name: "شیراز", country: "IR",
+          } },
+        ],
+      } })) ,
+    });
+  };
   toggle.click();
   document.querySelector('[data-jluxe-identity-field="first_name"]').value = "نام";
   document.querySelector('[data-jluxe-identity-field="last_name"]').value = "خانوادگی";
@@ -724,12 +763,39 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
   await new Promise((resolve) => window.setTimeout(resolve, 0));
   assert.equal(state.value, "FAR", "saving the selected address does not clear billing_state");
   assert.equal(city.value, "2", "saving the selected address does not clear billing_city");
+  assert.equal(saveMutationAttempts, 2, "address saving retries exactly once after the explicit expired-nonce 403");
+  assert.equal(saveNonceRefreshRequests, 1);
+  assert.equal(addressSelectorForSave.getAttribute("data-jluxe-address-nonce"), "fresh-save-nonce");
   assert.equal(document.querySelector("[data-jluxe-address-form]").hidden, true);
 
   let deleteRequest;
+  let deleteMutationAttempts = 0;
+  let nonceRefreshRequests = 0;
+  const addressSelector = document.querySelector("[data-jluxe-address-selector]");
+  addressSelector.setAttribute("data-jluxe-address-nonce", "expired-nonce");
   window.fetch = (url, options) => {
-    deleteRequest = new URLSearchParams(options.body);
-    const remaining = deleteRequest.get("address_id") === "saved-1"
+    const request = new URLSearchParams(options.body);
+    if (request.get("action") === "jluxe_refresh_checkout_address_nonce") {
+      nonceRefreshRequests += 1;
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify({ success: true, data: { nonce: "fresh-nonce" } })),
+      });
+    }
+    deleteRequest = request;
+    if (request.get("action") === "jluxe_delete_checkout_address" && request.get("address_id") === "saved-1") {
+      deleteMutationAttempts += 1;
+      if (deleteMutationAttempts === 1) {
+        return Promise.resolve({
+          ok: false,
+          status: 403,
+          text: () => Promise.resolve(JSON.stringify({ success: false, data: { code: "nonce_expired", message: "expired" } })),
+        });
+      }
+      assert.equal(request.get("nonce"), "fresh-nonce", "the single retry carries the refreshed nonce");
+    }
+    const remaining = request.get("address_id") === "saved-1"
       ? [{ type: "billing", label: "آدرس جدید", address: {
           id: "saved-2", first_name: "نام", last_name: "خانوادگی", phone: "09121111111",
           address_1: "خیابان جدید", postcode: "2222222222", state: "FAR", state_name: "فارس",
@@ -747,6 +813,9 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
   await new Promise((resolve) => window.setTimeout(resolve, 0));
   assert.equal(deleteRequest.get("action"), "jluxe_delete_checkout_address");
   assert.equal(deleteRequest.get("address_id"), "saved-1", "the unselected address is deleted");
+  assert.equal(deleteMutationAttempts, 2, "only the explicit expired-nonce 403 causes one mutation retry");
+  assert.equal(nonceRefreshRequests, 1, "a fresh nonce is fetched once");
+  assert.equal(addressSelector.getAttribute("data-jluxe-address-nonce"), "fresh-nonce");
   assert.equal(document.querySelector("[data-jluxe-address-option]:checked")?.closest("[data-jluxe-address-card]")?.querySelector("[data-jluxe-address-data]").textContent.includes("saved-2"), true, "the surviving selected address remains selected");
   assert.equal(document.getElementById("billing_address_1").value, "خیابان جدید", "deleting another card preserves the selected checkout address");
   assert.equal(billingPostcode.value, "2222222222");

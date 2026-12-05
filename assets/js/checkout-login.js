@@ -753,6 +753,74 @@
       return selector.getAttribute("data-jluxe-address-nonce") || config.nonce || "";
     }
 
+    function parseAddressResponse(ok, status, text) {
+      var json = null;
+      try {
+        json = JSON.parse(text);
+      } catch (e) {
+        json = null;
+      }
+      return { ok: ok, status: status, json: json, text: text };
+    }
+
+    function requestAddressAjax(ajaxUrl, params, callback) {
+      function send(body, done) {
+        if (window.fetch) {
+          fetch(ajaxUrl, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: body.toString(),
+          })
+            .then(function (res) {
+              return res.text().then(function (text) {
+                done(parseAddressResponse(res.ok, res.status, text));
+              });
+            })
+            .catch(function () {
+              // پاسخ شبکه مبهم است؛ عملیات تغییردهنده را از مسیر دیگری تکرار نکن.
+              done(null);
+            });
+          return;
+        }
+        var xhr = new XMLHttpRequest();
+        xhr.open("POST", ajaxUrl, true);
+        xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+        xhr.onload = function () {
+          done(parseAddressResponse(xhr.status >= 200 && xhr.status < 300, xhr.status, xhr.responseText || ""));
+        };
+        xhr.onerror = function () {
+          done(null);
+        };
+        xhr.send(body.toString());
+      }
+
+      function retryAfterNonceRefresh(expiredResponse) {
+        var errorData = expiredResponse && expiredResponse.json && expiredResponse.json.data;
+        if (!expiredResponse || expiredResponse.status !== 403 || !errorData || errorData.code !== "nonce_expired") {
+          callback(expiredResponse);
+          return;
+        }
+        var refreshParams = new URLSearchParams();
+        refreshParams.set("action", "jluxe_refresh_checkout_address_nonce");
+        send(refreshParams, function (refreshResponse) {
+          var refreshData = refreshResponse && refreshResponse.json && refreshResponse.json.data;
+          if (!refreshResponse || !refreshResponse.ok || !refreshResponse.json || !refreshResponse.json.success || !refreshData || !refreshData.nonce) {
+            callback(expiredResponse);
+            return;
+          }
+          var retryParams = new URLSearchParams(params.toString());
+          retryParams.set("nonce", refreshData.nonce);
+          selector.setAttribute("data-jluxe-address-nonce", refreshData.nonce);
+          config.nonce = refreshData.nonce;
+          // فقط یک بار retry می‌شود؛ پاسخ دوم مستقیم به caller می‌رود.
+          send(retryParams, callback);
+        });
+      }
+
+      send(new URLSearchParams(params.toString()), retryAfterNonceRefresh);
+    }
+
     function deleteAddress(addressId) {
       var checkedBeforeDelete = selector.querySelector("[data-jluxe-address-option]:checked");
       var selectedCardBeforeDelete = checkedBeforeDelete && checkedBeforeDelete.closest("[data-jluxe-address-card]");
@@ -764,7 +832,6 @@
       body.set("action", "jluxe_delete_checkout_address");
       body.set("nonce", resolveNonce());
       body.set("address_id", addressId);
-      var payload = body.toString();
       var ajaxUrl = resolveAjaxUrl();
 
       function onResult(result) {
@@ -814,60 +881,31 @@
         }
       }
 
-      function parseResponse(ok, status, text) {
-        var json = null;
-        try {
-          json = JSON.parse(text);
-        } catch (e) {
-          json = null;
+      requestAddressAjax(ajaxUrl, body, function (result) {
+        if (!result) {
+          showStatus("ارتباط با سرور ناموفق بود؛ وضعیت درخواست مشخص نیست. برای جلوگیری از حذف تکراری، دوباره خودکار تلاش نشد.", true);
+          return;
         }
-        return { ok: ok, status: status, json: json, text: text };
-      }
-
-      function tryXhr() {
-        var xhr = new XMLHttpRequest();
-        xhr.open("POST", ajaxUrl, true);
-        xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-        xhr.onload = function () {
-          onResult(parseResponse(xhr.status >= 200 && xhr.status < 300, xhr.status, xhr.responseText || ""));
-        };
-        xhr.onerror = function () {
-          showStatus("ارتباط با سرور ناموفق بود؛ دوباره تلاش کنید.", true);
-        };
-        xhr.send(payload);
-      }
-
-      if (window.fetch) {
-        fetch(ajaxUrl, {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: payload,
-        })
-          .then(function (res) {
-            return res.text().then(function (text) {
-              onResult(parseResponse(res.ok, res.status, text));
-            });
-          })
-          .catch(function () {
-            tryXhr();
-          });
-      } else {
-        tryXhr();
-      }
+        onResult(result);
+      });
     }
 
     if (saveBtn) {
       saveBtn.addEventListener("click", function () {
         var data = collectNewAddress();
-        // اعتبارسنجی سمت کلاینت: نام، نام خانوادگی، استان، شهر و آدرس دقیق
-        // الزامی‌اند؛ تلفن اختیاری است.
+        // اعتبارسنجی سمت کلاینت: نام، نام خانوادگی، استان، شهر، موبایل و آدرس دقیق الزامی‌اند.
         if (!data.first_name || !data.last_name) {
           showStatus("وارد کردن نام و نام خانوادگی الزامی است.", true);
           return;
         }
         if (!data.state || !data.city) {
           showStatus("انتخاب استان و شهر الزامی است.", true);
+          return;
+        }
+        if (!data.phone || !data.phone.replace(/\D/g, "")) {
+          showStatus("وارد کردن شمارهٔ موبایل تحویل‌گیرنده الزامی است.", true);
+          var phoneEl = identityField("phone");
+          if (phoneEl) phoneEl.focus();
           return;
         }
         if (!data.address_1) {
@@ -890,7 +928,6 @@
           body.set(key, data[key]);
         });
         var ajaxUrl = resolveAjaxUrl();
-        var payload = body.toString();
 
         function handleResult(result) {
           var json = result.json;
@@ -928,54 +965,16 @@
           saveBtn.classList.remove("is-loading");
         }
 
-        function parseResponse(ok, status, text) {
-          var json = null;
-          try {
-            json = JSON.parse(text);
-          } catch (e) {
-            json = null;
-          }
-          return { ok: ok, status: status, json: json, text: text };
-        }
-
-        // اول fetch؛ اگر در سطح شبکه رد شد، با XMLHttpRequest دوباره تلاش می‌کنیم.
-        var usedFetch = false;
-        function tryXhr() {
-          var xhr = new XMLHttpRequest();
-          xhr.open("POST", ajaxUrl, true);
-          xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-          xhr.onload = function () {
-            handleResult(parseResponse(xhr.status >= 200 && xhr.status < 300, xhr.status, xhr.responseText || ""));
-          };
-          xhr.onerror = function () {
-            showStatus("ارتباط با سرور ناموفق بود؛ دوباره تلاش کنید.", true);
+        requestAddressAjax(ajaxUrl, body, function (result) {
+          if (!result) {
+            showStatus("ارتباط با سرور ناموفق بود؛ وضعیت درخواست مشخص نیست. برای جلوگیری از ذخیرهٔ تکراری، دوباره خودکار تلاش نشد.", true);
             saveBtn.disabled = false;
             saveBtn.removeAttribute("aria-busy");
             saveBtn.classList.remove("is-loading");
-          };
-          xhr.send(payload);
-        }
-
-        if (window.fetch) {
-          usedFetch = true;
-          fetch(ajaxUrl, {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: payload,
-          })
-            .then(function (res) {
-              return res.text().then(function (text) {
-                handleResult(parseResponse(res.ok, res.status, text));
-              });
-            })
-            .catch(function () {
-              tryXhr();
-            });
-        }
-        if (!usedFetch) {
-          tryXhr();
-        }
+            return;
+          }
+          handleResult(result);
+        });
       });
     }
 
