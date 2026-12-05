@@ -19,6 +19,11 @@ add_filter(
 
 add_filter( 'wp_kses_allowed_html', 'jluxe_allow_svg_in_kses_post', 10, 2 );
 
+// Every guest order creates a WooCommerce customer automatically; keep checkout optional for prior login.
+add_filter( 'woocommerce_checkout_registration_enabled', '__return_true' );
+add_filter( 'woocommerce_checkout_registration_required', '__return_false' );
+add_filter( 'woocommerce_checkout_posted_data', 'jluxe_checkout_force_account_creation' );
+
 add_action( 'woocommerce_checkout_create_order', 'jluxe_checkout_store_gift_wrap', 11, 2 );
 add_action( 'woocommerce_checkout_process', 'jluxe_sync_gift_wrap_request', 5 );
 add_action( 'woocommerce_checkout_update_order_review', 'jluxe_sync_gift_wrap_request', 10, 1 );

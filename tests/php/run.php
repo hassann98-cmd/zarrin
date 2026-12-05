@@ -12333,6 +12333,31 @@ check(
 	'Main checkout templates contain no DSN hooks'
 );
 
+// ثبت‌نام خودکار مشتریان مهمان در خرید بدون چک‌باکس.
+$r_auto_account_template = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/form-billing.php' );
+$r_auto_account_hooks = (string) file_get_contents( ABSPATH . 'inc/woocommerce/hooks.php' );
+$r_auto_account_fields = (string) file_get_contents( ABSPATH . 'inc/woocommerce/checkout-fields.php' );
+$r_auto_account_previous_user = $GLOBALS['authenticated_user'] ?? null;
+unset( $GLOBALS['authenticated_user'] );
+$r_auto_account_guest_data = jluxe_checkout_force_account_creation( array( 'billing_email' => 'buyer@example.test' ) );
+$GLOBALS['authenticated_user'] = 7;
+$r_auto_account_logged_data = jluxe_checkout_force_account_creation( array( 'billing_email' => 'member@example.test' ) );
+if ( null === $r_auto_account_previous_user ) { unset( $GLOBALS['authenticated_user'] ); } else { $GLOBALS['authenticated_user'] = $r_auto_account_previous_user; }
+check(
+	false === strpos( $r_auto_account_template, 'id="createaccount"' ) &&
+	false === strpos( $r_auto_account_template, 'name="createaccount"' ) &&
+	false === strpos( $r_auto_account_template, 'ایجاد حساب کاربری؟' ) &&
+	false === strpos( $r_auto_account_template, 'woocommerce-account-fields' ) &&
+	false === strpos( $r_auto_account_template, 'create-account' ) &&
+	false !== strpos( $r_auto_account_hooks, "add_filter( 'woocommerce_checkout_registration_enabled', '__return_true' )" ) &&
+	false !== strpos( $r_auto_account_hooks, "add_filter( 'woocommerce_checkout_registration_required', '__return_false' )" ) &&
+	false !== strpos( $r_auto_account_hooks, "add_filter( 'woocommerce_checkout_posted_data', 'jluxe_checkout_force_account_creation' )" ) &&
+	false !== strpos( $r_auto_account_fields, '$data[\'createaccount\'] = true' ) &&
+	true === $r_auto_account_guest_data['createaccount'] &&
+	! array_key_exists( 'createaccount', $r_auto_account_logged_data ),
+	'Guest checkout automatically creates a WooCommerce customer without showing the create-account checkbox or requiring prior login'
+);
+
 // ریدایرکت به ورود پیامکی و مدیریت آدرس در تسویه‌حساب اصلی.
 $login_source = file_exists( ABSPATH . 'inc/checkout-login.php' ) ? (string) file_get_contents( ABSPATH . 'inc/checkout-login.php' ) : '';
 check(

@@ -11,6 +11,7 @@ const source = fs.readFileSync(new URL("../assets/js/woocommerce.js", import.met
 const cartTemplate = fs.readFileSync(new URL("../woocommerce/cart/cart.php", import.meta.url), "utf8");
 const cartTotalsTemplate = fs.readFileSync(new URL("../woocommerce/cart/cart-totals.php", import.meta.url), "utf8");
 const checkoutTemplate = fs.readFileSync(new URL("../woocommerce/checkout/form-checkout.php", import.meta.url), "utf8");
+const checkoutBillingTemplate = fs.readFileSync(new URL("../woocommerce/checkout/form-billing.php", import.meta.url), "utf8");
 const reviewOrderTemplate = fs.readFileSync(new URL("../woocommerce/checkout/review-order.php", import.meta.url), "utf8");
 const paymentTemplate = fs.readFileSync(new URL("../woocommerce/checkout/payment.php", import.meta.url), "utf8");
 const paymentMethodTemplate = fs.readFileSync(new URL("../woocommerce/checkout/payment-method.php", import.meta.url), "utf8");
@@ -1509,6 +1510,18 @@ test("1.7.355 pressing Enter in the classic shipping step advances to payment in
   assert.equal(blocked.event.defaultPrevented, true, "the native submit is stopped in the shipping step");
   assert.equal(blocked.reachedForm, false, "WooCommerce never receives the submit in the shipping step");
   assert.equal(activeStep(document), "payment", "the Enter submit runs the same validation and advance as the next button");
+});
+
+test("checkout hides the signup checkbox and automatically creates an account for guest orders", () => {
+  const hooks = fs.readFileSync(new URL("../inc/woocommerce/hooks.php", import.meta.url), "utf8");
+  const checkoutFields = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
+  assert.doesNotMatch(checkoutBillingTemplate, /id="createaccount"|name="createaccount"|woocommerce-account-fields|create-account|ایجاد حساب کاربری/);
+  assert.match(hooks, /woocommerce_checkout_registration_enabled', '__return_true/);
+  assert.match(hooks, /woocommerce_checkout_registration_required', '__return_false/);
+  assert.match(hooks, /woocommerce_checkout_posted_data', 'jluxe_checkout_force_account_creation/);
+  assert.match(checkoutFields, /function jluxe_checkout_force_account_creation\( array \$data \): array/);
+  assert.match(checkoutFields, /\$data\['createaccount'\] = true/);
+  assert.doesNotMatch(themeSettingsSource + settingsRenderSource, /checkout_create_account_label/);
 });
 
 test("retired mobile-guided checkout adds no assets to order-pay or new-checkout routes", () => {

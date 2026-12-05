@@ -2145,7 +2145,6 @@ function jluxe_render_cart_checkout_page(): void {
 					'checkout_postcode_label'           => array( 'برچسب کد پستی', false ),
 					'checkout_address_label'            => array( 'برچسب آدرس', false ),
 					'checkout_landline_label'           => array( 'برچسب تلفن ثابت', false ),
-					'checkout_create_account_label'     => array( 'برچسب ایجاد حساب کاربری', false ),
 					'checkout_summary_heading'          => array( 'عنوان خلاصهٔ سفارش', false ),
 					'checkout_shipping_heading'         => array( 'عنوان انتخاب روش ارسال', false ),
 					'checkout_shipping_error'           => array( 'پیام خطای انتخاب روش ارسال', false ),

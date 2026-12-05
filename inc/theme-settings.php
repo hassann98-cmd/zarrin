@@ -426,7 +426,6 @@ function jluxe_theme_settings_defaults(): array {
 				'checkout_postcode_label'      => 'کد پستی',
 				'checkout_address_label'        => 'آدرس',
 				'checkout_landline_label'       => 'تلفن ثابت',
-				'checkout_create_account_label' => 'ایجاد حساب کاربری؟',
 				'checkout_summary_heading'      => 'خلاصه سفارش',
 				'checkout_shipping_heading'     => 'روش ارسال را انتخاب کنید!',
 				'checkout_shipping_error'       => 'روش ارسال را انتخاب کنید.',

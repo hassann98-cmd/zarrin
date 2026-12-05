@@ -20,6 +20,14 @@ function jluxe_cart_checkout_option( string $key, bool $fallback = false ): bool
 	return (bool) jluxe_get_setting( 'cart_checkout.' . $key, $fallback );
 }
 
+/** Checkout customers are registered automatically; do not require prior login or expose a signup toggle. */
+function jluxe_checkout_force_account_creation( array $data ): array {
+	if ( ! is_user_logged_in() ) {
+		$data['createaccount'] = true;
+	}
+	return $data;
+}
+
 /** Gift-wrap labels, price, and note permissions always come from sanitized server settings. */
 function jluxe_get_gift_wrap_config(): array {
 	$settings = jluxe_get_theme_settings()['cart_checkout'] ?? array();
