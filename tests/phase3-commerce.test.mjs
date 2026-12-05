@@ -94,8 +94,8 @@ test('share and gift controls provide mobile native sharing, clipboard fallback 
   assert.match(woo, /navigator\.clipboard\.writeText\(url\)/);
   assert.match(woo, /setTimeout\(function \(\) \{ request\(box\); \}, 350\)/);
   assert.match(woo, /trigger\('update_checkout'\)/);
-  assert.match(read('inc/woocommerce/hooks.php'), /woocommerce_checkout_after_customer_details', 'jluxe_render_gift_wrap_box'/);
-  assert.doesNotMatch(woo, /giftWrap\.style\.display = showShipping/);
+  assert.match(woo, /var giftWrap = document\.querySelector\("\[data-jluxe-gift-wrap\]"\)/);
+  assert.match(woo, /giftWrap\.style\.display = showShipping \? "" : "none"/);
   assert.match(woo, /delete cartUpdatedData\.cartPage/);
   assert.match(woo, /new CustomEvent\('jluxe:cart-updated', \{ detail: cartUpdatedData \}\)/);
   assert.match(woo, /trigger\('updated_cart_totals'\)/);

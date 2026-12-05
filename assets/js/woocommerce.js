@@ -729,51 +729,6 @@ function jluxeHaptic() {
 	});
 })();
 
-/** Keep the separately rendered place-order control in sync with live WooCommerce totals. */
-(function () {
-	var form = document.querySelector("form.checkout");
-	var button = document.getElementById("place_order");
-	if (!form || !button || !window.jQuery) return;
-	var pendingRequests = 0;
-	var refreshPending = false;
-	var error = document.querySelector("[data-jluxe-payment-error]");
-	function setPending(pending) {
-		refreshPending = !!pending;
-		button.disabled = refreshPending;
-		if (refreshPending) button.setAttribute("aria-busy", "true");
-		else button.removeAttribute("aria-busy");
-		if (error && refreshPending) {
-			error.textContent = "در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید.";
-			error.hidden = false;
-			error.setAttribute("data-jluxe-checkout-refresh-pending", "");
-		} else if (error && error.hasAttribute("data-jluxe-checkout-refresh-pending")) {
-			error.hidden = true;
-			error.removeAttribute("data-jluxe-checkout-refresh-pending");
-		}
-	}
-	function isOrderReviewRequest(settings) {
-		return /(?:[?&])wc-ajax=update_order_review(?:&|$)/.test(String(settings && settings.url || ""));
-	}
-	window.jQuery(document.body).on("update_checkout.jluxeCheckoutRefresh", function () { setPending(true); });
-	window.jQuery(document).on("ajaxSend.jluxeCheckoutRefresh", function (_event, _xhr, settings) {
-		if (isOrderReviewRequest(settings)) { pendingRequests += 1; setPending(true); }
-	});
-	window.jQuery(document).on("ajaxComplete.jluxeCheckoutRefresh", function (_event, _xhr, settings) {
-		if (!isOrderReviewRequest(settings)) return;
-		pendingRequests = Math.max(0, pendingRequests - 1);
-		if (pendingRequests === 0) setPending(false);
-	});
-	window.jQuery(document.body).on("updated_checkout.jluxeCheckoutRefresh", function () {
-		if (pendingRequests === 0) setPending(false);
-	});
-	document.addEventListener("submit", function (event) {
-		if (event.target === form && refreshPending) {
-			event.preventDefault();
-			event.stopImmediatePropagation();
-		}
-	}, true);
-})();
-
 /* @jluxe-bundle:cart-checkout:end */
 
 /* @jluxe-bundle:product:start */
@@ -1241,8 +1196,9 @@ function jluxeBindQtyAvailability(form) {
 	 * پیش‌فرضِ [hidden]{display:none} مرورگر با قانونِ .flex هم‌اختصاصیته و
 	 * چون .flex در stylesheet دیرتر میاد (لایه‌ی utility بعد از base)، برنده
 	 * می‌شه — یعنی با وجودِ hidden=true، عنصر همچنان به‌صورتِ flex دیده
-	 * می‌شد. راه‌حل این‌جا: مستقیم style.display رو ست می‌کنیم، نه فقط
-	 * attribute رو.
+	 * می‌شد (دقیقاً همون الگویی که .jluxe-checkout-step-actions [hidden]
+	 * قبلاً برایِ همین مشکل !important گرفته بود). راه‌حل این‌جا: مستقیم
+	 * style.display رو ست می‌کنیم، نه فقط attribute رو.
 	 */
 	function setRowVisible(el, visible) {
 		if (!el) {
@@ -5253,8 +5209,622 @@ function jluxeEnhanceShopSort(root) {
 	}
 })();
 
+/**
+ * گیت‌کردنِ واقعیِ مرحله‌ی «روش پرداخت» توی چک‌اوت (woocommerce/checkout/
+ * form-checkout.php + inc/woocommerce.php: jluxe_render_checkout_stepper).
+ *
+ * طبقِ درخواستِ صریحِ کاربر، «اطلاعات ارسال» (فرم آدرس + انتخابِ روشِ
+ * ارسال) و «نحوه پرداخت» (انتخابِ درگاه) باید دو مرحله‌ی کاملاً جدا حس
+ * بشن — نه این‌که با زدنِ «ادامه»، پرداخت کنارِ همون فرمِ آدرس/روشِ ارسال
+ * ظاهر بشه. پس این‌جا موقعِ رفتن به مرحله‌ی پرداخت، هم #customer_details
+ * (فرمِ آدرس) و هم #jluxe-shipping-section (انتخابِ روشِ ارسال) مخفی
+ * می‌شن — نه فقط #payment که قبلاً تنها چیزِ مخفی‌شده بود.
+ *
+ * همچنین طبقِ درخواستِ صریح، نه روشِ ارسال و نه روشِ پرداخت هیچ‌کدوم از
+ * پیش انتخاب‌شده نیستن (woocommerce/cart/cart-shipping.php و
+ * woocommerce/checkout/payment-method.php دیگه هیچ رادیویی رو pre-check
+ * نمی‌کنن) — پس این‌جا هم قبلِ رفتنِ به مرحله‌ی بعد واقعاً چک می‌کنیم که
+ * کاربر خودش یکی رو زده باشه، وگرنه پیغامِ خطای واقعی نشون می‌دیم.
+ *
+ * چون #jluxe-shipping-section و #payment هر دو داخلِ #order_review
+ * هستن و با هر AJAX ووکامرس (تغییرِ آدرس/روشِ ارسال → updated_checkout)
+ * کاملاً از نو رندر می‌شن، وضعیتِ نمایش/مخفی‌بودن باید رویِ همون رویداد
+ * دوباره اعمال بشه. دکمه‌های «ادامه»/«بازگشت» عمداً بیرونِ #order_review
+ * (بلافاصله بعدش) قرار می‌گیرن تا خودِ همون AJAX پاکشون نکنه.
+ */
+(function () {
+	var form = document.querySelector("form.checkout");
+	var stepper = document.querySelector(".jluxe-checkout-stepper");
+	var orderReview = document.getElementById("order_review");
+	// صفحهٔ پرداختِ سفارشِ موجود (order-pay — بازگشت از درگاه/تلاش مجدد):
+	// فرمِ پیش‌فرضِ ووکامرس (pay_for_order) هم form.checkout و هم
+	// #order_review دارد، ولی مرحله‌بندیِ دوگامیِ چک‌اوتِ جدید این‌جا
+	// معنی ندارد؛ اگر اجرا شود، #payment را مخفی و دکمه‌های اشتباهِ
+	// «بازگشت به سبد خرید»/«نهایی‌سازی سفارش» تزریق می‌کند.
+	if (!form || !orderReview || !window.jQuery || form.getAttribute("data-jluxe-checkout-flow") === "guided" || form.id === "pay_for_order") {
+		return;
+	}
+
+	var CHECK_SVG =
+		'<svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+	var currentStep = "shipping";
+	var checkoutRefreshRequestCount = 0;
+	var checkoutRefreshPending = false;
+	var customerDetails = document.getElementById("customer_details");
+	// آدرسِ واقعیِ سبدِ خرید — از inc/woocommerce.php (wc_get_cart_url())
+	// localize شده؛ قبلاً از یک لینکِ داخلِ #payment خونده می‌شد که دیگه
+	// (طبقِ همین درخواست) اونجا رندر نمی‌شه.
+	var wcCartUrl = (window.jluxeWcSettings && window.jluxeWcSettings.cartUrl) || "/cart/";
+	var checkoutCopy = (window.JLuxeThemeSettings && window.JLuxeThemeSettings.cartCheckout && window.JLuxeThemeSettings.cartCheckout.copy) || {};
+
+	function getCheckoutCopy(key, fallback) {
+		var value = checkoutCopy[key];
+		return typeof value === "string" && value.trim() ? value : fallback;
+	}
+
+	function setStepVisual(id, state) {
+		if (!stepper) {
+			return;
+		}
+		var stepEl = stepper.querySelector('[data-jluxe-step="' + id + '"]');
+		if (!stepEl) {
+			return;
+		}
+		var circle = stepEl.querySelector("[data-jluxe-step-circle]");
+		var label = stepEl.querySelector("[data-jluxe-step-label]");
+		if (!circle) {
+			return;
+		}
+		stepEl.setAttribute("data-jluxe-step-state", state);
+		if ("active" === state) {
+			stepEl.setAttribute("aria-current", "step");
+		} else {
+			stepEl.removeAttribute("aria-current");
+		}
+		circle.classList.remove("border-success", "bg-success", "text-white", "border-primary", "text-primary", "border-border", "text-text-muted");
+		if (label) {
+			label.classList.remove("font-medium", "text-foreground", "text-text-muted");
+		}
+		if (state === "done") {
+			circle.classList.add("border-success", "bg-success", "text-white");
+			circle.innerHTML = CHECK_SVG;
+			if (label) { label.classList.add("text-text-muted"); }
+		} else if (state === "active") {
+			circle.classList.add("border-primary", "text-primary");
+			circle.innerHTML = '<span class="text-caption font-bold">' + circle.getAttribute("data-jluxe-step-number") + "</span>";
+			if (label) { label.classList.add("font-medium", "text-foreground"); }
+		} else {
+			circle.classList.add("border-border", "text-text-muted");
+			circle.innerHTML = '<span class="text-caption font-bold">' + circle.getAttribute("data-jluxe-step-number") + "</span>";
+			if (label) { label.classList.add("text-text-muted"); }
+		}
+	}
+
+	// Prevent a final submit while WooCommerce is recalculating shipping,
+	// taxes, coupons, or gateway-specific fees. The native Woo checkout blocks
+	// #order_review, but this theme renders #place_order outside that fragment.
+	function isOrderReviewUpdateAjax(settings) {
+		var url = settings && settings.url ? String(settings.url) : "";
+		return /(?:[?&])wc-ajax=update_order_review(?:&|$)/.test(url);
+	}
+
+	function setCheckoutRefreshPending(pending) {
+		checkoutRefreshPending = !!pending;
+		applyStepVisibility();
+	}
+
+	// #jluxe-shipping-section/#payment داخل #order_review هستن و با هر
+	// AJAX از نو ساخته می‌شن، پس هر بار از DOM واقعی (نه یک متغیرِ ذخیره‌شده)
+	// خونده می‌شن.
+	function applyStepVisibility() {
+		var shippingSection = document.getElementById("jluxe-shipping-section");
+		var payment = document.getElementById("payment");
+		// wrapper عریضِ جدیدِ روشِ پرداخت (woocommerce/checkout/form-checkout.php)
+		// — برخلافِ #payment، این با AJAX ووکامرس جایگزین نمی‌شه (فرگمنت فقط
+		// روی خودِ .woocommerce-checkout-payment عمل می‌کنه، نه wrapperِ
+		// بیرونیش)، پس همیشه قابلِ‌اعتمادتره؛ ولی هر دو رو با هم toggle
+		// می‌کنیم تا هر جا #payment از نو ساخته شد هم بلافاصله وضعیتِ درست رو
+		// داشته باشه.
+		var paymentColumn = document.getElementById("jluxe-payment-column");
+		// دکمه‌ی «پرداخت» + شرایط — حالا توی سایدبار، کنارِ «بازگشت»
+		// (inc/woocommerce.php: jluxe_render_payment_submit).
+		var paymentSubmit = document.getElementById("jluxe-payment-submit");
+		var noPaymentMethods = payment && payment.querySelector("[data-jluxe-no-payment-methods]");
+		var placeOrderButton = document.getElementById("place_order");
+		var paymentError = document.querySelector("[data-jluxe-payment-error]");
+		if (placeOrderButton) {
+			// Background total refresh disables stale submissions, but is not an
+			// order-submit operation; announce progress in the status text instead
+			// of showing a misleading spinner on the final payment button.
+			placeOrderButton.disabled = !!noPaymentMethods || checkoutRefreshPending;
+			placeOrderButton.removeAttribute("aria-busy");
+		}
+		if (paymentError && checkoutRefreshPending) {
+			paymentError.textContent = getCheckoutCopy(
+				"checkout_totals_updating",
+				"در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید."
+			);
+			paymentError.hidden = false;
+			paymentError.setAttribute("data-jluxe-checkout-refresh-pending", "");
+		} else if (paymentError && paymentError.hasAttribute("data-jluxe-checkout-refresh-pending")) {
+			paymentError.hidden = true;
+			paymentError.removeAttribute("data-jluxe-checkout-refresh-pending");
+		}
+		if (paymentError && noPaymentMethods) {
+			paymentError.textContent = getCheckoutCopy(
+				"checkout_no_payment_methods",
+				"در حال حاضر روش پرداختی در دسترس نیست؛ با پشتیبانی فروشگاه تماس بگیرید."
+			);
+			paymentError.hidden = false;
+			paymentError.setAttribute("data-jluxe-unavailable-gateway", "");
+		} else if (paymentError && paymentError.hasAttribute("data-jluxe-unavailable-gateway")) {
+			paymentError.hidden = true;
+			paymentError.removeAttribute("data-jluxe-unavailable-gateway");
+		}
+		// بخش «آدرس تحویل» (inc/checkout-login.php) بیرونِ #customer_details
+		// رندر می‌شه، پس با مخفی‌شدنِ #customer_details به‌تنهایی مخفی نمی‌شه
+		// و در مرحله‌ی پرداخت بالای ستونِ پرداخت دیده می‌موند — مثلِ
+		// guided که کل پنلِ ارسال مخفی می‌شه، این‌جا هم باید مخفی بشه.
+		var addressSelector = document.querySelector("[data-jluxe-address-selector]");
+		var giftWrap = document.querySelector("[data-jluxe-gift-wrap]");
+		var showShipping = "shipping" === currentStep;
+		if (customerDetails) {
+			customerDetails.style.display = showShipping ? "" : "none";
+		}
+		if (addressSelector) {
+			addressSelector.style.display = showShipping ? "" : "none";
+		}
+		if (giftWrap) {
+			giftWrap.style.display = showShipping ? "" : "none";
+		}
+		if (shippingSection) {
+			shippingSection.style.display = showShipping ? "" : "none";
+		}
+		if (payment) {
+			payment.style.display = showShipping ? "none" : "";
+		}
+		if (paymentColumn) {
+			paymentColumn.hidden = showShipping;
+		}
+		if (paymentSubmit) {
+			paymentSubmit.hidden = showShipping;
+		}
+		if (actions) {
+			actions.hidden = !showShipping;
+		}
+	}
+
+	function hasShippingMethodSelected() {
+		var shippingSection = document.getElementById("jluxe-shipping-section");
+		if (!shippingSection) {
+			return true; // سبد نیازی به ارسال نداره (مثلاً کاملاً محصول دانلودی) — چیزی برای انتخاب نیست.
+		}
+		var radios = shippingSection.querySelectorAll("input.shipping_method");
+		if (!radios.length) {
+			// This section is rendered only for a shippable cart. No radios here
+			// means WooCommerce found no usable rate, not that shipping is optional.
+			return false;
+		}
+		var groups = {};
+		for (var i = 0; i < radios.length; i++) {
+			var name = radios[i].name;
+			if (!(name in groups)) {
+				groups[name] = false;
+			}
+			if (radios[i].checked) {
+				groups[name] = true;
+			}
+		}
+		for (var key in groups) {
+			if (Object.prototype.hasOwnProperty.call(groups, key) && !groups[key]) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	function toggleError(selector, show) {
+		var el = document.querySelector(selector);
+		if (el) {
+			el.hidden = !show;
+		}
+		return el;
+	}
+
+	function scrollCheckoutToTop() {
+		// A deliberate step change should be immediate; smooth scrolling the
+		// entire checkout can make the local shipping/payment switch feel stalled.
+		var root = document.documentElement;
+		var previousScrollBehavior = root.style.scrollBehavior;
+		root.style.scrollBehavior = "auto";
+		try {
+			if (typeof window.scrollTo === "function") {
+				window.scrollTo({ top: 0, behavior: "auto" });
+			} else if (stepper && typeof stepper.scrollIntoView === "function") {
+				stepper.scrollIntoView({ behavior: "auto", block: "start" });
+			}
+		} finally {
+			root.style.scrollBehavior = previousScrollBehavior;
+		}
+	}
 
 
+	/* دکمه‌های مرحله‌ی ارسال پایینِ خلاصه سفارش می‌مانند؛ با تغییر مرحله،
+	 * خود صفحه به ابتدای viewport برمی‌گردد تا استپر و عنوان مرحله دیده شوند. */
+	var actions = document.createElement("div");
+	actions.className = "jluxe-checkout-step-actions jluxe-checkout-action-row";
+	var toCartBtn = document.createElement("a");
+	toCartBtn.href = wcCartUrl;
+	toCartBtn.setAttribute("data-jluxe-checkout-to-cart", "");
+	toCartBtn.className = "jluxe-checkout-action-button jluxe-checkout-action-button--secondary";
+	toCartBtn.textContent = getCheckoutCopy("checkout_back_to_cart_button", "بازگشت به سبد خرید");
+	var nextBtn = document.createElement("button");
+	nextBtn.type = "button";
+	nextBtn.setAttribute("data-jluxe-checkout-next", "");
+	nextBtn.className = "jluxe-checkout-action-button jluxe-checkout-action-button--primary";
+	nextBtn.textContent = getCheckoutCopy("checkout_next_button", "نهایی‌سازی سفارش");
+	actions.appendChild(toCartBtn);
+	actions.appendChild(nextBtn);
+	orderReview.insertAdjacentElement("afterend", actions);
+	var paymentBackBtn = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
+
+	function goToPayment() {
+		currentStep = "payment";
+		setStepVisual("shipping", "done");
+		setStepVisual("payment", "active");
+		applyStepVisibility();
+		nextBtn.hidden = true;
+		toCartBtn.hidden = true;
+		if (paymentBackBtn) {
+			paymentBackBtn.hidden = false;
+		}
+		scrollCheckoutToTop();
+	}
+
+	function goToShipping() {
+		currentStep = "shipping";
+		setStepVisual("shipping", "active");
+		setStepVisual("payment", "pending");
+		applyStepVisibility();
+		nextBtn.hidden = false;
+		toCartBtn.hidden = false;
+		if (paymentBackBtn) {
+			paymentBackBtn.hidden = true;
+		}
+		toggleError('[data-jluxe-payment-error]', false);
+		scrollCheckoutToTop();
+	}
+
+	/*
+	 * باگِ واقعیِ گزارش‌شده (با تستِ زنده پیدا شد): فیلدهای الزامیِ فرمِ آدرس
+	 * رو خالی می‌ذاشتیم و «نهایی‌سازی سفارش» بدونِ هیچ مانعی به مرحله‌ی
+	 * پرداخت می‌رفت. علتِ واقعی: چکِ قبلی روی pseudo-class بومیِ مرورگر
+	 * (:invalid) بود، ولی خودِ ووکامرس (woocommerce_form_field در
+	 * wc-template-functions.php) هیچ‌وقت attribute واقعیِ HTML5
+	 * required="required" رو روی input نمی‌ذاره — فقط کلاسِ CSS
+	 * validate-required روی <p class="form-row"> و aria-required روی خودِ
+	 * input. یعنی هیچ فیلدی هیچ‌وقت واقعاً :invalid نمی‌شد، پس اون چک همیشه
+	 * بی‌اثر بود. اصلاح: همون قراردادِ خودِ ووکامرس رو پیاده می‌کنیم —
+	 * دقیقاً همون چیزی که assets/frontend/checkout.js خودِ ووکامرس موقعِ
+	 * submit واقعی روی .validate-required:visible انجام می‌ده (کلاسِ
+	 * woocommerce-invalid/woocommerce-invalid-required-field که CSS
+	 * قرمزِ globals.css روش سوار می‌شه) — نه یک اعتبارسنجیِ ابداعیِ جدید.
+	 */
+	function findFirstInvalidRequiredField() {
+		var checkoutSettings = window.JLuxeThemeSettings && window.JLuxeThemeSettings.cartCheckout;
+		var postcodeSetting = checkoutSettings && checkoutSettings.require_postcode_for_post;
+		var requirePostcodeForPost = false !== postcodeSetting && 0 !== postcodeSetting && "0" !== postcodeSetting;
+		var selectedPostMethod = form && form.querySelector('input.shipping_method:checked[data-jluxe-shipping-kind="post"]');
+		var shipToDifferentAddress = form && form.querySelector('#ship-to-different-address-checkbox, input[name="ship_to_different_address"]');
+		var useShippingAddress = !!(shipToDifferentAddress && shipToDifferentAddress.checked);
+		var destinationPostcode = form && form.querySelector(useShippingAddress ? '#shipping_postcode' : '#billing_postcode');
+		if (requirePostcodeForPost && selectedPostMethod && destinationPostcode && String(destinationPostcode.value || "").trim() === "") {
+			// A separately selected shipping address is validated on its own
+			// WooCommerce field below; never block it because billing postcode is empty.
+			if (useShippingAddress) {
+				var destinationPostcodeRow = destinationPostcode.closest(".form-row");
+				destinationPostcode.setAttribute("aria-invalid", "true");
+				if (destinationPostcodeRow) {
+					destinationPostcodeRow.classList.add("woocommerce-invalid", "woocommerce-invalid-required-field");
+				}
+				return destinationPostcodeRow || destinationPostcode;
+			}
+			var addressSelector = document.querySelector("[data-jluxe-address-selector]");
+			var addressStatus = addressSelector && addressSelector.querySelector("[data-jluxe-address-status]");
+			if (addressSelector) {
+				var checkedAddress = addressSelector.querySelector("[data-jluxe-address-option]:checked");
+				var checkedCard = checkedAddress && checkedAddress.closest("[data-jluxe-address-card]");
+				var editAddress = checkedCard && checkedCard.querySelector("[data-jluxe-address-edit]");
+				if (editAddress) {
+					editAddress.click();
+				} else {
+					var addressForm = addressSelector.querySelector("[data-jluxe-address-form]");
+					var addressToggle = addressSelector.querySelector("[data-jluxe-address-toggle]");
+					if (addressForm && addressForm.hidden && addressToggle) addressToggle.click();
+				}
+				var editablePostcode = addressSelector.querySelector('[data-jluxe-new-field="postcode"]');
+				if (editablePostcode) editablePostcode.focus();
+				else if (editAddress) editAddress.focus();
+				if (typeof addressSelector.scrollIntoView === "function") addressSelector.scrollIntoView({ behavior: "smooth", block: "center" });
+			}
+			if (addressStatus) {
+				addressStatus.textContent = "برای ارسال پستی، کد پستی نشانیِ انتخاب‌شده لازم است؛ اگر کد پستی ندارید، گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید.";
+				addressStatus.hidden = false;
+				addressStatus.classList.add("is-error");
+				return addressStatus;
+			}
+			if (addressSelector) return addressSelector;
+		}
+		if (!customerDetails || !window.jQuery) {
+			return null;
+		}
+		var $ = window.jQuery;
+		var $nativeFields = $(customerDetails).find("input, select, textarea").filter(":visible");
+		var $firstNativeInvalid = null;
+		$nativeFields.each(function () {
+			var field = this;
+			if (typeof field.checkValidity !== "function" || false === field.willValidate) {
+				return;
+			}
+			var row = field.closest(".form-row");
+			if (!field.checkValidity()) {
+				field.setAttribute("aria-invalid", "true");
+				if (row) {
+					row.classList.add("woocommerce-invalid");
+				}
+				if (!$firstNativeInvalid) {
+					$firstNativeInvalid = row || field;
+				}
+			} else {
+				field.removeAttribute("aria-invalid");
+				if (row) {
+					row.classList.remove("woocommerce-invalid", "woocommerce-invalid-required-field");
+				}
+			}
+		});
+		if ($firstNativeInvalid) {
+			return $firstNativeInvalid;
+		}
+		var $rows = $(customerDetails).find(".validate-required:visible");
+		var $firstInvalid = null;
+		$rows.each(function () {
+			var $row = $(this);
+			var $input = $row.find("input.input-text, select, textarea, input:checkbox");
+			if (!$input.length) {
+				return;
+			}
+			var isEmpty = $input.is(":checkbox") ? !$input.is(":checked") : $input.val() === "" || $input.val() === null;
+			if (isEmpty) {
+				$row.addClass("woocommerce-invalid woocommerce-invalid-required-field");
+				if (!$firstInvalid) {
+					$firstInvalid = $row;
+				}
+			} else {
+				$row.removeClass("woocommerce-invalid woocommerce-invalid-required-field");
+			}
+		});
+		if ($firstInvalid) {
+			return $firstInvalid[0];
+		}
+		// فیلدهای هویت (نام/نام خانوادگی/تلفن) در بخش «آدرس تحویل» هستند و
+		// form-row نیستند؛ اگر خالی باشند، ثبت سفارش در فیلد مخفی ووکامرس
+		// می‌خورد. پس این‌جا هم بررسی می‌شوند.
+		var identityFields = form.querySelectorAll("[data-jluxe-identity-field]");
+		for (var i = 0; i < identityFields.length; i++) {
+			var field = identityFields[i];
+			if (String(field.value || "").trim() === "") {
+				field.setAttribute("aria-invalid", "true");
+				field.classList.add("jluxe-identity-invalid");
+				return field.closest(".jluxe-checkout-addresses__field") || field;
+			}
+			field.removeAttribute("aria-invalid");
+			field.classList.remove("jluxe-identity-invalid");
+		}
+		// استان/شهر (billing_state/billing_city) در آکاردئونِ آدرس‌اند و ممکن
+		// است مخفی باشند؛ اگر خالی باشند، ثبت سفارش می‌خورد. پس صراحتاً
+		// بررسی می‌شوند تا کاربر قبل از مرحلهٔ پرداخت بفهمد.
+		var stateField = document.getElementById("billing_state");
+		var cityField = document.getElementById("billing_city");
+		if (stateField && String(stateField.value || "").trim() === "") {
+			return stateField.closest(".form-row") || stateField;
+		}
+		if (cityField && String(cityField.value || "").trim() === "") {
+			return cityField.closest(".form-row") || cityField;
+		}
+		return null;
+	}
+
+	nextBtn.addEventListener("click", function () {
+		var invalid = findFirstInvalidRequiredField();
+		if (invalid) {
+			invalid.scrollIntoView({ behavior: "smooth", block: "center" });
+			var focusable = invalid.querySelector("input, select, textarea");
+			if (focusable) {
+				focusable.focus();
+			}
+			return;
+		}
+		if (!hasShippingMethodSelected()) {
+			var errorEl = toggleError('[data-jluxe-shipping-error]', true);
+			var shippingSection = document.getElementById("jluxe-shipping-section");
+			var shippingRates = shippingSection ? shippingSection.querySelectorAll("input.shipping_method") : [];
+			var noShippingRates = !!shippingSection && !shippingRates.length;
+			if (errorEl && noShippingRates) {
+				errorEl.textContent = getCheckoutCopy(
+					"checkout_no_shipping_methods",
+					"برای این نشانی روش ارسالی در دسترس نیست؛ نشانی را بررسی کنید یا با پشتیبانی تماس بگیرید."
+				);
+			}
+			var shippingErrorTarget = errorEl || shippingSection;
+			if (shippingErrorTarget) {
+				shippingErrorTarget.scrollIntoView({ behavior: "smooth", block: "center" });
+			}
+			return;
+		}
+		toggleError('[data-jluxe-shipping-error]', false);
+		goToPayment();
+	});
+	if (paymentBackBtn) {
+		paymentBackBtn.addEventListener("click", goToShipping);
+	}
+
+	// با تغییر روش ارسال/پرداخت، فقط خطای قبلی پاک می‌شود؛ تغییر درگاه به‌تنهایی
+	// مبلغ سفارش را عوض نمی‌کند و نباید باعث refresh یا حالتِ در حال بارگذاری شود.
+	document.addEventListener("change", function (event) {
+		if (event.target && event.target.classList && event.target.classList.contains("shipping_method")) {
+			toggleError('[data-jluxe-shipping-error]', false);
+		}
+		if (event.target && event.target.classList && event.target.classList.contains("payment_method")) {
+			toggleError('[data-jluxe-payment-error]', false);
+		}
+	});
+	/*
+	 * در مرحلهٔ ارسال، زدنِ Enter داخلِ هر فیلدِ متنی فرم را submit می‌کند
+	 * و ووکامرس مستقیم سفارش را می‌سازد — یعنی مرحلهٔ پرداخت (انتخابِ
+	 * درگاه) کاملاً دور زده می‌شود. مثلِ حالتِ guided، این‌جا هم submitِ
+	 * مرحلهٔ ارسال متوقف و همان منطقِ دکمهٔ «نهایی‌سازی سفارش» (اعتبارسنجی
+	 * + انتقال به پرداخت) اجرا می‌شود.
+	 */
+	document.addEventListener(
+		"submit",
+		function (event) {
+			if (event.target !== form || "shipping" !== currentStep) {
+				return;
+			}
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			nextBtn.click();
+		},
+		true
+	);
+	/*
+	 * روشِ پرداخت هم دیگه از پیش انتخاب نیست، پس قبلِ اجازه‌دادنِ submitِ
+	 * واقعیِ فرم (که خودِ اسکریپتِ چک‌اوتِ ووکامرس روی همین رویداد گوش
+	 * می‌ده و پردازشِ AJAX سفارش رو شروع می‌کنه) چک می‌کنیم یک درگاه واقعاً
+	 * انتخاب شده. capture:true عمداً استفاده شده — این‌طوری این listener
+	 * تضمینی، مستقل از ترتیبِ لودِ اسکریپت‌ها، زودتر از هر listenerِ
+	 * دیگه‌ای (از جمله خودِ ووکامرس) روی همین submit اجرا می‌شه؛
+	 * stopImmediatePropagation جلوی رسیدنِ رویداد به اون listenerها رو
+	 * کاملاً می‌گیره، نه فقطِ preventDefault.
+	 */
+	document.addEventListener(
+		"submit",
+		function (event) {
+			if (event.target !== form || "payment" !== currentStep) {
+				return;
+			}
+			if (checkoutRefreshPending) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				var refreshError = toggleError('[data-jluxe-payment-error]', true);
+				if (refreshError) {
+					refreshError.textContent = getCheckoutCopy(
+						"checkout_totals_updating",
+						"در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید."
+					);
+					refreshError.setAttribute("data-jluxe-checkout-refresh-pending", "");
+					refreshError.scrollIntoView({ behavior: "smooth", block: "center" });
+				}
+				return;
+			}
+			var payment = document.getElementById("payment");
+			var methodRadios = payment ? payment.querySelectorAll("input.payment_method") : [];
+			if (!methodRadios.length) {
+				var noPaymentMethods = payment && payment.querySelector("[data-jluxe-no-payment-methods]");
+				if (noPaymentMethods) {
+					event.preventDefault();
+					event.stopImmediatePropagation();
+					var unavailableError = toggleError('[data-jluxe-payment-error]', true);
+					if (unavailableError) {
+						unavailableError.scrollIntoView({ behavior: "smooth", block: "center" });
+					}
+				}
+				return; // Zero-total orders need no gateway; paid orders with no methods are blocked above.
+			}
+			var chosen = payment.querySelectorAll("input.payment_method:checked").length > 0;
+			if (!chosen) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				var errorEl = toggleError('[data-jluxe-payment-error]', true);
+				if (errorEl) {
+					errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
+				}
+			}
+		},
+		true
+	);
+
+	/*
+	 * باگِ واقعیِ گزارش‌شده (با تستِ زنده پیدا شد): با اینکه دیگه
+	 * payment-method.php رادیوی درگاه رو pre-check نمی‌کنه، وقتی فقط یک
+	 * درگاهِ پرداخت فعال باشه، خودِ اسکریپتِ هسته‌ی ووکامرس
+	 * (assets/js/frontend/checkout.js) مستقل از تمپلیت، همون تنها رادیو
+	 * رو با جاوااسکریپت خودش دوباره checked می‌کنه (رفتارِ استانداردِ
+	 * خودِ ووکامرس برای «وقتی فقط یک انتخاب هست»). چون طبقِ درخواستِ صریحِ
+	 * کاربر روشِ پرداخت هم نباید هیچ‌وقت از پیش انتخاب‌شده باشه، این‌جا
+	 * دقیقاً همون رفتارِ خودکارِ ووکامرس رو (فقط همین یک مورد، نه هیچ
+	 * منطقِ دیگه‌ای از چک‌اوت) خنثی می‌کنیم — با تأخیرِ کوتاه تا مطمئن
+	 * بشیم بعد از اجرای اسکریپتِ خودِ ووکامرس اجرا می‌شه، نه قبلش.
+	 */
+	var jluxeManualPaymentMethod = null;
+	document.addEventListener("change", function (event) {
+		if (event.isTrusted && event.target.matches("#payment input.payment_method") && event.target.checked) {
+			jluxeManualPaymentMethod = event.target.value;
+		}
+	}, true);
+	function clearAutoSelectedPaymentMethod() {
+		var payment = document.getElementById("payment");
+		if (!payment) {
+			return;
+		}
+		var radios = payment.querySelectorAll("input.payment_method");
+		if (jluxeManualPaymentMethod) {
+			var selected = Array.prototype.find.call(radios, function (radio) { return radio.value === jluxeManualPaymentMethod; });
+			if (selected) {
+				if (!selected.checked) window.jQuery(selected).trigger("click");
+				return;
+			}
+		}
+		if (radios.length !== 1 || !radios[0].checked) {
+			return;
+		}
+		radios[0].checked = false;
+		var box = payment.querySelector(".payment_box.payment_method_" + radios[0].value.replace(/[^a-zA-Z0-9_-]/g, ""));
+		if (box) {
+			box.style.display = "none";
+		}
+	}
+
+	window.jQuery(document.body).on("update_checkout.jluxeCheckoutRefresh", function () {
+		setCheckoutRefreshPending(true);
+	});
+	window.jQuery(document).on("ajaxSend.jluxeCheckoutRefresh", function (_event, _xhr, settings) {
+		if (!isOrderReviewUpdateAjax(settings)) {
+			return;
+		}
+		checkoutRefreshRequestCount += 1;
+		setCheckoutRefreshPending(true);
+	});
+	window.jQuery(document).on("ajaxComplete.jluxeCheckoutRefresh", function (_event, _xhr, settings) {
+		if (!isOrderReviewUpdateAjax(settings)) {
+			return;
+		}
+		checkoutRefreshRequestCount = Math.max(0, checkoutRefreshRequestCount - 1);
+		if (0 === checkoutRefreshRequestCount) {
+			setCheckoutRefreshPending(false);
+		}
+	});
+	applyStepVisibility();
+	window.jQuery(document.body).on("updated_checkout", function () {
+		if (0 === checkoutRefreshRequestCount) {
+			setCheckoutRefreshPending(false);
+		} else {
+			applyStepVisibility();
+		}
+		setTimeout(clearAutoSelectedPaymentMethod, 50);
+	});
+	setTimeout(clearAutoSelectedPaymentMethod, 50);
+})();
 
 /* @jluxe-bundle:cart-checkout:end */
 

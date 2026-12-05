@@ -894,7 +894,7 @@ test("R184 the optional assistant waits until after page load and stays outside 
   // Keep the initial closure within 100.5 kB while recent-search storage helpers
   // remain synchronous in Header and MiniCart renders the optional gift-wrap fee;
   // discovery UI/CSS and assistant UI stay out of this island.
-  assert.ok(gzipBytes >= 90_000 && gzipBytes <= 100_500, `gzip closure is ${gzipBytes} bytes`);
+  assert.ok(gzipBytes >= 90_000 && gzipBytes < 100_500, `gzip closure is ${gzipBytes} bytes`);
 
   const staticClosure = new Set();
   visit("src/main.js", staticClosure);

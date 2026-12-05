@@ -104,10 +104,11 @@ test("address selector renders saved addresses and identity from OTP", () => {
   assert.match(php, /data-jluxe-address-selector/);
 });
 
-test("address selector is wired into the single standard checkout layout", () => {
-  const checkout = read("woocommerce/checkout/form-checkout.php");
-  assert.match(checkout, /jluxe_render_address_selector\(\)/);
-  assert.doesNotMatch(checkout, /form-checkout-guided/);
+test("address selector is wired into both classic and guided layouts", () => {
+  const classic = read("woocommerce/checkout/form-checkout.php");
+  const guided = exists("woocommerce/checkout/form-checkout-guided.php") ? read("woocommerce/checkout/form-checkout-guided.php") : "";
+  assert.match(classic, /jluxe_render_address_selector\(\)/);
+  if (guided) assert.match(guided, /jluxe_render_address_selector\(\)/);
   const functions = read("functions.php");
   assert.match(functions, /inc\/checkout-login\.php/);
 });
@@ -270,11 +271,11 @@ test("Persian and Arabic digits are converted before the address is saved", () =
   assert.match(js, /٠١٢٣٤٥٦٧٨٩/);
 });
 
-test("the address selector remains in the single visible standard checkout form", () => {
-  const checkout = read("woocommerce/checkout/form-checkout.php");
-  assert.match(checkout, /jluxe_render_address_selector\(\)/);
-  assert.doesNotMatch(checkout, /form-checkout-guided|data-jluxe-checkout-back/);
-  assert.doesNotMatch(read("assets/js/woocommerce.js"), /addressSelector\.style\.display/);
+test("classic checkout hides the address selector on the payment step", () => {
+  const js = read("assets/js/woocommerce.js");
+  // بخش «آدرس تحویل» بیرونِ #customer_details است؛ باید صراحتاً toggle شود.
+  assert.match(js, /data-jluxe-address-selector/);
+  assert.match(js, /addressSelector\.style\.display = showShipping \? "" : "none"/);
 });
 
 test("order-pay endpoint is excluded from the OTP login redirect", () => {
@@ -299,14 +300,14 @@ test("editing a billing/shipping meta address skips the saved-list write", () =>
   assert.match(php, /if \( ! \$is_meta_address \) \{\s*\n\s*update_user_meta\( \$user_id, 'jluxe_saved_addresses', \$saved \);\s*\n\s*\}/);
 });
 
-test("identity fields are presented within the single standard checkout form", () => {
-  const login = read("inc/checkout-login.php");
-  const checkout = read("woocommerce/checkout/form-checkout.php");
-  assert.match(login, /data-jluxe-identity-field="first_name"/);
-  assert.match(login, /data-jluxe-identity-field="last_name"/);
-  assert.match(login, /data-jluxe-identity-field="phone"/);
-  assert.match(checkout, /jluxe_render_address_selector\(\)/);
-  assert.doesNotMatch(read("assets/js/woocommerce.js"), /jluxe-identity-invalid|data-jluxe-checkout-next/);
+test("identity fields are validated before proceeding in both layouts", () => {
+  const guided = exists("assets/js/checkout-guided.js") ? read("assets/js/checkout-guided.js") : "";
+  if (guided) { assert.match(guided, /data-jluxe-identity-field/); assert.match(guided, /jluxe-identity-invalid/); }
+  const classic = read("assets/js/woocommerce.js");
+  assert.match(classic, /data-jluxe-identity-field/);
+  assert.match(classic, /jluxe-identity-invalid/);
+  const css = read("assets/css/checkout-login.css");
+  assert.match(css, /jluxe-identity-invalid/);
 });
 
 test("checkout buttons have press, hover-lift, disabled and loading-spinner effects", () => {
@@ -331,25 +332,21 @@ test("checkout buttons have press, hover-lift, disabled and loading-spinner effe
   assert.match(loginCss, /jluxe-checkout-addresses__action:focus-visible/);
 });
 
-test("a first-time customer opens the address dialog only after an explicit click", () => {
+test("first-time users with no saved address get the new-address accordion auto-opened", () => {
   const js = read("assets/js/checkout-login.js");
-  const php = read("inc/checkout-login.php");
-  assert.match(php, /<dialog class="jluxe-checkout-addresses__form jluxe-checkout-addresses__dialog"[^>]*data-jluxe-address-form/);
-  assert.match(js, /form\.showModal\(\)/);
-  assert.match(js, /form\.addEventListener\("cancel"/);
-  assert.match(js, /event\.target === form/);
-  assert.match(js, /function formIsOpen\(\)/);
-  assert.doesNotMatch(js, /setFormOpen\(true\);\s*}\s*}\s*\n\s*if \(document\.readyState/);
+  // اگر کارتی انتخاب نشده (لیست خالی)، آکاردئون باز می‌شود تا استان/شهر
+  // همان‌جا پر شود و در submit خالی نماند.
+  assert.match(js, /کاربر بار اول \(هیچ آدرس ذخیره‌شده‌ای نیست\)/);
+  assert.match(js, /setFormOpen\(true\)/);
 });
 
-test("province and city remain required and server-validated in the standard checkout", () => {
-  const fields = read("inc/woocommerce/checkout-fields.php");
-  const hooks = read("inc/woocommerce/hooks.php");
-  assert.match(fields, /\$fields\['billing'\]\['billing_state'\]\['required'\]\s*=\s*true/);
-  assert.match(fields, /\$fields\['billing'\]\['billing_city'\]\['required'\]\s*=\s*true/);
-  assert.match(fields, /function jluxe_validate_checkout_iran_city_province/);
-  assert.match(hooks, /jluxe_validate_checkout_iran_city_province/);
-  assert.doesNotMatch(read("assets/js/woocommerce.js"), /payment step|checkout-next/);
+test("province and city are validated before proceeding to payment in both layouts", () => {
+  const classic = read("assets/js/woocommerce.js");
+  assert.match(classic, /استان\/شهر \(billing_state\/billing_city\) در آکاردئونِ آدرس‌اند/);
+  assert.match(classic, /getElementById\("billing_state"\)/);
+  assert.match(classic, /getElementById\("billing_city"\)/);
+  const guided = exists("assets/js/checkout-guided.js") ? read("assets/js/checkout-guided.js") : "";
+  if (guided) { assert.match(guided, /استان\/شهر در آکاردئونِ آدرس‌اند/); assert.match(guided, /getElementById\("billing_state"\)/); }
 });
 
 test("OTP login redirect is skipped when the cart is empty", () => {
@@ -499,8 +496,7 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
         '<input type="radio" checked value="billing" data-jluxe-address-option>' +
         '<span hidden data-jluxe-address-data></span><button type="button" data-jluxe-address-edit>ویرایش</button>' +
       '</article></div><button type="button" data-jluxe-address-toggle>آدرس جدید</button>' +
-      '<div data-jluxe-address-form><input data-jluxe-identity-field="first_name" value="نام"><input data-jluxe-identity-field="last_name" value="خانوادگی"><input data-jluxe-identity-field="phone" value="09120000000">' +
-        '<input data-jluxe-new-field="first_name"><input data-jluxe-new-field="last_name"><input data-jluxe-new-field="phone">' +
+      '<div data-jluxe-address-form><input data-jluxe-identity-field="first_name"><input data-jluxe-identity-field="last_name"><input data-jluxe-identity-field="phone">' +
         '<input data-jluxe-new-field="postcode" id="jluxe-new-address-postcode">' +
         '<label for="jluxe-new-address-postcode">کد پستی جدید</label>' +
         '<input type="checkbox" class="jluxe-unknown-postcode-checkbox" id="jluxe-unknown-postcode-jluxe-new-address-postcode" data-jluxe-postcode-target="jluxe-new-address-postcode">' +
@@ -545,9 +541,6 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
   const newCheckbox = document.getElementById("jluxe-unknown-postcode-jluxe-new-address-postcode");
   document.querySelector("[data-jluxe-address-edit]").click();
   assert.equal(newPostcode.value, postcode);
-  assert.equal(document.querySelector('[data-jluxe-new-field="first_name"]').value, "الف");
-  assert.equal(document.querySelector('[data-jluxe-new-field="last_name"]').value, "ب");
-  assert.equal(document.querySelector('[data-jluxe-new-field="phone"]').value, "09120000000");
   assert.equal(newCheckbox.checked, true, "editing a saved address synchronizes its postcode checkbox");
   assert.equal(newPostcode.hidden, true);
   assert.equal(newPostcode.labels[0].hidden, true);
@@ -585,8 +578,6 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
     } })) ,
   });
   toggle.click();
-  assert.equal(document.querySelector('[data-jluxe-new-field="first_name"]').value, "الف", "new-address modal pre-fills the currently selected recipient identity");
-  assert.equal(document.querySelector('[data-jluxe-new-field="phone"]').value, "09120000000", "new-address modal pre-fills the saved checkout phone");
   document.querySelector('[data-jluxe-identity-field="first_name"]').value = "نام";
   document.querySelector('[data-jluxe-identity-field="last_name"]').value = "خانوادگی";
   document.getElementById("billing_state").value = "FAR";

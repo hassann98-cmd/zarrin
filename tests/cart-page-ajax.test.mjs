@@ -32,6 +32,7 @@ function bootCart({ rows = [cartRow("line-a", 1, "10")], onRequest } = {}) {
   const dom = new JSDOM(
     `<!doctype html><html><body>
       <div class="woocommerce" id="woocommerce-root">
+        <nav class="jluxe-checkout-stepper" aria-label="مراحل خرید"><ol><li>سبد</li></ol></nav>
         <div class="woocommerce-notices-wrapper"><p>notice</p></div>
         <div data-jluxe-cart-page-content>
           <form class="woocommerce-cart-form"><div class="woocommerce-cart-form__contents">${rows.join("")}</div>
@@ -60,7 +61,7 @@ function bootCart({ rows = [cartRow("line-a", 1, "10")], onRequest } = {}) {
   return { dom, window, calls, updateButtonClicks: () => updateButtonClicks };
 }
 
-function quantitySnapshot({ items, isEmpty = false, totalsHtml = '<div class="cart_totals"><span data-cart-total>30</span></div>', emptyHtml = '<div data-jluxe-cart-page-content><p class="empty-state">سبد خالی</p></div>', itemCount = 3 }) {
+function quantitySnapshot({ items, isEmpty = false, totalsHtml = '<div class="cart_totals"><span data-cart-total>30</span></div>', emptyHtml = '<nav class="jluxe-checkout-stepper">step</nav><div data-jluxe-cart-page-content><p class="empty-state">سبد خالی</p></div>', itemCount = 3 }) {
   return {
     items,
     itemCount,
@@ -149,14 +150,15 @@ test("remove cancels an unsent quantity update, prevents navigation and refreshe
   assert.equal(document.querySelector('[data-jluxe-cart-item-key="line-a"]'), null);
   assert.equal(document.querySelector('[data-jluxe-cart-item-key="line-b"] [data-jluxe-cart-item-total]').innerHTML, "<b>9</b>");
   assert.equal(document.querySelector(".cart_totals [data-cart-total]").textContent, "9");
+  assert.equal(document.querySelector(".jluxe-checkout-stepper").textContent.trim(), "سبد");
 });
 
-test("removing the last item swaps in the server's empty-cart content without stale checkout progress UI", async (t) => {
+test("removing the last item swaps in the server's empty-cart content without duplicating the stepper", async (t) => {
   const snapshot = quantitySnapshot({
     items: [],
     isEmpty: true,
     itemCount: 0,
-    emptyHtml: '<div class="mx-auto w-full max-w-[600px] px-4 py-16 text-center" data-jluxe-cart-page-content><p class="empty-state">سبد خالی</p></div>',
+    emptyHtml: '<nav class="jluxe-checkout-stepper">duplicate</nav><div class="mx-auto w-full max-w-[600px] px-4 py-16 text-center" data-jluxe-cart-page-content><p class="empty-state">سبد خالی</p></div>',
   });
   const { dom, window, calls } = bootCart({ onRequest: () => Promise.resolve({ success: true, data: snapshot }) });
   t.after(() => window.close());
@@ -167,7 +169,7 @@ test("removing the last item swaps in the server's empty-cart content without st
   await wait(window);
 
   assert.equal(calls[0].fields.op, "remove");
-  assert.equal(document.querySelector(".jluxe-checkout-stepper"), null);
+  assert.equal(document.querySelectorAll(".jluxe-checkout-stepper").length, 1);
   assert.equal(document.querySelector("[data-jluxe-cart-page-content] .empty-state").textContent, "سبد خالی");
   assert.equal(document.querySelector("[data-jluxe-cart-page-content]").classList.contains("max-w-[600px]"), true, "the actual empty-template wrapper replaces the populated-cart layout");
   assert.equal(document.querySelector("form.woocommerce-cart-form"), null);

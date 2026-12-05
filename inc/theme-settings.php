@@ -370,6 +370,9 @@ function jluxe_theme_settings_defaults(): array {
 			'gift_wrap_description'           => '',
 			'gift_wrap_note_enabled'          => true,
 			'payment_adjustments'             => array(),
+			'checkout_layout'                 => 'classic',
+			'checkout_map_enabled'            => true,
+			'show_stepper'                    => true,
 			'show_cart_coupon'                => true,
 			'cart_fragments_compatibility'    => false,
 			'cart_empty_message_enabled'      => false,
@@ -407,6 +410,10 @@ function jluxe_theme_settings_defaults(): array {
 				'cart_empty_title'              => 'سبد خرید شما خالی است',
 				'cart_empty_message'            => '',
 				'cart_empty_return'             => 'بازگشت به فروشگاه',
+				'checkout_step_cart'            => 'بررسی سبد خرید',
+				'checkout_step_shipping'        => 'اطلاعات ارسال',
+				'checkout_step_payment'         => 'نحوه پرداخت',
+				'checkout_step_done'            => 'پایان خرید',
 				'checkout_no_js_notice'         => 'جاوااسکریپت فعال نیست؛ فرم کامل به‌صورت یک‌صفحه‌ای نمایش داده شده است. پیش از ثبت سفارش، مبلغ را با دکمهٔ «به‌روزرسانی مبلغ» بررسی کنید.',
 				'checkout_no_js_back'           => 'بازگشت به سبد خرید',
 				'checkout_billing_heading'      => 'اطلاعات ارسال',
@@ -430,6 +437,9 @@ function jluxe_theme_settings_defaults(): array {
 				'checkout_payment_heading'      => 'روش پرداخت',
 				'checkout_no_payment_methods'   => 'در حال حاضر روش پرداختی در دسترس نیست. لطفاً با پشتیبانی تماس بگیرید.',
 				'checkout_payment_details_prompt' => 'برای مشاهدهٔ روش‌های پرداخت، اطلاعات خود را تکمیل کنید.',
+				'checkout_next_button'           => 'نهایی‌سازی سفارش',
+				'checkout_back_to_cart_button'  => 'بازگشت به سبد خرید',
+				'checkout_back_button'          => 'بازگشت',
 				'checkout_place_order_button'   => 'پرداخت',
 				'checkout_order_notes_label'    => 'توضیحات سفارش',
 				'checkout_order_notes_placeholder' => 'توضیحی که نیاز است در رابطه با سفارش بیان کنید',
@@ -1439,13 +1449,6 @@ function jluxe_get_theme_settings( bool $refresh = false ): array {
 	}
 
 	$cached = jluxe_array_merge_deep( jluxe_theme_settings_defaults(), $stored );
-	// Strip removed stage/mobile-checkout controls from legacy saved options.
-	foreach ( array( 'checkout_layout', 'checkout_map_enabled', 'show_stepper' ) as $retired_checkout_setting ) {
-		unset( $cached['cart_checkout'][ $retired_checkout_setting ] );
-	}
-	foreach ( array( 'checkout_step_cart', 'checkout_step_shipping', 'checkout_step_payment', 'checkout_step_done', 'checkout_next_button', 'checkout_back_button', 'checkout_back_to_cart_button' ) as $retired_checkout_copy ) {
-		unset( $cached['cart_checkout']['copy'][ $retired_checkout_copy ] );
-	}
 	return function_exists( 'jluxe_visual_builder_filter_frontend_settings_for_preview' )
 		? jluxe_visual_builder_filter_frontend_settings_for_preview( $cached )
 		: $cached;
@@ -3403,7 +3406,7 @@ function jluxe_categories_mega_menu_style( array $config ): string {
 function jluxe_localize_public_settings(): void {
 	$settings = jluxe_get_theme_settings();
 	$categories_menu = jluxe_categories_mega_menu_config();
-	$include_iran_cities = ( function_exists( 'is_checkout' ) && is_checkout() ) || ( function_exists( 'is_cart' ) && is_cart() );
+	$include_iran_cities = function_exists( 'is_checkout' ) && is_checkout();
 	if ( $include_iran_cities && function_exists( 'is_order_received_page' ) && is_order_received_page() ) {
 		$include_iran_cities = false;
 	}
@@ -3449,7 +3452,6 @@ function jluxe_localize_public_settings(): void {
 			'cartCheckout'     => $settings['cart_checkout'],
 			// v1.7.58 checkout contract: ship the province-scoped map only on forms that use it.
 			'iranCities'       => $iran_cities,
-			'iranCitiesVersion' => function_exists( 'jluxe_iran_cities' ) ? implode( '-', array_filter( array( @filemtime( JLUXE_THEME_DIR . '/inc/data/iran-cities.json' ), @filemtime( JLUXE_THEME_DIR . '/inc/woocommerce/checkout-fields.php' ) ) ) ) : 'bundled-iran-cities-v1',
 			'urls' => jluxe_public_urls(),
 			'pwa'  => function_exists( 'jluxe_pwa_public_settings' ) ? jluxe_pwa_public_settings() : array( 'enabled' => false ),
 			'rest' => array(

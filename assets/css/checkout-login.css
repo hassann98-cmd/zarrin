@@ -267,42 +267,6 @@ body.woocommerce-checkout .jluxe-checkout-addresses__form {
   background: hsl(var(--primary) / 0.03);
 }
 
-body.woocommerce-checkout .jluxe-checkout-addresses__dialog {
-  box-sizing: border-box;
-  width: min(92vw, 42rem);
-  max-width: none;
-  max-height: min(88dvh, 48rem);
-  margin: auto;
-  padding: clamp(1rem, 3vw, 1.5rem);
-  overflow: auto;
-  overscroll-behavior: contain;
-  border: 1px solid hsl(var(--border));
-  border-radius: 1.25rem;
-  background: hsl(var(--surface));
-  color: hsl(var(--foreground));
-  box-shadow: 0 24px 80px hsl(var(--foreground) / 0.22);
-}
-body.woocommerce-checkout .jluxe-checkout-addresses__dialog:not([open]) { display: none; }
-body.woocommerce-checkout .jluxe-checkout-addresses__dialog[open] { display: block; }
-body.woocommerce-checkout .jluxe-checkout-addresses__dialog::backdrop {
-  background: hsl(var(--foreground) / 0.48);
-  backdrop-filter: blur(3px);
-}
-body.jluxe-address-modal-open { overflow: hidden; }
-@media (max-width: 520px) {
-  body.woocommerce-checkout .jluxe-checkout-addresses__dialog {
-    width: calc(100vw - 1rem);
-    max-height: 92dvh;
-    border-radius: 1rem;
-  }
-  body.woocommerce-checkout .jluxe-checkout-addresses__dialog .jluxe-checkout-addresses__fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  body.woocommerce-checkout .jluxe-checkout-addresses__dialog .jluxe-checkout-addresses__field--wide {
-    grid-column: auto;
-  }
-}
-
 body.woocommerce-checkout .jluxe-checkout-addresses__form-header {
   display: flex;
   align-items: center;

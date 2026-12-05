@@ -219,61 +219,7 @@
     }, true);
   }
 
-  function installCheckoutDigitNormalization() {
-    var form = document.querySelector("form.checkout");
-    if (!form || form.dataset.jluxeDigitNormalization === "1") return;
-    form.dataset.jluxeDigitNormalization = "1";
-    var selector = [
-      'input[name="billing_phone"]', 'input[name="shipping_phone"]',
-      'input[name="billing_postcode"]', 'input[name="shipping_postcode"]',
-      'input[data-jluxe-identity-field="phone"]', 'input[data-jluxe-new-field="postcode"]',
-    ].join(",");
-    function normalize(target) {
-      if (!target?.matches?.(selector)) return;
-      target.value = String(target.value || "").replace(/[۰-۹٠-٩]/g, function (digit) {
-        var code = digit.charCodeAt(0);
-        return String(code >= 0x06f0 && code <= 0x06f9 ? code - 0x06f0 : code - 0x0660);
-      });
-    }
-    form.addEventListener("input", function (event) { normalize(event.target); }, true);
-    form.addEventListener("change", function (event) { normalize(event.target); }, true);
-    form.addEventListener("submit", function () {
-      form.querySelectorAll(selector).forEach(normalize);
-    }, true);
-  }
-
-  function installCheckoutErrorFocus() {
-    var form = document.querySelector("form.checkout");
-    if (!form || form.dataset.jluxeErrorFocus === "1") return;
-    form.dataset.jluxeErrorFocus = "1";
-    function focusFirstError() {
-      window.setTimeout(function () {
-        var invalid = form.querySelector(".woocommerce-invalid input, .woocommerce-invalid select, .woocommerce-invalid textarea, [aria-invalid=\"true\"]");
-        if (!invalid) return;
-        var target = invalid;
-        if (invalid.id) {
-          var picker = Array.from(document.querySelectorAll("[data-jluxe-city-id], [data-city-id], [data-state-id]"))
-            .find(function (root) { return root.getAttribute("data-city-id") === invalid.id || root.getAttribute("data-state-id") === invalid.id; });
-          if (picker) {
-            var controls = picker.querySelectorAll("[role=\"combobox\"]");
-            var controlIndex = picker.getAttribute("data-city-id") === invalid.id ? 1 : 0;
-            target = controls[controlIndex] || picker;
-          }
-        }
-        if (target.scrollIntoView) {
-          var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
-        }
-        if (target.focus) target.focus({ preventScroll: true });
-      }, 0);
-    }
-    form.addEventListener("invalid", focusFirstError, true);
-    if (window.jQuery) window.jQuery(document.body).on("checkout_error.jluxeCheckoutErrorFocus", focusFirstError);
-  }
-
   function init() {
-    installCheckoutDigitNormalization();
-    installCheckoutErrorFocus();
     installCheckoutAddressThrottle();
     installUnknownPostcodeShortcuts();
     var selector = document.querySelector("[data-jluxe-address-selector]");
@@ -369,12 +315,6 @@
       if (ln) ln.value = address.last_name || "";
       var ph = identityField("phone");
       if (ph) ph.value = address.phone || "";
-      var newFn = newField("first_name");
-      if (newFn) newFn.value = address.first_name || "";
-      var newLn = newField("last_name");
-      if (newLn) newLn.value = address.last_name || "";
-      var newPhone = newField("phone");
-      if (newPhone) newPhone.value = address.phone || "";
       var a1 = newField("address_1");
       if (a1) a1.value = address.address_1 || "";
       var pc = newField("postcode");
@@ -503,25 +443,15 @@
       }
     }
 
-    function formIsOpen() {
-      return form && form.tagName === "DIALOG" ? form.open : !!(form && !form.hidden);
-    }
-
     function setFormOpen(open) {
       if (!form || !toggle) return;
-      if (form.tagName === "DIALOG" && typeof form.showModal === "function") {
-        if (open && !form.open) form.showModal();
-        else if (!open && form.open) form.close();
-      } else {
-        form.hidden = !open;
-      }
+      form.hidden = !open;
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
-      document.body.classList.toggle("jluxe-address-modal-open", !!open);
       if (open) {
         var stateField = field("billing_state");
-        var statePicker = selector.querySelector('[data-state-id="billing_state"] [role="combobox"]');
-        var focusTarget = statePicker || stateField;
-        if (focusTarget) window.setTimeout(function () { focusTarget.focus(); }, 0);
+        if (stateField) {
+          stateField.focus();
+        }
       }
     }
 
@@ -536,42 +466,30 @@
     // فیلدهای استان/شهر در دسترس باشند (پشتیبانی پیش‌رونده).
     setFormOpen(false);
 
-    function closeAddressForm() {
-      editingAddressId = null;
-      if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
-      setFormOpen(false);
-      restoreSelectedAddress();
-    }
-
-    if (form && form.tagName === "DIALOG") {
-      form.addEventListener("cancel", function (event) {
-        event.preventDefault();
-        closeAddressForm();
-      });
-      form.addEventListener("click", function (event) {
-        if (event.target === form) closeAddressForm();
-      });
-    }
-
     if (toggle) {
       toggle.addEventListener("click", function () {
-        if (!formIsOpen()) {
+        if (form.hidden) {
           // Opening a new address starts blank and exits any previous edit.
           editingAddressId = null;
           if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
           clearNewForm();
-          prefillNewFormFromIdentity();
           setFormOpen(true);
         } else {
           // Closing via the toggle is equivalent to the explicit close button.
-          closeAddressForm();
+          editingAddressId = null;
+          if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
+          setFormOpen(false);
+          restoreSelectedAddress();
         }
       });
     }
     if (closeBtn) {
       closeBtn.addEventListener("click", function () {
+        editingAddressId = null;
+        if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
+        setFormOpen(false);
         // Closing without saving restores the selected card's checkout fields.
-        closeAddressForm();
+        restoreSelectedAddress();
       });
     }
 
@@ -581,14 +499,6 @@
 
     function identityField(name) {
       return selector.querySelector('[data-jluxe-identity-field="' + name + '"]');
-    }
-
-    function prefillNewFormFromIdentity() {
-      ["first_name", "last_name", "phone"].forEach(function (name) {
-        var target = newField(name);
-        var source = identityField(name);
-        if (target && source) target.value = source.value || "";
-      });
     }
 
     // نام نمایشی استان/شهر از روی گزینهٔ انتخاب‌شده (مقدارها ID عددی‌اند).
@@ -633,11 +543,11 @@
         var el = newField(name);
         data[name] = el ? toLatinDigits(el.value.trim()) : "";
       });
-      var fn = newField("first_name") || identityField("first_name");
+      var fn = identityField("first_name");
       data.first_name = fn ? fn.value.trim() : "";
-      var ln = newField("last_name") || identityField("last_name");
+      var ln = identityField("last_name");
       data.last_name = ln ? ln.value.trim() : "";
-      var ph = newField("phone") || identityField("phone");
+      var ph = identityField("phone");
       data.phone = ph ? toLatinDigits(ph.value.trim()) : "";
       return data;
     }
@@ -990,8 +900,10 @@
       var checkedCard = checkedInput.closest("[data-jluxe-address-card]");
       if (checkedCard) select(checkedCard);
     } else {
-      // فرم آدرس تازه فقط پس از کلیک کاربر در مودال باز می‌شود؛ مرحله‌شمار
-      // پیش از پرداخت، خالی بودن استان/شهر/نشانی را اعتبارسنجی می‌کند.
+      // کاربر بار اول (هیچ آدرس ذخیره‌شده‌ای نیست): آکاردئونِ آدرس جدید را
+      // خودکار باز کن تا استان/شهر را همان‌جا پر کند؛ وگرنه فیلدها خالی
+      // می‌مانند و ثبت سفارش در اعتبارسنجی ووکامرس می‌خورد.
+      setFormOpen(true);
     }
   }
 

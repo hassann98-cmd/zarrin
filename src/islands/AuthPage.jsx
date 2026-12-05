@@ -46,7 +46,7 @@ export function resolvePostAuthUrl() {
   }
 }
 
-export default function AuthPage({ onAuthenticated, onClose } = {}) {
+export default function AuthPage() {
   const settings = getThemeSettings();
   const smsEnabled = Boolean(settings.sms?.enabled);
   // R70: حالت «ورود فقط با رمز پیامکی» — تبِ نام‌کاربری/رمز کلاً حذف می‌شود.
@@ -81,10 +81,6 @@ export default function AuthPage({ onAuthenticated, onClose } = {}) {
       if (session?.auth?.isLoggedIn !== true) {
         throw new Error("نشست ورود برقرار نشد. لطفاً کوکی‌های مرورگر را فعال کنید و دوباره وارد شوید.");
       }
-      if (typeof onAuthenticated === "function") {
-        await onAuthenticated(session, phone);
-        return;
-      }
       window.location.assign(resolvePostAuthUrl());
     } catch (cause) {
       // Reloading remounts this component and resets its refs, so a local ref
@@ -95,7 +91,7 @@ export default function AuthPage({ onAuthenticated, onClose } = {}) {
       setCode("");
       setError(cause instanceof Error ? cause.message : "بررسی نشست ورود ناموفق بود. دوباره تلاش کنید.");
     }
-  }, [onAuthenticated, phone]);
+  }, []);
 
   const cancelWebOtp = useCallback(() => {
     webOtpGeneration.current += 1;
@@ -331,15 +327,9 @@ export default function AuthPage({ onAuthenticated, onClose } = {}) {
   return (
     <main className="jluxe-auth-screen" dir="rtl">
       <section className="jluxe-auth-card" aria-labelledby="jluxe-auth-title">
-        {onClose ? (
-          <button className="jluxe-auth-back jluxe-auth-back--button" type="button" onClick={onClose}>
-            <ChevronRight size={16} aria-hidden="true" /> بازگشت به تسویه‌حساب
-          </button>
-        ) : (
-          <a className="jluxe-auth-back" href={siteUrl("home")}>
-            <ChevronRight size={16} aria-hidden="true" /> بازگشت به فروشگاه
-          </a>
-        )}
+        <a className="jluxe-auth-back" href={siteUrl("home")}>
+          <ChevronRight size={16} aria-hidden="true" /> بازگشت به فروشگاه
+        </a>
         <div className="jluxe-auth-brand">
           <UserRound size={28} aria-hidden="true" />
         </div>

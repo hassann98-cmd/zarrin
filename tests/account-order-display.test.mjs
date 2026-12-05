@@ -30,19 +30,6 @@ test("R402 thank-you keeps extension hooks, suppresses only Woo's duplicate tabl
   assert.equal((thankyou.match(/do_action\( 'woocommerce_thankyou_' \. \$order->get_payment_method\(\)/g) ?? []).length, 2);
 });
 
-test("thank-you page omits repeated trust cards and has clear, styled next-step links", () => {
-  const thankyou = read("woocommerce/checkout/thankyou.php");
-  const route = read("src/styles/route-cart-checkout.css");
-  assert.doesNotMatch(thankyou, /jluxe_ty_trust_cards|jluxe_ty_icon_alias|footer\]\['feature_cards'\]/);
-  assert.match(thankyou, /jluxe_route_url\( 'thankyou_orders' \)/);
-  assert.match(thankyou, /is_user_logged_in\(\) \? 'مشاهدهٔ سفارش‌ها' : 'پیگیری سفارش'/);
-  assert.match(thankyou, /بازگشت به فروشگاه/);
-  assert.match(thankyou, /jluxe-thankyou-action--primary/);
-  assert.match(thankyou, /jluxe-thankyou-action--secondary/);
-  assert.match(route, /\.jluxe-thankyou-actions\s*\{/);
-  assert.match(route, /\.jluxe-thankyou-action:focus-visible/);
-});
-
 test("order-pay styling stays route-isolated and R405 shared CSS growth remains below 1.5KB", () => {
   const route = read("src/styles/route-cart-checkout.css");
   const accountRoute = read("src/styles/route-account-auth.css");

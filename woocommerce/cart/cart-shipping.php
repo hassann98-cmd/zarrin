@@ -17,6 +17,13 @@ $formatted_destination    = isset( $formatted_destination ) ? $formatted_destina
 $has_calculated_shipping  = ! empty( $has_calculated_shipping );
 $show_shipping_calculator = ! empty( $show_shipping_calculator );
 $calculator_text = '';
+$jluxe_checkout_review_ajax = false;
+if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() && isset( $_GET['wc-ajax'] ) && is_scalar( $_GET['wc-ajax'] ) ) {
+	$jluxe_checkout_review_ajax = 'update_order_review' === sanitize_key( wp_unslash( (string) $_GET['wc-ajax'] ) );
+}
+$jluxe_guided_shipping = ( ( function_exists( 'is_checkout' ) && is_checkout() ) || $jluxe_checkout_review_ajax )
+	&& function_exists( 'jluxe_checkout_layout' )
+	&& 'guided' === jluxe_checkout_layout();
 $shipping_card_radius = function_exists( 'jluxe_get_setting' ) ? jluxe_get_setting( 'cart_checkout.shipping_card_radius', 12 ) : 12;
 $shipping_card_radius     = is_scalar( $shipping_card_radius ) ? (int) $shipping_card_radius : 12;
 if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) ) {
@@ -31,25 +38,8 @@ if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) 
 			'chapar' => 'package',
 		);
 	?>
-		<?php
-		$chosen_shipping_methods = WC()->session ? WC()->session->get( 'chosen_shipping_methods', array() ) : array();
-		$chosen_shipping_methods = is_array( $chosen_shipping_methods ) ? $chosen_shipping_methods : array();
-		$available_shipping_method_ids = array_map(
-			static fn ( $available_method ): string => (string) $available_method->id,
-			$available_methods
-		);
-		$selected_shipping_method = isset( $chosen_shipping_methods[ $index ] )
-			? (string) $chosen_shipping_methods[ $index ]
-			: '';
-		if ( ! in_array( $selected_shipping_method, $available_shipping_method_ids, true ) ) {
-			$selected_shipping_method = ! empty( $available_shipping_method_ids ) ? $available_shipping_method_ids[0] : '';
-		}
-		?>
 		<ul id="shipping_method" class="jluxe-shipping-method-list">
 			<?php foreach ( $available_methods as $method ) : ?>
-				<?php
-				$is_selected_shipping_method = (string) $method->id === $selected_shipping_method;
-				?>
 				<li class="jluxe-shipping-method-item">
 					<?php
 					$input_id = 'shipping_method_' . $index . '_' . sanitize_title( $method->id );
@@ -67,12 +57,11 @@ if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) 
 						&& '' !== trim( (string) $method_copy['summary'] )
 						&& '' !== trim( (string) $method_copy['description'] );
 					printf(
-						'<input type="radio" name="shipping_method[%1$d]" data-index="%1$d" id="%2$s" value="%3$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4$s" %5$s />',
+						'<input type="radio" name="shipping_method[%1$d]" data-index="%1$d" id="%2$s" value="%3$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4$s" />',
 						$index,
 						esc_attr( $input_id ),
 						esc_attr( $method->id ),
-						esc_attr( $presentation['kind'] ),
-						checked( $is_selected_shipping_method, true, false )
+						esc_attr( $presentation['kind'] )
 					);
 					?>
 						<label for="<?php echo esc_attr( $input_id ); ?>" class="jluxe-shipping-card jluxe-shipping-card--<?php echo esc_attr( $kind ); ?><?php echo $has_method_note ? '' : ' jluxe-shipping-card--no-note'; ?>" style="--jluxe-shipping-card-radius: <?php echo esc_attr( (string) $shipping_card_radius ); ?>px; --jluxe-shipping-card-bg: <?php echo esc_attr( $method_copy['card_background_color'] ?? '#FFFFFF' ); ?>; --jluxe-shipping-card-border: <?php echo esc_attr( $method_copy['card_border_color'] ?? '#E2E8F0' ); ?>; --jluxe-shipping-card-selected-bg: <?php echo esc_attr( $method_copy['selected_card_background_color'] ?? '#EFF6FF' ); ?>; --jluxe-shipping-card-selected-border: <?php echo esc_attr( $method_copy['selected_card_border_color'] ?? '#2563EB' ); ?>; --jluxe-shipping-icon-background: <?php echo esc_attr( $method_copy['icon_background_color'] ?? '#F1F5F9' ); ?>; --jluxe-shipping-icon-color: <?php echo esc_attr( $method_copy['icon_text_color'] ?? '#475569' ); ?>">
@@ -89,7 +78,7 @@ if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) 
 </span>
 						</label>
 						<?php if ( $show_method_details ) : ?>
-							<details class="jluxe-shipping-method-accordion jluxe-shipping-method-accordion--<?php echo esc_attr( $kind ); ?>" style="--jluxe-shipping-details-bg: <?php echo esc_attr( $method_copy['details_background_color'] ); ?>; --jluxe-shipping-details-color: <?php echo esc_attr( $method_copy['details_text_color'] ); ?>;" open>
+							<details class="jluxe-shipping-method-accordion jluxe-shipping-method-accordion--<?php echo esc_attr( $kind ); ?>" style="--jluxe-shipping-details-bg: <?php echo esc_attr( $method_copy['details_background_color'] ); ?>; --jluxe-shipping-details-color: <?php echo esc_attr( $method_copy['details_text_color'] ); ?>;"<?php echo $jluxe_guided_shipping ? '' : ' open'; ?>>
 							<summary>
 								<span><?php echo esc_html( $method_copy['summary'] ); ?></span>
 								<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>

@@ -5,6 +5,7 @@ import {
   startSmoothScrolling,
 } from "./lib/islands.js";
 import { setupAuthNavigation } from "./lib/auth-navigation.js";
+import { deferCheckoutMapLoad } from "./lib/checkout-map-loader.js";
 markLiteDevice(window);
 setupAuthNavigation(window);
 import "./styles/storefront.css";
@@ -44,6 +45,10 @@ if (import.meta.env.DEV) {
   if (devStyles.length) Promise.all(devStyles).catch((error) => console.error("[jluxe] route CSS failed to load", error));
 }
 import { setupPwa } from "./lib/pwa.js";
+// The map's own JavaScript chunk is fetched only when its explicit open button is used.
+for (const picker of document.querySelectorAll("[data-jluxe-map-picker]")) {
+  deferCheckoutMapLoad(picker);
+}
 // R88 — PWAِ امن: ثبت بعد از load؛ هیچ HTMLی کش نمی‌شود (inc/pwa.php).
 setupPwa(window, window.JLuxeThemeSettings?.pwa);
 // Keep the configurable categories panel and click-only controls outside the
@@ -69,9 +74,6 @@ const islands = {
   "ai-assistant": () => import("./islands/AiAssistant.js"),
   "auth-page": () => import("./islands/AuthPage.jsx"),
   "categories-browser": () => import("./islands/CategoriesBrowser.js"),
-  "iran-location-picker": () => import("./islands/AddressPicker.jsx"),
-  "cart-checkout-action": () => import("./islands/CartCheckoutAction.jsx"),
-  "checkout-auth": () => import("./islands/CheckoutAuth.jsx"),
 };
 // R88 — Lenis فقط روی دستگاهِ دارای ماوس، به‌صورتِ chunkِ جدا و بعد از بیکار شدنِ مرورگر.
 const whenIdle = window.requestIdleCallback
@@ -86,14 +88,13 @@ for (const element of document.querySelectorAll("[data-jluxe-island]")) {
   const name = element.dataset.jluxeIsland;
   const load = islands[name];
   if (!load) continue;
-  if (name === "iran-location-picker") continue;
   if (name === "ai-assistant") {
     // The optional floating support UI is not part of first paint. Skip its
     // chunk entirely when disabled; when enabled, fetch/mount it after eager
     // content (especially the LCP image) has finished loading.
     if (!window.JLuxeThemeSettings?.aiAssistant?.enabled) continue;
     const mountAssistant = () => mountIsland(element, load);
-    if (document.readyState === "complete") setTimeout(mountAssistant, 0);
+    if (document.readyState === "complete") window.setTimeout(mountAssistant, 0);
     else window.addEventListener("load", mountAssistant, { once: true });
     continue;
   }
@@ -112,10 +113,4 @@ for (const element of document.querySelectorAll("[data-jluxe-island]")) {
   );
   // R88 — ریشهٔ آیلند داخلِ پوستهٔ سمتِ سرورِ فوتر خالی (بدونِ ارتفاع) است؛ خودِ فوتر مشاهده می‌شود.
   observer.observe(element.closest("[data-jluxe-footer]") || element);
-}
-
-if (document.querySelector("[data-jluxe-island=iran-location-picker]")) {
-  import("./lib/observe-location-islands.js").then(({ mountLocationIslands }) =>
-    mountLocationIslands(islands["iran-location-picker"]),
-  );
 }

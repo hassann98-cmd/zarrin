@@ -9,6 +9,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+jluxe_render_checkout_stepper( 'cart' );
 ?>
 
 <div class="mx-auto w-full max-w-[600px] px-4 py-16 text-center" data-jluxe-cart-page-content>

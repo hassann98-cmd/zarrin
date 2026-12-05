@@ -73,9 +73,9 @@ defined( 'ABSPATH' ) || exit;
 	 * شد — یعنی توی dir="rtl" برچسب سمتِ راست و مقدار سمتِ چپ می‌شینه.
 	 */
 	?>
-	<div class="flex items-center justify-between border-t border-border pt-3 text-body font-bold text-foreground" data-jluxe-cart-total-row>
+	<div class="flex items-center justify-between border-t border-border pt-3 text-body font-bold text-foreground">
 		<span><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_total_label', 'مبلغ قابل پرداخت' ) ); ?>:</span>
-		<span data-jluxe-cart-total><?php wc_cart_totals_order_total_html(); ?></span>
+		<span><?php wc_cart_totals_order_total_html(); ?></span>
 	</div>
 
 	<?php do_action( 'woocommerce_cart_totals_after_order_total' ); ?>

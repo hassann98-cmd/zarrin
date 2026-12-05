@@ -17,6 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+jluxe_render_checkout_stepper( 'done' );
 
 if ( $order && ! $order->has_status( 'failed' ) ) {
 	$jluxe_ty_contact = function_exists( 'jluxe_get_theme_settings' ) ? jluxe_get_theme_settings()['contact'] : array();
@@ -33,29 +34,36 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 	// neutral "awaiting confirmation" state instead.
 	$jluxe_ty_awaiting = $order->has_status( array( 'pending', 'on-hold' ) );
 
+	// کارت‌های اعتمادِ همون بخشِ فوتر (footer.feature_cards) — طبقِ اصلِ
+	// «تکرار نکن»، به‌جایِ تعریفِ دوباره‌ی متنِ ارسال/پشتیبانی/امنیت اینجا.
+	$jluxe_ty_trust_cards = array_filter(
+		function_exists( 'jluxe_get_theme_settings' ) ? jluxe_get_theme_settings()['footer']['feature_cards'] : array(),
+		fn( $c ) => ! empty( $c['enabled'] )
+	);
+	// feature_cards دیفالت از کلیدِ badge-percent استفاده می‌کنه که توی
+	// مجموعه‌ی مشترکِ jluxe_nav_icon_svg نیست (فقط «percent» ساده هست) —
+	// این نگاشتِ کوچیک همون‌جا رو پوشش می‌ده، بدونِ اضافه‌کردنِ یک آیکونِ
+	// جدید به یک مجموعه‌ی مشترکِ دیگه فقط برایِ یک صفحه.
+	$jluxe_ty_icon_alias = array( 'badge-percent' => 'percent' );
 }
 ?>
 
-<div data-jluxe-island="cart-checkout-action" data-route="thankyou" data-cart-url="<?php echo esc_url( wc_get_cart_url() ); ?>" data-checkout-url="<?php echo esc_url( wc_get_checkout_url() ); ?>"></div>
-<div class="mx-auto w-full max-w-[760px] px-4 py-6" data-jluxe-journey-content data-route-content="thankyou">
+<div class="mx-auto w-full max-w-[760px] px-4 py-6">
 	<?php if ( $order ) : ?>
 		<?php do_action( 'woocommerce_before_thankyou', $order->get_id() ); ?>
 
-		<?php if ( $order->has_status( array( 'failed', 'cancelled' ) ) ) : ?>
-			<?php $jluxe_ty_cancelled = $order->has_status( 'cancelled' ); ?>
+		<?php if ( $order->has_status( 'failed' ) ) : ?>
 			<div class="flex flex-col items-center gap-4 rounded-2xl border border-error/30 bg-error/5 py-16 text-center">
 				<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.5" class="text-error" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
-				<h1 class="text-h2 text-foreground"><?php echo $jluxe_ty_cancelled ? 'پرداخت لغو شد' : 'پرداخت ناموفق بود'; ?></h1>
+				<h1 class="text-h2 text-foreground">پرداخت ناموفق بود</h1>
 				<?php
-				$jluxe_failed_order_message = $jluxe_ty_cancelled
-					? 'پرداخت این سفارش کامل نشد و مبلغی تأیید نشده است. می‌توانید دوباره خرید را از سبد آغاز کنید.'
-					: apply_filters(
-						'woocommerce_thankyou_order_failed_text',
-						'متأسفانه سفارش شما توسط بانک/درگاه پرداخت رد شد. لطفاً دوباره تلاش کنید.',
-						$order
-					);
+				$jluxe_failed_order_message = apply_filters(
+					'woocommerce_thankyou_order_failed_text',
+					'متأسفانه سفارش شما توسط بانک/درگاه پرداخت رد شد. لطفاً دوباره تلاش کنید.',
+					$order
+				);
 				if ( ! is_string( $jluxe_failed_order_message ) ) {
-					$jluxe_failed_order_message = 'متأسفانه پرداخت تکمیل نشد. لطفاً دوباره تلاش کنید.';
+					$jluxe_failed_order_message = 'متأسفانه سفارش شما توسط بانک/درگاه پرداخت رد شد. لطفاً دوباره تلاش کنید.';
 				}
 				?>
 				<p class="max-w-md text-body text-text-secondary"><?php echo wp_kses_post( $jluxe_failed_order_message ); ?></p>
@@ -71,10 +79,7 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				}
 				?>
 				<div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-					<?php if ( ! $jluxe_ty_cancelled ) : ?>
-						<a href="<?php echo esc_url( $order->get_checkout_payment_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-6 text-button text-primary-foreground sm:w-auto">تلاش مجدد برای پرداخت</a>
-					<?php endif; ?>
-					<a href="<?php echo esc_url( wc_get_cart_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg border border-border px-6 text-button text-foreground sm:w-auto">بازگشت به سبد خرید</a>
+					<a href="<?php echo esc_url( $order->get_checkout_payment_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-6 text-button text-primary-foreground sm:w-auto">تلاش مجدد برای پرداخت</a>
 					<?php if ( is_user_logged_in() ) : ?>
 						<a href="<?php echo esc_url( jluxe_route_url( 'dashboard' ) ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg border border-border px-6 text-button text-foreground sm:w-auto">حساب کاربری</a>
 					<?php endif; ?>
@@ -182,6 +187,23 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 			<?php endif; ?>
 			<?php if ( function_exists( 'jluxe_render_order_gift_wrap_details' ) ) { jluxe_render_order_gift_wrap_details( $order ); } ?>
 
+			<?php if ( ! empty( $jluxe_ty_trust_cards ) ) : ?>
+				<div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+					<?php foreach ( $jluxe_ty_trust_cards as $jluxe_ty_card ) : ?>
+						<div class="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface p-3 text-center">
+							<span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+								<?php if ( ! empty( $jluxe_ty_card['svg'] ) ) : ?>
+									<span class="size-[18px] [&>svg]:size-full" aria-hidden="true"><?php echo $jluxe_ty_card['svg']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+								<?php else : ?>
+									<?php echo jluxe_nav_icon_svg( $jluxe_ty_icon_alias[ $jluxe_ty_card['icon'] ] ?? $jluxe_ty_card['icon'], 'size-[18px]' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+								<?php endif; ?>
+							</span>
+							<p class="text-caption font-bold text-foreground"><?php echo esc_html( $jluxe_ty_card['title'] ); ?></p>
+						</div>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+
 			<?php
 			// Payment integrations (including gateway tracking) render before final actions.
 			do_action( 'woocommerce_thankyou_' . $order->get_payment_method(), $order->get_id() );
@@ -198,15 +220,9 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 			// نیست)؛ فقط خریدِ مهمان (بدون حساب) به صفحه‌ی پیگیریِ عمومی می‌ره.
 			$jluxe_ty_track_url = jluxe_route_url( 'thankyou_orders' );
 			?>
-			<div class="jluxe-thankyou-actions" aria-label="اقدام بعدی">
-				<a href="<?php echo esc_url( $jluxe_ty_track_url ); ?>" class="jluxe-thankyou-action jluxe-thankyou-action--primary">
-					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 6h13M8 11h8M8 14h6"/></svg>
-					<span><?php echo is_user_logged_in() ? 'مشاهدهٔ سفارش‌ها' : 'پیگیری سفارش'; ?></span>
-				</a>
-				<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="jluxe-thankyou-action jluxe-thankyou-action--secondary">
-					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>
-					<span>بازگشت به فروشگاه</span>
-				</a>
+			<div class="mt-6 flex flex-col gap-3 sm:flex-row">
+				<a href="<?php echo esc_url( $jluxe_ty_track_url ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl bg-primary px-6 text-button text-primary-foreground transition-colors hover:bg-primary-hover">پیگیری سفارش</a>
+				<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">ادامه‌ی خرید</a>
 			</div>
 
 			<?php if ( $jluxe_ty_phone ) : ?>

@@ -19,6 +19,9 @@ add_filter(
 
 add_filter( 'wp_kses_allowed_html', 'jluxe_allow_svg_in_kses_post', 10, 2 );
 
+add_action( 'wp', 'jluxe_defer_guided_checkout_coupon_form', 20 );
+
+add_action( 'woocommerce_checkout_create_order', 'jluxe_checkout_store_map_coordinates', 10, 2 );
 add_action( 'woocommerce_checkout_create_order', 'jluxe_checkout_store_gift_wrap', 11, 2 );
 add_action( 'woocommerce_checkout_process', 'jluxe_sync_gift_wrap_request', 5 );
 add_action( 'woocommerce_checkout_update_order_review', 'jluxe_sync_gift_wrap_request', 10, 1 );
@@ -134,6 +137,7 @@ add_filter(
 
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_woocommerce_assets', 20 );
 
+add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_guided_checkout_assets', 21 );
 
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_checkout_notice_assets', 22 );
 

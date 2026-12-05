@@ -12,23 +12,34 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-do_action( 'woocommerce_before_checkout_form', $checkout );
+$jluxe_is_guided_checkout = function_exists( 'jluxe_checkout_layout' ) && 'guided' === jluxe_checkout_layout() && is_file( __DIR__ . '/form-checkout-guided.php' );
+if ( $jluxe_is_guided_checkout ) : ?>
+<div class="jluxe-guided-checkout__before-form-notices" data-guided-before-form-notices aria-hidden="false">
+<?php endif; ?>
+<?php do_action( 'woocommerce_before_checkout_form', $checkout ); ?>
+<?php if ( $jluxe_is_guided_checkout ) : ?>
+</div>
+<?php endif; ?>
 
-if ( ! $checkout->is_registration_enabled() && $checkout->is_registration_required() && ! is_user_logged_in() ) {
+<?php if ( ! $checkout->is_registration_enabled() && $checkout->is_registration_required() && ! is_user_logged_in() ) {
 	echo esc_html( apply_filters( 'woocommerce_checkout_must_be_logged_in_message', __( 'You must be logged in to checkout.', 'woocommerce' ) ) );
 	return;
 }
 
+if ( $jluxe_is_guided_checkout ) {
+	include __DIR__ . '/form-checkout-guided.php';
+	return;
+}
+
+jluxe_render_checkout_stepper( 'shipping' );
 ?>
 
-<div data-jluxe-island="cart-checkout-action" data-route="checkout" data-cart-url="<?php echo esc_url( wc_get_cart_url() ); ?>" data-checkout-url="<?php echo esc_url( wc_get_checkout_url() ); ?>"></div>
-<div class="mx-auto w-full max-w-[1320px] px-3 md:px-4 py-6" data-jluxe-journey-content data-route-content="checkout">
+<div class="mx-auto w-full max-w-[1320px] px-3 md:px-4 py-6">
 	<noscript><p class="woocommerce-info" role="status"><?php echo esc_html( jluxe_cart_checkout_copy( 'checkout_no_js_notice', 'جاوااسکریپت فعال نیست؛ فرم کامل به‌صورت یک‌صفحه‌ای نمایش داده شده است. پیش از ثبت سفارش، مبلغ را با دکمهٔ «به‌روزرسانی مبلغ» بررسی کنید.' ) ); ?></p></noscript>
 	<form name="checkout" method="post" class="checkout woocommerce-checkout" data-jluxe-postcode-shortcuts action="<?php echo esc_url( wc_get_checkout_url() ); ?>" enctype="multipart/form-data" aria-label="<?php echo esc_attr__( 'Checkout', 'woocommerce' ); ?>">
 
 		<div class="jluxe-checkout-layout grid gap-6 lg:grid-cols-[1fr_320px]">
 			<div class="jluxe-checkout-panel">
-				<?php if ( function_exists( 'jluxe_render_checkout_inline_login' ) ) { jluxe_render_checkout_inline_login(); } ?>
 				<?php if ( $checkout->get_checkout_fields() ) : ?>
 					<?php do_action( 'woocommerce_checkout_before_customer_details' ); ?>
 
@@ -42,9 +53,21 @@ if ( ! $checkout->is_registration_enabled() && $checkout->is_registration_requir
 					<?php do_action( 'woocommerce_checkout_after_customer_details' ); ?>
 				<?php endif; ?>
 
-					<?php
-					/* Payment methods remain visible in the same form as the customer fields. */
-					?>
+				<?php
+				/*
+				 * طبقِ درخواستِ صریحِ کاربر («روش‌های پرداخت رو تو یک کادرِ
+				 * جدا سمتِ راستِ صفحه») روشِ پرداخت دیگه داخلِ سایدبارِ باریکِ
+				 * خلاصه‌سفارش نیست — همین ستونِ عریض (جایی که فرمِ آدرس بود)
+				 * توسطِ assets/js/woocommerce.js وقتی مرحله عوض می‌شه، بین
+				 * #customer_details و این جعبه سوییچ می‌شه (هر دو‌شون از قبل
+				 * دیزاینِ استپ‌شو رو دارن). #payment از قبل کلاسِ
+				 * woocommerce-checkout-payment رو داره — همون کلاسی که خودِ
+				 * ووکامرس برای فرگمنتِ AJAX زنده استفاده می‌کنه، پس امنه که
+				 * دیگه تو در توی #order_review نباشه (به
+				 * inc/woocommerce.php → remove_action(...woocommerce_checkout_payment...)
+				 * مراجعه بشه).
+				 */
+				?>
 				<div id="jluxe-payment-column">
 					<?php woocommerce_checkout_payment(); ?>
 				</div>
@@ -66,7 +89,17 @@ if ( ! $checkout->is_registration_enabled() && $checkout->is_registration_requir
 
 				<?php do_action( 'woocommerce_checkout_after_order_review' ); ?>
 
-					<?php /* The order summary and place-order button stay visible in this one-page form. */ ?>
+				<?php
+				/*
+				 * طبقِ درخواستِ صریحِ کاربر («دکمه‌ی پرداخت رو ببر زیرِ
+				 * بازگشت، سمتِ چپ») این‌جا بلافاصله بعدِ #order_review
+				 * می‌شینه — assets/js/woocommerce.js دکمه‌های «نهایی‌سازی
+				 * سفارش»/«بازگشت» رو با insertAdjacentElement('afterend', ...)
+				 * روی همین #order_review اضافه می‌کنه، یعنی بینِ این دو
+				 * قرار می‌گیرن؛ نتیجه‌ی نهاییِ DOM دقیقاً: خلاصه‌سفارش →
+				 * (نهایی‌سازی سفارش/بازگشت) → پرداخت.
+				 */
+				?>
 				<div id="jluxe-payment-submit">
 					<?php jluxe_render_payment_submit(); ?>
 				</div>

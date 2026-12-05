@@ -212,7 +212,7 @@
       })) return false;
     } catch (_) { return false; }
     return !doc.body.matches('.woocommerce-cart,.woocommerce-checkout,.woocommerce-account') &&
-      !doc.querySelector('form.checkout,form.woocommerce-cart-form,[data-jluxe-address-selector],#billing_state,#billing_city,#shipping_state,#shipping_city');
+      !doc.querySelector('form.checkout,form.woocommerce-cart-form,[data-jluxe-checkout-stepper],[data-jluxe-address-selector],#billing_state,#billing_city,#shipping_state,#shipping_city');
   }
   function cancelLikelyWarmup() {
     if (!likelyWarmupTask) return;

@@ -60,7 +60,7 @@ export function mountIsland(element, load) {
         React.createElement(
           IslandBoundary,
           { fallback, onError: report },
-          React.createElement(module.default, { root: element }),
+          React.createElement(module.default),
         ),
       );
       return () => root.unmount();
