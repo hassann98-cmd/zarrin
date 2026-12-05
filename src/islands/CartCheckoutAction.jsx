@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import CheckoutJourney from "./CheckoutJourney.jsx";
 
 function amountText(route) {
   const selector = route === "cart" ? "[data-jluxe-cart-total]" : "[data-jluxe-order-total-value]";
@@ -19,7 +20,9 @@ function isKeyboardLikelyOpen(win) {
 }
 
 export default function CartCheckoutAction({ root }) {
-  const route = root?.dataset.route === "cart" ? "cart" : "checkout";
+  const route = ["cart", "checkout", "thankyou"].includes(root?.dataset.route)
+    ? root.dataset.route
+    : "checkout";
   const [total, setTotal] = useState(() => amountText(route));
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -93,23 +96,27 @@ export default function CartCheckoutAction({ root }) {
     }
   };
 
-  if (!visible || !hasAction) return null;
   return (
-    <aside className="jluxe-mobile-action" dir="rtl" aria-label={route === "cart" ? "ادامه خرید" : "ثبت سفارش"}>
-      <div className="jluxe-mobile-action__amount">
-        <span className="jluxe-mobile-action__label">مبلغ قابل پرداخت</span>
-        <strong className="jluxe-mobile-action__total" aria-live="polite" aria-atomic="true">{total || "—"}</strong>
-      </div>
-      <button
-        className="jluxe-mobile-action__button"
-        type="button"
-        onClick={proceed}
-        disabled={busy}
-        aria-busy={busy}
-      >
-        {busy && <span className="jluxe-mobile-action__spinner" aria-hidden="true" />}
-        <span>{route === "cart" ? "ادامه و تکمیل خرید" : "پرداخت و ثبت سفارش"}</span>
-      </button>
-    </aside>
+    <>
+      <CheckoutJourney root={root} />
+      {visible && hasAction && (
+        <aside className="jluxe-mobile-action" dir="rtl" aria-label={route === "cart" ? "ادامه خرید" : "ثبت سفارش"}>
+          <div className="jluxe-mobile-action__amount">
+            <span className="jluxe-mobile-action__label">مبلغ قابل پرداخت</span>
+            <strong className="jluxe-mobile-action__total" aria-live="polite" aria-atomic="true">{total || "—"}</strong>
+          </div>
+          <button
+            className="jluxe-mobile-action__button"
+            type="button"
+            onClick={proceed}
+            disabled={busy}
+            aria-busy={busy}
+          >
+            {busy && <span className="jluxe-mobile-action__spinner" aria-hidden="true" />}
+            <span>{route === "cart" ? "ادامه و تکمیل خرید" : "پرداخت و ثبت سفارش"}</span>
+          </button>
+        </aside>
+      )}
+    </>
   );
 }

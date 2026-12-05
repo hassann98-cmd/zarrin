@@ -37,6 +37,7 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 ?>
 
 <div class="mx-auto w-full max-w-[760px] px-4 py-6">
+	<div data-jluxe-island="cart-checkout-action" data-route="thankyou"></div>
 	<?php if ( $order ) : ?>
 		<?php do_action( 'woocommerce_before_thankyou', $order->get_id() ); ?>
 

@@ -16,9 +16,8 @@
 defined( 'ABSPATH' ) || exit;
 
 do_action( 'woocommerce_before_cart' );
-
 ?>
-
+<div data-jluxe-island="cart-checkout-action" data-route="cart"></div>
 <div class="mx-auto w-full max-w-[1320px] px-3 md:px-4 py-6" data-jluxe-cart-page-content>
 	<?php $cart_title = jluxe_cart_checkout_copy( 'cart_page_title', 'سبد خرید' ); ?>
 	<?php if ( '' !== trim( $cart_title ) ) : ?>
@@ -161,7 +160,6 @@ do_action( 'woocommerce_before_cart' );
 			?>
 		</div>
 	</div>
-	<div data-jluxe-island="cart-checkout-action" data-route="cart"></div>
 </div>
 
 <?php do_action( 'woocommerce_after_cart' ); ?>

@@ -22,6 +22,7 @@ if ( ! $checkout->is_registration_enabled() && $checkout->is_registration_requir
 ?>
 
 <div class="mx-auto w-full max-w-[1320px] px-3 md:px-4 py-6">
+	<div data-jluxe-island="cart-checkout-action" data-route="checkout"></div>
 	<noscript><p class="woocommerce-info" role="status"><?php echo esc_html( jluxe_cart_checkout_copy( 'checkout_no_js_notice', 'جاوااسکریپت فعال نیست؛ فرم کامل به‌صورت یک‌صفحه‌ای نمایش داده شده است. پیش از ثبت سفارش، مبلغ را با دکمهٔ «به‌روزرسانی مبلغ» بررسی کنید.' ) ); ?></p></noscript>
 	<form name="checkout" method="post" class="checkout woocommerce-checkout" data-jluxe-postcode-shortcuts action="<?php echo esc_url( wc_get_checkout_url() ); ?>" enctype="multipart/form-data" aria-label="<?php echo esc_attr__( 'Checkout', 'woocommerce' ); ?>">
 
@@ -72,7 +73,6 @@ if ( ! $checkout->is_registration_enabled() && $checkout->is_registration_requir
 			</div>
 		</div>
 	</form>
-	<div data-jluxe-island="cart-checkout-action" data-route="checkout"></div>
 </div>
 
 <?php do_action( 'woocommerce_after_checkout_form', $checkout ); ?>
