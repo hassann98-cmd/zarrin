@@ -13,7 +13,7 @@ test("brand marquee uses small uncropped responsive logo assets and fits them wi
   assert.match(source, /jluxe_responsive_image_attributes\( \$logo_image \)/);
   assert.match(
     source,
-    /\.jluxe-brand-strip-logo img\{[^}]*width:auto!important;height:auto!important;max-width:96px!important;max-height:40px!important;object-fit:contain!important;object-position:50% 50%!important/s,
+    /\.jluxe-brand-strip-logo img\{[^}]*width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;aspect-ratio:auto!important;object-fit:contain!important;object-position:50% 50%!important/s,
   );
   assert.match(source, /@media\(max-width:639px\)/);
   assert.match(source, /\.jluxe-brand-strip-logo\{width:78px;height:32px\}/);

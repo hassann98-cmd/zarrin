@@ -328,7 +328,7 @@ test("checkout navigation CTAs announce transfer/back navigation, ignore modifie
 
   proceed.click();
   assert.equal(proceed.getAttribute("aria-busy"), "true");
-  assert.equal(proceed.textContent, "در حال انتقال به صفحهٔ پرداخت…");
+  assert.equal(proceed.textContent, "در حال انتقال");
   assert.equal(proceed.classList.contains("is-loading"), true);
 
   window.dispatchEvent(new window.Event("pageshow"));
@@ -734,7 +734,7 @@ test("all carrier explanations are editable and state postpaid delivery without 
   assert.doesNotMatch(paymentTemplate, /پست پیشتاز.*پرداخت هنگام ثبت سفارش/);
 });
 
-test("R541 per-gateway fees/discounts are saved server-side and totals refresh when the customer changes payment method", () => {
+test("R541 per-gateway adjustments remain server-side and gateway changes do not initiate totals refresh", () => {
   assert.match(themeSettingsSource, /'payment_adjustments'\s*=>\s*array\(\)/);
   assert.match(settingsSanitizeSource, /function jluxe_sanitize_cart_checkout_payment_adjustments\(\s*\$raw_adjustments\s*\): array/);
   assert.match(settingsSanitizeSource, /'payment_adjustments'\s*=>\s*jluxe_sanitize_cart_checkout_payment_adjustments/);
@@ -744,21 +744,27 @@ test("R541 per-gateway fees/discounts are saved server-side and totals refresh w
   assert.match(paymentSource, /function jluxe_apply_checkout_payment_adjustment\(\): void/);
   assert.match(paymentSource, /get_cart_contents_total\(\)/);
   assert.match(paymentSource, /\$wc->cart->add_fee\( \$label, \$adjustment, false \)/);
-  assert.match(checkoutScript, /selectedPaymentMethod !== lastPaymentMethodTotalsRefresh[\s\S]*?trigger\("update_checkout"\)/);
+  const gatewayChangeHandler = checkoutScript.match(/با تغییر روش ارسال\/پرداخت[\s\S]*?\n\t\}\);/)?.[0] || "";
+  assert.match(gatewayChangeHandler, /مبلغ سفارش را عوض نمی‌کند/);
+  assert.doesNotMatch(gatewayChangeHandler, /update_checkout|در حال به‌روزرسانی/);
 });
 
-test("R541 selecting a different gateway refreshes the order review once per selected method", () => {
+test("R541 changing gateway clears stale errors without refreshing totals or showing a loading state", () => {
   const { window, $ } = bootCheckout({ paymentMethods: ["bank", "installments"] });
   let refreshes = 0;
   $(window.document.body).on("update_checkout", () => { refreshes += 1; });
   const [bank, installments] = window.document.querySelectorAll("input.payment_method");
+  const paymentError = window.document.querySelector("[data-jluxe-payment-error]");
+  paymentError.hidden = false;
   bank.checked = true;
   bank.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(paymentError.hidden, true, "a gateway change clears a previous validation message");
   bank.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(refreshes, 1, "duplicate changes for the same gateway do not issue a second refresh");
   installments.checked = true;
   installments.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(refreshes, 2, "choosing another gateway requests fresh WooCommerce totals");
+  assert.equal(refreshes, 0, "gateway selection alone never requests an order-review refresh");
+  assert.equal(window.document.getElementById("place_order").disabled, false, "the selection does not lock place-order");
+  assert.equal(window.document.getElementById("place_order").hasAttribute("aria-busy"), false);
 });
 
 test("R417 place-order stays locked during order-review refresh without a false loading spinner", (t) => {
@@ -769,9 +775,10 @@ test("R417 place-order stays locked during order-review refresh without a false 
   const [bank] = document.querySelectorAll("input.payment_method");
   bank.checked = true;
   bank.dispatchEvent(new window.Event("change", { bubbles: true }));
+  $(document.body).trigger("update_checkout"); // external shipping/address refreshes still lock submission safely.
 
   const submitButton = document.getElementById("place_order");
-  assert.equal(submitButton.disabled, true, "the theme's payment-change update locks place-order immediately");
+  assert.equal(submitButton.disabled, true, "an actual order-review refresh locks place-order immediately");
   assert.equal(submitButton.hasAttribute("aria-busy"), false, "background total recalculation is not shown as order submission");
   assert.match(document.querySelector("[data-jluxe-payment-error]").textContent, /در حال به‌روزرسانی مبلغ/);
 
@@ -794,6 +801,12 @@ test("R417 place-order stays locked during order-review refresh without a false 
   assert.equal(submitButton.hasAttribute("aria-busy"), false);
   assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true);
   assert.equal(dispatchSubmit(window).reachedForm, true, "a settled order review permits normal checkout validation");
+});
+
+test("cart quantity steps stay inside their oval and checkout payable total has inset spacing", () => {
+  assert.match(storefrontStyles, /body\.woocommerce-cart \.jluxe-qty\s*\{[^}]*width:\s*7\.25rem;[^}]*overflow:\s*hidden/s);
+  assert.match(storefrontStyles, /body\.woocommerce-cart \.jluxe-qty \[data-jluxe-qty-step\]\s*\{[^}]*width:\s*2\.5rem;[^}]*flex:\s*0 0 2\.5rem/s);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-summary \[data-jluxe-order-total\]\s*\{[^}]*padding-inline:\s*0\.5rem/s);
 });
 
 test("checkout text in rounded shipping/payment/notices cards has comfortable inset spacing", () => {
@@ -1253,7 +1266,7 @@ test("a gateway must be selected explicitly; zero-total orders pass while paid o
   const gateway = document.querySelector("input.payment_method");
   gateway.checked = true;
   gateway.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, false, "the total-refresh notice stays visible until WooCommerce responds");
+  assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true, "selecting a gateway clears the error without announcing a recalculation");
   $(document.body).trigger("updated_checkout");
   assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true);
   const allowed = dispatchSubmit(window);

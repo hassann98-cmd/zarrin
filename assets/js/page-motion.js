@@ -21,6 +21,7 @@
   var homePrerenderHref = null;
   var homeWarmupScheduled = false;
   var homeWarmupTask = null;
+  var likelyWarmupTask = null;
   var speculationHints = new Map();
   var speculationLimit = 6;
   var supportsRules = typeof win.HTMLScriptElement?.supports === 'function' && win.HTMLScriptElement.supports('speculationrules');
@@ -109,7 +110,7 @@
       category = !!config.categoryBase && base.origin === url.origin &&
         url.pathname.indexOf(base.pathname.replace(/\/+$/, '') + '/') === 0;
     } catch (_) {}
-    if (url.href !== home && !category && !(link && link.matches('[data-jluxe-product-link],.woocommerce-LoopProduct-link,.woocommerce-loop-product__link,.jluxe-product-card-title'))) return;
+    if (url.href !== home && !category && !(link && link.matches('[data-jluxe-product-link],.woocommerce-LoopProduct-link,.woocommerce-loop-product__link,.jluxe-product-card-title,.jluxe-blog-card__title a'))) return;
     var hints = doc.querySelectorAll('link[data-jluxe-page-prefetch],link[data-jluxe-mobile-home-prefetch]');
     var duplicate = Array.from(hints).some(function (hint) { return hint.href === url.href; });
     if (duplicate || (!supportsRules && hints.length >= 2)) return;
@@ -145,7 +146,7 @@
     var link = doc.createElement('a'); link.href = href; prefetch(link);
   };
   function scheduleHomeSpeculation(href) {
-    if (homeWarmupScheduled || !canSpeculate()) return function () {};
+    if (homeWarmupScheduled || !sourceAllowsDelayedWarmup()) return function () {};
     var home;
     var current;
     try {
@@ -163,7 +164,7 @@
     homeWarmupScheduled = true;
     function warmHome() {
       homeWarmupTask = null;
-      if (!canSpeculate()) return;
+      if (!sourceAllowsDelayedWarmup()) return;
       if (!supportsRules) {
         var link = doc.createElement('a');
         link.href = home.href;
@@ -197,8 +198,63 @@
     };
   }
   win.jluxeScheduleHomeSpeculation = scheduleHomeSpeculation;
-  scheduleHomeSpeculation(config.home);
+  var cancelScheduledHomeWarmup = scheduleHomeSpeculation(config.home);
+  function sourceAllowsDelayedWarmup() {
+    if (!canSpeculate() || !doc.body) return false;
+    try {
+      var current = new win.URL(win.location.href);
+      if (blocked.test(decodeURIComponent(current.pathname))) return false;
+      if ((config.excluded || []).some(function (value) {
+        var excluded = new win.URL(value, current);
+        var path = excluded.pathname.replace(/\/+$/, '') || '/';
+        return current.origin === excluded.origin &&
+          (current.pathname.replace(/\/+$/, '') === path || current.pathname.indexOf(path + '/') === 0);
+      })) return false;
+    } catch (_) { return false; }
+    return !doc.body.matches('.woocommerce-cart,.woocommerce-checkout,.woocommerce-account') &&
+      !doc.querySelector('form.checkout,form.woocommerce-cart-form,[data-jluxe-checkout-stepper],[data-jluxe-address-selector],#billing_state,#billing_city,#shipping_state,#shipping_city');
+  }
+  function cancelLikelyWarmup() {
+    if (!likelyWarmupTask) return;
+    if (likelyWarmupTask.kind === 'idle' && typeof win.cancelIdleCallback === 'function') {
+      win.cancelIdleCallback(likelyWarmupTask.id);
+    } else {
+      win.clearTimeout(likelyWarmupTask.id);
+    }
+    likelyWarmupTask = null;
+  }
+  function cancelPageWarmups() {
+    cancelLikelyWarmup();
+    if (typeof cancelScheduledHomeWarmup === 'function') {
+      cancelScheduledHomeWarmup();
+      cancelScheduledHomeWarmup = null;
+    }
+  }
+  function scheduleLikelyDestinationWarmup() {
+    if (likelyWarmupTask || !sourceAllowsDelayedWarmup()) return;
+    function warmLikelyDestinations() {
+      likelyWarmupTask = null;
+      if (!sourceAllowsDelayedWarmup()) return;
+      var links = doc.querySelectorAll('[data-jluxe-product-link],.jluxe-blog-card__title a[href]');
+      var warmedCount = 0;
+      for (var index = 0; index < links.length && warmedCount < 2; index += 1) {
+        var link = links[index];
+        var url = target(link);
+        if (!url || warmed.has(url.href)) continue;
+        prefetch(link);
+        if (warmed.has(url.href)) warmedCount += 1;
+      }
+    }
+    if (typeof win.requestIdleCallback === 'function') {
+      likelyWarmupTask = { kind: 'idle', id: win.requestIdleCallback(warmLikelyDestinations, { timeout: 1200 }) };
+    } else {
+      likelyWarmupTask = { kind: 'timeout', id: win.setTimeout(warmLikelyDestinations, 1200) };
+    }
+  }
+  if (doc.readyState === 'complete') scheduleLikelyDestinationWarmup();
+  else win.addEventListener('load', scheduleLikelyDestinationWarmup, { once: true });
   doc.addEventListener('click', function (event) {
+    cancelPageWarmups();
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     var link = event.target.closest?.('a[href]');
     if (!target(link,true)) return;
@@ -209,6 +265,7 @@
     });
   });
   doc.addEventListener('pointerdown', function (event) {
+    cancelPageWarmups();
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     var link=event.target.closest?.('a[href]');
     if(target(link,true) && config.transitions){originPoint={x:event.clientX,y:event.clientY};press(link);}
@@ -216,7 +273,7 @@
   doc.addEventListener('pointermove',function(event){if(originPoint && Math.hypot(event.clientX-originPoint.x,event.clientY-originPoint.y)>12)reset();},{passive:true});
   doc.addEventListener('pointercancel', reset);
   doc.addEventListener('keydown', function (event) { if (event.key === 'Escape') reset(); });
-  doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden') reset(); });
+  doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden') { cancelPageWarmups(); reset(); } });
   doc.addEventListener('pointerover', function (event) {
     if (event.pointerType === 'touch') return;
     win.clearTimeout(intentTimer);
@@ -230,7 +287,7 @@
   doc.addEventListener('jluxe:soft-navigation-end', function(){softBusy=false;reset();});
   win.addEventListener('pageshow', function(){softBusy=false;reset();});
   win.addEventListener('pagereveal',reset);
-  win.addEventListener('pagehide', reset);
+  win.addEventListener('pagehide', function () { cancelPageWarmups(); reset(); });
   win.addEventListener('pageswap', reset);
   win.addEventListener('popstate', reset);
 })(window, document);
