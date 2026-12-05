@@ -132,7 +132,7 @@ jobs:
             --dir .cache/integration/archives
           echo '14e7539a4988c3654c637804301b430b30530d3421558313949cd2998d57cfa5  .cache/integration/archives/woocommerce.zip' | sha256sum --check --status
           mv .cache/integration/archives/woocommerce.zip .cache/integration/archives/woocommerce-11.2.0.zip
-      - name: Exercise real WooCommerce cart and checkout render (no order or payment)
+      - name: Exercise real WooCommerce cart, checkout submission and offline order return
         id: woocommerce-test
         env:
           ZARRIN_TEST_PHP: "8.3"

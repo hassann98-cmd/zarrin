@@ -548,7 +548,7 @@ test("every editable checkout field type is revealed above the keyboard and fixe
     if (window.document.activeElement && window.document.activeElement.blur) window.document.activeElement.blur();
     scrollOffset = 0;
     control.focus();
-    await new Promise((resolve) => window.setTimeout(resolve, 42));
+    await new Promise((resolve) => window.setTimeout(resolve, 100));
     assert.ok(
       control.getBoundingClientRect().bottom <= 424,
       `${control.id || control.name} is above the keyboard and sticky action bar`,

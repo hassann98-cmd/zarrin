@@ -890,9 +890,132 @@ try {
       await phpJson("return is_wp_error(wp_remote_get('https://example.invalid/blocked'));"),
       "Outbound HTTP remains blocked for the entire real WooCommerce integration test",
     );
+
+    // Exercise WooCommerce's complete server-side checkout/thank-you path with
+    // its built-in offline bank-transfer gateway. This creates one isolated
+    // order in the disposable SQLite site, never contacts a payment provider.
+    const termsPageId = await phpJson(`
+      $id=wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>'Integration terms','post_content'=>'Sandbox checkout terms'));
+      update_option('woocommerce_terms_page_id',$id);
+      return $id;
+    `);
+    const orderSimple = await ajax({
+      action: "jluxe_cart", nonce: session.cartNonce, op: "add",
+      product_id: String(fixtures.simple), quantity: "1",
+    });
+    const orderVariable = await ajax({
+      action: "jluxe_cart", nonce: session.cartNonce, op: "add",
+      product_id: String(fixtures.variable), variation_id: String(fixtures.variation),
+      quantity: "1", [`attribute_${fixtures.taxonomy}`]: "red",
+    });
+    const orderCoupon = await ajax({
+      action: "jluxe_cart", nonce: session.cartNonce, op: "apply_coupon",
+      coupon_code: "integration-fixed",
+    });
+    check(
+      termsPageId > 0 && orderSimple.json().success === true &&
+        orderVariable.json().success === true && orderCoupon.json().success === true,
+      "The isolated order fixture has a shippable cart, a real coupon, and a required terms page",
+    );
+
+    const orderCheckoutPage = await request(`${root}?pagename=checkout`, { method: "GET" });
+    const checkoutNonceInput = orderCheckoutPage.text.match(/<input\b(?=[^>]*\bname="woocommerce-process-checkout-nonce")[^>]*>/)?.[0] || "";
+    const checkoutNonce = checkoutNonceInput.match(/\bvalue="([^"]+)"/)?.[1] || "";
+    const checkoutRateInput = orderCheckoutPage.text.match(/<input\b(?=[^>]*\bclass="[^"]*\bshipping_method\b)[^>]*>/)?.[0] || "";
+    const checkoutRate = checkoutRateInput.match(/\bvalue="([^"]+)"/)?.[1] || "";
+    const termsCheckbox = orderCheckoutPage.text.match(/<input\b(?=[^>]*\bname="terms")[^>]*>/)?.[0] || "";
+    const termsHidden = orderCheckoutPage.text.match(/<input\b(?=[^>]*\bname="terms-field")[^>]*>/)?.[0] || "";
+    const checkoutOrderFields = {
+      "woocommerce-process-checkout-nonce": checkoutNonce,
+      _wp_http_referer: "/store/checkout/",
+      billing_first_name: "Integration",
+      billing_last_name: "Buyer",
+      billing_country: "US",
+      billing_state: "CA",
+      billing_city: "Test City",
+      billing_address_1: "10 Integration Road",
+      billing_postcode: "90001",
+      billing_phone: "09120000000",
+      billing_email: "integration-buyer@example.test",
+      shipping_first_name: "Integration",
+      shipping_last_name: "Buyer",
+      shipping_country: "US",
+      shipping_state: "CA",
+      shipping_city: "Test City",
+      shipping_address_1: "10 Integration Road",
+      shipping_postcode: "90001",
+      payment_method: "bacs",
+      "shipping_method[0]": checkoutRate,
+      "terms-field": "1",
+      woocommerce_checkout_place_order: "ثبت سفارش",
+    };
+    const checkoutTermsMissing = await request(`${root}?wc-ajax=checkout`, {
+      body: checkoutOrderFields,
+      form: true,
+    });
+    const missingTermsResult = checkoutTermsMissing.json();
+    const ordersBeforeTermsAcceptance = await phpJson("return count(wc_get_orders(array('limit'=>-1,'return'=>'ids')));");
+    check(
+      checkoutNonce !== "" && checkoutRate !== "" && !!termsCheckbox && !!termsHidden &&
+        missingTermsResult.result === "failure" && ordersBeforeTermsAcceptance === 0,
+      `Real WooCommerce rejects checkout without the required terms and creates no order (${JSON.stringify({ status: checkoutTermsMissing.status, result: missingTermsResult.result, terms: !!termsCheckbox, hiddenTerms: !!termsHidden, orders: ordersBeforeTermsAcceptance })})`,
+    );
+
+    const acceptedCheckout = await request(`${root}?wc-ajax=checkout`, {
+      body: { ...checkoutOrderFields, terms: "1" },
+      form: true,
+    });
+    const acceptedCheckoutResult = acceptedCheckout.json();
+    const checkoutRedirect = typeof acceptedCheckoutResult.redirect === "string"
+      ? acceptedCheckoutResult.redirect
+      : "";
+    const checkoutRedirectUrl = checkoutRedirect ? new URL(checkoutRedirect, "https://shop.test") : null;
+    const orderReceivedMatch = checkoutRedirectUrl?.pathname.match(/order-received\/(\d+)/);
+    const orderId = orderReceivedMatch
+      ? Number(orderReceivedMatch[1])
+      : Number(checkoutRedirectUrl?.searchParams.get("order-received") || 0);
+    check(
+      acceptedCheckout.status === 200 && acceptedCheckoutResult.result === "success" &&
+        checkoutRedirectUrl?.host === "shop.test" && orderId > 0,
+      `Accepting terms submits the real WooCommerce checkout through offline BACS and returns a same-site order-received URL (${JSON.stringify({ status: acceptedCheckout.status, result: acceptedCheckoutResult.result, redirect: checkoutRedirect })})`,
+    );
+
+    const orderReceived = await request(`${checkoutRedirectUrl.pathname}${checkoutRedirectUrl.search}`, { method: "GET" });
+    const submittedOrder = await phpJson(`
+      $order=wc_get_order(${orderId});
+      if (!$order) return null;
+      $shipping=array_values($order->get_shipping_methods());
+      return array(
+        'status'=>$order->get_status(),
+        'paymentMethod'=>$order->get_payment_method(),
+        'total'=>(float)$order->get_total(),
+        'discount'=>(float)$order->get_discount_total(),
+        'billingCity'=>$order->get_billing_city(),
+        'billingPostcode'=>$order->get_billing_postcode(),
+        'billingPhone'=>$order->get_billing_phone(),
+        'items'=>count($order->get_items()),
+        'couponCodes'=>$order->get_coupon_codes(),
+        'shippingMethod'=>isset($shipping[0])?$shipping[0]->get_method_id():'',
+        'orderKeyValid'=>wc_get_order_id_by_order_key($order->get_order_key())===$order->get_id()
+      );
+    `);
+    check(
+      orderReceived.status === 200 && orderReceived.text.includes("سفارش شما ثبت شد — در انتظار تأیید") &&
+        submittedOrder?.status === "on-hold" && submittedOrder.paymentMethod === "bacs" &&
+        submittedOrder.items === 2 && submittedOrder.couponCodes.includes("integration-fixed") &&
+        submittedOrder.discount > 0 && submittedOrder.total > 0 &&
+        submittedOrder.billingCity === "Test City" && submittedOrder.billingPostcode === "90001" &&
+        submittedOrder.billingPhone === "09120000000" && submittedOrder.shippingMethod === "flat_rate" &&
+        submittedOrder.orderKeyValid,
+      `The real order persists checkout identity, coupon, shipping, and order key; the returned thank-you page accurately says payment is pending (${JSON.stringify({ status: orderReceived.status, order: submittedOrder, pendingNotice: orderReceived.text.includes("سفارش شما ثبت شد — در انتظار تأیید") })})`,
+    );
+    check(
+      await phpJson("return is_wp_error(wp_remote_get('https://example.invalid/blocked'));"),
+      "The offline checkout and order-return path makes no outbound payment-provider request",
+    );
     console.log(`WOOCOMMERCE_INTEGRATION_PASSED: ${results.length}`);
     console.log(
-      "Scope: WordPress 7.0, PHP-WASM, SQLite, built WooCommerce 11.2.0; simple/variable cart, stock, coupon and checkout render. No order submission, live gateway, SMS, browser, MySQL or production data.",
+      "Scope: WordPress 7.0, PHP-WASM, SQLite, built WooCommerce 11.2.0; real cart, coupon, required terms, shipping, checkout submission, offline BACS order and thank-you return. No live gateway, browser, SMS, MySQL or production data.",
     );
   } finally {
     await handler[Symbol.asyncDispose]();
