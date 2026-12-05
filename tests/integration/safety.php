@@ -65,6 +65,25 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 	return new WP_Error( 'zarrin_test_network_blocked', 'External requests are disabled in this test environment.' );
 }, PHP_INT_MAX, 3 );
 
+// Observe the exact stock inputs WooCommerce uses during a checkout request;
+// preserve its original validation result and never alter the store behavior.
+add_filter( 'woocommerce_cart_item_required_stock_is_not_enough', function ( $insufficient, $product, $values ) {
+	$cart = function_exists( 'WC' ) && WC() && WC()->cart ? WC()->cart : null;
+	$quantities = $cart && method_exists( $cart, 'get_cart_item_quantities' ) ? $cart->get_cart_item_quantities() : array();
+	$managed_id = $product->get_stock_managed_by_id();
+	$trace = get_option( 'zarrin_test_stock_check_trace', array() );
+	$trace[] = array(
+		'id' => $product->get_id(),
+		'managed' => $managed_id,
+		'stock' => $product->get_stock_quantity(),
+		'held' => wc_get_held_stock_quantity( $product ),
+		'required' => $quantities[ $managed_id ] ?? null,
+		'notEnough' => (bool) $insufficient,
+	);
+	update_option( 'zarrin_test_stock_check_trace', array_slice( $trace, -8 ), false );
+	return $insufficient;
+}, PHP_INT_MAX, 3 );
+
 // Observation only, not a WooCommerce mock. Upstream WC_Form_Handler runs at
 // wp_loaded priority 20; inspect whether the unwanted native trigger survives.
 add_action( 'wp_loaded', function () {

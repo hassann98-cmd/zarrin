@@ -994,6 +994,7 @@ try {
       form: true,
     });
     const acceptedCheckoutResult = acceptedCheckout.json();
+    const stockCheckTrace = await phpJson("return get_option('zarrin_test_stock_check_trace',array());");
     const checkoutRedirect = typeof acceptedCheckoutResult.redirect === "string"
       ? acceptedCheckoutResult.redirect
       : "";
@@ -1005,7 +1006,7 @@ try {
     check(
       acceptedCheckout.status === 200 && acceptedCheckoutResult.result === "success" &&
         checkoutRedirectUrl?.host === "shop.test" && orderId > 0,
-      `Accepting terms submits the real WooCommerce checkout through offline BACS and returns a same-site order-received URL (${JSON.stringify({ status: acceptedCheckout.status, result: acceptedCheckoutResult.result, messages: acceptedCheckoutResult.messages || "", cart: orderCartBeforeSubmit.items?.map((item) => ({ productId: item.productId, qty: item.qty })), stock: orderStockBeforeSubmit, redirect: checkoutRedirect })})`,
+      `Accepting terms submits the real WooCommerce checkout through offline BACS and returns a same-site order-received URL (${JSON.stringify({ status: acceptedCheckout.status, result: acceptedCheckoutResult.result, messages: acceptedCheckoutResult.messages || "", cart: orderCartBeforeSubmit.items?.map((item) => ({ productId: item.productId, qty: item.qty })), stock: orderStockBeforeSubmit, stockCheckTrace, redirect: checkoutRedirect })})`,
     );
 
     const orderReceived = await request(`${checkoutRedirectUrl.pathname}${checkoutRedirectUrl.search}`, { method: "GET" });
