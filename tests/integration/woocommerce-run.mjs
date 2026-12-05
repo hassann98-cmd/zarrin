@@ -967,11 +967,15 @@ try {
       form: true,
     });
     const missingTermsResult = checkoutTermsMissing.json();
-    const ordersBeforeTermsAcceptance = await phpJson("return count(wc_get_orders(array('limit'=>-1,'return'=>'ids')));");
+    const stateAfterTermsRejection = await phpJson(`
+      $product=wc_get_product(${fixtures.simple});
+      return array('orders'=>count(wc_get_orders(array('limit'=>-1,'return'=>'ids'))),'simpleStock'=>$product?$product->get_stock_quantity():null);
+    `);
     check(
       checkoutNonce !== "" && checkoutRate !== "" && !!termsCheckbox && !!termsHidden &&
-        missingTermsResult.result === "failure" && ordersBeforeTermsAcceptance === 0,
-      `Real WooCommerce rejects checkout without the required terms and creates no order (${JSON.stringify({ status: checkoutTermsMissing.status, result: missingTermsResult.result, terms: !!termsCheckbox, hiddenTerms: !!termsHidden, orders: ordersBeforeTermsAcceptance })})`,
+        missingTermsResult.result === "failure" && stateAfterTermsRejection.orders === 0 &&
+        stateAfterTermsRejection.simpleStock === 3,
+      `Real WooCommerce rejects checkout without required terms, creates no order, and leaves stock untouched (${JSON.stringify({ status: checkoutTermsMissing.status, result: missingTermsResult.result, terms: !!termsCheckbox, hiddenTerms: !!termsHidden, state: stateAfterTermsRejection })})`,
     );
 
     const acceptedCheckout = await request(`${root}?wc-ajax=checkout`, {
@@ -990,7 +994,7 @@ try {
     check(
       acceptedCheckout.status === 200 && acceptedCheckoutResult.result === "success" &&
         checkoutRedirectUrl?.host === "shop.test" && orderId > 0,
-      `Accepting terms submits the real WooCommerce checkout through offline BACS and returns a same-site order-received URL (${JSON.stringify({ status: acceptedCheckout.status, result: acceptedCheckoutResult.result, messages: acceptedCheckoutResult.messages || "", redirect: checkoutRedirect })})`,
+      `Accepting terms submits the real WooCommerce checkout through offline BACS and returns a same-site order-received URL (${JSON.stringify({ status: acceptedCheckout.status, result: acceptedCheckoutResult.result, messages: acceptedCheckoutResult.messages || "", cart: orderCartBeforeSubmit, stateAfterTermsRejection, redirect: checkoutRedirect })})`,
     );
 
     const orderReceived = await request(`${checkoutRedirectUrl.pathname}${checkoutRedirectUrl.search}`, { method: "GET" });
