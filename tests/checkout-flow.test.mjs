@@ -1109,7 +1109,9 @@ test("checkout starts with no cached province or city, clears silent autofill, a
   assert.equal(state.value, "", "late/silent autofill is cleared rather than accepted as an explicit selection");
   assert.equal(city.value, "");
 
-  state.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
+  // SelectWoo emits this pre-selection event before its native change event;
+  // the cascade must recognize it even though the visible control is detached.
+  window.jQuery(state).trigger("select2:selecting");
   state.value = "KHZ";
   state.dispatchEvent(new window.Event("change", { bubbles: true }));
   assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "اهواز", "آبادان"]);

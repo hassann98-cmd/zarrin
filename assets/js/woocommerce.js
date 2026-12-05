@@ -2196,6 +2196,9 @@ function jluxeEnhanceShopSort(root) {
 
 		if (window.jQuery) {
 			window.jQuery(stateSelect).on("change", handleProvinceEvent);
+			// SelectWoo can dispatch its change before the completed select event;
+			// mark the selection at the pre-event so checkout doesn't clear it.
+			window.jQuery(stateSelect).on("select2:selecting", markManualProvinceChoice);
 			window.jQuery(stateSelect).on("select2:select", markManualProvinceChoice);
 		}
 		stateSelect.addEventListener("change", handleProvinceEvent);
