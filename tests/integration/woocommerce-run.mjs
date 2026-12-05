@@ -940,10 +940,10 @@ try {
       return array(
         'simpleId'=>${fixtures.simple},
         'simpleStock'=>$simple?$simple->get_stock_quantity():null,
-        'simpleHeld'=>wc_get_held_stock_quantity(${fixtures.simple}),
+        'simpleHeld'=>wc_get_held_stock_quantity($simple),
         'variationId'=>${fixtures.variation},
         'variationStock'=>$variation?$variation->get_stock_quantity():null,
-        'variationHeld'=>wc_get_held_stock_quantity(${fixtures.variation})
+        'variationHeld'=>wc_get_held_stock_quantity($variation)
       );
     `);
     check(
