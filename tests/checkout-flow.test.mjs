@@ -1186,13 +1186,14 @@ test("checkout gives guidance when saved-address cards exist but none is selecte
   assert.match(selectionStatus.textContent, /یک نشانی ذخیره‌شده را انتخاب کنید/);
 });
 
-test("a blank default-address province names the location field that needs attention", (t) => {
+test("a blank saved-address province reports the issue without opening the edit popup", (t) => {
   const { window } = bootCheckout({ shippingChecked: true });
   t.after(() => window.close());
   const { document } = window;
   document.getElementById("customer_details").insertAdjacentHTML("afterbegin", `
     <section data-jluxe-address-selector>
       <div data-jluxe-address-list><label data-jluxe-address-card><input type="radio" checked data-jluxe-address-option><button type="button" data-jluxe-address-edit>ویرایش</button></label></div>
+      <p data-jluxe-address-selection-status hidden role="status"></p>
       <div data-jluxe-address-modal hidden>
         <p data-jluxe-address-status hidden role="status"></p>
         <div data-jluxe-address-form hidden>
@@ -1201,10 +1202,16 @@ test("a blank default-address province names the location field that needs atten
         </div>
       </div>
     </section>`);
+  const editButton = document.querySelector("[data-jluxe-address-edit]");
+  let editClicks = 0;
+  editButton.addEventListener("click", () => { editClicks += 1; });
   document.querySelector("[data-jluxe-checkout-next]").click();
-  const status = document.querySelector("[data-jluxe-address-status]");
+  const status = document.querySelector("[data-jluxe-address-selection-status]");
   assert.equal(status.hidden, false);
   assert.match(status.textContent, /کادر «استان» خالی است/);
+  assert.equal(document.querySelector("[data-jluxe-address-modal]").hidden, true, "validation leaves the popup closed");
+  assert.equal(document.querySelector("[data-jluxe-address-status]").hidden, true, "the hidden modal status is not used");
+  assert.equal(editClicks, 0, "validation never simulates an edit-button click");
   assert.equal(activeStep(document), "shipping");
 });
 

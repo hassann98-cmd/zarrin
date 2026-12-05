@@ -937,7 +937,8 @@ function jluxe_render_address_selector(): void {
 			<div class="jluxe-checkout-addresses__list" role="radiogroup" aria-label="انتخاب آدرس تحویل" data-jluxe-address-list>
 				<?php foreach ( $addresses as $index => $entry ) : ?>
 					<label class="jluxe-checkout-addresses__card<?php echo 0 === $index ? ' is-selected' : ''; ?>" data-jluxe-address-card>
-						<input type="radio" name="jluxe_saved_address" value="<?php echo esc_attr( $entry['type'] ); ?>"<?php checked( 0 === $index ); ?> data-jluxe-address-option />
+						<?php $address_id = (string) ( $entry['address']['id'] ?? ( $entry['type'] . '-' . $index ) ); ?>
+						<input type="radio" name="jluxe_saved_address" value="<?php echo esc_attr( 'address-' . $address_id ); ?>" data-jluxe-address-type="<?php echo esc_attr( $entry['type'] ); ?>"<?php checked( 0 === $index ); ?> data-jluxe-address-option />
 						<span class="jluxe-checkout-addresses__radio" aria-hidden="true"></span>
 						<span class="jluxe-checkout-addresses__card-body">
 							<span class="jluxe-checkout-addresses__card-label"><?php echo esc_html( $entry['label'] ); ?></span>

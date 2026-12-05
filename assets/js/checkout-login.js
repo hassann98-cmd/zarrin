@@ -262,12 +262,21 @@
       return Array.prototype.slice.call(selector.querySelectorAll("[data-jluxe-address-card]"));
     }
 
+    function syncCardSelectionState() {
+      cards().forEach(function (card) {
+        var input = card.querySelector("[data-jluxe-address-option]");
+        card.classList.toggle("is-selected", !!(input && input.checked));
+      });
+    }
+
     function select(card) {
       cards().forEach(function (c) {
         c.classList.toggle("is-selected", c === card);
       });
       var input = card.querySelector("[data-jluxe-address-option]");
-      var value = input ? input.value : "";
+      var addressType = input
+        ? input.getAttribute("data-jluxe-address-type") || input.value
+        : "";
       var dataEl = card.querySelector("[data-jluxe-address-data]");
       if (!dataEl) return;
       var address;
@@ -282,13 +291,13 @@
         selectionStatus.classList.remove("is-error");
       }
       address = syncSelectedIdentity(address);
-      if (value === "billing") {
+      if (addressType === "billing") {
         applyAddress(address, "billing");
         var shipDifferent = field("ship-to-different-address-checkbox");
         if (!shipDifferent || !shipDifferent.checked) {
           applyAddress(address, "shipping");
         }
-      } else if (value === "shipping") {
+      } else if (addressType === "shipping") {
         // ship-to-different همیشه غیرفعال است (فیلتر woocommerce_ship_to_different_address_checkbox_enabled)،
         // پس ووکامرس برای ارسال از آدرس صورتحساب استفاده می‌کند. برای اینکه آدرس
         // انتخاب‌شده واقعاً روی سفارش اثر بگذارد، باید روی billing هم اعمال شود.
@@ -706,7 +715,8 @@
       var input = document.createElement("input");
       input.type = "radio";
       input.name = "jluxe_saved_address";
-      input.value = entry.type;
+      input.value = "address-" + String((entry.address && entry.address.id) || entry.type);
+      input.setAttribute("data-jluxe-address-type", entry.type);
       input.setAttribute("data-jluxe-address-option", "");
       if (selectIt) input.checked = true;
       var radio = document.createElement("span");
@@ -1019,6 +1029,9 @@
     });
 
     bindCards();
+    // The checked native radio is the selection source of truth. Normalize stale
+    // card classes (e.g. markup restored by a cache or a third-party script).
+    syncCardSelectionState();
 
     // آدرس پیش‌فرض را برای پرشدن نشانی و کدپستی اعمال می‌کنیم، اما استان/شهر
     // را خالی می‌گذاریم تا انتخاب دستی استان، فهرست شهرها را به‌درستی بارگذاری کند.

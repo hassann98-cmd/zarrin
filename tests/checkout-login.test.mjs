@@ -156,6 +156,8 @@ test("accordion collects landline (not email) and billing section is hidden for 
 test("address selector renders saved addresses and identity from OTP", () => {
   const php = read("inc/checkout-login.php");
   assert.match(php, /jluxe_render_address_selector/);
+  assert.match(php, /value="<\?php echo esc_attr\( 'address-' \. \$address_id \); \?>"/);
+  assert.match(php, /data-jluxe-address-type="<\?php echo esc_attr\( \$entry\['type'\] \); \?>"/);
   assert.match(php, /billing_address_1/);
   assert.match(php, /shipping_address_1/);
   assert.match(php, /dsn_addresses/);
@@ -192,7 +194,7 @@ test("checkout login JS fills the form, toggles the accordion, and saves via AJA
   assert.match(js, /is-selected/);
   // 1.7.358: ship-to-different همیشه غیرفعال است، پس انتخاب آدرس «shipping»
   // هم باید روی billing اعمال شود تا روی سفارش اثر بگذارد.
-  assert.match(js, /value === "shipping"\) \{[\s\S]*?applyAddress\(address, "shipping"\);\s*applyAddress\(address, "billing"\)/, "shipping address selection also applies to billing since ship-to-different is disabled");
+  assert.match(js, /addressType === "shipping"\) \{[\s\S]*?applyAddress\(address, "shipping"\);\s*applyAddress\(address, "billing"\)/, "shipping address selection also applies to billing since ship-to-different is disabled");
 });
 
 test("province and city display names instead of numeric IDs", () => {
@@ -865,4 +867,38 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
   assert.equal(state.value, "");
   assert.equal(city.value, "");
   assert.equal(document.querySelector("[data-jluxe-address-form]").hidden, false, "deleting the last saved address opens the new-address form");
+});
+
+test("saved-address radios have unique values and checked state wins over stale selected-card classes", async (t) => {
+  const dom = new JSDOM(
+    '<form class="checkout"><input id="billing_address_1"><input id="billing_address_2"><input id="billing_postcode"><input id="billing_first_name"><input id="billing_last_name"><input id="billing_phone"><input id="billing_landline"><input id="billing_country">' +
+      '<select id="billing_state"><option value="">استان</option><option value="THR">تهران</option><option value="FAR">فارس</option></select>' +
+      '<select id="billing_city"><option value="">شهر</option><option value="تهران">تهران</option><option value="شیراز">شیراز</option></select>' +
+      '<section data-jluxe-address-selector><div data-jluxe-address-list>' +
+      '<label class="jluxe-checkout-addresses__card" data-jluxe-address-card><input type="radio" name="jluxe_saved_address" value="address-one" data-jluxe-address-type="billing" checked data-jluxe-address-option><span data-jluxe-address-data hidden></span></label>' +
+      '<label class="jluxe-checkout-addresses__card is-selected" data-jluxe-address-card><input type="radio" name="jluxe_saved_address" value="address-two" data-jluxe-address-type="billing" data-jluxe-address-option><span data-jluxe-address-data hidden></span></label>' +
+      '</div><button type="button" data-jluxe-address-toggle></button><div data-jluxe-address-modal hidden><div data-jluxe-address-form hidden></div></div></section></form>',
+    { url: "https://shop.test/checkout/", runScripts: "outside-only" },
+  );
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  const cards = Array.from(document.querySelectorAll("[data-jluxe-address-card]"));
+  cards[0].querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({ id: "one", address_1: "آدرس اول", state: "THR", city: "تهران", country: "IR" });
+  cards[1].querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({ id: "two", address_1: "آدرس دوم", state: "FAR", city: "شیراز", country: "IR" });
+  assert.notEqual(cards[0].querySelector("input").value, cards[1].querySelector("input").value);
+
+  window.eval(read("assets/js/checkout-login.js"));
+  if (document.readyState === "loading") {
+    await new Promise((resolve) => document.addEventListener("DOMContentLoaded", resolve, { once: true }));
+  }
+  assert.equal(cards[0].classList.contains("is-selected"), true, "initialization aligns the class with the checked radio");
+  assert.equal(cards[1].classList.contains("is-selected"), false, "a stale selected class cannot contradict the radio state");
+
+  const secondRadio = cards[1].querySelector("input");
+  secondRadio.checked = true;
+  secondRadio.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(cards[0].classList.contains("is-selected"), false);
+  assert.equal(cards[1].classList.contains("is-selected"), true);
+  assert.equal(document.getElementById("billing_address_1").value, "آدرس دوم", "the second address is applied based on its explicit billing type, not its unique value");
 });

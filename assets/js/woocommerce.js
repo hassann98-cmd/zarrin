@@ -5578,20 +5578,19 @@ function jluxeEnhanceShopSort(root) {
 				return selectionStatus || addressSelector;
 			}
 			if (selectedCard) {
-				var editAddress = selectedCard.querySelector("[data-jluxe-address-edit]");
-				if (editAddress) editAddress.click();
-				var addressStatus = addressSelector.querySelector("[data-jluxe-address-status]");
-				if (addressStatus) {
-					var missingLocation = field.id === "billing_state" ? "استان" : "شهر";
-					addressStatus.textContent = field.id === "billing_state"
-						? "کادر «استان» خالی است؛ استان را انتخاب کنید تا فهرست شهرها بارگذاری شود."
-						: "کادر «شهر» خالی است؛ پس از انتخاب استان، شهر را هم انتخاب کنید.";
-					addressStatus.setAttribute("aria-label", "فیلد خالی: " + missingLocation);
-					addressStatus.hidden = false;
-					addressStatus.classList.add("is-error");
-					return addressStatus;
+				// Validation must not synthesize a click on the card's edit button:
+				// doing so unexpectedly opens the address dialog when customers only
+				// press “next”. Keep the error in the visible selector and let them
+				// choose whether to open the editor.
+				var selectionStatus = addressSelector.querySelector("[data-jluxe-address-selection-status]");
+				if (selectionStatus) {
+					selectionStatus.textContent = field.id === "billing_state"
+						? "کادر «استان» خالی است؛ برای تکمیل نشانی، دکمهٔ ویرایش همان کارت را بزنید و استان را انتخاب کنید."
+						: "کادر «شهر» خالی است؛ برای تکمیل نشانی، دکمهٔ ویرایش همان کارت را بزنید و شهر را انتخاب کنید.";
+					selectionStatus.hidden = false;
+					selectionStatus.classList.add("is-error");
+					return selectionStatus;
 				}
-				if (field && typeof field.focus === "function") field.focus();
 			}
 			return field.closest(".form-row") || field;
 		}

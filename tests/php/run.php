@@ -9697,6 +9697,7 @@ $r304_billing_city_keys = array_keys( $r304_billing_fields['billing_city']['opti
 check(
 	'select' === $r304_billing_fields['billing_city']['type'] && true === $r304_billing_fields['billing_city']['required'] &&
 	array_merge( array( '' ), $r304_city_map['KRH'] ) === $r304_billing_city_keys &&
+	isset( $r304_city_map['CHB'] ) && in_array( 'بازفت', $r304_city_map['CHB'], true ) &&
 	40 === $r304_billing_fields['billing_state']['priority'] && 50 === $r304_billing_fields['billing_city']['priority'] &&
 	60 === $r304_billing_fields['billing_address_1']['priority'] && 70 === $r304_billing_fields['billing_postcode']['priority'] &&
 	80 === $r304_billing_fields['billing_phone']['priority'] && 90 === $r304_billing_fields['billing_email']['priority'] &&
