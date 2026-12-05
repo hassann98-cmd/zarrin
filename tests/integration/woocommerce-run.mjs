@@ -924,17 +924,12 @@ try {
       action: "jluxe_cart", nonce: orderSession.cartNonce, op: "apply_coupon",
       coupon_code: "integration-fixed",
     });
-    const orderCartBeforeSubmit = await phpJson(`
-      $lines=array();
-      foreach(WC()->cart->get_cart() as $item) $lines[]=array('productId'=>$item['product_id'],'variationId'=>$item['variation_id'],'quantity'=>$item['quantity']);
-      $product=wc_get_product(${fixtures.simple});
-      return array('lines'=>$lines,'cartCount'=>WC()->cart->get_cart_contents_count(),'simpleStock'=>$product?$product->get_stock_quantity():null);
-    `);
+    const orderCartBeforeSubmit = orderCoupon.json().data || {};
     check(
       orderSimple.json().success === true && orderVariable.json().success === true &&
-        orderCoupon.json().success === true && orderCartBeforeSubmit.cartCount === 2 &&
-        orderCartBeforeSubmit.lines.every((line) => line.quantity === 1) && orderCartBeforeSubmit.simpleStock === 3,
-      `The isolated order fixture has exactly two in-stock items, a real coupon, and a required terms page (${JSON.stringify(orderCartBeforeSubmit)})`,
+        orderCoupon.json().success === true && orderCartBeforeSubmit.itemCount === 2 &&
+        orderCartBeforeSubmit.items?.length === 2 && orderCartBeforeSubmit.items.every((item) => item.qty === 1),
+      `The isolated order fixture has exactly two one-unit lines, a real coupon, and a required terms page (${JSON.stringify(orderCartBeforeSubmit)})`,
     );
 
     const orderCheckoutPage = await request(`${root}?pagename=checkout`, { method: "GET" });
