@@ -65,7 +65,7 @@ body.woocommerce-cart .cart_totals .jluxe-cart-actions .jluxe-checkout-btn-wrap 
   text-align: center;
   text-decoration: none;
   box-shadow: 0 6px 16px hsl(var(--primary) / 0.18);
-  transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+  transition: background-color 0.16s ease, transform 0.16s ease;
 }
 body.woocommerce-cart .cart_totals .jluxe-cart-actions .jluxe-checkout-btn-wrap .checkout-button:hover {
   background: hsl(var(--primary-hover));
@@ -93,7 +93,7 @@ body.woocommerce-cart .cart_totals .jluxe-cart-actions .jluxe-checkout-btn-wrap 
   direction: rtl;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease, transform 0.06s ease;
+  transition: border-color 0.12s ease, background-color 0.12s ease, transform 0.06s ease;
 }
 
 #shipping_method input.shipping_method + .jluxe-shipping-card {
@@ -538,7 +538,7 @@ body.woocommerce-checkout .woocommerce form :is(.input-text, select, textarea) {
   --jluxe-checkout-control-border: hsl(var(--muted-foreground, var(--foreground)) / 0.42);
   background-color: hsl(var(--muted, var(--background)));
   box-shadow: inset 0 1px 2px hsl(var(--foreground) / 0.035);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 /* Browser autofill animation is intentionally visually inert; JS uses animationstart to reconcile silent select fills. */
 @keyframes jluxe-checkout-autofill-detect {
@@ -606,7 +606,7 @@ body.woocommerce-checkout .woocommerce form .select2-container .select2-selectio
   background-color: hsl(var(--muted, var(--background)));
   border-color: var(--jluxe-checkout-control-border);
   box-shadow: inset 0 1px 2px hsl(var(--foreground) / 0.035);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 body.woocommerce-checkout .woocommerce form .woocommerce-invalid .select2-selection--single {
   --jluxe-checkout-control-border: hsl(var(--error) / 0.72);
@@ -622,7 +622,7 @@ body.woocommerce-checkout .woocommerce form .select2-container .select2-selectio
 body.woocommerce-checkout .jluxe-payment-card {
   border-radius: 0.9375rem;
   background: hsl(var(--surface));
-  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 body.woocommerce-checkout #shipping_method.jluxe-shipping-method-list {
   display: flex;
@@ -895,7 +895,7 @@ body.woocommerce-checkout .jluxe-checkout-suppressed-notice {
   /* UI audit: touch feedback must feel instant. The press animation
      runs at 60ms; the slower background work (AJAX totals, order
      submission) happens behind the already-pressed button. */
-  transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, transform 0.06s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.06s ease;
 }
 .jluxe-checkout-action-button--primary {
   border-color: transparent;
@@ -1102,7 +1102,7 @@ body.woocommerce-order-received .woocommerce-notices-wrapper .woocommerce-messag
 @media(min-width:640px){.woocommerce-cart-form__cart-item>div:last-child{justify-self:end}}
 
 /* Shareable-cart and gift-wrap controls: route-only so the storefront shell stays lean. */
-.jluxe-share-cart-button{display:flex;width:100%;min-height:44px;align-items:center;justify-content:center;gap:9px;border:1px solid hsl(var(--border));border-radius:14px;background:hsl(var(--surface));padding:9px 14px;color:hsl(var(--text-secondary));font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:background-color .18s,border-color .18s,color .18s}
+.jluxe-share-cart-button{display:flex;width:100%;min-height:44px;align-items:center;justify-content:center;gap:9px;border:1px solid hsl(var(--border));border-radius:14px;background:hsl(var(--surface));padding:9px 14px;color:hsl(var(--text-secondary));font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition: background-color .18s, border-color .18s, color .18s}
 .jluxe-share-cart-button:hover{border-color:hsl(var(--primary)/.35);background:hsl(var(--muted));color:hsl(var(--primary))}
 .jluxe-share-cart-button:focus-visible,.jluxe-gift-wrap-card :focus-visible{outline:3px solid hsl(var(--primary)/.35);outline-offset:2px}
 .jluxe-gift-wrap-card{display:block;margin-block:14px;padding:16px;border:1px solid hsl(var(--border));border-radius:18px;background:linear-gradient(135deg,hsl(var(--surface)),hsl(var(--muted)/.55));box-shadow:0 4px 16px hsl(var(--foreground)/.04)}
@@ -1112,7 +1112,7 @@ body.woocommerce-order-received .woocommerce-notices-wrapper .woocommerce-messag
 .jluxe-gift-wrap-card__copy strong{color:hsl(var(--foreground));font-weight:700}
 .jluxe-gift-wrap-card__copy>span{color:hsl(var(--primary));font-weight:700;white-space:nowrap}
 .jluxe-gift-wrap-card__description{margin:8px 0 0;margin-inline-start:32px;color:hsl(var(--text-muted));font-size:12px;line-height:1.8}
-.jluxe-gift-wrap-card__note{max-height:0;margin-inline-start:32px;overflow:hidden;opacity:0;visibility:hidden;transition:max-height .28s ease,opacity .2s ease,margin .2s ease,visibility .28s ease}
+.jluxe-gift-wrap-card__note{max-height:0;margin-inline-start:32px;overflow:hidden;opacity:0;visibility:hidden;transition: max-height .28s ease, opacity .2s ease, margin .2s ease, visibility .28s ease}
 .jluxe-gift-wrap-card:has([data-jluxe-gift-enabled]:checked) .jluxe-gift-wrap-card__note{max-height:15rem;margin-top:12px;opacity:1;visibility:visible}
 .jluxe-gift-wrap-card__note label{display:block;margin-bottom:6px;color:hsl(var(--text-secondary));font-size:12px;font-weight:700}
 .jluxe-gift-wrap-card__note label span{color:hsl(var(--text-muted));font-weight:400}
@@ -1121,7 +1121,7 @@ body.woocommerce-order-received .woocommerce-notices-wrapper .woocommerce-messag
 .jluxe-order-gift-wrap{margin-block:16px;padding:14px;border:1px solid hsl(var(--border));border-radius:14px;background:hsl(var(--muted)/.45)}
 .jluxe-order-gift-wrap h2{margin:0 0 8px;font-size:16px;font-weight:700}
 .jluxe-order-gift-wrap p{margin:4px 0;line-height:1.8;overflow-wrap:anywhere}
-@media(prefers-reduced-motion:reduce){.jluxe-share-cart-button,.jluxe-gift-wrap-card__note{transition:none}}
+@media(prefers-reduced-motion:reduce){.jluxe-share-cart-button,.jluxe-gift-wrap-card__note{transition: none}}
 
 /* Keep WooCommerce's order-pay retry screen inside the same checkout rhythm. */
 body.woocommerce-order-pay #order_review {

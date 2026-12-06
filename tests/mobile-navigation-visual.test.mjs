@@ -16,7 +16,7 @@ test("both mobile navigation variants use consistent icon sizing and stroke weig
 });
 
 test("neumorphism lightens its canvas and styles both mobile docks without affecting the default skin", () => {
-  assert.match(neumorphismCss, /--neu-bg:\s*#DDE5E8/);
+  assert.match(neumorphismCss, /--neu-bg:\s*#ECEAE4/);
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-mobile-nav:not\(\.jluxe-mobile-nav--floating\)[\s\S]*?background:/);
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-mobile-nav--floating[\s\S]*?background:/);
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-mobile-nav-icon[\s\S]*?box-shadow:/);

@@ -73,7 +73,7 @@ body.woocommerce-checkout .jluxe-checkout-addresses__identity .jluxe-checkout-ad
   font: inherit;
   font-size: 0.875rem;
   line-height: 1.6;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
 body.woocommerce-checkout .jluxe-checkout-addresses__identity .jluxe-checkout-addresses__field input:hover {
@@ -114,7 +114,7 @@ body.woocommerce-checkout .jluxe-checkout-addresses__card {
   border-radius: 1rem;
   background: hsl(var(--surface));
   cursor: pointer;
-  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
 body.woocommerce-checkout .jluxe-checkout-addresses__card:hover {
@@ -392,7 +392,7 @@ body.woocommerce-checkout .jluxe-checkout-addresses__field textarea {
   font: inherit;
   font-size: 0.875rem;
   line-height: 1.6;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
 body.woocommerce-checkout .jluxe-checkout-addresses__field input:hover,
@@ -464,7 +464,7 @@ body.woocommerce-checkout .jluxe-checkout-addresses__fields .form-row select {
   font: inherit;
   font-size: 0.875rem;
   line-height: 1.6;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: border-color 0.16s ease;
 }
 
 body.woocommerce-checkout .jluxe-checkout-addresses__fields .form-row select:hover {

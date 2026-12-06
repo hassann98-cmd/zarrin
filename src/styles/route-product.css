@@ -761,7 +761,7 @@ body.single-product .jluxe-description-table-scroll::-webkit-scrollbar-thumb {
   font-size: 13.5px;
   line-height: 1.9;
   color: hsl(var(--foreground));
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 #review_form textarea:focus, #review_form input[type="text"]:focus, #review_form input[type="email"]:focus, #review_form input[type="url"]:focus {
   outline: none;
@@ -1294,7 +1294,7 @@ body.single-product .jluxe-description-table-scroll::-webkit-scrollbar-thumb {
   font-size: 0.75rem;
   font-weight: 750;
   touch-action: manipulation;
-  transition: bottom 0.18s ease, transform 0.16s ease, box-shadow 0.16s ease;
+  transition: bottom 0.18s ease, transform 0.16s ease;
 }
 .jluxe-sticky-cta-mode-toggle[hidden] { display: none; }
 .jluxe-sticky-cta-mode-toggle:active { transform: scale(0.96); }
@@ -1865,7 +1865,7 @@ body.single-product .jluxe-description-table-scroll::-webkit-scrollbar-thumb {
     background: hsl(var(--surface));
     object-fit: cover;
     opacity: .68;
-    transition: border-color .18s ease, opacity .18s ease, box-shadow .18s ease, transform .18s ease;
+    transition: border-color .18s ease, opacity .18s ease, transform .18s ease;
     touch-action: manipulation;
   }
 }
@@ -1888,7 +1888,7 @@ body.single-product .jluxe-description-table-scroll::-webkit-scrollbar-thumb {
     background: hsl(var(--surface));
     color: hsl(var(--foreground));
     box-shadow: 0 4px 12px hsl(var(--foreground) / .08);
-    transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+    transition: border-color .18s ease, transform .18s ease;
   }
 }
 @media (max-width: 767.98px) {
@@ -1911,7 +1911,7 @@ body.single-product .jluxe-description-table-scroll::-webkit-scrollbar-thumb {
     opacity: .94;
     box-shadow: 0 4px 12px hsl(var(--foreground) / .08);
     touch-action: manipulation;
-    transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+    transition: border-color .18s ease, transform .18s ease;
   }
 }
 @media (max-width: 767.98px) {
@@ -2054,7 +2054,7 @@ body.single-product .jluxe-product-description a[href]:not([data-jluxe-descripti
   overflow-wrap: anywhere;
   box-shadow: 0 1px 3px rgba(31, 41, 55, 0.12);
   -webkit-tap-highlight-color: transparent;
-  transition: box-shadow 0.18s ease, transform 0.18s ease;
+  transition: transform 0.18s ease;
 }
 body.single-product .jluxe-product-description a[href]:not([data-jluxe-description-gallery-trigger]):hover, body.single-product .jluxe-product-description-content a[href]:not([data-jluxe-description-gallery-trigger]):hover, body.single-product [data-jluxe-short-desc-text] a[href]:not([data-jluxe-description-gallery-trigger]):hover, body.single-product .jluxe-cp3 .cp3-descbody a[href]:not([data-jluxe-description-gallery-trigger]):hover, body.single-product .jluxe-cp3 .cp3-short-body a[href]:not([data-jluxe-description-gallery-trigger]):hover {
   box-shadow: 0 3px 9px hsl(var(--primary) / 0.18);
@@ -2082,7 +2082,7 @@ body.single-product .jluxe-product-description .gallery a[href]:hover, body.sing
   transform: none;
 }
 [data-jluxe-sticky-add]:active{filter:brightness(.84);}
-body .jluxe-sticky-cta-mode-toggle{z-index:166;touch-action:manipulation;transition:box-shadow .16s ease;}
+body .jluxe-sticky-cta-mode-toggle{z-index:166;touch-action:manipulation;transition: none;}
 body .jluxe-sticky-cta-mode-toggle:active{transform:none;}
 body .jluxe-sticky-cta-mode-toggle svg{pointer-events:none;}
 body.single-product .jluxe-cp3 .cp3-pill{min-height:44px;box-sizing:border-box;}
@@ -2494,10 +2494,10 @@ html[data-jluxe-mobile-drawer] body .jluxe-sticky-cta-mode-toggle{visibility:hid
   box-shadow: 0 8px 22px hsl(var(--foreground) / 0.16), 0 1px 0 hsl(var(--surface) / 0.95) inset;
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  transition: bottom 0.18s ease, transform 0.16s ease, box-shadow 0.16s ease;
+  transition: bottom 0.18s ease, transform 0.16s ease;
 }
 .jluxe-mobile-bar-toggle svg[hidden] { display: none; }
-body .jluxe-mobile-bar-toggle{z-index:166;touch-action:manipulation;transition:box-shadow .16s ease;}
+body .jluxe-mobile-bar-toggle{z-index:166;touch-action:manipulation;transition: none;}
 body .jluxe-mobile-bar-toggle:active{transform:none;}
 body .jluxe-mobile-bar-toggle svg{pointer-events:none;}
 html[data-jluxe-mobile-drawer] body .jluxe-mobile-bar-toggle{visibility:hidden;pointer-events:none;}

@@ -12,5 +12,5 @@ test('desktop, inline mobile and modal searches share the scoped contrast treatm
 test('search focus remains visible with theme tokens, hover is pointer-scoped and motion is optional',()=>{
  assert.match(css,/body input\.jluxe-header-search-field:focus\s*\{[^}]*border-color:hsl\(var\(--primary\)\)[^}]*box-shadow:/s);
  assert.match(css,/@media\(hover:hover\)\{body input\.jluxe-header-search-field:hover/);
- assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{body input\.jluxe-header-search-field\{transition:none;/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{body input\.jluxe-header-search-field\{transition:\s*none;/);
 });

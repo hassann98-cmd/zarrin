@@ -67,7 +67,7 @@
 	line-height: 1.5;
 	text-align: center;
 	text-decoration: none;
-	transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease;
+	transition: transform .18s ease, background-color .18s ease, border-color .18s ease;
 }
 
 .home .jluxe-home-cta__button:hover {

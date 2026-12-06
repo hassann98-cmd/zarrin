@@ -204,7 +204,7 @@ body.woocommerce-account .woocommerce-address-fields button[name="save_address"]
   text-decoration: none;
   direction: rtl;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.2s ease, transform 0.12s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, color 0.15s ease;
 }
 body.woocommerce-account .woocommerce-address-fields button[name="save_address"]:hover {
   background-color: hsl(var(--primary-hover));
@@ -322,7 +322,7 @@ body.woocommerce-account .woocommerce-MyAccount-content .jluxe-phone-link {
   line-height: 1.5;
   text-align: left;
   font-variant-numeric: tabular-nums;
-  transition: border-color .16s ease, box-shadow .16s ease;
+  transition: border-color .16s ease;
 }
 .jluxe-phone-link .jluxe-phone-link__input:focus {
   border-color: hsl(var(--primary));
