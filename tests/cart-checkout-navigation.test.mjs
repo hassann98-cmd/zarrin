@@ -46,7 +46,7 @@ test("cart proceed-to-checkout displays a reversible, immediate checkout spinner
   const link = dom.window.document.querySelector(".checkout-button");
   const first = new dom.window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
   link.dispatchEvent(first);
-  assert.equal(link.textContent, "در حال انتقال به تسویه‌حساب...");
+  assert.equal(link.textContent, "ثبت سفارش", "navigation keeps the short original CTA label instead of replacing it with long copy");
   assert.equal(link.getAttribute("aria-busy"), "true");
   assert.equal(link.getAttribute("aria-disabled"), "true");
   assert.ok(link.hasAttribute("data-jluxe-checkout-navigation-loading"));

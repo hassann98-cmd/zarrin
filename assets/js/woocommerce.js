@@ -286,22 +286,14 @@ function jluxeHaptic() {
  */
 (function () {
 	var selectors = [
-		{
-			selector: "body.woocommerce-cart .jluxe-checkout-btn-wrap .checkout-button[href]",
-			label: "در حال انتقال به تسویه‌حساب..."
-		},
-		{
-			selector: "body.woocommerce-checkout [data-jluxe-checkout-to-cart][href]",
-			label: "در حال بازگشت"
-		}
+		{ selector: "body.woocommerce-cart .jluxe-checkout-btn-wrap .checkout-button[href]" },
+		{ selector: "body.woocommerce-checkout [data-jluxe-checkout-to-cart][href]" }
 	];
 
 	function reset(link) {
 		if (!link || !link.hasAttribute("data-jluxe-checkout-navigation-loading")) {
 			return;
 		}
-		link.textContent = link.getAttribute("data-jluxe-checkout-navigation-original-label") || "";
-		link.removeAttribute("data-jluxe-checkout-navigation-original-label");
 		link.removeAttribute("data-jluxe-checkout-navigation-loading");
 		link.removeAttribute("aria-busy");
 		link.removeAttribute("aria-disabled");
@@ -336,8 +328,6 @@ function jluxeHaptic() {
 			return;
 		}
 
-		link.setAttribute("data-jluxe-checkout-navigation-original-label", link.textContent.trim());
-		link.textContent = config.label;
 		link.setAttribute("data-jluxe-checkout-navigation-loading", "");
 		link.setAttribute("aria-busy", "true");
 		link.setAttribute("aria-disabled", "true");
@@ -2088,9 +2078,9 @@ function jluxeEnhanceShopSort(root) {
 /* @jluxe-bundle:catalog:end */
 
 /**
- * Province→city sync for native WooCommerce selects. Accept browser autofill,
- * saved-address values and provider AJAX lists without mutating stale values
- * until the selected province's actual city list is known.
+ * Province→city sync for native WooCommerce selects. Require a deliberate
+ * province choice at checkout, while preserving explicitly posted/saved
+ * locations and provider AJAX lists until the selected city's list is known.
  */
 (function () {
 	var cities = window.JLuxeThemeSettings && window.JLuxeThemeSettings.iranCities;
@@ -2240,7 +2230,59 @@ function jluxeEnhanceShopSort(root) {
 		var renderedProvince = null;
 		var renderedSignature = null;
 		var handledProvinceEvents = new WeakSet();
-		var provinceTouched = !checkoutForm || !!stateSelect.value || preservePosted;
+		var userProvinceInteractionUntil = 0;
+		var allowProgrammaticProvinceChange = false;
+		function markUserProvinceInteraction() {
+			userProvinceInteractionUntil = Date.now() + 10000;
+		}
+		function markKeyboardProvinceSelection(event) {
+			var key = event && String(event.key || "");
+			if (!event || event.ctrlKey || event.metaKey || event.altKey) return;
+			if (/^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown|Enter| )$/.test(key) || key.length === 1) {
+				markUserProvinceInteraction();
+			}
+		}
+		function userSelectedProvince() {
+			return !checkoutForm || preservePosted || allowProgrammaticProvinceChange || Date.now() <= userProvinceInteractionUntil;
+		}
+		var tappedLocationSearch = null;
+		function isLocationSearchInput(target) {
+			if (!target || !target.matches || !target.matches("input.select2-search__field")) return false;
+			var controls = target.getAttribute("aria-controls") || "";
+			return controls === "select2-" + pair.stateId + "-results" || controls === "select2-" + pair.cityId + "-results";
+		}
+		function isCoarsePointerDevice() {
+			try { return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); }
+			catch (error) { return false; }
+		}
+		document.addEventListener("pointerdown", function (event) {
+			if (isLocationSearchInput(event.target)) tappedLocationSearch = event.target;
+		}, true);
+		document.addEventListener("touchstart", function (event) {
+			if (isLocationSearchInput(event.target)) tappedLocationSearch = event.target;
+		}, true);
+		document.addEventListener("focusin", function (event) {
+			var target = event.target;
+			if (!isCoarsePointerDevice() || !isLocationSearchInput(target)) return;
+			if (tappedLocationSearch === target) {
+				tappedLocationSearch = null;
+				return;
+			}
+			// SelectWoo focuses its search field as soon as the dropdown opens.
+			// On phones, undo only that automatic focus; an actual tap on the
+			// search field still focuses it and opens the keyboard.
+			event.stopImmediatePropagation();
+			if (target.blur) target.blur();
+		}, true);
+		function rejectSilentProvince() {
+			stateSelect.value = "";
+			citySelect.value = "";
+			observedProvince = "";
+			observedCityValue = "";
+			externalProvinceChange = null;
+			syncProvince("valid", null);
+			refreshSelect(stateSelect);
+		}
 		function getStatus() {
 			if (status) return status;
 			status = document.createElement("div");
@@ -2265,6 +2307,7 @@ function jluxeEnhanceShopSort(root) {
 				var code = province();
 				if (!code || !externalControl(code)) return;
 				startExternalLoad(code, captureCity(), true);
+				allowProgrammaticProvinceChange = true;
 				dispatchChange(stateSelect);
 			});
 			if (cityRow) cityRow.appendChild(status);
@@ -2514,7 +2557,6 @@ function jluxeEnhanceShopSort(root) {
 			var list = provinceCities(code);
 			var signature = list.join("\u0000");
 			var changed = code !== activeProvince;
-			if (code) provinceTouched = true;
 			if (!changed && code === renderedProvince && signature === renderedSignature && !externalAwaiting) {
 				refreshSelect(stateSelect);
 				restoreSavedCityWhenReady();
@@ -2556,7 +2598,6 @@ function jluxeEnhanceShopSort(root) {
 				handledProvinceEvents.add(identity);
 			}
 			observedProvince = province();
-			if (observedProvince) provinceTouched = true;
 			refreshSelect(stateSelect);
 			if (savedCityAwaiting && savedCityAwaiting.province !== observedProvince) savedCityAwaiting = null;
 			syncProvince("valid");
@@ -2598,8 +2639,11 @@ function jluxeEnhanceShopSort(root) {
 			var value = province();
 			var cityValue = String(citySelect.value || "");
 			if (value !== observedProvince) {
+				if (value && !userSelectedProvince()) {
+					rejectSilentProvince();
+					return true;
+				}
 				observedProvince = value;
-				if (value) provinceTouched = true;
 				var candidate = captureCity();
 				syncProvince("valid", candidate);
 				refreshSelect(stateSelect);
@@ -2612,7 +2656,6 @@ function jluxeEnhanceShopSort(root) {
 				reconcileSilentCityValue(true);
 			}
 			if (value) {
-				provinceTouched = true;
 				if (externalAwaiting && externalAwaiting.province === value) return false;
 				if (externalControl(value) && !realOptions().length && !readCityCache(value).length) startExternalLoad(value, captureCity(), false);
 				else if (!externalControl(value)) syncProvince("valid", captureCity());
@@ -2626,6 +2669,7 @@ function jluxeEnhanceShopSort(root) {
 				pendingCityOpen = true;
 				if (cityRow) cityRow.setAttribute("data-jluxe-city-open-pending", "true");
 				startExternalLoad(code, lastKnownCity || captureCity(), true);
+				allowProgrammaticProvinceChange = true;
 				dispatchChange(stateSelect);
 				if (event && event.type === "select2:opening" && event.preventDefault) event.preventDefault();
 				return;
@@ -2651,6 +2695,39 @@ function jluxeEnhanceShopSort(root) {
 		stateSelect.setAttribute("autocomplete", "off");
 		citySelect.setAttribute("autocomplete", "off");
 		getStatus();
+		["pointerdown", "mousedown", "touchstart", "click"].forEach(function (eventName) {
+			stateSelect.addEventListener(eventName, markUserProvinceInteraction, true);
+		});
+		stateSelect.addEventListener("keydown", markKeyboardProvinceSelection, true);
+		stateSelect.addEventListener("input", function () {
+			if (province() && !userSelectedProvince()) rejectSilentProvince();
+		}, true);
+		stateSelect.addEventListener("change", function () {
+			if (province() && !userSelectedProvince()) {
+				rejectSilentProvince();
+				return;
+			}
+			if (allowProgrammaticProvinceChange) allowProgrammaticProvinceChange = false;
+			userProvinceInteractionUntil = 0;
+		}, true);
+		document.addEventListener("paste", function (event) {
+			var target = event.target;
+			if (target && target.matches && target.matches('.select2-search__field[aria-controls*="billing_state-results"], .select2-search__field[aria-controls*="shipping_state-results"]')) {
+				event.preventDefault();
+			}
+		}, true);
+		document.addEventListener("beforeinput", function (event) {
+			var target = event.target;
+			if (event.inputType === "insertFromPaste" && target && target.matches && target.matches('.select2-search__field[aria-controls*="billing_state-results"], .select2-search__field[aria-controls*="shipping_state-results"]')) {
+				event.preventDefault();
+			}
+		}, true);
+		document.addEventListener("keydown", function (event) {
+			var target = event.target;
+			if ((event.ctrlKey || event.metaKey) && String(event.key || "").toLowerCase() === "v" && target && target.matches && target.matches('.select2-search__field[aria-controls*="billing_state-results"], .select2-search__field[aria-controls*="shipping_state-results"]')) {
+				event.preventDefault();
+			}
+		}, true);
 		citySelect.addEventListener("change", function () {
 			observedCityValue = String(citySelect.value || "");
 			lastKnownCity = captureCity();
@@ -2663,7 +2740,7 @@ function jluxeEnhanceShopSort(root) {
 		stateSelect.addEventListener("change", handleProvinceEvent);
 		stateSelect.addEventListener("input", handleProvinceEvent);
 		stateSelect.addEventListener("jluxe:apply-saved-location", function (event) {
-			provinceTouched = true;
+			allowProgrammaticProvinceChange = true;
 			var detail = event && event.detail || {};
 			savedCityAwaiting = { province: province(), city: detail.city, cityName: detail.cityName };
 			syncProvince("valid", captureCity());
@@ -2675,8 +2752,8 @@ function jluxeEnhanceShopSort(root) {
 				lastKnownCity = captureCity();
 			});
 			window.jQuery(stateSelect).on("change", handleProvinceEvent);
-			window.jQuery(stateSelect).on("select2:selecting", function () { provinceTouched = true; });
-			window.jQuery(stateSelect).on("select2:select", function () { provinceTouched = true; handleProvinceEvent(); });
+			window.jQuery(stateSelect).on("select2:selecting", markUserProvinceInteraction);
+			window.jQuery(stateSelect).on("select2:select", function () { markUserProvinceInteraction(); handleProvinceEvent(); });
 			window.jQuery(citySelect).on("select2:opening", function (event) { ensureBeforeCityOpen(event); });
 		}
 		if (checkoutForm) {
@@ -2702,8 +2779,13 @@ function jluxeEnhanceShopSort(root) {
 			});
 			cityObserver.observe(citySelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
 		}
+		if (checkoutForm && !preservePosted && province()) {
+			// Ignore values silently filled by the mobile keyboard/address clipboard.
+			// Saved-address cards re-apply their own province through the explicit
+			// jluxe:apply-saved-location event after this script initializes.
+			rejectSilentProvince();
+		}
 		if (province()) {
-			provinceTouched = true;
 			syncProvince("initial", captureCity());
 			if (externalAwaiting && !realOptions().length) dispatchChange(stateSelect);
 		} else {
@@ -2716,7 +2798,6 @@ function jluxeEnhanceShopSort(root) {
 				if (event && event.persisted) {
 					observedProvince = province();
 					if (observedProvince) {
-						provinceTouched = true;
 						syncProvince("valid", captureCity());
 					}
 				}

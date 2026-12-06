@@ -852,9 +852,9 @@ function jluxe_billing_fields( array $fields ): array {
 		$fields['billing']['billing_state']['autocomplete'] = 'off';
 	}
 	if ( isset( $fields['billing']['billing_city'] ) ) {
-		// مقدار POST برای بازنمایی checkout خطادار حفظ می‌شود؛ مقادیر معتبر session
-		// و Autofill هم پاک نمی‌شوند و کلاینت آن‌ها را با استان/شهر هم‌گام می‌کند.
-		// فهرست native شهرها سمت کلاینت ساخته می‌شود؛ افزونه‌های ID عددی حفظ می‌شوند.
+		// مقدار POST برای بازنمایی checkout خطادار حفظ می‌شود؛ مقدار شهرِ معتبرِ
+		// آدرس انتخاب‌شده نیز هنگام بارگذاری فهرستِ استان حفظ خواهد شد. استانِ پرشده
+		// خودکار باید با انتخاب صریح مشتری جایگزین شود. فهرست شهرها سمت کلاینت ساخته می‌شود.
 		$current_city = isset( $_POST['billing_city'] ) && is_scalar( $_POST['billing_city'] )
 			? sanitize_text_field( wp_unslash( (string) $_POST['billing_city'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read only to refill the checkout after WooCommerce validation.
 			: '';
