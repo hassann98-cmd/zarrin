@@ -1447,7 +1447,14 @@ function jluxe_enqueue_woocommerce_assets(): void {
 	}
 }
 
-/** Load notice suppression and the classic payment-step coupon proxy on checkout layouts. */
+/** Remove the native coupon disclosure/form from checkout; cart coupon handling remains native. */
+function jluxe_remove_checkout_coupon_form(): void {
+	if ( function_exists( 'is_checkout' ) && is_checkout() ) {
+		remove_action( 'woocommerce_before_checkout_form', 'woocommerce_checkout_coupon_form', 10 );
+	}
+}
+
+/** Load checkout notice deduplication on classic checkout layouts. */
 function jluxe_enqueue_checkout_notice_assets(): void {
 	if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) ) {
 		return;

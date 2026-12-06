@@ -141,6 +141,9 @@ add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_woocommerce_assets', 20 );
 
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_checkout_notice_assets', 22 );
 
+// Keep the native coupon form on the cart only; checkout discount amounts remain visible in review order.
+add_action( 'wp', 'jluxe_remove_checkout_coupon_form', 20 );
+
 add_action( 'init', 'jluxe_remove_default_product_tabs' );
 
 add_action( 'created_product_cat', 'jluxe_clear_mega_menu_cache', 10, 2 );

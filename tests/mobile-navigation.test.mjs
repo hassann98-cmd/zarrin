@@ -281,7 +281,7 @@ test("mobile category/cart controls keep their normal icons, expose close state,
   assert.match(headerIslandSource, /event\.metaKey[\s\S]*event\.ctrlKey[\s\S]*event\.shiftKey[\s\S]*event\.altKey/);
   assert.match(headerIslandSource, /event\.preventDefault\(\)[\s\S]*?requestCartDrawerOpen\(window\)/);
   assert.match(headerIslandSource, /window\.jluxeCloseSuggestedProductsModal\(\)/);
-  assert.match(miniCartSource, /href: s\.cartUrl[\s\S]*?children: "مشاهده سبد خرید"/);
+  assert.match(miniCartSource, /href: s\.cartUrl[\s\S]*?children: navigatingTarget === "cart"[\s\S]*?"مشاهده سبد خرید"/);
   assert.match(headerTemplate, /data-jluxe-island="mini-cart"/);
   assert.match(mobileNavSource, /if \(isModifiedClick\(event\)\) return/);
   assert.match(mobileNavSource, /href: item\.href/);

@@ -1,4 +1,4 @@
-/* Deduplicate checkout notices while retaining WooCommerce's AJAX coupon toggle. */
+/* Deduplicate checkout notices; coupon entry is handled on the cart, not checkout. */
 (function () {
   "use strict";
 

@@ -6,6 +6,10 @@
 (function () {
   "use strict";
 
+  // Prevent silent default-address hydration from scheduling a second checkout
+  // refresh alongside WooCommerce's own initial update_order_review request.
+  var suppressInitialAddressCheckoutRefresh = false;
+
   function field(id) {
     return document.getElementById(id);
   }
@@ -232,6 +236,13 @@
     form.addEventListener("change", function (event) {
       var target = event.target;
       if (!target || !target.matches || !target.matches(selector)) return;
+      if (suppressInitialAddressCheckoutRefresh) {
+        // Target listeners (including province→city reconstruction) have
+        // already run; stop only the bubbling duplicate checkout refresh.
+        event.stopImmediatePropagation();
+        event.stopPropagation();
+        return;
+      }
       var locationSelect = target.matches('select[name="billing_state"], select[name="billing_city"], select[name="shipping_state"], select[name="shipping_city"]');
       if (!target.matches(inputSelector) && !locationSelect) return;
       if (replaying) {
@@ -1118,7 +1129,14 @@
     var checkedInput = selector.querySelector("[data-jluxe-address-option]:checked");
     if (checkedInput) {
       var checkedCard = checkedInput.closest("[data-jluxe-address-card]");
-      if (checkedCard) select(checkedCard);
+      if (checkedCard) {
+        suppressInitialAddressCheckoutRefresh = true;
+        try {
+          select(checkedCard);
+        } finally {
+          suppressInitialAddressCheckoutRefresh = false;
+        }
+      }
     } else if (cards().length === 0) {
       // مشتریِ بدون آدرس ذخیره‌شده می‌تواند همان ابتدا نشانی تازه وارد کند.
       setFormOpen(true);

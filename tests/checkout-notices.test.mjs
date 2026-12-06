@@ -11,7 +11,10 @@ const reviewOrderTemplate = fs.readFileSync(new URL("../woocommerce/checkout/rev
 const cartTotalsTemplate = fs.readFileSync(new URL("../woocommerce/cart/cart-totals.php", import.meta.url), "utf8");
 const cartTemplate = fs.readFileSync(new URL("../woocommerce/cart/cart.php", import.meta.url), "utf8");
 const themeStyles = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-const storefrontStyles = readStorefrontCss();
+  const storefrontStyles = readStorefrontCss();
+  const assetPlan = fs.readFileSync(new URL("../functions.php", import.meta.url), "utf8");
+  assert.match(assetPlan, /'cart'\s*=>\s*array\( 'src\/styles\/route-cart-checkout\.css'/);
+  assert.match(assetPlan, /'checkout'\s*=>\s*array\( 'src\/styles\/route-cart-checkout\.css'/);
 
 test("WooCommerce info notices preserve the currency rendered by wc_price", () => {
   const infoPriceStyles = themeStyles.match(/\.woocommerce-info \.woocommerce-Price-amount[\s\S]*?(?=\.select2-container)/)?.[0] ?? "";
@@ -31,7 +34,11 @@ test("coupon entry stays on the cart; cart and checkout render WooCommerce coupo
   assert.doesNotMatch(cartTotalsTemplate, /<span>-<\?php\s+wc_cart_totals_coupon_html/);
   assert.match(cartTemplate, /name="coupon_code"/);
   assert.match(cartTemplate, /name="apply_coupon"/);
-  assert.match(storefrontStyles, /body\.woocommerce-checkout \.woocommerce-form-coupon-toggle[\s\S]*?display: none;/);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout \.woocommerce-form-coupon-toggle,[\s\S]*?display: none !important;/);
+  const commerceHooks = fs.readFileSync(new URL("../inc/woocommerce/hooks.php", import.meta.url), "utf8");
+  const checkoutFields = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
+  assert.match(commerceHooks, /add_action\( 'wp', 'jluxe_remove_checkout_coupon_form', 20 \)/);
+  assert.match(checkoutFields, /remove_action\( 'woocommerce_before_checkout_form', 'woocommerce_checkout_coupon_form', 10 \)/);
   assert.doesNotMatch(source, /apply_coupon|applied_coupon_in_checkout|errored_coupon_in_checkout|aria-busy|is-loading/);
 });
 
@@ -54,21 +61,24 @@ function bootClassicCheckout() {
     { url: "https://shop.test/checkout/", runScripts: "outside-only" },
   );
   const { window } = dom;
+  const routeStyle = window.document.createElement("style");
+  routeStyle.textContent = fs.readFileSync(new URL("../src/styles/route-cart-checkout.css", import.meta.url), "utf8");
+  window.document.head.append(routeStyle);
   const $ = jqueryFactory(window);
   window.jQuery = $;
   window.eval(source);
   return { dom, window, document: window.document, $ };
 }
 
-test("checkout removes only the repeated cashback notice and retains WooCommerce coupon access, including after refreshes", (t) => {
+test("checkout removes the repeated cashback notice and CSS-hides native or injected coupon toggles, including after refreshes", (t) => {
   const { dom, document, $ } = bootClassicCheckout();
   t.after(() => dom.window.close());
 
   assert.equal(document.querySelector("[data-test-cashback]"), null, "the repeated cashback notice is removed from the DOM");
   const toggle = document.querySelector(".woocommerce-form-coupon-toggle");
   const unrelated = document.querySelector("[data-test-other-notice]");
-  assert.equal(toggle.hidden, false, "checkout coupon access remains available");
-  assert.notEqual(toggle.getAttribute("aria-hidden"), "true");
+  assert.equal(toggle.hidden, false, "CSS does not mutate the DOM's hidden state");
+  assert.equal(document.defaultView.getComputedStyle(toggle).display, "none", "the checkout coupon disclosure is not visible even if a plugin injects it");
   assert.equal(unrelated.hidden, false, "unrelated notices stay visible");
   assert.equal(document.querySelector(".jluxe-checkout-stepper [aria-current=step]").textContent, "اطلاعات ارسال");
   assert.equal(document.querySelector("#jluxe-payment-column").hidden, true, "notice handling leaves the classic step flow unchanged");
@@ -84,7 +94,7 @@ test("checkout removes only the repeated cashback notice and retains WooCommerce
   $(document.body).trigger("updated_checkout");
   assert.equal(refreshedCashback.isConnected, false, "a refreshed cashback notice is removed again on update");
   assert.equal(refreshedToggle.hidden, false);
-  assert.notEqual(refreshedToggle.getAttribute("aria-hidden"), "true");
+  assert.equal(document.defaultView.getComputedStyle(refreshedToggle).display, "none", "the CSS backstop hides coupon toggles injected after AJAX refresh");
 });
 
 test("order-pay endpoint is excluded from the OTP login redirect", () => {

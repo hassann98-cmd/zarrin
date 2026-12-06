@@ -9847,12 +9847,26 @@ $GLOBALS['query_kind'] = 'checkout';
 update_test_settings( $r430_classic_settings );
 $r430_removed_before = count( $GLOBALS['removed_actions'] );
 $r430_coupon_hooks = (string) file_get_contents( ABSPATH . 'inc/woocommerce/hooks.php' );
+$r430_coupon_fields_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/checkout-fields.php' );
 check(
 	$r430_removed_before === count( $GLOBALS['removed_actions'] ) &&
 	false === strpos( $r430_coupon_hooks, 'jluxe_defer_guided_checkout_coupon_form' ) &&
-	false === strpos( $r425_woocommerce_source, "remove_action( 'woocommerce_before_checkout_form', 'woocommerce_checkout_coupon_form'" ),
-	'Only the supported classic checkout remains and the theme leaves WooCommerce/plugin coupon hooks untouched'
+	false !== strpos( $r430_coupon_hooks, "add_action( 'wp', 'jluxe_remove_checkout_coupon_form', 20 )" ) &&
+	false !== strpos( $r430_coupon_fields_source, "remove_action( 'woocommerce_before_checkout_form', 'woocommerce_checkout_coupon_form', 10 )" ),
+	'R596 native checkout coupon callback is removed at wp priority 20 while cart coupon handling remains independent'
 );
+$r596_removed_before_checkout = count( $GLOBALS['removed_actions'] );
+$GLOBALS['query_kind'] = 'checkout';
+jluxe_remove_checkout_coupon_form();
+$r596_removed_after_checkout = $GLOBALS['removed_actions'][ $r596_removed_before_checkout ] ?? array();
+$GLOBALS['query_kind'] = 'cart';
+jluxe_remove_checkout_coupon_form();
+check(
+	array( 'woocommerce_before_checkout_form', 'woocommerce_checkout_coupon_form', 10 ) === $r596_removed_after_checkout &&
+	$r596_removed_before_checkout + 1 === count( $GLOBALS['removed_actions'] ),
+	'R596 the runtime removes the native coupon callback on checkout only and leaves the cart hook unchanged'
+);
+$GLOBALS['query_kind'] = 'checkout';
 $r431_notice_wrapper = strpos( $r425_checkout_form, 'data-guided-before-form-notices' );
 $r431_notice_action = strpos( $r425_checkout_form, "do_action( 'woocommerce_before_checkout_form', \$checkout )" );
 $r431_notice_close = false === $r431_notice_action ? false : strpos( $r425_checkout_form, '</div>', $r431_notice_action );
@@ -9878,11 +9892,12 @@ check(
 	false === strpos( $r425_review_template, '<span>-<?php wc_cart_totals_coupon_html' ) &&
 	false !== strpos( $r433_cart_totals_template, 'wc_cart_totals_coupon_html( $coupon )' ) &&
 	false === strpos( $r433_cart_totals_template, '<span>-<?php wc_cart_totals_coupon_html' ) &&
-	false !== strpos( $r425_woocommerce_source, "add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_checkout_notice_assets', 22 )" ) &&
-		false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .woocommerce-form-coupon-toggle .woocommerce-info' ) &&
-		false === strpos( $r433_storefront_css, 'body.woocommerce-checkout .woocommerce-form-coupon-toggle, body.woocommerce-checkout .jluxe-checkout-suppressed-notice' ) &&
+		false !== strpos( $r425_woocommerce_source, "add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_checkout_notice_assets', 22 )" ) &&
+		false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .woocommerce-form-coupon-toggle,' ) &&
+		false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .woocommerce-form-coupon {' ) &&
+		false !== strpos( $r433_storefront_css, 'display: none !important;' ) &&
 		false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .jluxe-checkout-suppressed-notice' )),
-	'R433 checkout retains the WooCommerce coupon toggle and styles notices without adding a duplicate payment-step coupon; cart retains coupon entry'
+	'R596 checkout hides native or plugin-injected coupon forms while cart coupon entry and WooCommerce totals remain intact'
 );
 if ( $r430_saved_option_exists ) {
 	$GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = $r430_saved_option;

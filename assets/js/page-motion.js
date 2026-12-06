@@ -36,12 +36,18 @@
     try {
       var url = new win.URL(link.href, win.location.href);
       var current = new win.URL(win.location.href);
+      var decodedPath = decodeURIComponent(url.pathname);
+      var privatePath = blocked.test(decodedPath);
+      // Cart/checkout are never speculation targets. They only opt into the
+      // visual pressed/progress feedback requested for an explicit click.
+      var checkoutFeedbackPath = !!feedback && /\/(?:cart|checkout)(?:\/|$)/i.test(decodedPath);
       if (!/^https?:$/.test(url.protocol) || url.origin !== current.origin || url.username || url.password ||
-          (url.search && (!feedback || Array.from(url.searchParams.keys()).some(function(key){return !/^(?:s|paged|page|orderby|order|post_type|product-page|min_price|max_price|filter_[a-z0-9_-]+|query_type_[a-z0-9_-]+|utm_[a-z0-9_-]+)$/.test(key);}))) || url.hash || (url.pathname === current.pathname && url.search === current.search) || /\.(?:pdf|zip|png|jpe?g|svg|webp|mp4|mp3)$/i.test(url.pathname) || blocked.test(decodeURIComponent(url.pathname))) return null;
+          (url.search && (!feedback || Array.from(url.searchParams.keys()).some(function(key){return !/^(?:s|paged|page|orderby|order|post_type|product-page|min_price|max_price|filter_[a-z0-9_-]+|query_type_[a-z0-9_-]+|utm_[a-z0-9_-]+)$/.test(key);}))) || url.hash || (url.pathname === current.pathname && url.search === current.search) || /\.(?:pdf|zip|png|jpe?g|svg|webp|mp4|mp3)$/i.test(url.pathname) || (privatePath && !checkoutFeedbackPath)) return null;
       if ((config.excluded || []).some(function (value) {
         var excluded = new win.URL(value, current);
         var path = excluded.pathname.replace(/\/+$/, '') || '/';
-        return url.origin === excluded.origin && (url.pathname.replace(/\/+$/, '') === path || url.pathname.indexOf(path + '/') === 0);
+        var isExcludedPath = url.pathname.replace(/\/+$/, '') === path || url.pathname.indexOf(path + '/') === 0;
+        return url.origin === excluded.origin && isExcludedPath && !checkoutFeedbackPath;
       })) return null;
       return url;
     } catch (_) { return null; }

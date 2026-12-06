@@ -24,7 +24,10 @@ function J() {
   const [n, l] = r.useState(!1),
     [y, x] = r.useState(!1),
     [p, o] = r.useState(!1),
+    [navigatingTarget, setNavigatingTarget] = r.useState(null),
     i = r.useRef(null),
+    navigationTimer = r.useRef(null),
+    navigationLock = r.useRef(null),
     dialogRef = r.useRef(null),
     {
       snapshot: s,
@@ -90,6 +93,34 @@ function J() {
   function closeDrawer() {
     closeMobileDrawer("cart", window);
   }
+  function resetNavigation() {
+    if (navigationTimer.current !== null) {
+      window.clearTimeout(navigationTimer.current);
+      navigationTimer.current = null;
+    }
+    navigationLock.current = null;
+    setNavigatingTarget(null);
+  }
+  function startNavigation(target, event) {
+    if (d || navigationLock.current) {
+      event.preventDefault();
+      return;
+    }
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    navigationLock.current = target;
+    setNavigatingTarget(target);
+    if (window.matchMedia?.("(pointer: coarse)")?.matches) {
+      try { window.JLuxeStorefrontUtils?.haptic?.(); } catch {}
+    }
+    navigationTimer.current = window.setTimeout(resetNavigation, 12000);
+  }
+  r.useEffect(() => {
+    window.addEventListener("pageshow", resetNavigation);
+    return () => {
+      window.removeEventListener("pageshow", resetNavigation);
+      if (navigationTimer.current !== null) window.clearTimeout(navigationTimer.current);
+    };
+  }, []);
   useDialog(n && y, dialogRef, closeDrawer);
   return (
     r.useEffect(
@@ -587,12 +618,38 @@ function J() {
                               })
                             : null,
                           e.jsx("a", {
+                            href: s.checkoutUrl,
+                            "aria-busy": navigatingTarget === "checkout" ? "true" : undefined,
+                            "aria-disabled": d || navigatingTarget ? "true" : undefined,
+                            tabIndex: d || navigatingTarget ? -1 : undefined,
+                            onClick: (event) => startNavigation("checkout", event),
+                            className: `flex h-12 items-center justify-center gap-2 rounded-xl bg-primary text-button font-medium text-primary-foreground transition-colors hover:bg-primary-hover active:scale-[0.98] ${d || navigatingTarget ? "pointer-events-none opacity-70" : ""}`,
+                            children: navigatingTarget === "checkout"
+                              ? e.jsxs("span", {
+                                  className: "inline-flex items-center gap-2",
+                                  children: [
+                                    e.jsx("span", { className: "size-4 animate-spin rounded-full border-2 border-current border-t-transparent", "aria-hidden": true }),
+                                    "در حال انتقال...",
+                                  ],
+                                })
+                              : "تکمیل خرید و پرداخت",
+                          }),
+                          e.jsx("a", {
                             href: s.cartUrl,
-                            "aria-disabled": d || undefined,
-                            onClick: (event) => { if (d) event.preventDefault(); },
-                            className:
-                              "flex h-12 items-center justify-center rounded-xl bg-primary text-button font-medium text-primary-foreground transition-colors hover:bg-primary-hover",
-                            children: "مشاهده سبد خرید",
+                            "aria-busy": navigatingTarget === "cart" ? "true" : undefined,
+                            "aria-disabled": d || navigatingTarget ? "true" : undefined,
+                            tabIndex: d || navigatingTarget ? -1 : undefined,
+                            onClick: (event) => startNavigation("cart", event),
+                            className: `mt-2 flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface text-caption font-medium text-text-secondary transition-colors hover:bg-muted active:scale-[0.98] ${d || navigatingTarget ? "pointer-events-none opacity-70" : ""}`,
+                            children: navigatingTarget === "cart"
+                              ? e.jsxs("span", {
+                                  className: "inline-flex items-center gap-2",
+                                  children: [
+                                    e.jsx("span", { className: "size-4 animate-spin rounded-full border-2 border-current border-t-transparent", "aria-hidden": true }),
+                                    "در حال انتقال...",
+                                  ],
+                                })
+                              : "مشاهده سبد خرید",
                           }),
                           s.shareCartEnabled && s.shareCartUrl
                             ? e.jsx("button", {

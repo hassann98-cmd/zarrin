@@ -45,7 +45,7 @@ const checkoutScript = extractDocumentedIife(
 );
 const checkoutNavigationScript = extractDocumentedIife(
   " * Show a clear, reversible loading state while cart/checkout links navigate.",
-  "/** Immediate, truthful product-add feedback; confirmed cart totals stay server-owned. */",
+  "/**\n * Fast cart-page mutations.",
 );
 const postcodeRequirementScript = extractDocumentedIife(
   "Keep postcode optional before method selection",
@@ -332,7 +332,7 @@ test("checkout navigation CTAs announce transfer/back navigation, ignore modifie
 
   proceed.click();
   assert.equal(proceed.getAttribute("aria-busy"), "true");
-  assert.equal(proceed.textContent, "در حال انتقال");
+  assert.equal(proceed.textContent, "در حال انتقال به تسویه‌حساب...");
   assert.equal(proceed.classList.contains("is-loading"), true);
 
   window.dispatchEvent(new window.Event("pageshow"));
