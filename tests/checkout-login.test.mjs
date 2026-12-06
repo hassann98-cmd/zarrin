@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
+import jqueryFactory from "jquery";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
@@ -377,8 +378,56 @@ test("the default saved address applies its province and city to checkout", () =
   assert.match(js, /applyStateCity\(address\.state, address\.city, address\.state_name, address\.city_name\)/);
   assert.match(js, /jluxe:apply-saved-location/);
   assert.match(js, /function optionValueForLocation\(select, value, label\)/);
-  assert.match(checkoutJs, /stateSelect\.addEventListener\("jluxe:apply-saved-location", markManualProvinceChoice\)/);
+  assert.match(checkoutJs, /stateSelect\.addEventListener\("jluxe:apply-saved-location", function \(event\)/);
   assert.match(js, /else if \(cards\(\)\.length === 0\)/, "only customers without saved addresses auto-open the new-address modal");
+});
+
+test("default-address initialization requests one order-review refresh after the full saved province/city is applied", (t) => {
+  const dom = new JSDOM(
+    '<!doctype html><html><body><form class="checkout">' +
+      '<input name="billing_first_name"><input name="billing_last_name"><input name="billing_phone"><input name="billing_address_1"><input name="billing_postcode">' +
+      '<select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR">تهران</option></select>' +
+      '<select id="billing_city" name="billing_city"><option value="">شهر</option><option value="تهران">تهران</option></select>' +
+      '<section data-jluxe-address-selector><div data-jluxe-address-list><article data-jluxe-address-card>' +
+      '<input type="radio" checked data-jluxe-address-option data-jluxe-address-type="billing"><span data-jluxe-address-data hidden></span>' +
+      '</article></div><p data-jluxe-address-selection-status hidden></p></section></form></body></html>',
+    { url: "https://shop.test/checkout/", runScripts: "outside-only" },
+  );
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  window.jQuery = jqueryFactory(window);
+  document.querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({
+    state: "THR", city: "تهران", city_name: "تهران", address_1: "خیابان نمونه", country: "IR",
+  });
+  let refreshes = 0;
+  window.jQuery(document.body).on("update_checkout", () => { refreshes += 1; });
+  window.eval(read("assets/js/checkout-login.js"));
+  document.dispatchEvent(new window.Event("DOMContentLoaded"));
+  assert.equal(document.getElementById("billing_state").value, "THR");
+  assert.equal(document.getElementById("billing_city").value, "تهران");
+  assert.equal(refreshes, 1, "checkout totals are recalculated once after the saved province/city cascade completes");
+});
+
+test("repeated state changes with the same value still reach body-level shipping listeners", (t) => {
+  const dom = new JSDOM('<form class="checkout"><select name="billing_state"><option value="">استان</option><option value="THR">تهران</option></select><select name="shipping_state"><option value="">استان</option><option value="THR">تهران</option></select></form>', {
+    url: "https://shop.test/checkout/", runScripts: "outside-only",
+  });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  window.eval(read("assets/js/checkout-login.js"));
+  document.dispatchEvent(new window.Event("DOMContentLoaded"));
+  const received = [];
+  document.body.addEventListener("change", (event) => received.push(event.target.name + ":" + event.target.value));
+  const billing = document.querySelector('[name="billing_state"]');
+  billing.value = "THR";
+  billing.dispatchEvent(new window.Event("change", { bubbles: true }));
+  billing.dispatchEvent(new window.Event("change", { bubbles: true }));
+  const shipping = document.querySelector('[name="shipping_state"]');
+  shipping.value = "THR";
+  shipping.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.deepEqual(received, ["billing_state:THR", "billing_state:THR", "shipping_state:THR"]);
 });
 
 test("saved province names and city names resolve after the province cascade rebuilds the city options", async (t) => {
@@ -614,9 +663,9 @@ test("checkout address changes are replayed once after the user pauses, includin
   city.dispatchEvent(new window.Event("change", { bubbles: true }));
   address.value = "نشانی تازه پس از تغییر استان";
   address.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.deepEqual(changes, ["billing_address_1"], "the province, city and address refreshes are held until all values are final");
+  assert.deepEqual(changes, ["billing_address_1", "billing_state", "billing_city"], "province and city changes bubble immediately for transport extensions; only typed address changes are throttled");
   await new Promise(resolve => window.setTimeout(resolve, 280));
-  assert.deepEqual(changes, ["billing_address_1", "billing_state"], "only the final province event reaches WooCommerce for this address batch");
+  assert.deepEqual(changes, ["billing_address_1", "billing_state", "billing_city", "billing_address_1"], "the final typed address value is coalesced separately");
 });
 
 test("unknown-postcode shortcut hides and restores the field while its native change is coalesced by checkout throttling", async (t) => {

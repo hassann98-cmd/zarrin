@@ -106,7 +106,6 @@ add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_checkout_ir
 add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_checkout_mobile_number', 21, 2 );
 add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_required_checkout_postcode_for_post_shipping', 22, 2 );
 
-add_filter( 'woocommerce_checkout_get_value', 'jluxe_checkout_clear_cached_location_values', 999, 2 );
 
 add_filter( 'woocommerce_billing_fields', 'jluxe_account_billing_fields', 999, 2 );
 

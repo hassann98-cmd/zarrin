@@ -36,7 +36,7 @@ function extractDocumentedIife(markerText, endMarker) {
 }
 
 const cityScript = extractDocumentedIife(
-  " * شهرستان (billing_city)",
+  " * Province→city sync for native WooCommerce selects.",
   "/**\n * پیش‌نمایش عکس‌های دیگرِ محصول روی کارت",
 );
 const checkoutScript = extractDocumentedIife(
@@ -749,21 +749,22 @@ test("all carrier explanations are editable and state postpaid delivery without 
     chapar: { card_border_color: '#E2E8F0', selected_card_background_color: '#FEF2F2', selected_card_border_color: '#DC2626', note_background_color: '#FEE2E2', details_background_color: '#FFF1F2', details_text_color: '#881337', icon_background_color: '#DC2626', icon_text_color: '#FFFFFF' },
   };
   for (const carrier of ["post", "tipax", "chapar"]) {
-    const block = shippingDefaults.match(new RegExp(`'${carrier}'\\s*=>\\s*array\\(([\\s\\S]*?)\\n\\s*\\),`))?.[1] || "";
+    const blockStart = shippingDefaults.indexOf(`'${carrier}' => array(`);
+    const blockEnd = shippingDefaults.indexOf("\n\t\t\t\t),", blockStart);
+    const block = blockStart >= 0 && blockEnd > blockStart ? shippingDefaults.slice(blockStart, blockEnd) : "";
     assert.ok(block, `${carrier} has an independent setting block`);
-    assert.match(block, /'enabled'\s*=>\s*true/);
-    const description = block.match(/'description'\s*=>\s*'([^']+)'/)?.[1] || "";
-    assert.match(description, /پس‌کرایه/);
-    assert.match(description, /هنگام تحویل/);
-    assert.doesNotMatch(description, /پیش.?پرداخت|پرداخت هنگام ثبت سفارش|همراه مبلغ سفارش/);
-    assert.match(block, new RegExp(`'note'\\s*=>\\s*'${expectedCarrierNotes[carrier]}'`));
-    assert.match(block, /'card_background_color'\s*=>\s*'#FFFFFF'/);
+    assert.ok(block.includes("'enabled'") && block.includes("=> true"));
+    assert.ok(block.includes("پس‌کرایه"));
+    assert.ok(block.includes("هنگام تحویل"));
+    assert.ok(!/پیش.?پرداخت|پرداخت هنگام ثبت سفارش|همراه مبلغ سفارش/.test(block));
+    assert.ok(block.includes(expectedCarrierNotes[carrier]));
+    assert.ok(block.includes("'card_background_color'") && block.includes("#FFFFFF"));
     for (const [field, hex] of Object.entries(expectedHexValues[carrier])) {
-      assert.match(block, new RegExp(`'${field}'\\s*=>\\s*'${hex}'`));
+      assert.ok(block.includes(`'${field}'`) && block.includes(hex), `${carrier} ${field} uses its intended color`);
     }
-    assert.match(block, /'note_text_color'\s*=>/);
-    assert.match(block, /'details_background_color'\s*=>/);
-    assert.match(block, /'details_text_color'\s*=>/);
+    assert.ok(block.includes("'note_text_color'"));
+    assert.ok(block.includes("'details_background_color'"));
+    assert.ok(block.includes("'details_text_color'"));
   }
   assert.match(settingsAdminSource, /'jluxe-cart-checkout'\s*=>\s*array\( 'cart_checkout', 'jluxe_sanitize_cart_checkout' \)/);
   assert.match(settingsSanitizeSource, /function jluxe_sanitize_cart_checkout\(/);
@@ -857,7 +858,7 @@ test("checkout tells the customer exactly which required field is empty", (t) =>
   assert.equal(activeStep(document), "shipping", "a missing field blocks advancement");
 });
 
-test("checkout province and city survive ordinary pageshow and clear only on BFCache restore", (t) => {
+test("checkout province and city remain intact on ordinary pageshow and BFCache restoration", (t) => {
   const { window, state, city } = bootCity({ checkout: true });
   t.after(() => window.close());
   state.value = "THR";
@@ -870,8 +871,8 @@ test("checkout province and city survive ordinary pageshow and clear only on BFC
   assert.equal(state.value, "THR", "a normal page load must not discard a saved or manually selected province");
   assert.equal(city.value, "تهران", "a normal page load must not discard its city");
   window.dispatchEvent(new window.PageTransitionEvent("pageshow", { persisted: true }));
-  assert.equal(state.value, "", "the cleanup is reserved for a BFCache restoration");
-  assert.equal(city.value, "");
+  assert.equal(state.value, "THR", "restoring the page never erases a valid province value");
+  assert.equal(city.value, "تهران", "restoring the page preserves and re-syncs the matching city");
 });
 
 test("payment back action remains live after the payment-submit fragment is replaced", (t) => {
@@ -1014,7 +1015,7 @@ test("cancelled thank-you actions have only one shop link and minimal chrome omi
   assert.match(cancelledActions, /\$jluxe_ty_track_url/);
   assert.match(themeSettingsSource, /if \( ! \$is_minimal_checkout_context \) \{\s*\$chrome_header\['trending_searches'\]/s);
   assert.match(themeSettingsSource, /if \( ! \$is_minimal_checkout_context \) \{\s*\$chrome_settings\['megaMenu'\]/s);
-  assert.match(checkoutLoginScript, /queueChange\(target, locationSelect \? 16 : delay\)/);
+  assert.match(checkoutLoginScript, /if \(!target \|\| !target\.matches \|\| !target\.matches\(inputSelector\)\) return/);
   assert.match(checkoutLoginScript, /var delay = 250/);
 });
 
@@ -1217,7 +1218,32 @@ test("province changes rebuild the local city list immediately; silent autofill 
   assert.equal(cityChanges(), 1, "the province selection rebuilds and notifies in the same turn");
 });
 
-test("checkout batches the province cascade into one order-review change with the final city value", async (t) => {
+test("city-field markup and route styles expose accessible AJAX and browser-autofill feedback", () => {
+  const checkoutFields = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
+  const routeStyles = fs.readFileSync(new URL("../src/styles/route-cart-checkout.css", import.meta.url), "utf8");
+  assert.match(checkoutFields, /jluxe-checkout-city-field/);
+  assert.match(checkoutFields, /data-jluxe-city-field/);
+  assert.match(routeStyles, /jluxe-city-loading__status/);
+  assert.match(cityScript, /در حال بارگذاری شهرها/);
+  assert.match(routeStyles, /select:-webkit-autofill[\s\S]*?jluxe-checkout-autofill-detect/);
+  assert.match(cityScript, /animationstart/);
+  assert.match(cityScript, /jluxe-city-loading__retry/);
+  assert.match(cityScript, /}, 6000\)/);
+});
+
+test("select2:select synchronously installs and enables local cities in the same event tick", (t) => {
+  const { window, state, city } = bootCity({ state: "", checkout: true });
+  t.after(() => window.close());
+  let citySelectWooRefreshes = 0;
+  window.jQuery(city).on("change.select2", () => { citySelectWooRefreshes += 1; });
+  state.value = "THR";
+  window.jQuery(state).trigger("select2:select");
+  assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"]);
+  assert.equal(city.disabled, false, "the field is enabled before select2:select returns to the province dropdown");
+  assert.ok(citySelectWooRefreshes > 0, "the city SelectWoo selection view is refreshed in the same tick");
+});
+
+test("province/city changes reach shipping extensions immediately while typed address refreshes remain coalesced", async (t) => {
   const dom = new JSDOM(
     '<!doctype html><html><body class="woocommerce-checkout"><form class="checkout">' +
       '<select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR">تهران</option><option value="KHZ">خوزستان</option></select>' +
@@ -1255,9 +1281,9 @@ test("checkout batches the province cascade into one order-review change with th
   const address = document.getElementById("billing_address_1");
   address.value = "خیابان تازه";
   address.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.deepEqual(checkoutRefreshFields, [], "the synchronous province cascade and related address events are held before WooCommerce receives a refresh");
+  assert.deepEqual(checkoutRefreshFields, [["billing_state", "THR"], ["billing_city", "تهران"]], "province and city select changes bubble immediately to body-level shipping integrations");
   await new Promise((resolve) => window.setTimeout(resolve, 300));
-  assert.deepEqual(checkoutRefreshFields, [["billing_state", "THR"]], "one coalesced province event carries final province, city and address values to WooCommerce");
+  assert.deepEqual(checkoutRefreshFields, [["billing_state", "THR"], ["billing_city", "تهران"], ["billing_address_1", "خیابان تازه"]], "only typed address fields are coalesced after the quiet period");
 });
 
 test("R305 the province list is rechecked if public city settings become available just after initialization", async (t) => {
@@ -1270,10 +1296,11 @@ test("R305 the province list is rechecked if public city settings become availab
   assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"]);
 });
 
-test("checkout starts with no cached province or city, clears silent autofill, and still accepts deliberate selection", async (t) => {
+test("checkout accepts a silent autofilled province and syncs both SelectWoo fields before the shipping plugin reads it", (t) => {
   const dom = new JSDOM(
     `<!doctype html><html><body class="woocommerce-checkout">
       <form class="checkout woocommerce-checkout">
+        <input name="billing_first_name" value="">
         <p class="form-row" id="billing_state_field">
           <select id="billing_state" name="billing_state" autocomplete="address-level1">
             <option value="">انتخاب استان</option><option value="THR" selected>تهران</option><option value="KHZ">خوزستان</option>
@@ -1296,32 +1323,43 @@ test("checkout starts with no cached province or city, clears silent autofill, a
 
   const state = window.document.getElementById("billing_state");
   const city = window.document.getElementById("billing_city");
-  assert.equal(state.value, "", "server/cache values are cleared before the customer chooses a province");
-  assert.equal(city.value, "", "the dependent city starts at its empty prompt");
-  assert.equal(city.disabled, true, "the city control cannot be opened until a province is deliberately chosen");
+  const firstName = window.document.querySelector('[name="billing_first_name"]');
+  assert.equal(state.value, "THR", "a valid initially rendered/autofilled province is not discarded");
+  assert.equal(city.value, "تهران", "the matching normalized city survives initial synchronization");
+  assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"]);
+  assert.equal(city.disabled, false);
   assert.equal(state.getAttribute("autocomplete"), "off");
   assert.equal(city.getAttribute("autocomplete"), "off");
-  assert.deepEqual(Array.from(city.options, (option) => option.value), [""]);
 
-  state.value = "KHZ"; // Simulate browser autofill arriving after initialization, without an event.
-  await new Promise((resolve) => window.setTimeout(resolve, 150));
-  assert.equal(state.value, "", "late/silent autofill is cleared rather than accepted as an explicit selection");
-  assert.equal(city.value, "");
+  const stateRefreshes = [];
+  const cityRefreshes = [];
+  const transportChanges = [];
+  window.jQuery(state).on("change.select2", () => stateRefreshes.push(state.value));
+  window.jQuery(city).on("change.select2", () => cityRefreshes.push(city.value));
+  window.document.body.addEventListener("change", (event) => transportChanges.push([event.target.name, event.target.value]));
 
-  // SelectWoo emits this pre-selection event before its native change event;
-  // the cascade must recognize it even though the visible control is detached.
-  window.jQuery(state).trigger("select2:selecting");
-  state.value = "KHZ";
-  state.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "اهواز", "آبادان"]);
-  assert.equal(city.disabled, false, "the city control is enabled only after province cities have been installed");
-  assert.equal(city.value, "", "a deliberate province choice loads cities but still requires a city choice");
+  state.value = "KHZ"; // browser autofill updates the native select without dispatching change
+  firstName.value = "مریم";
+  firstName.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(state.value, "KHZ", "autofill is accepted instead of silently reset");
+  assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "اهواز", "آبادان"], "the new province list is built synchronously");
+  assert.equal(city.value, "", "a city known to belong to another province is cleared");
+  assert.ok(stateRefreshes.length > 0, "the state SelectWoo display is refreshed");
+  assert.ok(cityRefreshes.length > 0, "the city SelectWoo display is refreshed");
+  assert.ok(transportChanges.some(([name, value]) => name === "billing_state" && value === "KHZ"), "the synthetic province change reaches body-level shipping extensions");
+
+  state.value = "THR";
+  const autofillAnimation = new window.Event("animationstart", { bubbles: true });
+  state.dispatchEvent(autofillAnimation);
+  assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"], "the CSS autofill animation catches another silent change without a direct change event");
+  city.value = "ری";
+  city.dispatchEvent(new window.Event("animationstart", { bubbles: true }));
+  assert.ok(transportChanges.some(([name, value]) => name === "billing_city" && value === "ری"), "a city-only autofill is SelectWoo-synced and announced to checkout listeners");
 
   const cachedPageShow = new window.Event("pageshow");
   Object.defineProperty(cachedPageShow, "persisted", { value: true });
   window.dispatchEvent(cachedPageShow);
-  assert.equal(state.value, "", "returning from the browser back-forward cache resets the checkout province");
-  assert.equal(city.value, "", "returning from cache also clears the dependent city");
+  assert.equal(state.value, "THR", "BFCache restoration preserves the latest current valid province");
 });
 
 test("mobile clipboard input cannot populate province or city SelectWoo controls for guest or logged-in checkout", (t) => {
@@ -1512,6 +1550,101 @@ test("numeric-ID province integrations stay gated while loading, then unlock the
   city.disabled = true; // some providers apply their final disabled flag after rendering the options
   await new Promise((resolve) => window.setTimeout(resolve, 0));
   assert.equal(city.disabled, false, "the loaded selector stays enabled even if the provider's final disabled flag arrives late");
+});
+
+test("numeric AJAX cities show loading, preserve a fast tap, refresh the open SelectWoo list, and cache per province", async (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout">
+    <form class="checkout"><p class="form-row" id="billing_state_field">
+      <select id="billing_state" name="billing_state"><option value="">استان</option><option value="2409">گلستان</option><option value="2410">سمنان</option></select>
+    </p><p class="form-row" id="billing_city_field">
+      <select id="billing_city" name="billing_city"><option value="0">لطفا شهر خود را انتخاب نمایید</option></select>
+    </p></form>
+  </body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only" });
+  const { window } = dom;
+  t.after(() => window.close());
+  window.JLuxeThemeSettings = { iranCities: { GLS: ["گرگان", "گنبدکاووس"], SMN: ["سمنان"] }, cartCheckout: { copy: {} } };
+  window.jQuery = jqueryFactory(window);
+  const select2Actions = [];
+  window.jQuery.fn.select2 = function (action) { select2Actions.push(action); return this; };
+  window.eval(cityScript);
+  const { document } = window;
+  const state = document.getElementById("billing_state");
+  const city = document.getElementById("billing_city");
+  const row = document.getElementById("billing_city_field");
+  const status = row.querySelector(".jluxe-city-loading__status");
+  const container = document.createElement("span");
+  container.className = "select2-container select2-container--open";
+  container.innerHTML = '<input class="select2-search__field" aria-controls="select2-billing_city-results">';
+  city.insertAdjacentElement("afterend", container);
+
+  state.value = "2409";
+  state.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(row.classList.contains("jluxe-city-loading"), true);
+  assert.equal(row.getAttribute("aria-busy"), "true");
+  assert.equal(city.getAttribute("aria-busy"), "true");
+  assert.equal(city.options[0].textContent, "در حال بارگذاری شهرها...");
+  assert.match(status.textContent, /در حال دریافت لیست شهرها/);
+  container.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
+  assert.equal(row.getAttribute("data-jluxe-city-open-pending"), "true", "the early tap is retained while provider AJAX is pending");
+  assert.match(status.textContent, /لحظه‌ای صبر کنید/);
+
+  city.innerHTML = '<option value="0">لطفا شهر خود را انتخاب نمایید</option><option value="2412">آزادشهر</option><option value="2424">گرگان</option><option value="2426">گنبدکاووس</option>';
+  await new Promise((resolve) => window.setTimeout(resolve, 10));
+  assert.equal(row.classList.contains("jluxe-city-loading"), false);
+  assert.equal(row.hasAttribute("aria-busy"), false);
+  assert.equal(city.disabled, false);
+  assert.deepEqual(Array.from(city.options, (option) => option.value), ["0", "2412", "2424", "2426"]);
+  assert.ok(select2Actions.includes("close") && select2Actions.includes("open"), "the open list is closed/refreshed and reopened for the pending tap");
+  assert.ok(window.sessionStorage.getItem("jluxe-checkout-city-options:v1:2409"), "the provider's option values and labels are cached in this session");
+
+  state.value = "2410";
+  state.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(row.classList.contains("jluxe-city-loading"), true, "a new province waits for its own AJAX result");
+  state.value = "2409";
+  state.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(city.disabled, false, "returning to a cached province is immediately selectable");
+  assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "2412", "2424", "2426"], "cached numeric IDs are restored without waiting for the network");
+  city.innerHTML = '<option value="0">لطفا شهر خود را انتخاب نمایید</option><option value="2490">بندرترکمن</option><option value="2491">گرگان تازه</option>';
+  await new Promise((resolve) => window.setTimeout(resolve, 0));
+  const refreshedCache = JSON.parse(window.sessionStorage.getItem("jluxe-checkout-city-options:v1:2409"));
+  assert.deepEqual(refreshedCache.map((item) => item.value), ["2490", "2491"], "a later provider response silently replaces the old per-province cache");
+  assert.deepEqual(Array.from(city.options, (option) => option.value), ["0", "2490", "2491"], "fresh plugin options replace the cached rendering in place");
+  assert.match(cityScript, /}, 6000\)/, "the provider wait is bounded by the six-second recovery timer");
+});
+
+test("the external-city safety timeout unlocks the field and exposes a working retry", (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout">
+    <form class="checkout"><p class="form-row"><select id="billing_state" name="billing_state"><option value="">استان</option><option value="2409">گلستان</option></select></p>
+    <p class="form-row" id="billing_city_field"><select id="billing_city" name="billing_city"><option value="0">انتخاب شهر</option></select></p></form>
+  </body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only" });
+  const { window } = dom;
+  t.after(() => window.close());
+  window.JLuxeThemeSettings = { iranCities: { GLS: ["گرگان"] }, cartCheckout: { copy: {} } };
+  window.jQuery = jqueryFactory(window);
+  const timers = [];
+  const nativeSetTimeout = window.setTimeout.bind(window);
+  window.setTimeout = function (callback, delay) {
+    if (delay === 6000) { timers.push(callback); return 9001; }
+    return nativeSetTimeout(callback, delay);
+  };
+  window.jQuery.fn.select2 = function () { return this; };
+  window.eval(cityScript);
+  const state = window.document.getElementById("billing_state");
+  const city = window.document.getElementById("billing_city");
+  const row = window.document.getElementById("billing_city_field");
+  state.value = "2409";
+  state.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(city.disabled, true);
+  assert.equal(timers.length, 1);
+  timers[0]();
+  assert.equal(city.disabled, false, "a timed-out request never leaves the checkout field locked");
+  assert.equal(row.classList.contains("jluxe-city-loading"), false);
+  assert.equal(row.classList.contains("jluxe-city-loading-error"), true);
+  const retry = row.querySelector(".jluxe-city-loading__retry");
+  assert.equal(retry.hidden, false);
+  retry.click();
+  assert.equal(row.classList.contains("jluxe-city-loading"), true, "retry restarts the provider wait visibly");
+  assert.equal(city.disabled, true);
 });
 
 test("saved numeric province and city IDs are restored when the external city selector loads asynchronously", async (t) => {

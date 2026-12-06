@@ -799,29 +799,6 @@ function jluxe_validate_checkout_mobile_number( $data, $errors ): void {
 }
 
 /**
- * Never revive billing province/city from a saved checkout session or browser cache.
- * Explicitly posted checkout values remain available when WooCommerce redisplays errors.
- */
-function jluxe_checkout_clear_cached_location_values( $value, string $input ) {
-	if ( ! in_array( $input, array( 'billing_state', 'billing_city' ), true ) ) {
-		return $value;
-	}
-	if ( function_exists( 'is_checkout' ) && ! is_checkout() ) {
-		return $value;
-	}
-	if ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) {
-		return $value;
-	}
-	if ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'order-received' ) ) {
-		return $value;
-	}
-	if ( isset( $_POST ) && is_array( $_POST ) && array_key_exists( $input, $_POST ) ) {
-		return $value;
-	}
-	return '';
-}
-
-/**
  * نام/نام‌خانوادگی طبقِ مرجعِ تصویریِ جدیدِ کاربر («هر مرحله باید مطابق
  * تصاویر باشه») دوباره دو فیلدِ جدا شدن — نسخه‌ی قبلی این‌جا این دو رو در
  * یک فیلدِ نمایشیِ «نام و نام‌خانوادگی» ادغام کرده بود (طبقِ یک طراحیِ
@@ -875,9 +852,9 @@ function jluxe_billing_fields( array $fields ): array {
 		$fields['billing']['billing_state']['autocomplete'] = 'off';
 	}
 	if ( isset( $fields['billing']['billing_city'] ) ) {
-		// استان و شهرِ checkout از آدرسِ ذخیره‌شده یا Autofill انتخاب نمی‌شوند؛
-		// فقط مقدارِ ارسالیِ همین تلاشِ checkout (برای نگه‌داشتن فرمِ خطادار)
-		// به‌صورت موقت روی سرور نگه داشته می‌شود. فهرست شهرها سمتِ کلاینت ساخته می‌شود.
+		// مقدار POST برای بازنمایی checkout خطادار حفظ می‌شود؛ مقادیر معتبر session
+		// و Autofill هم پاک نمی‌شوند و کلاینت آن‌ها را با استان/شهر هم‌گام می‌کند.
+		// فهرست native شهرها سمت کلاینت ساخته می‌شود؛ افزونه‌های ID عددی حفظ می‌شوند.
 		$current_city = isset( $_POST['billing_city'] ) && is_scalar( $_POST['billing_city'] )
 			? sanitize_text_field( wp_unslash( (string) $_POST['billing_city'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read only to refill the checkout after WooCommerce validation.
 			: '';
@@ -885,6 +862,14 @@ function jluxe_billing_fields( array $fields ): array {
 		$fields['billing']['billing_city']['required']     = true;
 		$fields['billing']['billing_city']['autocomplete'] = 'off';
 		$fields['billing']['billing_city']['type']         = 'select';
+		$city_classes = isset( $fields['billing']['billing_city']['class'] ) && is_array( $fields['billing']['billing_city']['class'] )
+			? $fields['billing']['billing_city']['class']
+			: array();
+		$fields['billing']['billing_city']['class'] = array_values( array_unique( array_merge( $city_classes, array( 'jluxe-checkout-city-field' ) ) ) );
+		$city_attributes = isset( $fields['billing']['billing_city']['custom_attributes'] ) && is_array( $fields['billing']['billing_city']['custom_attributes'] )
+			? $fields['billing']['billing_city']['custom_attributes']
+			: array();
+		$fields['billing']['billing_city']['custom_attributes'] = array_merge( $city_attributes, array( 'data-jluxe-city-field' => '1' ) );
 		$city_placeholder = jluxe_cart_checkout_required_copy( 'checkout_city_placeholder', 'انتخاب شهرستان' );
 		$city_prompt      = jluxe_cart_checkout_required_copy( 'checkout_city_prompt', 'ابتدا استان را انتخاب کنید' );
 		$fields['billing']['billing_city']['options']      = $current_city

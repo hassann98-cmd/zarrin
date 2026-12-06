@@ -55,6 +55,7 @@
     if (!stateEl) return;
     var stateValue = optionValueForLocation(stateEl, state, stateName);
     stateEl.value = stateValue;
+    try { if (window.jQuery) window.jQuery(stateEl).trigger("change.select2"); } catch (e) { /* optional SelectWoo */ }
     // Tell the checkout cascade this change came from an explicitly selected
     // saved address, not silent browser autofill that should be rejected.
     if (stateValue) {
@@ -89,6 +90,7 @@
     }
     cityEl.value = cityValue;
     if (cityValue && stateEl.value) cityEl.disabled = false;
+    try { if (window.jQuery) window.jQuery(cityEl).trigger("change.select2"); } catch (e) { /* optional SelectWoo */ }
     try {
       cityEl.dispatchEvent(new Event("change", { bubbles: true }));
     } catch (e) { /* یکپارچگی فرم نباید به افزونه وابسته باشد. */ }
@@ -175,18 +177,8 @@
     if (!form || form.dataset.jluxeAddressThrottle === "1") return;
     form.dataset.jluxeAddressThrottle = "1";
 
-    // WooCommerce refreshes order review/payment on change. Let field-level
-    // handlers (especially the province→city cascade) run first, then stop the
-    // address event at the form boundary and replay one trailing change after
-    // the customer pauses. Unrelated controls remain untouched.
-    var selector = [
-      'form.checkout input[name^="billing_"]',
-      'form.checkout select[name^="billing_"]',
-      'form.checkout textarea[name^="billing_"]',
-      'form.checkout input[name^="shipping_"]',
-      'form.checkout select[name^="shipping_"]',
-      'form.checkout textarea[name^="shipping_"]',
-    ].join(", ");
+    // Coalesce text-entry changes only. Province/city select changes must
+    // bubble immediately so shipping plugins can observe province→city.
     var inputSelector = [
       'form.checkout input[name="billing_postcode"]',
       'form.checkout input[name="shipping_postcode"]',
@@ -212,13 +204,9 @@
         return target.isConnected && form.contains(target);
       });
       pending.clear();
-      // Every replayed change reaches field-level listeners, but only one
-      // bubbles beyond the form to WooCommerce's order-review updater. Prefer
-      // the province event because it carries the completed province→city
-      // cascade; all field values are already final before this batch runs.
-      checkoutRefreshTarget = targets.find(function (target) {
-        return target.matches('select[name="billing_state"], select[name="shipping_state"]');
-      }) || targets[0] || null;
+      // These are text-entry fields only: let every field-level listener run,
+      // but allow just one trailing event to reach WooCommerce's totals updater.
+      checkoutRefreshTarget = targets[0] || null;
       replaying = true;
       targets.forEach(function (target) {
         lastSent.set(target, String(target.value || ""));
@@ -235,7 +223,7 @@
 
     form.addEventListener("change", function (event) {
       var target = event.target;
-      if (!target || !target.matches || !target.matches(selector)) return;
+      if (!target || !target.matches || !target.matches(inputSelector)) return;
       if (suppressInitialAddressCheckoutRefresh) {
         // Target listeners (including province→city reconstruction) have
         // already run; stop only the bubbling duplicate checkout refresh.
@@ -243,8 +231,6 @@
         event.stopPropagation();
         return;
       }
-      var locationSelect = target.matches('select[name="billing_state"], select[name="billing_city"], select[name="shipping_state"], select[name="shipping_city"]');
-      if (!target.matches(inputSelector) && !locationSelect) return;
       if (replaying) {
         if (target !== checkoutRefreshTarget) {
           // Keep same-form extension listeners intact, but prevent duplicate
@@ -263,9 +249,9 @@
       // change listeners (including WooCommerce's update_checkout handler).
       event.stopImmediatePropagation();
       event.stopPropagation();
-      // Province/city controls already settle their dependent option cascade
-      // synchronously; coalesce in the next frame instead of delaying rates.
-      queueChange(target, locationSelect ? 16 : delay);
+      // Debounce only typed text fields. Select changes bypass this throttle
+      // entirely so province/city and transport-plugin listeners run immediately.
+      queueChange(target, delay);
     }, false);
   }
 
@@ -300,13 +286,9 @@
       });
     });
 
-    /* ---------- استان/شهر: همان فیلدهای واقعی ووکامرس (billing_state/billing_city) ----------
-       این فیلدها در آکاردئون رندر می‌شوند (نه در فرم صورتحساب) تا مکانیزم لود
-       شهر تم/پلاگین دقیقاً روی همان‌ها کار کند؛ نیازی به همگام‌سازی نیست.
-       cascade استان→شهر را خودِ JS تم (woocommerce.js) انجام می‌دهد.
-       استان/شهر هیچ‌وقت از کش/نشست قبلی پر نمی‌شوند؛ همیشه خالی شروع می‌شوند. */
-    /* استان/شهر را تنظیم‌کنندهٔ select محلی مدیریت می‌کند؛ این ماژول
-       نباید مقادیر POST معتبر یا انتخاب دستی کاربر را پاک کند. */
+    /* ---------- استان/شهر: همان فیلدهای واقعی ووکامرس ----------
+       cascade و همگام‌سازی SelectWoo را woocommerce.js مدیریت می‌کند؛ این ماژول
+       مقادیر معتبر POST، session، Autofill یا انتخاب دستی را پاک نمی‌کند. */
 
     /* ---------- انتخاب آدرس ذخیره‌شده ---------- */
     function cards() {
@@ -1130,11 +1112,25 @@
     if (checkedInput) {
       var checkedCard = checkedInput.closest("[data-jluxe-address-card]");
       if (checkedCard) {
+        var initialState = field("billing_state");
+        var initialCity = field("billing_city");
+        var stateBeforeSelection = initialState ? String(initialState.value || "") : "";
+        var cityBeforeSelection = initialCity ? String(initialCity.value || "") : "";
         suppressInitialAddressCheckoutRefresh = true;
         try {
           select(checkedCard);
         } finally {
           suppressInitialAddressCheckoutRefresh = false;
+        }
+        var stateAfterSelection = initialState ? String(initialState.value || "") : "";
+        var cityAfterSelection = initialCity ? String(initialCity.value || "") : "";
+        if ((!stateBeforeSelection && stateAfterSelection) || (!cityBeforeSelection && cityAfterSelection)) {
+          // Apply the fully resolved province/city pair in one explicit review
+          // refresh after the saved-address cascade has finished synchronously.
+          try {
+            if (window.jQuery) window.jQuery(document.body).trigger("update_checkout");
+            else document.body.dispatchEvent(new CustomEvent("update_checkout", { bubbles: true }));
+          } catch (e) { /* Keep checkout usable if an optional event adapter fails. */ }
         }
       }
     } else if (cards().length === 0) {

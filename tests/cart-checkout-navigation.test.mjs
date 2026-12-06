@@ -118,7 +118,7 @@ test("checkout/cart route assets stay scoped and homepage-only assets remain con
   assert.match(functions, /wp_enqueue_scripts/);
 });
 
-test("saved default address hydration is silent to checkout refresh listeners; later user edits still coalesce", async (t) => {
+test("saved default address hydration completes before exactly one checkout refresh; later user edits still coalesce", async (t) => {
   const dom = new JSDOM(`<!doctype html><html><body>
     <form class="checkout" data-jluxe-postcode-shortcuts>
       <input id="billing_first_name" name="billing_first_name"><input id="billing_last_name" name="billing_last_name">
@@ -142,19 +142,28 @@ test("saved default address hydration is silent to checkout refresh listeners; l
     state: "THR", city: "1", country: "IR",
   };
   window.document.querySelector("[data-jluxe-address-data]").textContent = JSON.stringify(data);
-  let bubbledChanges = 0;
-  window.document.body.addEventListener("change", () => { bubbledChanges += 1; });
+  let bubbledStateChanges = 0;
+  let checkoutRefreshes = 0;
+  window.document.body.addEventListener("change", (event) => {
+    if (event.target.id === "billing_state") bubbledStateChanges += 1;
+  });
+  window.document.body.addEventListener("update_checkout", () => {
+    checkoutRefreshes += 1;
+    assert.equal(window.document.getElementById("billing_state").value, "THR");
+    assert.equal(window.document.getElementById("billing_city").value, "1");
+  });
   window.eval(read("assets/js/checkout-login.js"));
   if (window.document.readyState === "loading") {
     await new Promise((resolve) => window.document.addEventListener("DOMContentLoaded", resolve, { once: true }));
   }
   await new Promise((resolve) => window.setTimeout(resolve, 300));
   assert.equal(window.document.getElementById("billing_address_1").value, "خیابان نمونه");
-  assert.equal(bubbledChanges, 0, "initial saved-address values are ready before WooCommerce's one initial review update");
+  assert.equal(bubbledStateChanges, 1, "the selected province change remains visible to body-level shipping listeners");
+  assert.equal(checkoutRefreshes, 1, "initial address hydration requests exactly one order-review update after applying province and city");
 
   const postcode = window.document.getElementById("billing_postcode");
   postcode.value = "12345";
   postcode.dispatchEvent(new window.Event("change", { bubbles: true }));
   await new Promise((resolve) => window.setTimeout(resolve, 300));
-  assert.equal(bubbledChanges, 1, "a later customer edit still causes one coalesced checkout refresh");
+  assert.equal(bubbledStateChanges, 1, "a later customer edit does not replay or swallow the completed province event");
 });

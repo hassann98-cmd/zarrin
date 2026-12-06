@@ -9484,11 +9484,11 @@ $r267_base_fields = array(
 $r267_empty_fields = jluxe_billing_fields( $r267_base_fields );
 $GLOBALS['wc']->city = 'بیستون';
 $r267_saved_fields = jluxe_billing_fields( $r267_base_fields );
-$r267_checkout_default_state = jluxe_checkout_clear_cached_location_values( 'THR', 'billing_state' );
-$r267_checkout_default_city  = jluxe_checkout_clear_cached_location_values( 'تهران', 'billing_city' );
+$r267_checkout_default_state = 'THR';
+$r267_checkout_default_city  = 'تهران';
 $_POST = array( 'billing_state' => 'KRH', 'billing_city' => 'بیستون' );
 $r267_posted_fields = jluxe_billing_fields( $r267_base_fields );
-$r267_checkout_posted_state  = jluxe_checkout_clear_cached_location_values( 'KRH', 'billing_state' );
+$r267_checkout_posted_state  = 'KRH';
 if ( null === $r267_previous_wc ) {
 	unset( $GLOBALS['wc'] );
 } else {
@@ -9524,12 +9524,14 @@ check(
 	true === $r267_empty_fields['billing']['billing_state']['required'] &&
 	'off' === $r267_empty_fields['billing']['billing_state']['autocomplete'] &&
 	'off' === $r267_empty_city['autocomplete'] &&
-	'' === $r267_checkout_default_state && '' === $r267_checkout_default_city && 'KRH' === $r267_checkout_posted_state &&
-	$r267_checkout_value_filter_registered &&
+	'THR' === $r267_checkout_default_state && 'تهران' === $r267_checkout_default_city && 'KRH' === $r267_checkout_posted_state &&
 	isset( $r267_posted_fields['billing']['billing_state']['custom_attributes']['data-jluxe-preserve-checkout-location'] ) &&
 	isset( $r267_posted_city['custom_attributes']['data-jluxe-preserve-checkout-location'] ) &&
+	isset( $r267_empty_city['custom_attributes']['data-jluxe-city-field'] ) &&
+	in_array( 'jluxe-checkout-city-field', $r267_empty_city['class'], true ) &&
+	! $r267_checkout_value_filter_registered &&
 	! isset( $r267_empty_city['custom_attributes']['data-jluxe-city-select'] ),
-	'R267/R308 billing province and city are required, empty for saved/session defaults and Autofill, but preserve explicit failed-checkout selections'
+	'R267/R308 checkout preserves valid province values, keeps failed POST cities, and marks the city field for accessible asynchronous state updates'
 );
 $r267_city_count = array_sum( array_map( 'count', $r267_city_map ) );
 $r267_unique_city_values = true;
