@@ -57,3 +57,17 @@ await compile("", base);
 for (const [name, regions] of bundles) {
   await compile(name, regions.join("\n"), 0.95);
 }
+
+const checkoutLoginSourcePath = path.join(root, "assets/js/checkout-login.js");
+const checkoutLoginOutputPath = path.join(outputDir, "checkout-login.min.js");
+const checkoutLoginSource = await readFile(checkoutLoginSourcePath, "utf8");
+const checkoutLoginResult = await minify(checkoutLoginOutputPath, checkoutLoginSource, {
+  compress: true,
+  mangle: true,
+  codegen: { legalComments: "none" },
+});
+if (checkoutLoginResult.errors.length || !checkoutLoginResult.code) {
+  throw new Error(`Could not minify checkout address bundle: ${checkoutLoginResult.errors.map((error) => error.message).join("; ")}`);
+}
+await writeFile(checkoutLoginOutputPath, `${checkoutLoginResult.code}\n`, "utf8");
+console.log(`Checkout address bundle: ${checkoutLoginSource.length} → ${checkoutLoginResult.code.length} bytes (${Math.round((1 - checkoutLoginResult.code.length / checkoutLoginSource.length) * 100)}% smaller).`);

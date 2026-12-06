@@ -21,7 +21,6 @@ add_filter( 'wp_kses_allowed_html', 'jluxe_allow_svg_in_kses_post', 10, 2 );
 
 // Keep guest checkout enabled; account creation only occurs when checkout data includes a valid email.
 add_filter( 'woocommerce_checkout_registration_enabled', '__return_true' );
-add_filter( 'woocommerce_checkout_registration_required', '__return_false' );
 add_filter( 'woocommerce_checkout_posted_data', 'jluxe_checkout_force_account_creation' );
 
 add_action( 'woocommerce_checkout_create_order', 'jluxe_checkout_store_gift_wrap', 11, 2 );

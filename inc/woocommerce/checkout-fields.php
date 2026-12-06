@@ -159,11 +159,40 @@ function jluxe_apply_checkout_payment_adjustment(): void {
 		return;
 	}
 
-	$gateway_id = $wc->session->get( 'chosen_payment_method' );
-	if ( ! is_scalar( $gateway_id ) || '' === trim( (string) $gateway_id ) ) {
+	$gateway_manager = method_exists( $wc, 'payment_gateways' )
+		? $wc->payment_gateways()
+		: ( isset( $wc->payment_gateways ) ? $wc->payment_gateways : null );
+	$gateways = is_array( $gateway_manager )
+		? $gateway_manager
+		: ( is_object( $gateway_manager ) && method_exists( $gateway_manager, 'get_available_payment_gateways' )
+			? $gateway_manager->get_available_payment_gateways()
+			: array() );
+	$gateways = is_array( $gateways ) ? $gateways : array();
+	if ( empty( $gateways ) ) {
 		return;
 	}
-	$gateway_id = sanitize_key( (string) $gateway_id );
+	$gateway_id = '';
+	if ( 1 === count( $gateways ) ) {
+		$gateway_id = (string) array_key_first( $gateways );
+	} else {
+		$posted = array();
+		if ( isset( $_POST['post_data'] ) && is_scalar( $_POST['post_data'] ) ) {
+			parse_str( wp_unslash( (string) $_POST['post_data'] ), $posted );
+		}
+		$touched = $posted['jluxe_payment_method_touched'] ?? ( $_POST['jluxe_payment_method_touched'] ?? '0' );
+		if ( ! is_scalar( $touched ) || '1' !== (string) $touched ) {
+			return;
+		}
+		$submitted = $posted['payment_method'] ?? ( $_POST['payment_method'] ?? '' );
+		if ( ! is_scalar( $submitted ) || '' === trim( (string) $submitted ) ) {
+			return;
+		}
+		$gateway_id = (string) $submitted;
+	}
+	$gateway_id = sanitize_key( $gateway_id );
+	if ( ! isset( $gateways[ $gateway_id ] ) ) {
+		return;
+	}
 	$adjustments = jluxe_get_setting( 'cart_checkout.payment_adjustments', array() );
 	$config = is_array( $adjustments ) && isset( $adjustments[ $gateway_id ] ) && is_array( $adjustments[ $gateway_id ] )
 		? $adjustments[ $gateway_id ]
@@ -408,6 +437,7 @@ function jluxe_render_payment_submit(): void {
 	$order_button_text = apply_filters( 'woocommerce_order_button_text', __( 'Place order', 'woocommerce' ) );
 	?>
 	<div class="form-row place-order mt-4">
+		<input type="hidden" name="jluxe_payment_method_touched" value="0" />
 		<noscript>
 			<?php
 			printf( esc_html__( 'Since your browser does not support JavaScript, or it is disabled, please ensure you click the %1$sUpdate Totals%2$s button before placing your order. You may be charged more than the amount stated above if you fail to do so.', 'woocommerce' ), '<em>', '</em>' );
@@ -439,6 +469,21 @@ function jluxe_render_payment_submit(): void {
 	</div>
 	<?php
 }
+
+/** Keep the out-of-tree terms, submit nonce, button and step-back control in Woo AJAX fragments. */
+function jluxe_payment_submit_order_review_fragment( array $fragments ): array {
+	// WooCommerce invokes this filter specifically while rebuilding checkout review fragments;
+	// is_checkout() may be false in a wc-ajax request even though the fragment is valid.
+	if ( function_exists( 'WC' ) && WC()->cart ) {
+		ob_start();
+		?>
+		<div id="jluxe-payment-submit"><?php jluxe_render_payment_submit(); ?></div>
+		<?php
+		$fragments['#jluxe-payment-submit'] = (string) ob_get_clean();
+	}
+	return $fragments;
+}
+add_filter( 'woocommerce_update_order_review_fragments', 'jluxe_payment_submit_order_review_fragment', 20 );
 
 /** Presentation-only classification for shipping-rate cards; never changes the WooCommerce rate or its cost. */
 function jluxe_shipping_method_presentation( $method ): array {
@@ -492,7 +537,7 @@ function jluxe_shipping_method_presentation( $method ): array {
  * «payment» سوییچ می‌کنه — بدونِ رفرشِ صفحه یا رندرِ دوباره‌ی سمتِ سرور.
  */
 
-function jluxe_render_checkout_stepper( string $active_id ): void {
+function jluxe_render_checkout_stepper( string $active_id, string $result_status = 'success' ): void {
 	if ( ! jluxe_cart_checkout_option( 'show_stepper', true ) ) {
 		return;
 	}
@@ -507,8 +552,9 @@ function jluxe_render_checkout_stepper( string $active_id ): void {
 	if ( false === $active_index ) {
 		$active_index = 0;
 	}
+	$result_status = in_array( $result_status, array( 'failed', 'cancelled' ), true ) ? $result_status : 'success';
 	?>
-	<nav aria-label="مراحل خرید" class="jluxe-checkout-stepper">
+	<nav aria-label="مراحل خرید" class="jluxe-checkout-stepper"<?php echo 'success' !== $result_status ? ' data-jluxe-checkout-result="' . esc_attr( $result_status ) . '"' : ''; ?>>
 		<ol class="jluxe-checkout-stepper__list">
 			<?php foreach ( $ids as $i => $id ) : ?>
 				<?php
@@ -519,19 +565,22 @@ function jluxe_render_checkout_stepper( string $active_id ): void {
 				$is_last    = $i === count( $ids ) - 1;
 				$is_active  = $i === $active_index;
 				$is_done    = $i < $active_index || ( $is_active && $is_last );
+				$is_result_error = $is_done && $is_last && in_array( $result_status, array( 'failed', 'cancelled' ), true );
 				$is_active  = $is_active && ! $is_done;
-				$step_state = $is_done ? 'done' : ( $is_active ? 'active' : 'pending' );
+				$step_state = $is_result_error ? 'error' : ( $is_done ? 'done' : ( $is_active ? 'active' : 'pending' ) );
 				?>
 				<li class="jluxe-checkout-step" data-jluxe-step="<?php echo esc_attr( $id ); ?>" data-jluxe-step-state="<?php echo esc_attr( $step_state ); ?>"<?php echo $is_active ? ' aria-current="step"' : ''; ?>>
-					<span data-jluxe-step-circle data-jluxe-step-number="<?php echo esc_attr( jluxe_fa_digits( (string) ( $i + 1 ) ) ); ?>" class="jluxe-checkout-step__circle border-2 <?php echo $is_done ? 'border-success bg-success text-white' : ( $is_active ? 'border-primary text-primary' : 'border-border text-text-muted' ); ?>" aria-hidden="true">
-						<?php if ( $is_done ) : ?>
+					<span data-jluxe-step-circle data-jluxe-step-number="<?php echo esc_attr( jluxe_fa_digits( (string) ( $i + 1 ) ) ); ?>" class="jluxe-checkout-step__circle border-2 <?php echo $is_result_error ? 'border-error bg-error text-white' : ( $is_done ? 'border-success bg-success text-white' : ( $is_active ? 'border-primary text-primary' : 'border-border text-text-muted' ) ); ?>" aria-hidden="true">
+						<?php if ( $is_result_error ) : ?>
+							<svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v5M12 17h.01"></path><circle cx="12" cy="12" r="10"></circle></svg>
+						<?php elseif ( $is_done ) : ?>
 							<svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
 						<?php else : ?>
 							<span class="text-caption font-bold"><?php echo esc_html( jluxe_fa_digits( $i + 1 ) ); ?></span>
 						<?php endif; ?>
 					</span>
 					<?php if ( '' !== trim( $steps[ $id ] ) ) : ?>
-						<span data-jluxe-step-label class="jluxe-checkout-step__label <?php echo $is_active ? 'font-medium text-foreground' : 'text-text-muted'; ?>">
+						<span data-jluxe-step-label class="jluxe-checkout-step__label <?php echo $is_result_error ? 'font-bold text-error' : ( $is_active ? 'font-medium text-foreground' : 'text-text-muted' ); ?>">
 							<?php echo esc_html( $steps[ $id ] ); ?>
 						</span>
 					<?php endif; ?>
@@ -1348,7 +1397,9 @@ function jluxe_enqueue_woocommerce_assets(): void {
 	// بشه، پس این اسکریپت باید همه‌جا از قبل لود شده باشه — نه فقط صفحه‌ی
 	// تکیِ محصول — وگرنه با تزریقِ HTML مودال، jQuery(form).wc_variation_form
 	// هنوز تعریف‌نشده و انتخاب سواچ هیچ اتفاقی نمی‌ندازه.
-	wp_enqueue_script( 'wc-add-to-cart-variation' );
+	if ( ! ( function_exists( 'is_cart' ) && is_cart() ) && ! ( function_exists( 'is_checkout' ) && is_checkout() ) ) {
+		wp_enqueue_script( 'wc-add-to-cart-variation' );
+	}
 
 	// Filters and custom catalog sorting are archive-only; keep them out of
 	// the homepage's shared WooCommerce bundle and load them on shop/search.

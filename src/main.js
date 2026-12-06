@@ -81,6 +81,7 @@ whenIdle(() =>
 );
 for (const element of document.querySelectorAll("[data-jluxe-island]")) {
   const name = element.dataset.jluxeIsland;
+  if (["cart", "checkout"].includes(window.JLUXEAssetConfig?.context) && name === "footer") continue;
   const load = islands[name];
   if (!load) continue;
   if (name === "ai-assistant") {

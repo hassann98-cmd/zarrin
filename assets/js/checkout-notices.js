@@ -1,4 +1,4 @@
-/* Shared checkout notice suppression; coupon entry remains on the cart page. */
+/* Deduplicate checkout notices while retaining WooCommerce's AJAX coupon toggle. */
 (function () {
   "use strict";
 
@@ -7,17 +7,8 @@
 
   var $ = window.jQuery || null;
 
-  function hideRepeatedCheckoutNotice(element) {
-    if (!element) return;
-    element.classList.add("jluxe-checkout-suppressed-notice");
-    element.hidden = true;
-    element.setAttribute("aria-hidden", "true");
-  }
 
   function suppressDuplicateCheckoutNotices() {
-    var couponToggles = document.querySelectorAll(".woocommerce-form-coupon-toggle");
-    for (var i = 0; i < couponToggles.length; i++) hideRepeatedCheckoutNotice(couponToggles[i]);
-
     var notices = document.querySelectorAll(".woocommerce-info");
     for (var j = 0; j < notices.length; j++) {
       var content = String(notices[j].textContent || "").replace(/\s+/g, " ");

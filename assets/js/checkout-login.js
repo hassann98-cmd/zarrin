@@ -232,6 +232,8 @@
     form.addEventListener("change", function (event) {
       var target = event.target;
       if (!target || !target.matches || !target.matches(selector)) return;
+      var locationSelect = target.matches('select[name="billing_state"], select[name="billing_city"], select[name="shipping_state"], select[name="shipping_city"]');
+      if (!target.matches(inputSelector) && !locationSelect) return;
       if (replaying) {
         if (target !== checkoutRefreshTarget) {
           // Keep same-form extension listeners intact, but prevent duplicate
@@ -380,11 +382,14 @@
     function fillFormForEdit(address) {
       if (!address) return;
       var fn = identityField("first_name");
-      if (fn) fn.value = address.first_name || "";
+      var fallbackFirstName = String((field("billing_first_name") || {}).value || (fn && fn.value) || "");
+      if (fn) fn.value = String(address.first_name || "").trim() || fallbackFirstName;
       var ln = identityField("last_name");
-      if (ln) ln.value = address.last_name || "";
+      var fallbackLastName = String((field("billing_last_name") || {}).value || (ln && ln.value) || "");
+      if (ln) ln.value = String(address.last_name || "").trim() || fallbackLastName;
       var ph = identityField("phone");
-      if (ph) ph.value = address.phone || "";
+      var fallbackPhone = String((field("billing_phone") || {}).value || (ph && ph.value) || "");
+      if (ph) ph.value = String(address.phone || "").trim() || fallbackPhone;
       var a1 = newField("address_1");
       if (a1) a1.value = address.address_1 || "";
       var pc = newField("postcode");
@@ -399,9 +404,9 @@
       // synchronously before the saved city is resolved against its options.
       applyStateCity(address.state, address.city, address.state_name, address.city_name);
       // همگام‌سازی هویت با فرم تسویه‌حساب.
-      setField("billing_first_name", address.first_name);
-      setField("billing_last_name", address.last_name);
-      setField("billing_phone", address.phone);
+      setField("billing_first_name", fn ? fn.value : address.first_name);
+      setField("billing_last_name", ln ? ln.value : address.last_name);
+      setField("billing_phone", ph ? ph.value : address.phone);
     }
 
     function bindCards() {
@@ -474,6 +479,30 @@
       status.classList.toggle("is-error", !!isError);
     }
 
+    function focusAddressError(message) {
+      var text = String(message || "");
+      var target = /استان/.test(text) ? field("billing_state")
+        : /شهر/.test(text) ? field("billing_city")
+        : /کدپستی/.test(text) ? newField("postcode")
+        : /تلفن|موبایل/.test(text) ? identityField("phone")
+        : /نام خانوادگی/.test(text) ? identityField("last_name")
+        : /نام/.test(text) ? identityField("first_name")
+        : /آدرس/.test(text) ? newField("address_1") : null;
+      if (target && target.focus) target.focus();
+    }
+
+    function prefillNewRecipient() {
+      [
+        { key: "first_name", target: "billing_first_name" },
+        { key: "last_name", target: "billing_last_name" },
+        { key: "phone", target: "billing_phone" },
+      ].forEach(function (entry) {
+        var input = identityField(entry.key);
+        var current = field(entry.target);
+        if (input && current && String(current.value || "").trim()) input.value = current.value;
+      });
+    }
+
     function clearNewForm(keepLocation) {
       keepLocation = true === keepLocation;
       if (!form) return;
@@ -527,8 +556,12 @@
       if (saveBtn) saveBtn.textContent = "ذخیره آدرس";
       if (formTitle) formTitle.textContent = "افزودن آدرس جدید";
       setFormOpen(false);
-      restoreSelectedAddress();
-      restoreManualLocation();
+      if (selector.querySelector("[data-jluxe-address-option]:checked")) {
+        restoreSelectedAddress();
+        locationBeforeModal = null;
+      } else {
+        restoreManualLocation();
+      }
     }
 
     function restoreSelectedAddress() {
@@ -568,6 +601,7 @@
           if (formTitle) formTitle.textContent = "افزودن آدرس جدید";
           captureManualLocation();
           clearNewForm();
+          prefillNewRecipient();
           setFormOpen(true);
         } else {
           // Closing via the toggle is equivalent to the explicit close button.
@@ -589,6 +623,8 @@
           return;
         }
         if (event.key !== "Tab") return;
+        var activeSelect2 = document.activeElement && document.activeElement.closest && document.activeElement.closest(".select2-container--open");
+        if (activeSelect2) return;
         var focusable = Array.prototype.slice.call(form.querySelectorAll(
           'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
         )).filter(function (element) {
@@ -717,7 +753,7 @@
       if (address.address_1) parts.push(String(address.address_1));
       if (address.address_2) parts.push(String(address.address_2));
       var line = parts.join("، ");
-      if (address.postcode) {
+      if (address.postcode && String(address.postcode).trim() !== "1111111111") {
         line += (line ? " — کدپستی " : "کدپستی ") + String(address.postcode);
       }
       return line;
@@ -973,6 +1009,8 @@
         // اعتبارسنجی سمت کلاینت: نام، نام خانوادگی، استان، شهر، موبایل و آدرس دقیق الزامی‌اند.
         if (!data.first_name || !data.last_name) {
           showStatus("وارد کردن نام و نام خانوادگی الزامی است.", true);
+          var missingName = !data.first_name ? identityField("first_name") : identityField("last_name");
+          if (missingName) missingName.focus();
           return;
         }
         if (!data.state || !data.city) {
@@ -1032,10 +1070,13 @@
             showStatus("آدرس ذخیره شد.", false);
           } else if (json && json.data && json.data.message) {
             showStatus(json.data.message, true);
+            focusAddressError(json.data.message);
           } else if (!result.ok) {
             showStatus("خطای سرور (" + result.status + ")؛ دوباره تلاش کنید.", true);
+            focusAddressError("آدرس");
           } else {
             showStatus("ذخیرهٔ آدرس ناموفق بود؛ دوباره تلاش کنید.", true);
+            focusAddressError("آدرس");
           }
           saveBtn.disabled = false;
           saveBtn.removeAttribute("aria-busy");

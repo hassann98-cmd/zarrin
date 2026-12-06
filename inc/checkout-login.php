@@ -356,7 +356,7 @@ function jluxe_saved_address_dedupe_key( array $address ): string {
  */
 function jluxe_get_state_name_from_code( string $code ): string {
 	$code = trim( $code );
-	if ( '' === $code || ! function_exists( 'WC_Countries' ) ) {
+	if ( '' === $code || ! class_exists( 'WC_Countries' ) ) {
 		return '';
 	}
 	$countries = new WC_Countries();
@@ -478,6 +478,7 @@ function jluxe_save_customer_address( array $data ): string {
 
 	// WooCommerce stores one default billing/shipping address; additional addresses
 	// live in a dedicated, compare-and-swap protected customer meta list.
+	$normalized_phone = ! empty( $data['phone'] ) ? jluxe_normalize_phone( sanitize_text_field( $data['phone'] ) ) : '';
 	$new_address = array(
 		'first_name' => sanitize_text_field( $data['first_name'] ?? '' ),
 		'last_name'  => sanitize_text_field( $data['last_name'] ?? '' ),
@@ -490,7 +491,7 @@ function jluxe_save_customer_address( array $data ): string {
 		'city_name'  => sanitize_text_field( $data['city_name'] ?? '' ),
 		'postcode'   => sanitize_text_field( $data['postcode'] ?? '' ),
 		'country'    => 'IR',
-		'phone'      => ! empty( $data['phone'] ) ? ( '0' . jluxe_normalize_phone( sanitize_text_field( $data['phone'] ) ) ) : '',
+		'phone'      => '' !== $normalized_phone ? '0' . $normalized_phone : '',
 		'landline'   => ! empty( $data['landline'] ) ? jluxe_normalize_checkout_contact_phone( sanitize_text_field( $data['landline'] ) ) : '',
 	);
 	// شناسهٔ پایدار برای ویرایش/حذف.
@@ -568,6 +569,8 @@ function jluxe_save_customer_address( array $data ): string {
 		if ( 'billing' === $prefix ) {
 			if ( ! empty( $data['landline'] ) ) {
 				$fields['billing_landline'] = preg_replace( '/\D/', '', sanitize_text_field( $data['landline'] ) );
+			} else {
+				delete_user_meta( $user_id, 'billing_landline' );
 			}
 			if ( ! empty( $data['phone'] ) ) {
 				$fields['billing_phone'] = preg_replace( '/\D/', '', sanitize_text_field( $data['phone'] ) );
@@ -578,7 +581,7 @@ function jluxe_save_customer_address( array $data ): string {
 		update_user_meta( $user_id, $key, $value );
 	}
 	// به‌روزرسانی کش فقط وقتی متای پیش‌فرض ووکامرس واقعاً تغییر کرده است.
-	if ( ! empty( $fields ) && function_exists( 'WC_Customer' ) ) {
+	if ( ! empty( $fields ) && class_exists( 'WC_Customer' ) ) {
 		$customer = new WC_Customer( $user_id, true );
 		$customer->save();
 	}
@@ -614,7 +617,7 @@ function jluxe_ajax_save_checkout_address(): void {
 		'state_name' => isset( $_POST['state_name'] ) ? sanitize_text_field( wp_unslash( $_POST['state_name'] ) ) : '',
 		'city_name'  => isset( $_POST['city_name'] ) ? sanitize_text_field( wp_unslash( $_POST['city_name'] ) ) : '',
 		'address_1'  => isset( $_POST['address_1'] ) ? sanitize_text_field( wp_unslash( $_POST['address_1'] ) ) : '',
-		'postcode'   => isset( $_POST['postcode'] ) ? preg_replace( '/\D/', '', sanitize_text_field( wp_unslash( $_POST['postcode'] ) ) ) : '',
+		'postcode'   => isset( $_POST['postcode'] ) ? preg_replace( '/\D/', '', jluxe_ascii_digits( sanitize_text_field( wp_unslash( $_POST['postcode'] ) ) ) ) : '',
 		'landline'   => isset( $_POST['landline'] ) ? sanitize_text_field( wp_unslash( $_POST['landline'] ) ) : '',
 		// شناسهٔ آدرس در حال ویرایش (خالی = آدرس جدید). بدون این، ویرایش
 		// همیشه به‌عنوان آدرس جدید اضافه می‌شد و تکراری می‌ساخت.
@@ -846,10 +849,16 @@ function jluxe_enqueue_checkout_login_assets(): void {
 		);
 	}
 	$path = JLUXE_THEME_DIR . '/assets/js/checkout-login.js';
+	$url = JLUXE_THEME_URI . '/assets/js/checkout-login.js';
+	$min_path = JLUXE_ASSET_DIR . '/checkout-login.min.js';
+	if ( ! jluxe_is_dev() && is_file( $min_path ) ) {
+		$path = $min_path;
+		$url = JLUXE_ASSET_URI . '/checkout-login.min.js';
+	}
 	if ( is_file( $path ) ) {
 		wp_enqueue_script(
 			'jluxe-checkout-login',
-			JLUXE_THEME_URI . '/assets/js/checkout-login.js',
+			$url,
 			array(),
 			(string) filemtime( $path ),
 			array( 'in_footer' => true, 'strategy' => 'defer' )
@@ -925,20 +934,7 @@ function jluxe_render_address_selector(): void {
 		<header class="jluxe-checkout-addresses__heading">
 			<h2 class="jluxe-checkout-addresses__title" id="jluxe-checkout-addresses-title">آدرس تحویل</h2>
 		</header>
-		<div class="jluxe-checkout-addresses__identity">
-			<div class="jluxe-checkout-addresses__field">
-				<label for="jluxe-identity-first-name">نام</label>
-				<input type="text" id="jluxe-identity-first-name" value="<?php echo esc_attr( $first_name ); ?>" autocomplete="given-name" data-jluxe-identity-field="first_name" data-jluxe-identity-required="<?php echo $identity_requirements['first_name'] ? '1' : '0'; ?>" <?php echo $identity_requirements['first_name'] ? 'required aria-required="true"' : 'aria-required="false"'; ?> />
-			</div>
-			<div class="jluxe-checkout-addresses__field">
-				<label for="jluxe-identity-last-name">نام خانوادگی</label>
-				<input type="text" id="jluxe-identity-last-name" value="<?php echo esc_attr( $last_name ); ?>" autocomplete="family-name" data-jluxe-identity-field="last_name" data-jluxe-identity-required="<?php echo $identity_requirements['last_name'] ? '1' : '0'; ?>" <?php echo $identity_requirements['last_name'] ? 'required aria-required="true"' : 'aria-required="false"'; ?> />
-			</div>
-			<div class="jluxe-checkout-addresses__field">
-				<label for="jluxe-identity-phone">تلفن تحویل‌گیرنده (<?php echo $identity_requirements['phone'] ? 'اجباری' : 'اختیاری'; ?>)</label>
-				<input type="tel" id="jluxe-identity-phone" value="<?php echo esc_attr( $phone ); ?>" dir="ltr" inputmode="tel" autocomplete="tel" data-jluxe-identity-field="phone" data-jluxe-identity-required="<?php echo $identity_requirements['phone'] ? '1' : '0'; ?>" <?php echo $identity_requirements['phone'] ? 'required aria-required="true"' : 'aria-required="false"'; ?> />
-			</div>
-		</div>
+
 
 		<?php // لیست همیشه رندر می‌شود (حتی خالی) تا بعد از ذخیرهٔ آدرس جدید،
 			// آدرس بلافاصله به لیست اضافه و قابل انتخاب شود. ?>
@@ -989,6 +985,20 @@ function jluxe_render_address_selector(): void {
 				</button>
 			</div>
 			<div class="jluxe-checkout-addresses__fields">
+				<div class="jluxe-checkout-addresses__identity jluxe-checkout-addresses__identity--modal">
+					<div class="jluxe-checkout-addresses__field">
+						<label for="jluxe-identity-first-name">نام</label>
+						<input type="text" id="jluxe-identity-first-name" value="<?php echo esc_attr( $first_name ); ?>" autocomplete="given-name" data-jluxe-identity-field="first_name" data-jluxe-identity-required="<?php echo $identity_requirements['first_name'] ? '1' : '0'; ?>" <?php echo $identity_requirements['first_name'] ? 'required aria-required="true"' : 'aria-required="false"'; ?> />
+					</div>
+					<div class="jluxe-checkout-addresses__field">
+						<label for="jluxe-identity-last-name">نام خانوادگی</label>
+						<input type="text" id="jluxe-identity-last-name" value="<?php echo esc_attr( $last_name ); ?>" autocomplete="family-name" data-jluxe-identity-field="last_name" data-jluxe-identity-required="<?php echo $identity_requirements['last_name'] ? '1' : '0'; ?>" <?php echo $identity_requirements['last_name'] ? 'required aria-required="true"' : 'aria-required="false"'; ?> />
+					</div>
+					<div class="jluxe-checkout-addresses__field">
+						<label for="jluxe-identity-phone">تلفن تحویل‌گیرنده (<?php echo $identity_requirements['phone'] ? 'اجباری' : 'اختیاری'; ?>)</label>
+						<input type="tel" id="jluxe-identity-phone" value="<?php echo esc_attr( $phone ); ?>" dir="ltr" inputmode="tel" autocomplete="tel" data-jluxe-identity-field="phone" data-jluxe-identity-required="<?php echo $identity_requirements['phone'] ? '1' : '0'; ?>" <?php echo $identity_requirements['phone'] ? 'required aria-required="true"' : 'aria-required="false"'; ?> />
+					</div>
+				</div>
 				<?php
 				// استان/شهر همان فیلدهای واقعی ووکامرس (billing_state/billing_city)
 				// هستند تا مکانیزم لود شهر (تم/پلاگین) دقیقاً روی همان‌ها کار کند.

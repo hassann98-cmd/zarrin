@@ -458,18 +458,20 @@ function jluxeHaptic() {
 		if (message) { message.remove(); }
 	}
 
-	function showCartMessage(text) {
+	function showCartMessage(text, isError) {
 		var message = document.querySelector("[data-jluxe-cart-ajax-message]");
 		if (!message) {
 			message = document.createElement("div");
-			message.className = "woocommerce-error";
-			message.setAttribute("role", "alert");
 			message.setAttribute("data-jluxe-cart-ajax-message", "");
 			var form = document.querySelector("form.woocommerce-cart-form");
 			var host = form && form.parentNode;
 			if (host && form) { host.insertBefore(message, form); }
 		}
-		if (message) { message.textContent = text; }
+		if (message) {
+			message.className = isError === false ? "woocommerce-message" : "woocommerce-error";
+			message.setAttribute("role", isError === false ? "status" : "alert");
+			message.textContent = text;
+		}
 	}
 
 	function restoreConfirmedQuantity(row) {
@@ -545,6 +547,16 @@ function jluxeHaptic() {
 		}
 		rememberConfirmedSnapshot(snapshot);
 		clearCartMessage();
+		if (typeof snapshot.cartPage.noticesHtml === "string") {
+			var noticeHost = document.querySelector(".woocommerce-notices-wrapper");
+			if (!noticeHost) {
+				noticeHost = document.createElement("div");
+				noticeHost.className = "woocommerce-notices-wrapper";
+				var cartForm = document.querySelector("form.woocommerce-cart-form");
+				if (cartForm && cartForm.parentNode) cartForm.parentNode.insertBefore(noticeHost, cartForm);
+			}
+			if (noticeHost) noticeHost.innerHTML = snapshot.cartPage.noticesHtml;
+		}
 
 		var emptied = snapshot.cartPage.isEmpty === true || snapshot.items.length === 0;
 		if (emptied) {
@@ -726,6 +738,66 @@ function jluxeHaptic() {
 		var revision = ++intentRevision;
 		state.intentRevision = revision;
 		enqueueMutation("remove", key, null, row, state, revision);
+	});
+
+	function enqueueCouponMutation(operation, code) {
+		var form = document.querySelector("form.woocommerce-cart-form");
+		if (!form || !code) return false;
+		var body = new URLSearchParams({
+			action: "jluxe_cart",
+			nonce: cartSettings.nonce || "",
+			op: operation,
+			coupon_code: code,
+			cart_page: "1",
+		});
+		form.setAttribute("aria-busy", "true");
+		function execute() {
+			return window.jluxeCartPost(cartSettings.ajaxUrl, body, cartSettings).then(function (payload) {
+				if (!payload || payload.success !== true || !isValidCartPageSnapshot(payload.data)) {
+					var message = payload && payload.data && payload.data.message
+						? payload.data.message
+						: "اعمال کد تخفیف تأیید نشد؛ وضعیت سبد را تازه‌سازی کنید.";
+					showCartMessage(message);
+					if (!payload || payload.success !== false) window.location.reload();
+					return;
+				}
+				if (applyCartSnapshot(payload.data) && typeof payload.data.cartPage.noticesHtml !== "string") {
+					showCartMessage("apply_coupon" === operation ? "کد تخفیف با موفقیت اعمال شد." : "کد تخفیف از سبد حذف شد.", false);
+				}
+			}, function () {
+				showCartMessage("وضعیت تغییر کد تخفیف مشخص نیست؛ صفحه را تازه کنید و سبد را بررسی کنید.");
+				window.location.reload();
+			});
+		}
+		var task = requestQueue.then(execute, execute);
+		requestQueue = task.then(function () {}, function () {});
+		return task.finally(function () { if (form.isConnected) form.removeAttribute("aria-busy"); });
+	}
+
+	document.addEventListener("submit", function (event) {
+		var form = event.target;
+		if (!form || !form.matches || !form.matches("form.woocommerce-cart-form")) return;
+		var submitter = event.submitter;
+		if (submitter && "update_cart" === submitter.name) return;
+		var couponInput = form.querySelector("#coupon_code[name='coupon_code']");
+		if (!couponInput) return;
+		if (submitter && "apply_coupon" !== submitter.name) return;
+		var code = String(couponInput.value || "").trim();
+		if (!code) return; // Keep WooCommerce's native validation/fallback for an empty field.
+		event.preventDefault();
+		enqueueCouponMutation("apply_coupon", code);
+	}, true);
+
+	document.addEventListener("click", function (event) {
+		var remove = event.target.closest && event.target.closest("a.woocommerce-remove-coupon");
+		if (!remove || !document.querySelector("form.woocommerce-cart-form")) return;
+		var code = remove.getAttribute("data-coupon") || "";
+		if (!code) {
+			try { code = new URL(remove.href, window.location.href).searchParams.get("remove_coupon") || ""; } catch (error) {}
+		}
+		if (!code) return;
+		event.preventDefault();
+		enqueueCouponMutation("remove_coupon", code);
 	});
 })();
 
@@ -2040,39 +2112,6 @@ function jluxeEnhanceShopSort(root) {
 		addressPairs.push({ stateId: "shipping_state", cityId: "shipping_city" });
 	}
 
-	function isLocationControl(target) {
-		if (!target || target.nodeType !== 1) return false;
-		if (/^(billing|shipping)_(state|city)$/.test(target.id || "")) return true;
-		if (!target.matches || !target.matches(".select2-search__field, .select2-input")) return false;
-		var related = ["aria-controls", "aria-owns", "aria-labelledby", "id"]
-			.map(function (attribute) { return target.getAttribute(attribute) || ""; })
-			.join(" ");
-		var parent = target.closest(".select2-container");
-		if (parent) related += " " + (parent.id || "") + " " + (parent.getAttribute("aria-labelledby") || "");
-		return /(?:billing|shipping)_(?:state|city)(?:[-_]|$)/i.test(related);
-	}
-
-	function blockLocationClipboard(event) {
-		var target = event.target;
-		if (!isLocationControl(target)) return;
-		if ("beforeinput" === event.type && !/^insertFrom(?:Paste|Drop)/i.test(event.inputType || "")) return;
-		if ("keydown" === event.type) {
-			var key = String(event.key || "").toLowerCase();
-			if (!((event.ctrlKey || event.metaKey) && "v" === key) && !(event.shiftKey && "insert" === key)) return;
-		}
-		event.preventDefault();
-		event.stopImmediatePropagation();
-	}
-
-	// SelectWoo renders a text search box over native location selects. On
-	// mobile, keyboard clipboard suggestions paste into that search box and can
-	// accidentally commit a province before its dependent city list is ready.
-	// Keep normal option selection intact, but never allow clipboard/drop input
-	// to populate any WooCommerce province or city control.
-	["paste", "beforeinput", "drop", "keydown"].forEach(function (eventName) {
-		document.addEventListener(eventName, blockLocationClipboard, true);
-	});
-
 	addressPairs.forEach(function (addressPair) {
 		var stateSelect = document.getElementById(addressPair.stateId);
 		var citySelect = document.getElementById(addressPair.cityId);
@@ -2403,16 +2442,14 @@ function jluxeEnhanceShopSort(root) {
 					markManualProvinceChoice();
 				}
 			}, true);
-			var startedAt = Date.now();
-			(function rejectSilentAutofill() {
-				if (clearUnchosenCheckoutLocation() || Date.now() - startedAt >= 2000) {
-					return;
-				}
-				window.setTimeout(rejectSilentAutofill, 100);
-			})();
-			window.addEventListener("pageshow", function (event) {
-				if (!event || !event.persisted) return;
-				checkoutProvinceTouched = preservePostedCheckoutLocation;
+			// Autofill cleanup is a one-time lifecycle operation, not a 100ms
+			// polling loop. A later BFCache restore gets the same single check.
+			clearUnchosenCheckoutLocation();
+			// A single deferred check catches browser autofill that lands just after
+			// parsing; a real customer interaction marks the province as touched.
+			window.setTimeout(clearUnchosenCheckoutLocation, 100);
+			window.addEventListener("pageshow", function () {
+				checkoutProvinceTouched = false;
 				clearUnchosenCheckoutLocation();
 			});
 		}
@@ -5389,6 +5426,7 @@ function jluxeEnhanceShopSort(root) {
 	var currentStep = "shipping";
 	var checkoutRefreshRequestCount = 0;
 	var checkoutRefreshPending = false;
+	var paymentFragmentState = null;
 	var customerDetails = document.getElementById("customer_details");
 	// آدرسِ واقعیِ سبدِ خرید — از inc/woocommerce.php (wc_get_cart_url())
 	// localize شده؛ قبلاً از یک لینکِ داخلِ #payment خونده می‌شد که دیگه
@@ -5456,7 +5494,14 @@ function jluxeEnhanceShopSort(root) {
 	// refreshes. Keep its live shipping radios immediately below the address
 	// fields, then place the replacement fragment there again after each refresh.
 	function placeShippingMethodsBelowAddress() {
-		var shippingSection = document.getElementById("jluxe-shipping-section");
+		var orderReviewNode = document.getElementById("order_review");
+		var shippingSection = orderReviewNode && orderReviewNode.querySelector("#jluxe-shipping-section");
+		if (!shippingSection) shippingSection = document.getElementById("jluxe-shipping-section");
+		// The previous fragment lives outside #order_review after relocation.
+		// Keep only the fresh instance WooCommerce just injected.
+		document.querySelectorAll("#jluxe-shipping-section").forEach(function (section) {
+			if (section !== shippingSection) section.remove();
+		});
 		var addressAnchor = customerDetails || document.querySelector("[data-jluxe-address-selector]");
 		if (!shippingSection || !addressAnchor || !addressAnchor.parentNode) {
 			return;
@@ -6013,6 +6058,10 @@ function jluxeEnhanceShopSort(root) {
 	// با تغییر روش ارسال/پرداخت، فقط خطای قبلی پاک می‌شود؛ تغییر درگاه به‌تنهایی
 	// مبلغ سفارش را عوض نمی‌کند و نباید باعث refresh یا حالتِ در حال بارگذاری شود.
 	document.addEventListener("change", function (event) {
+		if (event.isTrusted && event.target && event.target.matches && event.target.matches("#payment input.payment_method")) {
+			var gatewayChoice = document.querySelector("[name=\"jluxe_payment_method_touched\"]");
+			if (gatewayChoice) gatewayChoice.value = "1";
+		}
 		if (event.target && event.target.classList && event.target.classList.contains("shipping_method")) {
 			toggleError('[data-jluxe-shipping-error]', false);
 		}
@@ -6040,14 +6089,11 @@ function jluxeEnhanceShopSort(root) {
 		true
 	);
 	/*
-	 * روشِ پرداخت هم دیگه از پیش انتخاب نیست، پس قبلِ اجازه‌دادنِ submitِ
-	 * واقعیِ فرم (که خودِ اسکریپتِ چک‌اوتِ ووکامرس روی همین رویداد گوش
-	 * می‌ده و پردازشِ AJAX سفارش رو شروع می‌کنه) چک می‌کنیم یک درگاه واقعاً
-	 * انتخاب شده. capture:true عمداً استفاده شده — این‌طوری این listener
-	 * تضمینی، مستقل از ترتیبِ لودِ اسکریپت‌ها، زودتر از هر listenerِ
-	 * دیگه‌ای (از جمله خودِ ووکامرس) روی همین submit اجرا می‌شه؛
-	 * stopImmediatePropagation جلوی رسیدنِ رویداد به اون listenerها رو
-	 * کاملاً می‌گیره، نه فقطِ preventDefault.
+	 * وقتی چند درگاه در دسترس است، پیش از submit باید دست‌کم یکی انتخاب شده
+	 * باشد؛ در حالت تک‌درگاه انتخاب خودکار WooCommerce معتبر است. Listener
+	 * در capture اجرا می‌شود تا validationِ شرایط و درگاه‌ها پیش از handler
+	 * سفارش WooCommerce تمام شود و stopImmediatePropagation بتواند submit
+	 * نامعتبر را متوقف کند.
 	 */
 	document.addEventListener(
 		"submit",
@@ -6070,6 +6116,24 @@ function jluxeEnhanceShopSort(root) {
 				}
 				return;
 			}
+			var terms = document.getElementById("terms");
+			if (terms && !terms.checked) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				var termsWrap = terms.closest(".woocommerce-terms-and-conditions-wrapper") || terms.closest(".form-row") || terms.parentElement;
+				var termsError = document.querySelector("[data-jluxe-terms-error]");
+				if (!termsError && termsWrap) {
+					termsError = document.createElement("p");
+					termsError.setAttribute("data-jluxe-terms-error", "");
+					termsError.setAttribute("role", "alert");
+					termsError.className = "jluxe-checkout-required-error";
+					termsError.textContent = "برای ادامهٔ خرید، پذیرش شرایط و قوانین الزامی است.";
+					termsWrap.appendChild(termsError);
+				}
+				if (termsWrap && termsWrap.scrollIntoView) termsWrap.scrollIntoView({ behavior: "smooth", block: "center" });
+				terms.focus();
+				return;
+			}
 			var payment = document.getElementById("payment");
 			var methodRadios = payment ? payment.querySelectorAll("input.payment_method") : [];
 			if (!methodRadios.length) {
@@ -6087,8 +6151,8 @@ function jluxeEnhanceShopSort(root) {
 				}
 				return; // Zero-total orders need no gateway; paid orders with no methods are blocked above.
 			}
-			var chosen = payment.querySelectorAll("input.payment_method:checked").length > 0;
-			if (!chosen) {
+				var chosen = payment.querySelectorAll("input.payment_method:checked").length > 0;
+			if (methodRadios.length > 1 && !chosen) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
 				var errorEl = getOrCreatePaymentError();
@@ -6100,48 +6164,15 @@ function jluxeEnhanceShopSort(root) {
 		true
 	);
 
-	/*
-	 * باگِ واقعیِ گزارش‌شده (با تستِ زنده پیدا شد): با اینکه دیگه
-	 * payment-method.php رادیوی درگاه رو pre-check نمی‌کنه، وقتی فقط یک
-	 * درگاهِ پرداخت فعال باشه، خودِ اسکریپتِ هسته‌ی ووکامرس
-	 * (assets/js/frontend/checkout.js) مستقل از تمپلیت، همون تنها رادیو
-	 * رو با جاوااسکریپت خودش دوباره checked می‌کنه (رفتارِ استانداردِ
-	 * خودِ ووکامرس برای «وقتی فقط یک انتخاب هست»). چون طبقِ درخواستِ صریحِ
-	 * کاربر روشِ پرداخت هم نباید هیچ‌وقت از پیش انتخاب‌شده باشه، این‌جا
-	 * دقیقاً همون رفتارِ خودکارِ ووکامرس رو (فقط همین یک مورد، نه هیچ
-	 * منطقِ دیگه‌ای از چک‌اوت) خنثی می‌کنیم — با تأخیرِ کوتاه تا مطمئن
-	 * بشیم بعد از اجرای اسکریپتِ خودِ ووکامرس اجرا می‌شه، نه قبلش.
-	 */
-	var jluxeManualPaymentMethod = null;
-	document.addEventListener("change", function (event) {
-		if (event.isTrusted && event.target.matches("#payment input.payment_method") && event.target.checked) {
-			jluxeManualPaymentMethod = event.target.value;
-		}
-	}, true);
-	function clearAutoSelectedPaymentMethod() {
-		var payment = document.getElementById("payment");
-		if (!payment) {
-			return;
-		}
-		var radios = payment.querySelectorAll("input.payment_method");
-		if (jluxeManualPaymentMethod) {
-			var selected = Array.prototype.find.call(radios, function (radio) { return radio.value === jluxeManualPaymentMethod; });
-			if (selected) {
-				if (!selected.checked) window.jQuery(selected).trigger("click");
-				return;
-			}
-		}
-		if (radios.length !== 1 || !radios[0].checked) {
-			return;
-		}
-		radios[0].checked = false;
-		var box = payment.querySelector(".payment_box.payment_method_" + radios[0].value.replace(/[^a-zA-Z0-9_-]/g, ""));
-		if (box) {
-			box.style.display = "none";
-		}
-	}
-
 	window.jQuery(document.body).on("update_checkout.jluxeCheckoutRefresh", function () {
+		var terms = document.querySelector("#terms");
+		var back = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
+		var gatewayChoice = document.querySelector("[name=\"jluxe_payment_method_touched\"]");
+		paymentFragmentState = {
+			termsChecked: terms ? !!terms.checked : null,
+			backHidden: back ? !!back.hidden : null,
+			gatewayTouched: gatewayChoice ? gatewayChoice.value : null,
+		};
 		setCheckoutRefreshPending(true);
 	});
 	window.jQuery(document).on("ajaxSend.jluxeCheckoutRefresh", function (_event, _xhr, settings) {
@@ -6163,15 +6194,22 @@ function jluxeEnhanceShopSort(root) {
 	placeShippingMethodsBelowAddress();
 	applyStepVisibility();
 	window.jQuery(document.body).on("updated_checkout", function () {
+		if (paymentFragmentState) {
+			var terms = document.querySelector("#terms");
+			var back = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
+			var gatewayChoice = document.querySelector("[name=\"jluxe_payment_method_touched\"]");
+			if (terms && paymentFragmentState.termsChecked !== null) terms.checked = paymentFragmentState.termsChecked;
+			if (back && paymentFragmentState.backHidden !== null) back.hidden = paymentFragmentState.backHidden;
+			if (gatewayChoice && paymentFragmentState.gatewayTouched !== null) gatewayChoice.value = paymentFragmentState.gatewayTouched;
+			paymentFragmentState = null;
+		}
 		placeShippingMethodsBelowAddress();
 		if (0 === checkoutRefreshRequestCount) {
 			setCheckoutRefreshPending(false);
 		} else {
 			applyStepVisibility();
 		}
-		setTimeout(clearAutoSelectedPaymentMethod, 50);
 	});
-	setTimeout(clearAutoSelectedPaymentMethod, 50);
 })();
 
 /* @jluxe-bundle:cart-checkout:end */

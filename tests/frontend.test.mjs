@@ -493,49 +493,32 @@ test("the checkout stepper hides gift wrap on payment and restores it on shippin
   assert.equal(giftWrap.style.display, "");
 });
 
-test("Payment selection remains manual after WooCommerce single-gateway auto-selection", () => {
-  const start = legacy.indexOf("\tvar jluxeManualPaymentMethod = null;");
-  const end = legacy.indexOf("\n\twindow.jQuery(document.body).on(\"update_checkout.jluxeCheckoutRefresh\"", start);
+test("trusted payment choices mark checkout state without clearing WooCommerce-selected gateways", () => {
+  const start = legacy.indexOf("\t// با تغییر روش ارسال/پرداخت");
+  const end = legacy.indexOf("\n\t/*\n\t * در مرحلهٔ ارسال", start);
   assert.ok(start >= 0 && end > start);
-  let radio = { value: "bank", checked: true };
+  const selected = { checked: true, matches: (selector) => selector === "#payment input.payment_method" };
+  const marker = { value: "0" };
   let onChange;
   const context = {
     document: {
-      addEventListener(type, callback) {
-        if (type === "change") onChange = callback;
-      },
-      getElementById() {
-        return { querySelectorAll: () => [radio], querySelector: () => null };
-      },
+      addEventListener(type, callback) { if (type === "change") onChange = callback; },
+      querySelector(selector) { return selector === '[name="jluxe_payment_method_touched"]' ? marker : null; },
     },
-    window: {
-      jQuery: (target) => ({
-        trigger: () => {
-          target.checked = true;
-        },
-      }),
-    },
+    toggleError() {},
   };
   vm.runInNewContext(legacy.slice(start, end), context);
-  context.clearAutoSelectedPaymentMethod();
-  assert.equal(
-    radio.checked,
-    false,
-    "initial automatic gateway choice still clears",
-  );
-  radio.checked = true;
-  radio.matches = () => true;
-  onChange({ isTrusted: true, target: radio });
-  radio = { value: "bank", checked: true };
-  context.clearAutoSelectedPaymentMethod();
-  assert.equal(
-    radio.checked,
-    true,
-    "explicit selection is not cleared after fragment replacement",
-  );
-  radio = { value: "bank", checked: false };
-  context.clearAutoSelectedPaymentMethod();
-  assert.equal(radio.checked, true, "explicit choice can also be restored");
+  onChange({ isTrusted: false, target: selected });
+  assert.equal(marker.value, "0", "synthetic changes do not count as shopper intent");
+  onChange({ isTrusted: true, target: selected });
+  assert.equal(marker.value, "1", "trusted shopper changes are marked for Woo fragments and server pricing");
+  assert.equal(selected.checked, true, "WooCommerce's selected gateway is not forcibly cleared");
+  assert.match(legacy, /gatewayTouched:\s*gatewayChoice\s*\?\s*gatewayChoice\.value\s*:\s*null/);
+  assert.match(legacy, /gatewayChoice\.value\s*=\s*paymentFragmentState\.gatewayTouched/);
+  const php = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
+  assert.match(php, /jluxe_payment_method_touched/);
+  assert.match(php, /get_available_payment_gateways/);
+  assert.match(php, /1 === count\( \$gateways \)/);
 });
 
 test("dedupeGet shares one fetch between concurrent same-key callers and caches within ttl", async () => {

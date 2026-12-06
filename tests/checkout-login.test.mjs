@@ -114,7 +114,8 @@ test("province and city are the real WooCommerce fields inside the accordion", (
   assert.doesNotMatch(php, /jluxe-new-city/);
   assert.doesNotMatch(php, /data-jluxe-picker/);
   assert.doesNotMatch(php, /jluxe-checkout-picker/);
-  assert.match(php, /data-jluxe-identity-field/);
+  assert.match(php, /jluxe-checkout-addresses__identity--modal/);
+  assert.match(php, /data-jluxe-identity-field="phone"/);
   assert.match(php, /jluxe_phone/);
   // فرم صورتحساب استان/شهر را تکرار نمی‌کند.
   const billing = read("woocommerce/checkout/form-billing.php");
@@ -165,7 +166,10 @@ test("address selector renders saved addresses and identity from OTP", () => {
   assert.match(php, /dsn_addresses/);
   assert.match(php, /jluxe_phone/);
   assert.match(php, /data-jluxe-address-selector/);
-  assert.match(php, /id="jluxe-identity-phone"[\s\S]*?required aria-required="true"/);
+  assert.match(php, /data-jluxe-identity-field/);
+  assert.match(php, /identity_requirements\[ \$identity_key \]/);
+  assert.match(php, /jluxe-checkout-addresses__identity--modal/);
+  assert.match(php, /data-jluxe-identity-field="phone"/);
   assert.match(php, /jluxe_normalize_phone/);
   const js = read("assets/js/checkout-login.js");
   assert.match(js, /!data\.phone[\s\S]*?شمارهٔ موبایل تحویل‌گیرنده الزامی است/);

@@ -625,7 +625,9 @@ test("WooCommerce pagination expands base/format pairs and the page-jump input u
 
 test("shipping cards are responsive and customizable without changing real WooCommerce rates", () => {
   assert.match(shippingTemplate, /<ul id="shipping_method" class="jluxe-shipping-method-list">/);
-  assert.match(shippingTemplate, /<input type="radio" name="shipping_method\[%1\$d\]" data-index="%1\$d" id="%2\$s" value="%3\$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4\$s" \/>/);
+  assert.match(shippingTemplate, /<input type="radio" name="shipping_method\[%1\$d\]" data-index="%1\$d" id="%2\$s" value="%3\$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4\$s"%5\$s \/>/);
+  assert.match(shippingTemplate, /\$chosen_method === \(string\) \$method->id \? ' checked="checked"' : ''/);
+  assert.match(shippingTemplate, /chosen_shipping_methods/);
   assert.match(shippingTemplate, /<label for="<\?php echo esc_attr\( \$input_id \); \?>" class="jluxe-shipping-card jluxe-shipping-card--<\?php echo esc_attr\( \$kind \); \?>[\s\S]*?style=/);
   assert.match(shippingTemplate, /jluxe-shipping-card--no-note/);
   assert.match(shippingTemplate, /--jluxe-shipping-card-bg:/);
@@ -657,7 +659,7 @@ test("shipping cards are responsive and customizable without changing real WooCo
   assert.doesNotMatch(shippingTemplate, /jluxe-shipping-card__check|jluxe-shipping-check/);
   const shippingRadio = shippingTemplate.match(/<input type="radio"[\s\S]*?\/>/)?.[0] || "";
   assert.ok(shippingRadio, "the shipping method is still a real WooCommerce radio");
-  assert.doesNotMatch(shippingRadio, /\bchecked\b/i, "the template does not preselect a carrier");
+  assert.doesNotMatch(shippingRadio, /checked=/i, "the markup inserts only the WooCommerce session's selected method, never a hardcoded default");
 
   const listRule = storefrontStyles.match(/\.jluxe-shipping-method-list\s*\{([^}]+)\}/s)?.[1] || "";
   const itemRule = storefrontStyles.match(/\.jluxe-shipping-method-item\s*\{([^}]+)\}/s)?.[1] || "";
@@ -889,7 +891,8 @@ test("R417 place-order stays locked during order-review refresh without a false 
   assert.equal(submitButton.disabled, false, "the button unlocks after the last success or failed request completes");
   assert.equal(submitButton.hasAttribute("aria-busy"), false);
   assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true);
-  assert.equal(dispatchSubmit(window).reachedForm, true, "a settled order review permits normal checkout validation");
+  document.getElementById("terms").checked = true;
+  assert.equal(dispatchSubmit(window).reachedForm, true, "a settled order review with accepted terms permits normal checkout validation");
 });
 
 test("cart quantity steps stay inside their oval and checkout payable total has inset spacing", () => {
@@ -1153,10 +1156,10 @@ test("mobile clipboard input cannot populate province or city SelectWoo controls
   document.body.appendChild(provinceSearch);
   const provincePaste = new window.Event("paste", { bubbles: true, cancelable: true });
   provinceSearch.dispatchEvent(provincePaste);
-  assert.equal(provincePaste.defaultPrevented, true, "the mobile keyboard clipboard cannot paste into the SelectWoo province search");
+  assert.equal(provincePaste.defaultPrevented, false, "SelectWoo province search accepts paste");
   const keyboardPaste = new window.KeyboardEvent("keydown", { key: "v", ctrlKey: true, bubbles: true, cancelable: true });
   provinceSearch.dispatchEvent(keyboardPaste);
-  assert.equal(keyboardPaste.defaultPrevented, true, "keyboard paste shortcuts are blocked in the province search as well");
+  assert.equal(keyboardPaste.defaultPrevented, false, "keyboard paste shortcuts are not intercepted");
   assert.equal(state.value, "", "pasting a province name cannot commit or populate the actual state select");
   assert.equal(city.disabled, true, "a clipboard paste cannot trigger the dependent city loader prematurely");
 
@@ -1166,7 +1169,7 @@ test("mobile clipboard input cannot populate province or city SelectWoo controls
   document.body.appendChild(citySearch);
   const cityPaste = new window.InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType: "insertFromPaste" });
   citySearch.dispatchEvent(cityPaste);
-  assert.equal(cityPaste.defaultPrevented, true, "the mobile keyboard clipboard cannot paste into the dependent city search either");
+  assert.equal(cityPaste.defaultPrevented, false, "the dependent city search also accepts paste");
 
   const normalTyping = new window.InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType: "insertText", data: "ت" });
   citySearch.dispatchEvent(normalTyping);
@@ -1761,11 +1764,12 @@ test("checkout step changes move keyboard focus into the newly active step", (t)
 });
 
 test("a gateway must be selected explicitly; zero-total orders pass while paid orders with no gateway are blocked", (t) => {
-  const { window, $ } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs"] });
+  const { window, $ } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs", "stripe"] });
   t.after(() => window.close());
   const { document } = window;
   document.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(document), "payment");
+  document.getElementById("terms").checked = true;
 
   const blocked = dispatchSubmit(window);
   assert.equal(blocked.event.defaultPrevented, true);
@@ -1778,6 +1782,7 @@ test("a gateway must be selected explicitly; zero-total orders pass while paid o
   assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true, "selecting a gateway clears the error without announcing a recalculation");
   $(document.body).trigger("updated_checkout");
   assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true);
+  document.getElementById("terms").checked = true;
   const allowed = dispatchSubmit(window);
   assert.equal(allowed.event.defaultPrevented, false);
   assert.equal(allowed.reachedForm, true, "the valid gateway proceeds through the real WooCommerce form event chain");
@@ -1789,6 +1794,7 @@ test("a gateway must be selected explicitly; zero-total orders pass while paid o
   });
   t.after(() => zeroTotalWindow.close());
   zeroTotalWindow.document.querySelector("[data-jluxe-checkout-next]").click();
+  zeroTotalWindow.document.getElementById("terms").checked = true;
   const zeroTotalSubmit = dispatchSubmit(zeroTotalWindow);
   assert.equal(zeroTotalSubmit.event.defaultPrevented, false);
   assert.equal(zeroTotalSubmit.reachedForm, true, "a genuinely zero-total order with no payment step still reaches WooCommerce");
@@ -1810,11 +1816,49 @@ test("a gateway must be selected explicitly; zero-total orders pass while paid o
   assert.equal(unavailableSubmit.reachedForm, false, "the unavailable-gateway marker stops the form before WooCommerce checkout submission");
 });
 
-test("blank payment copy still identifies missing or unavailable gateways before submission", (t) => {
+test("a WooCommerce-auto-selected single gateway is accepted without a synthetic shopper change", (t) => {
   const { window } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs"] });
   t.after(() => window.close());
   const { document } = window;
   document.querySelector("[data-jluxe-checkout-next]").click();
+  document.getElementById("terms").checked = true;
+  const gateway = document.querySelector("input.payment_method");
+  gateway.checked = true; // WooCommerce checks the only available gateway itself.
+  const submitted = dispatchSubmit(window);
+  assert.equal(submitted.event.defaultPrevented, false);
+  assert.equal(submitted.reachedForm, true);
+});
+
+test("WooCommerce order-review fragments return the out-of-tree payment submit controls", () => {
+  const php = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
+  assert.match(php, /add_filter\( 'woocommerce_update_order_review_fragments', 'jluxe_payment_submit_order_review_fragment', 20 \)/);
+  assert.match(php, /\$fragments\['#jluxe-payment-submit'\]/);
+  assert.match(php, /jluxe_render_payment_submit\(\)/);
+  assert.match(php, /name="jluxe_payment_method_touched" value="0"/);
+  assert.match(php, /woocommerce-terms-and-conditions-wrapper|wc_get_template\( 'checkout\/terms.php' \)/);
+});
+
+test("unchecked terms stop the payment submit and focus a visible Persian error", (t) => {
+  const { window } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs"] });
+  t.after(() => window.close());
+  const { document } = window;
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  const terms = document.getElementById("terms");
+  terms.checked = false;
+  const submitted = dispatchSubmit(window);
+  const error = document.querySelector("[data-jluxe-terms-error]");
+  assert.equal(submitted.event.defaultPrevented, true);
+  assert.equal(submitted.reachedForm, false);
+  assert.match(error.textContent, /پذیرش شرایط و قوانین الزامی است/);
+  assert.equal(document.activeElement, terms);
+});
+
+test("blank payment copy still identifies missing or unavailable gateways before submission", (t) => {
+  const { window } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs", "stripe"] });
+  t.after(() => window.close());
+  const { document } = window;
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  document.getElementById("terms").checked = true;
   const paymentError = document.querySelector("[data-jluxe-payment-error]");
   paymentError.remove(); // An empty checkout_payment_error setting omits this template element entirely.
   window.JLuxeThemeSettings.cartCheckout.copy.checkout_payment_error = "";
@@ -1919,7 +1963,9 @@ test("checkout hides the signup checkbox and does not require email to place a g
   const checkoutFields = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
   assert.doesNotMatch(checkoutBillingTemplate, /id="createaccount"|name="createaccount"|woocommerce-account-fields|create-account|ایجاد حساب کاربری/);
   assert.match(hooks, /woocommerce_checkout_registration_enabled', '__return_true/);
-  assert.match(hooks, /woocommerce_checkout_registration_required', '__return_false/);
+  assert.doesNotMatch(hooks, /woocommerce_checkout_registration_required', '__return_false/);
+  assert.match(hooks, /woocommerce_checkout_registration_enabled', '__return_true/);
+  assert.match(fs.readFileSync(new URL("../inc/checkout-login.php", import.meta.url), "utf8"), /WC\(\)->checkout->is_registration_required\(\)/);
   assert.match(hooks, /woocommerce_checkout_posted_data', 'jluxe_checkout_force_account_creation/);
   assert.match(checkoutFields, /function jluxe_checkout_force_account_creation\( array \$data \): array/);
   assert.match(checkoutFields, /\$data\['createaccount'\]\s*=\s*''\s*!==\s*\$email\s*&&\s*is_email\(\s*\$email\s*\)/);

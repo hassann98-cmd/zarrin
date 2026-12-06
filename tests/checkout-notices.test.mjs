@@ -60,15 +60,15 @@ function bootClassicCheckout() {
   return { dom, window, document: window.document, $ };
 }
 
-test("checkout removes only the repeated cashback notice and default coupon prompt, including after WooCommerce refreshes", (t) => {
+test("checkout removes only the repeated cashback notice and retains WooCommerce coupon access, including after refreshes", (t) => {
   const { dom, document, $ } = bootClassicCheckout();
   t.after(() => dom.window.close());
 
   assert.equal(document.querySelector("[data-test-cashback]"), null, "the repeated cashback notice is removed from the DOM");
   const toggle = document.querySelector(".woocommerce-form-coupon-toggle");
   const unrelated = document.querySelector("[data-test-other-notice]");
-  assert.equal(toggle.hidden, true);
-  assert.equal(toggle.getAttribute("aria-hidden"), "true");
+  assert.equal(toggle.hidden, false, "checkout coupon access remains available");
+  assert.notEqual(toggle.getAttribute("aria-hidden"), "true");
   assert.equal(unrelated.hidden, false, "unrelated notices stay visible");
   assert.equal(document.querySelector(".jluxe-checkout-stepper [aria-current=step]").textContent, "اطلاعات ارسال");
   assert.equal(document.querySelector("#jluxe-payment-column").hidden, true, "notice handling leaves the classic step flow unchanged");
@@ -83,8 +83,8 @@ test("checkout removes only the repeated cashback notice and default coupon prom
   document.querySelector(".woocommerce").append(refreshedToggle);
   $(document.body).trigger("updated_checkout");
   assert.equal(refreshedCashback.isConnected, false, "a refreshed cashback notice is removed again on update");
-  assert.equal(refreshedToggle.hidden, true);
-  assert.equal(refreshedToggle.getAttribute("aria-hidden"), "true");
+  assert.equal(refreshedToggle.hidden, false);
+  assert.notEqual(refreshedToggle.getAttribute("aria-hidden"), "true");
 });
 
 test("order-pay endpoint is excluded from the OTP login redirect", () => {

@@ -802,7 +802,7 @@ body.woocommerce-checkout form.woocommerce-form-login.login button.button {
   color: hsl(var(--primary-foreground));
   font-weight: 700;
 }
-body.woocommerce-checkout .woocommerce-form-coupon-toggle, body.woocommerce-checkout .jluxe-checkout-suppressed-notice {
+body.woocommerce-checkout .jluxe-checkout-suppressed-notice {
   display: none;
 }
 .jluxe-checkout-action-row {
@@ -1188,4 +1188,69 @@ body.woocommerce-order-pay #payment #place_order {
   body.woocommerce-order-pay #payment {
     padding: 12px;
   }
+}
+
+/* Compact, accessible checkout coupon disclosure (WooCommerce owns its AJAX form). */
+body.woocommerce-checkout .woocommerce-form-coupon-toggle .woocommerce-info {
+  margin: 0 0 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.875rem;
+  background: hsl(var(--surface));
+  color: hsl(var(--text-secondary));
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+body.woocommerce-checkout .woocommerce-form-coupon-toggle .showcoupon {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  margin-inline-start: 0.25rem;
+  padding-inline: 0.35rem;
+  color: hsl(var(--primary));
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+body.woocommerce-checkout .woocommerce-form-coupon {
+  margin-block: 0 1rem;
+  padding: 1rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  background: hsl(var(--surface));
+}
+body.woocommerce-checkout .woocommerce-terms-and-conditions-wrapper {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 0.75rem 1rem;
+  padding: 1rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  background: hsl(var(--surface));
+  color: hsl(var(--foreground));
+  font-size: 0.9375rem;
+  line-height: 1.75;
+}
+body.woocommerce-checkout .woocommerce-terms-and-conditions-wrapper label {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  cursor: pointer;
+}
+body.woocommerce-checkout .woocommerce-terms-and-conditions-wrapper input#terms {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+}
+body.jluxe-design-neumorphism.woocommerce-checkout .woocommerce-terms-and-conditions-wrapper {
+  border-color: transparent;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout .woocommerce-form-coupon-toggle .woocommerce-info,
+body.jluxe-design-neumorphism.woocommerce-checkout .woocommerce-form-coupon {
+  border-color: transparent;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
 }

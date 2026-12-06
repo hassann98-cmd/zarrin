@@ -3310,7 +3310,7 @@ check( false !== strpos( $pa_empty_html, 'data-jluxe-suggested-modal' ) && false
 update_test_settings( $pa_base );
 check(in_array( 'woocommerce_cart_calculate_fees', array_column( $GLOBALS['actions'], 0 ), true ) && in_array( 'woocommerce_cart_emptied', array_column( $GLOBALS['actions'], 0 ), true ), 'R47 service fees hook into the official WooCommerce fee pipeline');
 
-// R541 — payment-method surcharges/discounts are calculated server-side and follow the gateway selected in WooCommerce's checkout session.
+// R541/R592 — payment adjustments use currently available gateways and trusted shopper intent.
 $r541_previous_settings = get_option( JLUXE_SETTINGS_OPTION, array() );
 $r541_payment_settings = jluxe_theme_settings_defaults();
 $r541_payment_settings['cart_checkout']['payment_adjustments'] = array(
@@ -3325,20 +3325,43 @@ $_GET = array();
 $GLOBALS['wc']->session = new FakeSession();
 reset_cart();
 $GLOBALS['wc']->cart->cartContentsTotal = 200000;
+$GLOBALS['wc']->payment_gateways = new class {
+	private function gateways(): array {
+		$gateways = array();
+		foreach ( array( 'installments', 'cash', 'bank-percent' ) as $gateway_id ) {
+			$gateways[ $gateway_id ] = new class( $gateway_id ) {
+				public string $id;
+				public function __construct( string $id ) { $this->id = $id; }
+				public function get_title(): string { return 'دی‌جی‌پی'; }
+			};
+		}
+		return $gateways;
+	}
+	public function get_available_payment_gateways(): array { return $this->gateways(); }
+	public function payment_gateways(): array { return $this->gateways(); }
+};
+$r541_select_gateway = static function ( string $gateway_id ): void {
+	$_POST = array( 'payment_method' => $gateway_id, 'jluxe_payment_method_touched' => '1' );
+};
+
 $GLOBALS['wc']->session->set( 'chosen_payment_method', 'installments' );
+$r541_select_gateway( 'installments' );
 jluxe_apply_checkout_payment_adjustment();
 check( array( array( 'هزینه خدمات', 10000.0 ) ) === $GLOBALS['wc']->cart->fees, 'R541 selecting an installment gateway adds the configured percentage fee from the discounted product subtotal');
 $GLOBALS['wc']->cart->fees = array();
 $GLOBALS['wc']->session->set( 'chosen_payment_method', 'cash' );
+$r541_select_gateway( 'cash' );
 jluxe_apply_checkout_payment_adjustment();
 check( array( array( 'تخفیف پرداخت نقدی', -15000.0 ) ) === $GLOBALS['wc']->cart->fees, 'R541 selecting a cash gateway applies its own fixed discount and order-total label');
 $GLOBALS['wc']->cart->fees = array();
 $GLOBALS['wc']->session->set( 'chosen_payment_method', 'bank-percent' );
+$r541_select_gateway( 'bank-percent' );
 jluxe_apply_checkout_payment_adjustment();
 check( array( array( 'تخفیف نقدی درصدی', -20000.0 ) ) === $GLOBALS['wc']->cart->fees, 'R541 percentage discounts are computed on products after coupons and remain separate from shipping/tax');
 $GLOBALS['wc']->cart->fees = array();
 $GLOBALS['wc']->session->set( 'chosen_payment_method', 'cash' );
 $GLOBALS['query_kind'] = 'cart';
+$r541_select_gateway( 'cash' );
 jluxe_apply_checkout_payment_adjustment();
 check( array() === $GLOBALS['wc']->cart->fees, 'R541 a remembered payment method never changes totals on the cart page');
 $GLOBALS['query_kind'] = 'checkout';
@@ -3348,6 +3371,7 @@ jluxe_apply_checkout_payment_adjustment();
 check( array( array( 'تخفیف پرداخت نقدی', -9000.0 ) ) === $GLOBALS['wc']->cart->fees, 'R541 a fixed discount cannot exceed the discounted product amount');
 $GLOBALS['wc']->cart->fees = array();
 $GLOBALS['wc']->session->set( 'chosen_payment_method', '' );
+$_POST = array();
 jluxe_apply_checkout_payment_adjustment();
 check( array() === $GLOBALS['wc']->cart->fees, 'R541 no payment adjustment is applied before a gateway is selected');
 $GLOBALS['query_kind'] = 'product';
@@ -3356,6 +3380,7 @@ $_GET = array( 'wc-ajax' => 'update_order_review' );
 $GLOBALS['wc']->cart->fees = array();
 $GLOBALS['wc']->cart->cartContentsTotal = 200000;
 $GLOBALS['wc']->session->set( 'chosen_payment_method', 'installments' );
+$r541_select_gateway( 'installments' );
 jluxe_apply_checkout_payment_adjustment();
 check( array( array( 'هزینه خدمات', 10000.0 ) ) === $GLOBALS['wc']->cart->fees, 'R541 WooCommerce order-review AJAX recalculates the selected gateway adjustment before checkout totals render');
 $GLOBALS['query_kind'] = 'checkout';
@@ -3371,14 +3396,6 @@ check(
 	100.0 === $r541_sanitized['dgpay']['amount'] && 'تخفیف' === $r541_sanitized['dgpay']['label'],
 	'R541 payment adjustment settings strictly allowlist gateway IDs, modes and bounded amounts while sanitizing custom labels'
 );
-$GLOBALS['wc']->payment_gateways = new class {
-	public function payment_gateways(): array {
-		return array( 'dgpay' => new class {
-			public $id = 'dgpay';
-			public function get_title(): string { return 'دی‌جی‌پی'; }
-		} );
-	}
-};
 ob_start();
 jluxe_render_checkout_payment_adjustments( array( 'payment_adjustments' => array( 'dgpay' => $r541_sanitized['dgpay'] ) ) );
 $r541_admin_html = (string) ob_get_clean();
@@ -9849,8 +9866,8 @@ check(
 );
 check(
 	$r433_checkout_notices_js === '' || (
-	false !== strpos( $r433_checkout_notices_js, 'document.querySelectorAll(".woocommerce-form-coupon-toggle")' ) &&
-	false !== strpos( $r433_checkout_notices_js, 'content.indexOf("بازپرداخت")' ) &&
+		false === strpos( $r433_checkout_notices_js, 'document.querySelectorAll(".woocommerce-form-coupon-toggle")' ) &&
+		false !== strpos( $r433_checkout_notices_js, 'content.indexOf("بازپرداخت")' ) &&
 	false !== strpos( $r433_checkout_notices_js, 'content.indexOf("کیف پول")' ) &&
 	false !== strpos( $r433_checkout_notices_js, 'updated_checkout.jluxeCheckoutNotices' ) &&
 	false === strpos( $r425_checkout_form, 'data-classic-checkout-coupon' ) &&
@@ -9862,9 +9879,10 @@ check(
 	false !== strpos( $r433_cart_totals_template, 'wc_cart_totals_coupon_html( $coupon )' ) &&
 	false === strpos( $r433_cart_totals_template, '<span>-<?php wc_cart_totals_coupon_html' ) &&
 	false !== strpos( $r425_woocommerce_source, "add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_checkout_notice_assets', 22 )" ) &&
-	false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .woocommerce-form-coupon-toggle' ) &&
-	false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .jluxe-checkout-suppressed-notice' )),
-	'R433 checkout hides the default duplicate prompt without rendering a payment-step coupon; cart retains coupon entry'
+		false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .woocommerce-form-coupon-toggle .woocommerce-info' ) &&
+		false === strpos( $r433_storefront_css, 'body.woocommerce-checkout .woocommerce-form-coupon-toggle, body.woocommerce-checkout .jluxe-checkout-suppressed-notice' ) &&
+		false !== strpos( $r433_storefront_css, 'body.woocommerce-checkout .jluxe-checkout-suppressed-notice' )),
+	'R433 checkout retains the WooCommerce coupon toggle and styles notices without adding a duplicate payment-step coupon; cart retains coupon entry'
 );
 if ( $r430_saved_option_exists ) {
 	$GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = $r430_saved_option;
@@ -12669,7 +12687,8 @@ check(
 	false === strpos( $r_auto_account_template, 'woocommerce-account-fields' ) &&
 	false === strpos( $r_auto_account_template, 'create-account' ) &&
 	false !== strpos( $r_auto_account_hooks, "add_filter( 'woocommerce_checkout_registration_enabled', '__return_true' )" ) &&
-	false !== strpos( $r_auto_account_hooks, "add_filter( 'woocommerce_checkout_registration_required', '__return_false' )" ) &&
+		false === strpos( $r_auto_account_hooks, "add_filter( 'woocommerce_checkout_registration_required', '__return_false' )" ) &&
+		false !== strpos( file_get_contents( ABSPATH . 'inc/checkout-login.php' ), 'WC()->checkout->is_registration_required()' ) &&
 	false !== strpos( $r_auto_account_hooks, "add_filter( 'woocommerce_checkout_posted_data', 'jluxe_checkout_force_account_creation' )" ) &&
 	false !== strpos( $r_auto_account_fields, "is_email( \$email )" ) &&
 	true === $r_auto_account_guest_data['createaccount'] &&
@@ -12739,6 +12758,7 @@ if ( ! function_exists( 'wc_format_datetime' ) ) {
 }
 class ThankyouRenderFixture extends WC_Order {
  function has_status( $statuses ) { return in_array( $this->status, (array) $statuses, true ); }
+ function needs_payment() { return in_array( $this->status, array( 'failed', 'pending' ), true ); }
  function get_address( $type = 'billing' ) { return array(); }
  function get_formatted_shipping_address() { return ''; }
  function get_formatted_billing_address() { return ''; }
@@ -12760,9 +12780,9 @@ foreach ( array( 'failed', 'pending', 'on-hold', 'processing', 'cancelled', 'ref
  check( count( $ty_open_divs[0] ) === count( $ty_close_divs[0] ), 'Thank-you markup has balanced divs for ' . $ty_status );
  if ( 'failed' === $ty_status ) {
   check( false !== strpos( $ty_html, '<strong>Gateway supplied failure guidance.</strong>' ), 'Thank-you preserves WooCommerce 11.2 gateway-specific failed-order messaging' );
-  check( false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you does not mark a failed order as completing the checkout stepper' );
+  check( false !== strpos( $ty_html, 'data-jluxe-checkout-result="failed"' ) && false !== strpos( $ty_html, 'data-jluxe-step-state="error"' ), 'Thank-you preserves the checkout stepper and marks failed payment as an error' );
  } elseif ( 'cancelled' === $ty_status ) {
-  check( false !== strpos( $ty_html, 'سفارش لغو شده است' ) && false === strpos( $ty_html, 'سفارش شما با موفقیت ثبت شد' ) && false === strpos( $ty_html, 'jluxe-ty-check-path' ) && false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you shows a cancelled state without success celebration or a completed checkout stepper' );
+  check( false !== strpos( $ty_html, 'سفارش لغو شده است' ) && false === strpos( $ty_html, 'سفارش شما با موفقیت ثبت شد' ) && false === strpos( $ty_html, 'jluxe-ty-check-path' ) && false !== strpos( $ty_html, 'data-jluxe-checkout-result="cancelled"' ) && false !== strpos( $ty_html, 'data-jluxe-cancelled-order-recovery' ), 'Thank-you shows cancelled status in the checkout stepper and provides cart/store recovery without success celebration' );
  } elseif ( 'refunded' === $ty_status ) {
   check( false !== strpos( $ty_html, 'سفارش بازپرداخت شده است' ) && false === strpos( $ty_html, 'سفارش شما با موفقیت ثبت شد' ) && false === strpos( $ty_html, 'jluxe-ty-check-path' ) && false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you shows a refunded state without success celebration or a completed checkout stepper' );
  } elseif ( in_array( $ty_status, array( 'pending', 'on-hold' ), true ) ) {

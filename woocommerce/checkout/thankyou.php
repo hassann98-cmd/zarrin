@@ -17,8 +17,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
-if ( $order && ! $order->has_status( array( 'failed', 'pending', 'on-hold', 'cancelled', 'refunded' ) ) ) {
-	jluxe_render_checkout_stepper( 'done' );
+if ( $order && ! $order->has_status( array( 'pending', 'on-hold', 'refunded' ) ) ) {
+	$jluxe_stepper_result = $order->has_status( 'failed' ) ? 'failed' : ( $order->has_status( 'cancelled' ) ? 'cancelled' : 'success' );
+	jluxe_render_checkout_stepper( 'done', $jluxe_stepper_result );
 }
 
 if ( $order && ! $order->has_status( 'failed' ) ) {
@@ -83,7 +84,11 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				}
 				?>
 				<div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-					<a href="<?php echo esc_url( $order->get_checkout_payment_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-6 text-button text-primary-foreground sm:w-auto">تلاش مجدد برای پرداخت</a>
+					<?php if ( $order->needs_payment() && ! $order->has_status( 'cancelled' ) ) : ?>
+						<a href="<?php echo esc_url( $order->get_checkout_payment_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-6 text-button text-primary-foreground sm:w-auto">تلاش مجدد برای پرداخت</a>
+					<?php endif; ?>
+					<a href="<?php echo esc_url( wc_get_cart_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg border border-border px-6 text-button text-foreground sm:w-auto">بازگشت به سبد خرید</a>
+					<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg border border-border px-6 text-button text-foreground sm:w-auto">بازگشت به فروشگاه</a>
 					<?php if ( is_user_logged_in() ) : ?>
 						<a href="<?php echo esc_url( jluxe_route_url( 'dashboard' ) ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg border border-border px-6 text-button text-foreground sm:w-auto">حساب کاربری</a>
 					<?php endif; ?>
@@ -244,6 +249,12 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				<a href="<?php echo esc_url( $jluxe_ty_track_url ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl bg-primary px-6 text-button text-primary-foreground transition-colors hover:bg-primary-hover">پیگیری سفارش</a>
 				<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">ادامه‌ی خرید</a>
 			</div>
+			<?php if ( $jluxe_ty_cancelled ) : ?>
+				<div class="mt-3 flex flex-col gap-3 sm:flex-row" data-jluxe-cancelled-order-recovery>
+					<a href="<?php echo esc_url( wc_get_cart_url() ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">بازگشت به سبد خرید</a>
+					<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">بازگشت به فروشگاه</a>
+				</div>
+			<?php endif; ?>
 
 			<?php if ( $jluxe_ty_phone ) : ?>
 				<p class="mt-4 text-center text-caption text-text-muted">
