@@ -2172,11 +2172,22 @@ function jluxeEnhanceShopSort(root) {
 				return String(option.value) + "\u0001" + String(option.textContent || "");
 			}).join("\u0000");
 		}
+		function isKnownCityLabel(text) {
+			var normalized = normalizeLocationName(text);
+			return !!normalized && Object.keys(cities || {}).some(function (key) {
+				return Array.isArray(cities[key]) && cities[key].some(function (city) {
+					return normalizeLocationName(cityLabel(city)) === normalized;
+				});
+			});
+		}
 		function isPrompt(option) {
 			var text = normalizeLocationName(option.textContent);
-			return !option.value || option.hasAttribute("data-jluxe-city-placeholder") || option.hasAttribute("data-jluxe-saved-location") ||
-				(/^0$/.test(String(option.value)) && /انتخاب|لطفا|شهرخودرا|شهرستان/.test(text)) ||
-				/^(ابتدااستان|انتخابشهر|انتخابشهرستان|درحالبارگذاریشهرها|فهرستشهرستانهایدناستاندردسترسنیست)/.test(text);
+			var value = String(option.value || "");
+			var temporaryProviderText = /درحال(?:بارگذاری|دریافت)|لطفا(?:صبرکنید)?|صبرکنید|loading|pleasewait/.test(text);
+			var nonCityZeroValue = /^0$/.test(value) && !isKnownCityLabel(text);
+			return !value || option.hasAttribute("data-jluxe-city-placeholder") || option.hasAttribute("data-jluxe-saved-location") ||
+				temporaryProviderText || nonCityZeroValue ||
+				/^(ابتدااستان|انتخابشهر|انتخابشهرستان|درحالبارگذاریشهرها|فهرستشهرستانهایایناستاندردسترسنیست)/.test(text);
 		}
 		function realOptions() {
 			return Array.prototype.slice.call(citySelect.options).filter(function (option) { return !isPrompt(option); });
@@ -2431,6 +2442,7 @@ function jluxeEnhanceShopSort(root) {
 			}
 			var snapshot = realOptionSnapshot();
 			if (snapshot.length) {
+				var wasOpen = citySelect2IsOpen();
 				var candidate = lastKnownCity || captureCity();
 				var previousValue = String(citySelect.value || "");
 				writeCityCache(code, snapshot);
@@ -2451,7 +2463,7 @@ function jluxeEnhanceShopSort(root) {
 				}
 				setDisabled(false);
 				setStatus("", "");
-				refreshSelect(citySelect);
+				refreshOpenCity(wasOpen);
 				lastKnownCity = captureCity();
 				observedCityValue = String(citySelect.value || "");
 				if (previousValue !== citySelect.value) dispatchChange(citySelect);
@@ -2609,8 +2621,17 @@ function jluxeEnhanceShopSort(root) {
 			return false;
 		}
 		function ensureBeforeCityOpen(event) {
-			detectSilentAutofill(true);
 			var code = province();
+			if (code && externalAwaiting && externalAwaiting.province === code && externalAwaiting.timedOut) {
+				pendingCityOpen = true;
+				if (cityRow) cityRow.setAttribute("data-jluxe-city-open-pending", "true");
+				startExternalLoad(code, lastKnownCity || captureCity(), true);
+				dispatchChange(stateSelect);
+				if (event && event.type === "select2:opening" && event.preventDefault) event.preventDefault();
+				return;
+			}
+			detectSilentAutofill(true);
+			code = province();
 			if (code && externalAwaiting && externalAwaiting.province === code) {
 				pendingCityOpen = true;
 				if (cityRow) cityRow.setAttribute("data-jluxe-city-open-pending", "true");
@@ -2670,10 +2691,8 @@ function jluxeEnhanceShopSort(root) {
 				cityRow.addEventListener(eventName, onCityInteraction, true);
 			});
 			document.addEventListener("animationstart", function (event) {
-				if (event.target === stateSelect || event.target === citySelect) {
-					detectSilentAutofill(true);
-					if (event.target === citySelect) ensureBeforeCityOpen(event);
-				}
+				if (event.animationName !== "jluxe-checkout-autofill-detect") return;
+				if (event.target === stateSelect || event.target === citySelect) detectSilentAutofill(true);
 			}, true);
 		}
 		if (window.MutationObserver) {

@@ -545,7 +545,8 @@ body.woocommerce-checkout .woocommerce form :is(.input-text, select, textarea) {
   from { outline-color: transparent; }
   to { outline-color: transparent; }
 }
-body.woocommerce-checkout select:-webkit-autofill {
+/* The inert attribute guard keeps Rolldown from folding this legacy Safari selector into :autofill. */
+body.woocommerce-checkout select:-webkit-autofill:not([data-jluxe-autofill-inert]) {
   animation-name: jluxe-checkout-autofill-detect;
   animation-duration: 0.01s;
 }
