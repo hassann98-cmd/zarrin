@@ -5427,6 +5427,7 @@ function jluxeEnhanceShopSort(root) {
 	var checkoutRefreshRequestCount = 0;
 	var checkoutRefreshPending = false;
 	var paymentFragmentState = null;
+	var explicitlyChosenShippingMethod = null;
 	var customerDetails = document.getElementById("customer_details");
 	// آدرسِ واقعیِ سبدِ خرید — از inc/woocommerce.php (wc_get_cart_url())
 	// localize شده؛ قبلاً از یک لینکِ داخلِ #payment خونده می‌شد که دیگه
@@ -5513,6 +5514,17 @@ function jluxeEnhanceShopSort(root) {
 
 	// #jluxe-shipping-section بازسازی‌شده در #order_review fragment هست؛
 	// #payment هم ممکن است با هر AJAX عوض شود، پس هر دو را از DOM تازه می‌خوانیم.
+	function restoreExplicitShippingMethod() {
+		if (!explicitlyChosenShippingMethod) return;
+		var section = document.getElementById("jluxe-shipping-section");
+		var radios = section ? section.querySelectorAll("input.shipping_method") : [];
+		var selected = Array.prototype.find.call(radios, function (radio) {
+			return String(radio.value) === explicitlyChosenShippingMethod;
+		});
+		if (selected) selected.checked = true;
+		else explicitlyChosenShippingMethod = null; // The selected rate disappeared; never invent a replacement.
+	}
+
 	function applyStepVisibility() {
 		var shippingSection = document.getElementById("jluxe-shipping-section");
 		var payment = document.getElementById("payment");
@@ -6058,6 +6070,9 @@ function jluxeEnhanceShopSort(root) {
 	// با تغییر روش ارسال/پرداخت، فقط خطای قبلی پاک می‌شود؛ تغییر درگاه به‌تنهایی
 	// مبلغ سفارش را عوض نمی‌کند و نباید باعث refresh یا حالتِ در حال بارگذاری شود.
 	document.addEventListener("change", function (event) {
+		if (event.isTrusted && event.target && event.target.matches && event.target.matches("#jluxe-shipping-section input.shipping_method")) {
+			explicitlyChosenShippingMethod = String(event.target.value || "");
+		}
 		if (event.isTrusted && event.target && event.target.matches && event.target.matches("#payment input.payment_method")) {
 			var gatewayChoice = document.querySelector("[name=\"jluxe_payment_method_touched\"]");
 			if (gatewayChoice) gatewayChoice.value = "1";
@@ -6204,6 +6219,7 @@ function jluxeEnhanceShopSort(root) {
 			paymentFragmentState = null;
 		}
 		placeShippingMethodsBelowAddress();
+		restoreExplicitShippingMethod();
 		if (0 === checkoutRefreshRequestCount) {
 			setCheckoutRefreshPending(false);
 		} else {

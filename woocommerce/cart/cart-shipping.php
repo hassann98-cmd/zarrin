@@ -2,7 +2,7 @@
 /**
  * کارت‌های روش ارسال در چک‌اوت. رادیوهای واقعی ووکامرس حفظ شده‌اند تا
  * checkout.js و هوک‌های حمل‌ونقل همچنان کار کنند؛ انتخاب مشتری با رنگ کارت
- * نشان داده می‌شود و مقدار انتخابیِ نشست ووکامرس در refresh حفظ می‌شود.
+ * نشان داده می‌شود و هیچ نرخ/روشی از پیش انتخاب نمی‌شود.
  *
  * جزئیات هر روش از تنظیمات پوسته می‌آیند؛ انتخاب نرخ و محاسبهٔ هزینه همچنان
  * کاملاً در اختیار خود ووکامرس است.
@@ -16,8 +16,6 @@ defined( 'ABSPATH' ) || exit;
 $formatted_destination    = isset( $formatted_destination ) ? $formatted_destination : WC()->countries->get_formatted_address( $package['destination'], ', ' );
 $has_calculated_shipping  = ! empty( $has_calculated_shipping );
 $show_shipping_calculator = ! empty( $show_shipping_calculator );
-$chosen_methods = function_exists( 'WC' ) && WC()->session ? (array) WC()->session->get( 'chosen_shipping_methods', array() ) : array();
-$chosen_method = isset( $chosen_methods[ $index ] ) ? (string) $chosen_methods[ $index ] : '';
 $calculator_text = '';
 $shipping_card_radius = function_exists( 'jluxe_get_setting' ) ? jluxe_get_setting( 'cart_checkout.shipping_card_radius', 12 ) : 12;
 $shipping_card_radius     = is_scalar( $shipping_card_radius ) ? (int) $shipping_card_radius : 12;
@@ -52,12 +50,11 @@ if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) 
 						&& '' !== trim( (string) $method_copy['summary'] )
 						&& '' !== trim( (string) $method_copy['description'] );
 					printf(
-						'<input type="radio" name="shipping_method[%1$d]" data-index="%1$d" id="%2$s" value="%3$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4$s"%5$s />',
+						'<input type="radio" name="shipping_method[%1$d]" data-index="%1$d" id="%2$s" value="%3$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4$s" />',
 						$index,
 						esc_attr( $input_id ),
 						esc_attr( $method->id ),
-						esc_attr( $presentation['kind'] ),
-						$chosen_method === (string) $method->id ? ' checked="checked"' : ''
+						esc_attr( $presentation['kind'] )
 					);
 					?>
 						<label for="<?php echo esc_attr( $input_id ); ?>" class="jluxe-shipping-card jluxe-shipping-card--<?php echo esc_attr( $kind ); ?><?php echo $has_method_note ? '' : ' jluxe-shipping-card--no-note'; ?>" style="--jluxe-shipping-card-radius: <?php echo esc_attr( (string) $shipping_card_radius ); ?>px; --jluxe-shipping-card-bg: <?php echo esc_attr( $method_copy['card_background_color'] ?? '#FFFFFF' ); ?>; --jluxe-shipping-card-border: <?php echo esc_attr( $method_copy['card_border_color'] ?? '#E2E8F0' ); ?>; --jluxe-shipping-card-selected-bg: <?php echo esc_attr( $method_copy['selected_card_background_color'] ?? '#EFF6FF' ); ?>; --jluxe-shipping-card-selected-border: <?php echo esc_attr( $method_copy['selected_card_border_color'] ?? '#2563EB' ); ?>; --jluxe-shipping-icon-background: <?php echo esc_attr( $method_copy['icon_background_color'] ?? '#F1F5F9' ); ?>; --jluxe-shipping-icon-color: <?php echo esc_attr( $method_copy['icon_text_color'] ?? '#475569' ); ?>">

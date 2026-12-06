@@ -625,9 +625,8 @@ test("WooCommerce pagination expands base/format pairs and the page-jump input u
 
 test("shipping cards are responsive and customizable without changing real WooCommerce rates", () => {
   assert.match(shippingTemplate, /<ul id="shipping_method" class="jluxe-shipping-method-list">/);
-  assert.match(shippingTemplate, /<input type="radio" name="shipping_method\[%1\$d\]" data-index="%1\$d" id="%2\$s" value="%3\$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4\$s"%5\$s \/>/);
-  assert.match(shippingTemplate, /\$chosen_method === \(string\) \$method->id \? ' checked="checked"' : ''/);
-  assert.match(shippingTemplate, /chosen_shipping_methods/);
+  assert.match(shippingTemplate, /<input type="radio" name="shipping_method\[%1\$d\]" data-index="%1\$d" id="%2\$s" value="%3\$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4\$s" \/>/);
+  assert.doesNotMatch(shippingTemplate, /chosen_shipping_methods|checked="checked"/, "the server does not turn WooCommerce's automatic session rate into a shopper choice");
   assert.match(shippingTemplate, /<label for="<\?php echo esc_attr\( \$input_id \); \?>" class="jluxe-shipping-card jluxe-shipping-card--<\?php echo esc_attr\( \$kind \); \?>[\s\S]*?style=/);
   assert.match(shippingTemplate, /jluxe-shipping-card--no-note/);
   assert.match(shippingTemplate, /--jluxe-shipping-card-bg:/);
@@ -902,6 +901,39 @@ test("cart quantity steps stay inside their oval and checkout payable total has 
   assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-summary \[data-jluxe-order-total\]\s*\{[^}]*padding-inline:\s*1rem/s);
   assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-summary \[data-jluxe-order-total\] > span:first-child\s*\{[^}]*overflow-wrap:\s*anywhere/s);
   assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-summary \[data-jluxe-order-total\] > \[data-jluxe-order-total-value\]\s*\{[^}]*max-width:\s*58%/s);
+});
+
+test("an explicit shipping choice survives Woo fragments without preselecting a fallback rate", () => {
+  const listenerStart = source.indexOf('document.addEventListener("change", function (event) {\n\t\tif (event.isTrusted && event.target && event.target.matches && event.target.matches("#jluxe-shipping-section input.shipping_method"))');
+  const listenerEnd = source.indexOf("\n\t/*\n\t * در مرحلهٔ ارسال", listenerStart);
+  const restoreStart = source.indexOf("function restoreExplicitShippingMethod() {");
+  const restoreEnd = source.indexOf("\n\tfunction applyStepVisibility()", restoreStart);
+  assert.ok(listenerStart >= 0 && listenerEnd > listenerStart && restoreStart >= 0 && restoreEnd > restoreStart);
+  let section;
+  let onChange;
+  const context = {
+    document: {
+      addEventListener(type, callback) { if (type === "change") onChange = callback; },
+      getElementById(id) { return id === "jluxe-shipping-section" ? section : null; },
+    },
+    toggleError() {},
+  };
+  runInNewContext(`var explicitlyChosenShippingMethod = null; ${source.slice(restoreStart, restoreEnd)} ${source.slice(listenerStart, listenerEnd)}`, context);
+  const chosen = { value: "flat_rate:1", checked: false };
+  section = { querySelectorAll: () => [chosen] };
+  const target = {
+    value: chosen.value,
+    matches: (selector) => selector === "#jluxe-shipping-section input.shipping_method",
+    classList: { contains: (name) => name === "shipping_method" },
+  };
+  onChange({ isTrusted: true, target });
+  context.restoreExplicitShippingMethod();
+  assert.equal(chosen.checked, true, "the shopper's explicit choice is restored after Woo replaces its fragment");
+  const replacementRate = { value: "flat_rate:2", checked: false };
+  section = { querySelectorAll: () => [replacementRate] };
+  context.restoreExplicitShippingMethod();
+  assert.equal(replacementRate.checked, false, "if that rate disappears, no alternative is silently chosen");
+  assert.equal(context.explicitlyChosenShippingMethod, null);
 });
 
 test("checkout text in rounded shipping/payment/notices cards has comfortable inset spacing", () => {
