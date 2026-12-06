@@ -1749,7 +1749,7 @@ test("1.7.355 pressing Enter in the classic shipping step advances to payment in
   assert.equal(activeStep(document), "payment", "the Enter submit runs the same validation and advance as the next button");
 });
 
-test("checkout hides the signup checkbox and automatically creates an account for guest orders", () => {
+test("checkout hides the signup checkbox and does not require email to place a guest order", () => {
   const hooks = fs.readFileSync(new URL("../inc/woocommerce/hooks.php", import.meta.url), "utf8");
   const checkoutFields = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
   assert.doesNotMatch(checkoutBillingTemplate, /id="createaccount"|name="createaccount"|woocommerce-account-fields|create-account|ایجاد حساب کاربری/);
@@ -1757,7 +1757,7 @@ test("checkout hides the signup checkbox and automatically creates an account fo
   assert.match(hooks, /woocommerce_checkout_registration_required', '__return_false/);
   assert.match(hooks, /woocommerce_checkout_posted_data', 'jluxe_checkout_force_account_creation/);
   assert.match(checkoutFields, /function jluxe_checkout_force_account_creation\( array \$data \): array/);
-  assert.match(checkoutFields, /\$data\['createaccount'\] = true/);
+  assert.match(checkoutFields, /\$data\['createaccount'\]\s*=\s*''\s*!==\s*\$email\s*&&\s*is_email\(\s*\$email\s*\)/);
   assert.doesNotMatch(themeSettingsSource + settingsRenderSource, /checkout_create_account_label/);
 });
 

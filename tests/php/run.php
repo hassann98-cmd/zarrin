@@ -12657,6 +12657,8 @@ $r_auto_account_fields = (string) file_get_contents( ABSPATH . 'inc/woocommerce/
 $r_auto_account_previous_user = $GLOBALS['authenticated_user'] ?? null;
 unset( $GLOBALS['authenticated_user'] );
 $r_auto_account_guest_data = jluxe_checkout_force_account_creation( array( 'billing_email' => 'buyer@example.test' ) );
+$r_auto_account_guest_without_email = jluxe_checkout_force_account_creation( array() );
+$r_auto_account_guest_invalid_email = jluxe_checkout_force_account_creation( array( 'billing_email' => 'not-an-email' ) );
 $GLOBALS['authenticated_user'] = 7;
 $r_auto_account_logged_data = jluxe_checkout_force_account_creation( array( 'billing_email' => 'member@example.test' ) );
 if ( null === $r_auto_account_previous_user ) { unset( $GLOBALS['authenticated_user'] ); } else { $GLOBALS['authenticated_user'] = $r_auto_account_previous_user; }
@@ -12669,10 +12671,12 @@ check(
 	false !== strpos( $r_auto_account_hooks, "add_filter( 'woocommerce_checkout_registration_enabled', '__return_true' )" ) &&
 	false !== strpos( $r_auto_account_hooks, "add_filter( 'woocommerce_checkout_registration_required', '__return_false' )" ) &&
 	false !== strpos( $r_auto_account_hooks, "add_filter( 'woocommerce_checkout_posted_data', 'jluxe_checkout_force_account_creation' )" ) &&
-	false !== strpos( $r_auto_account_fields, '$data[\'createaccount\'] = true' ) &&
+	false !== strpos( $r_auto_account_fields, "is_email( \$email )" ) &&
 	true === $r_auto_account_guest_data['createaccount'] &&
+	false === $r_auto_account_guest_without_email['createaccount'] &&
+	false === $r_auto_account_guest_invalid_email['createaccount'] &&
 	! array_key_exists( 'createaccount', $r_auto_account_logged_data ),
-	'Guest checkout automatically creates a WooCommerce customer without showing the create-account checkbox or requiring prior login'
+	'Email-free guest checkout does not force WooCommerce registration; account creation only occurs when a valid email is provided'
 );
 
 // ریدایرکت به ورود پیامکی و مدیریت آدرس در تسویه‌حساب اصلی.

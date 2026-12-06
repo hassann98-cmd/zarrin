@@ -19,7 +19,7 @@ add_filter(
 
 add_filter( 'wp_kses_allowed_html', 'jluxe_allow_svg_in_kses_post', 10, 2 );
 
-// Every guest order creates a WooCommerce customer automatically; keep checkout optional for prior login.
+// Keep guest checkout enabled; account creation only occurs when checkout data includes a valid email.
 add_filter( 'woocommerce_checkout_registration_enabled', '__return_true' );
 add_filter( 'woocommerce_checkout_registration_required', '__return_false' );
 add_filter( 'woocommerce_checkout_posted_data', 'jluxe_checkout_force_account_creation' );

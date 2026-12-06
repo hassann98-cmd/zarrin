@@ -897,9 +897,6 @@ try {
     const termsPageId = await phpJson(`
       $id=wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>'Integration terms','post_content'=>'Sandbox checkout terms'));
       update_option('woocommerce_terms_page_id',$id);
-      $userId=wp_insert_user(array('user_login'=>'woo-integration-buyer','user_pass'=>'integration-only-password-2026','user_email'=>'integration-buyer@example.com','role'=>'customer'));
-      if (is_wp_error($userId)) throw new RuntimeException($userId->get_error_message());
-      update_user_meta($userId,'billing_email','integration-buyer@example.com');
       $gate=new WC_Product_Simple();
       $gate->set_name('Integration terms-gate product');
       $gate->set_status('publish');
@@ -909,16 +906,12 @@ try {
       $gate->set_stock_quantity(3);
       $gate->set_stock_status('instock');
       $gateId=$gate->save();
-      return array('termsPageId'=>$id,'userId'=>$userId,'termsGateProductId'=>$gateId);
+      return array('termsPageId'=>$id,'termsGateProductId'=>$gateId);
     `);
-    const orderLogin = await request(`${root}?rest_route=${encodeURIComponent('/jluxe/v1/auth/login')}`, {
-      body: { login: "woo-integration-buyer", password: "integration-only-password-2026" },
-    });
     const orderSession = await getSession();
     check(
-      termsPageId.termsPageId > 0 && termsPageId.userId > 0 &&
-        orderLogin.status === 200 && orderLogin.json().success === true && orderSession.auth.isLoggedIn,
-      "The real checkout runs as an authenticated customer with a saved account email, matching the theme's email-free checkout fields",
+      termsPageId.termsPageId > 0 && termsPageId.termsGateProductId > 0 && !orderSession.auth.isLoggedIn,
+      "The real checkout fixture starts as a guest without an account email",
     );
     const orderProductSetup = await phpJson(`
       $simple=wc_get_product(${fixtures.simple});
@@ -1018,6 +1011,7 @@ try {
       $shipping=array_values($order->get_shipping_methods());
       return array(
         'status'=>$order->get_status(),
+        'customerId'=>$order->get_customer_id(),
         'paymentMethod'=>$order->get_payment_method(),
         'total'=>(float)$order->get_total(),
         'discount'=>(float)$order->get_discount_total(),
@@ -1033,13 +1027,14 @@ try {
     `);
     check(
       orderReceived.status === 200 && orderReceived.text.includes("سفارش شما ثبت شد — در انتظار تأیید") &&
-        submittedOrder?.status === "on-hold" && submittedOrder.paymentMethod === "bacs" &&
+        submittedOrder?.status === "on-hold" && submittedOrder.customerId === 0 &&
+        submittedOrder.billingEmail === "" && submittedOrder.paymentMethod === "bacs" &&
         submittedOrder.items === 2 && submittedOrder.couponCodes.includes("integration-fixed") &&
         submittedOrder.discount > 0 && submittedOrder.total > 0 &&
         submittedOrder.billingCity === "Test City" && submittedOrder.billingPostcode === "90001" &&
         submittedOrder.billingPhone === "09120000000" && submittedOrder.shippingMethod === "flat_rate" &&
         submittedOrder.orderKeyValid,
-      `The real order persists checkout identity, coupon, shipping, and order key; the returned thank-you page accurately says payment is pending (${JSON.stringify({ status: orderReceived.status, order: submittedOrder, pendingNotice: orderReceived.text.includes("سفارش شما ثبت شد — در انتظار تأیید") })})`,
+      `A guest can complete the real WooCommerce checkout without an email or forced account; the order remains guest-owned and preserves coupon, shipping and order key (${JSON.stringify({ status: orderReceived.status, order: submittedOrder, pendingNotice: orderReceived.text.includes("سفارش شما ثبت شد — در انتظار تأیید") })})`,
     );
     const gateSession = await getSession();
     const termsGateAdded = await ajax({

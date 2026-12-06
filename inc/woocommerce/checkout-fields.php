@@ -20,11 +20,15 @@ function jluxe_cart_checkout_option( string $key, bool $fallback = false ): bool
 	return (bool) jluxe_get_setting( 'cart_checkout.' . $key, $fallback );
 }
 
-/** Checkout customers are registered automatically; do not require prior login or expose a signup toggle. */
+/** Only create a checkout account when a valid email exists; otherwise let email-free buyers place guest orders. */
 function jluxe_checkout_force_account_creation( array $data ): array {
-	if ( ! is_user_logged_in() ) {
-		$data['createaccount'] = true;
+	if ( is_user_logged_in() ) {
+		return $data;
 	}
+	$email = isset( $data['billing_email'] ) && is_scalar( $data['billing_email'] )
+		? trim( (string) $data['billing_email'] )
+		: '';
+	$data['createaccount'] = '' !== $email && is_email( $email );
 	return $data;
 }
 
