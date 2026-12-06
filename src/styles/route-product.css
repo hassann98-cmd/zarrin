@@ -1450,6 +1450,9 @@ body.single-product .jluxe-description-table-scroll::-webkit-scrollbar-thumb {
 }
 .jluxe-mobile-price-card { gap: 0.375rem; }
 .jluxe-mobile-price-card [data-jluxe-mobile-bar-add] { min-width: 0; }
+body.single-product [data-jluxe-mobile-price-bar] [data-jluxe-mobile-bar-add] {
+  transition: transform .18s ease, background-color .18s ease;
+}
 .jluxe-sticky-cta { gap: 0.5rem; padding-right: 0.75rem; padding-left: 0.75rem; }
 .jluxe-sticky-cta .jluxe-btn { flex: none; gap: 0.375rem; padding-right: 0.75rem; padding-left: 0.75rem; white-space: nowrap; }
 @media (max-width: 380px) {

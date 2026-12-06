@@ -16,12 +16,12 @@ test("both mobile navigation variants use consistent icon sizing and stroke weig
 });
 
 test("neumorphism lightens its canvas and styles both mobile docks without affecting the default skin", () => {
-  assert.match(neumorphismCss, /--neu-bg:\s*#ECEAE4/);
+  assert.match(neumorphismCss, /--neu-bg:\s*#dde5e9/);
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-mobile-nav:not\(\.jluxe-mobile-nav--floating\)[\s\S]*?background:/);
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-mobile-nav--floating[\s\S]*?background:/);
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-mobile-nav-icon[\s\S]*?box-shadow:/);
-  assert.match(neumorphismCss, /\.jluxe-mobile-nav-item\[aria-current="page"\] \.jluxe-mobile-nav-icon[\s\S]*?var\(--neu-accent-gradient\)/);
-  assert.match(neumorphismCss, /\.jluxe-mobile-nav-item:focus-visible[\s\S]*?outline: 3px solid var\(--neu-accent\)/);
+  assert.match(neumorphismCss, /\.jluxe-mobile-nav-item:is\(\[aria-current="page"\], \[data-jluxe-drawer-open="true"\]\)[^{]*\{[^}]*background: var\(--neu-accent-gradient\)[^}]*box-shadow: var\(--neu-accent-glow\)/);
+  assert.match(neumorphismCss, /:is\(a, button, input, select, textarea, summary\):focus-visible\s*\{[^}]*outline: 3px solid var\(--neu-accent\)/);
   assert.match(neumorphismCss, /prefers-reduced-motion: reduce[\s\S]*?\.jluxe-mobile-nav-item[\s\S]*?transition: none/);
 });
 
