@@ -54,7 +54,10 @@
     // Tell the checkout cascade this change came from an explicitly selected
     // saved address, not silent browser autofill that should be rejected.
     if (stateValue) {
-      stateEl.dispatchEvent(new CustomEvent("jluxe:apply-saved-location", { bubbles: true }));
+      stateEl.dispatchEvent(new CustomEvent("jluxe:apply-saved-location", {
+        bubbles: true,
+        detail: { city: city, cityName: cityName },
+      }));
     }
     try {
       if (window.jQuery) window.jQuery(stateEl).trigger("select2:select");

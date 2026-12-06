@@ -477,6 +477,7 @@ test("the checkout stepper hides gift wrap on payment and restores it on shippin
   const giftWrap = { style: { display: "" } };
   const context = {
     currentStep: "payment",
+    checkoutRefreshPending: false,
     customerDetails: { style: {} },
     actions: {},
     document: {

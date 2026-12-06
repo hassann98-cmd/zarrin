@@ -912,6 +912,14 @@ function jluxe_render_address_selector(): void {
 	if ( '' === $last_name && $user ) {
 		$last_name = $user->last_name;
 	}
+	$jluxe_checkout = function_exists( 'WC' ) && WC() ? WC()->checkout : null;
+	$jluxe_billing_fields = $jluxe_checkout ? $jluxe_checkout->get_checkout_fields( 'billing' ) : array();
+	$identity_requirements = array();
+	foreach ( array( 'first_name' => 'billing_first_name', 'last_name' => 'billing_last_name', 'phone' => 'billing_phone' ) as $identity_key => $billing_key ) {
+		$identity_requirements[ $identity_key ] = isset( $jluxe_billing_fields[ $billing_key ] )
+			? ! empty( $jluxe_billing_fields[ $billing_key ]['required'] )
+			: true;
+	}
 	?>
 	<section class="jluxe-checkout-addresses" data-jluxe-address-selector aria-labelledby="jluxe-checkout-addresses-title" data-jluxe-address-nonce="<?php echo esc_attr( wp_create_nonce( 'jluxe_checkout_address' ) ); ?>">
 		<header class="jluxe-checkout-addresses__heading">
@@ -920,15 +928,15 @@ function jluxe_render_address_selector(): void {
 		<div class="jluxe-checkout-addresses__identity">
 			<div class="jluxe-checkout-addresses__field">
 				<label for="jluxe-identity-first-name">نام</label>
-				<input type="text" id="jluxe-identity-first-name" value="<?php echo esc_attr( $first_name ); ?>" autocomplete="given-name" data-jluxe-identity-field="first_name" />
+				<input type="text" id="jluxe-identity-first-name" value="<?php echo esc_attr( $first_name ); ?>" autocomplete="given-name" data-jluxe-identity-field="first_name" data-jluxe-identity-required="<?php echo $identity_requirements['first_name'] ? '1' : '0'; ?>" <?php echo $identity_requirements['first_name'] ? 'required aria-required="true"' : 'aria-required="false"'; ?> />
 			</div>
 			<div class="jluxe-checkout-addresses__field">
 				<label for="jluxe-identity-last-name">نام خانوادگی</label>
-				<input type="text" id="jluxe-identity-last-name" value="<?php echo esc_attr( $last_name ); ?>" autocomplete="family-name" data-jluxe-identity-field="last_name" />
+				<input type="text" id="jluxe-identity-last-name" value="<?php echo esc_attr( $last_name ); ?>" autocomplete="family-name" data-jluxe-identity-field="last_name" data-jluxe-identity-required="<?php echo $identity_requirements['last_name'] ? '1' : '0'; ?>" <?php echo $identity_requirements['last_name'] ? 'required aria-required="true"' : 'aria-required="false"'; ?> />
 			</div>
 			<div class="jluxe-checkout-addresses__field">
-				<label for="jluxe-identity-phone">تلفن تحویل‌گیرنده (اجباری)</label>
-				<input type="tel" id="jluxe-identity-phone" value="<?php echo esc_attr( $phone ); ?>" dir="ltr" inputmode="tel" autocomplete="tel" required aria-required="true" data-jluxe-identity-field="phone" />
+				<label for="jluxe-identity-phone">تلفن تحویل‌گیرنده (<?php echo $identity_requirements['phone'] ? 'اجباری' : 'اختیاری'; ?>)</label>
+				<input type="tel" id="jluxe-identity-phone" value="<?php echo esc_attr( $phone ); ?>" dir="ltr" inputmode="tel" autocomplete="tel" data-jluxe-identity-field="phone" data-jluxe-identity-required="<?php echo $identity_requirements['phone'] ? '1' : '0'; ?>" <?php echo $identity_requirements['phone'] ? 'required aria-required="true"' : 'aria-required="false"'; ?> />
 			</div>
 		</div>
 
@@ -984,8 +992,6 @@ function jluxe_render_address_selector(): void {
 				<?php
 				// استان/شهر همان فیلدهای واقعی ووکامرس (billing_state/billing_city)
 				// هستند تا مکانیزم لود شهر (تم/پلاگین) دقیقاً روی همان‌ها کار کند.
-				$jluxe_checkout = function_exists( 'WC' ) && WC() ? WC()->checkout : null;
-				$jluxe_billing_fields = $jluxe_checkout ? $jluxe_checkout->get_checkout_fields( 'billing' ) : array();
 				if ( isset( $jluxe_billing_fields['billing_state'] ) ) :
 					woocommerce_form_field( 'billing_state', $jluxe_billing_fields['billing_state'], $jluxe_checkout->get_value( 'billing_state' ) );
 				endif;

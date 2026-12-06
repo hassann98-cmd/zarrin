@@ -76,11 +76,12 @@ if ( ! wp_doing_ajax() ) {
 					? jluxe_cart_checkout_copy( 'checkout_no_payment_methods', 'در حال حاضر روش پرداختی در دسترس نیست. لطفاً با پشتیبانی تماس بگیرید.' )
 					: jluxe_cart_checkout_copy( 'checkout_payment_details_prompt', 'برای مشاهدهٔ روش‌های پرداخت، اطلاعات خود را تکمیل کنید.' );
 				$message = apply_filters( 'woocommerce_no_available_payment_methods_message', $message );
-				if ( is_scalar( $message ) && '' !== trim( wp_strip_all_tags( (string) $message ) ) ) {
-					echo '<li data-jluxe-no-payment-methods>';
-					wc_print_notice( (string) $message, 'notice' );
-					echo '</li>';
+				if ( ! is_scalar( $message ) || '' === trim( wp_strip_all_tags( (string) $message ) ) ) {
+					$message = 'در حال حاضر روش پرداختی در دسترس نیست. لطفاً با پشتیبانی تماس بگیرید.';
 				}
+				echo '<li data-jluxe-no-payment-methods>';
+				wc_print_notice( (string) $message, 'notice' );
+				echo '</li>';
 			}
 			?>
 		</ul>

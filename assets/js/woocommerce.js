@@ -2143,6 +2143,7 @@ function jluxeEnhanceShopSort(root) {
 		var renderedCitySignature = null;
 		var externalCityAwaiting = null;
 		var externalProvinceChange = null;
+		var savedCityAwaiting = null;
 		function getCityOptionsSignature() {
 			return Array.prototype.map.call(citySelect.options, function (option) {
 				return String(option.value) + "\u0001" + String(option.textContent || "");
@@ -2175,6 +2176,29 @@ function jluxeEnhanceShopSort(root) {
 			} catch (error) {
 				// The native select remains usable if optional SelectWoo is absent.
 			}
+		}
+		function restoreSavedCityWhenReady() {
+			if (!savedCityAwaiting || savedCityAwaiting.province !== getProvinceCode() || savedCityAwaiting.province !== activeProvince) return false;
+			var candidates = [savedCityAwaiting.city, savedCityAwaiting.cityName]
+				.map(function (value) { return String(value == null ? "" : value).trim(); })
+				.filter(Boolean);
+			if (!candidates.length) return false;
+			var normalizedCandidates = candidates.map(normalizeLocationName);
+			var match = Array.prototype.slice.call(citySelect.options).find(function (option) {
+				if (!option.value || option.hasAttribute("data-jluxe-saved-location")) return false;
+				return normalizedCandidates.indexOf(normalizeLocationName(option.value)) !== -1 ||
+					normalizedCandidates.indexOf(normalizeLocationName(option.textContent)) !== -1;
+			});
+			if (!match) return false;
+			var changed = citySelect.value !== match.value;
+			citySelect.value = match.value;
+			savedCityAwaiting = null;
+			setCityDisabled(false);
+			if (changed) {
+				refreshSelectWooCity();
+				citySelect.dispatchEvent(new Event("change", { bubbles: true }));
+			}
+			return true;
 		}
 		function setCityDisabled(disabled) {
 			var nextDisabled = !!disabled;
@@ -2292,6 +2316,7 @@ function jluxeEnhanceShopSort(root) {
 			// coalescer and replayed after this synchronous rebuild. Let that one
 			// event refresh the order review with the final city value; emitting a
 			// second synthetic city change would request the same totals twice.
+			restoreSavedCityWhenReady();
 			if (!checkoutForm) {
 				try {
 					citySelect.dispatchEvent(new Event("change", { bubbles: true }));
@@ -2314,12 +2339,24 @@ function jluxeEnhanceShopSort(root) {
 		function markManualProvinceChoice() {
 			if (checkoutForm) checkoutProvinceTouched = true;
 		}
+		stateSelect.addEventListener("jluxe:apply-saved-location", function (event) {
+			var detail = event && event.detail || {};
+			savedCityAwaiting = {
+				province: getProvinceCode(),
+				city: detail.city,
+				cityName: detail.cityName,
+			};
+			restoreSavedCityWhenReady();
+		});
 
 		// انتخاب کارت آدرس یک مقدار معتبر و صریح است، نه autofill خاموش؛
 		// اجازه بده cascade آن را حفظ کند و شهر متناظر را بارگذاری کند.
 		stateSelect.addEventListener("jluxe:apply-saved-location", markManualProvinceChoice);
 
 		function handleProvinceEvent() {
+			if (savedCityAwaiting && savedCityAwaiting.province !== getProvinceCode()) {
+				savedCityAwaiting = null;
+			}
 			if (checkoutForm && !checkoutProvinceTouched) {
 				clearUnchosenCheckoutLocation();
 				return;
@@ -2339,6 +2376,7 @@ function jluxeEnhanceShopSort(root) {
 		if (window.MutationObserver) {
 			var cityOptionsObserver = new MutationObserver(function () {
 				syncExternalCityOptions();
+				restoreSavedCityWhenReady();
 			});
 			cityOptionsObserver.observe(citySelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
 		}
@@ -5446,7 +5484,8 @@ function jluxeEnhanceShopSort(root) {
 			placeOrderButton.disabled = !!noPaymentMethods || checkoutRefreshPending;
 			placeOrderButton.removeAttribute("aria-busy");
 		}
-		if (paymentError && checkoutRefreshPending) {
+		if (checkoutRefreshPending) {
+			paymentError = getOrCreatePaymentError();
 			paymentError.textContent = getCheckoutCopy(
 				"checkout_totals_updating",
 				"در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید."
@@ -5457,7 +5496,8 @@ function jluxeEnhanceShopSort(root) {
 			paymentError.hidden = true;
 			paymentError.removeAttribute("data-jluxe-checkout-refresh-pending");
 		}
-		if (paymentError && noPaymentMethods) {
+		if (noPaymentMethods) {
+			paymentError = getOrCreatePaymentError();
 			paymentError.textContent = getCheckoutCopy(
 				"checkout_no_payment_methods",
 				"در حال حاضر روش پرداختی در دسترس نیست؛ با پشتیبانی فروشگاه تماس بگیرید."
@@ -5541,8 +5581,12 @@ function jluxeEnhanceShopSort(root) {
 			return checkbox.getAttribute("data-jluxe-postcode-target") === postcode.id;
 		});
 		if (unknown && unknown.checked) return null;
-		if (String(postcode.value || "").trim()) return null;
-		return { input: postcode, unknown: unknown || null };
+		var value = String(postcode.value || "").trim().replace(/[۰-۹٠-٩]/g, function (digit) {
+			return String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10);
+		});
+		if (!value) return { input: postcode, unknown: unknown || null, invalid: false };
+		if (!/^\d{10}$/.test(value)) return { input: postcode, unknown: unknown || null, invalid: true };
+		return null;
 	}
 
 	function showPostcodeIssue(issue) {
@@ -5550,14 +5594,16 @@ function jluxeEnhanceShopSort(root) {
 		if (addressSelector) {
 			var status = addressSelector.querySelector("[data-jluxe-address-selection-status]");
 			if (status) {
-				status.textContent = "برای ارسال پستی کدپستی را وارد کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید.";
+				status.textContent = issue.invalid
+					? "کدپستی باید ۱۰ رقم باشد؛ آن را اصلاح کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید."
+					: "برای ارسال پستی کدپستی را وارد کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید.";
 				status.hidden = false;
 				status.classList.add("is-error");
 				status.scrollIntoView({ behavior: "smooth", block: "center" });
 				return;
 			}
 		}
-		var control = issue.unknown || issue.input;
+		var control = issue.invalid ? issue.input : issue.unknown || issue.input;
 		if (!control) return;
 		var row = control.closest(".form-row");
 		var label = control.closest("label");
@@ -5565,7 +5611,9 @@ function jluxeEnhanceShopSort(root) {
 		error.className = "jluxe-checkout-required-error";
 		error.setAttribute("role", "alert");
 		error.setAttribute("data-jluxe-required-error", "");
-		error.textContent = "برای ارسال با پست، کدپستی وارد کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید.";
+		error.textContent = issue.invalid
+			? "کدپستی باید ۱۰ رقم باشد؛ آن را اصلاح کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید."
+			: "برای ارسال با پست، کدپستی وارد کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید.";
 		control.setAttribute("aria-invalid", "true");
 		control.setAttribute("data-jluxe-required-error-field", "");
 		if (row) {
@@ -5585,6 +5633,22 @@ function jluxeEnhanceShopSort(root) {
 			el.hidden = !show;
 		}
 		return el;
+	}
+
+	function getOrCreatePaymentError() {
+		var error = document.querySelector("[data-jluxe-payment-error]");
+		if (error) {
+			return error;
+		}
+		error = document.createElement("p");
+		error.setAttribute("data-jluxe-payment-error", "");
+		error.setAttribute("role", "alert");
+		error.className = "mb-2 text-caption text-error";
+		error.hidden = true;
+		var submitArea = document.getElementById("jluxe-payment-submit");
+		var form = document.querySelector("form.checkout");
+		(submitArea || form || document.body).insertBefore(error, (submitArea || form || document.body).firstChild);
+		return error;
 	}
 
 	function scrollCheckoutToTop() {
@@ -5624,6 +5688,33 @@ function jluxeEnhanceShopSort(root) {
 	orderReview.insertAdjacentElement("afterend", actions);
 	var paymentBackBtn = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
 
+	function focusStepContent(step) {
+		var container = "payment" === step
+			? document.getElementById("jluxe-payment-column") || document.getElementById("payment")
+			: customerDetails || document.getElementById("jluxe-shipping-section");
+		if (!container) {
+			return;
+		}
+		var target = container.querySelector("h1, h2, h3, h4, [data-jluxe-step-heading]");
+		if (!target) {
+			target = container.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
+		}
+		if (!target && "payment" === step) {
+			target = document.querySelector("[data-jluxe-payment-error]");
+		}
+		if (!target || typeof target.focus !== "function") {
+			return;
+		}
+		if (!target.matches("input, select, textarea, button, a, [tabindex]")) {
+			target.setAttribute("tabindex", "-1");
+		}
+		try {
+			target.focus({ preventScroll: true });
+		} catch (error) {
+			target.focus();
+		}
+	}
+
 	function goToPayment() {
 		currentStep = "payment";
 		setStepVisual("shipping", "done");
@@ -5635,6 +5726,7 @@ function jluxeEnhanceShopSort(root) {
 			paymentBackBtn.hidden = false;
 		}
 		scrollCheckoutToTop();
+		focusStepContent("payment");
 	}
 
 	function goToShipping() {
@@ -5649,6 +5741,7 @@ function jluxeEnhanceShopSort(root) {
 		}
 		toggleError('[data-jluxe-payment-error]', false);
 		scrollCheckoutToTop();
+		focusStepContent("shipping");
 	}
 
 	/*
@@ -5666,6 +5759,13 @@ function jluxeEnhanceShopSort(root) {
 	 * woocommerce-invalid/woocommerce-invalid-required-field که CSS
 	 * قرمزِ globals.css روش سوار می‌شه) — نه یک اعتبارسنجیِ ابداعیِ جدید.
 	 */
+	function isValidIranianMobile(value) {
+		var normalized = String(value || "").replace(/[۰-۹٠-٩]/g, function (digit) {
+			return String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10);
+		}).replace(/[\s()\-]+/g, "");
+		return /^(?:(?:\+|00)?0?98(?:0)?|0)?(9[0-9]{9})$/.test(normalized);
+	}
+
 	function findFirstInvalidRequiredField() {
 		if (!customerDetails || !window.jQuery) {
 			return null;
@@ -5675,6 +5775,14 @@ function jluxeEnhanceShopSort(root) {
 		var $firstNativeInvalid = null;
 		$nativeFields.each(function () {
 			var field = this;
+			if (field.name === "billing_phone" && String(field.value || "").trim() && !isValidIranianMobile(field.value)) {
+				field.setAttribute("aria-invalid", "true");
+				field.setAttribute("data-jluxe-format-invalid", "phone");
+				if (field.closest(".form-row")) field.closest(".form-row").classList.add("woocommerce-invalid");
+				if (!$firstNativeInvalid) $firstNativeInvalid = field.closest(".form-row") || field;
+				return;
+			}
+			if (field.name === "billing_phone") field.removeAttribute("data-jluxe-format-invalid");
 			if (typeof field.checkValidity !== "function" || false === field.willValidate) {
 				return;
 			}
@@ -5724,12 +5832,22 @@ function jluxeEnhanceShopSort(root) {
 		var identityFields = form.querySelectorAll("[data-jluxe-identity-field]");
 		for (var i = 0; i < identityFields.length; i++) {
 			var field = identityFields[i];
-			if (String(field.value || "").trim() === "") {
+			if (
+				field.getAttribute("data-jluxe-identity-required") === "1" &&
+				String(field.value || "").trim() === ""
+			) {
 				field.setAttribute("aria-invalid", "true");
 				field.classList.add("jluxe-identity-invalid");
 				return field.closest(".jluxe-checkout-addresses__field") || field;
 			}
+			if (field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim() && !isValidIranianMobile(field.value)) {
+				field.setAttribute("aria-invalid", "true");
+				field.setAttribute("data-jluxe-format-invalid", "phone");
+				field.classList.add("jluxe-identity-invalid");
+				return field.closest(".jluxe-checkout-addresses__field") || field;
+			}
 			field.removeAttribute("aria-invalid");
+			field.removeAttribute("data-jluxe-format-invalid");
 			field.classList.remove("jluxe-identity-invalid");
 		}
 		// استان/شهر (billing_state/billing_city) در آکاردئونِ آدرس‌اند و ممکن
@@ -5787,6 +5905,12 @@ function jluxeEnhanceShopSort(root) {
 			field.removeAttribute("data-jluxe-required-error-field");
 			field.removeAttribute("aria-invalid");
 		});
+		form.querySelectorAll("[data-jluxe-format-invalid]").forEach(function (field) {
+			field.removeAttribute("data-jluxe-format-invalid");
+		});
+		form.querySelectorAll(".jluxe-identity-invalid").forEach(function (field) {
+			field.classList.remove("jluxe-identity-invalid");
+		});
 		form.querySelectorAll("[data-jluxe-address-status].is-error, [data-jluxe-address-selection-status].is-error").forEach(function (status) {
 			status.hidden = true;
 			status.textContent = "";
@@ -5810,9 +5934,13 @@ function jluxeEnhanceShopSort(root) {
 		error.className = "jluxe-checkout-required-error";
 		error.setAttribute("role", "alert");
 		error.setAttribute("data-jluxe-required-error", "");
-		error.textContent = labelText
-			? "کادر «" + labelText + "» خالی است؛ لطفاً آن را تکمیل کنید."
-			: "یک کادر الزامی خالی است؛ لطفاً آن را تکمیل کنید.";
+		if (field.getAttribute("data-jluxe-format-invalid") === "phone") {
+			error.textContent = "شمارهٔ موبایل معتبر نیست؛ شماره‌ای مانند ۰۹۱۲۳۴۵۶۷۸۹ وارد کنید.";
+		} else {
+			error.textContent = labelText
+				? "کادر «" + labelText + "» خالی است؛ لطفاً آن را تکمیل کنید."
+				: "یک کادر الزامی خالی است؛ لطفاً آن را تکمیل کنید.";
+		}
 		field.setAttribute("aria-invalid", "true");
 		field.setAttribute("data-jluxe-required-error-field", "");
 		if (row) {
@@ -5923,7 +6051,8 @@ function jluxeEnhanceShopSort(root) {
 			if (checkoutRefreshPending) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
-				var refreshError = toggleError('[data-jluxe-payment-error]', true);
+				var refreshError = getOrCreatePaymentError();
+				refreshError.hidden = false;
 				if (refreshError) {
 					refreshError.textContent = getCheckoutCopy(
 						"checkout_totals_updating",
@@ -5941,10 +6070,13 @@ function jluxeEnhanceShopSort(root) {
 				if (noPaymentMethods) {
 					event.preventDefault();
 					event.stopImmediatePropagation();
-					var unavailableError = toggleError('[data-jluxe-payment-error]', true);
-					if (unavailableError) {
-						unavailableError.scrollIntoView({ behavior: "smooth", block: "center" });
-					}
+					var unavailableError = getOrCreatePaymentError();
+					unavailableError.textContent = getCheckoutCopy(
+						"checkout_no_payment_methods",
+						"در حال حاضر روش پرداختی در دسترس نیست؛ با پشتیبانی فروشگاه تماس بگیرید."
+					);
+					unavailableError.hidden = false;
+					unavailableError.scrollIntoView({ behavior: "smooth", block: "center" });
 				}
 				return; // Zero-total orders need no gateway; paid orders with no methods are blocked above.
 			}
@@ -5952,10 +6084,10 @@ function jluxeEnhanceShopSort(root) {
 			if (!chosen) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
-				var errorEl = toggleError('[data-jluxe-payment-error]', true);
-				if (errorEl) {
-					errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
-				}
+				var errorEl = getOrCreatePaymentError();
+				errorEl.textContent = getCheckoutCopy("checkout_payment_error", "روش پرداخت را انتخاب کنید.");
+				errorEl.hidden = false;
+				errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
 			}
 		},
 		true
