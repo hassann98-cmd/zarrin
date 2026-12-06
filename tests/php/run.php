@@ -12889,6 +12889,7 @@ foreach ( $upload_guard_old_globals as $upload_guard_key => $upload_guard_value 
 // R572: ignore a late duplicate Replace request only when this user/package completed successfully.
 $overwrite_replay_old_get = $_GET;
 $overwrite_replay_old_request = $_REQUEST;
+$overwrite_replay_old_files = $_FILES;
 $overwrite_replay_old_user = $GLOBALS['authenticated_user'] ?? null;
 $overwrite_replay_old_nonce = $GLOBALS['valid_wp_nonce'] ?? null;
 $overwrite_replay_old_transients = $GLOBALS['transients'] ?? array();
@@ -12957,7 +12958,27 @@ jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_pa
 $GLOBALS['valid_wp_nonce'] = false;
 check(
 	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'invalid-nonce' ),
-	'R572 leaves requests with an invalid theme-upload nonce to WordPress core validation'
+	'R572 the nonce-aware replay helper rejects an invalid theme-upload nonce'
+);
+$_GET = array(
+	'action' => 'upload-theme',
+	'package' => (string) $overwrite_replay_package_id,
+	'overwrite' => 'update-theme',
+	'_wpnonce' => 'expired-theme-upload-nonce',
+);
+$_FILES = array();
+$GLOBALS['valid_wp_nonce'] = false;
+$GLOBALS['throw_redirect'] = true;
+$overwrite_replay_expired_nonce_redirected = false;
+try {
+	jluxe_redirect_completed_theme_upload_replay();
+} catch ( RuntimeException $overwrite_replay_redirect_exception ) {
+	$overwrite_replay_expired_nonce_redirected = false !== strpos( $overwrite_replay_redirect_exception->getMessage(), 'jluxe_theme_upload_replayed=1' );
+}
+$GLOBALS['throw_redirect'] = false;
+check(
+	$overwrite_replay_expired_nonce_redirected && 'completed' === get_transient( $overwrite_replay_notice_key ),
+	'R595 a stale nonce on a duplicate request after a successful overwrite redirects before wp_nonce_ays'
 );
 $GLOBALS['valid_wp_nonce'] = true;
 $GLOBALS['posts'][ $overwrite_replay_package_id ] = array( 'ID' => $overwrite_replay_package_id, 'post_type' => 'attachment' );
@@ -13001,6 +13022,7 @@ check(
 );
 $_GET = $overwrite_replay_old_get;
 $_REQUEST = $overwrite_replay_old_request;
+$_FILES = $overwrite_replay_old_files;
 if ( null === $overwrite_replay_old_user ) {
 	unset( $GLOBALS['authenticated_user'] );
 } else {

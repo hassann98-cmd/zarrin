@@ -179,12 +179,12 @@ function jluxe_record_completed_theme_upload_overwrite( $package, $theme_data, $
 }
 add_action( 'upgrader_overwrote_package', 'jluxe_record_completed_theme_upload_overwrite', 10, 3 );
 
-/** Check whether a missing package belongs to a recently completed replacement. */
-function jluxe_is_completed_theme_upload_replay( $package_id, $user_id, $nonce ): bool {
+/** Check whether this user/package pair has a successful replacement marker. */
+function jluxe_has_completed_theme_upload( $package_id, $user_id ): bool {
 	$package_id = is_scalar( $package_id ) && is_numeric( $package_id ) ? absint( $package_id ) : 0;
 	$user_id    = absint( $user_id );
 
-	if ( ! $package_id || ! $user_id || ! is_scalar( $nonce ) || ! wp_verify_nonce( (string) $nonce, 'theme-upload' ) ) {
+	if ( ! $package_id || ! $user_id ) {
 		return false;
 	}
 
@@ -192,6 +192,13 @@ function jluxe_is_completed_theme_upload_replay( $package_id, $user_id, $nonce )
 	// the attachment to be gone: a duplicate can race between this marker and
 	// File_Upload_Upgrader::cleanup().
 	return (bool) get_transient( jluxe_theme_upload_completion_key( $user_id, $package_id ) );
+}
+
+/** Check whether a request carries a valid nonce for a completed replacement. */
+function jluxe_is_completed_theme_upload_replay( $package_id, $user_id, $nonce ): bool {
+	return is_scalar( $nonce ) &&
+		wp_verify_nonce( (string) $nonce, 'theme-upload' ) &&
+		jluxe_has_completed_theme_upload( $package_id, $user_id );
 }
 
 /**
@@ -212,20 +219,24 @@ function jluxe_redirect_completed_theme_upload_replay(): void {
 		return;
 	}
 	$package_id = absint( $package_id );
-	$nonce = $_GET['_wpnonce'] ?? ( $_POST['_wpnonce'] ?? '' );
-	if ( ! is_scalar( $nonce ) || ! wp_verify_nonce( (string) $nonce, 'theme-upload' ) ) {
-		return;
-	}
-
-	$user_id = get_current_user_id();
+	$user_id    = get_current_user_id();
 	if ( ! $user_id ) {
 		return;
 	}
 
-	if ( jluxe_is_completed_theme_upload_replay( $package_id, $user_id, $nonce ) ) {
+	// A successful replacement can finish while a duplicate/late browser request
+	// still points at its old nonce. The per-user/package completion marker is
+	// sufficient to make this read-only replay safe to redirect before core's
+	// check_admin_referer() turns that stale request into wp_nonce_ays().
+	if ( jluxe_has_completed_theme_upload( $package_id, $user_id ) ) {
 		set_transient( 'jluxe_theme_upload_replay_notice_' . absint( $user_id ), 'completed', 5 * MINUTE_IN_SECONDS );
 		wp_safe_redirect( add_query_arg( 'jluxe_theme_upload_replayed', '1', admin_url( 'themes.php' ) ) );
 		exit;
+	}
+
+	$nonce = $_GET['_wpnonce'] ?? ( $_POST['_wpnonce'] ?? '' );
+	if ( ! is_scalar( $nonce ) || ! wp_verify_nonce( (string) $nonce, 'theme-upload' ) ) {
+		return;
 	}
 
 	if ( ! get_post( $package_id ) ) {
