@@ -78,6 +78,41 @@ function addToCart(window, button, snapshot = { suggested_html: '<div data-jluxe
   window.jQuery(window.document.body).trigger("added_to_cart", [null, null, window.jQuery(button), snapshot]);
 }
 
+test("mobile product-card plus adds do not open a recommendations overlay over navigation", async (t) => {
+  const dom = boot();
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  window.innerWidth = 390;
+  const card = window.document.createElement("li");
+  card.className = "product jluxe-product-card";
+  card.innerHTML = '<a id="card-plus" class="jluxe-product-card-cta add_to_cart_button ajax_add_to_cart" data-product_id="551" aria-label="افزودن محصول به سبد"><svg aria-hidden="true"></svg></a>';
+  window.document.body.appendChild(card);
+  let navOpened = 0;
+  const navLink = window.document.createElement("a");
+  navLink.href = "#shop-menu";
+  navLink.addEventListener("click", () => { navOpened++; });
+  window.document.querySelector("[data-jluxe-mobile-nav-dock]").appendChild(navLink);
+
+  addToCart(window, card.querySelector("#card-plus"), {
+    suggested_html: '<div data-jluxe-suggested-modal class="hidden"><div role="dialog">پیشنهادهای خرید</div></div>',
+  });
+  await new Promise((resolve) => window.setTimeout(resolve, 5));
+  assert.equal(window.openedSuggestions || 0, 0, "a compact mobile-card add must not steal interaction with an auto-opened modal");
+  assert.equal(window.document.querySelector("[data-jluxe-suggested-modal]"), null, "the blocking suggestions sheet is not mounted for this action");
+
+  window.jluxeCartPost = () => Promise.resolve({
+    success: true,
+    data: { itemCount: 2, items: [], suggested_html: '<div data-jluxe-suggested-modal class="hidden"><div role="dialog">پیشنهادهای تازه</div></div>' },
+  });
+  window.jQuery(window.document.body).trigger("added_to_cart", [{}, "card-hash", window.jQuery(card.querySelector("#card-plus"))]);
+  await new Promise((resolve) => window.setTimeout(resolve, 5));
+  assert.equal(window.openedSuggestions || 0, 0, "the native WooCommerce add snapshot must not re-open a blocking sheet");
+  assert.equal(window.document.querySelector("[data-jluxe-suggested-modal]"), null, "the asynchronous native-add response follows the same navigation-safe policy");
+
+  navLink.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+  assert.equal(navOpened, 1, "mobile navigation still receives taps after the add succeeds");
+});
+
 test("desktop adds keep the toast; mobile adds keep recommendations without a blocking success toast", async (t) => {
   const dom = boot();
   t.after(() => dom.window.close());

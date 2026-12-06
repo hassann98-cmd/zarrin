@@ -2674,6 +2674,13 @@ function jluxeEnhanceShopSort(root) {
 		window.jluxeCloseSuggestedProductsModal = null;
 	}
 
+	function shouldAutoOpenSuggestions(button) {
+		// A product-card plus is a quick action in the product grid. On mobile
+		// the suggested-products sheet would cover the fixed navigation and
+		// trap focus, making the menu feel dead immediately after the add.
+		return !(window.innerWidth < 768 && button && button.classList && button.classList.contains("jluxe-product-card-cta"));
+	}
+
 	function mountAndOpenSuggestedModal(html, revision, sourceButton, queueError) {
 		if (!html) { discardSuggestedModal(); return null; }
 		if (typeof window.jluxeMountSuggestedModal !== "function") { return null; }
@@ -2695,7 +2702,7 @@ function jluxeEnhanceShopSort(root) {
 		return fresh;
 	}
 
-	function refreshNativeAddSnapshot(productId, revision) {
+	function refreshNativeAddSnapshot(productId, revision, sourceButton) {
 		var cart = window.JLuxeThemeSettings && window.JLuxeThemeSettings.cart;
 		if (!cart || !cart.ajaxUrl || !productId || typeof window.jluxeCartPost !== "function") {
 			if (revision === cartFeedbackRevision) {
@@ -2719,8 +2726,8 @@ function jluxeEnhanceShopSort(root) {
 			}
 			var snapshot = response.data;
 			window.dispatchEvent(new CustomEvent("jluxe:cart-updated", { detail: snapshot }));
-			if (typeof snapshot.suggested_html === "string" && snapshot.suggested_html) {
-				mountAndOpenSuggestedModal(snapshot.suggested_html, revision);
+			if (typeof snapshot.suggested_html === "string" && snapshot.suggested_html && shouldAutoOpenSuggestions(sourceButton)) {
+				mountAndOpenSuggestedModal(snapshot.suggested_html, revision, sourceButton);
 			} else {
 				discardSuggestedModal();
 			}
@@ -2952,9 +2959,9 @@ function jluxeEnhanceShopSort(root) {
 		var fromSuggestion = !!(button && button.closest("[data-jluxe-suggested-modal], .jluxe-variant-modal-backdrop[data-jluxe-from-suggested='1']"));
 		var hasSuggestionPayload = !!(cartSnapshot && typeof cartSnapshot.suggested_html === "string");
 		var suggestedHtml = !fromSuggestion && hasSuggestionPayload ? cartSnapshot.suggested_html : "";
-		if (suggestedHtml) {
+		if (suggestedHtml && shouldAutoOpenSuggestions(button)) {
 			mountAndOpenSuggestedModal(suggestedHtml, feedbackRevision, button, cartSnapshot.queued_add_error);
-		} else if (hasSuggestionPayload && !fromSuggestion) {
+		} else if ((suggestedHtml || hasSuggestionPayload) && !fromSuggestion) {
 			discardSuggestedModal();
 		}
 		if (!button || button.dataset.jluxeCompactAdd !== "1") showToast("✓ به سبد اضافه شد", {
@@ -2984,7 +2991,7 @@ function jluxeEnhanceShopSort(root) {
 		 * Native WooCommerce loop adds have no such payload, so one read-only op=get
 		 * returns both in a single request; it never adds the product a second time. */
 		if (!fromSuggestion && !hasSuggestionPayload) {
-			refreshNativeAddSnapshot(productIdFromButton(button), feedbackRevision);
+			refreshNativeAddSnapshot(productIdFromButton(button), feedbackRevision, button);
 		} else {
 			window.dispatchEvent(new CustomEvent("jluxe:cart-updated", { detail: cartSnapshot || null }));
 		}
