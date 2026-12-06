@@ -19,9 +19,10 @@ add_filter(
 
 add_filter( 'wp_kses_allowed_html', 'jluxe_allow_svg_in_kses_post', 10, 2 );
 
-add_action( 'wp', 'jluxe_defer_guided_checkout_coupon_form', 20 );
+// Keep guest checkout enabled; account creation only occurs when checkout data includes a valid email.
+add_filter( 'woocommerce_checkout_registration_enabled', '__return_true' );
+add_filter( 'woocommerce_checkout_posted_data', 'jluxe_checkout_force_account_creation' );
 
-add_action( 'woocommerce_checkout_create_order', 'jluxe_checkout_store_map_coordinates', 10, 2 );
 add_action( 'woocommerce_checkout_create_order', 'jluxe_checkout_store_gift_wrap', 11, 2 );
 add_action( 'woocommerce_checkout_process', 'jluxe_sync_gift_wrap_request', 5 );
 add_action( 'woocommerce_checkout_update_order_review', 'jluxe_sync_gift_wrap_request', 10, 1 );
@@ -102,6 +103,8 @@ add_action( 'woocommerce_variable_product_before_variations', 'jluxe_variable_va
 remove_action( 'woocommerce_checkout_order_review', 'woocommerce_checkout_payment', 20 );
 
 add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_checkout_iran_city_province', 20, 2 );
+add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_checkout_mobile_number', 21, 2 );
+add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_required_checkout_postcode_for_post_shipping', 22, 2 );
 
 add_filter( 'woocommerce_checkout_get_value', 'jluxe_checkout_clear_cached_location_values', 999, 2 );
 
@@ -113,7 +116,6 @@ add_filter( 'woocommerce_my_account_edit_address_field_value', 'jluxe_account_ed
 
 add_filter( 'woocommerce_checkout_fields', 'jluxe_optional_checkout_postcodes', 999 );
 
-add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_required_checkout_postcode_for_post_shipping', 10, 2 );
 
 add_filter( 'woocommerce_checkout_posted_data', 'jluxe_normalize_checkout_numeric_fields', 999 );
 
@@ -136,8 +138,6 @@ add_filter(
 );
 
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_woocommerce_assets', 20 );
-
-add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_guided_checkout_assets', 21 );
 
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_checkout_notice_assets', 22 );
 

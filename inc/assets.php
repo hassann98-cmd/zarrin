@@ -109,7 +109,7 @@ function jluxe_default_asset_plan( string $context ): array {
 		'cart_fragments'   => function_exists( 'jluxe_get_setting' )
 			? (bool) jluxe_get_setting( 'cart_checkout.cart_fragments_compatibility', false )
 			: false, // opt-in for plugins that integrate with WooCommerce fragments.
-		'jquery_migrate'   => ! $is_lean,
+		'jquery_migrate'   => ! $is_lean && ! in_array( $context, array( 'cart', 'checkout' ), true ),
 	);
 }
 
@@ -150,6 +150,10 @@ function jluxe_apply_asset_plan(): void {
 
 	if ( empty( $plan['theme_woo_ux'] ) ) {
 		$dequeue_scripts( array( 'jluxe-woocommerce', 'jluxe-woocommerce-product', 'jluxe-woocommerce-cart-checkout', 'wc-add-to-cart-variation' ) );
+	}
+
+	if ( in_array( $plan['context'] ?? '', array( 'cart', 'checkout' ), true ) ) {
+		$dequeue_scripts( array( 'wc-add-to-cart-variation' ) );
 	}
 
 	if ( empty( $plan['cart_fragments'] ) ) {

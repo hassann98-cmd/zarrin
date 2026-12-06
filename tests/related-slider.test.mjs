@@ -39,6 +39,14 @@ async function load(html) {
   const { window } = dom;
   const track = window.document.querySelector("ul.products");
   const cards = [...track.querySelectorAll("li.product")];
+  const geometryOrder = [];
+  const nav = window.document.querySelector("[data-cp3-rel-nav]");
+  let navHidden = nav.hasAttribute("hidden");
+  Object.defineProperty(nav, "hidden", {
+    configurable: true,
+    get: () => navHidden,
+    set: (value) => { geometryOrder.push("write:hidden"); navHidden = Boolean(value); },
+  });
   const rtl = "rtl" === track.style.direction;
   const content = cards.length * CARD + (cards.length - 1) * GAP;
   const max = Math.max(0, content - VIEW);
@@ -46,10 +54,10 @@ async function load(html) {
   // minimal layout + scroll model: RTL runs 0 -> -max, LTR runs 0 -> +max
   let scrollLeft = 0;
   const clamp = (value) => (rtl ? Math.max(-max, Math.min(0, value)) : Math.max(0, Math.min(max, value)));
-  Object.defineProperty(track, "scrollWidth", { value: content });
-  Object.defineProperty(track, "clientWidth", { value: VIEW });
+  Object.defineProperty(track, "scrollWidth", { get: () => { geometryOrder.push("read:scrollWidth"); return content; } });
+  Object.defineProperty(track, "clientWidth", { get: () => { geometryOrder.push("read:clientWidth"); return VIEW; } });
   Object.defineProperty(track, "scrollLeft", {
-    get: () => scrollLeft,
+    get: () => { geometryOrder.push("read:scrollLeft"); return scrollLeft; },
     set: (value) => { scrollLeft = clamp(value); },
   });
   track.scrollBy = ({ left }) => {
@@ -62,12 +70,15 @@ async function load(html) {
 
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   vm.runInContext(source, vm.createContext(window));
-  return { window, track, cards, max, rtl };
+  return { window, track, cards, max, rtl, geometryOrder };
 }
 
 test("R85 the row is one line and the arrows appear only when something overflows", async () => {
-  const { window, track } = await load(build({ cards: 5 }));
+  const { window, track, geometryOrder } = await load(build({ cards: 5 }));
   const nav = window.document.querySelector("[data-cp3-rel-nav]");
+  const firstWrite = geometryOrder.findIndex((entry) => entry.startsWith("write:"));
+  const lastRead = Math.max(...geometryOrder.map((entry, index) => entry.startsWith("read:") ? index : -1));
+  assert.ok(firstWrite > lastRead, "the initial sync reads all geometry before changing navigation visibility");
   assert.equal(nav.hidden, false, "five cards in a four-card view show the arrows");
   assert.ok(track.scrollWidth > track.clientWidth, "the track is horizontally scrollable");
 

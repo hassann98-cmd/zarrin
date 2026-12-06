@@ -47,8 +47,11 @@ test("R12 Persian/Arabic digits and strict mobile normalization match PHP", () =
     "۰۹۱۲۰۰۰۰۰۰۰",
     "٠٩١٢٠٠٠٠٠٠٠",
     "+98 (912) 000-0000",
+    "+98 (0912) 000-0000",
     "00989120000000",
+    "009809120000000",
     "989120000000",
+    "9809120000000",
     "9120000000",
   ]) {
     assert.equal(normalizePhone(phone), "9120000000");
@@ -163,60 +166,42 @@ const legacy = fs.readFileSync(
   new URL("../assets/js/woocommerce.js", import.meta.url),
   "utf8",
 );
-test("a logged-in customer on postal shipping is stopped and guided to add a missing billing postcode", () => {
-  const start = legacy.indexOf("\tfunction findFirstInvalidRequiredField() {");
-  const end = legacy.indexOf("\n\tif (paymentBackBtn)", start);
-  assert.ok(start >= 0 && end > start, "production checkout validation and next-step handler exist");
+test("the production postal-rate helper shows inline guidance for a missing postcode", () => {
+  const start = legacy.indexOf("\tfunction selectedPostcodeIssue() {");
+  const end = legacy.indexOf("\n\tfunction toggleError", start);
+  assert.ok(start >= 0 && end > start, "production postcode check and inline-error helper exist");
   const addressStatus = {
     textContent: "",
     hidden: true,
     classList: { add(name) { this[name] = true; } },
-    scrollIntoView() {},
-    querySelector() { return null; },
-  };
-  const newPostcode = { focus() { this.focused = true; } };
-  const addressForm = { hidden: true };
-  const editButton = { click() { addressForm.hidden = false; this.clicked = true; }, focus() { this.focused = true; } };
-  const card = { querySelector: (selector) => selector === "[data-jluxe-address-edit]" ? editButton : null };
-  const selected = { closest: () => card };
-  const addressSelector = {
-    querySelector(selector) {
-      if (selector === "[data-jluxe-address-status]") return addressStatus;
-      if (selector === "[data-jluxe-address-option]:checked") return selected;
-      if (selector === '[data-jluxe-new-field="postcode"]') return newPostcode;
-      if (selector === "[data-jluxe-address-form]") return addressForm;
-      return null;
-    },
     scrollIntoView() { this.scrolled = true; },
   };
-  const billingPostcode = { value: "", hidden: true };
-  const postMethod = {};
-  let nextClick;
-  let paymentMoves = 0;
-  const context = {
-    customerDetails: null,
-    form: { querySelector: (selector) => selector.includes('data-jluxe-shipping-kind="post"') ? postMethod : selector === "#billing_postcode" ? billingPostcode : null },
-    nextBtn: { addEventListener: (type, callback) => { if (type === "click") nextClick = callback; } },
-    window: { JLuxeThemeSettings: { cartCheckout: { require_postcode_for_post: true } } },
-    document: {
-      querySelector: (selector) => selector === "[data-jluxe-address-selector]" ? addressSelector : null,
-      getElementById: (id) => id === "billing_postcode" ? billingPostcode : null,
+  const addressSelector = {
+    querySelector(selector) {
+      return selector === "[data-jluxe-address-selection-status]" ? addressStatus : null;
     },
-    goToPayment() { paymentMoves++; },
-    hasShippingMethodSelected() { return true; },
-    toggleError() { return null; },
-    paymentBackBtn: null,
-    actions: {},
   };
-  vm.runInNewContext(legacy.slice(start, end), context);
-  nextClick();
-  assert.equal(paymentMoves, 0, "payment stage is not entered");
-  assert.equal(addressStatus.hidden, false);
-  assert.match(addressStatus.textContent, /برای ارسال پستی، کد پستی نشانیِ انتخاب‌شده لازم است/);
-  assert.match(addressStatus.textContent, /کد پستی خود را نمی‌دانم/);
-  assert.equal(addressSelector.scrolled, true);
-  assert.equal(editButton.clicked, true, "selected saved address edit form is opened");
-  assert.equal(newPostcode.focused, true, "focus moves directly to its postcode field");
+  const billingPostcode = { value: "", id: "billing_postcode" };
+  const postMethod = {};
+  const form = {
+    querySelector(selector) {
+      if (selector.includes('data-jluxe-shipping-kind="post"')) return postMethod;
+      if (selector === 'input[name="billing_postcode"]') return billingPostcode;
+      if (selector === "#ship-to-different-address-checkbox") return null;
+      if (selector === "[data-jluxe-address-selector]") return addressSelector;
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+  const context = { form };
+  vm.runInNewContext(
+    `${legacy.slice(start, end)}\nglobalThis.issue = selectedPostcodeIssue(); showPostcodeIssue(globalThis.issue);`,
+    context,
+  );
+  assert.ok(context.issue, "the selected postal rate detects the blank billing postcode");
+  assert.equal(addressStatus.hidden, false, "the address selector shows the inline requirement");
+  assert.match(addressStatus.textContent, /کدپستی را وارد کنید یا گزینهٔ/);
+  assert.equal(addressStatus.scrolled, true);
 });
 
 function submitFilters(fields) {
@@ -492,6 +477,7 @@ test("the checkout stepper hides gift wrap on payment and restores it on shippin
   const giftWrap = { style: { display: "" } };
   const context = {
     currentStep: "payment",
+    checkoutRefreshPending: false,
     customerDetails: { style: {} },
     actions: {},
     document: {
@@ -507,49 +493,32 @@ test("the checkout stepper hides gift wrap on payment and restores it on shippin
   assert.equal(giftWrap.style.display, "");
 });
 
-test("Payment selection remains manual after WooCommerce single-gateway auto-selection", () => {
-  const start = legacy.indexOf("\tvar jluxeManualPaymentMethod = null;");
-  const end = legacy.indexOf("\n\twindow.jQuery(document.body).on(\"update_checkout.jluxeCheckoutRefresh\"", start);
+test("trusted payment choices mark checkout state without clearing WooCommerce-selected gateways", () => {
+  const start = legacy.indexOf("\t// با تغییر روش ارسال/پرداخت");
+  const end = legacy.indexOf("\n\t/*\n\t * در مرحلهٔ ارسال", start);
   assert.ok(start >= 0 && end > start);
-  let radio = { value: "bank", checked: true };
+  const selected = { checked: true, matches: (selector) => selector === "#payment input.payment_method" };
+  const marker = { value: "0" };
   let onChange;
   const context = {
     document: {
-      addEventListener(type, callback) {
-        if (type === "change") onChange = callback;
-      },
-      getElementById() {
-        return { querySelectorAll: () => [radio], querySelector: () => null };
-      },
+      addEventListener(type, callback) { if (type === "change") onChange = callback; },
+      querySelector(selector) { return selector === '[name="jluxe_payment_method_touched"]' ? marker : null; },
     },
-    window: {
-      jQuery: (target) => ({
-        trigger: () => {
-          target.checked = true;
-        },
-      }),
-    },
+    toggleError() {},
   };
   vm.runInNewContext(legacy.slice(start, end), context);
-  context.clearAutoSelectedPaymentMethod();
-  assert.equal(
-    radio.checked,
-    false,
-    "initial automatic gateway choice still clears",
-  );
-  radio.checked = true;
-  radio.matches = () => true;
-  onChange({ isTrusted: true, target: radio });
-  radio = { value: "bank", checked: true };
-  context.clearAutoSelectedPaymentMethod();
-  assert.equal(
-    radio.checked,
-    true,
-    "explicit selection is not cleared after fragment replacement",
-  );
-  radio = { value: "bank", checked: false };
-  context.clearAutoSelectedPaymentMethod();
-  assert.equal(radio.checked, true, "explicit choice can also be restored");
+  onChange({ isTrusted: false, target: selected });
+  assert.equal(marker.value, "0", "synthetic changes do not count as shopper intent");
+  onChange({ isTrusted: true, target: selected });
+  assert.equal(marker.value, "1", "trusted shopper changes are marked for Woo fragments and server pricing");
+  assert.equal(selected.checked, true, "WooCommerce's selected gateway is not forcibly cleared");
+  assert.match(legacy, /gatewayTouched:\s*gatewayChoice\s*\?\s*gatewayChoice\.value\s*:\s*null/);
+  assert.match(legacy, /gatewayChoice\.value\s*=\s*paymentFragmentState\.gatewayTouched/);
+  const php = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
+  assert.match(php, /jluxe_payment_method_touched/);
+  assert.match(php, /get_available_payment_gateways/);
+  assert.match(php, /1 === count\( \$gateways \)/);
 });
 
 test("dedupeGet shares one fetch between concurrent same-key callers and caches within ttl", async () => {

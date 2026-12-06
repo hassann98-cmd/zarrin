@@ -17,7 +17,10 @@
 
 defined( 'ABSPATH' ) || exit;
 
-jluxe_render_checkout_stepper( 'done' );
+if ( $order && ! $order->has_status( array( 'pending', 'on-hold', 'refunded' ) ) ) {
+	$jluxe_stepper_result = $order->has_status( 'failed' ) ? 'failed' : ( $order->has_status( 'cancelled' ) ? 'cancelled' : 'success' );
+	jluxe_render_checkout_stepper( 'done', $jluxe_stepper_result );
+}
 
 if ( $order && ! $order->has_status( 'failed' ) ) {
 	$jluxe_ty_contact = function_exists( 'jluxe_get_theme_settings' ) ? jluxe_get_theme_settings()['contact'] : array();
@@ -32,7 +35,9 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 	// P1 (audit): a pending/on-hold order is NOT a confirmed payment — the
 	// celebration hero would mislead the customer. Those orders get a
 	// neutral "awaiting confirmation" state instead.
-	$jluxe_ty_awaiting = $order->has_status( array( 'pending', 'on-hold' ) );
+	$jluxe_ty_awaiting  = $order->has_status( array( 'pending', 'on-hold' ) );
+	$jluxe_ty_cancelled = $order->has_status( 'cancelled' );
+	$jluxe_ty_refunded  = $order->has_status( 'refunded' );
 
 	// کارت‌های اعتمادِ همون بخشِ فوتر (footer.feature_cards) — طبقِ اصلِ
 	// «تکرار نکن»، به‌جایِ تعریفِ دوباره‌ی متنِ ارسال/پشتیبانی/امنیت اینجا.
@@ -79,7 +84,11 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				}
 				?>
 				<div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-					<a href="<?php echo esc_url( $order->get_checkout_payment_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-6 text-button text-primary-foreground sm:w-auto">تلاش مجدد برای پرداخت</a>
+					<?php if ( $order->needs_payment() && ! $order->has_status( 'cancelled' ) ) : ?>
+						<a href="<?php echo esc_url( $order->get_checkout_payment_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-6 text-button text-primary-foreground sm:w-auto">تلاش مجدد برای پرداخت</a>
+					<?php endif; ?>
+					<a href="<?php echo esc_url( wc_get_cart_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg border border-border px-6 text-button text-foreground sm:w-auto">بازگشت به سبد خرید</a>
+					<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg border border-border px-6 text-button text-foreground sm:w-auto">بازگشت به فروشگاه</a>
 					<?php if ( is_user_logged_in() ) : ?>
 						<a href="<?php echo esc_url( jluxe_route_url( 'dashboard' ) ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg border border-border px-6 text-button text-foreground sm:w-auto">حساب کاربری</a>
 					<?php endif; ?>
@@ -103,6 +112,20 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 					</div>
 					<h1 class="text-h1 font-extrabold text-foreground">سفارش شما ثبت شد — در انتظار تأیید</h1>
 					<p class="mx-auto mt-3 max-w-md text-body text-text-secondary">پرداخت یا تأیید نهایی سفارش هنوز انجام نشده است. پس از تأیید، وضعیت سفارش به‌روزرسانی می‌شود. برای پیگیری، از دکمهٔ «پیگیری سفارش» استفاده کنید.</p>
+			<?php elseif ( $jluxe_ty_cancelled ) : ?>
+				<div class="jluxe-ty-hero relative overflow-hidden rounded-3xl border border-border bg-surface px-6 py-10 text-center sm:py-14">
+					<div class="mx-auto mb-5 flex size-20 items-center justify-center rounded-full bg-muted text-text-secondary sm:size-24">
+						<svg class="size-10 sm:size-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m15 9-6 6M9 9l6 6"></path></svg>
+					</div>
+					<h1 class="text-h1 font-extrabold text-foreground">سفارش لغو شده است</h1>
+					<p class="mx-auto mt-3 max-w-md text-body text-text-secondary">این سفارش تکمیل نشده و دیگر قابل پرداخت نیست. اگر هنوز قصد خرید دارید، از فروشگاه سفارش تازه‌ای ثبت کنید.</p>
+			<?php elseif ( $jluxe_ty_refunded ) : ?>
+				<div class="jluxe-ty-hero relative overflow-hidden rounded-3xl border border-border bg-surface px-6 py-10 text-center sm:py-14">
+					<div class="mx-auto mb-5 flex size-20 items-center justify-center rounded-full bg-muted text-text-secondary sm:size-24">
+						<svg class="size-10 sm:size-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path></svg>
+					</div>
+					<h1 class="text-h1 font-extrabold text-foreground">سفارش بازپرداخت شده است</h1>
+					<p class="mx-auto mt-3 max-w-md text-body text-text-secondary">وضعیت این سفارش به بازپرداخت‌شده تغییر کرده است. برای جزئیات مبلغ بازپرداخت، با پشتیبانی فروشگاه تماس بگیرید.</p>
 			<?php else : ?>
 			<div class="jluxe-ty-hero relative overflow-hidden rounded-3xl border border-success/20 bg-gradient-to-br from-success/10 via-surface to-accent/10 px-6 py-10 text-center sm:py-14">
 				<div class="mx-auto mb-5 flex size-20 items-center justify-center rounded-full bg-success text-white shadow-lg shadow-success/25 sm:size-24">
@@ -205,8 +228,10 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 			<?php endif; ?>
 
 			<?php
-			// Payment integrations (including gateway tracking) render before final actions.
-			do_action( 'woocommerce_thankyou_' . $order->get_payment_method(), $order->get_id() );
+			// Gateway payment instructions are misleading for terminal cancelled/refunded orders.
+			if ( ! $jluxe_ty_cancelled && ! $jluxe_ty_refunded ) {
+				do_action( 'woocommerce_thankyou_' . $order->get_payment_method(), $order->get_id() );
+			}
 			$jluxe_ty_details_priority = has_action( 'woocommerce_thankyou', 'woocommerce_order_details_table' );
 			if ( false !== $jluxe_ty_details_priority ) {
 				remove_action( 'woocommerce_thankyou', 'woocommerce_order_details_table', $jluxe_ty_details_priority );
@@ -224,6 +249,12 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				<a href="<?php echo esc_url( $jluxe_ty_track_url ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl bg-primary px-6 text-button text-primary-foreground transition-colors hover:bg-primary-hover">پیگیری سفارش</a>
 				<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">ادامه‌ی خرید</a>
 			</div>
+			<?php if ( $jluxe_ty_cancelled ) : ?>
+				<div class="mt-3 flex flex-col gap-3 sm:flex-row" data-jluxe-cancelled-order-recovery>
+					<a href="<?php echo esc_url( wc_get_cart_url() ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">بازگشت به سبد خرید</a>
+					<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">بازگشت به فروشگاه</a>
+				</div>
+			<?php endif; ?>
 
 			<?php if ( $jluxe_ty_phone ) : ?>
 				<p class="mt-4 text-center text-caption text-text-muted">

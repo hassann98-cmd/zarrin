@@ -181,6 +181,9 @@ import { T as d } from "../icons/tag.js";
     "help-circle": o,
     info: m,
     package: M,
+    // Keep order tracking in the same crisp Lucide stroke style as the dock icons.
+    // The supplied filled glyph has a much heavier visual weight at mobile size.
+    "order-tracking": M,
     "rotate-ccw": f,
     "shield-check": c,
     percent: x,
@@ -192,12 +195,14 @@ import { T as d } from "../icons/tag.js";
     headphones: n,
   };
 
-function ConfigurableIcon({ name, fallback, ...props }) {
+function ConfigurableIcon({ name, fallback, preferFallback = false, ...props }) {
   const glyph =
     typeof window === "undefined"
       ? ""
       : window.JLuxeThemeSettings?.iconGlyphs?.[name] ?? "";
-  if (typeof glyph === "string" && glyph) {
+  // The packaged tracking artwork is a solid silhouette; the mobile dock can
+  // request its Lucide outline fallback to match the other 1.8px stroke icons.
+  if (!preferFallback && typeof glyph === "string" && glyph) {
     return React.createElement(
       "svg",
       {

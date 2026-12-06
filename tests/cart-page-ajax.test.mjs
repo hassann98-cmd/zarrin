@@ -247,3 +247,12 @@ test('malformed removal fragments do not remove the row and a later valid reques
  assert.equal(row.isConnected,true);assert.equal(row.hasAttribute('data-jluxe-cart-removing'),false);assert.equal(row.hasAttribute('aria-busy'),false);assert.match(window.document.querySelector('[data-jluxe-cart-ajax-message]').textContent,/مشخص نیست/);
  row.querySelector('[data-jluxe-cart-remove]').click();await wait(window);assert.equal(window.document.querySelector('form.woocommerce-cart-form'),null);assert.equal(calls.length,2);
 });
+
+test("cart coupon AJAX returns WooCommerce notices and refreshed totals instead of synthetic-only success", () => {
+  const php = fs.readFileSync(new URL("../inc/cart-ux.php", import.meta.url), "utf8");
+  assert.match(php, /'apply_coupon', 'remove_coupon'/);
+  assert.match(php, /wc_print_notices\( true \)/);
+  assert.match(php, /\$snapshot\['cartPage'\]\['noticesHtml'\] = \$coupon_notices_html/);
+  assert.match(source, /snapshot\.cartPage\.noticesHtml/);
+  assert.match(source, /\.woocommerce-notices-wrapper/);
+});

@@ -33,6 +33,9 @@ test("WooCommerce and DSN share one province-name keyed city dataset without dro
   assert.ok(data["کردستان"].includes("توپ آغاج"));
   assert.ok(data["هرمزگان"].includes("ابوموسی"));
   assert.ok(data["تهران"].includes("آبسرد"));
+  assert.ok(data["چهارمحال و بختیاری"].includes("بازفت"));
+  assert.match(checkoutLoader, /'CHB'\s*=>\s*'چهارمحال و بختیاری'/);
+  assert.match(checkoutLoader, /\$new_cities\s*=.*\$additional\s*\[\s*\$province\s*\]/s);
   assert.match(sourceNote, /2766b261efd9ac66b2e48c2fa58e075cb892f170/);
   assert.match(sourceNote, /GPL-3\.0/);
   assert.match(sourceNote, /MIT/);

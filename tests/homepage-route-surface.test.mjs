@@ -91,8 +91,18 @@ test("R405 keeps homepage reveal off the hero and initially visible sections", a
     Object.defineProperty(dom.window, "innerHeight", { value: 800, configurable: true });
     dom.window.matchMedia = (query) => ({ matches: reduced && query.includes("prefers-reduced-motion"), media: query });
     const positions = { first: [0, 360], hero: [360, 760], visible: [740, 920], below: [900, 1150], "hero-child": [1200, 1450], last: [1500, 1800] };
+    const geometryOrder = [];
     Object.entries(positions).forEach(([id, [top, bottom]]) => {
-      dom.window.document.getElementById(id).getBoundingClientRect = () => ({ top, bottom, left: 0, right: 400, width: 400, height: bottom - top });
+      const section = dom.window.document.getElementById(id);
+      section.getBoundingClientRect = () => {
+        geometryOrder.push(`read:${id}`);
+        return { top, bottom, left: 0, right: 400, width: 400, height: bottom - top };
+      };
+      const add = section.classList.add.bind(section.classList);
+      section.classList.add = (...tokens) => {
+        if (tokens.includes("jluxe-home-reveal")) geometryOrder.push(`write:${id}`);
+        return add(...tokens);
+      };
     });
     const observers = [];
     dom.window.IntersectionObserver = class {
@@ -102,11 +112,14 @@ test("R405 keeps homepage reveal off the hero and initially visible sections", a
     };
     dom.window.eval(script);
     dom.window.document.dispatchEvent(new dom.window.Event("DOMContentLoaded"));
-    return { dom, observers };
+    return { dom, observers, geometryOrder };
   };
 
-  const { dom, observers } = createPage();
+  const { dom, observers, geometryOrder } = createPage();
   const observedIds = observers[0].targets.map((el) => el.id);
+  const lastGeometryRead = Math.max(...geometryOrder.map((entry, index) => entry.startsWith("read:") ? index : -1));
+  const firstRevealWrite = geometryOrder.findIndex((entry) => entry.startsWith("write:"));
+  assert.ok(firstRevealWrite > lastGeometryRead, "homepage reveal batches all geometry reads before applying reveal classes");
   assert.deepEqual(observedIds, ["below", "last"]);
   assert.equal(observers[0].options.threshold, 0.08);
   assert.ok(dom.window.document.getElementById("below").classList.contains("jluxe-home-reveal"));

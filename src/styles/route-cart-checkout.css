@@ -3,6 +3,47 @@
   flex: 1 1 0%;
   min-width: 0;
 }
+
+/* Fit cart quantity controls inside their oval without the step buttons crossing its border. */
+body.woocommerce-cart .jluxe-qty {
+  box-sizing: border-box;
+  width: 7.25rem;
+  min-width: 7.25rem;
+  height: 2.75rem;
+  justify-content: space-between;
+  overflow: hidden;
+}
+body.woocommerce-cart .jluxe-qty [data-jluxe-qty-step] {
+  box-sizing: border-box;
+  width: 2.5rem;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 2.5rem;
+}
+body.woocommerce-cart .jluxe-qty input.qty,
+body.woocommerce-cart .jluxe-qty [data-jluxe-qty-fa-wrap] {
+  width: 2rem;
+  min-width: 2rem;
+  height: 2.5rem;
+}
+
+/* Use one radius for the full-size checkout actions so their corners read as one set. */
+:root { --jluxe-action-button-radius: 1rem; }
+.jluxe-cart-item-thumbnail {
+  box-sizing: border-box;
+  display: block;
+  width: 4rem;
+  height: 4rem;
+  overflow: hidden;
+  border-radius: 0.75rem;
+}
+.jluxe-cart-item-thumbnail > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
 body.woocommerce-cart .cart_totals .jluxe-cart-actions .jluxe-checkout-btn-wrap .checkout-button {
   display: inline-flex;
   box-sizing: border-box;
@@ -14,7 +55,7 @@ body.woocommerce-cart .cart_totals .jluxe-cart-actions .jluxe-checkout-btn-wrap 
   gap: 0.375rem;
   padding: 0.65rem 0.75rem;
   border: 1px solid transparent;
-  border-radius: 0.9375rem;
+  border-radius: var(--jluxe-action-button-radius, 1rem);
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
   font: inherit;
@@ -42,7 +83,7 @@ body.woocommerce-cart .cart_totals .jluxe-cart-actions .jluxe-checkout-btn-wrap 
   min-width: 0;
   min-height: 3.75rem;
   gap: 0.75rem;
-  padding: 0.75rem 1rem;
+  padding: 0.85rem 1.125rem;
   border: 1px solid var(--jluxe-shipping-card-border, hsl(var(--foreground) / 0.25));
   border-radius: var(--jluxe-shipping-card-radius, 0.75rem);
   background-color: var(--jluxe-shipping-card-bg, hsl(var(--surface)));
@@ -157,8 +198,8 @@ body.woocommerce-checkout #payment ul.payment_methods li label.jluxe-payment-car
   box-sizing: border-box;
   gap: 0.875rem;
   padding-block: 0.875rem;
-  padding-inline-start: 1rem;
-  padding-inline-end: 3.25rem;
+  padding-inline-start: 1.125rem;
+  padding-inline-end: 3.5rem;
   /* UI audit: --border is a near-invisible pink tint on white.
      Use the same visible gray as the guided checkout. */
   border: 1px solid #8a878d;
@@ -390,6 +431,27 @@ body.woocommerce-checkout .jluxe-checkout-summary {
   gap: 0.875rem;
   padding: clamp(1rem, 1.8vw, 1.375rem);
 }
+body.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  gap: 1rem;
+  padding-inline: 1rem;
+  line-height: 1.8;
+}
+body.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total] > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline-end: 0.25rem;
+  overflow-wrap: anywhere;
+}
+body.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total] > [data-jluxe-order-total-value] {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 58%;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
 body.woocommerce-checkout .jluxe-checkout-summary-title {
   margin: 0;
   padding-block-end: 0.75rem;
@@ -410,35 +472,45 @@ body.woocommerce-checkout .jluxe-checkout-panel :is(.woocommerce-billing-fields 
   line-height: 1.65;
 }
 body.woocommerce-checkout .jluxe-checkout-layout #order_review {
+  box-sizing: border-box;
   min-width: 0;
+  padding: 1.25rem clamp(1.5rem, 4vw, 1.75rem);
 }
 body.woocommerce-checkout .jluxe-checkout-shipping {
   box-sizing: border-box;
   min-width: 0;
   margin-block-start: 0.875rem;
-  padding: 0.875rem;
+  padding: 1rem;
   border: 1px solid hsl(var(--border));
   border-radius: 1rem;
   background: hsl(var(--surface) / 0.65);
 }
-body.woocommerce-checkout .jluxe-checkout-summary .jluxe-shipping-card:not(.jluxe-shipping-card--no-note) {
+body.woocommerce-checkout .jluxe-checkout-required-error {
+  margin-block: 0.35rem 0.75rem;
+  color: hsl(var(--error, 0 72% 45%));
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1.6;
+}
+body.woocommerce-checkout :is(.jluxe-checkout-summary, .jluxe-checkout-panel) .jluxe-shipping-card:not(.jluxe-shipping-card--no-note) {
   flex-direction: row;
   align-items: center;
   gap: 0.6rem;
 }
-body.woocommerce-checkout .jluxe-checkout-summary .jluxe-shipping-card__details {
+body.woocommerce-checkout :is(.jluxe-checkout-summary, .jluxe-checkout-panel) .jluxe-shipping-card__details {
   flex-direction: row;
   align-items: center;
   gap: 0.6rem;
   width: 100%;
 }
-body.woocommerce-checkout .jluxe-checkout-summary .jluxe-shipping-card__text {
-  width: 100%;
+body.woocommerce-checkout :is(.jluxe-checkout-summary, .jluxe-checkout-panel) .jluxe-shipping-card__text {
+  width: auto;
+  flex: 1 1 0%;
 }
-body.woocommerce-checkout .jluxe-checkout-summary .jluxe-shipping-note {
+body.woocommerce-checkout :is(.jluxe-checkout-summary, .jluxe-checkout-panel) .jluxe-shipping-note {
   max-width: 100%;
 }
-body.woocommerce-checkout .jluxe-checkout-summary #jluxe-shipping-section > p:first-child {
+body.woocommerce-checkout :is(.jluxe-checkout-summary, .jluxe-checkout-panel) #jluxe-shipping-section > p:first-child {
   margin-block: 0 0.75rem;
   font-size: 0.8125rem;
   font-weight: 700;
@@ -551,10 +623,8 @@ body.woocommerce-checkout .jluxe-checkout-vpn-note {
 }
 .jluxe-checkout-vpn-note__icon svg { width: 1.25rem; height: 1.25rem; }
 .jluxe-checkout-vpn-note__copy {
-  display: flex;
+  display: block;
   min-width: 0;
-  flex-direction: column;
-  gap: 0.125rem;
   color: var(--jluxe-checkout-vpn-text-color, hsl(var(--text-secondary)));
   font-size: 0.75rem;
   line-height: 1.8;
@@ -571,7 +641,7 @@ body.woocommerce-checkout .jluxe-checkout-alert {
   gap: 0.625rem;
   box-sizing: border-box;
   margin-block: 0.75rem 0;
-  padding: 0.7rem 0.875rem;
+  padding: 0.8rem 1rem;
   border: 1px solid hsl(var(--error) / 0.2);
   border-inline-start: 4px solid hsl(var(--error) / 0.62);
   border-radius: 0.9375rem;
@@ -672,65 +742,68 @@ body.woocommerce-checkout :is(.woocommerce-NoticeGroup-checkout, #payment, #jlux
   list-style: none;
   text-align: start;
 }
-body.woocommerce-checkout .woocommerce-form-coupon-toggle, body.woocommerce-checkout .jluxe-checkout-suppressed-notice {
-  display: none;
-}
-body.woocommerce-checkout .jluxe-checkout-coupon {
-  margin-block: 0 1rem;
-  padding: 0.85rem;
-  border: 1px solid hsl(var(--border));
-  border-radius: 0.9375rem;
-  background: hsl(var(--muted) / 0.55);
-}
-body.woocommerce-checkout .jluxe-checkout-coupon__title {
-  margin: 0 0 0.25rem;
-  color: hsl(var(--foreground));
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-body.woocommerce-checkout .jluxe-checkout-coupon__label {
-  display: block;
-  margin-block-end: 0.35rem;
-  color: hsl(var(--foreground));
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-body.woocommerce-checkout .jluxe-checkout-coupon__controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: stretch;
-  gap: 0.55rem;
-}
-body.woocommerce-checkout .jluxe-checkout-coupon__controls input {
+/* OTP-disabled fallback: keep WooCommerce's native login notice/form within the same checkout-card language. */
+body.woocommerce-checkout .woocommerce-form-login-toggle .woocommerce-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
   box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  min-height: 3rem;
-  padding: 0.6rem 0.75rem;
+  margin: 0 0 0.75rem;
+  padding: 0.9rem 1rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   background: hsl(var(--surface));
   color: hsl(var(--foreground));
-  font: inherit;
 }
-body.woocommerce-checkout .jluxe-checkout-coupon__controls input:focus-visible {
-  outline: 3px solid hsl(var(--primary) / 0.35);
-  outline-offset: 2px;
+body.woocommerce-checkout .woocommerce-form-login-toggle .woocommerce-info .showlogin {
+  color: hsl(var(--primary));
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
-body.woocommerce-checkout .jluxe-checkout-coupon__controls .jluxe-checkout-action-button {
-  min-width: 6rem;
-  min-height: 3rem;
+body.woocommerce-checkout form.woocommerce-form-login.login {
+  display: grid;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  max-width: 40rem;
+  margin: 0 0 1.25rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid hsl(var(--border));
+  border-radius: 1.25rem;
+  background: hsl(var(--surface));
+  box-shadow: 0 12px 32px hsl(var(--foreground) / 0.06);
+}
+body.woocommerce-checkout form.woocommerce-form-login.login > p.form-row {
+  width: 100%;
   margin: 0;
 }
-body.woocommerce-checkout .jluxe-checkout-coupon__status {
-  margin: 0.55rem 0 0;
-  color: #285b41;
-  font-size: 0.8rem;
-  font-weight: 650;
-  line-height: 1.55;
+body.woocommerce-checkout form.woocommerce-form-login.login :is(input[type="text"], input[type="password"]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.75rem;
+  background: hsl(var(--background, var(--surface)));
 }
-body.woocommerce-checkout .jluxe-checkout-coupon__status[data-status="error"] {
-  color: #a52b34;
+body.woocommerce-checkout form.woocommerce-form-login.login :is(input[type="text"], input[type="password"]):focus {
+  border-color: hsl(var(--primary));
+  outline: 2px solid hsl(var(--primary) / 0.16);
+  outline-offset: 1px;
+}
+body.woocommerce-checkout form.woocommerce-form-login.login button.button {
+  min-height: 2.875rem;
+  padding-inline: 1.25rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-weight: 700;
+}
+body.woocommerce-checkout .jluxe-checkout-suppressed-notice {
+  display: none;
 }
 .jluxe-checkout-action-row {
   display: flex;
@@ -761,7 +834,7 @@ body.woocommerce-checkout .jluxe-checkout-coupon__status[data-status="error"] {
   gap: 0.375rem;
   padding: 0.65rem 0.75rem;
   border: 1px solid transparent;
-  border-radius: 0.9375rem;
+  border-radius: var(--jluxe-action-button-radius, 1rem);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 700;
@@ -799,12 +872,13 @@ body.woocommerce-checkout #jluxe-payment-submit > .form-row.place-order {
 }
 body.woocommerce-checkout #place_order {
   display: inline-flex;
+  border-radius: var(--jluxe-action-button-radius, 1rem);
   width: 100%;
   border-color: transparent;
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
 }
-body.woocommerce-checkout #place_order:disabled { opacity: 0.62; cursor: wait; }
+body.woocommerce-checkout #place_order:disabled { opacity: 0.62; cursor: not-allowed; }
 .jluxe-checkout-action-button:disabled {
   opacity: 0.62;
   cursor: not-allowed;
@@ -1098,7 +1172,7 @@ body.woocommerce-order-pay #payment #place_order {
   justify-content: center;
   margin-top: 14px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--jluxe-action-button-radius, 1rem);
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
   font: inherit;
@@ -1114,4 +1188,69 @@ body.woocommerce-order-pay #payment #place_order {
   body.woocommerce-order-pay #payment {
     padding: 12px;
   }
+}
+
+/* Compact, accessible checkout coupon disclosure (WooCommerce owns its AJAX form). */
+body.woocommerce-checkout .woocommerce-form-coupon-toggle .woocommerce-info {
+  margin: 0 0 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.875rem;
+  background: hsl(var(--surface));
+  color: hsl(var(--text-secondary));
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+body.woocommerce-checkout .woocommerce-form-coupon-toggle .showcoupon {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  margin-inline-start: 0.25rem;
+  padding-inline: 0.35rem;
+  color: hsl(var(--primary));
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+body.woocommerce-checkout .woocommerce-form-coupon {
+  margin-block: 0 1rem;
+  padding: 1rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  background: hsl(var(--surface));
+}
+body.woocommerce-checkout .woocommerce-terms-and-conditions-wrapper {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 0.75rem 1rem;
+  padding: 1rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  background: hsl(var(--surface));
+  color: hsl(var(--foreground));
+  font-size: 0.9375rem;
+  line-height: 1.75;
+}
+body.woocommerce-checkout .woocommerce-terms-and-conditions-wrapper label {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  cursor: pointer;
+}
+body.woocommerce-checkout .woocommerce-terms-and-conditions-wrapper input#terms {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+}
+body.jluxe-design-neumorphism.woocommerce-checkout .woocommerce-terms-and-conditions-wrapper {
+  border-color: transparent;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout .woocommerce-form-coupon-toggle .woocommerce-info,
+body.jluxe-design-neumorphism.woocommerce-checkout .woocommerce-form-coupon {
+  border-color: transparent;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
 }

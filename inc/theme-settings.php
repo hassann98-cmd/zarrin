@@ -370,8 +370,6 @@ function jluxe_theme_settings_defaults(): array {
 			'gift_wrap_description'           => '',
 			'gift_wrap_note_enabled'          => true,
 			'payment_adjustments'             => array(),
-			'checkout_layout'                 => 'classic',
-			'checkout_map_enabled'            => true,
 			'show_stepper'                    => true,
 			'show_cart_coupon'                => true,
 			'cart_fragments_compatibility'    => false,
@@ -386,7 +384,7 @@ function jluxe_theme_settings_defaults(): array {
 			'require_last_name'              => true,
 			'require_phone'                  => true,
 			'require_address'                => true,
-			'require_postcode_for_post'      => true,
+			'require_postcode_for_post'      => false,
 			'checkout_payment_warning_background' => '#FFF7ED',
 			'checkout_payment_warning_text_color' => '#334155',
 			'payment_card_background'          => '#FFFFFF',
@@ -428,7 +426,6 @@ function jluxe_theme_settings_defaults(): array {
 				'checkout_postcode_label'      => 'کد پستی',
 				'checkout_address_label'        => 'آدرس',
 				'checkout_landline_label'       => 'تلفن ثابت',
-				'checkout_create_account_label' => 'ایجاد حساب کاربری؟',
 				'checkout_summary_heading'      => 'خلاصه سفارش',
 				'checkout_shipping_heading'     => 'روش ارسال را انتخاب کنید!',
 				'checkout_shipping_error'       => 'روش ارسال را انتخاب کنید.',
@@ -3405,7 +3402,6 @@ function jluxe_categories_mega_menu_style( array $config ): string {
 
 function jluxe_localize_public_settings(): void {
 	$settings = jluxe_get_theme_settings();
-	$categories_menu = jluxe_categories_mega_menu_config();
 	$include_iran_cities = function_exists( 'is_checkout' ) && is_checkout();
 	if ( $include_iran_cities && function_exists( 'is_order_received_page' ) && is_order_received_page() ) {
 		$include_iran_cities = false;
@@ -3440,10 +3436,58 @@ function jluxe_localize_public_settings(): void {
 	$footer                 = $settings['footer'];
 	$footer['trust_badges'] = array();
 
-	wp_localize_script(
-		'jluxe-main',
-		'JLuxeThemeSettings',
-		array(
+	$is_minimal_checkout_context = in_array( jluxe_page_context(), array( 'cart', 'checkout' ), true );
+	if ( $is_minimal_checkout_context ) {
+		$public_settings = array(
+			'cartCheckout' => $settings['cart_checkout'],
+			'iranCities'   => $iran_cities,
+			'pwa'          => function_exists( 'jluxe_pwa_public_settings' ) ? jluxe_pwa_public_settings() : array( 'enabled' => false ),
+			'aiAssistant'  => jluxe_get_ai_public_settings(),
+			'auth'         => array(
+				'isLoggedIn' => is_user_logged_in(),
+				'registrationEnabled' => jluxe_registration_enabled(),
+				'otpOnly' => ! empty( $settings['sms']['otp_only'] ) && jluxe_otp_available(),
+			),
+			'cart'         => array(
+				'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
+				'nonce'        => wp_create_nonce( 'jluxe_cart' ),
+				'cartUrl'      => function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : home_url( '/cart/' ),
+				'initialCount' => function_exists( 'WC' ) && WC()->cart ? WC()->cart->get_cart_contents_count() : 0,
+				'showCoupon'   => ! empty( $settings['shop']['mini_cart_show_coupon'] ),
+			),
+			'urls'     => jluxe_public_urls(),
+			'sms'      => jluxe_get_sms_public_settings(),
+			'rest'     => array(
+				'root'       => esc_url_raw( rest_url( 'jluxe/v1/' ) ),
+				'sessionUrl' => admin_url( 'admin-ajax.php' ),
+			),
+			'siteName' => $settings['identity']['site_name'],
+		);
+		$header = $settings['header'] ?? array();
+		$chrome_settings = array(
+			'logoUrl' => jluxe_get_logo_url(),
+			'mobileLogoUrl' => jluxe_get_mobile_logo_url(),
+			'logoImage' => jluxe_get_logo_image_data(),
+			'mobileLogoImage' => jluxe_get_mobile_logo_image_data(),
+			'auth' => array(
+				'isLoggedIn' => is_user_logged_in(),
+				'registrationEnabled' => jluxe_registration_enabled(),
+				'otpOnly' => ! empty( $settings['sms']['otp_only'] ) && jluxe_otp_available(),
+			),
+			'mobile' => $settings['mobile'] ?? array(),
+			'header' => array_intersect_key( $header, array_fill_keys( array(
+				'show_search_desktop', 'show_account_desktop', 'show_account_mobile',
+				'show_cart_desktop', 'show_cart_mobile', 'show_search_mobile',
+				'search_placeholder', 'trending_searches',
+			), true ) ),
+			'megaMenu' => array( 'categories' => function_exists( 'jluxe_get_mega_menu_categories' ) ? jluxe_get_mega_menu_categories() : array(), 'url' => function_exists( 'jluxe_header_categories_url' ) ? jluxe_header_categories_url() : jluxe_shop_url() ),
+			'search' => array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'jluxe_search' ) ),
+			'navigation' => array( 'prefetch' => ! empty( $settings['performance']['page_prefetch'] ) ),
+		);
+		wp_add_inline_script( 'jluxe-main', 'window.JLuxeCheckoutChromeSettings = ' . wp_json_encode( $chrome_settings ) . ';', 'before' );
+	} else {
+		$categories_menu = jluxe_categories_mega_menu_config();
+		$public_settings = array(
 			'logoUrl'          => jluxe_get_logo_url(),
 			'mobileLogoUrl'    => jluxe_get_mobile_logo_url(),
 			'logoImage'        => jluxe_get_logo_image_data(),
@@ -3506,8 +3550,9 @@ function jluxe_localize_public_settings(): void {
 				'initialCount' => function_exists( 'WC' ) && WC()->cart ? WC()->cart->get_cart_contents_count() : 0,
 				'showCoupon'   => ! empty( $settings['shop']['mini_cart_show_coupon'] ),
 			),
-		)
-	);
+		);
+	}
+	wp_localize_script( 'jluxe-main', 'JLuxeThemeSettings', $public_settings );
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_localize_public_settings', 21 );
 

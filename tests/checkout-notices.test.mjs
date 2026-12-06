@@ -7,6 +7,9 @@ import jqueryFactory from "jquery";
 
 const source = fs.readFileSync(new URL("../assets/js/checkout-notices.js", import.meta.url), "utf8");
 const classicTemplate = fs.readFileSync(new URL("../woocommerce/checkout/form-checkout.php", import.meta.url), "utf8");
+const reviewOrderTemplate = fs.readFileSync(new URL("../woocommerce/checkout/review-order.php", import.meta.url), "utf8");
+const cartTotalsTemplate = fs.readFileSync(new URL("../woocommerce/cart/cart-totals.php", import.meta.url), "utf8");
+const cartTemplate = fs.readFileSync(new URL("../woocommerce/cart/cart.php", import.meta.url), "utf8");
 const themeStyles = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
 const storefrontStyles = readStorefrontCss();
 
@@ -17,23 +20,19 @@ test("WooCommerce info notices preserve the currency rendered by wc_price", () =
   assert.doesNotMatch(infoPriceStyles, /\.woocommerce-Price-amount::after\s*\{[^}]*content\s*:/i);
 });
 
-test("the classic checkout keeps its payment form available without JavaScript and enhances it into steps when scripts run", () => {
+test("coupon entry stays on the cart; cart and checkout render WooCommerce coupon amounts without a duplicate minus", () => {
   const paymentColumn = classicTemplate.indexOf('<div id="jluxe-payment-column">');
-  const paymentSubmit = classicTemplate.indexOf('<div id="jluxe-payment-submit">');
-  assert.ok(paymentColumn >= 0, "the no-JavaScript form starts with payment visible");
-  assert.ok(paymentSubmit >= 0, "the no-JavaScript place-order controls start visible");
-  assert.match(classicTemplate, /فرم کامل به‌صورت یک‌صفحه‌ای نمایش داده شده/);
-  assert.match(classicTemplate, /checkout_no_js_notice/);
-
-  const couponWidget = classicTemplate.indexOf("data-classic-checkout-coupon", paymentColumn);
   const nativePayment = classicTemplate.indexOf("woocommerce_checkout_payment()", paymentColumn);
-  assert.ok(couponWidget > paymentColumn && couponWidget < nativePayment, "the replacement coupon UI appears in the payment step");
-  assert.match(classicTemplate, /function_exists\( 'wc_coupons_enabled' \) && wc_coupons_enabled\(\)/);
-  assert.match(classicTemplate, /data-classic-checkout-coupon-input/);
-  assert.match(classicTemplate, /data-classic-checkout-coupon-apply/);
-  assert.match(classicTemplate, /data-classic-checkout-coupon-status/);
+  assert.ok(paymentColumn >= 0 && nativePayment > paymentColumn, "payment methods remain in the payment column");
+  assert.doesNotMatch(classicTemplate, /data-classic-checkout-coupon|jluxe-checkout-coupon/);
+  assert.match(reviewOrderTemplate, /wc_cart_totals_coupon_html\( \$coupon \)/);
+  assert.doesNotMatch(reviewOrderTemplate, /<span>-<\?php\s+wc_cart_totals_coupon_html/);
+  assert.match(cartTotalsTemplate, /wc_cart_totals_coupon_html\( \$coupon \)/);
+  assert.doesNotMatch(cartTotalsTemplate, /<span>-<\?php\s+wc_cart_totals_coupon_html/);
+  assert.match(cartTemplate, /name="coupon_code"/);
+  assert.match(cartTemplate, /name="apply_coupon"/);
   assert.match(storefrontStyles, /body\.woocommerce-checkout \.woocommerce-form-coupon-toggle[\s\S]*?display: none;/);
-  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-suppressed-notice[\s\S]*?display: none;/);
+  assert.doesNotMatch(source, /apply_coupon|applied_coupon_in_checkout|errored_coupon_in_checkout|aria-busy|is-loading/);
 });
 
 function bootClassicCheckout() {
@@ -48,17 +47,8 @@ function bootClassicCheckout() {
         <nav class="jluxe-checkout-stepper"><ol><li aria-current="step" data-jluxe-step="shipping">اطلاعات ارسال</li><li data-jluxe-step="payment">پرداخت</li></ol></nav>
         <form class="checkout woocommerce-checkout">
           <div id="customer_details">اطلاعات ارسال</div>
-          <div id="jluxe-payment-column" hidden>
-            <section class="jluxe-checkout-coupon" data-classic-checkout-coupon>
-              <label for="jluxe-classic-checkout-coupon-code">کد تخفیف</label>
-              <input id="jluxe-classic-checkout-coupon-code" data-classic-checkout-coupon-input aria-describedby="jluxe-classic-checkout-coupon-status">
-              <button type="button" data-classic-checkout-coupon-apply>اعمال کد</button>
-              <p id="jluxe-classic-checkout-coupon-status" data-classic-checkout-coupon-status role="status" aria-live="polite" hidden></p>
-            </section>
-            <div id="payment" style="display:none">روش پرداخت</div>
-          </div>
+          <div id="jluxe-payment-column" hidden><div id="payment" style="display:none">روش پرداخت</div></div>
         </form>
-        <form class="checkout_coupon" style="display:none"><input name="coupon_code"><button type="submit">اعمال کد</button></form>
       </div>
     </body></html>`,
     { url: "https://shop.test/checkout/", runScripts: "outside-only" },
@@ -66,26 +56,19 @@ function bootClassicCheckout() {
   const { window } = dom;
   const $ = jqueryFactory(window);
   window.jQuery = $;
-  const document = window.document;
-  let nativeSubmissions = 0;
-  $(document.querySelector("form.checkout_coupon")).on("submit.test", (event) => {
-    event.preventDefault();
-    nativeSubmissions += 1;
-  });
   window.eval(source);
-  return { dom, window, document, $, nativeSubmissions: () => nativeSubmissions };
+  return { dom, window, document: window.document, $ };
 }
 
-test("classic checkout removes the cashback notice from the DOM and hides only the default coupon prompt, including after WooCommerce refreshes", (t) => {
+test("checkout removes only the repeated cashback notice and retains WooCommerce coupon access, including after refreshes", (t) => {
   const { dom, document, $ } = bootClassicCheckout();
   t.after(() => dom.window.close());
 
-  // 1.7.357: اعلان کش‌بک کاملاً از DOM حذف می‌شود (نه فقط مخفی).
-  assert.equal(document.querySelector("[data-test-cashback]"), null, "the cashback notice is removed from the DOM entirely");
+  assert.equal(document.querySelector("[data-test-cashback]"), null, "the repeated cashback notice is removed from the DOM");
   const toggle = document.querySelector(".woocommerce-form-coupon-toggle");
   const unrelated = document.querySelector("[data-test-other-notice]");
-  assert.equal(toggle.hidden, true);
-  assert.equal(toggle.getAttribute("aria-hidden"), "true");
+  assert.equal(toggle.hidden, false, "checkout coupon access remains available");
+  assert.notEqual(toggle.getAttribute("aria-hidden"), "true");
   assert.equal(unrelated.hidden, false, "unrelated notices stay visible");
   assert.equal(document.querySelector(".jluxe-checkout-stepper [aria-current=step]").textContent, "اطلاعات ارسال");
   assert.equal(document.querySelector("#jluxe-payment-column").hidden, true, "notice handling leaves the classic step flow unchanged");
@@ -100,46 +83,11 @@ test("classic checkout removes the cashback notice from the DOM and hides only t
   document.querySelector(".woocommerce").append(refreshedToggle);
   $(document.body).trigger("updated_checkout");
   assert.equal(refreshedCashback.isConnected, false, "a refreshed cashback notice is removed again on update");
-  assert.equal(refreshedToggle.hidden, true);
-  assert.equal(refreshedToggle.getAttribute("aria-hidden"), "true");
+  assert.equal(refreshedToggle.hidden, false);
+  assert.notEqual(refreshedToggle.getAttribute("aria-hidden"), "true");
 });
 
-test("classic payment-step coupon control proxies the native WooCommerce form and reports results accessibly", (t) => {
-  const { dom, window, document, $, nativeSubmissions } = bootClassicCheckout();
-  t.after(() => dom.window.close());
-
-  const couponInput = document.querySelector("[data-classic-checkout-coupon-input]");
-  const applyButton = document.querySelector("[data-classic-checkout-coupon-apply]");
-  const status = document.querySelector("[data-classic-checkout-coupon-status]");
-  const nativeInput = document.querySelector('form.checkout_coupon input[name="coupon_code"]');
-
-  couponInput.value = "SAVE10";
-  applyButton.click();
-  assert.equal(nativeInput.value, "SAVE10");
-  assert.equal(nativeSubmissions(), 1, "the standard WooCommerce coupon submit handler is used");
-  assert.equal(couponInput.disabled, true);
-  assert.equal(applyButton.getAttribute("aria-busy"), "true");
-  assert.equal(status.textContent, "در حال بررسی کد تخفیف…");
-  $(document.body).trigger("applied_coupon_in_checkout", ["save10"]);
-  assert.equal(status.textContent, "کد تخفیف با موفقیت اعمال شد.");
-  assert.equal(status.hidden, false);
-  assert.equal(couponInput.value, "");
-  assert.equal(couponInput.disabled, false);
-  assert.equal(applyButton.disabled, false);
-  assert.equal(applyButton.hasAttribute("aria-busy"), false);
-
-  couponInput.value = "INVALID";
-  applyButton.click();
-  $(document.body).trigger("errored_coupon_in_checkout", ["invalid"]);
-  $(document.body).trigger("applied_coupon_in_checkout", ["INVALID"]);
-  assert.equal(status.textContent, "این کد تخفیف قابل اعمال نیست؛ کد را بررسی کنید.");
-  assert.equal(status.hidden, false);
-  assert.equal(couponInput.value, "INVALID", "a rejected code stays available for correction");
-  assert.equal(couponInput.disabled, false);
-
-  couponInput.value = "";
-  applyButton.click();
-  assert.equal(status.textContent, "کد تخفیف را وارد کنید.");
-  assert.equal(couponInput.disabled, false);
-  assert.equal(nativeSubmissions(), 2);
+test("order-pay endpoint is excluded from the OTP login redirect", () => {
+  const php = fs.readFileSync(new URL("../inc/checkout-login.php", import.meta.url), "utf8");
+  assert.match(php, /is_wc_endpoint_url\( 'order-pay' \)/);
 });

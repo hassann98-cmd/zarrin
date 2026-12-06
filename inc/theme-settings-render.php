@@ -1285,7 +1285,7 @@ function jluxe_render_colors_typography_page(): void {
 									<option value="neumorphism" <?php selected( $settings['visual_design']['variant'] ?? 'current', 'neumorphism' ); ?>>نئومورفیسم — سطح‌های نرم و برجسته (اختیاری)</option>
 									<option value="warm_sage_walnut" <?php selected( $settings['visual_design']['variant'] ?? 'current', 'warm_sage_walnut' ); ?>>مریم‌گلی و گردویی — پالت لوکس و گرم (اختیاری)</option>
 								</select>
-								<p class="description">طرح نئومورفیسم، سطح‌های برجسته و فرورفتهٔ لطیف را با پس‌زمینهٔ سبز نعنایی، تأکیدهای فیروزه‌ای و مرجانیِ شاد و کنتراست خوانا روی هدر، صفحهٔ اصلی، بلاگ، فروشگاه، محصول، سبد، تسویه‌حساب، حساب کاربری و فوتر اعمال می‌کند. این لایه فقط ظاهر را عوض می‌کند و محتوا، چیدمان واکنش‌گرا و رفتارها را دست‌نخورده می‌گذارد. برای بازگشت فوری، «نسخهٔ فعلی سایت» را انتخاب و ذخیره کنید؛ هیچ تنظیم رنگ یا داده‌ای حذف نمی‌شود. در طرح خانهٔ رنگی، پالت سبز، کرم و سفالی اولویت دارد و با بازگشت به نسخهٔ فعلی رنگ‌های ذخیره‌شده دوباره اعمال می‌شوند. این طرح الهام‌گرفته از Canva است، اما در Canva ساخته نشده و از فایل یا قالب اختصاصی آن استفاده نمی‌کند.</p>
+								<p class="description">نئومورفیسم یک تم بصریِ اختیاری و مستقل است: پس‌زمینهٔ آبی‌ـ‌طوسی، سطح‌های سفیدِ سرد، آبی کبالت و گرادیان آبی را با سایه‌های نرم اعمال می‌کند. این استایل فقط وقتی همین گزینه انتخاب شود بارگذاری می‌شود؛ حالت «نسخهٔ فعلی سایت» پیش‌فرض می‌ماند و هیچ استایل یا محتوایی از آن تغییر نمی‌کند. انتخاب‌های دیگرِ هدر، فوتر و کارت محصول نیز حفظ می‌شوند. برای بازگشت، «نسخهٔ فعلی سایت» را انتخاب و ذخیره کنید؛ هیچ تنظیم رنگ یا داده‌ای حذف نمی‌شود. طرح Canva نیز مستقل از این گزینه است و فایل یا قالب اختصاصی Canva به‌کار نمی‌برد.</p>
 							</td>
 						</tr>
 					</table>
@@ -1995,7 +1995,7 @@ function jluxe_render_checkout_payment_adjustments( array $checkout_settings ): 
 
 	?>
 	<h3>تغییر مبلغ بر اساس روش پرداخت</h3>
-	<p class="description">برای هر درگاه می‌توانید کارمزد/افزایش یا تخفیف ثابت و درصدی تعریف کنید. مبلغ ثابت با واحد پول فروشگاه است و درصد حداکثر ۱۰۰٪ می‌شود؛ مبنای درصد، جمع کالاها پس از تخفیف کوپن و پیش از هزینهٔ ارسال و مالیات است. تخفیف از جمع کالاها بیشتر نمی‌شود و هزینهٔ افزوده‌شده مشمول مالیات جداگانه نیست. تغییر مبلغ فقط هنگام انتخاب درگاه در تسویه‌حساب اعمال می‌شود و درگاه بدون تنظیم فعال، مبلغ را تغییر نمی‌دهد.</p>
+	<p class="description">برای هر درگاه می‌توانید کارمزد/افزایش یا تخفیف ثابت و درصدی تعریف کنید. مبلغ ثابت با واحد پول فروشگاه است و درصد حداکثر ۱۰۰٪ می‌شود؛ مبنای درصد، جمع کالاها پس از تخفیف کوپن و پیش از هزینهٔ ارسال و مالیات است. تخفیف از جمع کالاها بیشتر نمی‌شود و هزینهٔ افزوده‌شده مشمول مالیات جداگانه نیست. اثر تنظیم‌شده هنگام محاسبهٔ نهایی سفارش در سمت سرور اعمال می‌شود؛ برای جلوگیری از بارگذاری دوبارهٔ جمع سفارش، مبلغِ پیش‌نمایش با تغییر درگاه به‌روزرسانی نمی‌شود. درگاه بدون تنظیم فعال، مبلغ را تغییر نمی‌دهد.</p>
 	<?php if ( empty( $rows ) ) : ?>
 		<p class="description">درگاه پرداختی برای تنظیم پیدا نشد. با نصب یا فعال‌سازی درگاه، تنظیم آن در این‌جا نمایش داده می‌شود.</p>
 	<?php else : ?>
@@ -2104,17 +2104,7 @@ function jluxe_render_cart_checkout_page(): void {
 
 			<h2>تسویه‌حساب</h2>
 			<table class="form-table" role="presentation">
-				<tr>
-					<th scope="row">چیدمان تسویه‌حساب</th>
-					<td>
-						<label><input type="radio" name="cart_checkout[checkout_layout]" value="classic" <?php checked( 'classic', (string) ( $cart['checkout_layout'] ?? 'classic' ) ); ?> /> طرح فعلی (کلاسیک)</label><br />
-						<label><input type="radio" name="cart_checkout[checkout_layout]" value="guided" <?php checked( 'guided', (string) ( $cart['checkout_layout'] ?? 'classic' ) ); ?> /> تسویه‌حساب مرحله‌ای (موبایل‌محور)</label>
-						<p class="description">طرح کلاسیک، پیش‌فرض و انتخاب‌پذیر باقی می‌ماند. طرح مرحله‌ای خرید را به دو بخش «اطلاعات ارسال» و «شیوهٔ پرداخت» تقسیم می‌کند و فیلدها، نرخ‌های واقعی ارسال، جمع سفارش، تخفیف‌ها و درگاه‌های WooCommerce را حفظ می‌کند.</p>
-					</td>
-				</tr>
-				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_map_enabled', 'انتخاب موقعیت روی نقشه در طرح مرحله‌ای' ); ?>
-				<tr><th scope="row"></th><td><p class="description">نقشه با داده‌های OpenStreetMap و بدون کلید API بارگیری می‌شود؛ کاشی‌های نقشه فقط پس از بازکردن نقشه درخواست می‌شوند. در صورت جست‌وجوی شهر/محله، همان عبارت جست‌وجو به سرویس عمومی Nominatim فرستاده می‌شود. آدرس خیابان و پلاک برای محاسبهٔ ارسال همچنان باید در فیلد متنی ثبت شود.</p></td></tr>
-				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'show_stepper', 'نوار مراحل خرید در طرح کلاسیک' ); ?>
+				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'show_stepper', 'نوار مراحل خرید' ); ?>
 				<tr>
 					<th scope="row">سازگاری افزونه‌های مینی‌سبد</th>
 					<td>
@@ -2128,13 +2118,12 @@ function jluxe_render_cart_checkout_page(): void {
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_payment_warning_enabled', 'هشدار پیش از پرداخت در طرح کلاسیک' ); ?>
 			</table>
 			<h3>فیلدهای اجباریِ تسویه‌حساب</h3>
-			<p class="description">نام، نام خانوادگی، موبایل و آدرس برای بخش‌های صورتحساب و نشانیِ ارسال جداگانه قابل تنظیم‌اند. استان و شهر همیشه باید انتخاب شوند. اگر این گزینه روشن باشد، کد پستی با انتخاب روش «ادارهٔ پست» اجباری می‌شود و راهنما داخل کادر دیده می‌شود؛ برای تیپاکس و چاپار اختیاری است. با خاموش‌کردن گزینه، کد پستی برای همهٔ روش‌ها اختیاری می‌ماند.</p>
+			<p class="description">نام، نام خانوادگی، موبایل و آدرس برای بخش‌های صورتحساب و نشانیِ ارسال جداگانه قابل تنظیم‌اند. استان و شهر همیشه باید انتخاب شوند. کد پستی اختیاری است؛ برای ارسال با ادارهٔ پست، شرکت پست برای تحویل مرسوله به کد پستی نیاز دارد.</p>
 			<table class="form-table" role="presentation">
 				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_first_name', 'نام' ); ?>
 				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_last_name', 'نام خانوادگی' ); ?>
 				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_phone', 'شمارهٔ موبایل' ); ?>
 				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_address', 'آدرس' ); ?>
-				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_postcode_for_post', 'کد پستی برای ارسال پستی اجباری باشد' ); ?>
 			</table>
 			<table class="form-table" role="presentation">
 				<?php
@@ -2156,7 +2145,6 @@ function jluxe_render_cart_checkout_page(): void {
 					'checkout_postcode_label'           => array( 'برچسب کد پستی', false ),
 					'checkout_address_label'            => array( 'برچسب آدرس', false ),
 					'checkout_landline_label'           => array( 'برچسب تلفن ثابت', false ),
-					'checkout_create_account_label'     => array( 'برچسب ایجاد حساب کاربری', false ),
 					'checkout_summary_heading'          => array( 'عنوان خلاصهٔ سفارش', false ),
 					'checkout_shipping_heading'         => array( 'عنوان انتخاب روش ارسال', false ),
 					'checkout_shipping_error'           => array( 'پیام خطای انتخاب روش ارسال', false ),
@@ -3093,7 +3081,7 @@ function jluxe_render_advanced_page(): void {
 					<h3>تنظیمات</h3>
 					<table class="form-table" role="presentation">
 						<tr><th scope="row">نرمی جابه‌جایی صفحات</th><td><label><input type="checkbox" name="performance[page_transitions]" value="1" <?php checked( $perf['page_transitions'] ?? true ); ?> /> انتقال محوشوندهٔ کوتاه و نشانگر گرافیکی فوری هنگام لمس لینک، در موبایل و دسکتاپ</label><p class="description">بدون تغییر HTML و مسیریابی وردپرس؛ کاهش حرکت مرورگر رعایت می‌شود. سبد، پرداخت و حساب مستثنا هستند.</p></td></tr>
-                        <tr><th scope="row">پیش‌دریافت محدود صفحات</th><td><label><input type="checkbox" name="performance[page_prefetch]" value="1" <?php checked( $perf['page_prefetch'] ?? true ); ?> /> پیش‌دریافت لینک محصول و خانه برای مهمان با قصد لمس/فوکوس (حداکثر دو صفحه)</label><p class="description">لینک‌های عملیاتی، اتصال ضعیف و حالت صرفه‌جویی داده مستثنا هستند.</p></td></tr>
+                        <tr><th scope="row">پیش‌دریافت محدود صفحات</th><td><label><input type="checkbox" name="performance[page_prefetch]" value="1" <?php checked( $perf['page_prefetch'] ?? true ); ?> /> پیش‌دریافت تأخیریِ مقصدهای بعدی برای مهمان</label><p class="description">پس از بارگذاری کامل صفحه و در زمان بیکاری، حداکثر دو لینک محصول یا مطلب آماده می‌شوند؛ خانه و لینک‌های دارای قصد لمس/فوکوس نیز با محدودیت انجام می‌شوند. سبد، تسویه‌حساب، حساب، فرم‌های نشانی/استان/شهر، لینک‌های عملیاتی، اتصال ضعیف و حالت صرفه‌جویی داده مستثنا هستند.</p></td></tr>
                         <tr>
 							<th scope="row">غیرفعال‌سازی اسکریپت ایموجی وردپرس</th>
 							<td><label><input type="checkbox" name="performance[disable_emojis]" value="1" <?php checked( $perf['disable_emojis'] ); ?> /> کاهش یک درخواست JS/CSS اضافه در هر صفحه</label></td>
