@@ -112,7 +112,7 @@ test("requested active, inactive, unavailable and compact controls have distinct
   assert.equal(declaration(unavailable, "box-shadow").value, "none");
   assert.equal(declaration(unavailable, "opacity").value, "0.78");
   assert.doesNotMatch(declaration(unavailable, "background").value, /gradient/i);
-  assert.match(theme, /\.jluxe-mobile-nav-item\s*\{[^}]*border: 1px solid var\(--neu-hairline\)[^}]*box-shadow: none/s);
+  assert.match(theme, /\.jluxe-mobile-nav-item\s*\{[^}]*border: 0[^}]*box-shadow: none/s);
   assert.match(theme, /\.jluxe-mobile-nav-item:is\(\[aria-current="page"\], \[data-jluxe-drawer-open="true"\]\)[^{]*\{[^}]*background: var\(--neu-accent-gradient\)[^}]*box-shadow: var\(--neu-accent-glow\)/s);
   assert.match(theme, /\.jluxe-filter-chip:is\(\.is-active, \[aria-pressed="true"\]\)[^{]*\{[^}]*background: var\(--neu-accent-gradient\)/s);
   assert.match(theme, /\.jluxe-checkout-addresses__action\s*\{[^}]*box-shadow: none/s);
