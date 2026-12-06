@@ -245,14 +245,16 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 			// نیست)؛ فقط خریدِ مهمان (بدون حساب) به صفحه‌ی پیگیریِ عمومی می‌ره.
 			$jluxe_ty_track_url = jluxe_route_url( 'thankyou_orders' );
 			?>
-			<div class="mt-6 flex flex-col gap-3 sm:flex-row">
-				<a href="<?php echo esc_url( $jluxe_ty_track_url ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl bg-primary px-6 text-button text-primary-foreground transition-colors hover:bg-primary-hover">پیگیری سفارش</a>
-				<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">ادامه‌ی خرید</a>
-			</div>
 			<?php if ( $jluxe_ty_cancelled ) : ?>
-				<div class="mt-3 flex flex-col gap-3 sm:flex-row" data-jluxe-cancelled-order-recovery>
+				<div class="mt-6 flex flex-col gap-3 sm:flex-row" data-jluxe-cancelled-order-recovery>
 					<a href="<?php echo esc_url( wc_get_cart_url() ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">بازگشت به سبد خرید</a>
 					<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">بازگشت به فروشگاه</a>
+					<a href="<?php echo esc_url( $jluxe_ty_track_url ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl bg-primary px-6 text-button text-primary-foreground transition-colors hover:bg-primary-hover">پیگیری سفارش</a>
+				</div>
+			<?php else : ?>
+				<div class="mt-6 flex flex-col gap-3 sm:flex-row">
+					<a href="<?php echo esc_url( $jluxe_ty_track_url ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl bg-primary px-6 text-button text-primary-foreground transition-colors hover:bg-primary-hover">پیگیری سفارش</a>
+					<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="flex h-12 flex-1 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">ادامه‌ی خرید</a>
 				</div>
 			<?php endif; ?>
 

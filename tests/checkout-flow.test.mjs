@@ -16,6 +16,7 @@ const checkoutLoginScript = fs.readFileSync(new URL("../assets/js/checkout-login
 const reviewOrderTemplate = fs.readFileSync(new URL("../woocommerce/checkout/review-order.php", import.meta.url), "utf8");
 const paymentTemplate = fs.readFileSync(new URL("../woocommerce/checkout/payment.php", import.meta.url), "utf8");
 const paymentMethodTemplate = fs.readFileSync(new URL("../woocommerce/checkout/payment-method.php", import.meta.url), "utf8");
+const thankyouTemplate = fs.readFileSync(new URL("../woocommerce/checkout/thankyou.php", import.meta.url), "utf8");
 const shippingTemplate = fs.readFileSync(new URL("../woocommerce/cart/cart-shipping.php", import.meta.url), "utf8");
 const paginationTemplate = fs.readFileSync(new URL("../woocommerce/loop/pagination.php", import.meta.url), "utf8");
 const paymentSource = readWooCommerceSource();
@@ -68,12 +69,12 @@ const cityMap = {
   KHZ: ["اهواز", "آبادان"],
 };
 
-function bootCity({ state = "THR", initialCity = "", map = cityMap, copy = {} } = {}) {
+function bootCity({ state = "THR", initialCity = "", map = cityMap, copy = {}, checkout = false } = {}) {
   const cityOption = initialCity
     ? `<option value="${initialCity}" selected>${initialCity}</option>`
     : "";
   const dom = new JSDOM(
-    `<!doctype html><html><body>
+    `<!doctype html><html><body>${checkout ? '<form class="checkout">' : ""}
       <p class="form-row validate-required" id="billing_state_field">
         <label for="billing_state">استان</label>
         <select id="billing_state" name="billing_state" aria-required="true">
@@ -88,7 +89,7 @@ function bootCity({ state = "THR", initialCity = "", map = cityMap, copy = {} } 
         <select id="billing_city" name="billing_city" aria-required="true">
           <option value="">ابتدا استان را انتخاب کنید</option>${cityOption}
         </select>
-      </p>
+      </p>${checkout ? "</form>" : ""}
     </body></html>`,
     { url: "https://shop.test/checkout/", runScripts: "outside-only" },
   );
@@ -176,7 +177,7 @@ function bootCheckout({
       </section>`
     : "";
   const paymentMarkup = paymentMethods
-    .map((method) => `<input class="payment_method" type="radio" name="payment_method" value="${method}">`)
+    .map((method) => `<li><input class="payment_method" type="radio" name="payment_method" value="${method}"><div class="payment_box payment_method_${method}" style="display:none"></div></li>`)
     .join("") + (unavailablePaymentMethods ? '<li data-jluxe-no-payment-methods><p>درگاه پرداخت در دسترس نیست.</p></li>' : "");
   const cityMarkup = requiredCity
     ? `<p class="form-row validate-required" id="billing_city_field">
@@ -216,6 +217,7 @@ function bootCheckout({
                 <button id="place_order" name="woocommerce_checkout_place_order" type="submit" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary">ثبت سفارش</button>
               </div>
             </div>
+            <input type="hidden" name="jluxe_payment_method_touched" value="0">
             <input type="hidden" name="woocommerce-process-checkout-nonce" value="test-nonce">
           </div>
         </div>
@@ -806,12 +808,10 @@ test("R541 changing gateway clears stale errors without refreshing totals or sho
   const [bank, installments] = window.document.querySelectorAll("input.payment_method");
   const paymentError = window.document.querySelector("[data-jluxe-payment-error]");
   paymentError.hidden = false;
-  bank.checked = true;
-  bank.dispatchEvent(new window.Event("change", { bubbles: true }));
+  bank.click();
   assert.equal(paymentError.hidden, true, "a gateway change clears a previous validation message");
-  bank.dispatchEvent(new window.Event("change", { bubbles: true }));
-  installments.checked = true;
-  installments.dispatchEvent(new window.Event("change", { bubbles: true }));
+  bank.click();
+  installments.click();
   assert.equal(refreshes, 0, "gateway selection alone never requests an order-review refresh");
   assert.equal(window.document.getElementById("place_order").disabled, false, "the selection does not lock place-order");
   assert.equal(window.document.getElementById("place_order").hasAttribute("aria-busy"), false);
@@ -857,14 +857,174 @@ test("checkout tells the customer exactly which required field is empty", (t) =>
   assert.equal(activeStep(document), "shipping", "a missing field blocks advancement");
 });
 
+test("checkout province and city survive ordinary pageshow and clear only on BFCache restore", (t) => {
+  const { window, state, city } = bootCity({ checkout: true });
+  t.after(() => window.close());
+  state.value = "THR";
+  state.dispatchEvent(new window.CustomEvent("jluxe:apply-saved-location", { bubbles: true, detail: { city: "تهران", cityName: "تهران" } }));
+  state.dispatchEvent(new window.Event("change", { bubbles: true }));
+  city.value = "تهران";
+  assert.equal(state.value, "THR");
+  assert.equal(city.value, "تهران");
+  window.dispatchEvent(new window.PageTransitionEvent("pageshow", { persisted: false }));
+  assert.equal(state.value, "THR", "a normal page load must not discard a saved or manually selected province");
+  assert.equal(city.value, "تهران", "a normal page load must not discard its city");
+  window.dispatchEvent(new window.PageTransitionEvent("pageshow", { persisted: true }));
+  assert.equal(state.value, "", "the cleanup is reserved for a BFCache restoration");
+  assert.equal(city.value, "");
+});
+
+test("payment back action remains live after the payment-submit fragment is replaced", (t) => {
+  const { window, $ } = bootCheckout({ shippingChecked: true, paymentMethods: ["bank", "installments"] });
+  t.after(() => window.close());
+  const { document } = window;
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  assert.equal(activeStep(document), "payment");
+  const submit = document.getElementById("jluxe-payment-submit");
+  submit.outerHTML = `<div id="jluxe-payment-submit"><button type="button" data-jluxe-checkout-back hidden>بازگشت تازه</button><button id="place_order" type="submit">ثبت</button></div>`;
+  $(document.body).trigger("update_checkout");
+  $(document.body).trigger("updated_checkout");
+  const replacement = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
+  assert.equal(replacement.hidden, false, "updated_checkout syncs visibility on the replacement node");
+  replacement.click();
+  assert.equal(activeStep(document), "shipping", "delegated click handling routes the new button back to shipping");
+  assert.equal(replacement.hidden, true);
+});
+
+test("logged-in identity validation opens the address editor and focuses the missing field", (t) => {
+  const { window } = bootCheckout({ shippingChecked: true });
+  t.after(() => window.close());
+  const { document } = window;
+  document.getElementById("customer_details").insertAdjacentHTML("afterbegin", `
+    <section data-jluxe-address-selector>
+      <p data-jluxe-address-selection-status hidden></p>
+      <article data-jluxe-address-card>
+        <input type="radio" data-jluxe-address-option checked>
+        <button type="button" data-jluxe-address-edit>ویرایش</button>
+        <span data-jluxe-address-data hidden>{"id":7,"first_name":"","last_name":"نام خانوادگی","phone":"09123456789"}</span>
+      </article>
+      <button type="button" data-jluxe-address-toggle>افزودن نشانی</button>
+      <div data-jluxe-address-modal hidden>
+        <button type="button" data-jluxe-address-close>بستن</button>
+        <form data-jluxe-address-form hidden>
+          <div class="jluxe-checkout-addresses__field"><label for="identity-first">نام</label><input id="identity-first" data-jluxe-identity-field="first_name" data-jluxe-identity-required="1" value=""></div>
+          <input data-jluxe-identity-field="last_name" data-jluxe-identity-required="1" value="نام خانوادگی">
+          <input data-jluxe-identity-field="phone" data-jluxe-identity-required="1" value="09123456789">
+          <button type="button" data-jluxe-address-save>ذخیره</button>
+        </form>
+      </div>
+    </section>
+  `);
+  window.eval(checkoutLoginScript);
+  document.dispatchEvent(new window.Event("DOMContentLoaded", { bubbles: true }));
+  const edit = document.querySelector("[data-jluxe-address-edit]");
+  const modal = document.querySelector("[data-jluxe-address-modal]");
+  const addressForm = document.querySelector("[data-jluxe-address-form]");
+  // Mirror the address editor's modal state transition while retaining the real
+  // checkout-login.js click handlers and real checkout validation code.
+  edit.addEventListener("click", () => { modal.hidden = false; addressForm.hidden = false; });
+  const firstName = document.getElementById("identity-first");
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  assert.equal(activeStep(document), "shipping");
+  assert.equal(modal.hidden, false, "validation opens the selected card editor automatically");
+  assert.equal(document.querySelector("[data-jluxe-address-selection-status]").hidden, false, "the selector presents a visible explanation");
+  assert.equal(firstName.getAttribute("aria-invalid"), "true");
+  assert.equal(document.activeElement, firstName, "focus lands on the missing identity value");
+  assert.ok(edit);
+  assert.match(document.querySelector("[data-jluxe-required-error]").textContent, /کادر «نام» خالی است/);
+
+  const noCard = bootCheckout({ shippingChecked: true });
+  t.after(() => noCard.window.close());
+  const noCardDocument = noCard.window.document;
+  noCardDocument.getElementById("customer_details").insertAdjacentHTML("afterbegin", `
+    <section data-jluxe-address-selector>
+      <p data-jluxe-address-selection-status hidden></p>
+      <button type="button" data-jluxe-address-toggle>افزودن نشانی</button>
+      <div data-jluxe-address-modal hidden><form data-jluxe-address-form hidden>
+        <div class="jluxe-checkout-addresses__field"><label for="new-identity-first">نام</label><input id="new-identity-first" data-jluxe-identity-field="first_name" data-jluxe-identity-required="1" value=""></div>
+      </form></div>
+    </section>
+  `);
+  const addAddress = noCardDocument.querySelector("[data-jluxe-address-toggle]");
+  const addModal = noCardDocument.querySelector("[data-jluxe-address-modal]");
+  const addForm = noCardDocument.querySelector("[data-jluxe-address-form]");
+  addAddress.addEventListener("click", () => { addModal.hidden = false; addForm.hidden = false; });
+  noCardDocument.querySelector("[data-jluxe-checkout-next]").click();
+  assert.equal(addModal.hidden, false, "with no selected card, validation opens the new-address form");
+  assert.equal(noCardDocument.querySelector("[data-jluxe-address-selection-status]").hidden, false, "the visible status survives the toggle's normal clearing behavior");
+  assert.equal(noCardDocument.activeElement, noCardDocument.getElementById("new-identity-first"));
+});
+
+test("payment gateway selection is valid and survives updated_checkout for one or many gateways", (t) => {
+  const single = bootCheckout({ shippingChecked: true, paymentMethods: ["bank"] });
+  t.after(() => single.window.close());
+  const singleDocument = single.window.document;
+  let sole = singleDocument.querySelector("input.payment_method");
+  assert.equal(sole.checked, true, "the sole active gateway is automatically selected on entry");
+  assert.equal(singleDocument.querySelector('[name="jluxe_payment_method_touched"]').value, "1");
+  assert.equal(sole.closest("li").querySelector(".payment_box").style.display, "block");
+  singleDocument.getElementById("payment").innerHTML = '<li><input class="payment_method" type="radio" name="payment_method" value="bank"><div class="payment_box" style="display:none"></div></li>';
+  single.$(singleDocument.body).trigger("updated_checkout");
+  sole = singleDocument.querySelector("input.payment_method");
+  assert.equal(sole.checked, true, "the replacement single gateway remains selected");
+  assert.equal(singleDocument.querySelector('[name="jluxe_payment_method_touched"]').value, "1");
+  assert.equal(sole.closest("li").querySelector(".payment_box").style.display, "block");
+  singleDocument.getElementById("payment").innerHTML = '<li><input class="payment_method" type="radio" name="payment_method" value="bank"><div class="payment_box" style="display:none"></div></li><li><input class="payment_method" type="radio" name="payment_method" value="installments"><div class="payment_box" style="display:none"></div></li>';
+  single.$(singleDocument.body).trigger("updated_checkout");
+  assert.equal(singleDocument.querySelectorAll("input.payment_method:checked").length, 0, "an automatic single-gateway choice is not misremembered as an explicit multi-gateway choice");
+  assert.equal(singleDocument.querySelector('[name="jluxe_payment_method_touched"]').value, "0");
+
+  const multiple = bootCheckout({ shippingChecked: true, paymentMethods: ["bank", "installments"] });
+  t.after(() => multiple.window.close());
+  const multipleDocument = multiple.window.document;
+  assert.equal(multipleDocument.querySelectorAll("input.payment_method:checked").length, 0, "multiple gateways are not preselected");
+  assert.equal(multipleDocument.querySelector('[name="jluxe_payment_method_touched"]').value, "0");
+  const selected = multipleDocument.querySelector('input.payment_method[value="installments"]');
+  selected.click();
+  multipleDocument.getElementById("payment").innerHTML = '<li><input class="payment_method" type="radio" name="payment_method" value="bank"><div class="payment_box" style="display:none"></div></li><li><input class="payment_method" type="radio" name="payment_method" value="installments"><div class="payment_box" style="display:none"></div></li>';
+  multiple.$(multipleDocument.body).trigger("updated_checkout");
+  const refreshed = multipleDocument.querySelector('input.payment_method[value="installments"]');
+  assert.equal(refreshed.checked, true, "the shopper's selection is restored in the replacement fragment");
+  assert.equal(refreshed.closest("li").querySelector(".payment_box").style.display, "block");
+  assert.equal(multipleDocument.querySelector('[name="jluxe_payment_method_touched"]').value, "1");
+});
+
+test("accepting terms immediately removes every checkout terms error", (t) => {
+  const { window } = bootCheckout({ shippingChecked: true, paymentMethods: ["bank", "installments"] });
+  t.after(() => window.close());
+  const { document } = window;
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  const form = document.querySelector("form.checkout");
+  const terms = document.getElementById("terms");
+  form.insertAdjacentHTML("beforeend", '<p data-jluxe-terms-error role="alert">شرایط را بپذیرید</p><p data-jluxe-terms-error role="alert">خطای تکراری</p>');
+  terms.setAttribute("aria-invalid", "true");
+  terms.click();
+  assert.equal(document.querySelectorAll("[data-jluxe-terms-error]").length, 0);
+  assert.equal(terms.hasAttribute("aria-invalid"), false);
+});
+
+test("cancelled thank-you actions have only one shop link and minimal chrome omits heavy menu data", () => {
+  const recoveryMarker = thankyouTemplate.indexOf("data-jluxe-cancelled-order-recovery");
+  const recoveryStart = thankyouTemplate.lastIndexOf("<?php if ( $jluxe_ty_cancelled ) : ?>", recoveryMarker);
+  const recoveryEnd = thankyouTemplate.indexOf("<?php else : ?>", recoveryMarker);
+  const cancelledActions = recoveryStart >= 0 && recoveryEnd > recoveryStart ? thankyouTemplate.slice(recoveryStart, recoveryEnd) : "";
+  assert.match(cancelledActions, /data-jluxe-cancelled-order-recovery/);
+  assert.equal((cancelledActions.match(/wc_get_page_permalink\( 'shop' \)/g) || []).length, 1);
+  assert.match(cancelledActions, /wc_get_cart_url\(\)/);
+  assert.match(cancelledActions, /\$jluxe_ty_track_url/);
+  assert.match(themeSettingsSource, /if \( ! \$is_minimal_checkout_context \) \{\s*\$chrome_header\['trending_searches'\]/s);
+  assert.match(themeSettingsSource, /if \( ! \$is_minimal_checkout_context \) \{\s*\$chrome_settings\['megaMenu'\]/s);
+  assert.match(checkoutLoginScript, /queueChange\(target, locationSelect \? 16 : delay\)/);
+  assert.match(checkoutLoginScript, /var delay = 250/);
+});
+
 test("R417 place-order stays locked during order-review refresh without a false loading spinner", (t) => {
   const { window, $ } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bank", "installments"] });
   t.after(() => window.close());
   const { document } = window;
   document.querySelector("[data-jluxe-checkout-next]").click();
   const [bank] = document.querySelectorAll("input.payment_method");
-  bank.checked = true;
-  bank.dispatchEvent(new window.Event("change", { bubbles: true }));
+  bank.click();
   $(document.body).trigger("update_checkout"); // external shipping/address refreshes still lock submission safely.
 
   const submitButton = document.getElementById("place_order");
@@ -904,7 +1064,8 @@ test("cart quantity steps stay inside their oval and checkout payable total has 
 });
 
 test("an explicit shipping choice survives Woo fragments without preselecting a fallback rate", () => {
-  const listenerStart = source.indexOf('document.addEventListener("change", function (event) {\n\t\tif (event.isTrusted && event.target && event.target.matches && event.target.matches("#jluxe-shipping-section input.shipping_method"))');
+  const mapWrite = source.indexOf("explicitlyChosenShippingMethod.set(event.target.name");
+  const listenerStart = source.lastIndexOf('document.addEventListener("change", function (event) {', mapWrite);
   const listenerEnd = source.indexOf("\n\t/*\n\t * در مرحلهٔ ارسال", listenerStart);
   const restoreStart = source.indexOf("function restoreExplicitShippingMethod() {");
   const restoreEnd = source.indexOf("\n\tfunction applyStepVisibility()", restoreStart);
@@ -915,13 +1076,16 @@ test("an explicit shipping choice survives Woo fragments without preselecting a 
     document: {
       addEventListener(type, callback) { if (type === "change") onChange = callback; },
       getElementById(id) { return id === "jluxe-shipping-section" ? section : null; },
+      querySelectorAll() { return []; },
     },
+    window: { jQuery: () => ({ trigger() {} }) },
     toggleError() {},
   };
-  runInNewContext(`var explicitlyChosenShippingMethod = null; ${source.slice(restoreStart, restoreEnd)} ${source.slice(listenerStart, listenerEnd)}`, context);
-  const chosen = { value: "flat_rate:1", checked: false };
+  runInNewContext(`var explicitlyChosenShippingMethod = new Map(); ${source.slice(restoreStart, restoreEnd)} ${source.slice(listenerStart, listenerEnd)}`, context);
+  const chosen = { name: "shipping_method[0]", value: "flat_rate:1", checked: false };
   section = { querySelectorAll: () => [chosen] };
   const target = {
+    name: chosen.name,
     value: chosen.value,
     matches: (selector) => selector === "#jluxe-shipping-section input.shipping_method",
     classList: { contains: (name) => name === "shipping_method" },
@@ -933,7 +1097,7 @@ test("an explicit shipping choice survives Woo fragments without preselecting a 
   section = { querySelectorAll: () => [replacementRate] };
   context.restoreExplicitShippingMethod();
   assert.equal(replacementRate.checked, false, "if that rate disappears, no alternative is silently chosen");
-  assert.equal(context.explicitlyChosenShippingMethod, null);
+  assert.equal(context.explicitlyChosenShippingMethod.size, 0);
 });
 
 test("checkout text in rounded shipping/payment/notices cards has comfortable inset spacing", () => {
@@ -1809,8 +1973,7 @@ test("a gateway must be selected explicitly; zero-total orders pass while paid o
   assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, false);
 
   const gateway = document.querySelector("input.payment_method");
-  gateway.checked = true;
-  gateway.dispatchEvent(new window.Event("change", { bubbles: true }));
+  gateway.click();
   assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true, "selecting a gateway clears the error without announcing a recalculation");
   $(document.body).trigger("updated_checkout");
   assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true);

@@ -3464,6 +3464,14 @@ function jluxe_localize_public_settings(): void {
 			'siteName' => $settings['identity']['site_name'],
 		);
 		$header = $settings['header'] ?? array();
+		$chrome_header = array_intersect_key( $header, array_fill_keys( array(
+			'show_search_desktop', 'show_account_desktop', 'show_account_mobile',
+			'show_cart_desktop', 'show_cart_mobile', 'show_search_mobile',
+			'search_placeholder',
+		), true ) );
+		if ( ! $is_minimal_checkout_context ) {
+			$chrome_header['trending_searches'] = $header['trending_searches'] ?? array();
+		}
 		$chrome_settings = array(
 			'logoUrl' => jluxe_get_logo_url(),
 			'mobileLogoUrl' => jluxe_get_mobile_logo_url(),
@@ -3475,15 +3483,16 @@ function jluxe_localize_public_settings(): void {
 				'otpOnly' => ! empty( $settings['sms']['otp_only'] ) && jluxe_otp_available(),
 			),
 			'mobile' => $settings['mobile'] ?? array(),
-			'header' => array_intersect_key( $header, array_fill_keys( array(
-				'show_search_desktop', 'show_account_desktop', 'show_account_mobile',
-				'show_cart_desktop', 'show_cart_mobile', 'show_search_mobile',
-				'search_placeholder', 'trending_searches',
-			), true ) ),
-			'megaMenu' => array( 'categories' => function_exists( 'jluxe_get_mega_menu_categories' ) ? jluxe_get_mega_menu_categories() : array(), 'url' => function_exists( 'jluxe_header_categories_url' ) ? jluxe_header_categories_url() : jluxe_shop_url() ),
+			'header' => $chrome_header,
 			'search' => array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'jluxe_search' ) ),
 			'navigation' => array( 'prefetch' => ! empty( $settings['performance']['page_prefetch'] ) ),
 		);
+		if ( ! $is_minimal_checkout_context ) {
+			$chrome_settings['megaMenu'] = array(
+				'categories' => function_exists( 'jluxe_get_mega_menu_categories' ) ? jluxe_get_mega_menu_categories() : array(),
+				'url' => function_exists( 'jluxe_header_categories_url' ) ? jluxe_header_categories_url() : jluxe_shop_url(),
+			);
+		}
 		wp_add_inline_script( 'jluxe-main', 'window.JLuxeCheckoutChromeSettings = ' . wp_json_encode( $chrome_settings ) . ';', 'before' );
 	} else {
 		$categories_menu = jluxe_categories_mega_menu_config();

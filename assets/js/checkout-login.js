@@ -196,10 +196,10 @@
     var replaying = false;
     var checkoutRefreshTarget = null;
 
-    function queueChange(target) {
+    function queueChange(target, wait) {
       pending.set(target, true);
       if (timer !== null) window.clearTimeout(timer);
-      timer = window.setTimeout(flushChanges, delay);
+      timer = window.setTimeout(flushChanges, typeof wait === "number" ? wait : delay);
     }
 
     function flushChanges() {
@@ -252,7 +252,9 @@
       // change listeners (including WooCommerce's update_checkout handler).
       event.stopImmediatePropagation();
       event.stopPropagation();
-      queueChange(target);
+      // Province/city controls already settle their dependent option cascade
+      // synchronously; coalesce in the next frame instead of delaying rates.
+      queueChange(target, locationSelect ? 16 : delay);
     }, false);
   }
 

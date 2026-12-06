@@ -2448,9 +2448,11 @@ function jluxeEnhanceShopSort(root) {
 			// A single deferred check catches browser autofill that lands just after
 			// parsing; a real customer interaction marks the province as touched.
 			window.setTimeout(clearUnchosenCheckoutLocation, 100);
-			window.addEventListener("pageshow", function () {
-				checkoutProvinceTouched = false;
-				clearUnchosenCheckoutLocation();
+			window.addEventListener("pageshow", function (event) {
+				if (event && event.persisted) {
+					checkoutProvinceTouched = preservePostedCheckoutLocation;
+					clearUnchosenCheckoutLocation();
+				}
 			});
 		}
 
@@ -5126,7 +5128,10 @@ function jluxeEnhanceShopSort(root) {
 	}
 
 	document.addEventListener("change", updatePostcodeGuidance, true);
-	if (window.jQuery) window.jQuery(document.body).on("updated_checkout", updatePostcodeGuidance);
+	if (window.jQuery) {
+		window.jQuery(document.body).on("updated_checkout", updatePostcodeGuidance);
+		window.jQuery(document.body).on("jluxe:shipping-restored", updatePostcodeGuidance);
+	}
 	updatePostcodeGuidance();
 })();
 
@@ -5396,11 +5401,9 @@ function jluxeEnhanceShopSort(root) {
  * (فرمِ آدرس) و هم #jluxe-shipping-section (انتخابِ روشِ ارسال) مخفی
  * می‌شن — نه فقط #payment که قبلاً تنها چیزِ مخفی‌شده بود.
  *
- * همچنین طبقِ درخواستِ صریح، نه روشِ ارسال و نه روشِ پرداخت هیچ‌کدوم از
- * پیش انتخاب‌شده نیستن (woocommerce/cart/cart-shipping.php و
- * woocommerce/checkout/payment-method.php دیگه هیچ رادیویی رو pre-check
- * نمی‌کنن) — پس این‌جا هم قبلِ رفتنِ به مرحله‌ی بعد واقعاً چک می‌کنیم که
- * کاربر خودش یکی رو زده باشه، وگرنه پیغامِ خطای واقعی نشون می‌دیم.
+ * نرخ ارسال و چنددرگاهی از ابتدا پیش‌انتخاب نمی‌شوند؛ اما در حالت تک‌درگاهی،
+ * یک گزینهٔ فعال باید برای WooCommerce ارسال شود و به‌صورت روشن انتخاب می‌شود.
+ * انتخاب‌های صریحِ کاربر پس از تعویض fragment حفظ و پیش از ادامه اعتبارسنجی می‌شوند.
  *
  * #jluxe-shipping-section ابتدا در fragmentِ #order_review تولید می‌شود،
  * سپس پایینِ فرم آدرس قرار می‌گیرد؛ با هر AJAX ووکامرس fragment جایگزین
@@ -5427,7 +5430,8 @@ function jluxeEnhanceShopSort(root) {
 	var checkoutRefreshRequestCount = 0;
 	var checkoutRefreshPending = false;
 	var paymentFragmentState = null;
-	var explicitlyChosenShippingMethod = null;
+	var explicitlyChosenShippingMethod = new Map();
+	var selectedPaymentMethod = null;
 	var customerDetails = document.getElementById("customer_details");
 	// آدرسِ واقعیِ سبدِ خرید — از inc/woocommerce.php (wc_get_cart_url())
 	// localize شده؛ قبلاً از یک لینکِ داخلِ #payment خونده می‌شد که دیگه
@@ -5515,14 +5519,57 @@ function jluxeEnhanceShopSort(root) {
 	// #jluxe-shipping-section بازسازی‌شده در #order_review fragment هست؛
 	// #payment هم ممکن است با هر AJAX عوض شود، پس هر دو را از DOM تازه می‌خوانیم.
 	function restoreExplicitShippingMethod() {
-		if (!explicitlyChosenShippingMethod) return;
 		var section = document.getElementById("jluxe-shipping-section");
 		var radios = section ? section.querySelectorAll("input.shipping_method") : [];
-		var selected = Array.prototype.find.call(radios, function (radio) {
-			return String(radio.value) === explicitlyChosenShippingMethod;
+		var availableGroups = new Set();
+		Array.prototype.forEach.call(radios, function (radio) { availableGroups.add(radio.name); });
+		explicitlyChosenShippingMethod.forEach(function (value, name) {
+			var selected = Array.prototype.find.call(radios, function (radio) {
+				return radio.name === name && String(radio.value) === value;
+			});
+			if (selected) selected.checked = true;
+			else explicitlyChosenShippingMethod.delete(name); // Never silently select a different rate.
 		});
-		if (selected) selected.checked = true;
-		else explicitlyChosenShippingMethod = null; // The selected rate disappeared; never invent a replacement.
+		explicitlyChosenShippingMethod.forEach(function (_value, name) {
+			if (!availableGroups.has(name)) explicitlyChosenShippingMethod.delete(name);
+		});
+		window.jQuery(document.body).trigger("jluxe:shipping-restored");
+	}
+
+	function syncPaymentMethodSelection() {
+		var payment = document.getElementById("payment");
+		var radios = payment ? Array.prototype.filter.call(payment.querySelectorAll("input.payment_method"), function (radio) { return !radio.disabled; }) : [];
+		var marker = document.querySelector('[name="jluxe_payment_method_touched"]');
+		if (!radios.length) {
+			if (marker) marker.value = "0";
+			selectedPaymentMethod = null;
+			return;
+		}
+		var selected = null;
+		if (radios.length === 1) {
+			selected = radios[0];
+			selected.checked = true;
+			var onlyMethod = String(selected.value || "");
+			if (selectedPaymentMethod && selectedPaymentMethod !== onlyMethod) selectedPaymentMethod = null;
+			if (marker) marker.value = "1";
+		} else if (selectedPaymentMethod) {
+			selected = Array.prototype.find.call(radios, function (radio) { return String(radio.value) === selectedPaymentMethod; }) || null;
+			if (selected) {
+				selected.checked = true;
+				if (marker) marker.value = "1";
+			} else {
+				selectedPaymentMethod = null;
+				if (marker) marker.value = "0";
+			}
+		} else {
+			radios.forEach(function (radio) { radio.checked = false; });
+			if (marker) marker.value = "0";
+		}
+		radios.forEach(function (radio) {
+			var row = radio.closest("li");
+			var box = row && row.querySelector(".payment_box");
+			if (box) box.style.display = selected === radio ? "block" : "none";
+		});
 	}
 
 	function applyStepVisibility() {
@@ -5538,6 +5585,7 @@ function jluxeEnhanceShopSort(root) {
 		// دکمه‌ی «پرداخت» + شرایط — حالا توی سایدبار، کنارِ «بازگشت»
 		// (inc/woocommerce.php: jluxe_render_payment_submit).
 		var paymentSubmit = document.getElementById("jluxe-payment-submit");
+		var backButton = getBackButton();
 		var noPaymentMethods = payment && payment.querySelector("[data-jluxe-no-payment-methods]");
 		var placeOrderButton = document.getElementById("place_order");
 		var paymentError = document.querySelector("[data-jluxe-payment-error]");
@@ -5598,6 +5646,9 @@ function jluxeEnhanceShopSort(root) {
 		}
 		if (paymentSubmit) {
 			paymentSubmit.hidden = showShipping;
+		}
+		if (backButton) {
+			backButton.hidden = "payment" !== currentStep;
 		}
 		if (actions) {
 			actions.hidden = !showShipping;
@@ -5750,7 +5801,9 @@ function jluxeEnhanceShopSort(root) {
 	actions.appendChild(toCartBtn);
 	actions.appendChild(nextBtn);
 	orderReview.insertAdjacentElement("afterend", actions);
-	var paymentBackBtn = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
+	function getBackButton() {
+		return document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
+	}
 
 	function focusStepContent(step) {
 		var container = "payment" === step
@@ -5786,9 +5839,8 @@ function jluxeEnhanceShopSort(root) {
 		applyStepVisibility();
 		nextBtn.hidden = true;
 		toCartBtn.hidden = true;
-		if (paymentBackBtn) {
-			paymentBackBtn.hidden = false;
-		}
+		var backButton = getBackButton();
+		if (backButton) backButton.hidden = false;
 		scrollCheckoutToTop();
 		focusStepContent("payment");
 	}
@@ -5800,9 +5852,8 @@ function jluxeEnhanceShopSort(root) {
 		applyStepVisibility();
 		nextBtn.hidden = false;
 		toCartBtn.hidden = false;
-		if (paymentBackBtn) {
-			paymentBackBtn.hidden = true;
-		}
+		var backButton = getBackButton();
+		if (backButton) backButton.hidden = true;
 		toggleError('[data-jluxe-payment-error]', false);
 		scrollCheckoutToTop();
 		focusStepContent("shipping");
@@ -5828,6 +5879,28 @@ function jluxeEnhanceShopSort(root) {
 			return String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10);
 		}).replace(/[\s()\-]+/g, "");
 		return /^(?:(?:\+|00)?0?98(?:0)?|0)?(9[0-9]{9})$/.test(normalized);
+	}
+
+	function revealIdentityValidationField(field) {
+		var addressSelector = document.querySelector("[data-jluxe-address-selector]");
+		if (!addressSelector) return field;
+		var selectionStatus = addressSelector.querySelector("[data-jluxe-address-selection-status]");
+		var selectedInput = addressSelector.querySelector("[data-jluxe-address-option]:checked");
+		var selectedCard = selectedInput && selectedInput.closest("[data-jluxe-address-card]");
+		var message = field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim()
+			? "شمارهٔ موبایل معتبر نیست؛ کارت نشانی را ویرایش کنید و شماره را اصلاح کنید."
+			: "نام، نام خانوادگی و شمارهٔ موبایل گیرنده باید کامل باشد؛ برای اصلاح، فرم نشانی را باز کنید.";
+		var editButton = selectedCard && selectedCard.querySelector("[data-jluxe-address-edit]");
+		var toggle = addressSelector.querySelector("[data-jluxe-address-toggle]");
+		if (editButton) editButton.click();
+		else if (toggle) toggle.click();
+		if (selectionStatus) {
+			selectionStatus.textContent = message;
+			selectionStatus.hidden = false;
+			selectionStatus.classList.add("is-error");
+			selectionStatus.setAttribute("role", "alert");
+		}
+		return field;
 	}
 
 	function findFirstInvalidRequiredField() {
@@ -5902,13 +5975,13 @@ function jluxeEnhanceShopSort(root) {
 			) {
 				field.setAttribute("aria-invalid", "true");
 				field.classList.add("jluxe-identity-invalid");
-				return field.closest(".jluxe-checkout-addresses__field") || field;
+				return revealIdentityValidationField(field);
 			}
 			if (field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim() && !isValidIranianMobile(field.value)) {
 				field.setAttribute("aria-invalid", "true");
 				field.setAttribute("data-jluxe-format-invalid", "phone");
 				field.classList.add("jluxe-identity-invalid");
-				return field.closest(".jluxe-checkout-addresses__field") || field;
+				return revealIdentityValidationField(field);
 			}
 			field.removeAttribute("aria-invalid");
 			field.removeAttribute("data-jluxe-format-invalid");
@@ -6022,10 +6095,10 @@ function jluxeEnhanceShopSort(root) {
 				showCheckoutFieldError(invalid);
 			}
 			invalid.scrollIntoView({ behavior: "smooth", block: "center" });
-			var focusable = invalid.querySelector("input, select, textarea");
-			if (focusable) {
-				focusable.focus();
-			}
+			var focusable = invalid.matches && invalid.matches("input, select, textarea")
+				? invalid
+				: invalid.querySelector("input, select, textarea");
+			if (focusable) focusable.focus();
 			return;
 		}
 		if (!hasShippingMethodSelected()) {
@@ -6063,17 +6136,25 @@ function jluxeEnhanceShopSort(root) {
 		toggleError('[data-jluxe-shipping-error]', false);
 		goToPayment();
 	});
-	if (paymentBackBtn) {
-		paymentBackBtn.addEventListener("click", goToShipping);
-	}
+	document.addEventListener("click", function (event) {
+		var backButton = event.target && event.target.closest
+			? event.target.closest("#jluxe-payment-submit [data-jluxe-checkout-back]")
+			: null;
+		if (backButton) goToShipping();
+	});
 
 	// با تغییر روش ارسال/پرداخت، فقط خطای قبلی پاک می‌شود؛ تغییر درگاه به‌تنهایی
 	// مبلغ سفارش را عوض نمی‌کند و نباید باعث refresh یا حالتِ در حال بارگذاری شود.
 	document.addEventListener("change", function (event) {
+		if (event.target && event.target.id === "terms" && event.target.checked) {
+			document.querySelectorAll("[data-jluxe-terms-error]").forEach(function (error) { error.remove(); });
+			event.target.removeAttribute("aria-invalid");
+		}
 		if (event.isTrusted && event.target && event.target.matches && event.target.matches("#jluxe-shipping-section input.shipping_method")) {
-			explicitlyChosenShippingMethod = String(event.target.value || "");
+			explicitlyChosenShippingMethod.set(event.target.name, String(event.target.value || ""));
 		}
 		if (event.isTrusted && event.target && event.target.matches && event.target.matches("#payment input.payment_method")) {
+			selectedPaymentMethod = String(event.target.value || "");
 			var gatewayChoice = document.querySelector("[name=\"jluxe_payment_method_touched\"]");
 			if (gatewayChoice) gatewayChoice.value = "1";
 		}
@@ -6181,12 +6262,8 @@ function jluxeEnhanceShopSort(root) {
 
 	window.jQuery(document.body).on("update_checkout.jluxeCheckoutRefresh", function () {
 		var terms = document.querySelector("#terms");
-		var back = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
-		var gatewayChoice = document.querySelector("[name=\"jluxe_payment_method_touched\"]");
 		paymentFragmentState = {
 			termsChecked: terms ? !!terms.checked : null,
-			backHidden: back ? !!back.hidden : null,
-			gatewayTouched: gatewayChoice ? gatewayChoice.value : null,
 		};
 		setCheckoutRefreshPending(true);
 	});
@@ -6207,19 +6284,19 @@ function jluxeEnhanceShopSort(root) {
 		}
 	});
 	placeShippingMethodsBelowAddress();
+	restoreExplicitShippingMethod();
+	syncPaymentMethodSelection();
 	applyStepVisibility();
 	window.jQuery(document.body).on("updated_checkout", function () {
 		if (paymentFragmentState) {
 			var terms = document.querySelector("#terms");
-			var back = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
-			var gatewayChoice = document.querySelector("[name=\"jluxe_payment_method_touched\"]");
 			if (terms && paymentFragmentState.termsChecked !== null) terms.checked = paymentFragmentState.termsChecked;
-			if (back && paymentFragmentState.backHidden !== null) back.hidden = paymentFragmentState.backHidden;
-			if (gatewayChoice && paymentFragmentState.gatewayTouched !== null) gatewayChoice.value = paymentFragmentState.gatewayTouched;
 			paymentFragmentState = null;
 		}
 		placeShippingMethodsBelowAddress();
 		restoreExplicitShippingMethod();
+		syncPaymentMethodSelection();
+		applyStepVisibility();
 		if (0 === checkoutRefreshRequestCount) {
 			setCheckoutRefreshPending(false);
 		} else {

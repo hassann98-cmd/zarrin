@@ -480,6 +480,7 @@ test("the checkout stepper hides gift wrap on payment and restores it on shippin
     checkoutRefreshPending: false,
     customerDetails: { style: {} },
     actions: {},
+    getBackButton: () => null,
     document: {
       getElementById: () => null,
       querySelector: (selector) => selector === "[data-jluxe-gift-wrap]" ? giftWrap : null,
@@ -501,20 +502,25 @@ test("trusted payment choices mark checkout state without clearing WooCommerce-s
   const marker = { value: "0" };
   let onChange;
   const context = {
+    selectedPaymentMethod: null,
+    explicitlyChosenShippingMethod: new Map(),
     document: {
       addEventListener(type, callback) { if (type === "change") onChange = callback; },
       querySelector(selector) { return selector === '[name="jluxe_payment_method_touched"]' ? marker : null; },
+      querySelectorAll() { return []; },
     },
     toggleError() {},
   };
   vm.runInNewContext(legacy.slice(start, end), context);
   onChange({ isTrusted: false, target: selected });
   assert.equal(marker.value, "0", "synthetic changes do not count as shopper intent");
-  onChange({ isTrusted: true, target: selected });
+  onChange({ isTrusted: true, target: { ...selected, value: "bank" } });
   assert.equal(marker.value, "1", "trusted shopper changes are marked for Woo fragments and server pricing");
-  assert.equal(selected.checked, true, "WooCommerce's selected gateway is not forcibly cleared");
-  assert.match(legacy, /gatewayTouched:\s*gatewayChoice\s*\?\s*gatewayChoice\.value\s*:\s*null/);
-  assert.match(legacy, /gatewayChoice\.value\s*=\s*paymentFragmentState\.gatewayTouched/);
+  assert.equal(context.selectedPaymentMethod, "bank", "the shopper's selected gateway is retained across fragments");
+  assert.match(legacy, /selectedPaymentMethod\s*=\s*String\(event\.target\.value \|\| \"\"\)/);
+  assert.match(legacy, /function syncPaymentMethodSelection\(\)/);
+  assert.match(legacy, /selected\.checked = true/);
+  assert.match(legacy, /paymentFragmentState\.termsChecked/);
   const php = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
   assert.match(php, /jluxe_payment_method_touched/);
   assert.match(php, /get_available_payment_gateways/);
