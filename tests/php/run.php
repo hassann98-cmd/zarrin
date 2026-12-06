@@ -12886,8 +12886,9 @@ foreach ( $upload_guard_old_globals as $upload_guard_key => $upload_guard_value 
 	}
 }
 
-// R572: ignore a late duplicate Replace request only when this user/package completed successfully.
+// R572/R595: durable, package-scoped completion and safe stale-request handling.
 $overwrite_replay_old_get = $_GET;
+$overwrite_replay_old_post = $_POST;
 $overwrite_replay_old_request = $_REQUEST;
 $overwrite_replay_old_files = $_FILES;
 $overwrite_replay_old_user = $GLOBALS['authenticated_user'] ?? null;
@@ -12895,6 +12896,7 @@ $overwrite_replay_old_nonce = $GLOBALS['valid_wp_nonce'] ?? null;
 $overwrite_replay_old_transients = $GLOBALS['transients'] ?? array();
 $overwrite_replay_old_posts = $GLOBALS['posts'] ?? array();
 $overwrite_replay_old_options = $GLOBALS['options'] ?? array();
+$overwrite_replay_old_autoload = $GLOBALS['option_autoload'] ?? array();
 $overwrite_replay_user_id = 7701;
 $overwrite_replay_package_id = 88021;
 $overwrite_replay_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_package_id );
@@ -12906,32 +12908,47 @@ $_GET = array(
 	'package'   => (string) $overwrite_replay_package_id,
 	'overwrite' => 'update-theme',
 );
+$_POST = array();
+$_FILES = array();
 $_REQUEST = array( '_wpnonce' => 'valid-theme-upload-nonce' );
 unset( $GLOBALS['posts'][ $overwrite_replay_package_id ] );
 $overwrite_replay_unrelated_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_package_id + 1 );
 jluxe_record_completed_theme_upload_overwrite( '/tmp/plugin.zip', array(), 'plugin' );
 check(
-	false === get_transient( $overwrite_replay_key ) && false === get_transient( $overwrite_replay_unrelated_key ),
+	! array_key_exists( $overwrite_replay_key, $GLOBALS['options'] ) && ! array_key_exists( $overwrite_replay_unrelated_key, $GLOBALS['options'] ),
 	'R572 does not mark plugin installs or unrelated packages as completed theme replacements'
 );
 jluxe_record_completed_theme_upload_overwrite( '/tmp/theme.zip', array(), 'theme' );
 check(
-	1 === get_transient( $overwrite_replay_key ),
-	'R572 records a user-scoped marker only after WordPress reports a successful uploaded-theme overwrite'
+	isset( $GLOBALS['options'][ $overwrite_replay_key ] ) &&
+	$GLOBALS['options'][ $overwrite_replay_key ] > time() &&
+	false === ( $GLOBALS['option_autoload'][ $overwrite_replay_key ] ?? null ),
+	'R595 saves a durable success marker as a non-autoloaded option with an expiry timestamp'
 );
+$GLOBALS['transients'] = array();
+check(
+	jluxe_has_completed_theme_upload_marker( $overwrite_replay_user_id, $overwrite_replay_package_id ),
+	'R595 the completion marker survives transient/object-cache clearing'
+);
+$GLOBALS['options'][ $overwrite_replay_key ] = time() - 1;
+check(
+	! jluxe_has_completed_theme_upload_marker( $overwrite_replay_user_id, $overwrite_replay_package_id ) && ! array_key_exists( $overwrite_replay_key, $GLOBALS['options'] ),
+	'R595 an expired completion marker is deleted and no longer considered successful'
+);
+jluxe_record_completed_theme_upload_overwrite( '/tmp/theme.zip', array(), 'theme' );
 check(
 	jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
-	'R572 recognizes the completed replacement when a later request reuses its now-deleted ZIP attachment'
+	'R572 the established replay helper recognizes the valid durable replacement marker'
 );
 check(
 	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id + 1, 'valid-theme-upload-nonce' ) &&
 	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id + 1, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
-	'R572 does not treat another user or an unrelated package ID as a successful replacement replay'
+	'R572 replay markers remain scoped to the exact user and uploaded package'
 );
 $GLOBALS['posts'][ $overwrite_replay_package_id ] = array( 'ID' => $overwrite_replay_package_id, 'post_type' => 'attachment' );
 check(
 	jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
-	'R572 recognizes a completed overwrite even before cleanup removes its attachment, closing the completion-to-cleanup race'
+	'R572 recognizes completion even before cleanup removes the ZIP attachment'
 );
 unset( $GLOBALS['posts'][ $overwrite_replay_package_id ] );
 
@@ -12939,70 +12956,107 @@ $overwrite_replay_lock_token = jluxe_acquire_theme_upload_lock( $overwrite_repla
 $overwrite_replay_duplicate_lock = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id );
 check(
 	'' !== $overwrite_replay_lock_token && '' === $overwrite_replay_duplicate_lock,
-	'R572 an atomic per-user/package lock rejects a concurrent duplicate before it reaches File_Upload_Upgrader'
+	'R572 an atomic per-user/package lock rejects a concurrent duplicate'
 );
 jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id, $overwrite_replay_lock_token );
 $overwrite_replay_retry_token = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id );
-check(
-	'' !== $overwrite_replay_retry_token,
-	'R572 the upload lock releases after the active request so a later deliberate retry remains possible'
-);
+check( '' !== $overwrite_replay_retry_token, 'R572 the overwrite lock releases to permit a deliberate retry' );
 jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id, $overwrite_replay_retry_token );
 $GLOBALS['options'][ jluxe_theme_upload_lock_key( $overwrite_replay_user_id, $overwrite_replay_package_id ) ] = array( 'token' => 'expired-lock', 'created_at' => time() - 16 * MINUTE_IN_SECONDS );
 $overwrite_replay_recovered_lock = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id );
-check(
-	'' !== $overwrite_replay_recovered_lock,
-	'R572 an abandoned overwrite lock can be recovered after its lease expires'
-);
+check( '' !== $overwrite_replay_recovered_lock, 'R572 an abandoned lock can be recovered after its lease expires' );
 jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id, $overwrite_replay_recovered_lock );
+
+// Completed replay with an expired nonce redirects without writing any state.
 $GLOBALS['valid_wp_nonce'] = false;
-check(
-	! jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'invalid-nonce' ),
-	'R572 the nonce-aware replay helper rejects an invalid theme-upload nonce'
-);
-$_GET = array(
-	'action' => 'upload-theme',
-	'package' => (string) $overwrite_replay_package_id,
-	'overwrite' => 'update-theme',
-	'_wpnonce' => 'expired-theme-upload-nonce',
-);
-$_FILES = array();
-$GLOBALS['valid_wp_nonce'] = false;
+$_GET['_wpnonce'] = 'expired-theme-upload-nonce';
+$overwrite_options_before_completed_redirect = $GLOBALS['options'];
+$overwrite_transients_before_completed_redirect = $GLOBALS['transients'];
 $GLOBALS['throw_redirect'] = true;
-$overwrite_replay_expired_nonce_redirected = false;
+$overwrite_completed_redirect_url = '';
 try {
 	jluxe_redirect_completed_theme_upload_replay();
-} catch ( RuntimeException $overwrite_replay_redirect_exception ) {
-	$overwrite_replay_expired_nonce_redirected = false !== strpos( $overwrite_replay_redirect_exception->getMessage(), 'jluxe_theme_upload_replayed=1' );
+} catch ( RuntimeException $overwrite_redirect_exception ) {
+	$overwrite_completed_redirect_url = substr( $overwrite_redirect_exception->getMessage(), strlen( 'TEST_REDIRECT:' ) );
 }
 $GLOBALS['throw_redirect'] = false;
+parse_str( (string) parse_url( $overwrite_completed_redirect_url, PHP_URL_QUERY ), $overwrite_completed_redirect_query );
 check(
-	$overwrite_replay_expired_nonce_redirected && 'completed' === get_transient( $overwrite_replay_notice_key ),
-	'R595 a stale nonce on a duplicate request after a successful overwrite redirects before wp_nonce_ays'
+	'1' === ( $overwrite_completed_redirect_query['jluxe_theme_upload_replayed'] ?? '' ) &&
+	(string) $overwrite_replay_package_id === (string) ( $overwrite_completed_redirect_query['jluxe_pkg'] ?? '' ) &&
+	$GLOBALS['options'] === $overwrite_options_before_completed_redirect &&
+	$GLOBALS['transients'] === $overwrite_transients_before_completed_redirect,
+	'R595 completed replay with stale nonce redirects to themes.php with package identity and no database writes'
+);
+
+// An active lock also permits a read-only in-progress redirect despite nonce failure.
+delete_option( $overwrite_replay_key );
+$overwrite_replay_lock_key = jluxe_theme_upload_lock_key( $overwrite_replay_user_id, $overwrite_replay_package_id );
+$GLOBALS['options'][ $overwrite_replay_lock_key ] = array( 'token' => 'live-lock', 'created_at' => time() );
+$overwrite_options_before_lock_redirect = $GLOBALS['options'];
+$overwrite_transients_before_lock_redirect = $GLOBALS['transients'];
+$GLOBALS['throw_redirect'] = true;
+$overwrite_lock_redirect_url = '';
+try {
+	jluxe_redirect_completed_theme_upload_replay();
+} catch ( RuntimeException $overwrite_redirect_exception ) {
+	$overwrite_lock_redirect_url = substr( $overwrite_redirect_exception->getMessage(), strlen( 'TEST_REDIRECT:' ) );
+}
+$GLOBALS['throw_redirect'] = false;
+parse_str( (string) parse_url( $overwrite_lock_redirect_url, PHP_URL_QUERY ), $overwrite_lock_redirect_query );
+check(
+	'in_progress' === ( $overwrite_lock_redirect_query['jluxe_theme_upload_status'] ?? '' ) &&
+	(string) $overwrite_replay_package_id === (string) ( $overwrite_lock_redirect_query['jluxe_pkg'] ?? '' ) &&
+	$GLOBALS['options'] === $overwrite_options_before_lock_redirect &&
+	$GLOBALS['transients'] === $overwrite_transients_before_lock_redirect,
+	'R595 an active lock redirects a stale duplicate read-only to the package-specific in-progress notice'
+);
+unset( $GLOBALS['options'][ $overwrite_replay_lock_key ] );
+
+// With no successful marker or active lock, an invalid or missing nonce is passed to core untouched.
+delete_option( $overwrite_replay_key );
+$_GET['_wpnonce'] = 'invalid-theme-upload-nonce';
+$GLOBALS['valid_wp_nonce'] = false;
+$overwrite_options_before_invalid_nonce = $GLOBALS['options'];
+$overwrite_transients_before_invalid_nonce = $GLOBALS['transients'];
+$overwrite_redirects_before_invalid_nonce = count( $GLOBALS['redirects'] ?? array() );
+jluxe_redirect_completed_theme_upload_replay();
+unset( $_GET['_wpnonce'] );
+$_POST = array();
+$overwrite_missing_nonce_redirects = count( $GLOBALS['redirects'] ?? array() );
+jluxe_redirect_completed_theme_upload_replay();
+check(
+	$overwrite_options_before_invalid_nonce === $GLOBALS['options'] &&
+	$overwrite_transients_before_invalid_nonce === $GLOBALS['transients'] &&
+	$overwrite_redirects_before_invalid_nonce === $overwrite_missing_nonce_redirects &&
+	! isset( $GLOBALS['options'][ $overwrite_replay_lock_key ] ),
+	'R595 invalid or missing nonce without completion/lock makes no writes or redirect and leaves core check_admin_referer in control'
 );
 $GLOBALS['valid_wp_nonce'] = true;
-$GLOBALS['posts'][ $overwrite_replay_package_id ] = array( 'ID' => $overwrite_replay_package_id, 'post_type' => 'attachment' );
-check(
-	jluxe_is_completed_theme_upload_replay( $overwrite_replay_package_id, $overwrite_replay_user_id, 'valid-theme-upload-nonce' ),
-	'R572 suppresses a replay after successful replacement even while cleanup still has the attachment row'
-);
-unset( $GLOBALS['posts'][ $overwrite_replay_package_id ] );
-$_GET = array( 'jluxe_theme_upload_replayed' => '1' );
-set_transient( $overwrite_replay_notice_key, 'completed', 300 );
+
+// Notices require server-validated, package-bound state; URL parameters alone do not suffice.
+update_option( $overwrite_replay_key, time() + 30 * MINUTE_IN_SECONDS, false );
+$_GET = array( 'jluxe_theme_upload_replayed' => '1', 'jluxe_pkg' => '999' );
 ob_start();
 jluxe_theme_upload_replay_admin_notice();
-$overwrite_replay_notice = (string) ob_get_clean();
+$overwrite_forged_notice = (string) ob_get_clean();
+check( '' === $overwrite_forged_notice, 'R595 a forged completed query string without its own marker prints no notice' );
+$_GET = array( 'jluxe_theme_upload_replayed' => '1', 'jluxe_pkg' => (string) $overwrite_replay_package_id );
+ob_start();
+jluxe_theme_upload_replay_admin_notice();
+$overwrite_valid_notice = (string) ob_get_clean();
 check(
-	false !== strpos( $overwrite_replay_notice, 'درخواست تکراری نادیده گرفته شد' ) && ! get_transient( $overwrite_replay_notice_key ),
-	'R572 explains the successful replay redirect once and consumes its one-time notice'
+	false !== strpos( $overwrite_valid_notice, 'درخواست تکراری نادیده گرفته شد' ),
+	'R595 a package-bound durable marker authorizes the correct completed notice without a transient'
 );
-$_GET = array( 'jluxe_theme_upload_status' => 'in_progress' );
-set_transient( $overwrite_replay_notice_key, 'in_progress', 300 );
+$GLOBALS['options'][ $overwrite_replay_lock_key ] = array( 'token' => 'live-lock', 'created_at' => time() );
+$_GET = array( 'jluxe_theme_upload_status' => 'in_progress', 'jluxe_pkg' => (string) $overwrite_replay_package_id );
 ob_start();
 jluxe_theme_upload_replay_admin_notice();
 $overwrite_in_progress_notice = (string) ob_get_clean();
-$_GET = array( 'jluxe_theme_upload_status' => 'missing' );
-set_transient( $overwrite_replay_notice_key, 'missing', 300 );
+unset( $GLOBALS['options'][ $overwrite_replay_lock_key ] );
+$_GET = array( 'jluxe_theme_upload_status' => 'missing', 'jluxe_pkg' => (string) $overwrite_replay_package_id );
+set_transient( $overwrite_replay_notice_key, array( 'status' => 'missing', 'package_id' => $overwrite_replay_package_id ), 300 );
 ob_start();
 jluxe_theme_upload_replay_admin_notice();
 $overwrite_missing_notice = (string) ob_get_clean();
@@ -13010,17 +13064,55 @@ check(
 	false !== strpos( $overwrite_in_progress_notice, 'درخواست تکراری اجرا نشد' ) &&
 	false !== strpos( $overwrite_missing_notice, 'فایل ZIP این درخواست دیگر در دسترس نیست' ) &&
 	! get_transient( $overwrite_replay_notice_key ),
-	'R574 concurrent and missing-package cases get distinct accurate notices instead of WordPress core file-selection errors'
+	'R574 accurate in-progress/missing notices require an active lock or package-bound transient'
+);
+
+// The upload/overwrite cleanup and click scripts are isolated to these admin paths.
+$_GET = array( 'action' => 'upload-theme', 'package' => (string) $overwrite_replay_package_id, 'overwrite' => 'update-theme' );
+jluxe_record_completed_theme_upload_overwrite( '/tmp/theme.zip', array(), 'theme' );
+ob_start();
+jluxe_clean_completed_theme_upload_url();
+$overwrite_clean_url_script = (string) ob_get_clean();
+check(
+	false !== strpos( $overwrite_clean_url_script, 'window.history.replaceState(null, "",' ) &&
+	false !== strpos( $overwrite_clean_url_script, wp_json_encode( admin_url( 'themes.php' ) ) ),
+	'R595 clean URL script is emitted only for a genuinely completed authorized overwrite'
+);
+$_GET['package'] = (string) ( $overwrite_replay_package_id + 1 );
+ob_start();
+jluxe_clean_completed_theme_upload_url();
+$overwrite_clean_url_without_marker = (string) ob_get_clean();
+check( '' === $overwrite_clean_url_without_marker, 'R595 clean URL script is omitted without a matching completion marker' );
+$_GET = array( 'action' => 'upload-theme' );
+ob_start();
+jluxe_upload_overwrite_click_guard();
+$overwrite_click_guard_script = (string) ob_get_clean();
+check(
+	false !== strpos( $overwrite_click_guard_script, 'جایگزین' ) &&
+	false !== strpos( $overwrite_click_guard_script, "addEventListener('auxclick'" ) &&
+	false !== strpos( $overwrite_click_guard_script, "addEventListener('keydown'" ) &&
+	false !== strpos( $overwrite_click_guard_script, "event.key !== 'Enter'" ),
+	'R595 click guard covers Persian Replace labels, middle-click, and repeated keyboard activation'
+);
+$_GET = array( 'action' => 'upload-theme' );
+jluxe_disable_theme_upload_page_cache();
+$overwrite_guard_cache_source = (string) file_get_contents( ABSPATH . 'inc/theme-upload-overwrite-guard.php' );
+check(
+	defined( 'DONOTCACHEPAGE' ) && true === DONOTCACHEPAGE &&
+	false !== strpos( $overwrite_guard_cache_source, "add_action( 'admin_init', 'jluxe_disable_theme_upload_page_cache', -1 )" ) &&
+	false !== strpos( $overwrite_guard_cache_source, "current_user_can( 'upload_plugins' )" ),
+	'R595 authorized upload-theme/upload-plugin screens opt out of page caches before core upload processing'
 );
 $overwrite_guard_source = (string) file_get_contents( ABSPATH . 'inc/theme-upload-overwrite-guard.php' );
 check(
 	false !== strpos( $overwrite_guard_source, "add_action( 'admin_init', 'jluxe_redirect_completed_theme_upload_replay', 0 )" ) &&
-	false !== strpos( $overwrite_guard_source, "add_option( \$key, \$lock, '', false )" ) &&
-	false !== strpos( $overwrite_guard_source, "! get_post( \$package_id )" ) &&
-	false !== strpos( $overwrite_guard_source, "'jluxe_theme_upload_status', 'missing'" ),
-	'R574 server preflight acquires the per-package lock and redirects missing ZIP references before the core upgrader constructor'
+	false !== strpos( $overwrite_guard_source, "update_option(" ) &&
+	false !== strpos( $overwrite_guard_source, "'jluxe_pkg' => \$package_id" ) &&
+	false !== strpos( $overwrite_guard_source, "add_action( 'admin_footer', 'jluxe_clean_completed_theme_upload_url', 99 )" ),
+	'R595 server preflight and clean-history hooks run before core validation and after successful completion'
 );
 $_GET = $overwrite_replay_old_get;
+$_POST = $overwrite_replay_old_post;
 $_REQUEST = $overwrite_replay_old_request;
 $_FILES = $overwrite_replay_old_files;
 if ( null === $overwrite_replay_old_user ) {
@@ -13036,6 +13128,7 @@ if ( null === $overwrite_replay_old_nonce ) {
 $GLOBALS['transients'] = $overwrite_replay_old_transients;
 $GLOBALS['posts'] = $overwrite_replay_old_posts;
 $GLOBALS['options'] = $overwrite_replay_old_options;
+$GLOBALS['option_autoload'] = $overwrite_replay_old_autoload;
 
 $postcode_guard_query_kind = $GLOBALS['query_kind'] ?? null;
 $GLOBALS['query_kind'] = 'account';

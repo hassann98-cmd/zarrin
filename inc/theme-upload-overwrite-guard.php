@@ -87,19 +87,42 @@ function jluxe_upload_overwrite_click_guard(): void {
 	?>
 	<script id="jluxe-theme-overwrite-click-guard">
 	(function(){
-	  var locked = false;
-	  document.addEventListener('click', function(event){
+	  function getOverwriteLink(event) {
 	    var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
-	    if (!link) return;
+	    if (!link) return null;
 	    var href = link.getAttribute('href') || '';
 	    var text = (link.textContent || '').trim().toLowerCase();
-	    if (!(/[?&]overwrite(?:=|&|$)/.test(href)) && !(/replace/.test(text) && /theme-install\.php|upload-theme|upload-plugin/.test(href))) return;
-	    if (locked) { event.preventDefault(); event.stopImmediatePropagation(); return; }
-	    locked = true;
+	    return (/[?&]overwrite(?:=|&|$)/.test(href) || (/(replace|جایگزین)/.test(text) && /theme-install\.php|upload-theme|upload-plugin/.test(href))) ? link : null;
+	  }
+	  function lock(link) {
 	    link.setAttribute('aria-disabled', 'true');
 	    link.setAttribute('data-jluxe-overwrite-locked', 'true');
 	    link.style.pointerEvents = 'none';
 	    link.style.opacity = '.65';
+	  }
+	  document.addEventListener('click', function(event){
+	    var link = getOverwriteLink(event);
+	    if (!link) return;
+	    if (link.getAttribute('data-jluxe-overwrite-locked') === 'true') {
+	      event.preventDefault(); event.stopImmediatePropagation(); return;
+	    }
+	    lock(link);
+	  }, true);
+	  document.addEventListener('auxclick', function(event){
+	    var link = getOverwriteLink(event);
+	    if (!link) return;
+	    if (link.getAttribute('data-jluxe-overwrite-locked') === 'true') {
+	      event.preventDefault(); event.stopImmediatePropagation(); return;
+	    }
+	    lock(link);
+	  }, true);
+	  document.addEventListener('keydown', function(event){
+	    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+	    var link = getOverwriteLink(event);
+	    if (!link) return;
+	    if (link.getAttribute('data-jluxe-overwrite-locked') === 'true') {
+	      event.preventDefault(); event.stopImmediatePropagation(); return;
+	    }
 	  }, true);
 	})();
 	</script>
@@ -170,28 +193,48 @@ function jluxe_record_completed_theme_upload_overwrite( $package, $theme_data, $
 	}
 
 	// The core action fires only after Theme_Upgrader::install() succeeds, and
-	// before update.php cleans up the uploaded ZIP attachment.
-	set_transient(
+	// before update.php cleans up the uploaded ZIP attachment. Options persist
+	// across object-cache flushes; autoload is disabled because this is ephemeral.
+	update_option(
 		jluxe_theme_upload_completion_key( $user_id, $package_id ),
-		1,
-		30 * MINUTE_IN_SECONDS
+		time() + 30 * MINUTE_IN_SECONDS,
+		false
 	);
 }
 add_action( 'upgrader_overwrote_package', 'jluxe_record_completed_theme_upload_overwrite', 10, 3 );
 
-/** Check whether this user/package pair has a successful replacement marker. */
-function jluxe_has_completed_theme_upload( $package_id, $user_id ): bool {
-	$package_id = is_scalar( $package_id ) && is_numeric( $package_id ) ? absint( $package_id ) : 0;
-	$user_id    = absint( $user_id );
-
-	if ( ! $package_id || ! $user_id ) {
+/** Check the durable success marker and remove it after its expiry. */
+function jluxe_has_completed_theme_upload_marker( int $user_id, int $package_id ): bool {
+	$user_id   = absint( $user_id );
+	$package_id = absint( $package_id );
+	if ( ! $user_id || ! $package_id ) {
 		return false;
 	}
 
-	// The marker is written only after a successful replacement. Do not require
-	// the attachment to be gone: a duplicate can race between this marker and
-	// File_Upload_Upgrader::cleanup().
-	return (bool) get_transient( jluxe_theme_upload_completion_key( $user_id, $package_id ) );
+	$key       = jluxe_theme_upload_completion_key( $user_id, $package_id );
+	$expires_at = get_option( $key, 0 );
+	if ( ! is_numeric( $expires_at ) || (int) $expires_at <= time() ) {
+		if ( false !== $expires_at && 0 !== $expires_at && '0' !== $expires_at ) {
+			delete_option( $key );
+		}
+		return false;
+	}
+	return true;
+}
+
+/** Read a valid completion marker without any writes (used before nonce checks). */
+function jluxe_completed_theme_upload_marker_is_current( int $user_id, int $package_id ): bool {
+	if ( ! absint( $user_id ) || ! absint( $package_id ) ) {
+		return false;
+	}
+	$expires_at = get_option( jluxe_theme_upload_completion_key( $user_id, $package_id ), 0 );
+	return is_numeric( $expires_at ) && (int) $expires_at > time();
+}
+
+/** Compatibility wrapper for the established package-first replay helper. */
+function jluxe_has_completed_theme_upload( $package_id, $user_id ): bool {
+	return is_scalar( $package_id ) && is_numeric( $package_id ) &&
+		jluxe_has_completed_theme_upload_marker( absint( $user_id ), absint( $package_id ) );
 }
 
 /** Check whether a request carries a valid nonce for a completed replacement. */
@@ -199,6 +242,40 @@ function jluxe_is_completed_theme_upload_replay( $package_id, $user_id, $nonce )
 	return is_scalar( $nonce ) &&
 		wp_verify_nonce( (string) $nonce, 'theme-upload' ) &&
 		jluxe_has_completed_theme_upload( $package_id, $user_id );
+}
+
+/** Disable intermediary/page caching on WordPress package-upload admin screens. */
+function jluxe_disable_theme_upload_page_cache(): void {
+	$action = $_GET['action'] ?? '';
+	if (
+		( 'upload-theme' === $action && current_user_can( 'upload_themes' ) ) ||
+		( 'upload-plugin' === $action && current_user_can( 'upload_plugins' ) )
+	) {
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		if ( function_exists( 'nocache_headers' ) && ! headers_sent() ) {
+			nocache_headers();
+		}
+	}
+}
+add_action( 'admin_init', 'jluxe_disable_theme_upload_page_cache', -1 );
+
+/** Test whether a per-upload replacement lock is still within its lease. */
+function jluxe_is_theme_upload_lock_active( int $user_id, int $package_id ): bool {
+	$lock = get_option( jluxe_theme_upload_lock_key( $user_id, $package_id ), array() );
+	return is_array( $lock ) &&
+		is_numeric( $lock['created_at'] ?? null ) &&
+		(int) $lock['created_at'] >= time() - 15 * MINUTE_IN_SECONDS;
+}
+
+/** Store a package-bound notice for paths that already passed nonce validation. */
+function jluxe_set_theme_upload_replay_notice( int $user_id, int $package_id, string $status ): void {
+	set_transient(
+		'jluxe_theme_upload_replay_notice_' . absint( $user_id ),
+		array( 'status' => $status, 'package_id' => absint( $package_id ) ),
+		5 * MINUTE_IN_SECONDS
+	);
 }
 
 /**
@@ -224,13 +301,25 @@ function jluxe_redirect_completed_theme_upload_replay(): void {
 		return;
 	}
 
-	// A successful replacement can finish while a duplicate/late browser request
-	// still points at its old nonce. The per-user/package completion marker is
-	// sufficient to make this read-only replay safe to redirect before core's
-	// check_admin_referer() turns that stale request into wp_nonce_ays().
-	if ( jluxe_has_completed_theme_upload( $package_id, $user_id ) ) {
-		set_transient( 'jluxe_theme_upload_replay_notice_' . absint( $user_id ), 'completed', 5 * MINUTE_IN_SECONDS );
-		wp_safe_redirect( add_query_arg( 'jluxe_theme_upload_replayed', '1', admin_url( 'themes.php' ) ) );
+	// These branches are read-only and idempotent: only a durable successful
+	// completion marker or an unexpired lock permits a redirect before nonce
+	// validation. Neither branch can install, delete, or change package state.
+	if ( jluxe_completed_theme_upload_marker_is_current( $user_id, $package_id ) ) {
+		wp_safe_redirect(
+			add_query_arg(
+				array( 'jluxe_theme_upload_replayed' => '1', 'jluxe_pkg' => $package_id ),
+				admin_url( 'themes.php' )
+			)
+		);
+		exit;
+	}
+	if ( jluxe_is_theme_upload_lock_active( $user_id, $package_id ) ) {
+		wp_safe_redirect(
+			add_query_arg(
+				array( 'jluxe_theme_upload_status' => 'in_progress', 'jluxe_pkg' => $package_id ),
+				admin_url( 'themes.php' )
+			)
+		);
 		exit;
 	}
 
@@ -242,8 +331,13 @@ function jluxe_redirect_completed_theme_upload_replay(): void {
 	if ( ! get_post( $package_id ) ) {
 		// Do not falsely claim success when WordPress has no completion marker.
 		// This also covers an attachment removed by another request or cleanup.
-		set_transient( 'jluxe_theme_upload_replay_notice_' . absint( $user_id ), 'missing', 5 * MINUTE_IN_SECONDS );
-		wp_safe_redirect( add_query_arg( 'jluxe_theme_upload_status', 'missing', admin_url( 'themes.php' ) ) );
+		jluxe_set_theme_upload_replay_notice( $user_id, $package_id, 'missing' );
+		wp_safe_redirect(
+			add_query_arg(
+				array( 'jluxe_theme_upload_status' => 'missing', 'jluxe_pkg' => $package_id ),
+				admin_url( 'themes.php' )
+			)
+		);
 		exit;
 	}
 
@@ -254,8 +348,13 @@ function jluxe_redirect_completed_theme_upload_replay(): void {
 
 	$lock_token = jluxe_acquire_theme_upload_lock( $user_id, $package_id );
 	if ( '' === $lock_token ) {
-		set_transient( 'jluxe_theme_upload_replay_notice_' . absint( $user_id ), 'in_progress', 5 * MINUTE_IN_SECONDS );
-		wp_safe_redirect( add_query_arg( 'jluxe_theme_upload_status', 'in_progress', admin_url( 'themes.php' ) ) );
+		// A concurrent lock can win between the read above and this atomic claim.
+		wp_safe_redirect(
+			add_query_arg(
+				array( 'jluxe_theme_upload_status' => 'in_progress', 'jluxe_pkg' => $package_id ),
+				admin_url( 'themes.php' )
+			)
+		);
 		exit;
 	}
 
@@ -265,25 +364,51 @@ function jluxe_redirect_completed_theme_upload_replay(): void {
 }
 add_action( 'admin_init', 'jluxe_redirect_completed_theme_upload_replay', 0 );
 
-/** Explain whether a stale request was completed, is in flight, or needs re-upload. */
+/** Explain a replay only when its package-bound server state still validates. */
 function jluxe_theme_upload_replay_admin_notice(): void {
-	$user_id = get_current_user_id();
+	$user_id         = get_current_user_id();
+	$raw_status      = $_GET['jluxe_theme_upload_status'] ?? '';
 	$requested_status = '1' === ( $_GET['jluxe_theme_upload_replayed'] ?? '' )
 		? 'completed'
-		: sanitize_key( $_GET['jluxe_theme_upload_status'] ?? '' );
+		: ( is_scalar( $raw_status ) ? sanitize_key( (string) $raw_status ) : '' );
+	$package_id = $_GET['jluxe_pkg'] ?? 0;
 	if (
 		! in_array( $requested_status, array( 'completed', 'in_progress', 'missing' ), true ) ||
 		! $user_id ||
-		! current_user_can( 'upload_themes' )
+		! current_user_can( 'upload_themes' ) ||
+		! is_scalar( $package_id ) ||
+		! is_numeric( $package_id ) ||
+		! absint( $package_id )
 	) {
 		return;
 	}
+	$package_id = absint( $package_id );
 
 	$notice_key = 'jluxe_theme_upload_replay_notice_' . absint( $user_id );
-	if ( $requested_status !== get_transient( $notice_key ) ) {
+	$notice     = get_transient( $notice_key );
+	$transient_matches = is_array( $notice ) &&
+		$requested_status === ( $notice['status'] ?? '' ) &&
+		$package_id === absint( $notice['package_id'] ?? 0 );
+	$completed = jluxe_has_completed_theme_upload_marker( $user_id, $package_id );
+	$lock_active = jluxe_is_theme_upload_lock_active( $user_id, $package_id );
+
+	if ( 'completed' === $requested_status && ! $completed && ! $transient_matches ) {
 		return;
 	}
-	delete_transient( $notice_key );
+	if ( 'in_progress' === $requested_status && ! $lock_active && ! $completed && ! $transient_matches ) {
+		return;
+	}
+	if ( 'missing' === $requested_status && ! $transient_matches ) {
+		return;
+	}
+	if ( $transient_matches ) {
+		delete_transient( $notice_key );
+	}
+	// A request that was in progress may have completed before this notice page
+	// rendered; report the durable success rather than a stale in-progress state.
+	if ( 'in_progress' === $requested_status && $completed && ! $lock_active ) {
+		$requested_status = 'completed';
+	}
 
 	if ( 'completed' === $requested_status ) {
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'پوسته قبلاً با موفقیت جایگزین شده بود؛ درخواست تکراری نادیده گرفته شد.', 'jluxe' ) . '</p></div>';
@@ -294,3 +419,26 @@ function jluxe_theme_upload_replay_admin_notice(): void {
 	}
 }
 add_action( 'admin_notices', 'jluxe_theme_upload_replay_admin_notice' );
+
+/** Remove a completed upload/overwrite URL from browser history and refreshes. */
+function jluxe_clean_completed_theme_upload_url(): void {
+	$package_id = $_GET['package'] ?? 0;
+	$user_id    = get_current_user_id();
+	if (
+		'upload-theme' !== ( $_GET['action'] ?? '' ) ||
+		empty( $_GET['overwrite'] ) ||
+		! current_user_can( 'upload_themes' ) ||
+		! $user_id ||
+		! is_scalar( $package_id ) ||
+		! is_numeric( $package_id ) ||
+		! jluxe_has_completed_theme_upload_marker( $user_id, absint( $package_id ) )
+	) {
+		return;
+	}
+	$themes_url = wp_json_encode( admin_url( 'themes.php' ) );
+	if ( false === $themes_url ) {
+		return;
+	}
+	echo '<script>window.history.replaceState(null, "", ' . $themes_url . ');</script>';
+}
+add_action( 'admin_footer', 'jluxe_clean_completed_theme_upload_url', 99 );
