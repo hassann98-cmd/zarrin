@@ -85,9 +85,9 @@ test("theme CSS parses cleanly, stays opt-in, has no repeated selectors or unnec
       seen.add(key);
     }
   });
-  let importantCount = 0;
-  root.walkDecls((decl) => { if (decl.important) importantCount += 1; });
-  assert.equal(importantCount, 0, "theme tokens and specificity do not need !important");
+  const importantDecls = [];
+  root.walkDecls((decl) => { if (decl.important) importantDecls.push(`${decl.prop}:${decl.value}`); });
+  assert.deepEqual(importantDecls, ["backdrop-filter:none", "backdrop-filter:none"], "only the two backdrop resets use !important so the production minifier keeps standard and prefixed properties");
 });
 
 test("no global button shadow selector or shadow transitions remain in theme/main/product CSS", () => {

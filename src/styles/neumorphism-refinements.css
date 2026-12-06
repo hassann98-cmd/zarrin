@@ -1,5 +1,5 @@
 /*
- * Zarrin 1.7.472 — single-source, opt-in light blue/indigo neumorphism.
+ * Zarrin 1.7.473 — single-source, opt-in light blue/indigo neumorphism.
  * Component behavior and layout remain owned by their normal stylesheets.
  */
 
@@ -233,18 +233,24 @@ body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] [da
 body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] [data-jluxe-header-grid="cart"] { border-color: var(--neu-hairline); background: var(--neu-surface-gradient); color: var(--neu-ink); }
 body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] [data-jluxe-header-grid="search"] input[type="search"]:focus { border-color: var(--neu-accent); box-shadow: 0 0 0 3px rgba(43,73,232,.14); }
 body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] :focus-visible { outline-color: var(--neu-accent); }
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-shell, .jluxe-footer-feature-grid, .jluxe-footer-feature-card, .jluxe-footer-link-column, .jluxe-site-badges-section, .jluxe-footer-brand-column, .jluxe-footer-support-card, .jluxe-footer-social-row, .jluxe-footer-logo, .jluxe-site-badge-card) {
+body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-shell, .jluxe-footer-feature-card, .jluxe-site-badge-card) {
   border-color: var(--neu-hairline);
   background: var(--neu-surface-gradient);
   color: var(--neu-ink);
   box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-feature-grid, .jluxe-footer-social-row, .jluxe-footer-brand-column, .jluxe-footer-link-column, .jluxe-footer-support-card, .jluxe-footer-logo, .jluxe-site-badges-section) {
+  border-color: var(--neu-hairline);
+  background: transparent;
+  box-shadow: none;
 }
 body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-feature-icon, .jluxe-footer-support-icon, .jluxe-footer-social-link) {
   border-color: var(--neu-hairline);
   background: var(--neu-recessed);
   color: var(--neu-accent);
 }
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-feature-title, .jluxe-footer-column-title, .jluxe-site-badges-section > h3, .jluxe-footer-feature-subtitle, .jluxe-footer-brand-description, .jluxe-footer-support-copy, .jluxe-footer-nav-link, .jluxe-footer-social-link, .jluxe-footer-phone-link, .jluxe-footer-contact-link) { color: var(--neu-muted-ink); }
+body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-feature-title, .jluxe-footer-column-title, .jluxe-site-badges-section > h3) { color: var(--neu-ink); }
+body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-feature-subtitle, .jluxe-footer-brand-description, .jluxe-footer-support-copy, .jluxe-footer-nav-link, .jluxe-footer-social-link, .jluxe-footer-phone-link, .jluxe-footer-contact-link) { color: var(--neu-muted-ink); }
 body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-column-title, .jluxe-site-badges-section > h3)::before { background: var(--neu-accent); }
 body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] .jluxe-footer-social-row { border-color: var(--neu-hairline); }
 body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] .jluxe-footer-copyright { border-color: var(--neu-hairline); background: var(--neu-recessed); }
@@ -290,6 +296,8 @@ body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-summary :is(.
 body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-shipping-card, .jluxe-payment-card) { border: 1px solid var(--neu-hairline); border-radius: 16px; background: var(--neu-surface); box-shadow: var(--neu-raised-small); }
 body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li label.jluxe-payment-card { border-color: var(--neu-hairline); background: var(--neu-surface); }
 body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li label.jluxe-payment-card:hover { border-color: var(--neu-hairline); background: var(--neu-surface); }
+body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li input.payment_method:checked + label.jluxe-payment-card,
+body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li input.payment_method:checked + label.jluxe-payment-card:hover { border-color: var(--neu-accent); background: var(--neu-recessed); box-shadow: var(--neu-inset); }
 body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-shipping-card--selected, input.shipping_method:checked + .jluxe-shipping-card, .jluxe-payment-card:has(input:checked), #payment input.payment_method:checked + label.jluxe-payment-card) { border-color: var(--neu-accent); background: var(--neu-recessed); box-shadow: var(--neu-inset); }
 body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-shipping-card__icon,
 body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-payment-card-icon { border: 1px solid var(--neu-hairline); border-radius: 12px; background: var(--neu-surface-soft); color: var(--neu-accent); box-shadow: none; }
@@ -344,14 +352,14 @@ body.jluxe-design-neumorphism .jluxe-shop-toolbar { border: 1px solid var(--neu-
 body.jluxe-design-neumorphism :is(.jluxe-sort-trigger, .jluxe-filter-chip) { border: 1px solid var(--neu-hairline); border-radius: 999px; background: var(--neu-surface-gradient); color: var(--neu-muted-ink); box-shadow: none; }
 body.jluxe-design-neumorphism .jluxe-filter-chip:is(.is-active, [aria-pressed="true"]) { border-color: var(--neu-accent); background: var(--neu-accent-gradient); color: #fff; box-shadow: var(--neu-accent-glow); }
 body.jluxe-design-neumorphism :is(.jluxe-filter-drawer, .jluxe-mobile-drawer-panel, #jluxe-cart-drawer-dialog, #jluxe-category-drawer-dialog, .jluxe-variant-modal) { border: 1px solid var(--neu-hairline); border-radius: 20px; background: var(--neu-surface-gradient); color: var(--neu-ink); box-shadow: var(--neu-raised); }
-body.jluxe-design-neumorphism #jluxe-cart-drawer-dialog,
-body.jluxe-design-neumorphism #jluxe-category-drawer-dialog { border-radius: 0 22px 22px 0; }
+body.jluxe-design-neumorphism #jluxe-cart-drawer-dialog { border-radius: 0 22px 22px 0; }
+body.jluxe-design-neumorphism #jluxe-category-drawer-dialog { border-radius: 22px 0 0 22px; }
 body.jluxe-design-neumorphism .jluxe-announcement-bar { background: var(--neu-accent-gradient); color: #fff; }
 body.jluxe-design-neumorphism .jluxe-sticky-cta { border: 1px solid var(--neu-hairline); border-radius: 20px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised); }
 
 /* Fixed/sticky layers and modal backdrops stay crisp and do not blur the page. */
-body.jluxe-design-neumorphism .jluxe-stock-alert-dialog::backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; }
-body.jluxe-design-neumorphism :is(.jluxe-sticky-cta, .jluxe-mobile-price-card, .jluxe-mobile-nav, .jluxe-mobile-bar-toggle, .jluxe-announcement-bar--sticky, .jluxe-ai-window, .jluxe-ai-backdrop, .jluxe-mobile-drawer-panel, .jluxe-mobile-drawer-backdrop, #jluxe-cart-drawer-dialog, #jluxe-category-drawer-dialog, .jluxe-filter-drawer, .jluxe-filter-backdrop, .jluxe-checkout-addresses__modal, .jluxe-variant-modal-backdrop, .jluxe-variant-modal, .jluxe-stock-alert-dialog) { backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.jluxe-design-neumorphism .jluxe-stock-alert-dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none !important; }
+body.jluxe-design-neumorphism :is(.jluxe-sticky-cta, .jluxe-mobile-price-card, .jluxe-mobile-nav, .jluxe-mobile-bar-toggle, .jluxe-announcement-bar--sticky, .jluxe-ai-window, .jluxe-ai-backdrop, .jluxe-mobile-drawer-panel, .jluxe-mobile-drawer-backdrop, #jluxe-cart-drawer-dialog, #jluxe-category-drawer-dialog, .jluxe-filter-drawer, .jluxe-filter-backdrop, .jluxe-checkout-addresses__modal, .jluxe-variant-modal-backdrop, .jluxe-variant-modal, .jluxe-stock-alert-dialog) { -webkit-backdrop-filter: none; backdrop-filter: none !important; }
 body.jluxe-design-neumorphism :is(#jluxe-cart-drawer-dialog, #jluxe-category-drawer-dialog, .jluxe-filter-drawer, .jluxe-checkout-addresses__form) { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 body.jluxe-design-neumorphism :is(#jluxe-cart-drawer-dialog, #jluxe-category-drawer-dialog, .jluxe-filter-drawer, .jluxe-checkout-addresses__form) :is(.overflow-y-auto, [data-jluxe-drawer-scroll]) { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 
