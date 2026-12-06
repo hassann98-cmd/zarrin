@@ -2811,7 +2811,9 @@ video {
     var(--tw-backdrop-sepia);
 }
 .transition {
-  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, transform, filter, backdrop-filter;
+  transition-property:
+    color, background-color, border-color, text-decoration-color, fill, stroke,
+    opacity, box-shadow, transform, filter, backdrop-filter;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 0.15s;
 }
@@ -2831,12 +2833,13 @@ video {
   transition-duration: 0.15s;
 }
 .transition-all {
-  transition-property: transform .18s ease, background-color .18s ease, border-color .18s ease, color .18s ease, opacity .18s ease;
+  transition-property: all;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 0.15s;
 }
 .transition-colors {
-  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+  transition-property:
+    color, background-color, border-color, text-decoration-color, fill, stroke;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 0.15s;
 }
@@ -2846,7 +2849,7 @@ video {
   transition-duration: 0.15s;
 }
 .transition-shadow {
-  transition: none;
+  transition-property: box-shadow;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 0.15s;
 }
@@ -3163,7 +3166,9 @@ html {
     250% 100%;
   -webkit-mask-position: 140% 140%;
   mask-position: 140% 140%;
-  transition: -webkit-mask-position 0.9s ease-out, mask-position 0.9s ease-out;
+  transition:
+    -webkit-mask-position 0.9s ease-out,
+    mask-position 0.9s ease-out;
 }
 /* R63: hover فقط برای دستگاه‌های واقعاً هاوردار — موبایل افکت hover ندارد. */
 @media (hover: hover) {
@@ -3646,7 +3651,10 @@ input.shipping_method:checked ~ .jluxe-shipping-method-accordion {
   -webkit-appearance: none;
   padding-inline-end: 2.25rem;
   cursor: pointer;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
 }
 .jluxe-shop-sort select.orderby:hover {
   border-color: hsl(var(--primary) / 0.4);
@@ -3657,7 +3665,9 @@ input.shipping_method:checked ~ .jluxe-shipping-method-accordion {
   box-shadow: 0 0 0 3px hsl(var(--primary) / 0.15);
 }
 .jluxe-shop-sort svg {
-  transition: color 0.2s ease, transform 0.2s ease;
+  transition:
+    color 0.2s ease,
+    transform 0.2s ease;
 }
 .jluxe-shop-sort select.jluxe-sort-select-native {
   display: none;
@@ -3675,7 +3685,10 @@ input.shipping_method:checked ~ .jluxe-shipping-method-accordion {
   color: hsl(var(--foreground));
   font-size: 0.875rem;
   cursor: pointer;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
 }
 .jluxe-sort-trigger:hover {
   border-color: hsl(var(--primary) / 0.4);
@@ -3735,7 +3748,9 @@ input.shipping_method:checked ~ .jluxe-shipping-method-accordion {
   opacity: 0;
   transform: translateY(-6px) scale(0.98);
   transform-origin: top left;
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
 }
 .jluxe-sort-listbox-open {
   opacity: 1;
@@ -3750,7 +3765,9 @@ input.shipping_method:checked ~ .jluxe-shipping-method-accordion {
   font-size: 0.8125rem;
   color: hsl(var(--foreground));
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 .jluxe-sort-option:hover,
 .jluxe-sort-option:focus {
@@ -4479,7 +4496,11 @@ del .woocommerce-Price-amount {
   font-weight: 600;
   line-height: 1;
   text-decoration: none;
-  transition: background-color 0.2s ease-out, border-color 0.2s ease-out, color 0.2s ease-out, transform 0.2s ease-out;
+  transition:
+    background-color 0.2s ease-out,
+    border-color 0.2s ease-out,
+    color 0.2s ease-out,
+    transform 0.2s ease-out;
 }
 .woocommerce-pagination a.page-numbers:hover {
   border-color: hsl(var(--primary) / 0.4);
@@ -5471,7 +5492,7 @@ html {
   line-height: 1.25rem;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.2s ease, transform 0.12s ease, color 0.15s ease;
 }
 .jluxe-btn:active { transform: scale(0.97); }
 .jluxe-btn-primary {
@@ -5500,7 +5521,7 @@ html {
 @media (prefers-reduced-motion: no-preference) {
   ul.products li.product,
   .jluxe-404-card {
-    transition: transform 0.2s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
   }
   ul.products li.product:hover,
   .jluxe-404-card:hover {
@@ -6101,7 +6122,7 @@ selector اول با .button هم‌تراز است تا سبکِ پیش‌فر�
 /* R63 (فاز ۲) — state موفقِ Quick Add روی دکمهٔ کارت */
 .jluxe-btn-added { background: hsl(var(--primary)) !important; color: hsl(var(--primary-foreground)) !important; transform: scale(1.05); }
 /* R63 (فاز ۵) — هدرِ فشردهٔ اسکرول */
-#masthead.jluxe-header-condensed { box-shadow: var(--jluxe-shadow-card); transition: none; }
+#masthead.jluxe-header-condensed { box-shadow: var(--jluxe-shadow-card); transition: box-shadow 0.3s ease; }
 /* R63 (فاز ۶) — skip link (A11y) */
 .jluxe-skip-link { position: absolute; inset-inline-start: 12px; top: -48px; z-index: 150; padding: 8px 16px; border-radius: 10px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font-weight: 700; font-size: 13px; transition: top 0.2s ease; }
 .jluxe-skip-link:focus-visible { top: 12px; }
@@ -6562,7 +6583,7 @@ html.jluxe-lite .jluxe-header-bar {
   text-overflow: ellipsis;
   text-decoration: none;
   white-space: nowrap;
-  transition: transform 160ms ease, background-color 160ms ease;
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 .jluxe-announcement-bar--ticker[data-ticker-layout="cards"] .jluxe-announcement-bar__ticker-link:focus-visible {
   outline: 2px solid #fff;
@@ -7706,7 +7727,7 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
   border-radius: 20px;
   background: hsl(var(--surface));
   box-shadow: 0 6px 22px -17px rgba(0, 0, 0, .3);
-  transition: transform .22s ease, border-color .22s ease;
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
   direction: rtl;
   text-align: right;
 }
@@ -8064,7 +8085,7 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
 .jluxe-recent-products__list:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; border-radius: 18px; }
 .jluxe-recent-products__list::-webkit-scrollbar { height: 5px; }
 .jluxe-recent-products__list::-webkit-scrollbar-thumb { border-radius: 999px; background: hsl(var(--primary) / .28); }
-.jluxe-recent-card { box-sizing: border-box; display: flex; flex: 0 0 clamp(200px, 22vw, 248px); min-width: 0; overflow: hidden; border: 1px solid hsl(var(--border) / .82); border-radius: 18px; background: hsl(var(--surface)); box-shadow: 0 4px 14px hsl(var(--foreground) / .035); scroll-snap-align: start; transition: border-color .2s ease, transform .2s ease; }
+.jluxe-recent-card { box-sizing: border-box; display: flex; flex: 0 0 clamp(200px, 22vw, 248px); min-width: 0; overflow: hidden; border: 1px solid hsl(var(--border) / .82); border-radius: 18px; background: hsl(var(--surface)); box-shadow: 0 4px 14px hsl(var(--foreground) / .035); scroll-snap-align: start; transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
 .jluxe-recent-card__link { display: flex; flex: 1; min-width: 0; flex-direction: column; color: inherit; text-decoration: none; }
 .jluxe-recent-card__media { position: relative; display: grid; place-items: center; aspect-ratio: 1 / 1; margin: 10px; overflow: hidden; border-radius: 14px; background: radial-gradient(circle at 50% 35%, hsl(var(--surface)) 0%, hsl(var(--muted) / .78) 100%); }
 .jluxe-recent-card__media[data-empty-image="true"]::after { color: hsl(var(--primary) / .42); content: "◇"; font-size: 38px; font-weight: 300; }
@@ -8236,7 +8257,7 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
   color: hsl(var(--text-muted));
   font-size: 12px;
   font-weight: 700;
-  transition: background-color .2s ease, border-color .2s ease;
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
 .jluxe-order-timeline__label { max-width: 100%; overflow-wrap: anywhere; }
 .jluxe-order-timeline__step.is-done { color: hsl(var(--success)); font-weight: 750; }
@@ -9219,9 +9240,9 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
 .jluxe-header-categories-panel__category{min-height:48px;text-align:start;}
 .jluxe-mega-category-icon{display:inline-flex;align-items:center;justify-content:center;}
 .jluxe-mega-category-label{line-height:1.8;overflow-wrap:anywhere;}
-.jluxe-mega-category-arrow{opacity:.45;transition: transform .15s, opacity .15s;}
+.jluxe-mega-category-arrow{opacity:.45;transition:transform .15s,opacity .15s;}
 .jluxe-header-categories-panel__category:is(:hover,:focus-visible,.is-active) .jluxe-mega-category-arrow{opacity:1;transform:translateX(-2px);}
-@media(prefers-reduced-motion:reduce){.jluxe-mega-category-arrow{transition: none;}.jluxe-header-categories-panel__category:is(:hover,:focus-visible,.is-active) .jluxe-mega-category-arrow{transform:none;}}
+@media(prefers-reduced-motion:reduce){.jluxe-mega-category-arrow{transition:none;}.jluxe-header-categories-panel__category:is(:hover,:focus-visible,.is-active) .jluxe-mega-category-arrow{transform:none;}}
 
 #masthead #jluxe-header-categories-menu .jluxe-header-categories-panel__category{display:grid;grid-template-columns:24px minmax(0,1fr) 14px;gap:12px;align-items:center;min-height:52px;}
 #masthead #jluxe-header-categories-menu .jluxe-mega-category-image{width:24px;height:24px;object-fit:contain;border-radius:4px;}
@@ -9260,7 +9281,7 @@ body input.jluxe-header-search-field{
   background-color:color-mix(in srgb,hsl(var(--surface)) 94%,hsl(var(--foreground)) 6%);
   border-color:hsl(var(--border));
   border-color:color-mix(in srgb,hsl(var(--surface)) 84%,hsl(var(--foreground)) 16%);
-  transition: background-color .16s ease, border-color .16s ease;
+  transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease;
 }
 @media(hover:hover){body input.jluxe-header-search-field:hover{
   background-color:color-mix(in srgb,hsl(var(--surface)) 92%,hsl(var(--foreground)) 8%);
@@ -9271,7 +9292,7 @@ body input.jluxe-header-search-field:focus{
   border-color:hsl(var(--primary));
   box-shadow:0 0 0 3px hsl(var(--primary) / .12);
 }
-@media(prefers-reduced-motion:reduce){body input.jluxe-header-search-field{transition: none;}}
+@media(prefers-reduced-motion:reduce){body input.jluxe-header-search-field{transition:none;}}
 
 /* Compact confirmation: one short message, no product history or second toast. */
 body .jluxe-add-progress{width:fit-content;max-width:min(300px,calc(100vw - 32px));padding:0;margin:0;border:1px solid hsl(var(--border));background:hsl(var(--surface));color:hsl(var(--foreground));border-radius:14px;box-shadow:0 8px 28px #00000014;}
@@ -9358,21 +9379,21 @@ body .jluxe-add-progress [data-state="success"]::before{content:'✓';display:in
 
 /* Keep the switch's painted and interactive surfaces identical after mobile scrolling. */
 
-.jluxe-product-card-swatches{position:absolute;inset-inline-start:8px;bottom:8px;z-index:2;display:flex;align-items:center;gap:4px;padding:4px 6px;border:1px solid hsl(var(--border)/.7);border-radius:99px;background:hsl(var(--surface)/.86);backdrop-filter:blur(6px);transition: opacity .2s}
+.jluxe-product-card-swatches{position:absolute;inset-inline-start:8px;bottom:8px;z-index:2;display:flex;align-items:center;gap:4px;padding:4px 6px;border:1px solid hsl(var(--border)/.7);border-radius:99px;background:hsl(var(--surface)/.86);backdrop-filter:blur(6px);transition:opacity .2s}
 .jluxe-product-card-swatches [role=img]{display:block;width:10px;height:10px;flex:none;overflow:hidden;border:1px solid hsl(var(--foreground)/.18);border-radius:50%}
 .jluxe-product-card-swatches img{display:block;width:100%;height:100%;object-fit:cover}
 .jluxe-product-card-swatches__more{font-size:10px;font-weight:700;line-height:1;color:hsl(var(--foreground))}
 @media(hover:hover){.group:hover [data-jluxe-card-thumbs]~.jluxe-product-card-swatches{opacity:0}}
 
 /* R405 product-card polish. */
-.jluxe-product-card{border-color:hsl(var(--foreground)/.09);box-shadow:0 3px 14px -4px rgb(15 23 42/.07),0 1px 2px rgb(15 23 42/.04);transition: transform .3s cubic-bezier(.22,1,.36,1)}
+.jluxe-product-card{border-color:hsl(var(--foreground)/.09);box-shadow:0 3px 14px -4px rgb(15 23 42/.07),0 1px 2px rgb(15 23 42/.04);transition:transform .3s cubic-bezier(.22,1,.36,1)}
 .jluxe-product-card-title{color:hsl(var(--foreground));font-weight:600;line-height:1.55;text-wrap:pretty}
 .jluxe-product-card-sale-badge{border-radius:999px;padding:3px 8px;background:linear-gradient(135deg,hsl(var(--primary)),hsl(var(--primary-hover,var(--primary))))!important;color:#fff!important;box-shadow:0 4px 12px hsl(var(--primary)/.32)}
 .jluxe-product-card-current-price{font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 @media(hover:none){.jluxe-product-card:active{transform:scale(.985)}}
-.jluxe-product-card .jluxe-product-card-cta.is-available,.woocommerce ul.products li.product.jluxe-product-card a.jluxe-product-card-cta.is-available{border:1px solid hsl(var(--primary)/.28);background-color:hsl(var(--primary)/.13);color:hsl(var(--primary));box-shadow:none;transition: transform .2s ease}
+.jluxe-product-card .jluxe-product-card-cta.is-available,.woocommerce ul.products li.product.jluxe-product-card a.jluxe-product-card-cta.is-available{border:1px solid hsl(var(--primary)/.28);background-color:hsl(var(--primary)/.13);color:hsl(var(--primary));box-shadow:none;transition:transform .2s ease}
 :is(.jluxe-product-card .jluxe-product-card-cta.is-available,.woocommerce ul.products li.product.jluxe-product-card a.jluxe-product-card-cta.is-available):is(:hover,:focus-visible,:active,.loading,.added,.jluxe-btn-added){background-color:hsl(var(--primary));color:hsl(var(--primary-foreground));box-shadow:0 6px 14px -4px hsl(var(--primary)/.45)}
 .jluxe-product-card .jluxe-product-card-cta.is-available:active{transform:scale(.92)}
 @media(hover:hover){.jluxe-product-card:hover{transform:translateY(-4px);border-color:hsl(var(--primary)/.38);box-shadow:0 16px 34px -14px rgb(15 23 42/.18),0 4px 12px -4px hsl(var(--primary)/.14)}}
-@media(prefers-reduced-motion:reduce){.jluxe-product-card,.jluxe-product-card:hover,.jluxe-product-card:active,.jluxe-product-card .jluxe-product-card-cta,.jluxe-product-card-cta-icon{transition: none!important;transform:none!important}}
-html.jluxe-lite .jluxe-product-card,html.jluxe-lite .jluxe-product-card:hover,html.jluxe-lite .jluxe-product-card:active,html.jluxe-lite .jluxe-product-card .jluxe-product-card-cta,html.jluxe-lite .jluxe-product-card-cta-icon{transition: none!important;transform:none!important}
+@media(prefers-reduced-motion:reduce){.jluxe-product-card,.jluxe-product-card:hover,.jluxe-product-card:active,.jluxe-product-card .jluxe-product-card-cta,.jluxe-product-card-cta-icon{transition:none!important;transform:none!important}}
+html.jluxe-lite .jluxe-product-card,html.jluxe-lite .jluxe-product-card:hover,html.jluxe-lite .jluxe-product-card:active,html.jluxe-lite .jluxe-product-card .jluxe-product-card-cta,html.jluxe-lite .jluxe-product-card-cta-icon{transition:none!important;transform:none!important}

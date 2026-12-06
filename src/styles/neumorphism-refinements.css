@@ -1,394 +1,1043 @@
 /*
- * Zarrin 1.7.473 — single-source, opt-in light blue/indigo neumorphism.
- * Component behavior and layout remain owned by their normal stylesheets.
+ * R519 — finish pass for the optional neumorphic storefront skin.
+ * No layout or component markup is changed here. Keep the soft layer scoped to
+ * its body class, and use one raised surface per hierarchy to prevent stacked
+ * cards/shadows from crowding or visually colliding.
  */
-
-/* Shared semantic tokens inherit consistently into the masthead and footer. */
 body.jluxe-design-neumorphism {
-  --background: 200 22% 89%;
-  --foreground: 214 13% 20%;
-  --primary: 230 81% 54%;
-  --primary-foreground: 0 0% 100%;
-  --primary-hover: 234 71% 49%;
-  --primary-active: 235 72% 43%;
-  --accent: 230 81% 54%;
-  --accent-foreground: 0 0% 100%;
-  --surface: 216 33% 97%;
-  --surface-foreground: 214 13% 20%;
-  --surface-elevated: 210 60% 99%;
-  --muted: 205 28% 92%;
-  --muted-foreground: 214 13% 35%;
-  --text-secondary: 214 13% 35%;
-  --text-muted: 214 13% 35%;
-  --border: 208 20% 82%;
-  --ring: 230 81% 54%;
-  color-scheme: light;
-  --neu-bg: #dde5e9;
-  --neu-surface: #f6f8fb;
-  --neu-surface-gradient: linear-gradient(145deg, #ffffff 0%, #f0f4f8 100%);
-  --neu-surface-soft: #fafcfe;
-  --neu-recessed: #e6edf2;
-  --neu-hairline: rgba(114, 130, 146, 0.28);
-  --neu-ink: #2d333b;
-  --neu-muted-ink: #4f5966;
-  --neu-accent: #2b49e8;
-  --neu-accent-dark: #2537d6;
-  --neu-accent-gradient: linear-gradient(105deg, #166fd8 0%, #3b2dff 100%);
-  --neu-accent-gradient-hover: linear-gradient(105deg, #135fc0 0%, #2d20e0 100%);
-  --neu-accent-glow: 0 8px 18px rgba(43, 73, 232, 0.28), -3px -3px 10px rgba(255, 255, 255, 0.85);
-  --neu-raised-small: 5px 6px 14px rgba(132, 149, 165, 0.26), -4px -4px 12px rgba(255, 255, 255, 0.90);
-  --neu-raised: 10px 12px 26px rgba(132, 149, 165, 0.28), -8px -8px 22px rgba(255, 255, 255, 0.92);
-  --neu-inset: inset 3px 3px 7px rgba(132, 149, 165, 0.26), inset -3px -3px 7px rgba(255, 255, 255, 0.92);
-  background: var(--neu-bg);
+  background-color: var(--neu-bg);
   color: var(--neu-ink);
 }
 
-/* Main surfaces: one bright card per content group, not card-on-card. */
-body.jluxe-design-neumorphism :is(.jluxe-product-card, .jluxe-product-buybox, .single-product .summary, .woocommerce-tabs, .jluxe-checkout-panel, .jluxe-checkout-summary, .jluxe-checkout-addresses__card, .jluxe-auth-card, .jluxe-blog-card, .jluxe-article-card, .jluxe-account-card, .woocommerce-MyAccount-content, .woocommerce-MyAccount-navigation, .jluxe-ty-hero, .jluxe-cats-card, .jluxe-variant-modal) {
-  border: 1px solid rgba(255, 255, 255, 0.90);
+/* Shared controls, pills and focus: soft, image-matched, and still easy to read. */
+body.jluxe-design-neumorphism :is(button, .button, .wp-element-button, [role="button"]),
+body.jluxe-design-neumorphism input[type="submit"],
+body.jluxe-design-neumorphism input[type="button"] {
+  border-color: rgba(255, 255, 255,.84);
+  border-radius: 13px;
+  box-shadow: var(--neu-raised-small);
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, color .18s ease, transform .18s ease;
+}
+body.jluxe-design-neumorphism :is(button, .button, .wp-element-button, [role="button"]):active,
+body.jluxe-design-neumorphism input[type="submit"]:active,
+body.jluxe-design-neumorphism input[type="button"]:active { box-shadow: var(--neu-inset); }
+body.jluxe-design-neumorphism :is(.button, .wp-element-button, .single_add_to_cart_button, .checkout-button, .jluxe-product-card-cta, .jluxe-checkout-action-button--primary, #place_order, button[name="save_address"]) {
+  border-color: rgba(255, 255, 255,.35);
+  border-radius: 14px;
+  background: var(--neu-accent-gradient);
+  color: #fff;
+  box-shadow: 4px 4px 10px rgba(54, 46, 255,.22), -3px -3px 8px rgba(255, 255, 255,.75);
+}
+body.jluxe-design-neumorphism :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--neu-accent) !important;
+  outline-offset: 3px !important;
+}
+body.jluxe-design-neumorphism :is(.jluxe-blog-card__category, .jluxe-product-card-sale-badge, .woocommerce span.onsale, .jluxe-article-header > a) {
+  letter-spacing: .01em;
+}
+body.jluxe-design-neumorphism .jluxe-product-card-sale-badge,
+body.jluxe-design-neumorphism .woocommerce span.onsale {
+  background: var(--neu-accent-gradient);
+  color: #fff;
+  box-shadow: 3px 3px 8px rgba(54, 46, 255,.18), -2px -2px 6px rgba(255, 255, 255,.55);
+}
+
+/* Header: raised navigation, recessed search and a cool blue-gray and cobalt palette. */
+body.jluxe-design-neumorphism #masthead .jluxe-header-bar {
+  background-color: var(--neu-bg);
+  background-image: linear-gradient(115deg, #F7F7F9 0%, #DDE5E8 55%, #F5F6F8 100%);
+  box-shadow: 0 5px 16px rgba(83, 101, 116,.07);
+}
+body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="account"] {
+  background: var(--neu-accent-gradient);
+  color: #fff;
+  box-shadow: 5px 5px 11px rgba(54, 46, 255,.19), -4px -4px 10px rgba(255, 255, 255,.82);
+}
+@media (hover: hover) and (pointer: fine) {
+  body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="account"]:hover {
+    background: var(--neu-accent-gradient-hover);
+    color: #fff;
+    box-shadow: 4px 4px 9px rgba(54, 46, 255,.22), -3px -3px 8px rgba(255, 255, 255,.75);
+    transform: translateY(-1px);
+  }
+}
+body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="cart"] {
+  color: var(--neu-accent-dark);
+}
+body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="cart"] [data-jluxe-cart-icon-glyph] {
+  color: var(--neu-accent-dark);
+}
+body.jluxe-design-neumorphism #masthead .jluxe-header-search-results--desktop,
+body.jluxe-design-neumorphism #masthead .jluxe-header-search-results--mobile {
+  border-color: rgba(255, 255, 255,.82);
+  border-radius: 20px;
+  background: var(--neu-surface);
+  box-shadow: 12px 12px 26px rgba(83, 101, 116,.16), -8px -8px 20px rgba(255, 255, 255,.92);
+}
+body.jluxe-design-neumorphism #masthead .jluxe-header-search-results--desktop a,
+body.jluxe-design-neumorphism #masthead .jluxe-header-search-results--mobile a {
+  border-radius: 12px;
+}
+
+/* Blog/archive cards: editorial hierarchy, pill metadata, and quiet reading controls. */
+body.jluxe-design-neumorphism .jluxe-blog-listing__header {
+  position: relative;
+  margin-block-end: clamp(20px, 3vw, 30px);
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid rgba(255, 255, 255,.82);
+  border-radius: 24px;
+  background: linear-gradient(135deg, #F7F7F9 0%, #DDE5E8 68%, #F5F6F8 100%);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism .jluxe-blog-listing__eyebrow {
+  display: inline-flex;
+  margin-block-end: 10px;
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 255, 255,.86);
+  border-radius: 999px;
+  background: var(--neu-bg);
+  color: var(--neu-accent-dark);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism .jluxe-blog-listing__title { color: var(--neu-ink); }
+body.jluxe-design-neumorphism .jluxe-blog-listing__description { color: var(--neu-muted-ink); }
+body.jluxe-design-neumorphism .jluxe-blog-card {
+  border: 1px solid rgba(255, 255, 255,.88);
   border-radius: 22px;
-  background: var(--neu-surface-gradient);
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+  transition: box-shadow .2s ease, transform .2s ease, border-color .2s ease;
+}
+body.jluxe-design-neumorphism .jluxe-blog-card__media {
+  background: linear-gradient(135deg, #E4EAEE, #F7F7F9);
+}
+body.jluxe-design-neumorphism .jluxe-blog-card__body { padding: 19px 20px 20px; }
+body.jluxe-design-neumorphism .jluxe-blog-card__meta { color: var(--neu-muted-ink); }
+body.jluxe-design-neumorphism .jluxe-blog-card__category {
+  border: 1px solid rgba(255, 255, 255,.92);
+  background: var(--neu-recessed);
+  color: var(--neu-accent);
+  box-shadow: 2px 2px 5px rgba(100, 117, 132,.14), -2px -2px 5px rgba(255, 255, 255,.82);
+}
+body.jluxe-design-neumorphism .jluxe-blog-card__title { color: var(--neu-ink); }
+body.jluxe-design-neumorphism .jluxe-blog-card__title a:hover,
+body.jluxe-design-neumorphism .jluxe-blog-card__read-more { color: var(--neu-accent-dark); }
+body.jluxe-design-neumorphism .jluxe-blog-card__excerpt { color: var(--neu-muted-ink); }
+body.jluxe-design-neumorphism .jluxe-blog-card__read-more {
+  min-height: 38px;
+  align-self: flex-start;
+  padding: 8px 13px;
+  border: 1px solid rgba(255, 255, 255,.85);
+  border-radius: 999px;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism .jluxe-blog-card__read-more:active { box-shadow: var(--neu-inset); }
+body.jluxe-design-neumorphism .jluxe-blog-pagination .page-numbers {
+  border-color: rgba(255, 255, 255,.84);
+  border-radius: 13px;
+  background: var(--neu-surface);
+  color: var(--neu-ink);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism .jluxe-blog-pagination .page-numbers.current {
+  border-color: var(--neu-accent);
+  background: var(--neu-accent-gradient);
+  color: #fff;
+  box-shadow: inset 2px 2px 5px rgba(0,0,0,.12), inset -2px -2px 5px rgba(255, 255, 255,.14);
+}
+body.jluxe-design-neumorphism .jluxe-blog-empty {
+  border-color: rgba(255, 255, 255,.82);
+  border-radius: 22px;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised);
+}
+@media (max-width: 639px) {
+  body.jluxe-design-neumorphism .jluxe-blog-listing__header { padding: 18px; border-radius: 20px; }
+  body.jluxe-design-neumorphism .jluxe-blog-card__body { padding: 14px 15px 16px; }
+}
+
+/* Single post: cool reading canvas, calm metadata, inset quote/table details. */
+body.jluxe-design-neumorphism .jluxe-article-card {
+  border: 1px solid rgba(255, 255, 255,.88);
+  border-radius: 26px;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised);
+}
+body.jluxe-design-neumorphism .jluxe-article-hero {
+  border: 7px solid var(--neu-surface);
+  border-radius: 25px;
+  box-shadow: 5px 5px 12px rgba(100, 117, 132,.18), -5px -5px 12px rgba(255, 255, 255,.92);
+}
+body.jluxe-design-neumorphism .jluxe-article-header .jluxe-article-meta > span {
+  color: var(--neu-muted-ink);
+}
+body.jluxe-design-neumorphism .jluxe-article-header > a {
+  border: 1px solid rgba(255, 255, 255,.9);
+  border-radius: 999px;
+  background: var(--neu-recessed);
+  color: var(--neu-accent);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism .jluxe-article-content {
+  color: var(--neu-ink);
+  line-height: 2;
+}
+body.jluxe-design-neumorphism .jluxe-article-content :is(h2,h3,h4) {
+  color: var(--neu-ink);
+  text-wrap: pretty;
+}
+body.jluxe-design-neumorphism .jluxe-article-content h2 {
+  padding-block-end: .45em;
+  border-block-end: 1px solid rgba(111, 127, 142,.22);
+}
+body.jluxe-design-neumorphism .jluxe-article-content a {
+  color: var(--neu-accent);
+  text-decoration-color: rgba(54, 46, 255,.45);
+}
+body.jluxe-design-neumorphism .jluxe-article-content blockquote {
+  padding: 1rem 1.15rem;
+  border: 1px solid rgba(255, 255, 255,.88);
+  border-inline-start: 4px solid var(--neu-accent);
+  border-radius: 15px;
+  background: var(--neu-bg);
+  color: var(--neu-muted-ink);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism .jluxe-article-content :is(pre, table) {
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255,.88);
+  border-radius: 16px;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism .jluxe-article-content th {
+  background: var(--neu-recessed);
+  color: var(--neu-ink);
+}
+body.jluxe-design-neumorphism .jluxe-article-content :is(th,td) { border-color: rgba(111, 127, 142,.2); }
+body.jluxe-design-neumorphism .jluxe-related-card {
+  border-color: rgba(255, 255, 255,.86);
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism .jluxe-related-card:hover { box-shadow: var(--neu-raised); }
+
+/* Homepage's editorial teasers get the same blog-card treatment as the archive. */
+body.jluxe-design-neumorphism .jluxe-home-blog-card {
+  border: 1px solid rgba(255, 255, 255,.86);
+  border-radius: 21px;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism .jluxe-home-blog-card > div { color: var(--neu-ink); }
+body.jluxe-design-neumorphism .jluxe-home-blog-card > div > span:first-child { color: var(--neu-muted-ink); }
+
+/* Product gallery, description tabs and long attribute tables. */
+body.jluxe-design-neumorphism .single-product .woocommerce-product-gallery,
+body.jluxe-design-neumorphism .single-product .summary,
+body.jluxe-design-neumorphism .woocommerce-tabs,
+body.jluxe-design-neumorphism .jluxe-product-buybox {
+  border: 1px solid rgba(255, 255, 255,.84);
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism .single-product .woocommerce-product-gallery__wrapper,
+body.jluxe-design-neumorphism .single-product .woocommerce-product-gallery .flex-control-nav img,
+body.jluxe-design-neumorphism .single-product .jluxe-product-reference [data-cp3-gallery] {
+  border-radius: 18px;
+}
+body.jluxe-design-neumorphism .single-product .summary .price,
+body.jluxe-design-neumorphism .single-product .summary .price .amount,
+body.jluxe-design-neumorphism .jluxe-product-card-current-price { color: var(--neu-accent-dark); }
+body.jluxe-design-neumorphism .single-product .summary .price del,
+body.jluxe-design-neumorphism .single-product .summary .price del .amount { color: var(--neu-muted-ink); }
+body.jluxe-design-neumorphism .woocommerce-tabs ul.tabs li.active { color: var(--neu-accent-dark); }
+body.jluxe-design-neumorphism .jluxe-option-strip .cp3-pill,
+body.jluxe-design-neumorphism .jluxe-option-strip [data-jluxe-variation-value] {
+  border-color: rgba(255, 255, 255,.84);
+  background: var(--neu-surface);
+  color: var(--neu-ink);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism .jluxe-option-strip .cp3-pill.is-active,
+body.jluxe-design-neumorphism .jluxe-option-strip [data-jluxe-variation-value][aria-pressed="true"] {
+  border-color: rgba(54, 46, 255,.35);
+  background: var(--neu-recessed);
+  color: var(--neu-accent-dark);
+  box-shadow: var(--neu-inset);
+}
+
+/* Cart: one raised product list and one raised totals panel; nested controls are inset. */
+body.jluxe-design-neumorphism.woocommerce-cart [data-jluxe-cart-page-content] > .grid > div:first-child > .woocommerce-cart-form > div.overflow-hidden,
+body.jluxe-design-neumorphism.woocommerce-cart [data-jluxe-cart-page-content] > .grid > div:last-child {
+  border: 1px solid rgba(255, 255, 255,.86);
+  border-radius: 22px;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism.woocommerce-cart .woocommerce-cart-form__cart-item {
+  border-color: rgba(111, 127, 142,.22);
+  background: transparent;
+}
+body.jluxe-design-neumorphism.woocommerce-cart .woocommerce-cart-form__cart-item + .woocommerce-cart-form__cart-item {
+  border-block-start: 1px solid rgba(111, 127, 142,.2);
+}
+body.jluxe-design-neumorphism.woocommerce-cart .woocommerce-cart-form__cart-item img {
+  border-radius: 14px;
+  box-shadow: 2px 2px 6px rgba(111, 127, 142,.15), -2px -2px 6px rgba(255, 255, 255,.8);
+}
+body.jluxe-design-neumorphism.woocommerce-cart .jluxe-remove-item {
+  border: 1px solid rgba(255, 255, 255,.82);
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism.woocommerce-cart .jluxe-remove-item:hover { box-shadow: var(--neu-inset); }
+body.jluxe-design-neumorphism.woocommerce-cart .cart_totals > div:last-of-type:not(.jluxe-cart-actions) {
+  border-color: rgba(111, 127, 142,.24);
+}
+body.jluxe-design-neumorphism.woocommerce-cart .jluxe-cart-actions .jluxe-checkout-action-button--secondary,
+body.jluxe-design-neumorphism.woocommerce-cart .jluxe-checkout-btn-wrap .checkout-button {
+  border: 1px solid rgba(255, 255, 255,.45);
+  border-radius: 14px;
+  background: var(--neu-accent-gradient);
+  color: #fff;
+  box-shadow: 4px 4px 9px rgba(54, 46, 255,.18), -3px -3px 8px rgba(255, 255, 255,.78);
+}
+body.jluxe-design-neumorphism.woocommerce-cart .jluxe-cart-actions .jluxe-checkout-action-button--secondary {
+  background: var(--neu-surface);
+  color: var(--neu-accent-dark);
+}
+body.jluxe-design-neumorphism.woocommerce-cart .jluxe-cart-actions :is(.jluxe-checkout-action-button, .checkout-button):active { box-shadow: var(--neu-inset); }
+
+/* Checkout: preserve the existing grid/spacing; outer panels raised, choices recessed. */
+body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-checkout-panel, .jluxe-checkout-summary, #order_review) {
+  border: 1px solid rgba(255, 255, 255,.86);
+  border-radius: 22px;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-shipping,
+body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-coupon {
+  border-color: rgba(255, 255, 255,.8);
+  border-radius: 16px;
+  background: var(--neu-bg);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-shipping-card, .jluxe-payment-card) {
+  border: 1px solid rgba(255, 255, 255,.84);
+  border-radius: 16px;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-shipping-card--selected, input.shipping_method:checked + .jluxe-shipping-card, .jluxe-payment-card:has(input:checked)) {
+  border-color: rgba(54, 46, 255,.35);
+  background: var(--neu-recessed);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-shipping-card__icon {
+  border-color: rgba(255, 255, 255,.82);
+  background: var(--neu-bg);
+  color: var(--neu-accent-dark);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-checkout-action-button--secondary, .jluxe-checkout-action-button--primary, #place_order) {
+  border: 1px solid rgba(255, 255, 255,.4);
+  border-radius: 14px;
+  background: var(--neu-accent-gradient);
+  color: #fff;
+  box-shadow: 4px 4px 9px rgba(54, 46, 255,.18), -3px -3px 8px rgba(255, 255, 255,.78);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-action-button--secondary {
+  background: var(--neu-surface);
+  color: var(--neu-accent-dark);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-checkout-action-button, #place_order):active:not(:disabled) { box-shadow: var(--neu-inset); }
+body.jluxe-design-neumorphism.woocommerce-checkout :is(.woocommerce-error, .woocommerce-info, .woocommerce-message, .jluxe-checkout-alert) {
+  border-radius: 14px;
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout :is(.select2-container .select2-selection--single, .woocommerce form :is(.input-text, select, textarea)) {
+  border-color: rgba(255, 255, 255,.72);
+  background: var(--neu-surface-soft);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism .jluxe-checkout-step__circle {
+  border-color: #C7D1D8;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism .jluxe-checkout-step[data-jluxe-step-state="current"] .jluxe-checkout-step__circle,
+body.jluxe-design-neumorphism .jluxe-checkout-step[data-jluxe-step-state="done"] .jluxe-checkout-step__circle {
+  border-color: var(--neu-accent);
+  background: var(--neu-accent-gradient);
+  color: #fff;
+  box-shadow: 3px 3px 7px rgba(54, 46, 255,.17), -2px -2px 6px rgba(255, 255, 255,.82);
+}
+
+/* Account area: clear navigation rail, a quiet active state, and raised account surfaces. */
+body.jluxe-design-neumorphism.woocommerce-account .jluxe-account-nav > div,
+body.jluxe-design-neumorphism.woocommerce-account .jluxe-account-nav > ul,
+body.jluxe-design-neumorphism.woocommerce-account .woocommerce-MyAccount-content {
+  border: 1px solid rgba(255, 255, 255,.86);
+  border-radius: 22px;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism.woocommerce-account .jluxe-account-nav > ul { padding: 10px; }
+body.jluxe-design-neumorphism.woocommerce-account .jluxe-account-nav > ul a {
+  border: 1px solid transparent;
+  border-radius: 13px;
+  color: var(--neu-muted-ink);
+}
+body.jluxe-design-neumorphism.woocommerce-account .jluxe-account-nav > ul a[aria-current="page"] {
+  border-color: rgba(54, 46, 255,.22);
+  background: var(--neu-recessed);
+  color: var(--neu-accent-dark);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism.woocommerce-account .jluxe-account-nav > ul a:hover:not([aria-current="page"]) {
+  background: var(--neu-surface);
+  color: var(--neu-accent-dark);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism.woocommerce-account .woocommerce-MyAccount-content .woocommerce-Address,
+body.jluxe-design-neumorphism.woocommerce-account .woocommerce-MyAccount-content .jluxe-phone-link,
+body.jluxe-design-neumorphism.woocommerce-account .woocommerce-MyAccount-content .jluxe-account-card,
+body.jluxe-design-neumorphism.woocommerce-account .woocommerce-MyAccount-content .jluxe-order-card {
+  border-color: rgba(255, 255, 255,.84);
+  border-radius: 18px;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism.woocommerce-account .jluxe-phone-link__icon,
+body.jluxe-design-neumorphism.woocommerce-account .jluxe-account-nav > ul a span.rounded-xl {
+  border: 1px solid rgba(255, 255, 255,.82);
+  background: var(--neu-recessed);
+  color: var(--neu-accent);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism.woocommerce-account .woocommerce-Address-title a.edit {
+  border-color: rgba(54, 46, 255,.22);
+  background: var(--neu-recessed);
+  color: var(--neu-accent-dark);
+  box-shadow: var(--neu-raised-small);
+}
+
+/* Reduced motion remains authoritative; forced-colors retains native outlines. */
+@media (prefers-reduced-motion: reduce) {
+  body.jluxe-design-neumorphism *,
+  body.jluxe-design-neumorphism *::before,
+  body.jluxe-design-neumorphism *::after { transition-duration: .01ms !important; }
+}
+@media (forced-colors: active) {
+  body.jluxe-design-neumorphism :is(a, button, input, select, textarea, summary):focus-visible {
+    outline: 3px solid Highlight !important;
+  }
+}
+
+/* Optional global neumorphism visual design, split from the shared stylesheet. */
+
+body.jluxe-design-neumorphism {
+  --neu-bg: #DDE5E8;
+  --neu-surface: #F7F7F9;
+  --neu-surface-soft: #FAFAFC;
+  --neu-recessed: #E4EAEE;
+  --neu-accent: #362EFF;
+  --neu-accent-dark: #3024D8;
+  --neu-accent-gradient: linear-gradient(110deg, #176CC1 0%, #362EFF 100%);
+  --neu-accent-gradient-hover: linear-gradient(110deg, #155EAB 0%, #3024D8 100%);
+  --neu-ink: #34383D;
+  --neu-muted-ink: #70777E;
+  --neu-raised-small: 7px 8px 18px rgba(91, 111, 127, .24), -6px -6px 18px rgba(255, 255, 255, .9);
+  --neu-raised: 12px 14px 28px rgba(91, 111, 127, .25), -10px -10px 26px rgba(255, 255, 255, .9);
+  --neu-inset: inset 4px 5px 10px rgba(111, 127, 142, .24), inset -4px -4px 10px rgba(255, 255, 255, .9);
+  --background: 195 20% 89%;
+  --foreground: 210 8% 22%;
+  --primary: 243 100% 60%;
+  --primary-foreground: 0 0% 100%;
+  --primary-hover: 243 72% 51%;
+  --primary-active: 244 70% 44%;
+  --secondary: 210 6% 48%;
+  --secondary-foreground: 0 0% 100%;
+  --accent: 243 100% 60%;
+  --accent-foreground: 0 0% 100%;
+  --surface: 240 14% 97%;
+  --surface-foreground: 210 8% 22%;
+  --surface-elevated: 240 22% 99%;
+  --text-secondary: 213 7% 47%;
+  --text-muted: 213 7% 47%;
+  --muted: 205 20% 91%;
+  --muted-foreground: 213 7% 47%;
+  --border: 207 16% 81%;
+  --ring: 243 100% 60%;
+  background: var(--neu-bg);
+  color: var(--neu-ink);
+  color-scheme: light;
+}
+
+body.jluxe-design-neumorphism :focus-visible {
+  outline: 3px solid var(--neu-accent) !important;
+  outline-offset: 3px !important;
+}
+
+body.jluxe-design-neumorphism #masthead,
+body.jluxe-design-neumorphism #jluxe-footer-root {
+  --background: 195 20% 89%;
+  --foreground: 210 8% 22%;
+  --primary: 243 100% 60%;
+  --primary-foreground: 0 0% 100%;
+  --primary-hover: 243 72% 51%;
+  --accent: 243 100% 60%;
+  --accent-foreground: 0 0% 100%;
+  --surface: 240 14% 97%;
+  --surface-foreground: 210 8% 22%;
+  --surface-elevated: 240 22% 99%;
+  --muted: 205 20% 91%;
+  --muted-foreground: 213 7% 47%;
+  --text-secondary: 213 7% 47%;
+  --text-muted: 213 7% 47%;
+  --border: 207 16% 81%;
+  --ring: 243 100% 60%;
+}
+body.jluxe-design-neumorphism #masthead .jluxe-header-bar {
+  border-color: transparent;
+  background: var(--neu-surface);
+  box-shadow: 0 5px 16px rgba(83, 101, 116, .055);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body.jluxe-design-neumorphism #masthead > .hidden.border-t { border-color: transparent; background: transparent; }
+body.jluxe-design-neumorphism #masthead > .hidden.border-t nav {
+  border: 1px solid rgba(255, 255, 255,.62);
+  border-radius: 18px;
+  background: var(--neu-surface);
   box-shadow: var(--neu-raised-small);
   color: var(--neu-ink);
 }
+body.jluxe-design-neumorphism #masthead > .hidden.border-t nav > a,
+body.jluxe-design-neumorphism #masthead > .hidden.border-t nav > div > a,
+body.jluxe-design-neumorphism #masthead > .hidden.border-t nav > div.group > a {
+  border-radius: 12px;
+  color: var(--neu-ink);
+  transition: color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+body.jluxe-design-neumorphism #masthead > .hidden.border-t nav > a:hover,
+body.jluxe-design-neumorphism #masthead > .hidden.border-t nav > div > a:hover,
+body.jluxe-design-neumorphism #masthead > .hidden.border-t nav > div.group > a:hover {
+  background: var(--neu-surface);
+  box-shadow: var(--neu-inset);
+  color: var(--neu-accent);
+}
+body.jluxe-design-neumorphism #masthead > .hidden.border-t nav .group > div,
+body.jluxe-design-neumorphism #masthead #jluxe-header-categories-menu .jluxe-header-categories-panel {
+  border: 1px solid rgba(255, 255, 255,.74);
+  border-radius: 18px;
+  background: var(--neu-surface);
+  box-shadow: 12px 12px 26px rgba(83, 101, 116,.18), -8px -8px 20px rgba(255, 255, 255,.9);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="search"] input[type="search"] {
+  border: 1px solid rgba(255, 255, 255,.75);
+  border-radius: 999px;
+  background: var(--neu-bg);
+  box-shadow: var(--neu-inset);
+  color: var(--neu-ink);
+}
+body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="search"] input[type="search"]:focus {
+  border-color: rgba(54, 46, 255,.42);
+  box-shadow: inset 3px 3px 7px rgba(111, 127, 142,.35), inset -3px -3px 7px #fff, 0 0 0 3px rgba(54, 46, 255,.12);
+}
+body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="account"],
+body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="cart"] {
+  border: 1px solid rgba(255, 255, 255,.82);
+  border-radius: 15px;
+  background: var(--neu-surface);
+  color: var(--neu-accent-dark);
+  box-shadow: var(--neu-raised-small);
+  transition: box-shadow .18s ease, transform .18s ease, color .18s ease;
+}
+body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="account"] { font-weight: 700; }
+body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="account"]:active,
+body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="cart"]:active { box-shadow: var(--neu-inset); transform: translateY(1px); }
 body.jluxe-design-neumorphism .jluxe-home-section {
+  margin-block: clamp(20px, 2.8vw, 34px);
+  padding: clamp(14px, 2vw, 24px);
+  border: 1px solid rgba(255, 255, 255,.65);
+  border-radius: 24px;
+  background: var(--neu-bg);
+  box-shadow: var(--neu-raised);
+}
+body.jluxe-design-neumorphism .jluxe-home-section h2:not(.text-white) { color: var(--neu-ink); }
+body.jluxe-design-neumorphism .jluxe-home-section > div.mb-3.flex.items-center.justify-between > a,
+body.jluxe-design-neumorphism .jluxe-home-card:not(.jluxe-home-banner),
+body.jluxe-design-neumorphism .jluxe-home-panel {
+  border: 1px solid rgba(255, 255, 255,.72);
+  border-radius: 20px;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism [data-jluxe-product-card-variant],
+body.jluxe-design-neumorphism .jluxe-home-section li.product {
+  border: 1px solid rgba(255, 255, 255,.78);
+  border-radius: 18px;
+  background: var(--neu-surface-soft) !important;
+  box-shadow: var(--neu-raised-small);
+  transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+/* Keep transparent product photography on a clean cool-white picture field. */
+body.jluxe-design-neumorphism .jluxe-product-card > div > a[data-jluxe-product-link] {
+  border-radius: 14px;
+  background-color: #FAFAFC;
+}
+body.jluxe-design-neumorphism .jluxe-home-section li.product > a img {
+  border-radius: 14px;
+  background-color: #FAFAFC;
+}
+body.jluxe-design-neumorphism .jluxe-product-card-title { color: var(--neu-ink); }
+body.jluxe-design-neumorphism .jluxe-product-card-current-price {
+  color: var(--neu-accent-dark);
+  font-weight: 700;
+}
+body.jluxe-design-neumorphism .single-product .summary .price,
+body.jluxe-design-neumorphism .single-product .summary .price .amount { color: var(--neu-accent-dark); }
+body.jluxe-design-neumorphism .jluxe-product-card-old-price,
+body.jluxe-design-neumorphism .single-product .summary .price del { color: var(--neu-muted-ink); }
+/* The available add-to-cart action stays unmistakable against both cool surfaces. */
+body.jluxe-design-neumorphism .jluxe-product-card .jluxe-product-card-cta.is-available,
+body.jluxe-design-neumorphism .jluxe-home-section li.product .jluxe-product-card-cta.is-available {
+  border-color: rgba(255, 255, 255,.45);
+  background: var(--neu-accent-gradient);
+  color: #FFFFFF;
+  box-shadow: 3px 3px 8px rgba(54, 46, 255,.2), -3px -3px 8px rgba(255, 255, 255,.58);
+}
+body.jluxe-design-neumorphism .jluxe-product-card-sale-badge,
+body.jluxe-design-neumorphism .woocommerce span.onsale {
+  border: 1px solid rgba(255, 255, 255,.3);
+  border-radius: 999px;
+  background: var(--neu-accent-gradient);
+  color: #fff;
+  box-shadow: 3px 3px 8px rgba(54, 46, 255,.18), -2px -2px 6px rgba(255, 255, 255,.35);
+}
+body.jluxe-design-neumorphism .jluxe-product-card-cta {
+  border: 1px solid rgba(255, 255, 255,.35);
+  border-radius: 14px;
+  background: var(--neu-accent-gradient);
+  color: #fff;
+  box-shadow: 4px 4px 10px rgba(54, 46, 255,.22), -3px -3px 8px rgba(255, 255, 255,.75);
+  transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+body.jluxe-design-neumorphism .jluxe-product-card-cta.is-available:is(.loading,.added,.jluxe-btn-added) {
+  background: var(--neu-accent-gradient-hover);
+  color: #fff;
+}
+body.jluxe-design-neumorphism .jluxe-product-card-cta.is-available:active:not(:disabled) {
+  box-shadow: var(--neu-inset);
+  transform: translateY(1px);
+}
+@media (hover: hover) and (pointer: fine) {
+  body.jluxe-design-neumorphism .jluxe-product-card-cta.is-available:hover:not(:disabled) {
+    background: var(--neu-accent-gradient-hover);
+    color: #fff;
+    box-shadow: 3px 3px 8px rgba(54, 46, 255, .22), -3px -3px 8px rgba(255, 255, 255, .78);
+    transform: translateY(-1px);
+  }
+}
+body.jluxe-design-neumorphism .single-product .woocommerce-product-gallery,
+body.jluxe-design-neumorphism .single-product .summary,
+body.jluxe-design-neumorphism .woocommerce-tabs,
+body.jluxe-design-neumorphism .woocommerce-cart .shop_table,
+body.jluxe-design-neumorphism .woocommerce-checkout #order_review,
+body.jluxe-design-neumorphism .woocommerce-checkout .woocommerce-checkout-payment,
+body.jluxe-design-neumorphism .woocommerce-MyAccount-content,
+body.jluxe-design-neumorphism .woocommerce-MyAccount-navigation,
+body.jluxe-design-neumorphism .jluxe-checkout-panel,
+body.jluxe-design-neumorphism .jluxe-checkout-summary,
+body.jluxe-design-neumorphism .jluxe-checkout-shipping,
+body.jluxe-design-neumorphism .jluxe-payment-card,
+body.jluxe-design-neumorphism .jluxe-checkout-card,
+body.jluxe-design-neumorphism .jluxe-account-card,
+body.jluxe-design-neumorphism .jluxe-product-buybox {
+  border: 1px solid rgba(255, 255, 255,.78);
+  border-radius: 22px;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism .woocommerce table.shop_table th,
+body.jluxe-design-neumorphism .woocommerce table.shop_table td { border-color: rgba(111, 127, 142,.2); }
+body.jluxe-design-neumorphism .woocommerce-tabs ul.tabs li,
+body.jluxe-design-neumorphism .woocommerce-tabs ul.tabs li a { border-radius: 12px; }
+body.jluxe-design-neumorphism .woocommerce-tabs ul.tabs li.active {
+  border-color: rgba(255, 255, 255,.8);
+  background: var(--neu-surface);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism .button,
+body.jluxe-design-neumorphism .wp-element-button,
+body.jluxe-design-neumorphism .woocommerce a.button:not(.jluxe-product-card-cta),
+body.jluxe-design-neumorphism .woocommerce button.button,
+body.jluxe-design-neumorphism .woocommerce input.button,
+body.jluxe-design-neumorphism .woocommerce #respond input#submit,
+body.jluxe-design-neumorphism .single_add_to_cart_button,
+body.jluxe-design-neumorphism .checkout-button {
+  border: 1px solid rgba(255, 255, 255,.38);
+  border-radius: 14px;
+  background: var(--neu-accent-gradient);
+  color: #fff;
+  box-shadow: 4px 4px 10px rgba(54, 46, 255,.22), -3px -3px 8px rgba(255, 255, 255,.75);
+  transition: box-shadow .18s ease, transform .18s ease, background-color .18s ease;
+}
+body.jluxe-design-neumorphism input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]),
+body.jluxe-design-neumorphism textarea,
+body.jluxe-design-neumorphism select {
+  border: 1px solid rgba(255, 255, 255,.72);
+  border-radius: 12px;
+  background: var(--neu-surface-soft);
+  color: var(--neu-ink);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]):focus,
+body.jluxe-design-neumorphism textarea:focus,
+body.jluxe-design-neumorphism select:focus {
+  border-color: rgba(54, 46, 255,.48);
+  box-shadow: inset 3px 3px 7px rgba(111, 127, 142,.32), inset -3px -3px 7px #fff, 0 0 0 3px rgba(54, 46, 255,.13);
+}
+body.jluxe-design-neumorphism :is(button,input[type="checkbox"],input[type="radio"],.variable-item,.reset_variations) { accent-color: var(--neu-accent); }
+body.jluxe-design-neumorphism .cp3-pill,
+body.jluxe-design-neumorphism [data-jluxe-variation-value],
+body.jluxe-design-neumorphism .jluxe-pa-row {
+  border: 1px solid rgba(255, 255, 255,.82);
+  border-radius: 999px;
+  background: var(--neu-surface);
+  color: var(--neu-ink);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism .cp3-pill.is-active,
+body.jluxe-design-neumorphism .jluxe-pa-row.is-selected,
+body.jluxe-design-neumorphism [data-jluxe-variation-value][aria-pressed="true"] {
+  border-color: rgba(54, 46, 255,.35);
+  background: var(--neu-recessed);
+  color: var(--neu-accent-dark);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism .cp3-pill:disabled,
+body.jluxe-design-neumorphism .cp3-pill.is-disabled { opacity: .48; box-shadow: none; }
+@media (hover:hover) and (pointer:fine) {
+  body.jluxe-design-neumorphism .button:hover:not(:disabled),
+  body.jluxe-design-neumorphism .wp-element-button:hover:not(:disabled),
+  body.jluxe-design-neumorphism .woocommerce a.button:not(.jluxe-product-card-cta):hover:not(:disabled),
+  body.jluxe-design-neumorphism .woocommerce button.button:hover:not(:disabled),
+  body.jluxe-design-neumorphism .woocommerce input.button:hover:not(:disabled),
+  body.jluxe-design-neumorphism .woocommerce #respond input#submit:hover:not(:disabled),
+  body.jluxe-design-neumorphism .single_add_to_cart_button:hover:not(:disabled),
+  body.jluxe-design-neumorphism .checkout-button:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255,.38);
+    background: var(--neu-accent-gradient-hover);
+    color: #fff;
+    box-shadow: 3px 3px 8px rgba(54, 46, 255,.22), -3px -3px 8px rgba(255, 255, 255,.75);
+    transform: translateY(-1px);
+  }
+}
+@media (hover:hover) and (pointer:fine) {
+  body.jluxe-design-neumorphism [data-jluxe-product-card-variant]:hover,
+  body.jluxe-design-neumorphism .jluxe-home-section li.product:hover {
+    box-shadow: 6px 6px 14px rgba(100, 117, 132,.5), -5px -5px 12px rgba(255, 255, 255,.92);
+    transform: translateY(-2px);
+  }
+}
+/* Footer: one clear raised canvas; keep its content columns flat and uncluttered. */
+body.jluxe-design-neumorphism #jluxe-footer-root {
+  background: var(--neu-bg);
+  color: var(--neu-ink);
+}
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-shell {
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.86);
+  border-radius: 28px;
+  background: linear-gradient(145deg, #FBFBFD 0%, #F5F6F8 100%);
+  box-shadow: var(--neu-raised);
+}
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-feature-grid {
+  border: 0;
+  border-block-end: 1px solid rgba(113,127,142,.2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-feature-card,
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-brand-column,
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-link-column,
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-site-badges-section,
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-support-card {
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: var(--neu-ink);
 }
-body.jluxe-design-neumorphism :is(.jluxe-product-card__media, .jluxe-product-card > div > a[data-jluxe-product-link], .jluxe-cats-card__media, .jluxe-cats-card__icon, .jluxe-blog-card__media, .jluxe-article-hero) {
-  border-radius: 16px;
-  background: var(--neu-surface-soft);
-}
-body.jluxe-design-neumorphism .jluxe-cats-card__count { color: var(--neu-muted-ink); }
-body.jluxe-design-neumorphism .jluxe-cats-card__name { color: var(--neu-ink); font-weight: 700; }
-body.jluxe-design-neumorphism :is(.jluxe-product-card-title, .jluxe-blog-card__title, .jluxe-article-content :is(h2, h3, h4), .jluxe-checkout-summary-title, .jluxe-auth-card h1) { color: var(--neu-ink); }
-body.jluxe-design-neumorphism :is(.jluxe-blog-card__meta, .jluxe-blog-card__excerpt, .jluxe-blog-listing__description, .jluxe-article-header .jluxe-article-meta, .jluxe-cats-card__count) { color: var(--neu-muted-ink); }
-body.jluxe-design-neumorphism :is(.jluxe-product-card-current-price, .single-product .summary .price .amount, .jluxe-article-content a, .jluxe-footer-column-title) { color: var(--neu-accent-dark); }
-body.jluxe-design-neumorphism :is(.jluxe-product-card-old-price, .single-product .summary .price del) { color: var(--neu-muted-ink); }
-body.jluxe-design-neumorphism .jluxe-footer-shell { border: 1px solid rgba(255,255,255,.9); border-radius: 24px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised); }
-body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-brand-column,
-body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-contact-column,
-body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-links-column { background: transparent; box-shadow: none; }
-body.jluxe-design-neumorphism #jluxe-footer-root :is(a, .jluxe-footer-feature-subtitle, .jluxe-footer-brand-description, .jluxe-footer-support-copy) { color: var(--neu-muted-ink); }
-body.jluxe-design-neumorphism #jluxe-footer-root a:hover { color: var(--neu-accent-dark); }
-
-/* A restrained raised/inset language for controls; never apply large shadows to every button. */
-body.jluxe-design-neumorphism :is(a, button, input, select, textarea, summary):focus-visible {
-  outline: 3px solid var(--neu-accent);
-  outline-offset: 3px;
-}
-body.jluxe-design-neumorphism :is(input[type="text"], input[type="email"], input[type="tel"], input[type="search"], input[type="number"], input[type="password"], select, textarea, .select2-container .select2-selection--single) {
-  border: 1px solid rgba(255, 255, 255, 0.85);
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-feature-icon,
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-support-icon {
+  border: 1px solid rgba(255,255,255,.9);
   border-radius: 14px;
-  background: var(--neu-surface-soft);
-  box-shadow: var(--neu-inset);
-  color: var(--neu-ink);
-}
-body.jluxe-design-neumorphism :is(input[type="text"], input[type="email"], input[type="tel"], input[type="search"], input[type="number"], input[type="password"], select, textarea, .select2-container .select2-selection--single):focus {
-  border-color: rgba(43, 73, 232, 0.45);
-  box-shadow: var(--neu-inset), 0 0 0 3px rgba(43, 73, 232, 0.14);
-}
-body.jluxe-design-neumorphism .select2-dropdown { border: 1px solid var(--neu-hairline); border-radius: 14px; background: var(--neu-surface-gradient); color: var(--neu-ink); box-shadow: var(--neu-raised); }
-body.jluxe-design-neumorphism .select2-results__option--highlighted[aria-selected] { background: var(--neu-accent-gradient); color: #fff; }
-
-/* Explicit primary actions only. Product-tile actions retain their compact radius. */
-body.jluxe-design-neumorphism :is(.single_add_to_cart_button, .checkout-button, .jluxe-checkout-action-button--primary, #place_order, .jluxe-auth-submit, #masthead [data-jluxe-header-grid="account"]) {
-  border: 1px solid rgba(255, 255, 255, 0.50);
-  border-radius: 999px;
-  background: var(--neu-accent-gradient);
-  color: #fff;
-  box-shadow: var(--neu-accent-glow);
-  transition: transform .18s ease, background-color .18s ease, color .18s ease;
-}
-body.jluxe-design-neumorphism :is(.jluxe-product-card-cta, .jluxe-home-section .jluxe-product-card-cta) {
-  border: 1px solid rgba(255,255,255,.48);
-  border-radius: 14px;
-  background: var(--neu-accent-gradient);
-  color: #fff;
-  box-shadow: var(--neu-accent-glow);
-  transition: transform .18s ease, background-color .18s ease, color .18s ease;
-}
-body.jluxe-design-neumorphism :is(.jluxe-checkout-action-button--secondary, .jluxe-cart-actions .jluxe-checkout-action-button--secondary, .jluxe-share-cart-button, #jluxe-cart-drawer-dialog a.border.border-border) {
-  border: 1px solid rgba(255,255,255,.90);
-  border-radius: 999px;
-  background: var(--neu-surface-gradient);
-  color: var(--neu-ink);
+  background: var(--neu-surface);
+  color: var(--neu-accent);
   box-shadow: var(--neu-raised-small);
 }
-body.jluxe-design-neumorphism #jluxe-cart-drawer-dialog a.bg-primary { border-radius: 999px; background: var(--neu-accent-gradient); color: #fff; box-shadow: var(--neu-accent-glow); }
-body.jluxe-design-neumorphism .jluxe-product-card-cta.is-unavailable,
-body.jluxe-design-neumorphism .jluxe-product-card-cta[aria-disabled="true"],
-body.jluxe-design-neumorphism .jluxe-product-card-cta:disabled,
-body.jluxe-design-neumorphism :is(.single_add_to_cart_button, .checkout-button, .jluxe-checkout-action-button--primary, .jluxe-auth-submit):disabled,
-body.jluxe-design-neumorphism :is(.single_add_to_cart_button, .checkout-button, .jluxe-checkout-action-button--primary, .jluxe-auth-submit)[aria-disabled="true"] {
-  border: 1px solid var(--neu-hairline);
-  border-radius: 14px;
-  background: var(--neu-recessed);
-  color: var(--neu-muted-ink);
-  box-shadow: none;
-  opacity: 0.78;
-  cursor: not-allowed;
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-column-title,
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-feature-title,
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-support-title { color: var(--neu-ink); }
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-feature-subtitle,
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-brand-description,
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-support-copy { color: var(--neu-muted-ink); }
+body.jluxe-design-neumorphism #jluxe-footer-root a { color: var(--neu-muted-ink); }
+body.jluxe-design-neumorphism #jluxe-footer-root a:hover { color: var(--neu-accent-dark); }
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-phone-link,
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-contact-link,
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-social-link {
+  border-color: rgba(255,255,255,.86);
+  border-radius: 13px;
+  background: var(--neu-surface);
+  color: var(--neu-accent-dark);
+  box-shadow: var(--neu-raised-small);
 }
+body.jluxe-design-neumorphism #jluxe-footer-root .jluxe-footer-copyright {
+  border-color: rgba(113,127,142,.2);
+  background: transparent;
+  color: var(--neu-muted-ink);
+}
+body.jluxe-design-neumorphism .woocommerce-message,
+body.jluxe-design-neumorphism .woocommerce-info {
+  border: 1px solid rgba(255, 255, 255,.75);
+  border-radius: 14px;
+  background: var(--neu-surface);
+  box-shadow: var(--neu-raised-small);
+  color: var(--neu-ink);
+}
+body.jluxe-design-neumorphism .woocommerce-error { border-radius: 14px; }
+
+/* Interaction states: hover lifts gently; only a real press gets the inset shadow. */
 @media (hover: hover) and (pointer: fine) {
-  body.jluxe-design-neumorphism :is(.single_add_to_cart_button, .checkout-button, .jluxe-checkout-action-button--primary, #place_order, .jluxe-auth-submit, #masthead [data-jluxe-header-grid="account"]):hover:not(:disabled),
-  body.jluxe-design-neumorphism :is(.jluxe-product-card-cta:not(.is-unavailable):not([aria-disabled="true"]), .jluxe-home-section .jluxe-product-card-cta:not(.is-unavailable):not([aria-disabled="true"])):hover:not(:disabled) {
+  body.jluxe-design-neumorphism :is(.button, .wp-element-button, .single_add_to_cart_button, .checkout-button, .jluxe-product-card-cta, .jluxe-checkout-action-button--primary, #place_order, button[name="save_address"]):hover:not(:disabled) {
     background: var(--neu-accent-gradient-hover);
     color: #fff;
-    box-shadow: var(--neu-accent-glow);
+    box-shadow: 3px 3px 8px rgba(54, 46, 255, .22), -3px -3px 8px rgba(255, 255, 255, .75);
+    transform: translateY(-1px);
+  }
+  body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-checkout-action-button--primary, #place_order):hover:not(:disabled),
+  body.jluxe-design-neumorphism.woocommerce-cart .jluxe-cart-actions .jluxe-checkout-action-button--primary:hover:not(:disabled) {
+    background: var(--neu-accent-gradient-hover);
+    color: #fff;
+    box-shadow: 3px 3px 8px rgba(54, 46, 255, .22), -3px -3px 8px rgba(255, 255, 255, .75);
     transform: translateY(-1px);
   }
 }
-body.jluxe-design-neumorphism :is(.single_add_to_cart_button, .checkout-button, .jluxe-checkout-action-button--primary, #place_order, .jluxe-auth-submit, .jluxe-product-card-cta:not(.is-unavailable):not([aria-disabled="true"])):active:not(:disabled) { box-shadow: var(--neu-inset); transform: translateY(1px); }
-body.jluxe-design-neumorphism .jluxe-product-card-sale-badge,
-body.jluxe-design-neumorphism .woocommerce span.onsale {
-  border: 1px solid #e11d48;
-  border-radius: 999px;
-  background: linear-gradient(105deg, #f43f5e 0%, #e11d48 100%);
-  color: #fff;
-  box-shadow: 0 5px 12px rgba(225, 29, 72, .18);
+body.jluxe-design-neumorphism :is(.button, .wp-element-button, .single_add_to_cart_button, .checkout-button, .jluxe-product-card-cta, .jluxe-checkout-action-button--primary, #place_order, button[name="save_address"]):active:not(:disabled),
+body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-checkout-action-button--primary, #place_order):active:not(:disabled),
+body.jluxe-design-neumorphism.woocommerce-cart .jluxe-cart-actions .jluxe-checkout-action-button--primary:active:not(:disabled) {
+  box-shadow: var(--neu-inset);
+  transform: translateY(1px);
 }
-
-/* Header: stable account pill, fine-line quiet controls, blue search focus. */
-body.jluxe-design-neumorphism #masthead .jluxe-header-bar {
-  border-color: transparent;
-  background: var(--neu-surface-gradient);
-  box-shadow: var(--neu-raised-small);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-body.jluxe-design-neumorphism #masthead :is([data-jluxe-header-grid="cart"], [data-jluxe-header-grid="search"]) { border: 1px solid var(--neu-hairline); border-radius: 999px; background: var(--neu-surface-soft); color: var(--neu-muted-ink); box-shadow: none; }
-body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="account"] { min-height: 42px; }
-body.jluxe-design-neumorphism #masthead [data-jluxe-header-grid="search"] input[type="search"] { border: 0; background: transparent; box-shadow: none; color: var(--neu-ink); }
-body.jluxe-design-neumorphism #masthead :is(.jluxe-header-search-results--desktop, .jluxe-header-search-results--mobile) { border: 1px solid var(--neu-hairline); border-radius: 18px; background: var(--neu-surface-gradient); color: var(--neu-ink); box-shadow: var(--neu-raised); }
-body.jluxe-design-neumorphism #masthead :is(.jluxe-header-search-results--desktop, .jluxe-header-search-results--mobile) a { border-radius: 12px; color: var(--neu-ink); }
-body.jluxe-design-neumorphism #masthead > .hidden.border-t { border-color: transparent; background: transparent; }
-body.jluxe-design-neumorphism #masthead > .hidden.border-t nav { border: 1px solid rgba(255,255,255,.82); border-radius: 18px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism #masthead > .hidden.border-t nav :is(a, button) { border: 1px solid transparent; border-radius: 12px; color: var(--neu-muted-ink); }
-body.jluxe-design-neumorphism #masthead > .hidden.border-t nav :is(a, button):hover { border-color: var(--neu-hairline); background: var(--neu-recessed); color: var(--neu-accent-dark); box-shadow: none; }
-
-/* Premium chrome inherits the active blue-indigo skin instead of sage overrides. */
-body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"],
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] {
-  --background: 200 22% 89%;
-  --foreground: 214 13% 20%;
-  --primary: 230 81% 54%;
-  --primary-foreground: 0 0% 100%;
-  --primary-hover: 234 71% 49%;
-  --primary-active: 235 72% 43%;
-  --secondary: 205 28% 92%;
-  --secondary-foreground: 214 13% 20%;
-  --accent: 230 81% 54%;
-  --accent-foreground: 0 0% 100%;
-  --accent-hover: 234 71% 49%;
-  --surface: 216 33% 97%;
-  --surface-foreground: 214 13% 20%;
-  --surface-elevated: 210 60% 99%;
-  --muted: 205 28% 92%;
-  --muted-foreground: 214 13% 35%;
-  --text-secondary: 214 13% 35%;
-  --text-muted: 214 13% 35%;
-  --border: 208 20% 82%;
-  --ring: 230 81% 54%;
-  --jluxe-home-ink: #2d333b;
-  --jluxe-home-primary: #2b49e8;
-  --jluxe-home-primary-hover: #2537d6;
-  --jluxe-home-clay: #2b49e8;
-  --jluxe-home-cream: #f6f8fb;
-  --jluxe-home-sage: #e6edf2;
-  --jluxe-home-border: #c6d0d8;
-  background: var(--neu-bg);
-  background-image: none;
-  color: var(--neu-ink);
-}
-body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] .jluxe-header-bar {
-  border-color: var(--neu-hairline);
-  background: var(--neu-surface-gradient);
-  box-shadow: var(--neu-raised-small);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] > .hidden.border-t nav {
-  border-color: var(--neu-hairline);
-  background: var(--neu-surface-gradient);
-  box-shadow: var(--neu-raised-small);
-  color: var(--neu-ink);
-}
-body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] > .hidden.border-t nav :is(a, button) { color: var(--neu-muted-ink); }
-body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] > .hidden.border-t nav :is(a, button):hover { background: var(--neu-recessed); color: var(--neu-accent-dark); }
-body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] > .hidden.border-t nav .group > div {
-  border-color: var(--neu-hairline);
-  background: var(--neu-surface-gradient);
-  box-shadow: var(--neu-raised);
-}
-body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] [data-jluxe-header-grid="account"] {
-  border-color: var(--neu-accent);
-  background: var(--neu-accent-gradient);
-  color: #fff;
-  box-shadow: var(--neu-accent-glow);
-}
-body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] [data-jluxe-header-grid="account"]:hover { border-color: var(--neu-accent-dark); background: var(--neu-accent-gradient-hover); }
-body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] [data-jluxe-header-grid="cart"] { border-color: var(--neu-hairline); background: var(--neu-surface-gradient); color: var(--neu-ink); }
-body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] [data-jluxe-header-grid="search"] input[type="search"]:focus { border-color: var(--neu-accent); box-shadow: 0 0 0 3px rgba(43,73,232,.14); }
-body.jluxe-design-neumorphism #masthead[data-jluxe-header-variant="premium"] :focus-visible { outline-color: var(--neu-accent); }
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-shell, .jluxe-footer-feature-card, .jluxe-site-badge-card) {
-  border-color: var(--neu-hairline);
-  background: var(--neu-surface-gradient);
-  color: var(--neu-ink);
-  box-shadow: var(--neu-raised-small);
-}
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-feature-grid, .jluxe-footer-social-row, .jluxe-footer-brand-column, .jluxe-footer-link-column, .jluxe-footer-support-card, .jluxe-footer-logo, .jluxe-site-badges-section) {
-  border-color: var(--neu-hairline);
-  background: transparent;
-  box-shadow: none;
-}
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-feature-icon, .jluxe-footer-support-icon, .jluxe-footer-social-link) {
-  border-color: var(--neu-hairline);
-  background: var(--neu-recessed);
-  color: var(--neu-accent);
-}
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-feature-title, .jluxe-footer-column-title, .jluxe-site-badges-section > h3) { color: var(--neu-ink); }
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-feature-subtitle, .jluxe-footer-brand-description, .jluxe-footer-support-copy, .jluxe-footer-nav-link, .jluxe-footer-social-link, .jluxe-footer-phone-link, .jluxe-footer-contact-link) { color: var(--neu-muted-ink); }
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :is(.jluxe-footer-column-title, .jluxe-site-badges-section > h3)::before { background: var(--neu-accent); }
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] .jluxe-footer-social-row { border-color: var(--neu-hairline); }
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] .jluxe-footer-copyright { border-color: var(--neu-hairline); background: var(--neu-recessed); }
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] .jluxe-footer-nav-link:hover { background: var(--neu-recessed); color: var(--neu-accent-dark); }
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] .jluxe-footer-social-link:hover { border-color: var(--neu-accent); background: var(--neu-surface); color: var(--neu-accent-dark); }
-body.jluxe-design-neumorphism #jluxe-footer-root[data-jluxe-footer-variant="premium"] :focus-visible { outline-color: var(--neu-accent); }
-
-/* Home and editorial content: airy rails, clear hierarchy, compact cards on phones. */
-body.jluxe-design-neumorphism .jluxe-home-section :is([data-jluxe-scroller], .jluxe-scroll-x) { box-sizing: content-box; padding-block: 14px 20px; padding-inline: 12px; margin-inline: -12px; gap: clamp(.75rem, 2vw, 1.25rem); scroll-behavior: auto; }
-body.jluxe-design-neumorphism .jluxe-home-section :is(.swiper-slide, li.product) { margin-block: 3px 7px; }
-body.jluxe-design-neumorphism .jluxe-home-section-heading :is(h2, .jluxe-section-heading) { color: var(--neu-ink); }
-body.jluxe-design-neumorphism .jluxe-home-section-heading h2::before { background: var(--neu-accent-gradient); box-shadow: 0 3px 9px rgba(43,73,232,.2); }
-body.jluxe-design-neumorphism .jluxe-home-section :is(.jluxe-home-card, .jluxe-home-panel, .jluxe-home-blog-card, .jluxe-home-trust-card) { border: 1px solid rgba(255,255,255,.88); border-radius: 18px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism .jluxe-blog-listing__header { border: 1px solid rgba(255,255,255,.9); border-radius: 22px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); padding: clamp(18px, 3vw, 28px); }
-body.jluxe-design-neumorphism .jluxe-blog-listing__eyebrow,
-body.jluxe-design-neumorphism .jluxe-blog-card__category { border: 1px solid var(--neu-hairline); border-radius: 999px; background: var(--neu-recessed); color: var(--neu-accent-dark); }
-body.jluxe-design-neumorphism .jluxe-blog-card { transition: transform .18s ease, border-color .18s ease; }
-body.jluxe-design-neumorphism .jluxe-blog-card__read-more { min-height: 40px; border: 1px solid var(--neu-hairline); border-radius: 999px; background: var(--neu-surface-gradient); color: var(--neu-accent-dark); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism .jluxe-blog-pagination .page-numbers { border: 1px solid var(--neu-hairline); border-radius: 12px; background: var(--neu-surface); color: var(--neu-muted-ink); }
-body.jluxe-design-neumorphism .jluxe-blog-pagination .page-numbers.current { border-color: var(--neu-accent); background: var(--neu-accent-gradient); color: #fff; box-shadow: var(--neu-accent-glow); }
-body.jluxe-design-neumorphism .jluxe-article-content blockquote { border-inline-start: 4px solid var(--neu-accent); border-radius: 0 14px 14px 0; background: var(--neu-recessed); color: var(--neu-ink); }
-body.jluxe-design-neumorphism .jluxe-article-content :is(pre, table) { border: 1px solid var(--neu-hairline); border-radius: 14px; background: var(--neu-surface-soft); color: var(--neu-ink); }
-body.jluxe-design-neumorphism .jluxe-related-card { border: 1px solid rgba(255,255,255,.88); border-radius: 18px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-
-/* Product surfaces, active variation pills and blue price hierarchy. */
-body.jluxe-design-neumorphism .single-product :is(.woocommerce-product-gallery, .summary, .woocommerce-tabs, .jluxe-product-buybox) { border: 1px solid rgba(255,255,255,.9); border-radius: 22px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism .single-product :is(.woocommerce-product-gallery__wrapper, .flex-control-nav img, [data-cp3-gallery]) { border-radius: 16px; background: var(--neu-surface-soft); }
-body.jluxe-design-neumorphism :is(.jluxe-option-strip .cp3-pill, .jluxe-option-strip [data-jluxe-variation-value], .woocommerce-tabs ul.tabs li) { border: 1px solid var(--neu-hairline); border-radius: 999px; background: transparent; color: var(--neu-muted-ink); box-shadow: none; }
-body.jluxe-design-neumorphism :is(.jluxe-option-strip .cp3-pill.is-active, .jluxe-option-strip [data-jluxe-variation-value][aria-pressed="true"], .woocommerce-tabs ul.tabs li.active) { border-color: var(--neu-accent); background: var(--neu-surface-gradient); color: var(--neu-accent); box-shadow: var(--neu-accent-glow); }
-body.jluxe-design-neumorphism .jluxe-product-card[data-jluxe-product-card-variant] { border: 1px solid rgba(255,255,255,.9); border-radius: 20px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism .jluxe-product-card > div > a[data-jluxe-product-link] { border-radius: 14px; background: var(--neu-surface-soft); }
-body.jluxe-design-neumorphism .jluxe-product-card-cta.is-available { border-radius: 14px; background: var(--neu-accent-gradient); color: #fff; }
-
-/* Cart and checkout: one summary card, quiet secondary actions, precise selections. */
-body.jluxe-design-neumorphism.woocommerce-cart [data-jluxe-cart-page-content] > .grid > div:first-child > .woocommerce-cart-form > div.overflow-hidden,
-body.jluxe-design-neumorphism.woocommerce-cart [data-jluxe-cart-page-content] > .grid > div:last-child { border: 1px solid rgba(255,255,255,.9); border-radius: 22px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism.woocommerce-cart .woocommerce-cart-form__cart-item { border-color: var(--neu-hairline); background: transparent; }
-body.jluxe-design-neumorphism.woocommerce-cart .woocommerce-cart-form__cart-item img { border-radius: 14px; background: var(--neu-surface-soft); box-shadow: none; }
-body.jluxe-design-neumorphism.woocommerce-cart .jluxe-remove-item { width: 40px; height: 40px; border: 1px solid var(--neu-hairline); border-radius: 50%; background: var(--neu-surface-soft); color: var(--neu-muted-ink); box-shadow: none; }
-body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-checkout-panel, .jluxe-checkout-summary, .jluxe-checkout-shipping, .jluxe-checkout-coupon, .jluxe-payment-card, .jluxe-checkout-card) { border: 1px solid rgba(255,255,255,.9); border-radius: 22px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-summary #order_review { border: 0; border-radius: 0; padding: 0; background: transparent; box-shadow: none; }
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-summary :is(.shop_table, .woocommerce-checkout-review-order-table) { border: 0; background: transparent; box-shadow: none; }
-body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-shipping-card, .jluxe-payment-card) { border: 1px solid var(--neu-hairline); border-radius: 16px; background: var(--neu-surface); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li label.jluxe-payment-card { border-color: var(--neu-hairline); background: var(--neu-surface); }
-body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li label.jluxe-payment-card:hover { border-color: var(--neu-hairline); background: var(--neu-surface); }
-body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li input.payment_method:checked + label.jluxe-payment-card,
-body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li input.payment_method:checked + label.jluxe-payment-card:hover { border-color: var(--neu-accent); background: var(--neu-recessed); box-shadow: var(--neu-inset); }
-body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-shipping-card--selected, input.shipping_method:checked + .jluxe-shipping-card, .jluxe-payment-card:has(input:checked), #payment input.payment_method:checked + label.jluxe-payment-card) { border-color: var(--neu-accent); background: var(--neu-recessed); box-shadow: var(--neu-inset); }
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-shipping-card__icon,
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-payment-card-icon { border: 1px solid var(--neu-hairline); border-radius: 12px; background: var(--neu-surface-soft); color: var(--neu-accent); box-shadow: none; }
-body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-checkout-action-button--secondary, .jluxe-share-cart-button) { border: 1px solid rgba(255,255,255,.9); border-radius: 999px; background: var(--neu-surface-gradient); color: var(--neu-ink); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total] { border: 1px solid var(--neu-hairline); border-radius: 14px; background: var(--neu-recessed); color: var(--neu-ink); box-shadow: var(--neu-inset); padding: .75rem 1rem; }
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total] [data-jluxe-order-total-value] { color: var(--neu-accent-dark); font-variant-numeric: tabular-nums; }
-body.jluxe-design-neumorphism.woocommerce-checkout :is(.woocommerce-error, .woocommerce-info, .woocommerce-message, .jluxe-checkout-alert, .jluxe-checkout-vpn-note) { border: 1px solid var(--neu-hairline); border-radius: 15px; background: var(--neu-surface-gradient); color: var(--neu-ink); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-vpn-note { border-inline-start: 4px solid var(--neu-accent); }
-
-/* Checkout stepper — only pending, active, completed and error states. */
-body.jluxe-design-neumorphism .jluxe-checkout-step__circle { border: 2px solid var(--neu-hairline); border-radius: 50%; background: var(--neu-surface); color: var(--neu-muted-ink); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism .jluxe-checkout-step[data-jluxe-step-state="done"] .jluxe-checkout-step__circle { border-color: var(--neu-accent); background: var(--neu-surface-gradient); color: var(--neu-accent); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism .jluxe-checkout-step[data-jluxe-step-state="active"] .jluxe-checkout-step__circle { border-color: transparent; background: var(--neu-accent-gradient); color: #fff; box-shadow: var(--neu-accent-glow), inset 0 0 0 2px rgba(255,255,255,.6); }
-body.jluxe-design-neumorphism .jluxe-checkout-step[data-jluxe-step-state="active"] .jluxe-checkout-step__label { color: var(--neu-accent-dark); font-weight: 700; }
-body.jluxe-design-neumorphism .jluxe-checkout-step[data-jluxe-step-state="error"] .jluxe-checkout-step__circle { border-color: #dc2626; background: #dc2626; color: #fff; box-shadow: none; }
-body.jluxe-design-neumorphism .jluxe-checkout-step[data-jluxe-step-state="error"] .jluxe-checkout-step__label { color: #b91c1c; font-weight: 700; }
-
-/* Saved checkout addresses and the edit-address dialog. */
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-addresses__card { border: 1px solid var(--neu-hairline); border-radius: 16px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-addresses__card:is(.is-selected, :has(input:checked)) { border-color: var(--neu-accent); background: var(--neu-recessed); box-shadow: var(--neu-inset); }
-body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-checkout-addresses__form, .jluxe-checkout-addresses__modal) { color: var(--neu-ink); }
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-addresses__modal { background: rgba(45, 51, 59, .44); }
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-addresses__form { border: 1px solid rgba(255,255,255,.9); border-radius: 26px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised); }
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-addresses__form-header { border-color: var(--neu-hairline); }
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-addresses__close { border: 1px solid var(--neu-hairline); border-radius: 50%; background: var(--neu-surface); color: var(--neu-muted-ink); box-shadow: none; }
-body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-addresses__action { min-width: 40px; min-height: 40px; border: 1px solid var(--neu-hairline); border-radius: 12px; background: var(--neu-surface-soft); color: var(--neu-muted-ink); box-shadow: none; }
-
-/* Product selectors, quantity, gift wrap, account links and successful checkout. */
-body.jluxe-design-neumorphism :is(.jluxe-qty, [data-jluxe-qty-control]) { border: 1px solid var(--neu-hairline); border-radius: 14px; background: var(--neu-recessed); box-shadow: var(--neu-inset); }
-body.jluxe-design-neumorphism :is(.jluxe-qty, [data-jluxe-qty-control]) button { min-width: 40px; min-height: 40px; border: 1px solid var(--neu-hairline); border-radius: 50%; background: var(--neu-surface); color: var(--neu-accent); box-shadow: none; }
-body.jluxe-design-neumorphism :is(.jluxe-gift-wrap-card, .jluxe-order-gift-wrap) { border: 1px solid var(--neu-hairline); border-radius: 18px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism .jluxe-gift-wrap-card__note textarea { border: 1px solid var(--neu-hairline); border-radius: 12px; background: var(--neu-surface-soft); box-shadow: var(--neu-inset); color: var(--neu-ink); }
-body.jluxe-design-neumorphism.woocommerce-account .jluxe-account-nav > ul { border: 1px solid rgba(255,255,255,.9); border-radius: 22px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism.woocommerce-account .jluxe-account-nav > ul a { border: 1px solid var(--neu-hairline); border-radius: 999px; background: transparent; color: var(--neu-muted-ink); box-shadow: none; }
-body.jluxe-design-neumorphism.woocommerce-account .jluxe-account-nav > ul a[aria-current="page"] { border-color: transparent; background: var(--neu-accent-gradient); color: #fff; box-shadow: var(--neu-accent-glow); }
-body.jluxe-design-neumorphism.woocommerce-account .woocommerce-MyAccount-content :is(.woocommerce-Address, .jluxe-account-card, .jluxe-order-card) { border: 1px solid var(--neu-hairline); border-radius: 18px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism.woocommerce-account .jluxe-account-nav :is(a.edit, .jluxe-phone-link__icon) { border: 1px solid var(--neu-hairline); border-radius: 50%; background: var(--neu-surface-soft); color: var(--neu-muted-ink); box-shadow: none; }
-body.jluxe-design-neumorphism .jluxe-ty-hero { border: 1px solid rgba(255,255,255,.9); border-radius: 24px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism .jluxe-ty-hero > [class*="rounded-2xl"] { box-shadow: none; }
-
-/* SMS login, AI support, store filters, quick variant and category drawers. */
-body.jluxe-design-neumorphism :is(.jluxe-auth-card, .jluxe-auth-screen .jluxe-auth-card) { border: 1px solid rgba(255,255,255,.9); border-radius: 26px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised); }
-body.jluxe-design-neumorphism .jluxe-auth-tabs { border: 1px solid var(--neu-hairline); border-radius: 999px; background: var(--neu-recessed); box-shadow: var(--neu-inset); }
-body.jluxe-design-neumorphism .jluxe-auth-tabs button { border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--neu-muted-ink); box-shadow: none; }
-body.jluxe-design-neumorphism .jluxe-auth-tabs button[aria-pressed="true"] { border-color: rgba(255,255,255,.92); background: var(--neu-surface-gradient); color: var(--neu-accent-dark); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism .jluxe-auth-submit { min-height: 48px; }
-body.jluxe-design-neumorphism :is(.jluxe-ai-window, .jluxe-ai-handoff-menu) { border: 1px solid rgba(255,255,255,.9); border-radius: 24px; background: var(--neu-surface-gradient); color: var(--neu-ink); box-shadow: var(--neu-raised); }
-body.jluxe-design-neumorphism .jluxe-ai-header { background: var(--neu-accent-gradient); color: #fff; }
-body.jluxe-design-neumorphism :is(.jluxe-ai-bubble--assistant, .jluxe-ai-welcome, .jluxe-ai-quick-reply) { border: 1px solid var(--neu-hairline); border-radius: 16px; background: var(--neu-surface); color: var(--neu-ink); }
-body.jluxe-design-neumorphism :is(.jluxe-ai-buy-btn, .jluxe-ai-link-btn) { border-radius: 999px; background: var(--neu-accent-gradient); color: #fff; box-shadow: var(--neu-accent-glow); }
-body.jluxe-design-neumorphism .jluxe-shop-toolbar { border: 1px solid var(--neu-hairline); border-radius: 18px; background: var(--neu-surface-gradient); color: var(--neu-muted-ink); box-shadow: none; }
-body.jluxe-design-neumorphism :is(.jluxe-sort-trigger, .jluxe-filter-chip) { border: 1px solid var(--neu-hairline); border-radius: 999px; background: var(--neu-surface-gradient); color: var(--neu-muted-ink); box-shadow: none; }
-body.jluxe-design-neumorphism .jluxe-filter-chip:is(.is-active, [aria-pressed="true"]) { border-color: var(--neu-accent); background: var(--neu-accent-gradient); color: #fff; box-shadow: var(--neu-accent-glow); }
-body.jluxe-design-neumorphism :is(.jluxe-filter-drawer, .jluxe-mobile-drawer-panel, #jluxe-cart-drawer-dialog, #jluxe-category-drawer-dialog, .jluxe-variant-modal) { border: 1px solid var(--neu-hairline); border-radius: 20px; background: var(--neu-surface-gradient); color: var(--neu-ink); box-shadow: var(--neu-raised); }
-body.jluxe-design-neumorphism #jluxe-cart-drawer-dialog { border-radius: 0 22px 22px 0; }
-body.jluxe-design-neumorphism #jluxe-category-drawer-dialog { border-radius: 22px 0 0 22px; }
-body.jluxe-design-neumorphism .jluxe-announcement-bar { background: var(--neu-accent-gradient); color: #fff; }
-body.jluxe-design-neumorphism .jluxe-sticky-cta { border: 1px solid var(--neu-hairline); border-radius: 20px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised); }
-
-/* Fixed/sticky layers and modal backdrops stay crisp and do not blur the page. */
-body.jluxe-design-neumorphism .jluxe-stock-alert-dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none !important; }
-body.jluxe-design-neumorphism :is(.jluxe-sticky-cta, .jluxe-mobile-price-card, .jluxe-mobile-nav, .jluxe-mobile-bar-toggle, .jluxe-announcement-bar--sticky, .jluxe-ai-window, .jluxe-ai-backdrop, .jluxe-mobile-drawer-panel, .jluxe-mobile-drawer-backdrop, #jluxe-cart-drawer-dialog, #jluxe-category-drawer-dialog, .jluxe-filter-drawer, .jluxe-filter-backdrop, .jluxe-checkout-addresses__modal, .jluxe-variant-modal-backdrop, .jluxe-variant-modal, .jluxe-stock-alert-dialog) { -webkit-backdrop-filter: none; backdrop-filter: none !important; }
-body.jluxe-design-neumorphism :is(#jluxe-cart-drawer-dialog, #jluxe-category-drawer-dialog, .jluxe-filter-drawer, .jluxe-checkout-addresses__form) { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-body.jluxe-design-neumorphism :is(#jluxe-cart-drawer-dialog, #jluxe-category-drawer-dialog, .jluxe-filter-drawer, .jluxe-checkout-addresses__form) :is(.overflow-y-auto, [data-jluxe-drawer-scroll]) { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
-
-/* Mobile dock: inactive items are hairline-flat; current action is unmistakable. */
-body.jluxe-design-neumorphism .jluxe-mobile-nav:not(.jluxe-mobile-nav--floating) { border: 1px solid var(--neu-hairline); border-radius: 22px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism .jluxe-mobile-nav--floating { border: 1px solid var(--neu-hairline); border-radius: 22px; background: var(--neu-surface-gradient); box-shadow: var(--neu-raised-small); }
-body.jluxe-design-neumorphism .jluxe-mobile-nav-item { border: 0; border-radius: 14px; background: transparent; color: var(--neu-muted-ink); box-shadow: none; }
-body.jluxe-design-neumorphism .jluxe-mobile-nav-icon { border: 1px solid var(--neu-hairline); border-radius: 12px; background: transparent; color: var(--neu-muted-ink); box-shadow: none; }
-body.jluxe-design-neumorphism .jluxe-mobile-nav-icon > svg { stroke-width: 1.8px; }
-body.jluxe-design-neumorphism .jluxe-mobile-nav-icon[data-jluxe-mobile-nav-icon-name="order-tracking"] > svg { stroke: currentColor; }
-body.jluxe-design-neumorphism .jluxe-mobile-nav-item:is([aria-current="page"], [data-jluxe-drawer-open="true"]) { border-color: transparent; background: var(--neu-accent-gradient); color: #fff; box-shadow: var(--neu-accent-glow); }
-body.jluxe-design-neumorphism .jluxe-mobile-nav-item:is([aria-current="page"], [data-jluxe-drawer-open="true"]) .jluxe-mobile-nav-icon { border-color: rgba(255,255,255,.75); background: rgba(255,255,255,.16); color: #fff; box-shadow: none; }
-body.jluxe-design-neumorphism .jluxe-mobile-nav-item:focus-visible { outline-offset: 2px; }
-
-@media (max-width: 767px) {
-  html body.jluxe-design-neumorphism {
-    --neu-raised-small: 3px 4px 9px rgba(132, 149, 165, 0.22), -3px -3px 8px rgba(255, 255, 255, 0.86);
-    --neu-raised: 6px 7px 14px rgba(132, 149, 165, 0.24), -5px -5px 12px rgba(255, 255, 255, 0.88);
-    --neu-inset: inset 2px 2px 5px rgba(132, 149, 165, 0.22), inset -2px -2px 5px rgba(255, 255, 255, 0.88);
+@media (hover: hover) and (pointer: fine) {
+  body.jluxe-design-neumorphism :is(.button, .wp-element-button, .single_add_to_cart_button, .checkout-button, .jluxe-product-card-cta, .jluxe-checkout-action-button--primary, #place_order, button[name="save_address"]):hover:active:not(:disabled),
+  body.jluxe-design-neumorphism .jluxe-product-card-cta.is-available:hover:active:not(:disabled),
+  body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-checkout-action-button--primary, #place_order):hover:active:not(:disabled),
+  body.jluxe-design-neumorphism.woocommerce-cart .jluxe-cart-actions .jluxe-checkout-action-button--primary:hover:active:not(:disabled) {
+    box-shadow: var(--neu-inset);
+    transform: translateY(1px);
   }
-  body.jluxe-design-neumorphism .jluxe-product-card[data-jluxe-product-card-variant] { border-radius: 18px; }
-  body.jluxe-design-neumorphism :is(.jluxe-qty, [data-jluxe-qty-control]) button,
-  body.jluxe-design-neumorphism :is(.jluxe-checkout-addresses__action, .jluxe-checkout-addresses__close) { min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.jluxe-design-neumorphism *,
+  body.jluxe-design-neumorphism *::before,
+  body.jluxe-design-neumorphism *::after { transition-duration: .01ms !important; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  body.jluxe-design-neumorphism :is(a, button, input, select, textarea, summary) { transition: none; }
-  body.jluxe-design-neumorphism :is(.jluxe-mobile-nav-item, .jluxe-mobile-nav-icon) { transition: none; }
+/* Mobile dock: a polished, tactile control surface; every rule stays opt-in. */
+body.jluxe-design-neumorphism .jluxe-mobile-nav:not(.jluxe-mobile-nav--floating) {
+  border-color: rgba(255, 255, 255, .92) !important;
+  background: linear-gradient(145deg, #e8eef0 0%, var(--neu-bg) 72%) !important;
+  box-shadow: 0 -10px 28px rgba(67, 83, 98, .14),
+    inset 0 1px 0 rgba(255, 255, 255, .94) !important;
+  color: var(--neu-ink) !important;
 }
-@media (forced-colors: active) {
-  body.jluxe-design-neumorphism :is(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid Highlight; }
+body.jluxe-design-neumorphism .jluxe-mobile-nav--floating {
+  border-color: rgba(255, 255, 255, .94) !important;
+  background: linear-gradient(145deg, #eaf0f2, var(--neu-bg) 78%) !important;
+  box-shadow: 9px 10px 24px rgba(72, 88, 102, .19),
+    -6px -6px 18px rgba(255, 255, 255, .9),
+    inset 0 1px 0 rgba(255, 255, 255, .92) !important;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav-item {
+  position: relative;
+  border-radius: 16px;
+  color: var(--neu-muted, #687985) !important;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color .2s ease, transform .2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav-icon {
+  position: relative;
+  z-index: 1;
+  border: 1px solid rgba(255, 255, 255, .92) !important;
+  background: linear-gradient(145deg, #e9eff1, var(--neu-bg)) !important;
+  box-shadow: 5px 5px 11px rgba(77, 93, 106, .16),
+    -4px -4px 10px rgba(255, 255, 255, .92),
+    inset 0 1px 0 rgba(255, 255, 255, .8) !important;
+  color: var(--neu-accent-dark) !important;
+  transition: color .2s ease, background .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav-icon > svg {
+  width: 22px !important;
+  height: 22px !important;
+  stroke-width: 1.8px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav-icon[data-jluxe-mobile-nav-icon-name="order-tracking"] > svg {
+  fill: none;
+  stroke: currentColor;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav-item[aria-current="page"],
+body.jluxe-design-neumorphism .jluxe-mobile-nav-item[data-jluxe-drawer-open="true"] {
+  color: var(--neu-accent-dark) !important;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav-item[aria-current="page"] .jluxe-mobile-nav-icon,
+body.jluxe-design-neumorphism .jluxe-mobile-nav-item[data-jluxe-drawer-open="true"] .jluxe-mobile-nav-icon {
+  border-color: rgba(255, 255, 255, .54) !important;
+  background: var(--neu-accent-gradient) !important;
+  box-shadow: 5px 6px 13px rgba(54, 46, 255, .2),
+    -4px -4px 10px rgba(255, 255, 255, .78),
+    inset 0 1px 0 rgba(255, 255, 255, .26) !important;
+  color: #fff !important;
+  transform: translateY(-2px);
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav--floating .jluxe-mobile-nav-icon--floating {
+  width: 34px;
+  height: 34px;
+  flex-basis: 34px;
+  border-radius: 12px !important;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav--floating .jluxe-mobile-nav-item--floating {
+  min-height: 54px;
+  border-radius: 13px;
+  gap: 4px;
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav--floating .jluxe-mobile-nav-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .005em;
+}
+@media (hover: hover) and (pointer: fine) {
+  body.jluxe-design-neumorphism .jluxe-mobile-nav-item:hover {
+    color: var(--neu-accent-dark) !important;
+  }
+  body.jluxe-design-neumorphism .jluxe-mobile-nav-item:hover .jluxe-mobile-nav-icon {
+    box-shadow: var(--neu-inset) !important;
+    transform: translateY(1px);
+  }
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav-item:active .jluxe-mobile-nav-icon,
+body.jluxe-design-neumorphism .jluxe-mobile-nav-item[data-nav-pressed="true"] .jluxe-mobile-nav-icon {
+  box-shadow: var(--neu-inset) !important;
+  transform: translateY(1px) scale(.97);
+}
+body.jluxe-design-neumorphism .jluxe-mobile-nav-item:focus-visible {
+  outline: 3px solid var(--neu-accent) !important;
+  outline-offset: -3px !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.jluxe-design-neumorphism .jluxe-mobile-nav-item,
+  body.jluxe-design-neumorphism .jluxe-mobile-nav-icon {
+    transition: none !important;
+  }
+}
+
+/* Checkout payment-stage cards inherit the same raised/recessed cobalt surface language. */
+body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li label.jluxe-payment-card {
+  border: 1px solid rgba(255, 255, 255, .84) !important;
+  border-radius: 16px !important;
+  background: var(--neu-surface) !important;
+  color: var(--neu-ink) !important;
+  box-shadow: var(--neu-raised-small) !important;
+}
+body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li label.jluxe-payment-card:hover {
+  border-color: rgba(54, 46, 255, .3) !important;
+  background: var(--neu-surface-soft) !important;
+}
+body.jluxe-design-neumorphism.woocommerce-checkout #payment input.payment_method:checked + label.jluxe-payment-card {
+  border-width: 1px !important;
+  border-color: rgba(54, 46, 255, .46) !important;
+  background: color-mix(in srgb, var(--neu-accent) 7%, var(--neu-surface)) !important;
+  box-shadow: var(--neu-inset), 0 0 0 2px rgba(54, 46, 255, .08) !important;
+}
+body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li .jluxe-payment-card-icon {
+  border: 1px solid rgba(255, 255, 255, .86);
+  border-radius: 12px;
+  background: var(--neu-surface-soft);
+  color: var(--neu-accent-dark);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li .jluxe-check-off {
+  border-color: rgba(111, 127, 142, .42) !important;
+  background: var(--neu-surface-soft) !important;
+  box-shadow: var(--neu-inset) !important;
+}
+body.jluxe-design-neumorphism.woocommerce-checkout #payment input.payment_method:checked + label.jluxe-payment-card .jluxe-check-on {
+  border: 1px solid rgba(255, 255, 255, .55);
+  background: var(--neu-accent-gradient) !important;
+  color: #fff !important;
+  box-shadow: 2px 3px 7px rgba(54, 46, 255, .22) !important;
+}
+body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li.jluxe-payment-method-item .payment_box {
+  border: 1px solid rgba(255, 255, 255, .78);
+  border-radius: 14px;
+  background: var(--neu-surface-soft);
+  color: var(--neu-muted-ink);
+  box-shadow: var(--neu-inset);
+}
+
+/* VPN guidance is a quiet raised notice, not a default yellow warning slab. */
+body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-vpn-note {
+  border: 1px solid rgba(255, 255, 255, .82);
+  border-inline-start: 4px solid var(--neu-accent);
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--neu-accent) 5%, var(--neu-surface)) !important;
+  color: var(--neu-ink) !important;
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-vpn-note__icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid rgba(255, 255, 255, .84);
+  border-radius: 11px;
+  background: var(--neu-surface-soft);
+  color: var(--neu-accent-dark);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-vpn-note__copy {
+  display: block;
+  min-width: 0;
+  color: var(--neu-muted-ink);
+  line-height: 1.85;
+}
+
+/* Keep final payable text comfortably inset and readable inside the summary panel. */
+body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total] {
+  min-height: 3.5rem;
+  margin-block-start: .25rem;
+  padding: .75rem 1rem;
+  border: 1px solid rgba(255, 255, 255, .82);
+  border-radius: 14px;
+  background: var(--neu-surface-soft);
+  color: var(--neu-ink);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total] > span:first-child {
+  color: var(--neu-ink);
+}
+body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total] [data-jluxe-order-total-value],
+body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total] .woocommerce-Price-amount {
+  color: var(--neu-accent-dark);
+  font-variant-numeric: tabular-nums;
 }

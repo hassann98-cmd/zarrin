@@ -218,26 +218,27 @@ test("R367 neumorphism is an opt-in, fully scoped site skin with a saved one-ste
   assert.match(sanitizePhp, /'current', 'canva_home', 'neumorphism', 'warm_sage_walnut'/);
   assert.match(themeFunctions, /elseif \( 'neumorphism' === \$variant \) \{\s*jluxe_enqueue_manifest_stylesheet\( 'src\/styles\/neumorphism-refinements\.css'/, "neumorphism CSS is loaded only for its explicitly selected variant");
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism\s*\{[\s\S]*?--neu-raised:[\s\S]*?--neu-inset:/);
-  for (const selector of ["#masthead", ".jluxe-home-section", "[data-jluxe-product-card-variant]", ".single-product .summary", ".jluxe-product-card-current-price", ".jluxe-product-card-sale-badge", ".jluxe-product-card-cta", "#jluxe-footer-root", ".jluxe-footer-shell"]) {
-    assert.ok(neumorphismCss.includes(selector), `neumorphism styling covers ${selector}`);
+  for (const selector of ["#masthead", ".jluxe-home-section", "[data-jluxe-product-card-variant]", ".single-product .summary", ".jluxe-product-card-current-price", ".jluxe-product-card-sale-badge", ".jluxe-product-card-cta", "#jluxe-footer-root .jluxe-footer-shell"]) {
+    assert.ok(neumorphismCss.includes(`body.jluxe-design-neumorphism ${selector}`), `neumorphism styling covers ${selector}`);
   }
-  assert.match(neumorphismCss, /:focus-visible/);
-  assert.match(neumorphismCss, /--neu-accent:\s*#2b49e8/i);
-  assert.match(neumorphismCss, /--neu-bg:\s*#dde5e9/i);
-  assert.match(neumorphismCss, /--neu-accent-gradient:\s*linear-gradient\(105deg, #166fd8 0%, #3b2dff 100%\)/i);
+  assert.match(neumorphismCss, /body\.jluxe-design-neumorphism :focus-visible/);
+  assert.match(neumorphismCss, /--neu-accent:\s*#362EFF/i);
+  assert.match(neumorphismCss, /--neu-bg:\s*#DDE5E8/i);
+  assert.match(neumorphismCss, /--neu-accent-gradient:\s*linear-gradient\(110deg, #176CC1 0%, #362EFF 100%\)/i);
   assert.match(neumorphismCss, /@media \(prefers-reduced-motion: reduce\)/);
   assert.doesNotMatch(neumorphismCss, /ul\.products li\.product/);
   assert.match(canvaCss, /\.jluxe-design-canva-home/);
-  assert.match(neumorphismCss, /\.jluxe-blog-card/);
-  assert.match(neumorphismCss, /\.jluxe-article-card/);
+  assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-blog-card/);
+  assert.match(neumorphismCss, /body\.jluxe-design-neumorphism \.jluxe-article-card/);
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism\.woocommerce-cart/);
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism\.woocommerce-checkout/);
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism\.woocommerce-account/);
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism #jluxe-footer-root/);
   assert.match(neumorphismCss, /@media \(forced-colors: active\)/);
-  assert.doesNotMatch(neumorphismCss, /#2f5e53|#21453d/i);
-  assert.ok(contrastRatio("#166FD8", "#FFFFFF") >= 4.5, "blue action labels meet WCAG AA");
-  assert.ok(contrastRatio("#3B2DFF", "#FFFFFF") >= 4.5, "indigo action labels meet WCAG AA");
+  assert.match(neumorphismCss, /one raised surface per hierarchy/);
+  assert.doesNotMatch(neumorphismCss, /#5146A5|#403681|247 40% 46/);
+  assert.ok(contrastRatio("#362EFF", "#FFFFFF") >= 4.5, "cobalt action labels meet WCAG AA");
+  assert.ok(contrastRatio("#3024D8", "#FFFFFF") >= 4.5, "deep blue hover labels meet WCAG AA");
 });
 
 test("R362 ordinary text is neutral while action, hover, and semantic status colors remain distinct", () => {

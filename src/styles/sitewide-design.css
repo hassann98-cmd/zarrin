@@ -56,7 +56,12 @@
   text-decoration: none;
   white-space: nowrap;
   box-shadow: 0 3px 10px rgba(47, 107, 82, 0.08);
-  transition: background-color var(--jluxe-categories-motion-duration, 180ms) ease, border-color var(--jluxe-categories-motion-duration, 180ms) ease, color var(--jluxe-categories-motion-duration, 180ms) ease, transform var(--jluxe-categories-motion-duration, 180ms) ease;
+  transition:
+    background-color var(--jluxe-categories-motion-duration, 180ms) ease,
+    border-color var(--jluxe-categories-motion-duration, 180ms) ease,
+    color var(--jluxe-categories-motion-duration, 180ms) ease,
+    box-shadow var(--jluxe-categories-motion-duration, 180ms) ease,
+    transform var(--jluxe-categories-motion-duration, 180ms) ease;
 }
 
 #masthead #jluxe-header-categories-menu .jluxe-header-categories-icon {
@@ -69,7 +74,10 @@
   border-radius: 50%;
   background: var(--jluxe-categories-icon-bg, #2F6B52);
   color: var(--jluxe-categories-icon-color, #FFFFFF);
-  transition: background-color var(--jluxe-categories-motion-duration, 180ms) ease, color var(--jluxe-categories-motion-duration, 180ms) ease, transform var(--jluxe-categories-motion-duration, 180ms) ease;
+  transition:
+    background-color var(--jluxe-categories-motion-duration, 180ms) ease,
+    color var(--jluxe-categories-motion-duration, 180ms) ease,
+    transform var(--jluxe-categories-motion-duration, 180ms) ease;
 }
 
 #masthead #jluxe-header-categories-menu .jluxe-header-categories-icon svg {
@@ -91,7 +99,11 @@
   border-radius: 50%;
   background: transparent;
   color: var(--jluxe-categories-accent, #C2410C);
-  transition: background-color var(--jluxe-categories-motion-duration, 180ms) ease, border-color var(--jluxe-categories-motion-duration, 180ms) ease, color var(--jluxe-categories-motion-duration, 180ms) ease, transform var(--jluxe-categories-motion-duration, 180ms) ease;
+  transition:
+    background-color var(--jluxe-categories-motion-duration, 180ms) ease,
+    border-color var(--jluxe-categories-motion-duration, 180ms) ease,
+    color var(--jluxe-categories-motion-duration, 180ms) ease,
+    transform var(--jluxe-categories-motion-duration, 180ms) ease;
 }
 
 #masthead #jluxe-header-categories-menu .jluxe-header-categories-chevron {
@@ -113,7 +125,12 @@
   background: var(--jluxe-categories-trigger-bg, #F3F8F5);
   color: var(--jluxe-categories-accent, #C2410C);
   cursor: pointer;
-  transition: background-color var(--jluxe-categories-motion-duration, 180ms) ease, border-color var(--jluxe-categories-motion-duration, 180ms) ease, color var(--jluxe-categories-motion-duration, 180ms) ease, transform var(--jluxe-categories-motion-duration, 180ms) ease;
+  transition:
+    background-color var(--jluxe-categories-motion-duration, 180ms) ease,
+    border-color var(--jluxe-categories-motion-duration, 180ms) ease,
+    color var(--jluxe-categories-motion-duration, 180ms) ease,
+    box-shadow var(--jluxe-categories-motion-duration, 180ms) ease,
+    transform var(--jluxe-categories-motion-duration, 180ms) ease;
 }
 
 #masthead #jluxe-header-categories-menu .jluxe-header-categories-toggle .jluxe-header-categories-chevron {
@@ -224,7 +241,10 @@
   opacity: 0;
   pointer-events: none;
   transform: translateY(0);
-  transition: opacity var(--jluxe-categories-motion-duration, 180ms) ease, transform var(--jluxe-categories-motion-duration, 180ms) ease, visibility 0s linear var(--jluxe-categories-motion-duration, 180ms);
+  transition:
+    opacity var(--jluxe-categories-motion-duration, 180ms) ease,
+    transform var(--jluxe-categories-motion-duration, 180ms) ease,
+    visibility 0s linear var(--jluxe-categories-motion-duration, 180ms);
 }
 
 #masthead #jluxe-header-categories-menu[data-open-mode="hover"]:hover .jluxe-header-categories-panel,

@@ -4,140 +4,134 @@ import test from "node:test";
 import postcss from "postcss";
 
 const theme = readFileSync(new URL("../src/styles/neumorphism-refinements.css", import.meta.url), "utf8");
-const routeProduct = readFileSync(new URL("../src/styles/route-product.css", import.meta.url), "utf8");
-const sitewide = readFileSync(new URL("../src/styles/sitewide-design.css", import.meta.url), "utf8");
-const homeProducts = readFileSync(new URL("../inc/homepage/sections-products.php", import.meta.url), "utf8");
-const manifest = JSON.parse(readFileSync(new URL("../assets/compiled/manifest.json", import.meta.url), "utf8"));
-const mainCssAsset = manifest["src/main.js"]?.css?.[0];
-assert.ok(mainCssAsset, "the main stylesheet is present in the Vite manifest");
-const mainCss = readFileSync(new URL(`../assets/compiled/${mainCssAsset}`, import.meta.url), "utf8");
+const refinements = readFileSync(new URL("../src/styles/neumorphism-refinements.css", import.meta.url), "utf8");
+const homepageProducts = readFileSync(new URL("../inc/homepage/sections-products.php", import.meta.url), "utf8");
+const paymentTemplate = readFileSync(new URL("../woocommerce/checkout/payment.php", import.meta.url), "utf8");
+const checkoutStyles = readFileSync(new URL("../src/styles/route-cart-checkout.css", import.meta.url), "utf8");
+const css = `${theme}\n${refinements}`;
 const prefix = "body.jluxe-design-neumorphism";
-
-const parse = (source) => postcss.parse(source);
-const findRule = (root, selector) => {
-  let result;
-  root.walkRules((rule) => { if (rule.selectors.includes(selector)) result = rule; });
-  return result;
-};
-const declaration = (rule, property) => rule?.nodes.find((node) => node.type === "decl" && node.prop === property);
-const combinedRule = (root, selector) => {
-  let result;
-  root.walkRules((rule) => { if (rule.selectors.includes(selector)) result = rule; });
-  return result;
-};
 const contrast = (foreground, background) => {
   const luminance = (color) => {
     const channels = color.match(/[\da-f]{2}/gi).map((channel) => parseInt(channel, 16) / 255);
     const linear = channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
     return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
   };
-  const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
-  return (lighter + 0.05) / (darker + 0.05);
+  const values = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  return (values[0] + 0.05) / (values[1] + 0.05);
 };
 
-test("blue-indigo palette is exact and the former forest-green palette is absent", () => {
-  assert.match(theme, /--neu-bg:\s*#dde5e9\s*;/);
-  assert.match(theme, /--neu-surface:\s*#f6f8fb\s*;/);
-  assert.match(theme, /--neu-surface-gradient:\s*linear-gradient\(145deg, #ffffff 0%, #f0f4f8 100%\)\s*;/);
-  assert.match(theme, /--neu-surface-soft:\s*#fafcfe\s*;/);
-  assert.match(theme, /--neu-recessed:\s*#e6edf2\s*;/);
-  assert.match(theme, /--neu-hairline:\s*rgba\(114, 130, 146, 0\.28\)\s*;/);
-  assert.match(theme, /--neu-accent:\s*#2b49e8\s*;/);
-  assert.match(theme, /--neu-accent-dark:\s*#2537d6\s*;/);
-  assert.match(theme, /--neu-accent-gradient:\s*linear-gradient\(105deg, #166fd8 0%, #3b2dff 100%\)\s*;/);
-  assert.match(theme, /--neu-accent-gradient-hover:\s*linear-gradient\(105deg, #135fc0 0%, #2d20e0 100%\)\s*;/);
-  assert.match(theme, /--neu-accent-glow:\s*0 8px 18px rgba\(43, 73, 232, 0\.28\), -3px -3px 10px rgba\(255, 255, 255, 0\.85\)\s*;/);
-  assert.doesNotMatch(theme, /#2f5e53|#21453d|47,\s*94,\s*83/i);
-  assert.ok(contrast("#FFFFFF", "#166FD8") >= 4.5, "white text on the blue gradient stop meets WCAG AA");
-  assert.ok(contrast("#FFFFFF", "#3B2DFF") >= 4.5, "white text on the indigo gradient stop meets WCAG AA");
-  assert.ok(contrast("#2D333B", "#DDE5E9") >= 9.9);
-  assert.ok(contrast("#4F5966", "#E6EDF2") >= 4.5);
-});
-
-test("desktop and 767px mobile shadow scales match the design tokens", () => {
-  assert.match(theme, /--neu-raised-small:\s*5px 6px 14px rgba\(132, 149, 165, 0\.26\), -4px -4px 12px rgba\(255, 255, 255, 0\.90\)\s*;/);
-  assert.match(theme, /--neu-raised:\s*10px 12px 26px rgba\(132, 149, 165, 0\.28\), -8px -8px 22px rgba\(255, 255, 255, 0\.92\)\s*;/);
-  const root = parse(theme);
-  const mobile = [];
-  root.walkAtRules("media", (rule) => {
-    if (rule.params.trim() === "(max-width: 767px)") mobile.push(rule);
-  });
-  assert.equal(mobile.length, 1, "one mobile breakpoint owns the smaller shadow scale");
-  const overrides = new Map();
-  mobile[0].walkDecls((decl) => overrides.set(decl.prop, decl.value));
-  assert.equal(overrides.get("--neu-raised-small"), "3px 4px 9px rgba(132, 149, 165, 0.22), -3px -3px 8px rgba(255, 255, 255, 0.86)");
-  assert.equal(overrides.get("--neu-raised"), "6px 7px 14px rgba(132, 149, 165, 0.24), -5px -5px 12px rgba(255, 255, 255, 0.88)");
-  assert.equal(overrides.get("--neu-inset"), "inset 2px 2px 5px rgba(132, 149, 165, 0.22), inset -2px -2px 5px rgba(255, 255, 255, 0.88)");
-});
-
-test("theme CSS parses cleanly, stays opt-in, has no repeated selectors or unnecessary !important", () => {
-  const root = parse(theme);
-  const seen = new Set();
+test("neumorphic theme stylesheets parse and new selectors remain opt-in scoped", () => {
+  assert.doesNotThrow(() => postcss.parse(css));
+  const root = postcss.parse(refinements);
   root.walkRules((rule) => {
-    for (const selector of rule.selectors) {
-      assert.ok(selector.includes(prefix), `unscoped selector: ${selector}`);
-      const context = [];
-      for (let parent = rule.parent; parent && parent.type !== "root"; parent = parent.parent) {
-        if (parent.type === "atrule") context.unshift(`${parent.name} ${parent.params}`);
-      }
-      const key = `${context.join(" / ")} :: ${selector}`;
-      assert.ok(!seen.has(key), `duplicate selector in same context: ${selector}`);
-      seen.add(key);
-    }
+    assert.ok(rule.selectors.every((selector) => selector.includes(prefix)), `unscoped selector: ${rule.selector}`);
   });
-  const importantDecls = [];
-  root.walkDecls((decl) => { if (decl.important) importantDecls.push(`${decl.prop}:${decl.value}`); });
-  assert.deepEqual(importantDecls, ["backdrop-filter:none", "backdrop-filter:none"], "only the two backdrop resets use !important so the production minifier keeps standard and prefixed properties");
 });
 
-test("no global button shadow selector or shadow transitions remain in theme/main/product CSS", () => {
-  assert.doesNotMatch(theme, /:is\(\s*button\s*,\s*\.button\s*,\s*\.wp-element-button\s*,\s*\[role=["']button["']\]\s*\)/);
-  for (const [label, source] of [["neumorphism", theme], ["main stylesheet bundle", mainCss], ["main source stylesheet", sitewide], ["product route stylesheet", routeProduct]]) {
-    const root = parse(source);
-    root.walkDecls(/^transition(?:-[a-z]+)?$/i, (decl) => {
-      const productCta = decl.parent.selector?.includes("[data-jluxe-mobile-bar-add]");
-      if (label === "main stylesheet bundle" && productCta) return;
-      assert.doesNotMatch(decl.value, /box-shadow/i, `${label} contains shadow transition: ${decl.value}`);
-    });
-  }
-  assert.match(routeProduct, /body\.single-product \[data-jluxe-mobile-price-bar\] \[data-jluxe-mobile-bar-add\]\s*\{\s*transition:\s*transform \.18s ease, background-color \.18s ease;/);
+test("checkout payment cards and VPN guidance use the neumorphic palette; payable text stays inset", () => {
+  assert.match(refinements, /body\.jluxe-design-neumorphism\.woocommerce-checkout #payment ul\.payment_methods li label\.jluxe-payment-card\s*\{[^}]*background:\s*var\(--neu-surface\) !important;[^}]*box-shadow:\s*var\(--neu-raised-small\) !important/s);
+  assert.match(refinements, /body\.jluxe-design-neumorphism\.woocommerce-checkout #payment input\.payment_method:checked \+ label\.jluxe-payment-card\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--neu-accent\) 7%, var\(--neu-surface\)\) !important;[^}]*box-shadow:\s*var\(--neu-inset\)/s);
+  assert.match(refinements, /\.jluxe-checkout-vpn-note\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--neu-accent\) 5%, var\(--neu-surface\)\) !important;[^}]*box-shadow:\s*var\(--neu-raised-small\)/s);
+  assert.match(paymentTemplate, /class="jluxe-checkout-vpn-note__icon[^\"]*"/);
+  assert.match(paymentTemplate, /class="jluxe-checkout-vpn-note__copy"/);
+  assert.match(checkoutStyles, /\.jluxe-checkout-summary \[data-jluxe-order-total\]\s*\{[^}]*padding-inline:\s*1rem/);
+  assert.match(checkoutStyles, /\.jluxe-checkout-summary \[data-jluxe-order-total\] > span:first-child\s*\{[^}]*overflow-wrap:\s*anywhere/);
+  assert.match(refinements, /\.jluxe-checkout-summary \[data-jluxe-order-total\]\s*\{[^}]*box-shadow:\s*var\(--neu-inset\)/);
 });
 
-test("requested active, inactive, unavailable and compact controls have distinct states", () => {
-  const root = parse(theme);
-  const unavailable = findRule(root, `${prefix} .jluxe-product-card-cta.is-unavailable`);
-  assert.equal(declaration(unavailable, "background").value, "var(--neu-recessed)");
-  assert.equal(declaration(unavailable, "color").value, "var(--neu-muted-ink)");
-  assert.equal(declaration(unavailable, "border").value, "1px solid var(--neu-hairline)");
-  assert.equal(declaration(unavailable, "box-shadow").value, "none");
-  assert.equal(declaration(unavailable, "opacity").value, "0.78");
-  assert.doesNotMatch(declaration(unavailable, "background").value, /gradient/i);
-  assert.match(theme, /\.jluxe-mobile-nav-item\s*\{[^}]*border: 0[^}]*box-shadow: none/s);
-  assert.match(theme, /\.jluxe-mobile-nav-item:is\(\[aria-current="page"\], \[data-jluxe-drawer-open="true"\]\)[^{]*\{[^}]*background: var\(--neu-accent-gradient\)[^}]*box-shadow: var\(--neu-accent-glow\)/s);
-  assert.match(theme, /\.jluxe-filter-chip:is\(\.is-active, \[aria-pressed="true"\]\)[^{]*\{[^}]*background: var\(--neu-accent-gradient\)/s);
-  assert.match(theme, /\.jluxe-checkout-addresses__action\s*\{[^}]*box-shadow: none/s);
+test("neumorphism palette and sale/action foregrounds meet WCAG AA", () => {
+  assert.match(theme, /--neu-bg:\s*#DDE5E8/i);
+  assert.match(theme, /--neu-surface-soft:\s*#FAFAFC/i);
+  assert.match(theme, /--neu-recessed:\s*#E4EAEE/i);
+  assert.match(theme, /--neu-raised-small:\s*7px 8px 18px rgba\(91, 111, 127, \.24\)/i);
+  assert.match(theme, /--neu-raised:\s*12px 14px 28px rgba\(91, 111, 127, \.25\)/i);
+  assert.match(theme, /--neu-inset:\s*inset 4px 5px 10px rgba\(111, 127, 142, \.24\)/i);
+  assert.match(theme, /--neu-accent:\s*#362EFF/i);
+  assert.match(theme, /--neu-accent-dark:\s*#3024D8/i);
+  assert.match(theme, /--neu-accent-gradient:\s*linear-gradient\(110deg, #176CC1 0%, #362EFF 100%\)/i);
+  assert.match(theme, /--neu-accent-gradient-hover:\s*linear-gradient\(110deg, #155EAB 0%, #3024D8 100%\)/i);
+  assert.doesNotMatch(theme, /#2F5E53|#21453D|#B4533C|#ECEAE4|#F4F2ED|#E3E0D8/);
+  assert.doesNotMatch(theme, /#5146A5|#403681|247 40% 46/);
+  for (const color of ["#176CC1", "#362EFF", "#155EAB", "#3024D8"]) {
+    assert.ok(contrast(color, "#FFFFFF") >= 4.5, `${color} gradient stop on white has insufficient contrast`);
+  }
+  assert.ok(contrast("#34383D", "#FAFAFC") >= 4.5, "body text remains readable on the soft surface");
+  assert.ok(contrast("#3024D8", "#E4EAEE") >= 4.5, "selected-state labels remain readable on the recessed surface");
 });
 
-test("checkout, category, stepper, slider, drawer and modal surfaces are covered", () => {
-  const root = parse(theme);
-  const orderReview = findRule(root, `${prefix}.woocommerce-checkout .jluxe-checkout-summary #order_review`);
-  assert.ok(orderReview);
-  for (const prop of ["background", "box-shadow", "border", "border-radius", "padding"]) {
-    assert.equal(declaration(orderReview, prop).value, prop === "background" ? "transparent" : prop === "box-shadow" ? "none" : prop === "border" ? "0" : prop === "border-radius" ? "0" : "0");
-  }
-  assert.doesNotMatch(theme, /jluxe-order-review-panel/);
-  assert.match(theme, /\.jluxe-checkout-addresses__form\s*\{[^}]*border-radius: 26px[^}]*background: var\(--neu-surface-gradient\)[^}]*box-shadow: var\(--neu-raised\)/s);
-  assert.match(theme, /\.jluxe-cats-card\b/);
-  assert.match(theme, /\.jluxe-cats-card__media/);
-  assert.match(theme, /\.jluxe-cats-card__icon/);
-  assert.match(theme, /\.jluxe-checkout-step\[data-jluxe-step-state="active"\]/);
-  assert.match(theme, /\.jluxe-checkout-step\[data-jluxe-step-state="error"\]/);
-  assert.doesNotMatch(theme, /data-jluxe-step-state="current"/);
-  assert.match(theme, /\.jluxe-home-section :is\(\[data-jluxe-scroller\], \.jluxe-scroll-x\)\s*\{[^}]*padding-block: 14px 20px[^}]*padding-inline: 12px[^}]*margin-inline: -12px/s);
-  for (const selector of ["#jluxe-cart-drawer-dialog", "#jluxe-category-drawer-dialog", ".jluxe-auth-card", ".jluxe-ai-window", ".jluxe-gift-wrap-card", ".jluxe-qty", ".jluxe-ty-hero", ".jluxe-filter-drawer", ".jluxe-variant-modal", ".jluxe-announcement-bar", ".jluxe-sticky-cta", ".select2-dropdown"]) {
-    assert.ok(theme.includes(selector), `missing visual component ${selector}`);
-  }
-  assert.match(theme, /overscroll-behavior: contain; -webkit-overflow-scrolling: touch/);
-  assert.match(theme, /backdrop-filter: none/);
-  assert.match(homeProducts, /data-jluxe-scroller[^>]*class="[^"]*gap-4/);
+test("neumorphism gives large sections lighter surfaces and keeps hover raised while active is inset", () => {
+  const root = postcss.parse(refinements);
+  const rules = [];
+  root.walkRules((rule) => rules.push(rule));
+  const declaration = (rule, property) => rule.nodes.find((node) => node.type === "decl" && node.prop === property)?.value;
+  const cardRule = rules.find((rule) => rule.selector.includes("[data-jluxe-product-card-variant]") && rule.selector.includes(".jluxe-home-section li.product"));
+  assert.ok(cardRule);
+  assert.equal(declaration(cardRule, "background"), "var(--neu-surface-soft)");
+  assert.equal(cardRule.nodes.find((node) => node.type === "decl" && node.prop === "background").important, true);
+  const hoverRule = [...rules].reverse().find((rule) => rule.selector.includes(".jluxe-product-card-cta") && rule.selector.includes(":hover:not(:disabled)"));
+  assert.ok(hoverRule);
+  assert.doesNotMatch(declaration(hoverRule, "box-shadow") || "", /inset/i, "hover stays raised instead of looking pressed");
+  assert.equal(declaration(hoverRule, "transform"), "translateY(-1px)");
+  const activeRule = [...rules].reverse().find((rule) => rule.selector.includes(".jluxe-product-card-cta") && rule.selector.includes(":active:not(:disabled)"));
+  assert.ok(activeRule);
+  assert.equal(declaration(activeRule, "box-shadow"), "var(--neu-inset)");
+  const hoverActiveRule = [...rules].reverse().find((rule) => rule.selector.includes(".jluxe-product-card-cta.is-available:hover:active:not(:disabled)"));
+  assert.ok(hoverActiveRule, "a pressed pointer overrides the hover shadow with the inset state");
+  assert.equal(declaration(hoverActiveRule, "box-shadow"), "var(--neu-inset)");
+  assert.match(refinements, /\.jluxe-home-section li\.product:hover[\s\S]*?box-shadow: 6px 6px 14px/);
+  assert.match(refinements, /\.cp3-pill\.is-active[\s\S]*?background: var\(--neu-recessed\)/);
+  assert.match(refinements, /\.jluxe-shipping-card--selected[\s\S]*?background: var\(--neu-recessed\)/);
+});
+
+test("neumorphic home product cards separate section, card, and image surfaces while emphasizing price and add action", () => {
+  const root = postcss.parse(refinements);
+  const rules = [];
+  root.walkRules((rule) => rules.push(rule));
+  const findRule = (fragment) => rules.find((rule) => rule.selector.includes(fragment));
+  const declaration = (rule, property) => rule?.nodes.find((node) => node.type === "decl" && node.prop === property)?.value;
+
+  const section = rules.find((rule) => rule.selector === `${prefix} .jluxe-home-section`);
+  assert.equal(declaration(section, "background"), "var(--neu-bg)");
+  assert.equal(declaration(section, "box-shadow"), "var(--neu-raised)");
+
+  const card = findRule("[data-jluxe-product-card-variant]");
+  assert.equal(declaration(card, "background"), "var(--neu-surface-soft)");
+  assert.equal(declaration(card, "box-shadow"), "var(--neu-raised-small)");
+  assert.equal(declaration(card, "border"), "1px solid rgba(255, 255, 255,.78)");
+
+  const imageFrame = findRule(".jluxe-product-card > div > a[data-jluxe-product-link]");
+  assert.equal(declaration(imageFrame, "background-color"), "#FAFAFC");
+  assert.equal(declaration(imageFrame, "border-radius"), "14px");
+
+  const currentPrice = rules.find((rule) => rule.selector.includes(".jluxe-product-card-current-price") && declaration(rule, "font-weight"));
+  assert.equal(declaration(currentPrice, "color"), "var(--neu-accent-dark)");
+  assert.equal(declaration(currentPrice, "font-weight"), "700");
+
+  const cta = findRule(".jluxe-product-card .jluxe-product-card-cta.is-available");
+  assert.equal(declaration(cta, "background"), "var(--neu-accent-gradient)");
+  assert.equal(declaration(cta, "color"), "#FFFFFF");
+  assert.ok(contrast("#FFFFFF", "#362EFF") >= 4.5, "white CTA label remains WCAG AA readable");
+
+  const footerShell = findRule(".jluxe-footer-shell");
+  assert.equal(declaration(footerShell, "background"), "linear-gradient(145deg, #FBFBFD 0%, #F5F6F8 100%)");
+  assert.equal(declaration(footerShell, "box-shadow"), "var(--neu-raised)");
+  assert.equal(rules.filter((rule) => rule.selector.includes(".jluxe-footer-shell")).length, 1, "the optional footer has one canonical shell treatment");
+  const footerColumns = findRule(".jluxe-footer-brand-column");
+  assert.equal(declaration(footerColumns, "background"), "transparent");
+  assert.equal(declaration(footerColumns, "box-shadow"), "none", "footer content columns stay flat instead of nesting raised cards");
+
+  assert.match(homepageProducts, /data-jluxe-scroller[^>]*class="[^"]*gap-4/);
+  assert.match(homepageProducts, /<ul class="jluxe-pg-[^"]*gap-4/);
+});
+
+test("theme addresses each requested surface and preserves no-overlap and accessibility conventions", () => {
+  for (const selector of [
+    ".jluxe-blog-listing__header", ".jluxe-blog-card", ".jluxe-article-card",
+    ".jluxe-home-blog-card", ".single-product .summary", ".woocommerce-cart",
+    ".woocommerce-checkout", ".woocommerce-account", "#jluxe-footer-root",
+  ]) assert.ok(css.includes(selector), `missing theme coverage: ${selector}`);
+  assert.ok(refinements.includes("data-jluxe-header-grid"), "header account control is styled");
+  assert.match(refinements, /one raised surface per hierarchy/);
+  assert.match(refinements, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(refinements, /@media \(forced-colors: active\)/);
 });

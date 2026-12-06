@@ -286,14 +286,22 @@ function jluxeHaptic() {
  */
 (function () {
 	var selectors = [
-		{ selector: "body.woocommerce-cart .jluxe-checkout-btn-wrap .checkout-button[href]" },
-		{ selector: "body.woocommerce-checkout [data-jluxe-checkout-to-cart][href]" }
+		{
+			selector: "body.woocommerce-cart .jluxe-checkout-btn-wrap .checkout-button[href]",
+			label: "در حال انتقال به تسویه‌حساب..."
+		},
+		{
+			selector: "body.woocommerce-checkout [data-jluxe-checkout-to-cart][href]",
+			label: "در حال بازگشت"
+		}
 	];
 
 	function reset(link) {
 		if (!link || !link.hasAttribute("data-jluxe-checkout-navigation-loading")) {
 			return;
 		}
+		link.textContent = link.getAttribute("data-jluxe-checkout-navigation-original-label") || "";
+		link.removeAttribute("data-jluxe-checkout-navigation-original-label");
 		link.removeAttribute("data-jluxe-checkout-navigation-loading");
 		link.removeAttribute("aria-busy");
 		link.removeAttribute("aria-disabled");
@@ -328,6 +336,8 @@ function jluxeHaptic() {
 			return;
 		}
 
+		link.setAttribute("data-jluxe-checkout-navigation-original-label", link.textContent.trim());
+		link.textContent = config.label;
 		link.setAttribute("data-jluxe-checkout-navigation-loading", "");
 		link.setAttribute("aria-busy", "true");
 		link.setAttribute("aria-disabled", "true");

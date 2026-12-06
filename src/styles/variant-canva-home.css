@@ -150,7 +150,7 @@ body.jluxe-design-canva-home #masthead [data-jluxe-header-grid="account"] {
   background-color: #2F6B52;
   color: #FFFFFF;
   box-shadow: 0 4px 12px rgba(47, 107, 82, 0.16);
-  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
 body.jluxe-design-canva-home #masthead [data-jluxe-header-grid="cart"] {
@@ -325,7 +325,7 @@ body.jluxe-design-canva-home .checkout-button {
   background-color: #2F6B52;
   color: #FFFFFF;
   box-shadow: 0 4px 11px rgba(47, 107, 82, 0.14);
-  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
 body.jluxe-design-canva-home input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]),

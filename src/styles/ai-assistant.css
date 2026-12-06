@@ -259,7 +259,7 @@
   text-decoration: none;
   line-height: 1.5;
   vertical-align: middle;
-  transition: background-color .16s ease, color .16s ease, border-color .16s ease, transform .16s ease;
+  transition: background-color .16s ease, color .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
 }
 .jluxe-ai-link-btn {
   padding: .35rem .7rem;
@@ -301,7 +301,7 @@
   font-weight: 700;
   text-decoration: none;
   box-shadow: 0 3px 10px rgb(16 0 51 / 5%);
-  transition: background-color .16s ease, border-color .16s ease, transform .16s ease;
+  transition: background-color .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
 }
 .jluxe-ai-contact-icon {
   position: relative;
@@ -420,7 +420,7 @@
   background: #fff;
   object-fit: contain;
   box-shadow: 0 6px 20px rgb(16 0 51 / 8%);
-  transition: border-color .16s ease, transform .16s ease;
+  transition: border-color .16s ease, transform .16s ease, box-shadow .16s ease;
 }
 .jluxe-ai-typing {
   display: flex;
@@ -497,7 +497,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
   cursor: pointer;
-  transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s ease, box-shadow .16s ease;
 }
 .jluxe-ai-quick-reply-icon {
   width: 16px;
@@ -529,7 +529,7 @@
   font: inherit;
   font-size: .84rem;
   outline: none;
-  transition: border-color .16s ease, background-color .16s ease;
+  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
 }
 .jluxe-ai-chat-input::placeholder { color: hsl(var(--text-muted)); opacity: .85; }
 .jluxe-ai-chat-input:focus {
@@ -548,7 +548,7 @@
   color: hsl(var(--primary-foreground));
   box-shadow: 0 6px 14px color-mix(in srgb, var(--aia-primary, hsl(var(--primary))) 22%, transparent);
   cursor: pointer;
-  transition: transform .16s ease, filter .16s ease, opacity .16s ease;
+  transition: transform .16s ease, filter .16s ease, opacity .16s ease, box-shadow .16s ease;
 }
 .jluxe-ai-send:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 .jluxe-ai-ticket-form input, .jluxe-ai-ticket-form textarea {
@@ -571,7 +571,7 @@
   border: 1px solid rgb(255 255 255 / 45%);
   box-shadow: 0 12px 28px -8px rgb(16 0 51 / 44%), inset 0 1px 0 rgb(255 255 255 / 26%);
   cursor: pointer;
-  transition: transform .18s ease, filter .18s ease;
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
 }
 .jluxe-ai-launcher::before {
   position: absolute;

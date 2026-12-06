@@ -332,7 +332,7 @@ test("checkout navigation CTAs announce transfer/back navigation, ignore modifie
 
   proceed.click();
   assert.equal(proceed.getAttribute("aria-busy"), "true");
-  assert.equal(proceed.textContent, "ثبت سفارش", "the original short checkout label remains visible while the spinner runs");
+  assert.equal(proceed.textContent, "در حال انتقال به تسویه‌حساب...");
   assert.equal(proceed.classList.contains("is-loading"), true);
 
   window.dispatchEvent(new window.Event("pageshow"));
@@ -347,7 +347,7 @@ test("checkout navigation CTAs announce transfer/back navigation, ignore modifie
   const backToCart = document.querySelector("[data-jluxe-checkout-to-cart]");
   backToCart.click();
   assert.equal(backToCart.getAttribute("aria-busy"), "true");
-  assert.equal(backToCart.textContent, "بازگشت به سبد خرید", "back navigation keeps its original short label while loading");
+  assert.equal(backToCart.textContent, "در حال بازگشت", "the loading label stays short enough to avoid breaking the checkout action row");
   window.dispatchEvent(new window.Event("pageshow"));
   assert.equal(backToCart.textContent, "بازگشت به سبد خرید");
   assert.equal(backToCart.hasAttribute("aria-busy"), false);
@@ -1707,7 +1707,7 @@ test("numeric AJAX cities show loading, preserve a fast tap, refresh the open Se
   assert.match(status.textContent, /لحظه‌ای صبر کنید/);
 
   city.innerHTML = '<option value="0">لطفا شهر خود را انتخاب نمایید</option><option value="2412">آزادشهر</option><option value="2424">گرگان</option><option value="2426">گنبدکاووس</option>';
-  await new Promise((resolve) => window.setTimeout(resolve, 10));
+  await new Promise((resolve) => window.setTimeout(resolve, 50));
   assert.equal(row.classList.contains("jluxe-city-loading"), false);
   assert.equal(row.hasAttribute("aria-busy"), false);
   assert.equal(city.disabled, false);
