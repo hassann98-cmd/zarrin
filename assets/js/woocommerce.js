@@ -6751,6 +6751,14 @@ function jluxeEnhanceShopSort(root) {
 		if (message) {
 			message.textContent = "تلفن معتبر نیست";
 			message.hidden = !invalid;
+			// Some checkout integrations leave their own phone error beside ours.
+			// Keep a single inline message under this field, including stale copies
+			// left behind when checkout fragments are refreshed.
+			if (row) {
+				row.querySelectorAll("[data-jluxe-mobile-validation], [data-jluxe-phone-error]").forEach(function (duplicate) {
+					if (duplicate !== message) duplicate.remove();
+				});
+			}
 		}
 		field.setAttribute("aria-invalid", invalid ? "true" : "false");
 		return !invalid;

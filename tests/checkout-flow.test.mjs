@@ -2187,11 +2187,15 @@ test("invalid Iranian mobile numbers are reported before leaving shipping for gu
   assert.equal(guestDocument.querySelector("[data-jluxe-mobile-validation]").hidden, true, "editing back to incomplete digits clears an old warning");
   guestPhone.dispatchEvent(new guest.window.Event("blur", { bubbles: true }));
   assert.equal(guestDocument.querySelector("[data-jluxe-mobile-validation]").hidden, false, "blur performs full validation");
+  const stalePhoneError = guestDocument.createElement("span");
+  stalePhoneError.setAttribute("data-jluxe-phone-error", "");
+  stalePhoneError.textContent = "شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.";
+  guestPhone.closest(".form-row").appendChild(stalePhoneError);
   guestDocument.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(guestDocument), "shipping");
   assert.equal(guestPhone.getAttribute("aria-invalid"), "true");
-  assert.equal(guestDocument.querySelectorAll("[data-jluxe-mobile-validation], [data-jluxe-required-error]").length, 1, "guest phone has one styled message owner");
-  assert.match(guestDocument.querySelector("[data-jluxe-mobile-validation]").textContent, /تلفن معتبر نیست/);
+  assert.equal(guestDocument.querySelectorAll("[data-jluxe-mobile-validation], [data-jluxe-phone-error]").length, 1, "guest phone has exactly one inline message, even if stale duplicate markup exists");
+  assert.equal(guestDocument.querySelector("[data-jluxe-mobile-validation]").textContent, "تلفن معتبر نیست");
 
   guestPhone.value = "۰۹۱۲۳۴۵۶۷۸۹";
   guestPhone.dispatchEvent(new guest.window.Event("input", { bubbles: true }));
