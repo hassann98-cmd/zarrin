@@ -11,6 +11,7 @@ on:
     paths:
       - package.json
       - package-lock.json
+      - .github/workflows/release-assets.yml
   release:
     types: [published]
   workflow_dispatch:
@@ -57,6 +58,7 @@ jobs:
           RELEASE_EVENT_TAG: ${{ github.event.release.tag_name || '' }}
           DISPATCH_TAG: ${{ inputs.tag || '' }}
           EVENT_BEFORE: ${{ github.event.before || '' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == "release" ]]; then
@@ -66,15 +68,19 @@ jobs:
           else
             version="$(node -p "require('./package.json').version")"
             previous_version=""
-            if [[ -n "$EVENT_BEFORE" && ! "$EVENT_BEFORE" =~ ^0+$ ]]; then
+            if [[ -n "$EVENT_BEFORE" && ! "$EVENT_BEFORE" =~ ^0+$ ]] && git cat-file -e "${EVENT_BEFORE}:package.json" 2>/dev/null; then
               previous_version="$(git show "${EVENT_BEFORE}:package.json" | node -e "let input=''; process.stdin.on('data', chunk => input += chunk).on('end', () => console.log(JSON.parse(input).version));")"
             fi
-            if [[ -n "$previous_version" && "$version" == "$previous_version" ]]; then
-              echo "Release skipped: package.json version remains $version."
-              echo "publish=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
             release_tag="v$version"
+            if [[ -n "$previous_version" && "$version" == "$previous_version" ]]; then
+              published_assets="$(gh release view "$release_tag" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+              if grep -Fxq "zarrin-${version}.zip" <<< "$published_assets"; then
+                echo "Release skipped: package.json version remains $version and its ZIP is already published."
+                echo "publish=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "The release ZIP for $version is missing; validating and repairing the GitHub release asset."
+            fi
           fi
           if [[ ! "$release_tag" =~ ^v([0-9]+)\.([0-9]+)(\.([0-9]+))?$ ]]; then
             echo "Invalid release tag: $release_tag" >&2
