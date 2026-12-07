@@ -772,7 +772,7 @@ try {
         coreCityValidation.emptyCityError && coreCityValidation.emptyCityRemainsEmpty &&
         coreCityValidation.postedCityOptionAdded && !coreCityValidation.nonemptyCityError &&
         !coreCityValidation.postcodeRequired && !coreCityValidation.emptyPostcodeError &&
-        coreCityValidation.postcodePlaceholder === "اختیاری؛ برای ارسال پستی کد پستی لازم است" &&
+        coreCityValidation.postcodePlaceholder === "برای ارسال پستی کد پستی الزامی می‌باشد" &&
         coreCityValidation.postcodeDescriptionMissing &&
         !coreCityValidation.shippingPostcodeRequired &&
         coreCityValidation.shippingPostcodePlaceholder === coreCityValidation.postcodePlaceholder &&

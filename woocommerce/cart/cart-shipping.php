@@ -63,7 +63,7 @@ if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) 
 									<span class="jluxe-shipping-card__icon" aria-hidden="true"><?php echo jluxe_icon_svg_markup( $shipping_icon, 'size-5' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- خروجی فقط از آیکون‌های ثابت و escapeشدهٔ پوسته ساخته می‌شود. ?></span>
 								<?php endif; ?>
 <div class="jluxe-shipping-card__text">
-<span class="jluxe-shipping-card__label"><?php echo wc_cart_totals_shipping_method_label( $method ); // phpcs:ignore ?></span>
+<span class="jluxe-shipping-card__label"><?php echo wc_cart_totals_shipping_method_label( $method ); // phpcs:ignore ?><?php if ( 'post' === $kind && ! is_cart() ) : ?><span class="jluxe-shipping-card__postcode-tag">نیاز به کد پستی</span><?php endif; ?></span>
 <?php if ( $has_method_note ) : ?>
 <span class="jluxe-shipping-note jluxe-shipping-note--<?php echo esc_attr( $kind ); ?>" style="--jluxe-shipping-note-bg: <?php echo esc_attr( $method_copy['note_background_color'] ); ?>; --jluxe-shipping-note-color: <?php echo esc_attr( $method_copy['note_text_color'] ); ?>;"><?php echo esc_html( trim( (string) $method_copy['note'] ) ); ?></span>
 <?php endif; ?>
@@ -71,7 +71,7 @@ if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) 
 </span>
 						</label>
 						<?php if ( $show_method_details ) : ?>
-							<details class="jluxe-shipping-method-accordion jluxe-shipping-method-accordion--<?php echo esc_attr( $kind ); ?>" style="--jluxe-shipping-details-bg: <?php echo esc_attr( $method_copy['details_background_color'] ); ?>; --jluxe-shipping-details-color: <?php echo esc_attr( $method_copy['details_text_color'] ); ?>;" open>
+							<details class="jluxe-shipping-method-accordion jluxe-shipping-method-accordion--<?php echo esc_attr( $kind ); ?>" style="--jluxe-shipping-details-bg: <?php echo esc_attr( $method_copy['details_background_color'] ); ?>; --jluxe-shipping-details-color: <?php echo esc_attr( $method_copy['details_text_color'] ); ?>;">
 							<summary>
 								<span><?php echo esc_html( $method_copy['summary'] ); ?></span>
 								<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>

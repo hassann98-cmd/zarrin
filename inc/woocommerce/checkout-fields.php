@@ -1209,12 +1209,11 @@ function jluxe_account_edit_address_country_value( $value, string $key, string $
 /**
  * وضعیتِ اجباری‌بودنِ نام، موبایل و آدرس را در checkout طبقِ تنظیمات مدیر
  * برای billing/shipping اعمال می‌کند؛ استان و شهر همیشه اجباری می‌مانند.
- * کد پستی تا پیش از انتخاب روش ارسال در markup اختیاری می‌ماند تا popup زودهنگام
- * مرورگر ایجاد نشود؛ اعتبارسنجیِ سمت سرور پس از انتخاب روش پست آن را لازم می‌کند.
- * اعتبارسنجیِ مقدارِ واردشده (از جمله افزونهٔ ووکامرس فارسی) دست‌نخورده می‌ماند.
+ * کد پستی همیشه اختیاری است؛ اگر مشتری مقداری وارد کند، فقط قالب ده‌رقمی آن
+ * پیش از ذخیره بررسی می‌شود تا مقدار ناقص وارد سفارش نشود.
  */
 function jluxe_optional_checkout_postcodes( array $fields ): array {
-	$postcode_placeholder = 'اختیاری؛ برای ارسال پستی کد پستی لازم است';
+	$postcode_placeholder = 'برای ارسال پستی کد پستی الزامی می‌باشد';
 	$field_requirements = array(
 		'first_name' => 'require_first_name',
 		'last_name'  => 'require_last_name',
@@ -1256,6 +1255,7 @@ function jluxe_optional_checkout_postcodes( array $fields ): array {
 		$fields[ $address_type ][ $key ]['autocomplete'] = 'postal-code';
 		$fields[ $address_type ][ $key ]['required']    = false;
 		$fields[ $address_type ][ $key ]['placeholder'] = $postcode_placeholder;
+		$fields[ $address_type ][ $key ]['label']       = 'کد پستی (اختیاری — برای ارسال پستی کد پستی الزامی می‌باشد)';
 		$custom_attributes = isset( $fields[ $address_type ][ $key ]['custom_attributes'] ) && is_array( $fields[ $address_type ][ $key ]['custom_attributes'] )
 			? $fields[ $address_type ][ $key ]['custom_attributes']
 			: array();
@@ -1273,73 +1273,23 @@ function jluxe_optional_checkout_postcodes( array $fields ): array {
 	return $fields;
 }
 
-/** Return true when one of the selected WooCommerce rates is a postal service. */
-function jluxe_checkout_postal_shipping_selected( array $data, array $packages ): bool {
-	$selected_methods = $data['shipping_method'] ?? null;
-	if ( ! is_array( $selected_methods ) || empty( $selected_methods ) ) {
-		$posted_methods = isset( $_POST['shipping_method'] ) ? wp_unslash( $_POST['shipping_method'] ) : null;
-		$selected_methods = is_array( $posted_methods ) ? $posted_methods : array();
-	}
-	if ( empty( $selected_methods ) && function_exists( 'WC' ) ) {
-		$woocommerce = WC();
-		$session = is_object( $woocommerce ) && isset( $woocommerce->session ) ? $woocommerce->session : null;
-		if ( is_object( $session ) && method_exists( $session, 'get' ) ) {
-			$session_methods = $session->get( 'chosen_shipping_methods' );
-			$selected_methods = is_array( $session_methods ) ? $session_methods : array();
-		}
-	}
-
-	if ( ! function_exists( 'jluxe_shipping_method_presentation' ) ) {
-		return false;
-	}
-	foreach ( $selected_methods as $package_index => $method_id ) {
-		if ( ! is_scalar( $method_id ) ) {
-			continue;
-		}
-		$rates = $packages[ $package_index ]['rates'] ?? array();
-		$rate = is_array( $rates ) ? ( $rates[ (string) $method_id ] ?? null ) : null;
-		if ( ! is_object( $rate ) ) {
-			continue;
-		}
-		$presentation = jluxe_shipping_method_presentation( $rate );
-		if ( 'post' === ( $presentation['kind'] ?? '' ) ) {
-			return true;
-		}
-	}
-	return false;
-}
-
-/** Require a postcode only for a selected postal rate when the customer did not opt out. */
+/** Validate only a postcode the customer chose to enter; blank is always allowed. */
 function jluxe_validate_required_checkout_postcode_for_post_shipping( array $data, $errors ): void {
-	if ( ! is_object( $errors ) || ! method_exists( $errors, 'add' ) || ! function_exists( 'WC' ) ) {
+	if ( ! is_object( $errors ) || ! method_exists( $errors, 'add' ) ) {
 		return;
 	}
-	$woocommerce = WC();
-	if ( ! is_object( $woocommerce ) || ! method_exists( $woocommerce, 'shipping' ) ) {
-		return;
-	}
-	$shipping = $woocommerce->shipping();
-	if ( ! is_object( $shipping ) || ! method_exists( $shipping, 'get_packages' ) ) {
-		return;
-	}
-	$packages = $shipping->get_packages();
-	if ( ! is_array( $packages ) || ! jluxe_checkout_postal_shipping_selected( $data, $packages ) ) {
-		return;
-	}
-
 	$address_type = ! empty( $data['ship_to_different_address'] ) ? 'shipping' : 'billing';
 	$field_key = $address_type . '_postcode';
 	$postcode = isset( $data[ $field_key ] ) && is_scalar( $data[ $field_key ] )
 		? trim( jluxe_ascii_digits( (string) $data[ $field_key ] ) )
 		: '';
-	$unknown_postcodes = isset( $_POST['jluxe_unknown_postcode'] ) && is_array( $_POST['jluxe_unknown_postcode'] )
-		? wp_unslash( $_POST['jluxe_unknown_postcode'] )
-		: array();
-	$is_marked_unknown = ! empty( $unknown_postcodes[ $field_key ] );
-	if ( '' === $postcode && ! $is_marked_unknown ) {
+	if ( '1111111111' === $postcode ) {
+		$postcode = '';
+	}
+	if ( '' !== $postcode && ! preg_match( '/^\d{10}$/', $postcode ) ) {
 		$errors->add(
-			'jluxe_postal_shipping_requires_postcode',
-			'برای ارسال با پست، کدپستی را وارد کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را انتخاب کنید.',
+			'jluxe_invalid_checkout_postcode',
+			'کدپستی باید ۱۰ رقم باشد.',
 			array( 'id' => $field_key )
 		);
 	}
@@ -1347,15 +1297,10 @@ function jluxe_validate_required_checkout_postcode_for_post_shipping( array $dat
 
 /** Normalize checkout postal/contact digits before WooCommerce validation and order/customer persistence. */
 function jluxe_normalize_checkout_numeric_fields( array $data ): array {
-	$unknown_postcodes = isset( $_POST['jluxe_unknown_postcode'] ) && is_array( $_POST['jluxe_unknown_postcode'] )
-		? wp_unslash( $_POST['jluxe_unknown_postcode'] )
-		: array();
 	foreach ( array( 'billing_postcode', 'shipping_postcode', 'billing_phone', 'shipping_phone', 'billing_landline' ) as $key ) {
 		if ( isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ) {
 			$data[ $key ] = jluxe_ascii_digits( (string) $data[ $key ] );
-			// Drop the UI's sentinel from persisted order data when the customer
-			// explicitly selected the unknown-postcode option.
-			if ( in_array( $key, array( 'billing_postcode', 'shipping_postcode' ), true ) && '1111111111' === $data[ $key ] && ! empty( $unknown_postcodes[ $key ] ) ) {
+			if ( in_array( $key, array( 'billing_postcode', 'shipping_postcode' ), true ) && '1111111111' === trim( $data[ $key ] ) ) {
 				$data[ $key ] = '';
 			}
 		}

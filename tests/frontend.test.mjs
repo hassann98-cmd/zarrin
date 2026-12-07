@@ -166,42 +166,50 @@ const legacy = fs.readFileSync(
   new URL("../assets/js/woocommerce.js", import.meta.url),
   "utf8",
 );
-test("the production postal-rate helper shows inline guidance for a missing postcode", () => {
+test("the production postal-rate helper accepts blank codes and flags only entered malformed values", () => {
   const start = legacy.indexOf("\tfunction selectedPostcodeIssue() {");
   const end = legacy.indexOf("\n\tfunction toggleError", start);
   assert.ok(start >= 0 && end > start, "production postcode check and inline-error helper exist");
-  const addressStatus = {
-    textContent: "",
-    hidden: true,
-    classList: { add(name) { this[name] = true; } },
-    scrollIntoView() { this.scrolled = true; },
-  };
-  const addressSelector = {
-    querySelector(selector) {
-      return selector === "[data-jluxe-address-selection-status]" ? addressStatus : null;
-    },
-  };
-  const billingPostcode = { value: "", id: "billing_postcode" };
-  const postMethod = {};
-  const form = {
-    querySelector(selector) {
-      if (selector.includes('data-jluxe-shipping-kind="post"')) return postMethod;
-      if (selector === 'input[name="billing_postcode"]') return billingPostcode;
-      if (selector === "#ship-to-different-address-checkbox") return null;
-      if (selector === "[data-jluxe-address-selector]") return addressSelector;
-      return null;
-    },
-    querySelectorAll() { return []; },
-  };
-  const context = { form };
-  vm.runInNewContext(
-    `${legacy.slice(start, end)}\nglobalThis.issue = selectedPostcodeIssue(); showPostcodeIssue(globalThis.issue);`,
-    context,
-  );
-  assert.ok(context.issue, "the selected postal rate detects the blank billing postcode");
-  assert.equal(addressStatus.hidden, false, "the address selector shows the inline requirement");
-  assert.match(addressStatus.textContent, /کدپستی را وارد کنید یا گزینهٔ/);
-  assert.equal(addressStatus.scrolled, true);
+  function check(value) {
+    const addressStatus = {
+      textContent: "",
+      hidden: true,
+      classList: { add(name) { this[name] = true; } },
+      scrollIntoView() { this.scrolled = true; },
+    };
+    const addressSelector = {
+      querySelector(selector) {
+        return selector === "[data-jluxe-address-selection-status]" ? addressStatus : null;
+      },
+    };
+    const postcode = { value, id: "billing_postcode" };
+    const postMethod = {};
+    const form = {
+      querySelector(selector) {
+        if (selector.includes('data-jluxe-shipping-kind="post"')) return postMethod;
+        if (selector === 'input[name="billing_postcode"]') return postcode;
+        if (selector === "#ship-to-different-address-checkbox") return null;
+        if (selector === "[data-jluxe-address-selector]") return addressSelector;
+        return null;
+      },
+    };
+    const context = { form };
+    vm.runInNewContext(
+      `${legacy.slice(start, end)}\nglobalThis.issue = selectedPostcodeIssue(); if (globalThis.issue) showPostcodeIssue(globalThis.issue);`,
+      context,
+    );
+    return { issue: context.issue, addressStatus };
+  }
+  const blank = check("");
+  assert.equal(blank.issue, null, "an empty postcode never blocks postal shipping");
+  assert.equal(blank.addressStatus.hidden, true);
+  const legacyValue = check("1111111111");
+  assert.equal(legacyValue.issue, null, "the old sentinel is equivalent to a blank postcode");
+  const invalid = check("12345");
+  assert.equal(invalid.issue.invalid, true);
+  assert.equal(invalid.addressStatus.hidden, false);
+  assert.equal(invalid.addressStatus.textContent, "کدپستی باید ۱۰ رقم باشد.");
+  assert.equal(invalid.addressStatus.scrolled, true);
 });
 
 function submitFilters(fields) {

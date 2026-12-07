@@ -109,6 +109,12 @@ function jluxe_checkout_remove_default_login_form(): void {
 }
 add_action( 'wp', 'jluxe_checkout_remove_default_login_form', 20 );
 
+/** Treat the legacy unknown-postcode marker as an empty customer value. */
+function jluxe_normalize_saved_checkout_postcode( $postcode ): string {
+	$postcode = is_scalar( $postcode ) ? trim( jluxe_ascii_digits( (string) $postcode ) ) : '';
+	return '1111111111' === $postcode ? '' : $postcode;
+}
+
 /** Convert the legacy DSN address shape to the checkout address contract. */
 function jluxe_convert_dsn_checkout_address( array $dsn ): array {
 	return array(
@@ -119,7 +125,7 @@ function jluxe_convert_dsn_checkout_address( array $dsn ): array {
 		'address_2'  => '',
 		'city'       => (string) ( $dsn['city'] ?? '' ),
 		'state'      => (string) ( $dsn['province'] ?? '' ),
-		'postcode'   => (string) ( $dsn['postcode'] ?? '' ),
+		'postcode'   => jluxe_normalize_saved_checkout_postcode( $dsn['postcode'] ?? '' ),
 		'country'    => 'IR',
 		'phone'      => (string) ( $dsn['phone'] ?? '' ),
 		'landline'   => '',
@@ -196,7 +202,11 @@ function jluxe_get_customer_addresses(): array {
 		$seen_keys = array();
 		$cleaned = array();
 		foreach ( $saved_addresses as $idx => $saved ) {
-			if ( ! is_array( $saved ) || ! jluxe_address_has_content( $saved ) ) {
+			if ( ! is_array( $saved ) ) {
+				continue;
+			}
+			$saved['postcode'] = jluxe_normalize_saved_checkout_postcode( $saved['postcode'] ?? '' );
+			if ( ! jluxe_address_has_content( $saved ) ) {
 				continue;
 			}
 			// آدرس‌های قدیمی بدون شناسه، شناسه می‌گیرند تا قابل ویرایش/حذف باشند.
@@ -231,7 +241,7 @@ function jluxe_get_customer_addresses(): array {
 		'address_2'  => $meta( 'billing_address_2' ),
 		'city'       => $meta( 'billing_city' ),
 		'state'      => $meta( 'billing_state' ),
-		'postcode'   => $meta( 'billing_postcode' ),
+		'postcode'   => jluxe_normalize_saved_checkout_postcode( $meta( 'billing_postcode' ) ),
 		'country'    => $meta( 'billing_country' ) ?: 'IR',
 		'phone'      => $meta( 'billing_phone' ),
 		'landline'   => $meta( 'billing_landline' ),
@@ -261,7 +271,7 @@ function jluxe_get_customer_addresses(): array {
 		'address_2'  => $meta( 'shipping_address_2' ),
 		'city'       => $meta( 'shipping_city' ),
 		'state'      => $meta( 'shipping_state' ),
-		'postcode'   => $meta( 'shipping_postcode' ),
+		'postcode'   => jluxe_normalize_saved_checkout_postcode( $meta( 'shipping_postcode' ) ),
 		'country'    => $meta( 'shipping_country' ) ?: 'IR',
 	);
 	$shipping_is_duplicate = jluxe_addresses_equal( $billing, $shipping );
@@ -441,9 +451,8 @@ function jluxe_format_address_line( array $address ): string {
 		}
 	}
 	$line = implode( '، ', $parts );
-	$postcode = trim( (string) ( $address['postcode'] ?? '' ) );
-	// 1111111111 is an internal opt-out marker, not a customer postcode.
-	if ( '1111111111' !== $postcode && '' !== $postcode ) {
+	$postcode = jluxe_normalize_saved_checkout_postcode( $address['postcode'] ?? '' );
+	if ( '' !== $postcode ) {
 		$line .= ( '' !== $line ? ' — کدپستی ' : 'کدپستی ' ) . $postcode;
 	}
 	return $line;
@@ -530,7 +539,7 @@ function jluxe_save_customer_address( array $data ): string {
 		'state'      => sanitize_text_field( $data['state'] ?? '' ),
 		'state_name' => sanitize_text_field( $data['state_name'] ?? '' ),
 		'city_name'  => sanitize_text_field( $data['city_name'] ?? '' ),
-		'postcode'   => sanitize_text_field( $data['postcode'] ?? '' ),
+		'postcode'   => jluxe_normalize_saved_checkout_postcode( sanitize_text_field( $data['postcode'] ?? '' ) ),
 		'country'    => 'IR',
 		'phone'      => '' !== $normalized_phone ? '0' . $normalized_phone : '',
 		'landline'   => ! empty( $data['landline'] ) ? jluxe_normalize_checkout_contact_phone( sanitize_text_field( $data['landline'] ) ) : '',
@@ -604,7 +613,7 @@ function jluxe_save_customer_address( array $data ): string {
 			$prefix . '_state'      => sanitize_text_field( $data['state'] ?? '' ),
 			$prefix . '_city'       => sanitize_text_field( $data['city'] ?? '' ),
 			$prefix . '_address_1'  => sanitize_text_field( $data['address_1'] ?? '' ),
-			$prefix . '_postcode'   => sanitize_text_field( $data['postcode'] ?? '' ),
+			$prefix . '_postcode'   => jluxe_normalize_saved_checkout_postcode( sanitize_text_field( $data['postcode'] ?? '' ) ),
 			$prefix . '_country'    => 'IR',
 		);
 		if ( 'billing' === $prefix ) {
@@ -658,7 +667,7 @@ function jluxe_ajax_save_checkout_address(): void {
 		'state_name' => isset( $_POST['state_name'] ) ? sanitize_text_field( wp_unslash( $_POST['state_name'] ) ) : '',
 		'city_name'  => isset( $_POST['city_name'] ) ? sanitize_text_field( wp_unslash( $_POST['city_name'] ) ) : '',
 		'address_1'  => isset( $_POST['address_1'] ) ? sanitize_text_field( wp_unslash( $_POST['address_1'] ) ) : '',
-		'postcode'   => isset( $_POST['postcode'] ) ? preg_replace( '/\D/', '', jluxe_ascii_digits( sanitize_text_field( wp_unslash( $_POST['postcode'] ) ) ) ) : '',
+		'postcode'   => isset( $_POST['postcode'] ) ? jluxe_normalize_saved_checkout_postcode( preg_replace( '/\D/', '', jluxe_ascii_digits( sanitize_text_field( wp_unslash( $_POST['postcode'] ) ) ) ) ) : '',
 		'landline'   => isset( $_POST['landline'] ) ? sanitize_text_field( wp_unslash( $_POST['landline'] ) ) : '',
 		// شناسهٔ آدرس در حال ویرایش (خالی = آدرس جدید). بدون این، ویرایش
 		// همیشه به‌عنوان آدرس جدید اضافه می‌شد و تکراری می‌ساخت.
@@ -701,8 +710,7 @@ function jluxe_ajax_save_checkout_address(): void {
 	if ( $city_errors->has_errors() ) {
 		wp_send_json_error( array( 'message' => $city_errors->get_error_message() ) );
 	}
-	// کدپستی فقط برای ارسال با روش پست الزامی است؛ در ذخیرهٔ آدرس اختیاری می‌ماند
-	// و فرم تسویه‌حساب ووکامرس آن را بر اساس روش ارسال انتخاب‌شده اجباری می‌کند.
+	// کدپستی اختیاری است؛ فقط مقدار واردشده باید ده‌رقمی باشد.
 	if ( '' !== (string) $data['postcode'] && ! preg_match( '/^\d{10}$/', (string) $data['postcode'] ) ) {
 		wp_send_json_error( array( 'message' => 'کدپستی باید ۱۰ رقم باشد.' ) );
 	}
@@ -915,28 +923,6 @@ function jluxe_enqueue_checkout_login_assets(): void {
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_checkout_login_assets', 23 );
 
-/** Render the postcode opt-out shortcut directly after a WooCommerce postcode field. */
-function jluxe_render_unknown_postcode_checkbox( string $target_id ): string {
-	$target_id = sanitize_html_class( $target_id );
-	if ( '' === $target_id ) {
-		return '';
-	}
-
-	return '<label class="jluxe-unknown-postcode" for="jluxe-unknown-postcode-' . esc_attr( $target_id ) . '"><input id="jluxe-unknown-postcode-' . esc_attr( $target_id ) . '" name="jluxe_unknown_postcode[' . esc_attr( $target_id ) . ']" value="1" type="checkbox" class="jluxe-unknown-postcode-checkbox" data-jluxe-postcode-target="' . esc_attr( $target_id ) . '"><span>کد پستی خود را نمی‌دانم</span></label>';
-}
-
-/** Append the opt-out directly after either the billing or shipping postcode field. */
-function jluxe_add_unknown_postcode_checkbox( string $field_html, string $key ): string {
-	if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) ) {
-		return $field_html;
-	}
-	if ( ! in_array( $key, array( 'billing_postcode', 'shipping_postcode' ), true ) ) {
-		return $field_html;
-	}
-
-	return $field_html . jluxe_render_unknown_postcode_checkbox( $key );
-}
-add_filter( 'woocommerce_form_field', 'jluxe_add_unknown_postcode_checkbox', 20, 2 );
 
 /**
  * رندر بخش آدرس در تسویه‌حساب اصلی: نام/نام خانوادگی + تلفن (از OTP) +
@@ -1055,9 +1041,8 @@ function jluxe_render_address_selector(): void {
 					<textarea id="jluxe-new-address-1" rows="2" data-jluxe-new-field="address_1" autocomplete="street-address"></textarea>
 				</div>
 				<div class="jluxe-checkout-addresses__field">
-					<label for="jluxe-new-address-postcode">کدپستی <span class="jluxe-checkout-addresses__optional">(اختیاری؛ ارسال پستی به کد پستی نیاز دارد)</span></label>
-					<input type="text" id="jluxe-new-address-postcode" inputmode="numeric" maxlength="10" dir="ltr" data-jluxe-new-field="postcode" autocomplete="postal-code" />
-					<?php echo jluxe_render_unknown_postcode_checkbox( 'jluxe-new-address-postcode' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+					<label for="jluxe-new-address-postcode">کد پستی <span class="jluxe-checkout-addresses__optional">(اختیاری — برای ارسال پستی کد پستی الزامی می‌باشد)</span></label>
+					<input type="text" id="jluxe-new-address-postcode" inputmode="numeric" maxlength="10" dir="ltr" data-jluxe-new-field="postcode" autocomplete="postal-code" placeholder="برای ارسال پستی کد پستی الزامی می‌باشد" />
 				</div>
 				<div class="jluxe-checkout-addresses__field">
 					<label for="jluxe-new-address-landline">تلفن</label>

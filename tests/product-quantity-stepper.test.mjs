@@ -4,11 +4,9 @@ import fs from "node:fs";
 import { JSDOM } from "jsdom";
 
 const source = fs.readFileSync(new URL("../assets/js/woocommerce.js", import.meta.url), "utf8");
-const start = source.indexOf("(function () {");
-const endToken = "})();";
-const end = source.indexOf(endToken, start) + endToken.length;
-assert.ok(start >= 0 && end > start, "the delegated quantity-stepper handler is present");
-const quantityStepperIife = source.slice(start, end);
+const end = source.indexOf("/** Immediate, truthful product-add feedback");
+assert.ok(end > 0, "the delegated quantity-stepper handler is present");
+const quantityStepperIife = source.slice(0, end);
 
 function setup() {
   const dom = new JSDOM(

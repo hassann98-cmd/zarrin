@@ -367,7 +367,7 @@ body.jluxe-design-neumorphism .jluxe-checkout-step__circle {
   background: var(--neu-surface);
   box-shadow: var(--neu-raised-small);
 }
-body.jluxe-design-neumorphism .jluxe-checkout-step[data-jluxe-step-state="current"] .jluxe-checkout-step__circle,
+body.jluxe-design-neumorphism .jluxe-checkout-step[data-jluxe-step-state="active"] .jluxe-checkout-step__circle,
 body.jluxe-design-neumorphism .jluxe-checkout-step[data-jluxe-step-state="done"] .jluxe-checkout-step__circle {
   border-color: var(--neu-accent);
   background: var(--neu-accent-gradient);
@@ -704,7 +704,7 @@ body.jluxe-design-neumorphism .checkout-button {
   box-shadow: 4px 4px 10px rgba(54, 46, 255,.22), -3px -3px 8px rgba(255, 255, 255,.75);
   transition: box-shadow .18s ease, transform .18s ease, background-color .18s ease;
 }
-body.jluxe-design-neumorphism input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]),
+body.jluxe-design-neumorphism input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]):not(.jluxe-qty-fa-input),
 body.jluxe-design-neumorphism textarea,
 body.jluxe-design-neumorphism select {
   border: 1px solid rgba(255, 255, 255,.72);
@@ -713,11 +713,20 @@ body.jluxe-design-neumorphism select {
   color: var(--neu-ink);
   box-shadow: var(--neu-inset);
 }
-body.jluxe-design-neumorphism input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]):focus,
+body.jluxe-design-neumorphism input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]):not(.jluxe-qty-fa-input):focus,
 body.jluxe-design-neumorphism textarea:focus,
 body.jluxe-design-neumorphism select:focus {
   border-color: rgba(54, 46, 255,.48);
   box-shadow: inset 3px 3px 7px rgba(111, 127, 142,.32), inset -3px -3px 7px #fff, 0 0 0 3px rgba(54, 46, 255,.13);
+}
+body.jluxe-design-neumorphism input.jluxe-qty-fa-input,
+body.jluxe-design-neumorphism input.jluxe-qty-fa-input:focus {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: var(--neu-ink);
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 body.jluxe-design-neumorphism :is(button,input[type="checkbox"],input[type="radio"],.variable-item,.reset_variations) { accent-color: var(--neu-accent); }
 body.jluxe-design-neumorphism .cp3-pill,
@@ -981,7 +990,8 @@ body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods l
   border-color: rgba(54, 46, 255, .3) !important;
   background: var(--neu-surface-soft) !important;
 }
-body.jluxe-design-neumorphism.woocommerce-checkout #payment input.payment_method:checked + label.jluxe-payment-card {
+body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li input.payment_method:checked + label.jluxe-payment-card,
+body.jluxe-design-neumorphism.woocommerce-checkout #payment ul.payment_methods li input.payment_method:checked + label.jluxe-payment-card:hover {
   border-width: 1px !important;
   border-color: rgba(54, 46, 255, .46) !important;
   background: color-mix(in srgb, var(--neu-accent) 7%, var(--neu-surface)) !important;

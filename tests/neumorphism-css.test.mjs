@@ -8,6 +8,7 @@ const refinements = readFileSync(new URL("../src/styles/neumorphism-refinements.
 const homepageProducts = readFileSync(new URL("../inc/homepage/sections-products.php", import.meta.url), "utf8");
 const paymentTemplate = readFileSync(new URL("../woocommerce/checkout/payment.php", import.meta.url), "utf8");
 const checkoutStyles = readFileSync(new URL("../src/styles/route-cart-checkout.css", import.meta.url), "utf8");
+const storefront = readFileSync(new URL("../src/styles/storefront.css", import.meta.url), "utf8");
 const css = `${theme}\n${refinements}`;
 const prefix = "body.jluxe-design-neumorphism";
 const contrast = (foreground, background) => {
@@ -28,9 +29,29 @@ test("neumorphic theme stylesheets parse and new selectors remain opt-in scoped"
   });
 });
 
+test("neumorphism keeps the Latin quantity input invisible above generic input styling", () => {
+  const root = postcss.parse(refinements);
+  const generic = root.nodes.find((rule) => rule.type === "rule" && rule.selector.includes("input:not([type=") && !rule.selector.includes(":focus"));
+  const explicit = root.nodes.find((rule) => rule.type === "rule" && rule.selectors.includes("body.jluxe-design-neumorphism input.jluxe-qty-fa-input"));
+  const focus = root.nodes.find((rule) => rule.type === "rule" && rule.selectors.includes("body.jluxe-design-neumorphism input.jluxe-qty-fa-input:focus"));
+  assert.ok(generic && generic.selector.includes(":not(.jluxe-qty-fa-input)"), "generic input styling excludes the quantity overlay input");
+  assert.ok(explicit && explicit.selector.includes("body.jluxe-design-neumorphism"), "the explicit theme-scoped quantity rule has greater specificity than a generic input rule");
+  for (const rule of [explicit, focus]) {
+    const color = rule.nodes.find((node) => node.type === "decl" && node.prop === "color");
+    const fill = rule.nodes.find((node) => node.type === "decl" && node.prop === "-webkit-text-fill-color");
+    assert.equal(color.value, "transparent");
+    assert.equal(color.important, true);
+    assert.equal(fill.value, "transparent");
+    assert.equal(fill.important, true);
+  }
+  assert.match(storefront, /input\.jluxe-qty-fa-input\s*\{[^}]*color:\s*transparent;[^}]*-webkit-text-fill-color:\s*transparent;/s);
+});
+
 test("checkout payment cards and VPN guidance use the neumorphic palette; payable text stays inset", () => {
   assert.match(refinements, /body\.jluxe-design-neumorphism\.woocommerce-checkout #payment ul\.payment_methods li label\.jluxe-payment-card\s*\{[^}]*background:\s*var\(--neu-surface\) !important;[^}]*box-shadow:\s*var\(--neu-raised-small\) !important/s);
-  assert.match(refinements, /body\.jluxe-design-neumorphism\.woocommerce-checkout #payment input\.payment_method:checked \+ label\.jluxe-payment-card\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--neu-accent\) 7%, var\(--neu-surface\)\) !important;[^}]*box-shadow:\s*var\(--neu-inset\)/s);
+  assert.match(refinements, /body\.jluxe-design-neumorphism\.woocommerce-checkout #payment ul\.payment_methods li input\.payment_method:checked \+ label\.jluxe-payment-card,\s*body\.jluxe-design-neumorphism\.woocommerce-checkout #payment ul\.payment_methods li input\.payment_method:checked \+ label\.jluxe-payment-card:hover\s*\{[^}]*border-color:\s*rgba\(54, 46, 255, \.46\) !important;[^}]*background:\s*color-mix\(in srgb, var\(--neu-accent\) 7%, var\(--neu-surface\)\) !important;[^}]*box-shadow:\s*var\(--neu-inset\)/s);
+  assert.match(refinements, /\.jluxe-checkout-step\[data-jluxe-step-state="active"\]/);
+  assert.doesNotMatch(refinements, /\.jluxe-checkout-step\[data-jluxe-step-state="current"\]/);
   assert.match(refinements, /\.jluxe-checkout-vpn-note\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--neu-accent\) 5%, var\(--neu-surface\)\) !important;[^}]*box-shadow:\s*var\(--neu-raised-small\)/s);
   assert.match(paymentTemplate, /class="jluxe-checkout-vpn-note__icon[^\"]*"/);
   assert.match(paymentTemplate, /class="jluxe-checkout-vpn-note__copy"/);

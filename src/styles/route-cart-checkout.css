@@ -1376,3 +1376,21 @@ body.woocommerce-checkout form.checkout_coupon,
 body.woocommerce-checkout .woocommerce-form-coupon {
   display: none !important;
 }
+
+/* Checkout-only indication for postal delivery; the WooCommerce rate name remains unchanged. */
+body.woocommerce-checkout .jluxe-shipping-card__label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+body.woocommerce-checkout .jluxe-shipping-card__postcode-tag {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: hsl(var(--warning, 38 92% 50%) / 0.14);
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--warning, 38 92% 50%) / 0.35);
+  white-space: nowrap;
+}

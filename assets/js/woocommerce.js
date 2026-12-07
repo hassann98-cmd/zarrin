@@ -1,3 +1,30 @@
+function syncPersianQty(input) {
+	if (!input || !input.matches || !input.matches(".jluxe-qty-fa-input")) return;
+	var wrapper = input.closest("[data-jluxe-qty-fa-wrap]") || input.closest(".quantity");
+	var overlay = wrapper && wrapper.querySelector("[data-jluxe-qty-fa]");
+	if (!overlay) return;
+	overlay.textContent = String(input.value || "0").replace(/[0-9]/g, function (digit) {
+		return String.fromCharCode(0x06f0 + Number(digit));
+	});
+}
+
+(function () {
+	["input", "change"].forEach(function (eventName) {
+		document.addEventListener(eventName, function (event) {
+			if (event.target && event.target.matches && event.target.matches(".jluxe-qty-fa-input")) {
+				syncPersianQty(event.target);
+			}
+		});
+	});
+	function syncAll() {
+		document.querySelectorAll(".jluxe-qty-fa-input").forEach(syncPersianQty);
+	}
+	syncAll();
+	if (window.jQuery) {
+		window.jQuery(document.body).on("updated_cart_totals updated_wc_div", syncAll);
+	}
+})();
+
 function jluxeHaptic() {
 	try {
 		if (window.JLuxeStorefrontUtils && typeof window.JLuxeStorefrontUtils.haptic === "function") {
@@ -39,6 +66,7 @@ function jluxeHaptic() {
 		}
 
 		input.value = next;
+		syncPersianQty(input);
 		input.dispatchEvent(new Event("change", { bubbles: true }));
 
 		var form = input.closest("form.woocommerce-cart-form");
@@ -5186,38 +5214,7 @@ function jluxeEnhanceShopSort(root) {
 	});
 })();
 
-/**
- * سینکِ لایه‌ی رقمِ فارسیِ روی input[type=number].qty (تعداد قابل‌تغییر —
- * quantity-input.php + globals.css). چون ممکنه input دیرتر (مودالِ
- * افزودنِ سریع، AJAX) به DOM اضافه بشه، به‌جای querySelectorAll یک‌باره
- * روی document با delegation گوش می‌دیم — هر inputای که بعداً هم اضافه
- * بشه پوشش داده می‌شه. دو رویداد لازمه: "input" برای تایپِ دستی/اسپینرِ
- * بومیِ مرورگر، "change" برای وقتی دکمه‌های +/- بالای همین فایل مقدار رو
- * با جاوااسکریپت ست می‌کنن و change رو dispatch می‌کنن (که خودش رویدادِ
- * input رو تولید نمی‌کنه).
- */
-(function () {
-	var faDigitsMap = { "0": "۰", "1": "۱", "2": "۲", "3": "۳", "4": "۴", "5": "۵", "6": "۶", "7": "۷", "8": "۸", "9": "۹" };
-	function toFaDigits(value) {
-		return String(value).replace(/[0-9]/g, function (d) {
-			return faDigitsMap[d];
-		});
-	}
-	function syncOverlay(input) {
-		var wrap = input.closest("[data-jluxe-qty-fa-wrap]");
-		var overlay = wrap && wrap.querySelector("[data-jluxe-qty-fa]");
-		if (overlay) {
-			overlay.textContent = toFaDigits(input.value || "0");
-		}
-	}
-	["input", "change"].forEach(function (eventName) {
-		document.addEventListener(eventName, function (event) {
-			if (event.target.matches && event.target.matches(".jluxe-qty-fa-input")) {
-				syncOverlay(event.target);
-			}
-		});
-	});
-})();
+
 
 /**
  * کنترلِ تعدادِ نوارهای چسبانِ موبایل (چیدمانِ پیش‌فرض و classic).
@@ -5947,21 +5944,17 @@ function jluxeEnhanceShopSort(root) {
 /* @jluxe-bundle:product:end */
 /* @jluxe-bundle:cart-checkout:start */
 
-/** Keep postcode optional before method selection; explain when a postal rate is chosen. */
+/** Keep postcode optional in every checkout state and expose the postal-shipping guidance. */
 (function () {
 	var form = document.querySelector("form.checkout");
 	if (!form) return;
 
-	function postalMethodSelected() {
-		return !!form.querySelector('#jluxe-shipping-section input.shipping_method:checked[data-jluxe-shipping-kind="post"]');
-	}
-
-	function keepPostcodeGuidance(input, requiredForPost) {
+	function keepPostcodeGuidance(input) {
 		if (!input) return;
 		input.required = false;
 		input.removeAttribute("required");
 		input.removeAttribute("aria-required");
-		input.setAttribute("placeholder", requiredForPost ? "برای ارسال پستی، کد یا «نمی‌دانم» را انتخاب کنید" : "اختیاری؛ برای ارسال پستی کد پستی لازم است");
+		input.setAttribute("placeholder", "برای ارسال پستی کد پستی الزامی می‌باشد");
 		var row = input.closest(".form-row");
 		if (!row) return;
 		row.classList.remove("validate-required", "woocommerce-invalid", "woocommerce-invalid-required-field");
@@ -5971,20 +5964,22 @@ function jluxeEnhanceShopSort(root) {
 		var requiredMarker = label.querySelector(".required");
 		if (requiredMarker) requiredMarker.remove();
 		var optionalMarker = label.querySelector(".optional");
-		if (!optionalMarker) {
-			optionalMarker = document.createElement("span");
-			optionalMarker.className = "optional";
-			label.appendChild(optionalMarker);
+		var guidance = "برای ارسال پستی کد پستی الزامی می‌باشد";
+		if (label.textContent.indexOf(guidance) !== -1) {
+			if (optionalMarker) optionalMarker.remove();
+		} else {
+			if (!optionalMarker) {
+				optionalMarker = document.createElement("span");
+				optionalMarker.className = "optional";
+				label.appendChild(optionalMarker);
+			}
+			optionalMarker.textContent = " (اختیاری — " + guidance + ")";
 		}
-		optionalMarker.textContent = requiredForPost ? " (برای پست کد پستی یا گزینهٔ «نمی‌دانم» لازم است)" : " (اختیاری؛ برای ارسال پستی کد پستی لازم است)";
 	}
 
 	function updatePostcodeGuidance() {
-		var shipToDifferent = form.querySelector("#ship-to-different-address-checkbox");
-		var requiredField = shipToDifferent && shipToDifferent.checked ? "shipping" : "billing";
-		var requirePostalCode = postalMethodSelected();
-		keepPostcodeGuidance(form.querySelector('input[name="billing_postcode"]'), requirePostalCode && "billing" === requiredField);
-		keepPostcodeGuidance(form.querySelector('input[name="shipping_postcode"]'), requirePostalCode && "shipping" === requiredField);
+		keepPostcodeGuidance(form.querySelector('input[name="billing_postcode"]'));
+		keepPostcodeGuidance(form.querySelector('input[name="shipping_postcode"]'));
 	}
 
 	document.addEventListener("change", updatePostcodeGuidance, true);
@@ -6545,23 +6540,16 @@ function jluxeEnhanceShopSort(root) {
 	}
 
 	function selectedPostcodeIssue() {
-		if (!form.querySelector('#jluxe-shipping-section input.shipping_method:checked[data-jluxe-shipping-kind="post"]')) {
-			return null;
-		}
 		var shipToDifferent = form.querySelector("#ship-to-different-address-checkbox");
 		var prefix = shipToDifferent && shipToDifferent.checked ? "shipping" : "billing";
 		var postcode = form.querySelector('input[name="' + prefix + '_postcode"]');
-		if (!postcode) return { input: null, unknown: null };
-		var unknown = Array.prototype.find.call(form.querySelectorAll(".jluxe-unknown-postcode-checkbox"), function (checkbox) {
-			return checkbox.getAttribute("data-jluxe-postcode-target") === postcode.id;
-		});
-		if (unknown && unknown.checked) return null;
+		if (!postcode) return null;
 		var value = String(postcode.value || "").trim().replace(/[۰-۹٠-٩]/g, function (digit) {
 			return String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10);
 		});
-		if (!value) return { input: postcode, unknown: unknown || null, invalid: false };
-		if (!/^\d{10}$/.test(value)) return { input: postcode, unknown: unknown || null, invalid: true };
-		return null;
+		if (value === "1111111111") value = "";
+		if (!value || /^\d{10}$/.test(value)) return null;
+		return { input: postcode, invalid: true };
 	}
 
 	function showPostcodeIssue(issue) {
@@ -6569,16 +6557,14 @@ function jluxeEnhanceShopSort(root) {
 		if (addressSelector) {
 			var status = addressSelector.querySelector("[data-jluxe-address-selection-status]");
 			if (status) {
-				status.textContent = issue.invalid
-					? "کدپستی باید ۱۰ رقم باشد؛ آن را اصلاح کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید."
-					: "برای ارسال پستی کدپستی را وارد کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید.";
+				status.textContent = "کدپستی باید ۱۰ رقم باشد.";
 				status.hidden = false;
 				status.classList.add("is-error");
 				status.scrollIntoView({ behavior: "smooth", block: "center" });
 				return;
 			}
 		}
-		var control = issue.invalid ? issue.input : issue.unknown || issue.input;
+		var control = issue.input;
 		if (!control) return;
 		var row = control.closest(".form-row");
 		var label = control.closest("label");
@@ -6586,18 +6572,12 @@ function jluxeEnhanceShopSort(root) {
 		error.className = "jluxe-checkout-required-error";
 		error.setAttribute("role", "alert");
 		error.setAttribute("data-jluxe-required-error", "");
-		error.textContent = issue.invalid
-			? "کدپستی باید ۱۰ رقم باشد؛ آن را اصلاح کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید."
-			: "برای ارسال با پست، کدپستی وارد کنید یا گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید.";
+		error.textContent = "کدپستی باید ۱۰ رقم باشد.";
 		control.setAttribute("aria-invalid", "true");
 		control.setAttribute("data-jluxe-required-error-field", "");
-		if (row) {
-			row.insertAdjacentElement("afterend", error);
-		} else if (label) {
-			label.insertAdjacentElement("afterend", error);
-		} else {
-			control.insertAdjacentElement("afterend", error);
-		}
+		if (row) row.insertAdjacentElement("afterend", error);
+		else if (label) label.insertAdjacentElement("afterend", error);
+		else control.insertAdjacentElement("afterend", error);
 		error.scrollIntoView({ behavior: "smooth", block: "center" });
 		if (typeof control.focus === "function") control.focus();
 	}

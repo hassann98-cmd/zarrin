@@ -3933,6 +3933,7 @@ input[type="number"].qty {
 }
 input.jluxe-qty-fa-input {
   color: transparent;
+  -webkit-text-fill-color: transparent;
   caret-color: hsl(var(--foreground));
 }
 

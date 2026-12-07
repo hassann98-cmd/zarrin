@@ -10017,7 +10017,7 @@ check(
 );
 
 // R276/R309 — optional postal codes, native placeholder guidance, shared responsive actions, and tidy shipping-rate cards.
-$r276_postcode_placeholder = 'اختیاری؛ برای ارسال پستی کد پستی لازم است';
+$r276_postcode_placeholder = 'برای ارسال پستی کد پستی الزامی می‌باشد';
 $r276_postcode_fields = jluxe_optional_checkout_postcodes(
 	array(
 		'billing' => array(
@@ -10419,30 +10419,7 @@ check(
 $GLOBALS['authenticated_user'] = $r565_previous_user;
 $_POST = array();
 
-// R307 — postcode stays non-required before rate selection; a selected postal rate needs a real postcode.
-$r307_previous_wc = $GLOBALS['wc'];
-$r307_post_rate = new class() {
-	public $id = 'flat_rate:14';
-	public function get_id() { return 'flat_rate'; }
-	public function get_label() { return 'پست پیشتاز'; }
-};
-$r307_courier_rate = new class() {
-	public $id = 'flat_rate:15';
-	public function get_id() { return 'flat_rate'; }
-	public function get_label() { return 'ارسال با پیک'; }
-};
-$r307_shipping = new class() {
-	public $packages = array();
-	public function get_packages() { return $this->packages; }
-};
-$r307_shipping->packages = array(
-	0 => array( 'rates' => array( 'flat_rate:14' => $r307_post_rate, 'flat_rate:15' => $r307_courier_rate ) ),
-);
-$GLOBALS['wc'] = new class( $r307_shipping ) {
-	private $shipping_service;
-	public function __construct( $shipping_service ) { $this->shipping_service = $shipping_service; }
-	public function shipping() { return $this->shipping_service; }
-};
+// R307 — postcode is optional for postal shipping; only a supplied malformed value is rejected.
 $r307_make_errors = static function () {
 	return new class() {
 		public $items = array();
@@ -10451,70 +10428,74 @@ $r307_make_errors = static function () {
 		}
 	};
 };
-$r307_post_errors = $r307_make_errors();
-$_POST = array();
+$r307_blank_errors = $r307_make_errors();
 jluxe_validate_required_checkout_postcode_for_post_shipping(
 	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '', 'ship_to_different_address' => '0' ),
-	$r307_post_errors
+	$r307_blank_errors
+);
+$r307_legacy_errors = $r307_make_errors();
+jluxe_validate_required_checkout_postcode_for_post_shipping(
+	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '1111111111', 'ship_to_different_address' => '0' ),
+	$r307_legacy_errors
+);
+$r307_invalid_errors = $r307_make_errors();
+jluxe_validate_required_checkout_postcode_for_post_shipping(
+	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '12345', 'ship_to_different_address' => '0' ),
+	$r307_invalid_errors
 );
 $r307_valid_errors = $r307_make_errors();
 jluxe_validate_required_checkout_postcode_for_post_shipping(
 	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '۱۲۳۴۵۶۷۸۹۰', 'ship_to_different_address' => '0' ),
 	$r307_valid_errors
 );
-$r307_courier_errors = $r307_make_errors();
-jluxe_validate_required_checkout_postcode_for_post_shipping(
-	array( 'shipping_method' => array( 0 => 'flat_rate:15' ), 'billing_postcode' => '', 'ship_to_different_address' => '0' ),
-	$r307_courier_errors
-);
-$r307_unselected_errors = $r307_make_errors();
-jluxe_validate_required_checkout_postcode_for_post_shipping(
-	array( 'billing_postcode' => '', 'ship_to_different_address' => '0' ),
-	$r307_unselected_errors
-);
-$r307_unknown_errors = $r307_make_errors();
-$_POST = array( 'jluxe_unknown_postcode' => array( 'billing_postcode' => '1' ) );
-jluxe_validate_required_checkout_postcode_for_post_shipping(
-	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '1111111111', 'ship_to_different_address' => '0' ),
-	$r307_unknown_errors
-);
-$r307_unknown_blank_errors = $r307_make_errors();
-jluxe_validate_required_checkout_postcode_for_post_shipping(
-	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '', 'ship_to_different_address' => '0' ),
-	$r307_unknown_blank_errors
-);
-$r307_unknown_order_data = jluxe_normalize_checkout_numeric_fields( array( 'billing_postcode' => '1111111111' ) );
-$r307_unknown_address_line = jluxe_format_address_line( array( 'address_1' => 'نشانی نمونه', 'postcode' => '1111111111' ) );
-$r307_different_address_errors = $r307_make_errors();
-$_POST = array();
+$r307_separate_errors = $r307_make_errors();
 jluxe_validate_required_checkout_postcode_for_post_shipping(
 	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '1234567890', 'shipping_postcode' => '', 'ship_to_different_address' => '1' ),
-	$r307_different_address_errors
+	$r307_separate_errors
 );
-$_POST = array();
-$r307_action_registered = false;
-foreach ( $GLOBALS['actions'] as $r307_action ) {
-	if ( 'woocommerce_after_checkout_validation' === ( $r307_action[0] ?? '' ) && 'jluxe_validate_required_checkout_postcode_for_post_shipping' === ( $r307_action[1] ?? '' ) ) {
-		$r307_action_registered = true;
-		break;
-	}
-}
+$r307_normalized = jluxe_normalize_checkout_numeric_fields( array( 'billing_postcode' => '1111111111', 'shipping_postcode' => '1111111111' ) );
+$r307_address_line = jluxe_format_address_line( array( 'address_1' => 'نشانی نمونه', 'postcode' => '1111111111' ) );
 $r307_postcode_fields = jluxe_optional_checkout_postcodes(
-	array( 'billing' => array( 'billing_postcode' => array( 'required' => true ) ) )
+	array(
+		'billing' => array( 'billing_postcode' => array( 'required' => true ) ),
+		'shipping' => array( 'shipping_postcode' => array( 'required' => true ) ),
+	)
 );
-$r307_unknown_shortcode = jluxe_render_unknown_postcode_checkbox( 'billing_postcode' );
-$GLOBALS['wc'] = $r307_previous_wc;
+$r307_form_checkout = file_get_contents( dirname( __DIR__, 2 ) . '/woocommerce/checkout/form-checkout.php' );
+$r307_checkout_login = file_get_contents( dirname( __DIR__, 2 ) . '/inc/checkout-login.php' );
+$r307_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r307_address_user = 7654321;
+$r307_previous_address_meta = $GLOBALS['user_meta'][ $r307_address_user ] ?? null;
+$GLOBALS['authenticated_user'] = $r307_address_user;
+$GLOBALS['user_meta'][ $r307_address_user ] = array(
+	'jluxe_saved_addresses' => array(
+		array( 'id' => 'legacy-postcode', 'address_1' => 'نشانی قدیمی', 'postcode' => '1111111111', 'country' => 'IR' ),
+	),
+);
+$r307_loaded_addresses = jluxe_get_customer_addresses();
+$GLOBALS['authenticated_user'] = $r307_previous_user;
+if ( null === $r307_previous_address_meta ) {
+	unset( $GLOBALS['user_meta'][ $r307_address_user ] );
+} else {
+	$GLOBALS['user_meta'][ $r307_address_user ] = $r307_previous_address_meta;
+}
 check(
-	$r307_action_registered && count( $r307_post_errors->items ) === 1 &&
-	'jluxe_postal_shipping_requires_postcode' === $r307_post_errors->items[0]['code'] &&
-	array() === $r307_valid_errors->items && array() === $r307_courier_errors->items &&
-	array() === $r307_unselected_errors->items && array() === $r307_unknown_errors->items &&
-	array() === $r307_unknown_blank_errors->items && count( $r307_different_address_errors->items ) === 1 &&
-	'' === ( $r307_unknown_order_data['billing_postcode'] ?? null ) && false === strpos( $r307_unknown_address_line, '1111111111' ) &&
+	array() === $r307_blank_errors->items && array() === $r307_legacy_errors->items &&
+	array() === $r307_valid_errors->items && array() === $r307_separate_errors->items &&
+	1 === count( $r307_invalid_errors->items ) &&
+	'کدپستی باید ۱۰ رقم باشد.' === $r307_invalid_errors->items[0]['message'] &&
+	'' === ( $r307_normalized['billing_postcode'] ?? null ) && '' === ( $r307_normalized['shipping_postcode'] ?? null ) &&
+	'' === jluxe_normalize_saved_checkout_postcode( '1111111111' ) &&
+	false === strpos( $r307_address_line, '1111111111' ) &&
+	'' === ( $r307_loaded_addresses[0]['address']['postcode'] ?? null ) &&
 	false === $r307_postcode_fields['billing']['billing_postcode']['required'] &&
-	'اختیاری؛ برای ارسال پستی کد پستی لازم است' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
-	false !== strpos( $r307_unknown_shortcode, 'name="jluxe_unknown_postcode[billing_postcode]"' ),
-	'R307 postcode stays optional before method selection; selected postal rates accept either a postcode or the explicit unknown-postcode choice'
+	false === $r307_postcode_fields['shipping']['shipping_postcode']['required'] &&
+	'برای ارسال پستی کد پستی الزامی می‌باشد' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
+	'کد پستی (اختیاری — برای ارسال پستی کد پستی الزامی می‌باشد)' === $r307_postcode_fields['billing']['billing_postcode']['label'] &&
+	! function_exists( 'jluxe_render_unknown_postcode_checkbox' ) &&
+	false === strpos( (string) $r307_form_checkout, 'jluxe-unknown-postcode' ) &&
+	false === strpos( (string) $r307_checkout_login, 'jluxe-unknown-postcode-checkbox' ),
+	'R307 postcode stays optional for postal checkout, legacy sentinel values normalize to blank, entered malformed values alone fail, and unknown-postcode checkboxes are removed'
 );
 
 // R308 — administrator toggles independently control checkout requirements, never province/city.
@@ -10563,8 +10544,9 @@ check(
 	true === $r308_optional_fields['shipping']['shipping_city']['required'] &&
 	false === $r308_optional_fields['billing']['billing_postcode']['required'] &&
 	false === $r308_optional_fields['shipping']['shipping_postcode']['required'] &&
-	'اختیاری؛ برای ارسال پستی کد پستی لازم است' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
-	'اختیاری؛ برای ارسال پستی کد پستی لازم است' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
+	'برای ارسال پستی کد پستی الزامی می‌باشد' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
+	'برای ارسال پستی کد پستی الزامی می‌باشد' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
+	'کد پستی (اختیاری — برای ارسال پستی کد پستی الزامی می‌باشد)' === $r308_optional_fields['billing']['billing_postcode']['label'] &&
 	! isset( $r308_optional_fields['billing']['billing_postcode']['description'] ) &&
 	! isset( $r308_optional_fields['shipping']['shipping_postcode']['description'] ) &&
 	16 === $r308_optional_fields['billing']['billing_phone']['custom_attributes']['maxlength'] &&
@@ -10587,7 +10569,7 @@ check(
 	false !== strpos( $r279_shipping_template, 'class="jluxe-shipping-card__icon" aria-hidden="true"' ) &&
 	false !== strpos( $r279_shipping_template, 'jluxe_icon_svg_markup( $shipping_icon, \'size-5\' )' ) &&
 	false !== strpos( $r279_shipping_template, '<details class="jluxe-shipping-method-accordion' ) &&
-	false !== strpos( $r279_shipping_template, '?>;" open>' ) &&
+	false === strpos( $r279_shipping_template, '?>;" open>' ) &&
 	false === strpos( $r279_shipping_template, 'jluxe_guided_shipping' ) &&
 	false !== strpos( $r279_shipping_template, "do_action( 'woocommerce_after_shipping_rate', \$method, \$index )" ) &&
 	false === strpos( $r279_shipping_template, 'jluxe-shipping-card__hint' ) &&
@@ -13164,30 +13146,10 @@ $GLOBALS['posts'] = $overwrite_replay_old_posts;
 $GLOBALS['options'] = $overwrite_replay_old_options;
 $GLOBALS['option_autoload'] = $overwrite_replay_old_autoload;
 
-$postcode_guard_query_kind = $GLOBALS['query_kind'] ?? null;
-$GLOBALS['query_kind'] = 'account';
-$postcode_guard_original = '<p id="billing_postcode_field">postcode</p>';
 check(
-	$postcode_guard_original === jluxe_add_unknown_postcode_checkbox( $postcode_guard_original, 'billing_postcode' ),
-	'R533 postcode opt-out is not rendered outside the checkout page, including account address editing'
+	! function_exists( 'jluxe_add_unknown_postcode_checkbox' ) && ! function_exists( 'jluxe_render_unknown_postcode_checkbox' ),
+	'R533 unknown-postcode checkbox hooks and rendering functions are removed from every checkout/account context'
 );
-$GLOBALS['query_kind'] = 'order_received';
-check(
-	$postcode_guard_original === jluxe_add_unknown_postcode_checkbox( $postcode_guard_original, 'billing_postcode' ),
-	'R533 postcode opt-out is not rendered on the order-received page'
-);
-$GLOBALS['query_kind'] = 'checkout';
-$postcode_guard_checkout_html = jluxe_add_unknown_postcode_checkbox( $postcode_guard_original, 'billing_postcode' );
-check(
-	$postcode_guard_original !== $postcode_guard_checkout_html && false !== strpos( $postcode_guard_checkout_html, 'jluxe-unknown-postcode-checkbox' ),
-	'R533 postcode opt-out is rendered for checkout billing fields'
-);
-if ( null === $postcode_guard_query_kind ) {
-	unset( $GLOBALS['query_kind'] );
-} else {
-	$GLOBALS['query_kind'] = $postcode_guard_query_kind;
-}
-
 
 // R540: product video media validation and review-photo security/render/cache regressions.
 $review_photo_defaults = jluxe_theme_settings_defaults()['review_criteria'];

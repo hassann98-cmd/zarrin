@@ -101,38 +101,18 @@
     } catch (e) { /* یکپارچگی فرم نباید به افزونه وابسته باشد. */ }
   }
 
-  function syncUnknownPostcodeFor(input) {
-    if (!input) return;
-    var scope = input.form || document;
-    var checkbox = document.getElementById("jluxe-unknown-postcode-" + input.id);
-    if (!checkbox || !scope.contains(checkbox)) {
-      checkbox = Array.prototype.find.call(scope.querySelectorAll(".jluxe-unknown-postcode-checkbox"), function (candidate) {
-        return candidate.getAttribute("data-jluxe-postcode-target") === input.id;
-      });
+  function normalizeLegacyPostcode(address) {
+    if (!address) return address;
+    var normalized = Object.assign({}, address);
+    if (String(normalized.postcode == null ? "" : normalized.postcode).trim() === "1111111111") {
+      normalized.postcode = "";
     }
-    if (!checkbox) return;
-    var unknown = String(input.value || "") === "1111111111";
-    checkbox.checked = unknown;
-
-    function setHidden(element, hide) {
-      if (!element) return;
-      if (!element.hasAttribute("data-jluxe-postcode-original-hidden")) {
-        element.setAttribute("data-jluxe-postcode-original-hidden", element.hidden ? "1" : "0");
-      }
-      element.hidden = hide || element.getAttribute("data-jluxe-postcode-original-hidden") === "1";
-    }
-    setHidden(input, unknown);
-
-    var label = input.id && Array.prototype.find.call(scope.querySelectorAll("label[for]"), function (candidate) {
-      return candidate.htmlFor === input.id;
-    });
-    var wrapper = input.closest(".woocommerce-input-wrapper");
-    setHidden(label, unknown);
-    setHidden(wrapper, unknown);
+    return normalized;
   }
 
   function applyAddress(address, prefix) {
     if (!address) return;
+    address = normalizeLegacyPostcode(address);
     // Country must be settled before the province/city transaction. WooCommerce
     // resets both location fields when country changes; an unchanged IR value
     // must not emit a redundant change event.
@@ -155,34 +135,10 @@
     }
     var postcodeInput = field(prefix + "_postcode");
     setField(prefix + "_postcode", address.postcode);
-    syncUnknownPostcodeFor(postcodeInput);
     if (prefix === "billing") {
       setField("billing_phone", address.phone);
       setField("billing_landline", address.landline);
     }
-  }
-
-  function installUnknownPostcodeShortcuts() {
-    var form = document.querySelector("form.checkout[data-jluxe-postcode-shortcuts]");
-    if (!form || form.dataset.jluxeUnknownPostcodeBound === "1") return;
-    form.dataset.jluxeUnknownPostcodeBound = "1";
-
-    function applyShortcut(checkbox) {
-      var input = field(checkbox.getAttribute("data-jluxe-postcode-target"));
-      if (!input || !form.contains(input)) return;
-      input.value = checkbox.checked ? "1111111111" : "";
-      syncUnknownPostcodeFor(input);
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-
-    form.addEventListener("change", function (event) {
-      var checkbox = event.target && event.target.closest && event.target.closest(".jluxe-unknown-postcode-checkbox");
-      if (checkbox && form.contains(checkbox)) applyShortcut(checkbox);
-    });
-    form.querySelectorAll(".jluxe-unknown-postcode-checkbox").forEach(function (checkbox) {
-      var input = field(checkbox.getAttribute("data-jluxe-postcode-target"));
-      if (input && form.contains(input)) syncUnknownPostcodeFor(input);
-    });
   }
 
   function installCheckoutAddressThrottle() {
@@ -270,7 +226,6 @@
 
   function init() {
     installCheckoutAddressThrottle();
-    installUnknownPostcodeShortcuts();
     var selector = document.querySelector("[data-jluxe-address-selector]");
     if (!selector) return;
 
@@ -381,7 +336,7 @@
       var dataEl = card.querySelector("[data-jluxe-address-data]");
       if (!dataEl) return null;
       try {
-        return JSON.parse(dataEl.textContent || "{}");
+        return normalizeLegacyPostcode(JSON.parse(dataEl.textContent || "{}"));
       } catch (e) {
         return null;
       }
@@ -389,6 +344,7 @@
 
     function fillFormForEdit(address) {
       if (!address) return;
+      address = normalizeLegacyPostcode(address);
       var fn = identityField("first_name");
       var fallbackFirstName = String((field("billing_first_name") || {}).value || (fn && fn.value) || "");
       if (fn) fn.value = String(address.first_name || "").trim() || fallbackFirstName;
@@ -403,7 +359,6 @@
       var pc = newField("postcode");
       if (pc) {
         pc.value = address.postcode || "";
-        syncUnknownPostcodeFor(pc);
       }
       var ll = newField("landline");
       if (ll) ll.value = address.landline || "";
@@ -517,9 +472,6 @@
       form.querySelectorAll("[data-jluxe-new-field]").forEach(function (el) {
         el.value = "";
       });
-      var postcodeCheckbox = field("jluxe-unknown-postcode-jluxe-new-address-postcode");
-      if (postcodeCheckbox) postcodeCheckbox.checked = false;
-      syncUnknownPostcodeFor(newField("postcode"));
       // New forms start empty, but a successful save must preserve the
       // just-selected billing province/city applied from its saved card.
       if (!keepLocation) {
@@ -587,7 +539,6 @@
       ].forEach(function (id) {
         setField(id, "");
       });
-      syncUnknownPostcodeFor(field("billing_postcode"));
     }
 
     // آکاردئون به‌صورت پیش‌فرض بسته است؛ بدون JS فرم باز می‌ماند تا
@@ -610,6 +561,7 @@
           captureManualLocation();
           clearNewForm();
           prefillNewRecipient();
+          showStatus("", false);
           setFormOpen(true);
         } else {
           // Closing via the toggle is equivalent to the explicit close button.
@@ -667,7 +619,7 @@
     // aligned when a saved address is selected. Legacy addresses without a
     // recipient name/phone inherit the current visible account identity.
     function syncSelectedIdentity(address) {
-      var selected = Object.assign({}, address || {});
+      var selected = normalizeLegacyPostcode(address || {});
       [
         { key: "first_name", target: "billing_first_name" },
         { key: "last_name", target: "billing_last_name" },
@@ -725,6 +677,7 @@
         var el = newField(name);
         data[name] = el ? toLatinDigits(el.value.trim()) : "";
       });
+      if (data.postcode === "1111111111") data.postcode = "";
       var fn = identityField("first_name");
       data.first_name = fn ? fn.value.trim() : "";
       var ln = identityField("last_name");
@@ -741,6 +694,7 @@
 
     function buildAddressLine(address) {
       if (!address) return "";
+      address = normalizeLegacyPostcode(address);
       var stateName = (address.state_name || "").trim();
       if (!stateName) {
         stateName = optionTextByValue(field("billing_state"), address.state);
@@ -761,7 +715,7 @@
       if (address.address_1) parts.push(String(address.address_1));
       if (address.address_2) parts.push(String(address.address_2));
       var line = parts.join("، ");
-      if (address.postcode && String(address.postcode).trim() !== "1111111111") {
+      if (address.postcode) {
         line += (line ? " — کدپستی " : "کدپستی ") + String(address.postcode);
       }
       return line;
@@ -784,6 +738,7 @@
     }
 
     function appendAddress(entry, selectIt, applySelectedAddress) {
+      entry = Object.assign({}, entry || {}, { address: normalizeLegacyPostcode(entry && entry.address || {}) });
       var targetList = ensureList();
       var card = document.createElement("div");
       card.className = "jluxe-checkout-addresses__card" + (selectIt ? " is-selected" : "");
@@ -983,7 +938,6 @@
               setField(id, "");
             });
             applyStateCity("", "");
-            syncUnknownPostcodeFor(field("billing_postcode"));
             if (json.data.addresses.length > 0 && selectionStatus) {
               selectionStatus.textContent = "آدرس انتخاب‌شده حذف شد؛ لطفاً یک نشانی باقی‌مانده را انتخاب کنید.";
               selectionStatus.hidden = false;

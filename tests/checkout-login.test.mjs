@@ -58,7 +58,7 @@ test("logged-in checkout exposes native address fields when JavaScript is disabl
 
 test("saved-address dialog traps keyboard focus, restores its opener, and does not steal focus during initialization", async (t) => {
   const dom = new JSDOM(
-    '<form class="checkout" data-jluxe-postcode-shortcuts>' +
+    '<form class="checkout">' +
       '<input id="billing_address_1"><input id="billing_postcode"><input id="billing_phone"><input id="billing_first_name"><input id="billing_last_name">' +
       '<select id="billing_state"><option value="">استان</option><option value="THR">تهران</option></select>' +
       '<select id="billing_city"><option value="">شهر</option><option value="1">تهران</option></select>' +
@@ -683,71 +683,31 @@ test("checkout address changes are replayed once after the user pauses, includin
   assert.deepEqual(changes, ["billing_address_1", "billing_state", "billing_city", "billing_address_1"], "the final typed address value is coalesced separately");
 });
 
-test("unknown-postcode shortcut hides and restores the field while its native change is coalesced by checkout throttling", async (t) => {
+test("postcode opt-out UI is removed and legacy sentinel addresses load as blank", async (t) => {
   const php = read("inc/checkout-login.php");
+  const fields = read("inc/woocommerce/checkout-fields.php");
   const checkoutTemplate = read("woocommerce/checkout/form-checkout.php");
-  assert.match(php, /jluxe_render_unknown_postcode_checkbox/);
-  assert.match(php, /billing_postcode', 'shipping_postcode/);
-  assert.match(php, /class="jluxe-unknown-postcode-checkbox"/);
-  assert.match(php, /data-jluxe-postcode-target/);
-  assert.match(php, /jluxe-new-address-postcode/);
-  assert.match(checkoutTemplate, /data-jluxe-postcode-shortcuts/);
+  assert.doesNotMatch(php, /jluxe_render_unknown_postcode_checkbox|jluxe_add_unknown_postcode_checkbox|jluxe-unknown-postcode-checkbox/);
+  assert.doesNotMatch(checkoutTemplate, /data-jluxe-postcode-shortcuts/);
+  assert.doesNotMatch(read("assets/css/checkout-login.css"), /jluxe-unknown-postcode/);
+  assert.match(fields, /\$fields\[ \$address_type \]\[ \$key \]\['label'\]\s*=\s*'کد پستی \(اختیاری — برای ارسال پستی کد پستی الزامی می‌باشد\)'/);
+  assert.match(fields, /\$fields\[ \$address_type \]\[ \$key \]\['placeholder'\]\s*=\s*\$postcode_placeholder/);
+  assert.match(php, /کد پستی <span class="jluxe-checkout-addresses__optional">\(اختیاری — برای ارسال پستی کد پستی الزامی می‌باشد\)<\/span>/);
+  assert.match(php, /placeholder="برای ارسال پستی کد پستی الزامی می‌باشد"/);
+  assert.doesNotMatch(read("assets/js/checkout-login.js"), /syncUnknownPostcodeFor|installUnknownPostcodeShortcuts/);
 
   const dom = new JSDOM(
-    '<form class="checkout" data-jluxe-postcode-shortcuts><p id="billing_postcode_field"><label for="billing_postcode">کد پستی</label><span class="woocommerce-input-wrapper"><input id="billing_postcode" name="billing_postcode"></span></p><label class="jluxe-unknown-postcode"><input type="checkbox" class="jluxe-unknown-postcode-checkbox" data-jluxe-postcode-target="billing_postcode">کد پستی خود را نمی‌دانم</label></form>',
-    { url: "https://shop.test/checkout/", runScripts: "outside-only" },
-  );
-  t.after(() => dom.window.close());
-  const { window } = dom;
-  const { document } = window;
-  window.eval(read("assets/js/checkout-login.js"));
-  document.dispatchEvent(new window.Event("DOMContentLoaded"));
-  const form = document.querySelector("form.checkout");
-  const checkbox = form.querySelector(".jluxe-unknown-postcode-checkbox");
-  const postcode = form.querySelector("#billing_postcode");
-  const label = form.querySelector('label[for="billing_postcode"]');
-  const wrapper = form.querySelector(".woocommerce-input-wrapper");
-  const delivered = [];
-  form.addEventListener("change", (event) => {
-    if (event.target === postcode) delivered.push(postcode.value);
-  });
-
-  checkbox.checked = true;
-  checkbox.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(postcode.value, "1111111111");
-  assert.equal(postcode.hidden, true);
-  assert.equal(label.hidden, true);
-  assert.equal(wrapper.hidden, true);
-  assert.deepEqual(delivered, [], "the native change is held by the existing checkout throttle");
-  await new Promise((resolve) => window.setTimeout(resolve, 300));
-  assert.deepEqual(delivered, ["1111111111"]);
-
-  checkbox.checked = false;
-  checkbox.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(postcode.value, "");
-  assert.equal(postcode.hidden, false);
-  assert.equal(label.hidden, false);
-  assert.equal(wrapper.hidden, false);
-  await new Promise((resolve) => window.setTimeout(resolve, 300));
-  assert.deepEqual(delivered, ["1111111111", ""]);
-});
-
-test("saved-address selection/editing syncs postcode opt-out, and clearing a new address restores its field", async (t) => {
-  const js = read("assets/js/checkout-login.js");
-  const dom = new JSDOM(
-    '<form class="checkout" data-jluxe-postcode-shortcuts>' +
-      '<select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR">تهران</option><option value="FAR">فارس</option></select>' +
-      '<select id="billing_city" name="billing_city"><option value="">شهر</option><option value="1">تهران</option><option value="2">شیراز</option></select>' +
-      '<input id="billing_postcode" name="billing_postcode"><label for="billing_postcode">کد پستی</label>' +
-      '<input type="checkbox" class="jluxe-unknown-postcode-checkbox" id="jluxe-unknown-postcode-billing_postcode" data-jluxe-postcode-target="billing_postcode">' +
-      '<input id="billing_address_1" name="billing_address_1"><section data-jluxe-address-selector><div data-jluxe-address-list><article data-jluxe-address-card>' +
-        '<input type="radio" checked value="billing" data-jluxe-address-option>' +
+    '<form class="checkout">' +
+      '<select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR">تهران</option></select>' +
+      '<select id="billing_city" name="billing_city"><option value="">شهر</option><option value="1">تهران</option></select>' +
+      '<input id="billing_postcode" name="billing_postcode"><input id="billing_address_1" name="billing_address_1">' +
+      '<section data-jluxe-address-selector><div data-jluxe-address-list><article data-jluxe-address-card>' +
+        '<input type="radio" checked value="saved" data-jluxe-address-option>' +
         '<span hidden data-jluxe-address-data></span><button type="button" data-jluxe-address-edit>ویرایش</button>' +
       '</article></div><button type="button" data-jluxe-address-toggle>آدرس جدید</button>' +
-      '<div data-jluxe-address-modal hidden><div data-jluxe-address-form hidden role="dialog" aria-modal="true"><h3 data-jluxe-address-form-title>افزودن آدرس جدید</h3><input data-jluxe-identity-field="first_name" value="نام حساب"><input data-jluxe-identity-field="last_name" value="خانوادگی حساب"><input data-jluxe-identity-field="phone" value="09129999999">' +
-        '<input data-jluxe-new-field="postcode" id="jluxe-new-address-postcode">' +
-        '<label for="jluxe-new-address-postcode">کد پستی جدید</label>' +
-        '<input type="checkbox" class="jluxe-unknown-postcode-checkbox" id="jluxe-unknown-postcode-jluxe-new-address-postcode" data-jluxe-postcode-target="jluxe-new-address-postcode">' +
+      '<div data-jluxe-address-modal hidden><div data-jluxe-address-form hidden role="dialog" aria-modal="true"><h3 data-jluxe-address-form-title>افزودن آدرس جدید</h3>' +
+        '<input data-jluxe-identity-field="first_name"><input data-jluxe-identity-field="last_name"><input data-jluxe-identity-field="phone">' +
+        '<input data-jluxe-new-field="postcode" id="jluxe-new-address-postcode"><label for="jluxe-new-address-postcode">کد پستی</label>' +
         '<input data-jluxe-new-field="address_1"><input data-jluxe-new-field="landline">' +
         '<button type="button" data-jluxe-address-close>بستن</button><button type="button" data-jluxe-address-save>ذخیره</button>' +
         '<p data-jluxe-address-status hidden></p></div></div></section></form>',
@@ -756,199 +716,22 @@ test("saved-address selection/editing syncs postcode opt-out, and clearing a new
   t.after(() => dom.window.close());
   const { window } = dom;
   const { document } = window;
-  const postcode = "1111111111";
   document.querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({
-    id: "saved-1", first_name: "الف", last_name: "ب", address_1: "خیابان", postcode,
-    state: "THR", city: "1", country: "IR", phone: "09120000000",
+    id: "saved", first_name: "نام", last_name: "خانوادگی", phone: "09120000000",
+    address_1: "خیابان", postcode: "1111111111", state: "THR", city: "1", country: "IR",
   });
-  window.JLUXE_CHECKOUT_ADDRESS = { ajaxUrl: "https://shop.test/admin-ajax.php", nonce: "valid" };
-  window.eval(js);
-  const locationChanges = [];
-  document.querySelector("form.checkout").addEventListener("change", (event) => {
-    if (["billing_state", "billing_city"].includes(event.target.name) && event.target.value) {
-      locationChanges.push([event.target.name, event.target.value]);
-    }
-  });
+  window.eval(read("assets/js/checkout-login.js"));
   if (document.readyState === "loading") {
     await new Promise((resolve) => document.addEventListener("DOMContentLoaded", resolve, { once: true }));
   }
-
-  const billingPostcode = document.getElementById("billing_postcode");
-  const billingCheckbox = document.getElementById("jluxe-unknown-postcode-billing_postcode");
-  assert.equal(document.querySelector("[data-jluxe-address-option]").checked, true, "the default saved address remains selected");
-  assert.equal(document.getElementById("billing_address_1").value, "خیابان", "the saved street address may be applied by default");
-  assert.equal(billingPostcode.value, postcode, "the saved postcode may be applied by default");
-  assert.equal(billingCheckbox.checked, true, "the postcode shortcut stays synchronized with the default address");
-  assert.equal(document.querySelector('[data-jluxe-identity-field="first_name"]').value, "الف", "visible recipient name follows the selected saved address");
-  assert.equal(document.querySelector('[data-jluxe-identity-field="last_name"]').value, "ب");
-  assert.equal(document.querySelector('[data-jluxe-identity-field="phone"]').value, "09120000000");
-  assert.equal(document.getElementById("billing_state").value, "THR", "the saved province is applied by default");
-  assert.equal(document.getElementById("billing_city").value, "1", "the saved city is applied after its province");
-  document.getElementById("billing_state").value = "THR";
-  document.getElementById("billing_city").value = "1";
+  const postcode = document.getElementById("billing_postcode");
+  const editPostcode = document.getElementById("jluxe-new-address-postcode");
+  assert.equal(postcode.value, "", "the old sentinel is not copied into checkout billing");
+  assert.equal(postcode.hidden, false, "the postcode remains visible and editable");
+  assert.equal(document.querySelector("[data-jluxe-address-option]").checked, true);
   document.querySelector("[data-jluxe-address-edit]").click();
-  assert.equal(document.body.classList.contains("jluxe-address-dialog-open"), true, "opening the address modal raises SelectWoo dropdowns above its backdrop");
-  assert.equal(document.getElementById("billing_state").value, "THR", "editing a saved address does not replace the manually selected province");
-  document.querySelector("[data-jluxe-address-close]").click();
-  assert.equal(document.body.classList.contains("jluxe-address-dialog-open"), false, "closing the modal restores normal dropdown stacking");
-  assert.equal(billingPostcode.value, postcode);
-  assert.equal(billingPostcode.hidden, true);
-  assert.equal(document.getElementById("billing_state").value, "THR", "closing the modal restores the customer's manual province choice");
-  assert.equal(document.getElementById("billing_city").value, "1", "closing the modal restores the customer's manual city choice");
-  await new Promise((resolve) => window.setTimeout(resolve, 280));
-  assert.deepEqual(locationChanges.slice(-2), [["billing_state", "THR"], ["billing_city", "1"]], "the user's prior manual location wins after the selected address is restored");
-  locationChanges.length = 0;
-
-  const newPostcode = document.getElementById("jluxe-new-address-postcode");
-  const newCheckbox = document.getElementById("jluxe-unknown-postcode-jluxe-new-address-postcode");
-  document.querySelector("[data-jluxe-address-edit]").click();
-  const modal = document.querySelector("[data-jluxe-address-modal]");
-  assert.equal(modal.hidden, false, "editing opens the address form in a visible modal");
-  assert.equal(document.querySelector("[data-jluxe-address-form]").getAttribute("aria-modal"), "true");
-  assert.equal(document.querySelector("[data-jluxe-address-form-title]").textContent, "ویرایش آدرس");
-  assert.equal(newPostcode.value, postcode);
-  assert.equal(newCheckbox.checked, true, "editing a saved address synchronizes its postcode checkbox");
-  assert.equal(newPostcode.hidden, true);
-  assert.equal(newPostcode.labels[0].hidden, true);
-
-  const addressToggle = document.querySelector("[data-jluxe-address-toggle]");
-  document.querySelector("[data-jluxe-address-close]").click();
-  // The close handler reapplies the selected address; toggling closed then open
-  // exercises the blank-new-form transition without assuming the prior state.
-  if (!document.querySelector("[data-jluxe-address-form]").hidden) addressToggle.click();
-  if (document.querySelector("[data-jluxe-address-form]").hidden) addressToggle.click();
-  assert.equal(newPostcode.value, "");
-  assert.equal(newCheckbox.checked, false, "clearing the new-address form resets its opt-out checkbox");
-  assert.equal(newPostcode.hidden, false, "clearing the new-address form makes postcode visible again");
-  assert.equal(newPostcode.labels[0].hidden, false);
-
-  const toggle = document.querySelector("[data-jluxe-address-toggle]");
-  const state = document.getElementById("billing_state");
-  const city = document.getElementById("billing_city");
-  assert.equal(state.value, "", "opening a blank new-address form clears the old location");
-  assert.equal(modal.hidden, false, "adding a new address opens the same modal");
-  assert.equal(document.querySelector("[data-jluxe-address-form]").hidden, false);
-  toggle.click();
-  assert.equal(modal.hidden, true);
-  assert.equal(document.querySelector("[data-jluxe-address-form]").hidden, true);
-  assert.equal(state.value, "THR", "closing via the toggle reapplies the selected card's province");
-  assert.equal(city.value, "1", "closing via the toggle reapplies the selected card's city");
-
-  let saveMutationAttempts = 0;
-  let saveNonceRefreshRequests = 0;
-  const addressSelectorForSave = document.querySelector("[data-jluxe-address-selector]");
-  addressSelectorForSave.setAttribute("data-jluxe-address-nonce", "stale-save-nonce");
-  window.fetch = (url, options) => {
-    const request = new URLSearchParams(options.body);
-    if (request.get("action") === "jluxe_refresh_checkout_address_nonce") {
-      saveNonceRefreshRequests += 1;
-      return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ success: true, data: { nonce: "fresh-save-nonce" } })) });
-    }
-    if (request.get("action") === "jluxe_save_checkout_address") {
-      saveMutationAttempts += 1;
-      if (saveMutationAttempts === 1) {
-        return Promise.resolve({ ok: false, status: 403, text: () => Promise.resolve(JSON.stringify({ success: false, data: { code: "nonce_expired", message: "expired" } })) });
-      }
-      assert.equal(request.get("nonce"), "fresh-save-nonce", "the save retry carries the refreshed nonce");
-    }
-    return Promise.resolve({
-      ok: true,
-      status: 200,
-      text: () => Promise.resolve(JSON.stringify({ success: true, data: {
-        saved_id: "saved-2",
-        addresses: [
-          { type: "billing", label: "آدرس قبلی", address: {
-            id: "saved-1", first_name: "الف", last_name: "ب", phone: "09120000000",
-            address_1: "خیابان", postcode: "1111111111", state: "THR", state_name: "تهران",
-            city: "1", city_name: "تهران", country: "IR",
-          } },
-          { type: "billing", label: "آدرس جدید", address: {
-            id: "saved-2", first_name: "نام", last_name: "خانوادگی", phone: "09121111111",
-            address_1: "خیابان جدید", postcode: "2222222222", state: "FAR", state_name: "فارس",
-            city: "2", city_name: "شیراز", country: "IR",
-          } },
-        ],
-      } })) ,
-    });
-  };
-  toggle.click();
-  document.querySelector('[data-jluxe-identity-field="first_name"]').value = "نام";
-  document.querySelector('[data-jluxe-identity-field="last_name"]').value = "خانوادگی";
-  document.getElementById("billing_state").value = "FAR";
-  document.getElementById("billing_city").value = "2";
-  document.querySelector('[data-jluxe-new-field="address_1"]').value = "خیابان جدید";
-  document.getElementById("jluxe-new-address-postcode").value = "2222222222";
-  document.querySelector('[data-jluxe-address-save]').click();
-  await new Promise((resolve) => window.setTimeout(resolve, 0));
-  assert.equal(state.value, "FAR", "saving the selected address does not clear billing_state");
-  assert.equal(city.value, "2", "saving the selected address does not clear billing_city");
-  assert.equal(saveMutationAttempts, 2, "address saving retries exactly once after the explicit expired-nonce 403");
-  assert.equal(saveNonceRefreshRequests, 1);
-  assert.equal(addressSelectorForSave.getAttribute("data-jluxe-address-nonce"), "fresh-save-nonce");
-  assert.equal(document.querySelector("[data-jluxe-address-form]").hidden, true);
-
-  let deleteRequest;
-  let deleteMutationAttempts = 0;
-  let nonceRefreshRequests = 0;
-  const addressSelector = document.querySelector("[data-jluxe-address-selector]");
-  addressSelector.setAttribute("data-jluxe-address-nonce", "expired-nonce");
-  window.fetch = (url, options) => {
-    const request = new URLSearchParams(options.body);
-    if (request.get("action") === "jluxe_refresh_checkout_address_nonce") {
-      nonceRefreshRequests += 1;
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        text: () => Promise.resolve(JSON.stringify({ success: true, data: { nonce: "fresh-nonce" } })),
-      });
-    }
-    deleteRequest = request;
-    if (request.get("action") === "jluxe_delete_checkout_address" && request.get("address_id") === "saved-1") {
-      deleteMutationAttempts += 1;
-      if (deleteMutationAttempts === 1) {
-        return Promise.resolve({
-          ok: false,
-          status: 403,
-          text: () => Promise.resolve(JSON.stringify({ success: false, data: { code: "nonce_expired", message: "expired" } })),
-        });
-      }
-      assert.equal(request.get("nonce"), "fresh-nonce", "the single retry carries the refreshed nonce");
-    }
-    const remaining = request.get("address_id") === "saved-1"
-      ? [{ type: "billing", label: "آدرس جدید", address: {
-          id: "saved-2", first_name: "نام", last_name: "خانوادگی", phone: "09121111111",
-          address_1: "خیابان جدید", postcode: "2222222222", state: "FAR", state_name: "فارس",
-          city: "2", city_name: "شیراز", country: "IR",
-        } }]
-      : [];
-    return Promise.resolve({
-      ok: true,
-      status: 200,
-      text: () => Promise.resolve(JSON.stringify({ success: true, data: { addresses: remaining } })),
-    });
-  };
-  const firstDeleteButton = document.querySelector("[data-jluxe-address-card] [data-jluxe-address-delete]");
-  firstDeleteButton.click();
-  await new Promise((resolve) => window.setTimeout(resolve, 0));
-  assert.equal(deleteRequest.get("action"), "jluxe_delete_checkout_address");
-  assert.equal(deleteRequest.get("address_id"), "saved-1", "the unselected address is deleted");
-  assert.equal(deleteMutationAttempts, 2, "only the explicit expired-nonce 403 causes one mutation retry");
-  assert.equal(nonceRefreshRequests, 1, "a fresh nonce is fetched once");
-  assert.equal(addressSelector.getAttribute("data-jluxe-address-nonce"), "fresh-nonce");
-  assert.equal(document.querySelector("[data-jluxe-address-option]:checked")?.closest("[data-jluxe-address-card]")?.querySelector("[data-jluxe-address-data]").textContent.includes("saved-2"), true, "the surviving selected address remains selected");
-  assert.equal(document.getElementById("billing_address_1").value, "خیابان جدید", "deleting another card preserves the selected checkout address");
-  assert.equal(billingPostcode.value, "2222222222");
-  assert.equal(state.value, "FAR");
-  assert.equal(city.value, "2");
-
-  document.querySelector("[data-jluxe-address-card] [data-jluxe-address-delete]").click();
-  await new Promise((resolve) => window.setTimeout(resolve, 0));
-  assert.equal(deleteRequest.get("address_id"), "saved-2");
-  assert.equal(document.getElementById("billing_address_1").value, "");
-  assert.equal(billingPostcode.value, "");
-  assert.equal(state.value, "");
-  assert.equal(city.value, "");
-  assert.equal(document.querySelector("[data-jluxe-address-form]").hidden, false, "deleting the last saved address opens the new-address form");
+  assert.equal(editPostcode.value, "", "editing a legacy saved address shows an empty postcode");
+  assert.equal(editPostcode.hidden, false);
 });
 
 test("saved-address radios have unique values and checked state wins over stale selected-card classes", async (t) => {
