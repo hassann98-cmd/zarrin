@@ -834,3 +834,32 @@ test("editing a non-selected saved address loads and saves that record's own pro
   assert.equal(renderedCard.tagName, "DIV", "interactive card actions are not placed inside a label");
   assert.equal(renderedCard.querySelector("label").contains(editButton), false, "edit and delete controls are outside the radio's clickable label");
 });
+
+test("checkout mobile accepts only the two requested formats, normalizes localized digits, and blocks invalid input", async (t) => {
+  const dom = new JSDOM(
+    '<!doctype html><html><body><form class="checkout"><p class="form-row"><input id="billing_phone" name="billing_phone"></p></form></body></html>',
+    { url: "https://shop.test/checkout/", runScripts: "outside-only" },
+  );
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const input = window.document.getElementById("billing_phone");
+  window.eval(read("assets/js/checkout-login.js"));
+  if (window.document.readyState === "loading") {
+    await new Promise((resolve) => window.document.addEventListener("DOMContentLoaded", resolve, { once: true }));
+  }
+  input.value = "+۹۸ (۹۱۲) ۰۹۰-۲۳۳۶";
+  input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(input.value, "09120902336");
+  assert.equal(input.getAttribute("aria-invalid"), "false");
+  input.value = "989120902336";
+  input.dispatchEvent(new window.Event("blur", { bubbles: true }));
+  assert.equal(input.getAttribute("aria-invalid"), "true", "bare country prefix is rejected");
+  assert.equal(input.parentElement.querySelector("[data-jluxe-phone-error]").hidden, false);
+  input.value = "09١٢٣٤٥٦٧٨٩";
+  input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(input.value, "09123456789", "Arabic digits are normalized");
+  assert.equal(input.getAttribute("aria-invalid"), "false");
+  const checkoutJs = read("assets/js/woocommerce.js");
+  assert.match(checkoutJs, /function normalizeIranianMobile/);
+  assert.match(checkoutJs, /data-jluxe-mobile-validation/);
+});

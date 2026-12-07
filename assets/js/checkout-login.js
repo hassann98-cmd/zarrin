@@ -14,10 +14,45 @@
     return document.getElementById(id);
   }
 
+  function normalizeMobile(value) {
+    var normalized = String(value == null ? "" : value)
+      .replace(/[۰-۹٠-٩]/g, function (digit) {
+        return String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10);
+      }).replace(/[\s()\-]+/g, "");
+    if (/^09[0-9]{9}$/.test(normalized)) return normalized;
+    if (/^\+989[0-9]{9}$/.test(normalized)) return "0" + normalized.slice(3);
+    return "";
+  }
+
+  function validateMobileField(input, messageText) {
+    if (!input) return true;
+    var normalized = normalizeMobile(input.value);
+    var row = input.closest(".form-row") || input.parentElement;
+    var error = row && row.querySelector("[data-jluxe-phone-error]");
+    var raw = String(input.value || "").trim();
+    var valid = !raw || !!normalized;
+    if (normalized) input.value = normalized;
+    if (!error && row) {
+      error = document.createElement("span");
+      error.setAttribute("data-jluxe-phone-error", "");
+      error.className = "jluxe-phone-error";
+      error.hidden = true;
+      row.appendChild(error);
+    }
+    if (error) {
+      error.textContent = messageText || "شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.";
+      error.hidden = valid;
+      error.setAttribute("role", "alert");
+    }
+    input.setAttribute("aria-invalid", valid ? "false" : "true");
+    return valid;
+  }
+
   function setField(id, value) {
     var el = field(id);
     if (!el) return;
     var nextValue = value == null ? "" : String(value);
+    if (id === "billing_phone") nextValue = normalizeMobile(nextValue) || nextValue;
     if (String(el.value || "") === nextValue) return;
     el.value = nextValue;
     el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -226,6 +261,15 @@
 
   function init() {
     installCheckoutAddressThrottle();
+    var guestPhone = field("billing_phone");
+    if (guestPhone) {
+      ["input", "blur"].forEach(function (eventName) {
+        guestPhone.addEventListener(eventName, function () { validateMobileField(guestPhone); });
+      });
+      guestPhone.form && guestPhone.form.addEventListener("submit", function (event) {
+        if (!validateMobileField(guestPhone)) { event.preventDefault(); guestPhone.focus(); }
+      });
+    }
     var selector = document.querySelector("[data-jluxe-address-selector]");
     if (!selector) return;
 
@@ -249,8 +293,16 @@
           : name === "last_name"
             ? "billing_last_name"
             : "billing_phone";
+      if (name === "phone") {
+        ["input", "blur"].forEach(function (eventName) {
+          input.addEventListener(eventName, function () {
+            validateMobileField(input);
+            if (normalizeMobile(input.value)) setField(targetId, normalizeMobile(input.value));
+          });
+        });
+      }
       input.addEventListener("input", function () {
-        setField(targetId, input.value);
+        setField(targetId, name === "phone" ? (normalizeMobile(input.value) || input.value) : input.value);
       });
     });
 
@@ -979,6 +1031,14 @@
           showStatus("انتخاب استان و شهر الزامی است.", true);
           return;
         }
+        var phoneInput = identityField("phone");
+        var normalizedPhone = normalizeMobile(data.phone);
+        if (!normalizedPhone) {
+          if (phoneInput) { validateMobileField(phoneInput); phoneInput.focus(); }
+          showStatus("شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.", true);
+          return;
+        }
+        data.phone = normalizedPhone;
         if (!data.phone || !data.phone.replace(/\D/g, "")) {
           showStatus("وارد کردن شمارهٔ موبایل تحویل‌گیرنده الزامی است.", true);
           var phoneEl = identityField("phone");

@@ -9697,19 +9697,25 @@ $r_checkout_phone_make_errors = static function () {
 	};
 };
 $r_checkout_phone_accepted = true;
-foreach ( array( '۰۹۱۲۳۴۵۶۷۸۹', '+989123456789', '989123456789', '+9809123456789', '9809123456789', '00989123456789', '009809123456789' ) as $r_phone_input ) {
+foreach ( array( '۰۹۱۲۳۴۵۶۷۸۹', '٠٩١٢٣٤٥٦٧٨٩', '+989123456789', '+98 (912) 345-6789' ) as $r_phone_input ) {
 	$r_phone_errors = $r_checkout_phone_make_errors();
 	jluxe_validate_checkout_mobile_number( array( 'billing_country' => 'IR', 'billing_phone' => $r_phone_input ), $r_phone_errors );
 	$r_checkout_phone_accepted = $r_checkout_phone_accepted && empty( $r_phone_errors->items );
+}
+$r_checkout_phone_rejected = true;
+foreach ( array( '09123', '989123456789', '00989123456789', '02112345678', '0912345678a' ) as $r_phone_input ) {
+	$r_phone_errors = $r_checkout_phone_make_errors();
+	jluxe_validate_checkout_mobile_number( array( 'billing_country' => 'IR', 'billing_phone' => $r_phone_input ), $r_phone_errors );
+	$r_checkout_phone_rejected = $r_checkout_phone_rejected && ! empty( $r_phone_errors->items );
 }
 $r_checkout_phone_errors = $r_checkout_phone_make_errors();
 jluxe_validate_checkout_mobile_number( array( 'billing_country' => 'IR', 'billing_phone' => '09123' ), $r_checkout_phone_errors );
 $r_checkout_phone_invalid_error = $r_checkout_phone_errors->items[0] ?? array();
 check(
-	$r_checkout_phone_accepted &&
+	$r_checkout_phone_accepted && $r_checkout_phone_rejected &&
 	'jluxe_invalid_billing_mobile' === ( $r_checkout_phone_invalid_error['code'] ?? '' ) &&
 	'billing_phone' === ( $r_checkout_phone_invalid_error['data']['id'] ?? '' ),
-	'checkout normalizes local 0, 98, +98 and 0098 Iranian mobile prefixes to the same number and still rejects malformed input'
+	'checkout accepts only 09/+989 mobile formats, normalizes Persian/Arabic digits and separators, and rejects malformed/legacy prefixes'
 );
 
 check(
@@ -10124,10 +10130,18 @@ check(
 	'1234567890' === $r289_normalized_checkout_data['billing_postcode'] &&
 	'1234567890' === $r289_normalized_checkout_data['shipping_postcode'] &&
 	'09120000000' === $r289_normalized_checkout_data['billing_phone'] &&
-	'+98 (912) 000-0000' === $r289_normalized_checkout_data['shipping_phone'] &&
+	'09120000000' === $r289_normalized_checkout_data['shipping_phone'] &&
 	'02112345678' === $r289_normalized_checkout_data['billing_landline'] &&
 	'user١٢٣@example.test' === $r289_normalized_checkout_data['billing_email'],
 	'R289 WooCommerce posted checkout data normalizes Persian/Arabic postal and phone digits to ASCII while leaving other fields untouched'
+);
+$r_mobile_sync = jluxe_normalize_checkout_numeric_fields( array( 'billing_phone' => '+989120000000', 'shipping_phone' => '', 'ship_to_different_address' => 0 ) );
+check(
+	'09120000000' === jluxe_normalize_checkout_mobile( ' +۹۸ (۹۱۲) ۰۰۰-۰۰۰۰ ' ) &&
+	'' === jluxe_normalize_checkout_mobile( '989120000000' ) &&
+	'09120000000' === ( $r_mobile_sync['billing_phone'] ?? '' ) &&
+	'09120000000' === ( $r_mobile_sync['shipping_phone'] ?? '' ),
+	'checkout mobile normalization accepts only 09/+989, returns local format, and syncs blank shipping phone to billing when shipping separately is disabled'
 );
 $r276_checkout_css = (string) file_get_contents( ABSPATH . 'src/styles/route-cart-checkout.css' );
 $r276_checkout_js = (string) file_get_contents( ABSPATH . 'assets/js/woocommerce.js' );
@@ -10445,7 +10459,7 @@ check(
 	'09123456789' === ( $r565_custom_city_reply->data['addresses'][0]['address']['phone'] ?? '' ) &&
 	'09120902336' === ( $r565_custom_city_reply->data['addresses'][0]['address']['landline'] ?? '' ) &&
 	! $r565_missing_phone_reply->success &&
-	false !== strpos( (string) ( $r565_missing_phone_reply->data['message'] ?? '' ), 'شمارهٔ موبایل' ),
+	false !== strpos( (string) ( $r565_missing_phone_reply->data['message'] ?? '' ), 'شماره موبایل معتبر نیست' ),
 	'R565 saved-address endpoint validates known city/province pairs, permits unlisted localities, and requires a normalized recipient mobile'
 );
 $GLOBALS['authenticated_user'] = $r565_previous_user;

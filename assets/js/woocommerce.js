@@ -6714,12 +6714,44 @@ function jluxeEnhanceShopSort(root) {
 	 * woocommerce-invalid/woocommerce-invalid-required-field که CSS
 	 * قرمزِ globals.css روش سوار می‌شه) — نه یک اعتبارسنجیِ ابداعیِ جدید.
 	 */
-	function isValidIranianMobile(value) {
+	function normalizeIranianMobile(value) {
 		var normalized = String(value || "").replace(/[۰-۹٠-٩]/g, function (digit) {
 			return String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10);
 		}).replace(/[\s()\-]+/g, "");
-		return /^(?:(?:\+|00)?0?98(?:0)?|0)?(9[0-9]{9})$/.test(normalized);
+		if (/^09[0-9]{9}$/.test(normalized)) return normalized;
+		if (/^\+989[0-9]{9}$/.test(normalized)) return "0" + normalized.slice(3);
+		return "";
 	}
+	function isValidIranianMobile(value) { return !!normalizeIranianMobile(value); }
+
+	function updateMobileFieldFeedback(field) {
+		if (!field || field.name !== "billing_phone") return true;
+		var raw = String(field.value || "").trim();
+		var normalized = normalizeIranianMobile(raw);
+		var valid = !raw || !!normalized;
+		if (normalized) field.value = normalized;
+		var row = field.closest(".form-row") || field.parentElement;
+		var message = row && row.querySelector("[data-jluxe-mobile-validation]");
+		if (!message && row) {
+			message = document.createElement("span");
+			message.setAttribute("data-jluxe-mobile-validation", "");
+			message.className = "jluxe-mobile-validation-message";
+			message.setAttribute("role", "alert");
+			row.appendChild(message);
+		}
+		if (message) {
+			message.textContent = "شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.";
+			message.hidden = valid;
+		}
+		field.setAttribute("aria-invalid", valid ? "false" : "true");
+		return valid;
+	}
+	document.addEventListener("input", function (event) {
+		if (event.target && event.target.name === "billing_phone") updateMobileFieldFeedback(event.target);
+	}, true);
+	document.addEventListener("blur", function (event) {
+		if (event.target && event.target.name === "billing_phone") updateMobileFieldFeedback(event.target);
+	}, true);
 
 	function revealIdentityValidationField(field) {
 		var addressSelector = document.querySelector("[data-jluxe-address-selector]");
@@ -6749,6 +6781,11 @@ function jluxeEnhanceShopSort(root) {
 		}
 		var $ = window.jQuery;
 		var $nativeFields = $(customerDetails).find("input, select, textarea").filter(":visible");
+		var billingPhone = document.getElementById("billing_phone");
+		if (billingPhone && String(billingPhone.value || "").trim()) {
+			var canonicalPhone = normalizeIranianMobile(billingPhone.value);
+			if (canonicalPhone) billingPhone.value = canonicalPhone;
+		}
 		var $firstNativeInvalid = null;
 		$nativeFields.each(function () {
 			var field = this;
@@ -6822,6 +6859,14 @@ function jluxeEnhanceShopSort(root) {
 				field.setAttribute("data-jluxe-format-invalid", "phone");
 				field.classList.add("jluxe-identity-invalid");
 				return revealIdentityValidationField(field);
+			}
+			if (field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim()) {
+				var canonicalIdentityPhone = normalizeIranianMobile(field.value);
+				if (canonicalIdentityPhone) {
+					field.value = canonicalIdentityPhone;
+					var billingPhoneTarget = document.getElementById("billing_phone");
+					if (billingPhoneTarget) billingPhoneTarget.value = canonicalIdentityPhone;
+				}
 			}
 			field.removeAttribute("aria-invalid");
 			field.removeAttribute("data-jluxe-format-invalid");
@@ -6912,7 +6957,7 @@ function jluxeEnhanceShopSort(root) {
 		error.setAttribute("role", "alert");
 		error.setAttribute("data-jluxe-required-error", "");
 		if (field.getAttribute("data-jluxe-format-invalid") === "phone") {
-			error.textContent = "شمارهٔ موبایل معتبر نیست؛ شماره‌ای مانند ۰۹۱۲۳۴۵۶۷۸۹ وارد کنید.";
+			error.textContent = "شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.";
 		} else {
 			error.textContent = labelText
 				? "کادر «" + labelText + "» خالی است؛ لطفاً آن را تکمیل کنید."

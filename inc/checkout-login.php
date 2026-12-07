@@ -679,11 +679,11 @@ function jluxe_ajax_save_checkout_address(): void {
 		}
 	}
 	// شمارهٔ همراه گیرنده برای دفترچه لازم است و با نرمال‌ساز مشترک پوسته ذخیره می‌شود.
-	$normalized_phone = function_exists( 'jluxe_normalize_phone' ) ? jluxe_normalize_phone( (string) $data['phone'] ) : '';
+	$normalized_phone = function_exists( 'jluxe_normalize_checkout_mobile' ) ? jluxe_normalize_checkout_mobile( (string) $data['phone'] ) : '';
 	if ( '' === $normalized_phone ) {
-		wp_send_json_error( array( 'message' => 'وارد کردن یک شمارهٔ موبایل معتبر برای تحویل‌گیرنده الزامی است.' ) );
+		wp_send_json_error( array( 'message' => 'شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.' ) );
 	}
-	$data['phone'] = '0' . $normalized_phone;
+	$data['phone'] = $normalized_phone;
 
 	// همان کنترل چک‌اوت اصلی را اجرا می‌کنیم: شهر شناخته‌شده با استان اشتباه رد،
 	// اما نام‌های سفارشی/قدیمی که در فهرست نیستند برای نشانی‌های روستایی مجاز می‌مانند.
@@ -940,6 +940,7 @@ function jluxe_render_address_selector(): void {
 	if ( '' === $phone ) {
 		$phone = get_user_meta( get_current_user_id(), 'billing_phone', true );
 	}
+	$phone = function_exists( 'jluxe_normalize_checkout_mobile' ) ? jluxe_normalize_checkout_mobile( (string) $phone ) : '';
 	$first_name = get_user_meta( get_current_user_id(), 'billing_first_name', true );
 	$last_name  = get_user_meta( get_current_user_id(), 'billing_last_name', true );
 	if ( '' === $first_name && $user ) {

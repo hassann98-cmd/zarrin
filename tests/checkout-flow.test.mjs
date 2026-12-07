@@ -2175,7 +2175,7 @@ test("invalid Iranian mobile numbers are reported before leaving shipping for gu
   guestDocument.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(guestDocument), "shipping");
   assert.equal(guestDocument.getElementById("billing_phone").getAttribute("aria-invalid"), "true");
-  assert.match(guestDocument.querySelector("[data-jluxe-required-error]").textContent, /شمارهٔ موبایل معتبر نیست/);
+  assert.match(guestDocument.querySelector("[data-jluxe-required-error]").textContent, /شماره موبایل معتبر نیست/);
 
   guestDocument.getElementById("billing_phone").value = "۰۹۱۲۳۴۵۶۷۸۹";
   guestDocument.querySelector("[data-jluxe-checkout-next]").click();
@@ -2193,7 +2193,7 @@ test("invalid Iranian mobile numbers are reported before leaving shipping for gu
   `);
   loggedInDocument.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(loggedInDocument), "shipping");
-  assert.match(loggedInDocument.querySelector("[data-jluxe-required-error]").textContent, /شمارهٔ موبایل معتبر نیست/);
+  assert.match(loggedInDocument.querySelector("[data-jluxe-required-error]").textContent, /شماره موبایل معتبر نیست/);
   loggedInDocument.getElementById("identity-phone").value = "+98 912 345 6789";
   loggedInDocument.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(loggedInDocument), "payment", "international-format Iranian mobile numbers are accepted for saved-address checkout");

@@ -18,6 +18,16 @@ function jluxe_normalize_phone( string $phone ): string {
 	return $match[1];
 }
 
+/** Strict checkout-only Iranian mobile normalization; intentionally separate from OTP/account identity parsing. */
+function jluxe_normalize_checkout_mobile( string $phone ): string {
+	$phone = jluxe_ascii_digits( $phone );
+	$phone = preg_replace( '/[\s()\-]+/u', '', $phone );
+	if ( ! is_string( $phone ) ) { return ''; }
+	if ( preg_match( '/^09[0-9]{9}$/D', $phone ) ) { return $phone; }
+	if ( preg_match( '/^\+989[0-9]{9}$/D', $phone ) ) { return '0' . substr( $phone, 3 ); }
+	return '';
+}
+
 /** Redact common contact details before public user text is sent to an AI provider. */
 function jluxe_redact_public_contact_details( string $text ): string {
 	$email_pattern = '/(?<![\p{L}\p{N}._%+\-])[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}(?![\p{L}\p{N}\-])/iu';

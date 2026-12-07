@@ -873,23 +873,29 @@ function jluxe_validate_checkout_mobile_number( $data, $errors ): void {
 	if ( ! is_array( $data ) || ! is_object( $errors ) || ! method_exists( $errors, 'add' ) ) {
 		return;
 	}
-	$country = isset( $data['billing_country'] ) && is_scalar( $data['billing_country'] )
-		? strtoupper( trim( (string) $data['billing_country'] ) )
-		: 'IR';
-	if ( 'IR' !== $country || ! isset( $data['billing_phone'] ) || ! is_scalar( $data['billing_phone'] ) ) {
-		return;
-	}
-	$phone = trim( jluxe_ascii_digits( (string) $data['billing_phone'] ) );
-	if ( '' === $phone ) {
-		return; // Required/optional status remains controlled by WooCommerce checkout field settings.
-	}
-	$phone = preg_replace( '/[^0-9+]/', '', $phone );
-	if ( '' === jluxe_normalize_phone( $phone ) ) {
-		$errors->add(
-			'jluxe_invalid_billing_mobile',
-			'شمارهٔ موبایل معتبر نیست؛ شماره‌ای مانند ۰۹۱۲۳۴۵۶۷۸۹ وارد کنید.',
-			array( 'id' => 'billing_phone' )
-		);
+	foreach ( array( 'billing', 'shipping' ) as $prefix ) {
+		if ( 'shipping' === $prefix && empty( $data['ship_to_different_address'] ) ) {
+			continue; // Hidden shipping phone must not make billing checkout fail.
+		}
+		$phone_key = $prefix . '_phone';
+		$country_key = $prefix . '_country';
+		$country = isset( $data[ $country_key ] ) && is_scalar( $data[ $country_key ] )
+			? strtoupper( trim( (string) $data[ $country_key ] ) )
+			: 'IR';
+		if ( 'IR' !== $country || ! isset( $data[ $phone_key ] ) || ! is_scalar( $data[ $phone_key ] ) ) {
+			continue;
+		}
+		$raw_phone = (string) $data[ $phone_key ];
+		if ( '' === trim( $raw_phone ) ) {
+			continue; // Required/optional status remains controlled by WooCommerce checkout field settings.
+		}
+		if ( '' === jluxe_normalize_checkout_mobile( $raw_phone ) ) {
+			$errors->add(
+				'jluxe_invalid_' . $prefix . '_mobile',
+				'شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.',
+				array( 'id' => $phone_key )
+			);
+		}
 	}
 }
 
@@ -1299,11 +1305,19 @@ function jluxe_validate_required_checkout_postcode_for_post_shipping( array $dat
 function jluxe_normalize_checkout_numeric_fields( array $data ): array {
 	foreach ( array( 'billing_postcode', 'shipping_postcode', 'billing_phone', 'shipping_phone', 'billing_landline' ) as $key ) {
 		if ( isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ) {
-			$data[ $key ] = jluxe_ascii_digits( (string) $data[ $key ] );
+			if ( in_array( $key, array( 'billing_phone', 'shipping_phone' ), true ) ) {
+				$normalized_phone = jluxe_normalize_checkout_mobile( (string) $data[ $key ] );
+				if ( '' !== $normalized_phone ) { $data[ $key ] = $normalized_phone; }
+			} else {
+				$data[ $key ] = jluxe_ascii_digits( (string) $data[ $key ] );
+			}
 			if ( in_array( $key, array( 'billing_postcode', 'shipping_postcode' ), true ) && '1111111111' === trim( $data[ $key ] ) ) {
 				$data[ $key ] = '';
 			}
 		}
+	}
+	if ( empty( $data['ship_to_different_address'] ) && empty( $data['shipping_phone'] ) && ! empty( $data['billing_phone'] ) ) {
+		$data['shipping_phone'] = $data['billing_phone'];
 	}
 	return $data;
 }
