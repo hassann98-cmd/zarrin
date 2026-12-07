@@ -200,3 +200,16 @@ function jluxe_apply_asset_plan(): void {
 	}
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_apply_asset_plan', 100 );
+
+/** Remove shipping-plugin Select2 assets when the cart has no shipping calculator. */
+function jluxe_dequeue_cart_shipping_selectors(): void {
+	if ( 'cart' !== jluxe_page_context() || 'no' !== get_option( 'woocommerce_enable_shipping_calc' ) ) {
+		return;
+	}
+
+	wp_dequeue_script( 'select2' );
+	wp_dequeue_script( 'selectWoo' );
+	wp_dequeue_style( 'select2' );
+	wp_dequeue_style( 'selectWoo' );
+}
+add_action( 'wp_enqueue_scripts', 'jluxe_dequeue_cart_shipping_selectors', 1100 );

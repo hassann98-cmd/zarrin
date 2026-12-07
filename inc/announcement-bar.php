@@ -296,7 +296,11 @@ function jluxe_announcement_ticker_logo_markup( int $logo_id = 0, bool $framed =
 
 /** Mark pages with a real bar so CSS can prevent overlap if JavaScript is off. */
 function jluxe_announcement_body_classes( array $classes ): array {
-	if ( function_exists( 'jluxe_is_woocommerce_account_page' ) && jluxe_is_woocommerce_account_page() ) {
+	if (
+		( function_exists( 'jluxe_is_woocommerce_account_page' ) && jluxe_is_woocommerce_account_page() ) ||
+		( function_exists( 'is_cart' ) && is_cart() ) ||
+		( function_exists( 'is_checkout' ) && is_checkout() )
+	) {
 		return $classes;
 	}
 	if ( ! function_exists( 'jluxe_get_theme_settings' ) ) {

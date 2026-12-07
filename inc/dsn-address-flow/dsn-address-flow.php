@@ -12,6 +12,16 @@ final class DSN_ACF {
 	const SEL  = 'dsn_selected_address';
 	const VIA  = 'dsn-address-flow';
 
+	static function is_plugin_file( $file ): bool {
+		if ( ! defined( 'WP_PLUGIN_DIR' ) ) {
+			return false;
+		}
+
+		$plugin_dir = rtrim( str_replace( '\\', '/', WP_PLUGIN_DIR ), '/' ) . '/';
+		$file       = str_replace( '\\', '/', (string) $file );
+		return 0 === strpos( $file, $plugin_dir );
+	}
+
 	static function init() {
 		add_shortcode( 'dsn_address_flow', [ __CLASS__, 'shortcode' ] );
 		foreach ( [ 'list', 'save', 'delete', 'select', 'summary', 'gateways', 'pay', 'geocode' ] as $a ) {
@@ -27,10 +37,12 @@ final class DSN_ACF {
 		add_action( 'admin_menu', function () {
 			add_menu_page( 'تنظیمات آدرس و پرداخت', 'آدرس و پرداخت', 'manage_options', 'dsn-acf', [ __CLASS__, 'settings_page' ], 'dashicons-location-alt', 58 );
 		} );
-		add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), function ( $links ) {
-			array_unshift( $links, '<a href="' . esc_url( admin_url( 'admin.php?page=dsn-acf' ) ) . '">تنظیمات نقشه</a>' );
-			return $links;
-		} );
+		if ( self::is_plugin_file( __FILE__ ) ) {
+			add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), function ( $links ) {
+				array_unshift( $links, '<a href="' . esc_url( admin_url( 'admin.php?page=dsn-acf' ) ) . '">تنظیمات نقشه</a>' );
+				return $links;
+			} );
+		}
 		add_action( 'admin_init', function () {
 			register_setting( 'dsn_acf', 'dsn_acf_map_key', [ 'sanitize_callback' => 'sanitize_text_field' ] );
 			register_setting( 'dsn_acf', 'dsn_acf_service_key', [ 'sanitize_callback' => 'sanitize_text_field' ] );
@@ -154,7 +166,9 @@ final class DSN_ACF {
 
 	static function register_assets() {
 		if ( ! class_exists( 'WooCommerce' ) ) return;
-		$u  = plugin_dir_url( __FILE__ );
+		$u  = self::is_plugin_file( __FILE__ )
+			? plugin_dir_url( __FILE__ )
+			: trailingslashit( get_template_directory_uri() ) . 'inc/dsn-address-flow/';
 		$mk = trim( (string) get_option( 'dsn_acf_map_key' ) );
 		if ( $mk ) {
 			wp_register_style( 'leaflet', 'https://static.neshan.org/sdk/leaflet/1.4.0/leaflet.css', [], null );

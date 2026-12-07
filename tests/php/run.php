@@ -4609,6 +4609,33 @@ $GLOBALS['query_kind']='cart';
 jluxe_apply_asset_plan();
 $GLOBALS['query_kind']='front';
 check(!in_array('jluxe-woocommerce',$GLOBALS['dequeued_scripts'],true) && !in_array('jluxe-woocommerce-product',$GLOBALS['dequeued_scripts'],true) && !in_array('jluxe-woocommerce-cart-checkout',$GLOBALS['dequeued_scripts'],true) && !in_array('wc-checkout',$GLOBALS['dequeued_scripts'],true) && in_array('wc-cart-fragments',$GLOBALS['dequeued_scripts'],true), 'R62 on the cart page the core and conditional Woo UX bundles stay; only the fragments poller is removed');
+
+$r_select_calc_option = $GLOBALS['options']['woocommerce_enable_shipping_calc'] ?? null;
+$GLOBALS['options']['woocommerce_enable_shipping_calc'] = 'no';
+check( 1100 === has_action( 'wp_enqueue_scripts', 'jluxe_dequeue_cart_shipping_selectors' ), 'R628 Select2 cleanup runs after late shipping-plugin enqueues at priority 1100' );
+$GLOBALS['dequeued_scripts'] = array();
+$GLOBALS['dequeued_styles'] = array();
+$GLOBALS['query_kind'] = 'cart';
+jluxe_dequeue_cart_shipping_selectors();
+check(
+	in_array( 'select2', $GLOBALS['dequeued_scripts'], true ) && in_array( 'selectWoo', $GLOBALS['dequeued_scripts'], true ) &&
+	in_array( 'select2', $GLOBALS['dequeued_styles'], true ) && in_array( 'selectWoo', $GLOBALS['dequeued_styles'], true ),
+	'R628 cart without the shipping calculator dequeues Select2 and SelectWoo scripts and styles'
+);
+$GLOBALS['dequeued_scripts'] = array();
+$GLOBALS['dequeued_styles'] = array();
+$GLOBALS['query_kind'] = 'checkout';
+jluxe_dequeue_cart_shipping_selectors();
+check( array() === $GLOBALS['dequeued_scripts'] && array() === $GLOBALS['dequeued_styles'], 'R628 checkout retains Select2 and SelectWoo assets' );
+$GLOBALS['query_kind'] = 'account';
+jluxe_dequeue_cart_shipping_selectors();
+check( array() === $GLOBALS['dequeued_scripts'] && array() === $GLOBALS['dequeued_styles'], 'R628 account retains Select2 and SelectWoo assets' );
+if ( null === $r_select_calc_option ) {
+	unset( $GLOBALS['options']['woocommerce_enable_shipping_calc'] );
+} else {
+	$GLOBALS['options']['woocommerce_enable_shipping_calc'] = $r_select_calc_option;
+}
+$GLOBALS['query_kind'] = 'front';
 $GLOBALS['scripts'] = array();
 $GLOBALS['query_kind'] = 'front';
  jluxe_enqueue_woocommerce_assets();
@@ -8742,6 +8769,11 @@ update_test_settings( $r130_account_settings );
 $GLOBALS['query_kind'] = 'account';
 check( jluxe_is_woocommerce_account_page() && ! jluxe_should_render_site_footer(), 'R130 the WooCommerce account context suppresses the site footer even when footer settings are enabled' );
 check( array( 'site' ) === jluxe_announcement_body_classes( array( 'site' ) ), 'R130 account pages do not receive the announcement body class or offset fallback' );
+$GLOBALS['query_kind'] = 'cart';
+check( array( 'site' ) === jluxe_announcement_body_classes( array( 'site' ) ), 'R628 cart pages using the minimal header do not receive the announcement body class' );
+$GLOBALS['query_kind'] = 'checkout';
+check( array( 'site' ) === jluxe_announcement_body_classes( array( 'site' ) ), 'R628 checkout pages using the minimal header do not receive the announcement body class' );
+$GLOBALS['query_kind'] = 'account';
 ob_start();
 jluxe_render_announcement_bar();
 $r130_account_announcement = ob_get_clean();
@@ -12604,6 +12636,27 @@ check(
 	false === strpos( $dsn_source, 'woocommerce_payment_gateways' ) &&
 	false !== strpos( $dsn_source, 'DSN_ACF::init()' ),
 	'DSN flow registers its shortcode, reads live WooCommerce gateways, and never registers as a main payment gateway'
+);
+$GLOBALS['registered_styles'] = array();
+$GLOBALS['registered_scripts'] = array();
+DSN_ACF::register_assets();
+$r_dsn_asset_base = trailingslashit( get_template_directory_uri() ) . 'inc/dsn-address-flow/';
+$r_dsn_registered_css = $GLOBALS['registered_styles']['dsn-acf'][0] ?? '';
+$r_dsn_registered_js = $GLOBALS['registered_scripts']['dsn-acf'][0] ?? '';
+$r_dsn_action_link_hooked = false;
+foreach ( $GLOBALS['filters'] ?? array() as $r_dsn_filter ) {
+	if ( 0 === strpos( (string) ( $r_dsn_filter[0] ?? '' ), 'plugin_action_links_' ) && false !== strpos( (string) $r_dsn_filter[0], 'dsn-address-flow' ) ) {
+		$r_dsn_action_link_hooked = true;
+	}
+}
+check(
+	$r_dsn_asset_base . 'assets/app.css' === $r_dsn_registered_css &&
+	$r_dsn_asset_base . 'assets/app.js' === $r_dsn_registered_js &&
+	0 === preg_match( '~(?:/home/|wp-content/plugins/[^/]+/themes/)~', $r_dsn_registered_css . ' ' . $r_dsn_registered_js ) &&
+	false === $r_dsn_action_link_hooked &&
+	DSN_ACF::is_plugin_file( WP_PLUGIN_DIR . '/dsn-address-flow/dsn-address-flow.php' ) &&
+	! DSN_ACF::is_plugin_file( ABSPATH . 'inc/dsn-address-flow/dsn-address-flow.php' ),
+	'R628 DSN assets use the public theme URI, never expose filesystem paths, and plugin action links are restricted to plugin installs'
 );
 check(
 	false !== strpos( $dsn_source, "is_file( \$css_path ) ? (string) filemtime( \$css_path )" ) &&

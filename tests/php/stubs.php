@@ -5,6 +5,7 @@ if ( PHP_SAPI !== 'cli' ) { http_response_code( 404 ); exit; }
 error_reporting(E_ALL);
 $_SERVER['REQUEST_METHOD'] = 'POST';
 define( 'ABSPATH', dirname( __DIR__, 2 ) . '/' );
+define( 'WP_PLUGIN_DIR', '/var/www/html/wp-content/plugins' );
 const MINUTE_IN_SECONDS = 60;
 const HOUR_IN_SECONDS = 3600;
 const DAY_IN_SECONDS = 86400;
@@ -117,6 +118,8 @@ function wp_generate_password(...$a){return bin2hex(random_bytes(16));}
 function wp_generate_uuid4(){return bin2hex(random_bytes(16));}
 function wp_enqueue_script($h,...$a){$GLOBALS['scripts'][$h]=$a;}
 function wp_enqueue_style($h,...$a){$GLOBALS['styles'][$h]=$a;}
+function wp_register_script($h,$src,...$a){$GLOBALS['registered_scripts'][$h]=array_merge(array($src),$a);}
+function wp_register_style($h,$src,...$a){$GLOBALS['registered_styles'][$h]=array_merge(array($src),$a);}
 function wp_add_inline_style($h,$css){$GLOBALS['inline_styles'][$h][]=$css;return true;}
 function is_wp_error($e){return $e instanceof WP_Error;}
 class WP_Error {public $code; public $data; public $message; public function __construct($code='',$message='',$data=[]){$this->code=$code;$this->data=$data;$this->message=$message;} public function get_error_code(){return $this->code;} public function get_error_message(){return $this->message;} public function has_errors(){return (bool)$this->code;}}
