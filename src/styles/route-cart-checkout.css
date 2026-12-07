@@ -175,7 +175,14 @@ body.woocommerce-checkout .jluxe-location-native-select {
   opacity: 0 !important;
   pointer-events: none !important;
 }
-body.woocommerce-checkout [data-jluxe-location-select2-hidden] { display: none !important; }
+body.woocommerce-checkout [data-jluxe-location-select2-hidden],
+body.woocommerce-checkout .jluxe-location-picker-row .select2-container,
+body.woocommerce-checkout .jluxe-location-picker-row .selectWoo-container,
+body.woocommerce-checkout .jluxe-location-picker-row .select2,
+body.woocommerce-checkout .jluxe-location-picker-row .selectWoo,
+body.woocommerce-checkout .jluxe-location-picker-row .select2-container--default { display: none !important; }
+body.woocommerce-checkout .jluxe-location-picker-row { display: block !important; }
+body.woocommerce-checkout .jluxe-location-picker-row .jluxe-location-trigger { display: flex; }
 body.woocommerce-checkout .jluxe-location-trigger {
   display: flex;
   box-sizing: border-box;
@@ -197,7 +204,7 @@ body.woocommerce-checkout .jluxe-location-trigger {
 body.woocommerce-checkout .jluxe-location-trigger[aria-invalid="true"] { border-color: hsl(var(--error, 0 72% 45%)); }
 body.woocommerce-checkout .jluxe-location-trigger:disabled { opacity: .55; cursor: not-allowed; }
 .jluxe-location-trigger svg { width: 1.125rem; height: 1.125rem; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; }
-.jluxe-location-picker-layer { position: fixed; z-index: 99999; inset: 0; display: grid; place-items: end center; }
+.jluxe-location-picker-layer { position: fixed; z-index: 100050; inset: 0; display: grid; place-items: end center; }
 .jluxe-location-picker-layer[hidden] { display: none !important; }
 .jluxe-location-picker-backdrop { position: absolute; inset: 0; background: rgb(15 23 42 / .45); }
 .jluxe-location-picker-panel { position: relative; box-sizing: border-box; width: min(100%, 34rem); max-height: min(78dvh, 42rem); overflow: auto; padding: 1rem; border-radius: 1.25rem 1.25rem 0 0; background: hsl(var(--surface)); box-shadow: 0 -12px 38px rgb(15 23 42 / .18); direction: rtl; }
@@ -709,6 +716,7 @@ body.woocommerce-checkout .jluxe-shipping-card__icon img {
 }
 body.woocommerce-checkout .jluxe-payment-card-icon:empty { display: none !important; }
 body.woocommerce-checkout .jluxe-payment-card { position: relative; }
+@media (max-width: 767.98px) {
 body.woocommerce-checkout .jluxe-checkout-action-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -724,6 +732,8 @@ body.woocommerce-checkout .jluxe-checkout-action-row > :is(.jluxe-checkout-actio
 body.woocommerce-checkout .jluxe-checkout-action-button { height: 48px; min-height: 48px; padding-block: .5rem; white-space: nowrap; }
 body.woocommerce-checkout .jluxe-checkout-action-row .jluxe-checkout-place-order-slot { min-height: 48px; }
 body.woocommerce-checkout .jluxe-checkout-action-row .jluxe-checkout-place-order-slot > * { height: 48px; min-height: 48px; }
+}
+
 body.woocommerce-checkout .jluxe-checkout-vpn-note {
   display: flex;
   align-items: flex-start;
@@ -1391,4 +1401,15 @@ body.woocommerce-checkout .woocommerce-form-coupon-toggle,
 body.woocommerce-checkout form.checkout_coupon,
 body.woocommerce-checkout .woocommerce-form-coupon {
   display: none !important;
+}
+
+/* Keep the two checkout actions balanced on phones, overriding the desktop flex row. */
+@media (max-width: 767.98px) {
+  body.woocommerce-checkout .jluxe-checkout-action-row { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.woocommerce-checkout .jluxe-checkout-action-row:has([data-jluxe-checkout-back][hidden]),
+  body.woocommerce-checkout .jluxe-checkout-action-row:has(.jluxe-checkout-action-button[hidden]),
+  body.woocommerce-checkout .jluxe-checkout-action-row:has(> [hidden]),
+  body.woocommerce-checkout .jluxe-checkout-action-row:has(> * [hidden]) { grid-template-columns: minmax(0, 1fr); }
+  body.woocommerce-checkout .jluxe-checkout-action-row > :is(.jluxe-checkout-action-button, .jluxe-checkout-btn-wrap, .jluxe-checkout-place-order-slot) { width: 100%; min-width: 0; }
+  body.woocommerce-checkout .jluxe-checkout-action-row :is(.jluxe-checkout-action-button, .jluxe-checkout-place-order-slot, .jluxe-checkout-place-order-slot > *) { height: 48px; min-height: 48px; }
 }

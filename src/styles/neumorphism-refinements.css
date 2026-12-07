@@ -1057,3 +1057,45 @@ body.jluxe-design-neumorphism.woocommerce-checkout .jluxe-checkout-summary [data
   color: var(--neu-accent-dark);
   font-variant-numeric: tabular-nums;
 }
+
+
+/* Location picker surfaces: light touch, using the existing neumorphic tokens. */
+body.jluxe-design-neumorphism .jluxe-location-trigger,
+body.jluxe-design-neumorphism .jluxe-location-picker-panel {
+  border: 1px solid rgba(255,255,255,.82);
+  background: var(--neu-surface);
+  color: var(--neu-ink);
+  box-shadow: var(--neu-raised-small);
+}
+body.jluxe-design-neumorphism .jluxe-location-picker-panel { border-radius: 22px 22px 0 0; }
+body.jluxe-design-neumorphism .jluxe-location-picker-option {
+  min-height: 44px;
+  border-radius: 12px;
+  color: var(--neu-ink);
+  transition: background-color .16s ease, color .16s ease;
+}
+body.jluxe-design-neumorphism .jluxe-location-picker-option:is(:hover,[aria-selected="true"]) {
+  background: color-mix(in srgb, var(--neu-accent) 7%, var(--neu-surface));
+  color: var(--neu-accent-dark);
+}
+body.jluxe-design-neumorphism .jluxe-location-picker-close {
+  border: 1px solid rgba(255,255,255,.8);
+  background: var(--neu-surface-soft);
+  color: var(--neu-ink);
+  box-shadow: var(--neu-inset);
+}
+body.jluxe-design-neumorphism .jluxe-location-picker-close:hover { color: var(--neu-accent-dark); }
+body.jluxe-design-neumorphism .jluxe-location-loading { color: var(--neu-muted-ink); text-align: center; }
+body.jluxe-design-neumorphism .jluxe-home-section :is([data-jluxe-scroller], .jluxe-scroll-x) { padding-block: 14px 18px; }
+body.jluxe-design-neumorphism .jluxe-checkout-summary #order_review,
+body.jluxe-design-neumorphism .jluxe-checkout-panel #payment {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+@media (max-width: 767.98px) {
+  body.jluxe-design-neumorphism :is(.jluxe-product-card, .jluxe-home-section li.product) {
+    box-shadow: 3px 3px 8px rgba(100,117,132,.17), -2px -2px 6px rgba(255,255,255,.42);
+  }
+}

@@ -2145,7 +2145,7 @@ function jluxeEnhanceShopSort(root) {
 		return locationMapPromise;
 	}
 	function scheduleLocationPrefetch() {
-		if (hasLocalizedCityMap || !locationDataUrl || (!document.getElementById("billing_state") && !document.getElementById("shipping_state"))) return;
+		if (hasLocalizedCityMap || !locationDataUrl || (!document.body.classList.contains("woocommerce-cart") && !document.getElementById("billing_state") && !document.getElementById("shipping_state"))) return;
 		var schedule = function () { preloadLocationMap(); };
 		if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(schedule, { timeout: 500 });
 		else window.setTimeout(schedule, 250);
@@ -2940,13 +2940,14 @@ function jluxeEnhanceShopSort(root) {
 			layer.className = "jluxe-location-picker-layer";
 			layer.hidden = true;
 			layer.setAttribute("data-jluxe-location-picker-panel", "");
-			layer.innerHTML = '<div class="jluxe-location-picker-backdrop" data-jluxe-location-close></div><section class="jluxe-location-picker-panel" role="dialog" aria-modal="true" aria-labelledby="jluxe-location-picker-title"><header class="jluxe-location-picker-header"><h2 id="jluxe-location-picker-title" data-jluxe-location-title></h2><button type="button" class="jluxe-location-picker-close" aria-label="بستن" data-jluxe-location-close>×</button></header><label class="jluxe-location-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input type="search" autocomplete="off" inputmode="search" enterkeyhint="search" data-jluxe-location-search></label><div class="jluxe-location-picker-list" role="listbox" data-jluxe-location-options></div><p class="jluxe-location-empty" hidden data-jluxe-location-empty>موردی پیدا نشد.</p></section>';
+			layer.innerHTML = '<div class="jluxe-location-picker-backdrop" data-jluxe-location-close></div><section class="jluxe-location-picker-panel" role="dialog" aria-modal="true" aria-labelledby="jluxe-location-picker-title"><header class="jluxe-location-picker-header"><h2 id="jluxe-location-picker-title" data-jluxe-location-title></h2><button type="button" class="jluxe-location-picker-close" aria-label="بستن" data-jluxe-location-close>×</button></header><label class="jluxe-location-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input type="search" autocomplete="off" inputmode="search" enterkeyhint="search" data-jluxe-location-search></label><div class="jluxe-location-picker-list" role="listbox" data-jluxe-location-options></div><p class="jluxe-location-empty" hidden data-jluxe-location-empty>موردی پیدا نشد.</p><p class="jluxe-location-loading" hidden data-jluxe-location-loading role="status" aria-live="polite">در حال بارگذاری فهرست شهرها…</p></section>';
 			document.body.appendChild(layer);
 			var panel = layer.querySelector(".jluxe-location-picker-panel");
 			var title = layer.querySelector("[data-jluxe-location-title]");
 			var search = layer.querySelector("[data-jluxe-location-search]");
 			var optionsHost = layer.querySelector("[data-jluxe-location-options]");
 			var emptyState = layer.querySelector("[data-jluxe-location-empty]");
+			var loadingState = layer.querySelector("[data-jluxe-location-loading]");
 			var activeKind = "state";
 			var activeTrigger = null;
 			var pickerOptions = [];
@@ -2964,7 +2965,7 @@ function jluxeEnhanceShopSort(root) {
 				var stateOption = stateSelect.options[stateSelect.selectedIndex];
 				var cityOption = citySelect.options[citySelect.selectedIndex];
 				stateTrigger.querySelector("[data-jluxe-location-value]").textContent = stateOption && stateSelect.value ? stateOption.textContent.trim() : "استان را انتخاب کنید";
-				cityTrigger.querySelector("[data-jluxe-location-value]").textContent = cityOption && citySelect.value && !isPrompt(cityOption) ? cityOption.textContent.trim() : "ابتدا استان را انتخاب کنید";
+				cityTrigger.querySelector("[data-jluxe-location-value]").textContent = cityOption && citySelect.value && !isPrompt(cityOption) ? cityOption.textContent.trim() : (hasProvinceValue() ? "شهر را انتخاب کنید" : "ابتدا استان را انتخاب کنید");
 				cityTrigger.disabled = citySelect.disabled || !hasProvinceValue();
 				cityTrigger.setAttribute("aria-disabled", cityTrigger.disabled ? "true" : "false");
 				[stateTrigger, cityTrigger].forEach(function (trigger) {
@@ -2985,7 +2986,8 @@ function jluxeEnhanceShopSort(root) {
 					option.addEventListener("click", function () { choose(item); });
 					optionsHost.appendChild(option);
 				});
-				emptyState.hidden = filtered.length > 0;
+				emptyState.hidden = filtered.length > 0 || optionsHost.dataset.loading === "1";
+				loadingState.hidden = optionsHost.dataset.loading !== "1";
 			}
 			function closePicker(restoreFocus) {
 				if (layer.hidden) return;
@@ -3013,9 +3015,19 @@ function jluxeEnhanceShopSort(root) {
 						return { value: code, label: normalizedName };
 					});
 				}
-				if (kind === "city" && externalControl(province()) && !fieldOptions(citySelect, "city").length) {
-					preloadLocationMap();
-				}
+				var mapPending = kind === "city" && externalControl(province()) && !fieldOptions(citySelect, "city").length && !locationMapLoaded && !hasLocalizedCityMap;
+				if (mapPending) {
+					optionsHost.dataset.loading = "1";
+					loadingState.hidden = false;
+					emptyState.hidden = true;
+					preloadLocationMap().then(function () {
+						if (!layer.hidden && activeKind === "city") {
+							delete optionsHost.dataset.loading;
+							pickerOptions = fieldOptions(citySelect, "city");
+							renderOptions();
+						}
+					});
+				} else { delete optionsHost.dataset.loading; }
 				search.value = "";
 				renderOptions();
 				layer.hidden = false;
@@ -3779,6 +3791,24 @@ function jluxeEnhanceShopSort(root) {
 		}, 420);
 	}
 
+	document.addEventListener("click", function (event) {
+		var target = event.target && event.target.closest ? event.target.closest(".jluxe-product-card-cta.add_to_cart_button") : null;
+		if (target && window.innerWidth < 768) {
+			target.setAttribute("aria-busy", "true");
+			if (window.MutationObserver) {
+				if (target._jluxeBusyObserver) target._jluxeBusyObserver.disconnect();
+				target._jluxeBusyObserver = new MutationObserver(function () {
+					if (!target.classList.contains("loading")) {
+						target.removeAttribute("aria-busy");
+						target._jluxeBusyObserver.disconnect();
+						target._jluxeBusyObserver = null;
+					}
+				});
+				target._jluxeBusyObserver.observe(target, { attributes: true, attributeFilter: ["class"] });
+			}
+		}
+	}, true);
+
 	window.jQuery(document.body).on("added_to_cart", function (event, fragments, cartHash, $button, cartSnapshot) {
 		var feedbackRevision = ++cartFeedbackRevision;
 		var button = $button && $button.length ? $button[0] : null;
@@ -3828,6 +3858,7 @@ function jluxeEnhanceShopSort(root) {
 		(بجِ سبد/مینی‌کارت توسطِ رویدادِ jluxe:cart-updatedِ همین هندلر —
 		چند خط پایین‌تر — از مسیرِ REST رفرش می‌شود.) */
 		if (button && button.classList && button.classList.contains("add_to_cart_button")) {
+			button.removeAttribute("aria-busy");
 			if (button._jluxeAddedTimer) { window.clearTimeout(button._jluxeAddedTimer); button._jluxeAddedTimer = null; }
 			if (button.dataset.jluxeOrigHtml === undefined) { button.dataset.jluxeOrigHtml = button.innerHTML; }
 			button.classList.add("jluxe-btn-added");
@@ -3838,7 +3869,7 @@ function jluxeEnhanceShopSort(root) {
 				button.setAttribute("aria-label", "افزودن به سبد خرید");
 				button.innerHTML = button.dataset.jluxeOrigHtml;
 				button._jluxeAddedTimer = null;
-			}, 2200);
+			}, 1800);
 		}
 		/* Our endpoint already returns the post-add cart snapshot and fresh suggestions.
 		 * Native WooCommerce loop adds have no such payload, so one read-only op=get
