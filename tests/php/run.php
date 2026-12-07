@@ -10600,15 +10600,19 @@ check(
 	false !== strpos( $r279_shipping_template, "'chapar' => 'package'" ) &&
 	false !== strpos( $r279_shipping_template, 'class="jluxe-shipping-card__icon" aria-hidden="true"' ) &&
 	false !== strpos( $r279_shipping_template, 'jluxe_icon_svg_markup( $shipping_icon, \'size-5\' )' ) &&
-	false !== strpos( $r279_shipping_template, '<details class="jluxe-shipping-method-accordion' ) &&
-	false === strpos( $r279_shipping_template, '?>;" open>' ) &&
+	false !== strpos( $r279_shipping_template, '<p class="jluxe-shipping-method-desc jluxe-shipping-method-desc--' ) &&
+	false !== strpos( $r279_shipping_template, '--jluxe-shipping-details-bg:' ) &&
+	false !== strpos( $r279_shipping_template, '--jluxe-shipping-details-color:' ) &&
+	false !== strpos( $r279_shipping_template, 'nl2br( esc_html( $method_copy[\'description\'] ) )' ) &&
+	false === strpos( $r279_shipping_template, '<details' ) &&
+	false === strpos( $r279_shipping_template, '<summary' ) &&
 	false === strpos( $r279_shipping_template, 'jluxe_guided_shipping' ) &&
 	false !== strpos( $r279_shipping_template, "do_action( 'woocommerce_after_shipping_rate', \$method, \$index )" ) &&
 	false === strpos( $r279_shipping_template, 'jluxe-shipping-card__hint' ) &&
 	false === strpos( $r279_review_template, 'jluxe-shipping-freight-note' ) &&
 	false === strpos( $r279_review_template, 'پست پیشتاز: پرداخت هنگام ثبت سفارش' ) &&
 	false === strpos( $r279_cart_totals, 'هزینه‌ی ارسال در مرحله‌ی «اطلاعات ارسال» بر اساس آدرس شما محاسبه و نمایش داده می‌شود.' ),
-	'R279 real WooCommerce shipping radio/hook and configurable accordion remain; obsolete cart/checkout freight claims are removed'
+	'R279 real WooCommerce shipping radio/hooks remain while method explanations render as styled paragraphs without accordion markup'
 );
 $r279_settings_defaults = jluxe_theme_settings_defaults();
 check(

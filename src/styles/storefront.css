@@ -3438,59 +3438,23 @@ body {
   overflow-wrap: anywhere;
   direction: rtl;
 }
-/* سازگاری با قالب قدیمی: توضیح به‌عنوان فرزند مستقیم کارت رندر می‌شود
-   (بیرون از __text). در این حالت توضیح را زیر نام روش می‌نشانیم تا
-   مثل ساختار جدید دیده شود. */
-.jluxe-shipping-method-accordion {
+/* The active method shows its compact explanation without an accordion control. */
+.jluxe-shipping-method-desc {
   display: none;
   width: calc(100% - 0.5rem);
   min-width: 0;
-  margin-inline: 0.25rem;
-  overflow: hidden;
-  border: 1px solid hsl(var(--foreground) / 0.15);
-  border-radius: 0.75rem;
+  margin: 0.35rem 0.25rem 0;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.5rem;
   background: var(--jluxe-shipping-details-bg, hsl(var(--muted)));
   color: var(--jluxe-shipping-details-color, hsl(var(--text-secondary)));
-  box-shadow: none;
   font-size: 0.8rem;
-  line-height: 1.8;
-}
-input.shipping_method:checked ~ .jluxe-shipping-method-accordion {
-  display: block;
-}
-.jluxe-shipping-method-accordion > summary {
-  display: flex;
-  min-height: 3rem;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.7rem 1rem;
-  color: var(--jluxe-shipping-details-color, hsl(var(--foreground)));
-  font-weight: 750;
-  cursor: pointer;
-  list-style: none;
-}
-.jluxe-shipping-method-accordion > summary::-webkit-details-marker {
-  display: none;
-}
-.jluxe-shipping-method-accordion > summary:focus-visible {
-  border-radius: 0.75rem;
-  outline: 2px solid hsl(var(--primary));
-  outline-offset: 2px;
-}
-.jluxe-shipping-method-accordion > summary svg {
-  flex: 0 0 auto;
-  transition: transform 0.16s ease;
-}
-.jluxe-shipping-method-accordion[open] > summary svg {
-  transform: rotate(180deg);
-}
-.jluxe-shipping-method-accordion[open] > summary {
-  border-bottom: 1px solid hsl(var(--foreground) / 0.08);
-}
-.jluxe-shipping-method-accordion__content {
-  padding: 0.75rem 1rem 1rem;
+  line-height: 1.6;
   overflow-wrap: anywhere;
+  direction: rtl;
+}
+input.shipping_method:checked ~ .jluxe-shipping-method-desc {
+  display: block;
 }
 @media (max-width: 639.98px) {
   /* چیدمان: آیکون اول، اسم روش جلوش (کنارش)، توضیحات زیر اسم — در همهٔ
@@ -3518,11 +3482,6 @@ input.shipping_method:checked ~ .jluxe-shipping-method-accordion {
   }
   .jluxe-shipping-note {
     font-size: 0.74rem;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .jluxe-shipping-method-accordion > summary svg {
-    transition: none;
   }
 }
 /* Keep the cart delete control last in its RTL row so it sits on the left on both mobile and desktop. */

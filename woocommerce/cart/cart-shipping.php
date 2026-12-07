@@ -45,9 +45,8 @@ if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) 
 						? jluxe_cart_checkout_shipping_method_settings( $kind )
 						: array( 'enabled' => false, 'summary' => '', 'description' => '' );
 					$has_method_note = isset( $method_copy['note'] ) && is_scalar( $method_copy['note'] ) && '' !== trim( (string) $method_copy['note'] );
-					$show_method_details = jluxe_cart_checkout_option( 'show_shipping_accordions', true )
+					$show_method_description = jluxe_cart_checkout_option( 'show_shipping_accordions', true )
 						&& ! empty( $method_copy['enabled'] )
-						&& '' !== trim( (string) $method_copy['summary'] )
 						&& '' !== trim( (string) $method_copy['description'] );
 					printf(
 						'<input type="radio" name="shipping_method[%1$d]" data-index="%1$d" id="%2$s" value="%3$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4$s" />',
@@ -70,15 +69,9 @@ if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) 
 </div>
 </span>
 						</label>
-						<?php if ( $show_method_details ) : ?>
-							<details class="jluxe-shipping-method-accordion jluxe-shipping-method-accordion--<?php echo esc_attr( $kind ); ?>" style="--jluxe-shipping-details-bg: <?php echo esc_attr( $method_copy['details_background_color'] ); ?>; --jluxe-shipping-details-color: <?php echo esc_attr( $method_copy['details_text_color'] ); ?>;">
-							<summary>
-								<span><?php echo esc_html( $method_copy['summary'] ); ?></span>
-								<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
-							</summary>
-							<div class="jluxe-shipping-method-accordion__content"><?php echo nl2br( esc_html( $method_copy['description'] ) ); ?></div>
-						</details>
-					<?php endif; ?>
+						<?php if ( $show_method_description ) : ?>
+							<p class="jluxe-shipping-method-desc jluxe-shipping-method-desc--<?php echo esc_attr( $kind ); ?>" style="--jluxe-shipping-details-bg: <?php echo esc_attr( $method_copy['details_background_color'] ); ?>; --jluxe-shipping-details-color: <?php echo esc_attr( $method_copy['details_text_color'] ); ?>;"><?php echo nl2br( esc_html( $method_copy['description'] ) ); ?></p>
+						<?php endif; ?>
 					<?php do_action( 'woocommerce_after_shipping_rate', $method, $index ); ?>
 				</li>
 			<?php endforeach; ?>

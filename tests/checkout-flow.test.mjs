@@ -357,7 +357,7 @@ function bootCheckout({
   };
   const shippingMarkup = shippingSection
     ? `<section id="jluxe-shipping-section">
-        ${shippingRates.map((rate, index) => `<input class="shipping_method" type="radio" data-jluxe-shipping-kind="${shippingKinds[index] || "other"}" name="shipping_method[${index}]" value="${rate}" ${shippingChecked && index === 0 ? "checked" : ""}><label class="jluxe-shipping-card" for="shipping-${index}">روش ارسال ${index + 1}</label><details class="jluxe-shipping-method-accordion"><summary>توضیحات روش ارسال</summary><div>کرایه پس‌کرایه است.</div></details>`).join("")}
+        ${shippingRates.map((rate, index) => `<input class="shipping_method" type="radio" data-jluxe-shipping-kind="${shippingKinds[index] || "other"}" name="shipping_method[${index}]" value="${rate}" ${shippingChecked && index === 0 ? "checked" : ""}><label class="jluxe-shipping-card" for="shipping-${index}">روش ارسال ${index + 1}</label><p class="jluxe-shipping-method-desc jluxe-shipping-method-desc--${shippingKinds[index] || "other"}">کرایه پس‌کرایه است.</p>`).join("")}
         <p data-jluxe-shipping-error hidden role="alert">روش ارسال را انتخاب کنید.</p>
       </section>`
     : "";
@@ -893,10 +893,12 @@ test("shipping cards are responsive and customizable without changing real WooCo
   assert.match(shippingTemplate, /class="jluxe-shipping-note jluxe-shipping-note--/);
   assert.match(shippingTemplate, /class="jluxe-shipping-card__details"[\s\S]*?class="jluxe-shipping-card__text"/, "the note is grouped inside the card details next to the method name and price");
   assert.match(shippingTemplate, /class="jluxe-shipping-card__text"[\s\S]*?class="jluxe-shipping-note jluxe-shipping-note--/, "the note sits beside the WooCommerce rate label inside the same text group");
-  assert.match(shippingTemplate, /jluxe-shipping-details-bg/);
+  assert.match(shippingTemplate, /class="jluxe-shipping-method-desc jluxe-shipping-method-desc--<\?php echo esc_attr\( \$kind \); \?>"/);
+  assert.match(shippingTemplate, /--jluxe-shipping-details-bg:[\s\S]*?--jluxe-shipping-details-color:/, "method-specific description color variables stay attached to its paragraph");
   assert.match(shippingTemplate, /show_shipping_accordions/);
   assert.match(shippingTemplate, /'post' === \$kind && ! is_cart\(\)[\s\S]*?class="jluxe-shipping-card__postcode-tag"[^>]*>نیاز به کد پستی/);
-  assert.doesNotMatch(shippingTemplate, /<details\b[^>]*\bopen(?:\s|>)/, "shipping details are closed by default");
+  assert.doesNotMatch(shippingTemplate, /<details\b|<summary\b|jluxe-shipping-method-accordion/);
+  assert.doesNotMatch(source, /jluxe-shipping-method-accordion/, "the cart/checkout JavaScript has no accordion dependency");
   assert.doesNotMatch(shippingTemplate, /jluxe_guided_shipping/);
   assert.match(shippingTemplate, /do_action\( 'woocommerce_after_shipping_rate', \$method, \$index \)/);
   assert.doesNotMatch(shippingTemplate, /jluxe-shipping-card__check|jluxe-shipping-check/);
@@ -914,7 +916,7 @@ test("shipping cards are responsive and customizable without changing real WooCo
   const shippingNoteRule = storefrontStyles.match(/\.jluxe-shipping-note\s*\{([^}]+)\}/s)?.[1] || "";
   const checkoutShippingRule = storefrontStyles.match(/body\.woocommerce-checkout :is\(\.jluxe-checkout-summary, \.jluxe-checkout-panel\) \.jluxe-shipping-card:not\(\.jluxe-shipping-card--no-note\)\s*\{([^}]+)\}/s)?.[1] || "";
   const checkoutNoteRule = storefrontStyles.match(/body\.woocommerce-checkout :is\(\.jluxe-checkout-summary, \.jluxe-checkout-panel\) \.jluxe-shipping-note\s*\{([^}]+)\}/s)?.[1] || "";
-  const shippingDetailsRule = storefrontStyles.match(/\.jluxe-shipping-method-accordion\s*\{([^}]+)\}/s)?.[1] || "";
+  const shippingDescriptionRule = storefrontStyles.match(/\.jluxe-shipping-method-desc\s*\{([^}]+)\}/s)?.[1] || "";
   const selectedRule = storefrontStyles.match(/input\.shipping_method:checked \+ \.jluxe-shipping-card,\s*\.jluxe-shipping-card--selected\s*\{([^}]+)\}/s)?.[1] || "";
   assert.match(listRule, /display:\s*grid/);
   assert.match(itemRule, /display:\s*grid/);
@@ -965,9 +967,10 @@ test("shipping cards are responsive and customizable without changing real WooCo
   // 1.7.352/1.7.354: آیکون اول، اسم جلوش، توضیح روش کنار اسم روی یک خط — در موبایل هم row می‌ماند.
   assert.match(storefrontStyles, /@media \(max-width: 359\.98px\)[\s\S]*?\.jluxe-shipping-note\s*\{/);
   assert.match(storefrontStyles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.jluxe-shipping-card/);
-  assert.match(storefrontStyles, /input\.shipping_method:checked ~ \.jluxe-shipping-method-accordion/);
-  assert.match(shippingDetailsRule, /background:\s*var\(--jluxe-shipping-details-bg, hsl\(var\(--muted\)\)\)/);
-  assert.match(shippingDetailsRule, /color:\s*var\(--jluxe-shipping-details-color, hsl\(var\(--text-secondary\)\)\)/);
+  assert.match(storefrontStyles, /input\.shipping_method:checked ~ \.jluxe-shipping-method-desc/);
+  assert.match(shippingDescriptionRule, /background:\s*var\(--jluxe-shipping-details-bg, hsl\(var\(--muted\)\)\)/);
+  assert.match(shippingDescriptionRule, /color:\s*var\(--jluxe-shipping-details-color, hsl\(var\(--text-secondary\)\)\)/);
+  assert.doesNotMatch(storefrontStyles, /jluxe-shipping-method-accordion/, "obsolete accordion CSS and reduced-motion rules are removed");
 
   assert.match(paymentSource, /function jluxe_shipping_method_presentation\( \$method \): array/);
   assert.doesNotMatch(reviewOrderTemplate, /jluxe-shipping-freight-note|data-jluxe-shipping-note/);
@@ -2263,12 +2266,12 @@ test("checkout keeps required-city and explicit-shipping checks before the 1.7.5
   document.getElementById("jluxe-shipping-section").remove();
   document.getElementById("order_review").insertAdjacentHTML(
     "afterbegin",
-    '<section id="jluxe-shipping-section"><input class="shipping_method" type="radio" data-jluxe-shipping-kind="tipax" name="shipping_method[0]" value="tipax:1" checked><label class="jluxe-shipping-card">تیپاکس</label><details class="jluxe-shipping-method-accordion"><summary>جزئیات ارسال</summary><div>کرایه پس‌کرایه است.</div></details><p data-jluxe-shipping-error hidden>روش ارسال را انتخاب کنید.</p></section>',
+    '<section id="jluxe-shipping-section"><input class="shipping_method" type="radio" data-jluxe-shipping-kind="tipax" name="shipping_method[0]" value="tipax:1" checked><label class="jluxe-shipping-card">تیپاکس</label><p class="jluxe-shipping-method-desc jluxe-shipping-method-desc--tipax">کرایه پس‌کرایه است.</p><p data-jluxe-shipping-error hidden>روش ارسال را انتخاب کنید.</p></section>',
   );
   $(document.body).trigger("updated_checkout");
   assert.equal(document.getElementById("jluxe-shipping-section").style.display, "none");
   assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
-  assert.equal(document.querySelector(".jluxe-shipping-method-accordion").textContent.trim(), "جزئیات ارسالکرایه پس‌کرایه است.", "shipping descriptions remain inside the replacement WooCommerce fragment");
+  assert.equal(document.querySelector(".jluxe-shipping-method-desc").textContent.trim(), "کرایه پس‌کرایه است.", "the selected method's plain description remains inside the replacement WooCommerce fragment");
   assert.equal(document.querySelector("[data-jluxe-shipping-freight-note]"), null, "no separate freight notice is required after a checkout fragment refresh");
 
   const topScrollsBeforeShipping = scrolls.filter((entry) => entry.target === "window" && entry.top === 0).length;
