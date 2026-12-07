@@ -3407,6 +3407,9 @@ function jluxe_localize_public_settings(): void {
 	$iran_cities = array();
 	$location_data_path = JLUXE_THEME_DIR . '/inc/data/iran-cities.json';
 	$location_data_version = is_file( $location_data_path ) ? (string) filemtime( $location_data_path ) : '1';
+	if ( function_exists( 'wp_cache_get_last_changed' ) ) {
+		$location_data_version .= '-' . substr( md5( (string) wp_cache_get_last_changed( 'terms' ) ), 0, 10 );
+	}
 	$location_data_url = add_query_arg( 'ver', $location_data_version, rest_url( 'jluxe/v1/location-data' ) );
 
 	/*

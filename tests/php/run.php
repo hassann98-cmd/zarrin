@@ -1409,6 +1409,20 @@ check($GLOBALS['routes']['jluxe/v1/order-track']['methods']==='POST', 'R21 track
 check($GLOBALS['routes']['jluxe/v1/auth/otp-verify']['args']['code']['type']==='string', 'R03 REST schema validates OTP input before invoking the handler');
 check($GLOBALS['routes']['jluxe/v1/assistant']['methods']==='POST' && $GLOBALS['routes']['jluxe/v1/assistant/stream']['methods']==='POST', 'R134 both the legacy JSON assistant endpoint and the new stream endpoint accept POST');
 check($GLOBALS['routes']['jluxe/v1/location-data']['methods']==='GET' && $GLOBALS['routes']['jluxe/v1/location-data']['permission_callback']==='__return_true', 'Checkout province/city data is served by a public read-only REST route');
+$GLOBALS['taxonomies']['state_city'] = true;
+$GLOBALS['test_terms'] = array();
+$r_pws_state = new WP_Term(); $r_pws_state->term_id = 2409; $r_pws_state->parent = 0; $r_pws_state->name = 'گلستان'; $r_pws_state->taxonomy = 'state_city';
+$r_pws_city = new WP_Term(); $r_pws_city->term_id = 2424; $r_pws_city->parent = 2409; $r_pws_city->name = 'گرگان'; $r_pws_city->taxonomy = 'state_city';
+$GLOBALS['test_terms'] = array( $r_pws_state, $r_pws_city );
+$GLOBALS['transients']['jluxe_pws_city_map_' . substr( md5( '' ), 0, 12 )] = false;
+$r_pws_response = jluxe_location_data_response();
+$r_pws_data = $r_pws_response instanceof WP_REST_Response ? $r_pws_response->get_data() : array();
+check(
+	isset( $r_pws_data['format'], $r_pws_data['states']['2409'][0]['value'], $r_pws_data['fallback']['گلستان'] ) &&
+	'pws' === $r_pws_data['format'] && '2424' === $r_pws_data['states']['2409'][0]['value'] && 'گرگان' === $r_pws_data['states']['2409'][0]['label'],
+	'PWS location-data response exposes cached numeric state/city term IDs alongside the standard fallback map'
+);
+unset( $GLOBALS['taxonomies']['state_city'] );
 check($GLOBALS['routes']['jluxe/v1/assistant']['args']===$GLOBALS['routes']['jluxe/v1/assistant/stream']['args'], 'R134 JSON and stream routes share the same request validation schema');
 
 $r134_sse_events = array();

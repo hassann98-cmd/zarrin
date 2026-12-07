@@ -135,6 +135,7 @@ class WP_REST_Response {
  function get_headers(){return $this->headers;}
  function header($key,$value){$this->headers[$key]=$value;}
 }
+if(!function_exists('rest_ensure_response')){function rest_ensure_response($response){return $response instanceof WP_REST_Response?$response:new WP_REST_Response($response);}}
 class WC_Order_Item_Product {
  public $name='';
  public $quantity=1;

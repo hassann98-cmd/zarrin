@@ -622,6 +622,57 @@ function jluxe_register_location_data_endpoint(): void {
 }
 add_action( 'rest_api_init', 'jluxe_register_location_data_endpoint' );
 
+/**
+ * Return PWS state-city term IDs for carrier integrations that require numeric values.
+ * PWS stores provincial terms as parents and city terms as their children in state_city.
+ */
+function jluxe_pws_location_city_map(): array {
+	if ( ! function_exists( 'taxonomy_exists' ) || ! taxonomy_exists( 'state_city' ) || ! function_exists( 'get_terms' ) ) {
+		return array();
+	}
+
+	$terms_version = function_exists( 'wp_cache_get_last_changed' ) ? (string) wp_cache_get_last_changed( 'terms' ) : '';
+	$cache_key     = 'jluxe_pws_city_map_' . substr( md5( $terms_version ), 0, 12 );
+	$cached        = function_exists( 'get_transient' ) ? get_transient( $cache_key ) : false;
+	if ( is_array( $cached ) ) {
+		return $cached;
+	}
+
+	$terms = get_terms(
+		array(
+			'taxonomy'   => 'state_city',
+			'hide_empty' => false,
+			'orderby'    => 'name',
+			'order'      => 'ASC',
+		)
+	);
+	if ( is_wp_error( $terms ) || ! is_array( $terms ) ) {
+		return array();
+	}
+
+	$states = array();
+	foreach ( $terms as $term ) {
+		if ( ! is_object( $term ) || empty( $term->term_id ) || empty( $term->parent ) || empty( $term->name ) ) {
+			continue;
+		}
+		$state_id = (string) absint( $term->parent );
+		$city_id  = (string) absint( $term->term_id );
+		$label    = sanitize_text_field( (string) $term->name );
+		if ( '' === $state_id || '0' === $state_id || '' === $city_id || '0' === $city_id || '' === $label ) {
+			continue;
+		}
+		$states[ $state_id ][] = array(
+			'value' => $city_id,
+			'label' => $label,
+		);
+	}
+
+	if ( function_exists( 'set_transient' ) ) {
+		set_transient( $cache_key, $states, 12 * HOUR_IN_SECONDS );
+	}
+	return $states;
+}
+
 /** Return the shared map with a short public cache; the URL's file version controls cache busting. */
 function jluxe_location_data_response() {
 	$path = JLUXE_THEME_DIR . '/inc/data/iran-cities.json';
@@ -632,6 +683,14 @@ function jluxe_location_data_response() {
 	$data = is_string( $contents ) ? json_decode( $contents, true ) : null;
 	if ( ! is_array( $data ) ) {
 		return new WP_Error( 'jluxe_location_data_invalid', __( 'Location data is invalid.', 'zarrin' ), array( 'status' => 500 ) );
+	}
+	$pws_states = jluxe_pws_location_city_map();
+	if ( ! empty( $pws_states ) ) {
+		$data = array(
+			'format'   => 'pws',
+			'states'   => $pws_states,
+			'fallback' => $data,
+		);
 	}
 	$response = rest_ensure_response( $data );
 	if ( is_object( $response ) && method_exists( $response, 'header' ) ) {

@@ -31,10 +31,20 @@ test("checkout action rows use equal grid columns and fixed 48px controls at eve
   const rulesEnd = checkout.indexOf("@media (max-width: 767.98px)", rulesStart);
   const globalRules = checkout.slice(rulesStart, rulesEnd);
   assert.ok(rulesStart >= 0 && rulesEnd > rulesStart, "the global action-row grid rules precede mobile-only sticky positioning");
-  assert.match(globalRules, /\.jluxe-checkout-action-row\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);[^}]*gap:\s*0\.75rem;[^}]*align-items:\s*stretch;[^}]*height:\s*48px;[^}]*min-height:\s*48px/s);
+  const rowRule = globalRules.match(/\.jluxe-checkout-action-row\s*\{([^}]+)\}/)?.[1] ?? "";
+  assert.match(rowRule, /display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);[^}]*gap:\s*0\.75rem;[^}]*align-items:\s*stretch;[^}]*height:\s*auto;[^}]*min-height:\s*0;/s);
+  assert.doesNotMatch(rowRule, /(?:^|;)\s*height:\s*48px/);
   assert.match(globalRules, /:has\(\[data-jluxe-checkout-back\]\[hidden\]\)[\s\S]*:has\(\.jluxe-checkout-action-button\[hidden\]\)[\s\S]*:has\(> \[hidden\]\)[\s\S]*grid-template-columns:\s*minmax\(0, 1fr\)/);
   assert.match(globalRules, /\.jluxe-checkout-place-order-slot > \*\)[\s\S]*height:\s*48px;[^}]*min-height:\s*48px/s);
-  assert.match(checkout, /@media \(max-width: 767\.98px\)\s*\{[\s\S]*\.jluxe-checkout-step-actions,[\s\S]*position:\s*fixed;[^}]*bottom:/);
+  assert.match(checkout, /@media \(max-width: 767\.98px\)\s*\{[\s\S]*\.jluxe-checkout-step-actions,[\s\S]*position:\s*fixed;[^}]*height:\s*auto;[^}]*bottom:/);
+  assert.match(globalRules, /\.jluxe-checkout-action-row :is\([^}]*height:\s*48px;[^}]*min-height:\s*48px/s);
+  assert.match(checkout, /padding-bottom:\s*calc\(1rem \+ env\(safe-area-inset-bottom, 0px\)\)/);
+});
+
+test("city loading errors are removed and saved choices remain real selectable options", () => {
+  assert.doesNotMatch(woo, /jluxe-city-loading__(?:status|retry|spinner)|jluxe-city-loading-error|jluxe-city-loading-spin|بارگذاری شهرها ناموفق بود/);
+  assert.match(woo, /option\.hasAttribute\("data-jluxe-city-placeholder"\)/);
+  assert.doesNotMatch(woo, /data-jluxe-city-placeholder[\s\S]{0,100}data-jluxe-saved-location/);
 });
 
 test("neumorphic picker, homepage sliders and nested checkout surfaces are refined", () => {
