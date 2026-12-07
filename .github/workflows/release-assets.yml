@@ -1,9 +1,8 @@
 name: Publish installable theme ZIP
 
 on:
-  # A release-version bump is the release signal. Handle release commits from
-  # main and Arena work branches so publishing doesn't depend on the sandbox's
-  # outbound connection to GitHub's upload host.
+  # Release-version bumps and runtime-asset changes are the release signals.
+  # Publishing runs on GitHub's hosted runner, not through the sandbox upload host.
   push:
     branches:
       - main
@@ -12,6 +11,14 @@ on:
       - package.json
       - package-lock.json
       - .github/workflows/release-assets.yml
+      - assets/compiled/**
+      - assets/css/checkout-login.css
+      - assets/js/checkout-login.js
+      - assets/js/woocommerce.js
+      - inc/checkout-login.php
+      - inc/woocommerce/checkout-fields.php
+      - inc/woocommerce/hooks.php
+      - src/styles/route-cart-checkout.css
   release:
     types: [published]
   workflow_dispatch:
@@ -75,11 +82,20 @@ jobs:
             if [[ -n "$previous_version" && "$version" == "$previous_version" ]]; then
               published_assets="$(gh release view "$release_tag" --json assets --jq '.assets[].name' 2>/dev/null || true)"
               if grep -Fxq "zarrin-${version}.zip" <<< "$published_assets"; then
-                echo "Release skipped: package.json version remains $version and its ZIP is already published."
-                echo "publish=false" >> "$GITHUB_OUTPUT"
-                exit 0
+                changed_runtime_files="$(git diff --name-only "$EVENT_BEFORE" "$GITHUB_SHA" -- \
+                  assets/compiled assets/css/checkout-login.css assets/js/checkout-login.js \
+                  assets/js/woocommerce.js inc/checkout-login.php \
+                  inc/woocommerce/checkout-fields.php inc/woocommerce/hooks.php \
+                  src/styles/route-cart-checkout.css)"
+                if [[ -z "$changed_runtime_files" ]]; then
+                  echo "Release skipped: version $version and its runtime files are unchanged; ZIP is already published."
+                  echo "publish=false" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
+                echo "Runtime assets changed without a version bump; refreshing the v$version release ZIP."
+              else
+                echo "The release ZIP for $version is missing; validating and repairing the GitHub release asset."
               fi
-              echo "The release ZIP for $version is missing; validating and repairing the GitHub release asset."
             fi
           fi
           if [[ ! "$release_tag" =~ ^v([0-9]+)\.([0-9]+)(\.([0-9]+))?$ ]]; then

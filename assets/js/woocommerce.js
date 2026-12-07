@@ -6749,7 +6749,7 @@ function jluxeEnhanceShopSort(root) {
 			row.appendChild(message);
 		}
 		if (message) {
-			message.textContent = "شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.";
+			message.textContent = "تلفن معتبر نیست";
 			message.hidden = !invalid;
 		}
 		field.setAttribute("aria-invalid", invalid ? "true" : "false");
@@ -6777,7 +6777,7 @@ function jluxeEnhanceShopSort(root) {
 		var selectedInput = addressSelector.querySelector("[data-jluxe-address-option]:checked");
 		var selectedCard = selectedInput && selectedInput.closest("[data-jluxe-address-card]");
 		var message = field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim()
-			? "شمارهٔ موبایل معتبر نیست؛ کارت نشانی را ویرایش کنید و شماره را اصلاح کنید."
+			? "تلفن معتبر نیست"
 			: "نام، نام خانوادگی و شمارهٔ موبایل گیرنده باید کامل باشد؛ برای اصلاح، فرم نشانی را باز کنید.";
 		var editButton = selectedCard && selectedCard.querySelector("[data-jluxe-address-edit]");
 		var toggle = addressSelector.querySelector("[data-jluxe-address-toggle]");
@@ -6982,7 +6982,7 @@ function jluxeEnhanceShopSort(root) {
 		error.setAttribute("role", "alert");
 		error.setAttribute("data-jluxe-required-error", "");
 		if (field.getAttribute("data-jluxe-format-invalid") === "phone") {
-			error.textContent = "شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.";
+			error.textContent = "تلفن معتبر نیست";
 		} else {
 			error.textContent = labelText
 				? "کادر «" + labelText + "» خالی است؛ لطفاً آن را تکمیل کنید."

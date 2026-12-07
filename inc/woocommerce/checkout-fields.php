@@ -892,7 +892,7 @@ function jluxe_validate_checkout_mobile_number( $data, $errors ): void {
 		if ( '' === jluxe_normalize_checkout_mobile( $raw_phone ) ) {
 			$errors->add(
 				'jluxe_invalid_' . $prefix . '_mobile',
-				'شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.',
+				'تلفن معتبر نیست',
 				array( 'id' => $phone_key )
 			);
 		}

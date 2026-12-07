@@ -120,6 +120,11 @@ test("saved-address dialog traps keyboard focus, restores its opener, and does n
   document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
   assert.equal(modal.hidden, true);
   assert.equal(document.activeElement, toggle, "closing restores focus to the control that opened the dialog");
+  document.querySelector("[data-jluxe-address-selector]").insertAdjacentHTML("beforeend", '<input data-jluxe-identity-field="first_name" value="نام"><input data-jluxe-identity-field="last_name" value="خانوادگی">');
+  document.querySelector('[data-jluxe-new-field="address_1"]').value = "آدرس آزمون";
+  save.click();
+  assert.equal(document.querySelector("[data-jluxe-phone-error]").textContent, "تلفن معتبر نیست");
+  assert.equal(document.querySelector("[data-jluxe-address-status]").hidden, true, "the modal does not repeat the same phone error below the form");
 });
 
 test("province and city are the real WooCommerce fields inside the accordion", () => {

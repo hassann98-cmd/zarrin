@@ -10493,7 +10493,7 @@ check(
 	'09123456789' === ( $r565_custom_city_reply->data['addresses'][0]['address']['phone'] ?? '' ) &&
 	'09120902336' === ( $r565_custom_city_reply->data['addresses'][0]['address']['landline'] ?? '' ) &&
 	! $r565_missing_phone_reply->success &&
-	false !== strpos( (string) ( $r565_missing_phone_reply->data['message'] ?? '' ), 'شماره موبایل معتبر نیست' ),
+	false !== strpos( (string) ( $r565_missing_phone_reply->data['message'] ?? '' ), 'تلفن معتبر نیست' ),
 	'R565 saved-address endpoint validates known city/province pairs, permits unlisted localities, and requires a normalized recipient mobile'
 );
 $GLOBALS['authenticated_user'] = $r565_previous_user;

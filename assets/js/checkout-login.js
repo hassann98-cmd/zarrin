@@ -43,7 +43,7 @@
       row.appendChild(error);
     }
     if (error) {
-      error.textContent = messageText || "شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.";
+      error.textContent = messageText || "تلفن معتبر نیست";
       error.setAttribute("role", "alert");
     }
     return error;
@@ -1058,8 +1058,13 @@
         var phoneInput = identityField("phone");
         var normalizedPhone = normalizeMobile(data.phone);
         if (!normalizedPhone) {
-          if (phoneInput) { validateMobileField(phoneInput); phoneInput.focus(); }
-          showStatus("شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.", true);
+          if (phoneInput) {
+            setMobileError(phoneInput, true);
+            phoneInput.focus();
+            showStatus("", false);
+          } else {
+            showStatus("تلفن معتبر نیست", true);
+          }
           return;
         }
         data.phone = normalizedPhone;

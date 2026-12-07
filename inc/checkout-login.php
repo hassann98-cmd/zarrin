@@ -681,7 +681,7 @@ function jluxe_ajax_save_checkout_address(): void {
 	// شمارهٔ همراه گیرنده برای دفترچه لازم است و با نرمال‌ساز مشترک پوسته ذخیره می‌شود.
 	$normalized_phone = function_exists( 'jluxe_normalize_checkout_mobile' ) ? jluxe_normalize_checkout_mobile( (string) $data['phone'] ) : '';
 	if ( '' === $normalized_phone ) {
-		wp_send_json_error( array( 'message' => 'شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.' ) );
+		wp_send_json_error( array( 'message' => 'تلفن معتبر نیست' ) );
 	}
 	$data['phone'] = $normalized_phone;
 
