@@ -78,6 +78,69 @@ function addToCart(window, button, snapshot = { suggested_html: '<div data-jluxe
   window.jQuery(window.document.body).trigger("added_to_cart", [null, null, window.jQuery(button), snapshot]);
 }
 
+test("mobile card quick-add ignores unavailable controls and clears its six-second busy safeguard", (t) => {
+  const dom = boot();
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  window.innerWidth = 390;
+  const card = window.document.createElement("li");
+  card.className = "product jluxe-product-card";
+  card.innerHTML = `
+    <a id="available" class="jluxe-product-card-cta add_to_cart_button"></a>
+    <a id="unavailable" class="jluxe-product-card-cta add_to_cart_button is-unavailable"></a>
+    <a id="disabled-class" class="jluxe-product-card-cta add_to_cart_button disabled"></a>
+    <button id="disabled-attr" class="jluxe-product-card-cta add_to_cart_button" disabled></button>
+    <a id="aria-disabled" class="jluxe-product-card-cta add_to_cart_button" aria-disabled="true"></a>`;
+  window.document.body.appendChild(card);
+
+  const timers = new Map();
+  const cleared = [];
+  let nextTimer = 1;
+  const nativeSetTimeout = window.setTimeout.bind(window);
+  const nativeClearTimeout = window.clearTimeout.bind(window);
+  window.setTimeout = (callback, delay, ...args) => {
+    if (delay === 6000) {
+      const id = nextTimer++;
+      timers.set(id, () => callback(...args));
+      return id;
+    }
+    return nativeSetTimeout(callback, delay, ...args);
+  };
+  window.clearTimeout = (id) => {
+    if (timers.has(id)) { cleared.push(id); timers.delete(id); return; }
+    nativeClearTimeout(id);
+  };
+  const click = (element) => element.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+
+  for (const selector of ["#unavailable", "#disabled-class", "#disabled-attr", "#aria-disabled"]) {
+    const button = window.document.querySelector(selector);
+    click(button);
+    assert.equal(button.hasAttribute("aria-busy"), false, `${selector} must not start a spinner`);
+    assert.equal(button._jluxeBusyTimer, undefined);
+  }
+
+  const available = window.document.getElementById("available");
+  click(available);
+  assert.equal(available.getAttribute("aria-busy"), "true");
+  const firstTimer = available._jluxeBusyTimer;
+  click(available);
+  assert.ok(cleared.includes(firstTimer), "a repeated tap clears the old safety timer");
+  const currentTimer = available._jluxeBusyTimer;
+  assert.equal(timers.has(currentTimer), true);
+  timers.get(currentTimer)();
+  assert.equal(available.hasAttribute("aria-busy"), false, "the six-second fallback releases the spinner");
+  assert.equal(available._jluxeBusyTimer, null);
+  assert.equal(available._jluxeBusyObserver, null, "the fallback disconnects its MutationObserver");
+
+  click(available);
+  const completedTimer = available._jluxeBusyTimer;
+  addToCart(window, available);
+  assert.ok(cleared.includes(completedTimer), "added_to_cart clears the outstanding safety timer");
+  assert.equal(available._jluxeBusyTimer, null);
+  assert.equal(available._jluxeBusyObserver, null);
+  assert.equal(available.hasAttribute("aria-busy"), false);
+});
+
 test("mobile product-card plus adds do not open a recommendations overlay over navigation", async (t) => {
   const dom = boot();
   t.after(() => dom.window.close());

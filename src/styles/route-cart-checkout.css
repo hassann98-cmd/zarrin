@@ -716,24 +716,6 @@ body.woocommerce-checkout .jluxe-shipping-card__icon img {
 }
 body.woocommerce-checkout .jluxe-payment-card-icon:empty { display: none !important; }
 body.woocommerce-checkout .jluxe-payment-card { position: relative; }
-@media (max-width: 767.98px) {
-body.woocommerce-checkout .jluxe-checkout-action-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .75rem;
-}
-body.woocommerce-checkout .jluxe-checkout-action-row:has([data-jluxe-checkout-back][hidden]) {
-  grid-template-columns: minmax(0, 1fr);
-}
-body.woocommerce-checkout .jluxe-checkout-action-row > :is(.jluxe-checkout-action-button, .jluxe-checkout-btn-wrap, .jluxe-checkout-place-order-slot) {
-  width: 100%;
-  min-width: 0;
-}
-body.woocommerce-checkout .jluxe-checkout-action-button { height: 48px; min-height: 48px; padding-block: .5rem; white-space: nowrap; }
-body.woocommerce-checkout .jluxe-checkout-action-row .jluxe-checkout-place-order-slot { min-height: 48px; }
-body.woocommerce-checkout .jluxe-checkout-action-row .jluxe-checkout-place-order-slot > * { height: 48px; min-height: 48px; }
-}
-
 body.woocommerce-checkout .jluxe-checkout-vpn-note {
   display: flex;
   align-items: flex-start;
@@ -963,6 +945,28 @@ body.woocommerce-checkout .jluxe-checkout-suppressed-notice {
   flex: 1 1 0%;
   min-width: 0;
 }
+/* Equal-width checkout step actions apply at every viewport; only the sticky bar remains mobile-specific. */
+body.woocommerce-checkout .jluxe-checkout-action-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: stretch;
+  height: 48px;
+  min-height: 48px;
+}
+body.woocommerce-checkout .jluxe-checkout-action-row:has([data-jluxe-checkout-back][hidden]),
+body.woocommerce-checkout .jluxe-checkout-action-row:has(.jluxe-checkout-action-button[hidden]),
+body.woocommerce-checkout .jluxe-checkout-action-row:has(> [hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+body.woocommerce-checkout .jluxe-checkout-action-row > :is(.jluxe-checkout-action-button, .jluxe-checkout-btn-wrap, .jluxe-checkout-place-order-slot) {
+  width: 100%;
+  min-width: 0;
+}
+body.woocommerce-checkout .jluxe-checkout-action-row :is(.jluxe-checkout-action-button, .jluxe-checkout-place-order-slot, .jluxe-checkout-place-order-slot > *) {
+  height: 48px;
+  min-height: 48px;
+}
 .jluxe-checkout-step-actions {
   margin-block-start: 1rem;
 }
@@ -1140,7 +1144,7 @@ body.woocommerce-checkout .select2-search--dropdown .select2-search__field.jluxe
     bottom: calc(96px + env(safe-area-inset-bottom, 0px));
     z-index: 170;
     box-sizing: border-box;
-    display: flex;
+    display: grid;
     align-items: stretch;
     gap: 0.625rem;
     width: 100%;
@@ -1401,15 +1405,4 @@ body.woocommerce-checkout .woocommerce-form-coupon-toggle,
 body.woocommerce-checkout form.checkout_coupon,
 body.woocommerce-checkout .woocommerce-form-coupon {
   display: none !important;
-}
-
-/* Keep the two checkout actions balanced on phones, overriding the desktop flex row. */
-@media (max-width: 767.98px) {
-  body.woocommerce-checkout .jluxe-checkout-action-row { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  body.woocommerce-checkout .jluxe-checkout-action-row:has([data-jluxe-checkout-back][hidden]),
-  body.woocommerce-checkout .jluxe-checkout-action-row:has(.jluxe-checkout-action-button[hidden]),
-  body.woocommerce-checkout .jluxe-checkout-action-row:has(> [hidden]),
-  body.woocommerce-checkout .jluxe-checkout-action-row:has(> * [hidden]) { grid-template-columns: minmax(0, 1fr); }
-  body.woocommerce-checkout .jluxe-checkout-action-row > :is(.jluxe-checkout-action-button, .jluxe-checkout-btn-wrap, .jluxe-checkout-place-order-slot) { width: 100%; min-width: 0; }
-  body.woocommerce-checkout .jluxe-checkout-action-row :is(.jluxe-checkout-action-button, .jluxe-checkout-place-order-slot, .jluxe-checkout-place-order-slot > *) { height: 48px; min-height: 48px; }
 }

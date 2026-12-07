@@ -138,6 +138,42 @@ test("checkout location triggers keep native selects authoritative and never foc
   assert.equal(cityTrigger.querySelector("[data-jluxe-location-value]").textContent, "تهران");
 });
 
+test("a standard-province city picker shows live map loading and renders cities when fetch resolves", async (t) => {
+  let resolveFetch;
+  let idleCallback;
+  const dom = new JSDOM(`<!doctype html><html><body><form class="checkout">
+    <p class="form-row" id="billing_state_field"><label for="billing_state">استان</label><select id="billing_state" name="billing_state" data-jluxe-preserve-checkout-location><option value="THR" selected>تهران</option></select></p>
+    <p class="form-row" id="billing_city_field"><label for="billing_city">شهر</label><select id="billing_city" name="billing_city"><option value="">انتخاب شهر</option></select></p>
+  </form></body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  window.JLuxeThemeSettings = {
+    iranCities: {},
+    locationDataUrl: "/wp-json/jluxe/v1/location-data",
+    locationDataVersion: "1",
+    cartCheckout: { copy: {} },
+  };
+  window.requestIdleCallback = (callback) => { idleCallback = callback; };
+  window.fetch = () => new Promise((resolve) => { resolveFetch = resolve; });
+  window.jQuery = jqueryFactory(window);
+  window.eval(cityScript);
+  idleCallback();
+
+  const panel = window.document.querySelector("[data-jluxe-location-picker-panel]");
+  const cityTrigger = window.document.querySelector('[data-jluxe-location-trigger="city"]');
+  cityTrigger.click();
+  const loading = panel.querySelector("[data-jluxe-location-loading]");
+  const empty = panel.querySelector("[data-jluxe-location-empty]");
+  assert.equal(panel.hidden, false);
+  assert.equal(loading.hidden, false, "the in-flight standard-province map reports its loading state");
+  assert.equal(empty.hidden, true, "loading is not incorrectly announced as an empty result");
+
+  resolveFetch({ ok: true, json: async () => ({ تهران: ["تهران", "ری"] }) });
+  await new Promise((resolve) => window.setTimeout(resolve, 0));
+  assert.equal(loading.hidden, true);
+  assert.deepEqual(Array.from(panel.querySelectorAll('[role="option"]'), (option) => option.textContent), ["تهران", "ری"]);
+});
+
 test("saved location picker retains numeric transport IDs, readable names, and emits one atomic checkout refresh", (t) => {
   const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout"><form class="checkout">
     <p class="form-row"><select id="billing_state" name="billing_state"><option value="">استان</option><option value="2409">گلستان</option></select></p>
@@ -375,9 +411,9 @@ test("cart product removal is ordered to the left in the RTL mobile product row"
 });
 
 test("cart and checkout action rows share responsive RTL buttons with return on the right", () => {
-  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-action-row\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);[^}]*gap:\s*\.75rem/s);
-  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-action-row:has\(\[data-jluxe-checkout-back\]\[hidden\]\)\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s);
-  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-action-button\s*\{[^}]*height:\s*48px;[^}]*min-height:\s*48px/s);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-action-row\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);[^}]*gap:\s*0\.75rem;[^}]*height:\s*48px;[^}]*min-height:\s*48px/s);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-action-row:has\(\[data-jluxe-checkout-back\]\[hidden\]\)[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-action-row :is\([^}]*height:\s*48px;[^}]*min-height:\s*48px/s);
 
   const mobileStart = storefrontStyles.indexOf(
     "@media (max-width: 767.98px) {\n  body.woocommerce-checkout .jluxe-checkout-layout",
@@ -385,7 +421,7 @@ test("cart and checkout action rows share responsive RTL buttons with return on 
   const reducedMotionStart = storefrontStyles.indexOf("@media (prefers-reduced-motion: reduce)", mobileStart);
   const checkoutMobile = storefrontStyles.slice(mobileStart, reducedMotionStart);
   assert.ok(mobileStart >= 0 && reducedMotionStart > mobileStart);
-  assert.match(checkoutMobile, /\.jluxe-checkout-place-order-row\s*\{[\s\S]*?display:\s*flex/);
+  assert.match(checkoutMobile, /body\.woocommerce-checkout \.jluxe-checkout-step-actions, body\.woocommerce-checkout #jluxe-payment-submit \.jluxe-checkout-place-order-row\s*\{[\s\S]*?display:\s*grid/);
   assert.doesNotMatch(checkoutMobile, /grid-template-columns:\s*minmax\(0,\s*1\.25fr\)/);
   assert.match(storefrontStyles, /body\.woocommerce-cart \.cart_totals \.jluxe-cart-actions \.jluxe-checkout-btn-wrap \.checkout-button \{/);
 

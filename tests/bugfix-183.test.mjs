@@ -18,21 +18,32 @@ test("location picker layer and hidden native Select2 controls stay above checko
 
 test("city picker copy distinguishes missing province from a selected province without a city", () => {
   assert.match(woo, /hasProvinceValue\(\) \? "شهر را انتخاب کنید" : "ابتدا استان را انتخاب کنید"/);
-  assert.match(woo, /cityTrigger\.disabled = citySelect\.disabled \|\| !hasProvinceValue\(\)/);
-  assert.match(woo, /var mapPending = kind === "city"[\s\S]*!locationMapLoaded/);
+  assert.match(woo, /cityTrigger\.disabled = \(citySelect\.disabled && !cityMapPending\(\)\) \|\| !hasProvinceValue\(\)/);
+  assert.match(woo, /function isNumericProvince\(code\)\s*\{[^}]*\.test\(String\(code/);
+  assert.match(woo, /function cityMapPending\(\)[\s\S]*!isNumericProvince\(currentState\)[\s\S]*!locationMapLoaded/);
+  assert.match(woo, /var mapPending = kind === "city" && cityMapPending\(\)/);
   assert.match(woo, /loadingState\.hidden = false;[\s\S]*preloadLocationMap\(\)\.then[\s\S]*pickerOptions = fieldOptions\(citySelect, "city"\)/);
   assert.match(woo, /woocommerce-cart.*document\.getElementById\("billing_state"\)/s);
 });
 
-test("mobile checkout actions use equal grid columns and fixed 48px controls", () => {
-  const mobile = checkout.slice(checkout.lastIndexOf("@media (max-width: 767.98px)"));
-  assert.match(mobile, /\.jluxe-checkout-action-row\s*\{[^}]*display:\s*grid !important;[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/s);
-  assert.match(mobile, /:has\(\[data-jluxe-checkout-back\]\[hidden\]\)[\s\S]*grid-template-columns:\s*minmax\(0, 1fr\)/);
-  assert.match(mobile, /\.jluxe-checkout-place-order-slot > \*\)\s*\{[^}]*height:\s*48px;[^}]*min-height:\s*48px/s);
+test("checkout action rows use equal grid columns and fixed 48px controls at every viewport", () => {
+  const rulesStart = checkout.indexOf(".jluxe-checkout-action-row {", checkout.indexOf("/* Equal-width checkout step actions"));
+  const rulesEnd = checkout.indexOf("@media (max-width: 767.98px)", rulesStart);
+  const globalRules = checkout.slice(rulesStart, rulesEnd);
+  assert.ok(rulesStart >= 0 && rulesEnd > rulesStart, "the global action-row grid rules precede mobile-only sticky positioning");
+  assert.match(globalRules, /\.jluxe-checkout-action-row\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);[^}]*gap:\s*0\.75rem;[^}]*align-items:\s*stretch;[^}]*height:\s*48px;[^}]*min-height:\s*48px/s);
+  assert.match(globalRules, /:has\(\[data-jluxe-checkout-back\]\[hidden\]\)[\s\S]*:has\(\.jluxe-checkout-action-button\[hidden\]\)[\s\S]*:has\(> \[hidden\]\)[\s\S]*grid-template-columns:\s*minmax\(0, 1fr\)/);
+  assert.match(globalRules, /\.jluxe-checkout-place-order-slot > \*\)[\s\S]*height:\s*48px;[^}]*min-height:\s*48px/s);
+  assert.match(checkout, /@media \(max-width: 767\.98px\)\s*\{[\s\S]*\.jluxe-checkout-step-actions,[\s\S]*position:\s*fixed;[^}]*bottom:/);
 });
 
 test("neumorphic picker, homepage sliders and nested checkout surfaces are refined", () => {
-  assert.match(neu, /\.jluxe-location-picker-option\s*\{[^}]*min-height:\s*44px/s);
+  assert.match(neu, /\.jluxe-location-picker-option\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
+  const active = neu.match(/\.jluxe-location-picker-option:active\s*\{([^}]+)\}/)?.[1] ?? "";
+  assert.match(active, /box-shadow:\s*none/);
+  assert.match(active, /border:\s*0/);
+  assert.match(active, /background:\s*transparent/);
+  assert.match(neu, /\.jluxe-location-picker-option:is\(:hover,\[aria-selected="true"\]\)\s*\{[^}]*background:[^}]*color:\s*var\(--neu-accent-dark\);[^}]*box-shadow:\s*none;/s);
   assert.match(neu, /\.jluxe-location-picker-close\s*\{[^}]*box-shadow:\s*var\(--neu-inset\)/s);
   assert.match(neu, /padding-block:\s*14px 18px/);
   assert.match(neu, /\.jluxe-checkout-summary #order_review[\s\S]*\.jluxe-checkout-panel #payment[\s\S]*box-shadow:\s*none !important/);
@@ -41,10 +52,11 @@ test("neumorphic picker, homepage sliders and nested checkout surfaces are refin
   root.walkRules((rule) => assert.ok(rule.selectors.every((selector) => selector.includes("body.jluxe-design-neumorphism")), `unscoped neumorphism selector: ${rule.selector}`));
 });
 
-test("mobile quick-add exposes loading, green success and an 1800ms return", () => {
-  assert.match(woo, /\.jluxe-product-card-cta\.add_to_cart_button[\s\S]*setAttribute\("aria-busy", "true"\)/);
-  assert.match(woo, /button\.removeAttribute\("aria-busy"\)/);
-  assert.match(woo, /button\._jluxeAddedTimer = window\.setTimeout\([\s\S]*\}, 1800\)/);
-  assert.match(storefront, /add_to_cart_button\[aria-busy="true"\]::after[\s\S]*animation: jluxe-quick-add-spin/);
-  assert.match(storefront, /\.jluxe-btn-added\s*\{[^}]*background:\s*#16803c !important/);
+test("mobile quick-add ignores unavailable buttons and has a six-second loading safeguard", () => {
+  assert.match(woo, /target\.classList\.contains\("is-unavailable"\)[\s\S]*target\.getAttribute\("aria-disabled"\) === "true"\) return/);
+  assert.match(woo, /target\._jluxeBusyTimer = window\.setTimeout\([\s\S]*\}, 6000\)/);
+  assert.match(woo, /target\.removeAttribute\("aria-busy"\);[\s\S]*target\._jluxeBusyObserver\.disconnect\(\)/);
+  assert.match(woo, /button\._jluxeBusyTimer\)[\s\S]*button\._jluxeBusyObserver\)[\s\S]*button\.removeAttribute\("aria-busy"\)/);
+  assert.match(storefront, /\.jluxe-product-card-cta\.add_to_cart_button\[aria-busy="true"\]\s*\{[^}]*color:\s*hsl\(var\(--primary-foreground, 0 0% 100%\)\)/);
+  assert.match(storefront, /\.jluxe-product-card-cta\.add_to_cart_button\[aria-busy="true"\]::after[\s\S]*color:\s*hsl\(var\(--primary-foreground, 0 0% 100%\)\)/);
 });

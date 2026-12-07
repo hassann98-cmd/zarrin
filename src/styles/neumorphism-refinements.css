@@ -1070,13 +1070,22 @@ body.jluxe-design-neumorphism .jluxe-location-picker-panel {
 body.jluxe-design-neumorphism .jluxe-location-picker-panel { border-radius: 22px 22px 0 0; }
 body.jluxe-design-neumorphism .jluxe-location-picker-option {
   min-height: 44px;
+  border: 0;
   border-radius: 12px;
+  background: transparent;
   color: var(--neu-ink);
+  box-shadow: none;
   transition: background-color .16s ease, color .16s ease;
+}
+body.jluxe-design-neumorphism .jluxe-location-picker-option:active {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 body.jluxe-design-neumorphism .jluxe-location-picker-option:is(:hover,[aria-selected="true"]) {
   background: color-mix(in srgb, var(--neu-accent) 7%, var(--neu-surface));
   color: var(--neu-accent-dark);
+  box-shadow: none;
 }
 body.jluxe-design-neumorphism .jluxe-location-picker-close {
   border: 1px solid rgba(255,255,255,.8);

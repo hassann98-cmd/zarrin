@@ -2197,6 +2197,7 @@ function jluxeEnhanceShopSort(root) {
 		var preservePosted = !!(stateSelect.hasAttribute("data-jluxe-preserve-checkout-location") || citySelect.hasAttribute("data-jluxe-preserve-checkout-location"));
 		var provinceCodesByName = provinceCodeByName;
 		function province() { return String(stateSelect.value || "").trim().toUpperCase(); }
+		function isNumericProvince(code) { return /^\d+$/.test(String(code || "").trim()); }
 		function provinceMapKey(code) {
 			var settings = window.JLuxeThemeSettings || {};
 			if (settings.iranCities && typeof settings.iranCities === "object" && Object.keys(settings.iranCities).length) {
@@ -2961,12 +2962,16 @@ function jluxeEnhanceShopSort(root) {
 				}
 				return list;
 			}
+			function cityMapPending() {
+				var currentState = province();
+				return hasProvinceValue() && !isNumericProvince(currentState) && !fieldOptions(citySelect, "city").length && !locationMapLoaded && !hasLocalizedCityMap && !!locationDataUrl;
+			}
 			function refreshButtons() {
 				var stateOption = stateSelect.options[stateSelect.selectedIndex];
 				var cityOption = citySelect.options[citySelect.selectedIndex];
 				stateTrigger.querySelector("[data-jluxe-location-value]").textContent = stateOption && stateSelect.value ? stateOption.textContent.trim() : "استان را انتخاب کنید";
 				cityTrigger.querySelector("[data-jluxe-location-value]").textContent = cityOption && citySelect.value && !isPrompt(cityOption) ? cityOption.textContent.trim() : (hasProvinceValue() ? "شهر را انتخاب کنید" : "ابتدا استان را انتخاب کنید");
-				cityTrigger.disabled = citySelect.disabled || !hasProvinceValue();
+				cityTrigger.disabled = (citySelect.disabled && !cityMapPending()) || !hasProvinceValue();
 				cityTrigger.setAttribute("aria-disabled", cityTrigger.disabled ? "true" : "false");
 				[stateTrigger, cityTrigger].forEach(function (trigger) {
 					trigger.setAttribute("aria-invalid", rowFor(trigger === stateTrigger ? stateSelect : citySelect).classList.contains("woocommerce-invalid") ? "true" : "false");
@@ -3001,7 +3006,7 @@ function jluxeEnhanceShopSort(root) {
 				if (restoreFocus && trigger && trigger.focus) trigger.focus();
 			}
 			function openPicker(kind, trigger) {
-				if (kind === "city" && (citySelect.disabled || !hasProvinceValue())) return;
+				if (kind === "city" && ((citySelect.disabled && !cityMapPending()) || !hasProvinceValue())) return;
 				activeKind = kind;
 				activeTrigger = trigger;
 				var select = kind === "state" ? stateSelect : citySelect;
@@ -3015,7 +3020,7 @@ function jluxeEnhanceShopSort(root) {
 						return { value: code, label: normalizedName };
 					});
 				}
-				var mapPending = kind === "city" && externalControl(province()) && !fieldOptions(citySelect, "city").length && !locationMapLoaded && !hasLocalizedCityMap;
+				var mapPending = kind === "city" && cityMapPending();
 				if (mapPending) {
 					optionsHost.dataset.loading = "1";
 					loadingState.hidden = false;
@@ -3793,20 +3798,25 @@ function jluxeEnhanceShopSort(root) {
 
 	document.addEventListener("click", function (event) {
 		var target = event.target && event.target.closest ? event.target.closest(".jluxe-product-card-cta.add_to_cart_button") : null;
-		if (target && window.innerWidth < 768) {
-			target.setAttribute("aria-busy", "true");
-			if (window.MutationObserver) {
-				if (target._jluxeBusyObserver) target._jluxeBusyObserver.disconnect();
-				target._jluxeBusyObserver = new MutationObserver(function () {
-					if (!target.classList.contains("loading")) {
-						target.removeAttribute("aria-busy");
-						target._jluxeBusyObserver.disconnect();
-						target._jluxeBusyObserver = null;
-					}
-				});
-				target._jluxeBusyObserver.observe(target, { attributes: true, attributeFilter: ["class"] });
-			}
+		if (!target || window.innerWidth >= 768 || target.classList.contains("is-unavailable") || target.classList.contains("disabled") || target.disabled || target.getAttribute("aria-disabled") === "true") return;
+		if (target._jluxeBusyTimer) { window.clearTimeout(target._jluxeBusyTimer); target._jluxeBusyTimer = null; }
+		if (target._jluxeBusyObserver) { target._jluxeBusyObserver.disconnect(); target._jluxeBusyObserver = null; }
+		target.setAttribute("aria-busy", "true");
+		if (window.MutationObserver) {
+			target._jluxeBusyObserver = new MutationObserver(function () {
+				if (!target.classList.contains("loading")) {
+					target.removeAttribute("aria-busy");
+					target._jluxeBusyObserver.disconnect();
+					target._jluxeBusyObserver = null;
+				}
+			});
+			target._jluxeBusyObserver.observe(target, { attributes: true, attributeFilter: ["class"] });
 		}
+		target._jluxeBusyTimer = window.setTimeout(function () {
+			target.removeAttribute("aria-busy");
+			if (target._jluxeBusyObserver) { target._jluxeBusyObserver.disconnect(); target._jluxeBusyObserver = null; }
+			target._jluxeBusyTimer = null;
+		}, 6000);
 	}, true);
 
 	window.jQuery(document.body).on("added_to_cart", function (event, fragments, cartHash, $button, cartSnapshot) {
@@ -3858,6 +3868,8 @@ function jluxeEnhanceShopSort(root) {
 		(بجِ سبد/مینی‌کارت توسطِ رویدادِ jluxe:cart-updatedِ همین هندلر —
 		چند خط پایین‌تر — از مسیرِ REST رفرش می‌شود.) */
 		if (button && button.classList && button.classList.contains("add_to_cart_button")) {
+			if (button._jluxeBusyTimer) { window.clearTimeout(button._jluxeBusyTimer); button._jluxeBusyTimer = null; }
+			if (button._jluxeBusyObserver) { button._jluxeBusyObserver.disconnect(); button._jluxeBusyObserver = null; }
 			button.removeAttribute("aria-busy");
 			if (button._jluxeAddedTimer) { window.clearTimeout(button._jluxeAddedTimer); button._jluxeAddedTimer = null; }
 			if (button.dataset.jluxeOrigHtml === undefined) { button.dataset.jluxeOrigHtml = button.innerHTML; }
