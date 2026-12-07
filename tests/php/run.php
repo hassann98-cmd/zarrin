@@ -3,6 +3,7 @@
 if ( PHP_SAPI !== 'cli' ) { http_response_code( 404 ); exit; }
 /** Isolated regressions, real theme functions and mocked WordPress/WooCommerce I/O. */
 require __DIR__ . '/stubs.php';
+if ( ! defined( 'JLUXE_TESTING' ) ) { define( 'JLUXE_TESTING', true ); }
 require ABSPATH . 'functions.php';
 function check($condition, $message) {
 	if (!$condition) { throw new RuntimeException('FAIL: '.$message); }
@@ -6394,6 +6395,7 @@ $r88_old_attachment_metadata = $GLOBALS['attachment_metadata'] ?? null;
 $GLOBALS['attachment_id_by_url'] = array( 'https://logo.samandehi.ir/logo.aspx?id=2' => 88102 );
 $GLOBALS['attachment_metadata'] = array( 88102 => array( 'width' => 88, 'height' => 44 ) ) + ( is_array( $r88_old_attachment_metadata ) ? $r88_old_attachment_metadata : array() );
 update_test_settings( $r88_settings );
+jluxe_refresh_site_trust_badge_dimensions_cache( $r88_settings['footer'] );
 ob_start();
 jluxe_render_site_trust_badges();
 $r88_badges = (string) ob_get_clean();

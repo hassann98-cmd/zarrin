@@ -152,6 +152,7 @@ class ProductManagerTestProduct extends WC_Product {
 	public function save() { $GLOBALS['product_manager_saves'][] = $this->id; return $this->id; }
 }
 
+if ( ! defined( 'JLUXE_TESTING' ) ) { define( 'JLUXE_TESTING', true ); }
 require dirname( __DIR__, 2 ) . '/functions.php';
 
 function product_manager_check( $condition, $message ) {

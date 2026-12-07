@@ -57,11 +57,11 @@
   white-space: nowrap;
   box-shadow: 0 3px 10px rgba(47, 107, 82, 0.08);
   transition:
-    background-color var(--jluxe-categories-motion-duration, 180ms) ease,
-    border-color var(--jluxe-categories-motion-duration, 180ms) ease,
-    color var(--jluxe-categories-motion-duration, 180ms) ease,
-    box-shadow var(--jluxe-categories-motion-duration, 180ms) ease,
-    transform var(--jluxe-categories-motion-duration, 180ms) ease;
+    background-color var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    border-color var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    color var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    box-shadow var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    transform var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1);
 }
 
 #masthead #jluxe-header-categories-menu .jluxe-header-categories-icon {
@@ -75,9 +75,9 @@
   background: var(--jluxe-categories-icon-bg, #2F6B52);
   color: var(--jluxe-categories-icon-color, #FFFFFF);
   transition:
-    background-color var(--jluxe-categories-motion-duration, 180ms) ease,
-    color var(--jluxe-categories-motion-duration, 180ms) ease,
-    transform var(--jluxe-categories-motion-duration, 180ms) ease;
+    background-color var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    color var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    transform var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1);
 }
 
 #masthead #jluxe-header-categories-menu .jluxe-header-categories-icon svg {
@@ -100,17 +100,17 @@
   background: transparent;
   color: var(--jluxe-categories-accent, #C2410C);
   transition:
-    background-color var(--jluxe-categories-motion-duration, 180ms) ease,
-    border-color var(--jluxe-categories-motion-duration, 180ms) ease,
-    color var(--jluxe-categories-motion-duration, 180ms) ease,
-    transform var(--jluxe-categories-motion-duration, 180ms) ease;
+    background-color var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    border-color var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    color var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    transform var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1);
 }
 
 #masthead #jluxe-header-categories-menu .jluxe-header-categories-chevron {
   display: block;
   width: 0.875rem;
   height: 0.875rem;
-  transition: transform var(--jluxe-categories-motion-duration, 180ms) ease;
+  transition: transform var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1);
 }
 
 #masthead #jluxe-header-categories-menu > .jluxe-header-categories-menu__inner > .jluxe-header-categories-toggle {
@@ -126,11 +126,11 @@
   color: var(--jluxe-categories-accent, #C2410C);
   cursor: pointer;
   transition:
-    background-color var(--jluxe-categories-motion-duration, 180ms) ease,
-    border-color var(--jluxe-categories-motion-duration, 180ms) ease,
-    color var(--jluxe-categories-motion-duration, 180ms) ease,
-    box-shadow var(--jluxe-categories-motion-duration, 180ms) ease,
-    transform var(--jluxe-categories-motion-duration, 180ms) ease;
+    background-color var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    border-color var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    color var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    box-shadow var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    transform var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1);
 }
 
 #masthead #jluxe-header-categories-menu .jluxe-header-categories-toggle .jluxe-header-categories-chevron {
@@ -189,7 +189,7 @@
   border-radius: 2px;
   background: var(--jluxe-categories-accent, #C2410C);
   content: "";
-  transition: width var(--jluxe-categories-motion-duration, 180ms) ease;
+  transition: width var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1);
 }
 
 #masthead #jluxe-header-categories-menu[data-trigger-effect="underline"]:hover .jluxe-header-categories-trigger::after,
@@ -242,8 +242,8 @@
   pointer-events: none;
   transform: translateY(0);
   transition:
-    opacity var(--jluxe-categories-motion-duration, 180ms) ease,
-    transform var(--jluxe-categories-motion-duration, 180ms) ease,
+    opacity var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
+    transform var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1),
     visibility 0s linear var(--jluxe-categories-motion-duration, 180ms);
 }
 
@@ -309,7 +309,7 @@
 #masthead #jluxe-header-categories-menu .jluxe-header-categories-panel__link {
   color: var(--jluxe-categories-panel-text, #1F2937);
   text-decoration: none;
-  transition: color var(--jluxe-categories-motion-duration, 180ms) ease;
+  transition: color var(--jluxe-categories-motion-duration, 180ms) cubic-bezier(.32, .72, 0, 1);
 }
 
 #masthead #jluxe-header-categories-menu .jluxe-header-categories-panel__link:hover,

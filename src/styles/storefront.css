@@ -5869,6 +5869,17 @@ body.jluxe-has-sticky-cta { padding-bottom: 4.75rem; }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
 }
+/* Lenis owns desktop document scrolling; avoid stacking native smooth-scroll. */
+html.lenis { scroll-behavior: auto !important; }
+/* Coarse-pointer devices retain native touch scrolling and browser edge behavior. */
+@media (pointer: coarse) {
+  html, body { overscroll-behavior-y: auto; }
+}
+/* Fast, native-feeling taps without the platform's default flash. */
+:is(a, button, [role="button"], summary, input[type="button"], input[type="submit"], .jluxe-product-card, .jluxe-category-showcase-card) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
 
 /* =======================================================================
    1.55.10 — بازطراحیِ «دیدگاه کاربران» با زبانِ طراحیِ مرجع کاربر:
@@ -8051,7 +8062,7 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
 .jluxe-recent-card__media[data-empty-image="true"]::after { color: hsl(var(--primary) / .42); content: "◇"; font-size: 38px; font-weight: 300; }
 .jluxe-recent-card__image { display: block; width: 100%; height: 100%; aspect-ratio: 1 / 1; object-fit: contain; padding: 13px; transition: transform .25s ease; }
 .jluxe-recent-card__image[hidden] { display: none; }
-.jluxe-recent-card__stock { position: absolute; inset-block-start: 9px; inset-inline-start: 9px; display: inline-flex; align-items: center; gap: 5px; min-height: 25px; border: 1px solid hsl(var(--border) / .72); border-radius: 999px; background: hsl(var(--surface) / .94); color: hsl(var(--text-muted)); padding: 4px 9px; font-size: 10px; font-weight: 700; line-height: 1.4; backdrop-filter: blur(8px); }
+.jluxe-recent-card__stock { position: absolute; inset-block-start: 9px; inset-inline-start: 9px; display: inline-flex; align-items: center; gap: 5px; min-height: 25px; border: 1px solid hsl(var(--border) / .72); border-radius: 999px; background: hsl(var(--surface) / .94); color: hsl(var(--text-muted)); padding: 4px 9px; font-size: 10px; font-weight: 700; line-height: 1.4; }
 .jluxe-recent-card__stock::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
 .jluxe-recent-card__stock.is-in-stock { border-color: hsl(var(--success) / .18); background: hsl(var(--success) / .1); color: hsl(var(--success)); }
 .jluxe-recent-card__stock.is-out-of-stock { border-color: hsl(var(--error) / .18); background: hsl(var(--error) / .1); color: hsl(var(--error)); }
@@ -9127,6 +9138,9 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
 .jluxe-mobile-search-dialog { z-index: 220; }
 
 /* Inline search/sort popovers clear the dock; full-screen search/dialog layers are promoted further below. */
+/* iOS-like eased motion on the existing drawer surfaces; paint and dimensions stay unchanged. */
+.jluxe-mobile-drawer-backdrop,
+.jluxe-mobile-drawer-panel { transition-timing-function: cubic-bezier(.32, .72, 0, 1); }
 /* Mobile drawers cover both the sticky header and dock; their own close buttons/backdrop dismiss them. */
 @media (max-width: 767.98px) {
   #masthead .jluxe-header-bar {
@@ -9339,7 +9353,7 @@ body .jluxe-add-progress [data-state="success"]::before{content:'✓';display:in
 
 /* Keep the switch's painted and interactive surfaces identical after mobile scrolling. */
 
-.jluxe-product-card-swatches{position:absolute;inset-inline-start:8px;bottom:8px;z-index:2;display:flex;align-items:center;gap:4px;padding:4px 6px;border:1px solid hsl(var(--border)/.7);border-radius:99px;background:hsl(var(--surface)/.86);backdrop-filter:blur(6px);transition:opacity .2s}
+.jluxe-product-card-swatches{position:absolute;inset-inline-start:8px;bottom:8px;z-index:2;display:flex;align-items:center;gap:4px;padding:4px 6px;border:1px solid hsl(var(--border)/.7);border-radius:99px;background:hsl(var(--surface)/.86);transition:opacity .2s}
 .jluxe-product-card-swatches [role=img]{display:block;width:10px;height:10px;flex:none;overflow:hidden;border:1px solid hsl(var(--foreground)/.18);border-radius:50%}
 .jluxe-product-card-swatches img{display:block;width:100%;height:100%;object-fit:cover}
 .jluxe-product-card-swatches__more{font-size:10px;font-weight:700;line-height:1;color:hsl(var(--foreground))}

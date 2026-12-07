@@ -319,7 +319,31 @@ function jluxe_related_product_date_timestamp( int $product_id, $product = null 
 /** Fetch products without changing WooCommerce's configured ordering. */
 function jluxe_get_products_in_query_order( array $args ): array {
 	$products = wc_get_products( $args );
-	return is_array( $products ) ? $products : array();
+	$products = is_array( $products ) ? $products : array();
+	$is_homepage = ( function_exists( 'is_front_page' ) && is_front_page() )
+		|| ( function_exists( 'jluxe_visual_builder_preview_request_is_authorized' ) && jluxe_visual_builder_preview_request_is_authorized() );
+	if ( $is_homepage && function_exists( '_prime_post_caches' ) ) {
+		$attachment_ids = array();
+		foreach ( $products as $product ) {
+			if ( ! $product instanceof WC_Product ) {
+				continue;
+			}
+			$image_id = absint( $product->get_image_id() );
+			if ( $image_id ) {
+				$attachment_ids[] = $image_id;
+			}
+			foreach ( array_slice( (array) $product->get_gallery_image_ids(), 0, 4 ) as $gallery_id ) {
+				if ( $gallery_id = absint( $gallery_id ) ) {
+					$attachment_ids[] = $gallery_id;
+				}
+			}
+		}
+		$attachment_ids = array_values( array_unique( $attachment_ids ) );
+		if ( $attachment_ids ) {
+			_prime_post_caches( $attachment_ids, false, true );
+		}
+	}
+	return $products;
 }
 
 /** Sort automatic related products by availability, then publication date. */

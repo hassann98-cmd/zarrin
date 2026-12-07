@@ -15,7 +15,9 @@ define( 'JLUXE_ASSET_DIR', JLUXE_THEME_DIR . '/assets/compiled' );
 define( 'JLUXE_ASSET_URI', JLUXE_THEME_URI . '/assets/compiled' );
 
 require_once JLUXE_THEME_DIR . '/inc/responsive-images.php';
-require_once JLUXE_THEME_DIR . '/inc/theme-upload-overwrite-guard.php';
+if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
+	require_once JLUXE_THEME_DIR . '/inc/theme-upload-overwrite-guard.php';
+}
 
 /**
  * Theme supports.
@@ -810,9 +812,12 @@ require_once JLUXE_THEME_DIR . '/inc/ai-comments.php';
 require_once JLUXE_THEME_DIR . '/inc/order-tracking.php';
 require_once JLUXE_THEME_DIR . '/inc/order-label.php';
 require_once JLUXE_THEME_DIR . '/inc/invoice.php';
-require_once JLUXE_THEME_DIR . '/inc/product-manager.php';
+if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
+	// These modules register only wp-admin screens and admin-post/wp_ajax handlers.
+	require_once JLUXE_THEME_DIR . '/inc/product-manager.php';
+	require_once JLUXE_THEME_DIR . '/inc/site-diagnosis.php';
+}
 require_once JLUXE_THEME_DIR . '/inc/required-pages.php';
-require_once JLUXE_THEME_DIR . '/inc/site-diagnosis.php';
 /*
  * افزونه‌ی «ویرایشگر/بهینه‌سازِ تصویر» (inc/image-optimizer.php + inc/image-optimizer/)
  * طبقِ درخواستِ صریحِ کاربر کاملاً از پوسته حذف شد — داشت تصاویرِ محصولات

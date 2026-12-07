@@ -871,6 +871,11 @@ body.jluxe-design-neumorphism.woocommerce-cart .jluxe-cart-actions .jluxe-checko
     transform: translateY(1px);
   }
 }
+/* Press feedback is composited as a small transform; preserve the existing inset shadow, but apply it without a slow shadow tween. */
+body.jluxe-design-neumorphism :is(button, .button, .wp-element-button, [role="button"], input[type="submit"], input[type="button"]):active:not(:disabled) {
+  transition: transform 120ms cubic-bezier(.32, .72, 0, 1), box-shadow 0ms;
+  transform: scale(.97) !important;
+}
 @media (prefers-reduced-motion: reduce) {
   body.jluxe-design-neumorphism *,
   body.jluxe-design-neumorphism *::before,

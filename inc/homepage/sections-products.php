@@ -3,6 +3,80 @@ defined( 'ABSPATH' ) || exit;
 
 /** Homepage product-section renderers and WooCommerce queries. */
 
+/** Bump the short-lived popularity-ID cache after product or order changes. */
+function jluxe_invalidate_homepage_bestseller_cache(): void {
+	update_option( 'jluxe_home_bestseller_cache_version', (string) microtime( true ), false );
+}
+add_action( 'woocommerce_update_product', 'jluxe_invalidate_homepage_bestseller_cache' );
+add_action( 'woocommerce_product_set_stock', 'jluxe_invalidate_homepage_bestseller_cache' );
+add_action( 'woocommerce_order_status_changed', 'jluxe_invalidate_homepage_bestseller_cache' );
+add_action( 'updated_post_meta', static function ( $meta_id, $post_id, $meta_key ): void {
+	if ( 'total_sales' === $meta_key && 'product' === get_post_type( $post_id ) ) {
+		jluxe_invalidate_homepage_bestseller_cache();
+	}
+}, 10, 3 );
+
+/**
+ * Read a small bestseller ID list from WooCommerce's indexed lookup table.
+ * Null means the lookup table is unavailable and callers should use WooCommerce's fallback query.
+ *
+ * @return array<int, WC_Product>|null
+ */
+function jluxe_get_homepage_bestsellers_from_lookup( int $limit, string $category_slug = '' ): ?array {
+	global $wpdb;
+	if ( ! isset( $wpdb ) || ! method_exists( $wpdb, 'get_var' ) || ! method_exists( $wpdb, 'get_col' ) ) {
+		return null;
+	}
+	$table = $wpdb->prefix . 'wc_product_meta_lookup';
+	$exists = get_transient( 'jluxe_home_product_lookup_exists' );
+	if ( false === $exists ) {
+		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table ? '1' : '0';
+		set_transient( 'jluxe_home_product_lookup_exists', $exists, DAY_IN_SECONDS );
+	}
+	if ( '1' !== (string) $exists ) {
+		return null;
+	}
+
+	$limit = max( 1, min( 48, $limit ) );
+	$version = (string) get_option( 'jluxe_home_bestseller_cache_version', '1' );
+	$cache_key = 'jluxe_home_bestseller_' . md5( $version . '|' . $limit . '|' . $category_slug );
+	$product_ids = get_transient( $cache_key );
+	if ( false === $product_ids ) {
+		$visibility_ids = function_exists( 'wc_get_product_visibility_term_ids' ) ? wc_get_product_visibility_term_ids() : array();
+		$hidden_ids = array_values( array_filter( array_map( 'absint', array(
+			$visibility_ids['exclude-from-catalog'] ?? 0,
+			$visibility_ids['exclude-from-search'] ?? 0,
+		) ) ) );
+		$hidden_sql = $hidden_ids ? ' AND NOT EXISTS (SELECT 1 FROM ' . $wpdb->term_relationships . ' tr JOIN ' . $wpdb->term_taxonomy . ' tt ON tt.term_taxonomy_id = tr.term_taxonomy_id WHERE tr.object_id = p.ID AND tt.taxonomy = \'product_visibility\' AND tt.term_id IN (' . implode( ',', $hidden_ids ) . '))' : '';
+		$category_sql = '';
+		if ( '' !== $category_slug ) {
+			$category = get_term_by( 'slug', sanitize_title( $category_slug ), 'product_cat' );
+			if ( ! $category || is_wp_error( $category ) ) {
+				return array();
+			}
+			$category_sql = $wpdb->prepare(
+				' AND EXISTS (SELECT 1 FROM ' . $wpdb->term_relationships . ' ctr JOIN ' . $wpdb->term_taxonomy . ' ctt ON ctt.term_taxonomy_id = ctr.term_taxonomy_id WHERE ctr.object_id = p.ID AND ctt.taxonomy = %s AND ctt.term_id = %d)',
+				'product_cat',
+				(int) $category->term_id
+			);
+		}
+		$sql = $wpdb->prepare(
+			'SELECT l.product_id FROM ' . $table . ' l INNER JOIN ' . $wpdb->posts . ' p ON p.ID = l.product_id WHERE p.post_type = %s AND p.post_status = %s AND l.stock_status = %s AND l.total_sales > 0' . $hidden_sql . $category_sql . ' ORDER BY l.total_sales DESC, p.ID DESC LIMIT %d',
+			'product',
+			'publish',
+			'instock',
+			$limit
+		);
+		$product_ids = array_values( array_filter( array_map( 'absint', (array) $wpdb->get_col( $sql ) ) ) );
+		set_transient( $cache_key, $product_ids, 10 * MINUTE_IN_SECONDS );
+	}
+	if ( ! $product_ids ) {
+		return array();
+	}
+	$products = wc_get_products( array( 'include' => $product_ids, 'orderby' => 'include', 'limit' => count( $product_ids ), 'status' => 'publish' ) );
+	return is_array( $products ) ? $products : array();
+}
+
 /** A featured homepage card is eligible only when WooCommerce reports it truly in stock. */
 function jluxe_homepage_featured_product_is_available( $product ): bool {
 	return $product instanceof WC_Product &&
@@ -43,6 +117,7 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 		'orderby'  => 'date',
 		'order'    => 'DESC',
 	);
+	$products = null;
 
 	switch ( $section['query'] ?? 'newest' ) {
 		case 'sale':
@@ -52,9 +127,13 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 			}
 			break;
 		case 'bestseller':
-			$args['orderby']  = 'meta_value_num';
-			$args['meta_key'] = 'total_sales'; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-			$args['order']    = 'DESC';
+			$category_slug = ! empty( $section['category'] ) ? sanitize_title( (string) $section['category'] ) : '';
+			$products = jluxe_get_homepage_bestsellers_from_lookup( $count, $category_slug );
+			if ( null === $products ) {
+				$args['orderby']  = 'meta_value_num';
+				$args['meta_key'] = 'total_sales'; // Fallback for stores without WooCommerce's lookup table.
+				$args['order']    = 'DESC';
+			}
 			break;
 		case 'featured':
 			$count                = max( 2, min( 16, absint( $count ) ) );
@@ -73,7 +152,9 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 		$args['category'] = array( sanitize_title( $section['category'] ) );
 	}
 
-	$products = jluxe_get_products_in_query_order( $args );
+	if ( null === $products ) {
+		$products = jluxe_get_products_in_query_order( $args );
+	}
 	if ( 'featured' === ( $section['query'] ?? 'newest' ) ) {
 		$products = array_values( array_filter( (array) $products, 'jluxe_homepage_featured_product_is_available' ) );
 		$products = array_slice( $products, 0, $count );

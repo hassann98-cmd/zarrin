@@ -159,6 +159,7 @@ function jluxe_save_swatch_term_meta( int $term_id ): void {
  * چاپ می‌کند. همه‌ی شکل‌های معتبرِ مقدار را روی taxonomy واقعی امتحان می‌کنیم.
  */
 function jluxe_get_attribute_term( string $attribute_name, string $value ): ?object {
+	static $term_indexes = array();
 	$taxonomies = array_values( array_unique( array( $attribute_name, rawurldecode( $attribute_name ) ) ) );
 	$decoded    = rawurldecode( $value );
 	$slug_values = array( $value, $decoded );
@@ -169,23 +170,41 @@ function jluxe_get_attribute_term( string $attribute_name, string $value ): ?obj
 	$name_values = array_values( array_unique( array( $value, $decoded ) ) );
 
 	foreach ( $taxonomies as $taxonomy ) {
-		if ( 0 !== strpos( $taxonomy, 'pa_' ) ) {
+		if ( 0 !== strpos( $taxonomy, 'pa_' ) || ( function_exists( 'taxonomy_exists' ) && ! taxonomy_exists( $taxonomy ) ) ) {
 			continue;
 		}
-		if ( function_exists( 'taxonomy_exists' ) && ! taxonomy_exists( $taxonomy ) ) {
-			continue;
+		if ( ! array_key_exists( $taxonomy, $term_indexes ) ) {
+			$term_indexes[ $taxonomy ] = array( 'slug' => array(), 'name' => array() );
+			$terms = function_exists( 'get_terms' ) ? get_terms( array( 'taxonomy' => $taxonomy, 'hide_empty' => false ) ) : array();
+			if ( is_array( $terms ) && ! is_wp_error( $terms ) ) {
+				foreach ( $terms as $term ) {
+					if ( ! is_object( $term ) || ! isset( $term->slug, $term->name ) ) {
+						continue;
+					}
+					$term_indexes[ $taxonomy ]['slug'][ (string) $term->slug ] = $term;
+					$term_indexes[ $taxonomy ]['name'][ (string) $term->name ] = $term;
+				}
+			}
 		}
-
 		foreach ( $slug_values as $slug ) {
-			$term = get_term_by( 'slug', $slug, $taxonomy );
-			if ( is_object( $term ) && ! is_wp_error( $term ) ) {
-				return $term;
+			if ( isset( $term_indexes[ $taxonomy ]['slug'][ $slug ] ) ) {
+				return $term_indexes[ $taxonomy ]['slug'][ $slug ];
 			}
 		}
 		foreach ( $name_values as $name ) {
-			$term = get_term_by( 'name', $name, $taxonomy );
-			if ( is_object( $term ) && ! is_wp_error( $term ) ) {
-				return $term;
+			if ( isset( $term_indexes[ $taxonomy ]['name'][ $name ] ) ) {
+				return $term_indexes[ $taxonomy ]['name'][ $name ];
+			}
+		}
+		// Keep compatibility with environments/plugins that don't expose a complete get_terms result.
+		if ( ! $term_indexes[ $taxonomy ]['slug'] && ! $term_indexes[ $taxonomy ]['name'] ) {
+			foreach ( $slug_values as $slug ) {
+				$term = get_term_by( 'slug', $slug, $taxonomy );
+				if ( is_object( $term ) && ! is_wp_error( $term ) ) { return $term; }
+			}
+			foreach ( $name_values as $name ) {
+				$term = get_term_by( 'name', $name, $taxonomy );
+				if ( is_object( $term ) && ! is_wp_error( $term ) ) { return $term; }
 			}
 		}
 	}

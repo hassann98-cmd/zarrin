@@ -97,7 +97,8 @@ test('page CSS uses native opt-in, no reduced-motion animations, and no fake pro
   assert.match(css, /jluxe-page-in 100ms/);
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /navigation: none/);
-  assert.match(css, /outline-color:color-mix\(in srgb,currentColor 28%,transparent\)/);
+  assert.match(css, /a\.jluxe-navigation-pressed\{transform:scale\(\.975\);opacity:\.92;transition:transform 120ms cubic-bezier\(\.32,\.72,0,1\),opacity 120ms ease;/);
+  assert.match(css, /a\.jluxe-navigation-pressed:focus-visible\{outline:2px solid color-mix\(in srgb,currentColor 38%,transparent\);outline-offset:2px;/);
   assert.doesNotMatch(script, /preventDefault\(|pushState\(|innerHTML|\bfetch\(/);
 });
 

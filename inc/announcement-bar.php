@@ -479,26 +479,41 @@ function jluxe_render_announcement_bar(): void {
 		var sticky = bar.getAttribute('data-sticky') === '1';
 		var adminBar = document.getElementById('wpadminbar');
 		var scrollFramePending = false;
+		var cachedHeight = null;
+		var cachedStickyHeight = null;
 		var getAdminBarHeight = function () {
 			return adminBar ? Math.max(0, adminBar.getBoundingClientRect().height) : 0;
 		};
-		var updateHeaderOffset = function () {
+		var setRootPixelValue = function (property, value, cachedValue) {
+			if (cachedValue === value) return cachedValue;
+			root.style.setProperty(property, value + 'px');
+			return value;
+		};
+		var updateMeasuredHeight = function () {
 			var height = bar.hidden ? 0 : Math.max(0, bar.getBoundingClientRect().height);
+			cachedHeight = setRootPixelValue('--jluxe-announcement-height', height, cachedHeight);
+			return height;
+		};
+		var updateHeaderOffset = function (measureHeight) {
+			var height = measureHeight || null === cachedHeight ? updateMeasuredHeight() : cachedHeight;
 			var headerOffset = 0;
 			if (!bar.hidden) {
 				headerOffset = sticky
 					? height
 					: Math.max(0, bar.getBoundingClientRect().bottom - getAdminBarHeight());
 			}
-			root.style.setProperty('--jluxe-announcement-height', height + 'px');
-			root.style.setProperty('--jluxe-announcement-sticky-height', headerOffset + 'px');
+			cachedStickyHeight = setRootPixelValue('--jluxe-announcement-sticky-height', headerOffset, cachedStickyHeight);
 		};
 		var scheduleHeaderOffsetUpdate = function () {
 			if (scrollFramePending) return;
+			// Once the non-sticky bar has fully left the viewport, further scroll
+			// frames cannot change its offset. Wait for resize/observer or a return
+			// near the top before measuring it again.
+			if (!sticky && 0 === cachedStickyHeight && window.scrollY > cachedHeight) return;
 			scrollFramePending = true;
 			var applyUpdate = function () {
 				scrollFramePending = false;
-				updateHeaderOffset();
+				updateHeaderOffset(false);
 			};
 			if (window.requestAnimationFrame) window.requestAnimationFrame(applyUpdate);
 			else applyUpdate();
@@ -508,25 +523,25 @@ function jluxe_render_announcement_bar(): void {
 				if (window.sessionStorage.getItem(storageKey) === '1') bar.hidden = true;
 			} catch (error) {}
 		}
-		updateHeaderOffset();
+		updateHeaderOffset(true);
 		if (document.body) document.body.classList.add('jluxe-announcement-ready');
-		window.addEventListener('resize', updateHeaderOffset, { passive: true });
+		window.addEventListener('resize', function () { updateHeaderOffset(true); }, { passive: true });
 		if (!sticky) window.addEventListener('scroll', scheduleHeaderOffsetUpdate, { passive: true });
 		if ('ResizeObserver' in window) {
-			var resizeObserver = new ResizeObserver(updateHeaderOffset);
+			var resizeObserver = new ResizeObserver(function () { updateHeaderOffset(true); });
 			resizeObserver.observe(bar);
 			bar._jluxeAnnouncementResizeObserver = resizeObserver;
 		}
 		bar.querySelectorAll('img').forEach(function (image) {
-			image.addEventListener('load', updateHeaderOffset);
-			image.addEventListener('error', updateHeaderOffset);
+			image.addEventListener('load', function () { updateHeaderOffset(true); });
+			image.addEventListener('error', function () { updateHeaderOffset(true); });
 		});
-		if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateHeaderOffset);
+		if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { updateHeaderOffset(true); });
 		var dismissButton = bar.querySelector('[data-jluxe-announcement-dismiss]');
 		if (dismissButton) {
 			dismissButton.addEventListener('click', function () {
 				bar.hidden = true;
-				updateHeaderOffset();
+				updateHeaderOffset(true);
 				try { window.sessionStorage.setItem(storageKey, '1'); } catch (error) {}
 			});
 		}

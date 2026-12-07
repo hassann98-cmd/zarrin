@@ -604,11 +604,14 @@ function jluxe_render_homepage_brand_marquee( array $section ): void {
 						if ( empty( $logo_image['src'] ) ) {
 							continue;
 						}
-						$url = ! empty( $item['link'] ) ? $item['link'] : '';
-					?>
+		$url = ! empty( $item['link'] ) ? $item['link'] : '';
+		$logo_dimensions = ! empty( $logo_image['width'] ) && ! empty( $logo_image['height'] )
+			? ' width="' . absint( $logo_image['width'] ) . '" height="' . absint( $logo_image['height'] ) . '"'
+			: '';
+		?>
 						<div class="jluxe-brand-strip-item">
 							<?php if ( $url ) : ?><a href="<?php echo esc_url( $url ); ?>" class="jluxe-brand-strip-link" aria-label="<?php echo esc_attr( $item['title'] ?? 'برند' ); ?>"><?php endif; ?>
-								<span class="jluxe-brand-strip-logo"><img src="<?php echo esc_url( $logo_image['src'] ); ?>"<?php echo jluxe_responsive_image_attributes( $logo_image ); ?> alt="<?php echo esc_attr( $item['title'] ?? '' ); ?>" loading="lazy" class="<?php echo $gray ? 'is-gray' : ''; ?>" /></span>
+								<span class="jluxe-brand-strip-logo"><img src="<?php echo esc_url( $logo_image['src'] ); ?>"<?php echo $logo_dimensions; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- integer dimensions from the attachment helper. ?><?php echo jluxe_responsive_image_attributes( $logo_image ); ?> alt="<?php echo esc_attr( $item['title'] ?? '' ); ?>" loading="lazy" class="<?php echo $gray ? 'is-gray' : ''; ?>" /></span>
 							<?php if ( $url ) : ?></a><?php endif; ?>
 						</div>
 					<?php endforeach; ?>

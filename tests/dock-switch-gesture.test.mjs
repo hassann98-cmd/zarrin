@@ -80,6 +80,6 @@ test('single-product mobile navigation has an opaque, unblurred surface', () => 
     fs.readFileSync(new URL('../src/islands/MobileNav.js', import.meta.url), 'utf8'),
     fs.readFileSync(new URL('../src/islands/FloatingMobileNav.js', import.meta.url), 'utf8'),
   ]) {
-    assert.match(sourceText, /isSingleProduct \|\| style\.blur === false \? "none"/);
+    assert.match(sourceText, /isSingleProduct \|\| style\.blur === false(?: \|\| opaqueBackground)? \? "none"/);
   }
 });

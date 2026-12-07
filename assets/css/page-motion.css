@@ -28,7 +28,8 @@
 @keyframes jluxe-page-orbit{to{transform:rotate(360deg);}}
 @keyframes jluxe-page-breathe{50%{opacity:.55;transform:scale(.85);}}
 @keyframes jluxe-wait-enter{from{opacity:0;}to{opacity:1;}}
-a.jluxe-navigation-pressed{outline:2px solid rgba(0,0,0,.22);outline-color:color-mix(in srgb,currentColor 28%,transparent);outline-offset:-2px;opacity:.93;}
+a.jluxe-navigation-pressed{transform:scale(.975);opacity:.92;transition:transform 120ms cubic-bezier(.32,.72,0,1),opacity 120ms ease;}
+a.jluxe-navigation-pressed:focus-visible{outline:2px solid color-mix(in srgb,currentColor 38%,transparent);outline-offset:2px;}
 @media(prefers-reduced-motion: reduce){
  @view-transition { navigation: none; }
  ::view-transition-old(root),::view-transition-new(root),.jluxe-page-progress,.jluxe-page-orbit path{animation:none;}

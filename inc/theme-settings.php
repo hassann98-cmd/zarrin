@@ -3107,6 +3107,48 @@ function jluxe_get_mobile_logo_url(): string {
 	return ! empty( $image['src'] ) ? (string) $image['src'] : '';
 }
 
+/** Persist dimensions for configured trust-badge sources when footer settings are saved. */
+function jluxe_refresh_site_trust_badge_dimensions_cache( array $footer_settings ): void {
+	$cache  = array();
+	$badges = is_array( $footer_settings['trust_badges'] ?? null ) ? $footer_settings['trust_badges'] : array();
+	$urls   = array();
+
+	foreach ( $badges as $badge ) {
+		if ( ! is_array( $badge ) ) {
+			continue;
+		}
+		if ( ! empty( $badge['image_id'] ) ) {
+			$attachment_id = absint( $badge['image_id'] );
+			if ( $attachment_id && function_exists( 'wp_get_attachment_url' ) ) {
+				$url = wp_get_attachment_url( $attachment_id );
+				if ( $url ) {
+					$urls[ (string) $url ] = $attachment_id;
+				}
+			}
+		}
+		$html = (string) ( $badge['html'] ?? '' );
+		if ( preg_match_all( '#<img\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|\'([^\']+)\'|([^\s>]+))[^>]*>#i', $html, $matches, PREG_SET_ORDER ) ) {
+			foreach ( $matches as $match ) {
+				$url = html_entity_decode( $match[1] ?: ( $match[2] ?: $match[3] ), ENT_QUOTES, 'UTF-8' );
+				$urls[ $url ] = 0;
+			}
+		}
+	}
+
+	foreach ( $urls as $url => $attachment_id ) {
+		if ( ! $attachment_id && function_exists( 'attachment_url_to_postid' ) ) {
+			$attachment_id = absint( attachment_url_to_postid( $url ) );
+		}
+		$metadata = $attachment_id && function_exists( 'wp_get_attachment_metadata' ) ? wp_get_attachment_metadata( $attachment_id ) : array();
+		$width    = (int) ( $metadata['width'] ?? 0 );
+		$height   = (int) ( $metadata['height'] ?? 0 );
+		if ( $width > 0 && $height > 0 ) {
+			$cache[ $url ] = array( 'width' => $width, 'height' => $height );
+		}
+	}
+	update_option( 'jluxe_site_trust_badge_dimensions', $cache, false );
+}
+
 /**
  * قدیمی‌ترین/عمومی‌ترین HTML گواهی‌نامه‌ها اغلب بدون width/height ذخیره شده‌اند.
  * وقتی تصویر از کتابخانهٔ رسانهٔ وردپرس باشد، ابعاد ذاتی فایل را به <img> اضافه
@@ -3114,28 +3156,25 @@ function jluxe_get_mobile_logo_url(): string {
  * فایل‌هایی که attachment lookup نشوند عمداً دست‌نخورده می‌مانند.
  */
 function jluxe_add_site_trust_badge_image_dimensions( string $html ): string {
-	if ( false === stripos( $html, '<img' ) || ! function_exists( 'attachment_url_to_postid' ) || ! function_exists( 'wp_get_attachment_metadata' ) ) {
+	if ( false === stripos( $html, '<img' ) ) {
 		return $html;
 	}
+	$dimension_cache = get_option( 'jluxe_site_trust_badge_dimensions', array() );
+	$dimension_cache = is_array( $dimension_cache ) ? $dimension_cache : array();
 
 	return (string) preg_replace_callback(
-		'#<img\\b[^>]*>#i',
-		static function ( array $matches ): string {
+		'#<img\b[^>]*>#i',
+		static function ( array $matches ) use ( $dimension_cache ): string {
 			$tag = $matches[0];
-			if ( preg_match( '/\\b(?:width|height)\\s*=/i', $tag )
-				|| ! preg_match( '/\\bsrc\\s*=\\s*(?:"([^"]+)"|\'([^\']+)\'|([^\\s>]+))/i', $tag, $src_match ) ) {
+			if ( preg_match( '/\b(?:width|height)\s*=/i', $tag )
+				|| ! preg_match( '/\bsrc\s*=\s*(?:"([^"]+)"|\'([^\']+)\'|([^\s>]+))/i', $tag, $src_match ) ) {
 				return $tag;
 			}
 
 			$src = html_entity_decode( $src_match[1] ?: ( $src_match[2] ?: $src_match[3] ), ENT_QUOTES, 'UTF-8' );
-			$attachment_id = absint( attachment_url_to_postid( $src ) );
-			if ( ! $attachment_id ) {
-				return $tag;
-			}
-
-			$metadata = wp_get_attachment_metadata( $attachment_id );
-			$width    = (int) ( $metadata['width'] ?? 0 );
-			$height   = (int) ( $metadata['height'] ?? 0 );
+			$dimensions = $dimension_cache[ $src ] ?? array();
+			$width      = (int) ( $dimensions['width'] ?? 0 );
+			$height     = (int) ( $dimensions['height'] ?? 0 );
 			if ( $width < 1 || $height < 1 ) {
 				return $tag;
 			}

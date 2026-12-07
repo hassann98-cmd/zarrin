@@ -70,7 +70,8 @@ test("R404 real homepage renderers and product cards expose the requested presen
   const sections = read("inc/homepage/sections-products.php");
   const catalog = read("inc/homepage/sections-catalog.php");
   assert.match(product, /wc_product_class\( 'jluxe-product-card group relative flex flex-col/);
-  assert.match(product, /border border-border bg-surface transition-all/);
+  assert.match(product, /border border-border bg-surface transition-colors transition-transform duration-300/);
+  assert.doesNotMatch(product, /border border-border bg-surface transition-all/);
   assert.doesNotMatch(product, /bg-gradient-to-b from-surface to-muted\/40/);
   assert.match(sections, /class="jluxe-home-special-band"/);
   assert.match(catalog, /class="jluxe-home-trust-card/);

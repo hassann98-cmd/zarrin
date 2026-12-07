@@ -474,6 +474,9 @@ function jluxe_update_settings_section( string $section_key, array $section_valu
 	jluxe_get_theme_settings( true );
 	update_option( 'jluxe_theme_settings_updated_at', current_time( 'mysql' ), false );
 	wp_cache_delete( 'alloptions', 'options' );
+	if ( 'footer' === $section_key && $previous_section !== $section_value && function_exists( 'jluxe_refresh_site_trust_badge_dimensions_cache' ) ) {
+		jluxe_refresh_site_trust_badge_dimensions_cache( $section_value );
+	}
 
 	if ( in_array( $section_key, array( 'mobile', 'performance' ), true ) && $previous_section !== $section_value ) {
 		// Navigation settings/glyphs and performance switches are embedded in cached HTML.
@@ -509,5 +512,7 @@ function jluxe_get_fresh_settings(): array {
 	return jluxe_get_theme_settings( true );
 }
 
-require_once __DIR__ . '/theme-settings-render.php';
-require_once __DIR__ . '/theme-settings-import-export.php';
+if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
+	require_once __DIR__ . '/theme-settings-render.php';
+	require_once __DIR__ . '/theme-settings-import-export.php';
+}

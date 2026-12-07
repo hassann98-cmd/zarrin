@@ -37,10 +37,11 @@ test("refactored modules retain the ABSPATH guard and stable loader order", () =
     ],
   );
   const homepageLoader = read("inc/theme-settings-homepage.php");
-  assert.doesNotMatch(homepageLoader, /is_admin\s*\(/);
+  assert.match(homepageLoader, /if \( is_admin\(\) \|\| \( defined\( 'JLUXE_TESTING' \)/);
   assert.doesNotMatch(homepageLoader, /function jluxe_render_homepage_page\(/);
   assert.match(homepageLoader, /require_once __DIR__ \. '\/homepage\/admin-editor\.php'/);
-  assert.equal([...homepageLoader.matchAll(/^function /gm)].length, 8, "the compatibility loader retains its eight core functions");
+  assert.match(homepageLoader, /jluxe_visual_builder_preview_request_is_authorized\(\)/);
+  assert.equal([...homepageLoader.matchAll(/^function /gm)].length, 9, "the compatibility loader retains its core functions and media-cache primer");
   assert.match(read("inc/homepage/admin-editor.php"), /function jluxe_render_homepage_page\(/);
   assert.match(read("inc/homepage/sections-media.php"), /function jluxe_hb_collage_mobile_grid_css\(/);
   assert.match(read("inc/homepage/sections-media.php"), /function jluxe_hero_options\(/);

@@ -60,6 +60,20 @@ function isModifiedClick(event) {
   );
 }
 
+function hasOpaqueBackground(color) {
+  const value = String(color ?? "").trim().toLowerCase();
+  if (!value || value === "transparent") return false;
+  const hex = value.match(/^#([0-9a-f]{4}|[0-9a-f]{8})$/i);
+  if (hex) return hex[1].length === 4 ? hex[1][3] === "f" : hex[1].slice(6) === "ff";
+  const functional = value.match(/^(?:rgb|rgba|hsl|hsla)\((.*)\)$/i);
+  if (!functional) return !value.startsWith("var(");
+  const pieces = functional[1].split("/");
+  const alphaPart = pieces.length > 1 ? pieces[1].trim() : functional[1].split(",")[3]?.trim();
+  if (!alphaPart) return true;
+  const alpha = alphaPart.endsWith("%") ? Number.parseFloat(alphaPart) / 100 : Number.parseFloat(alphaPart);
+  return Number.isFinite(alpha) && alpha >= 1;
+}
+
 function FloatingMobileNav() {
   const settings = getThemeSettings();
   const mobile = settings.mobile ?? {};
@@ -140,6 +154,7 @@ function FloatingMobileNav() {
           ? "0 -5px 18px -7px rgba(0,0,0,.10)"
           : "0 -7px 24px -7px rgba(0,0,0,.15)";
   const radius = Math.max(12, Math.min(18, Number.parseInt(colors.radius, 10) || 18));
+  const opaqueBackground = hasOpaqueBackground(colors.background);
   const items = (mobile.floating_nav_items ?? DEFAULT_ITEMS)
     .filter((item) => item?.enabled)
     .map((item) => {
@@ -196,8 +211,8 @@ function FloatingMobileNav() {
       borderRadius: `${radius}px`,
       boxShadow: shadow,
       color: colors.icon,
-      backdropFilter: isSingleProduct || style.blur === false ? "none" : "blur(14px)",
-      WebkitBackdropFilter: isSingleProduct || style.blur === false ? "none" : "blur(14px)",
+      backdropFilter: isSingleProduct || style.blur === false || opaqueBackground ? "none" : "blur(14px)",
+      WebkitBackdropFilter: isSingleProduct || style.blur === false || opaqueBackground ? "none" : "blur(14px)",
     },
     "aria-label": "ناوبری پایین موبایل",
     "data-jluxe-mobile-nav-dock": "",
@@ -290,7 +305,7 @@ function FloatingMobileNav() {
                 cartAction && snapshot.itemCount > 0
                   ? jsx.jsx("span", {
                       className: "jluxe-mobile-nav-cart-count absolute -end-1 -top-1 flex size-[17px] items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground shadow-md",
-                      children: snapshot.itemCount,
+                      children: snapshot.itemCount.toLocaleString("fa-IR"),
                     })
                   : null,
               ],
