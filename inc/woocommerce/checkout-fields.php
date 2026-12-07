@@ -849,7 +849,7 @@ function jluxe_billing_fields( array $fields ): array {
 	if ( isset( $fields['billing']['billing_state'] ) ) {
 		$fields['billing']['billing_state']['priority']    = 25;
 		$fields['billing']['billing_state']['required']    = true;
-		$fields['billing']['billing_state']['autocomplete'] = 'off';
+		$fields['billing']['billing_state']['autocomplete'] = 'section-jluxe-manual-state one-time-code';
 	}
 	if ( isset( $fields['billing']['billing_city'] ) ) {
 		// مقدار POST برای بازنمایی checkout خطادار حفظ می‌شود؛ مقدار شهرِ معتبرِ
@@ -860,7 +860,7 @@ function jluxe_billing_fields( array $fields ): array {
 			: '';
 		$fields['billing']['billing_city']['priority']     = 26;
 		$fields['billing']['billing_city']['required']     = true;
-		$fields['billing']['billing_city']['autocomplete'] = 'off';
+		$fields['billing']['billing_city']['autocomplete'] = 'section-jluxe-manual-city one-time-code';
 		$fields['billing']['billing_city']['type']         = 'select';
 		$city_classes = isset( $fields['billing']['billing_city']['class'] ) && is_array( $fields['billing']['billing_city']['class'] )
 			? $fields['billing']['billing_city']['class']

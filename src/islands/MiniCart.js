@@ -629,7 +629,7 @@ function J() {
                                   className: "inline-flex items-center gap-2",
                                   children: [
                                     e.jsx("span", { className: "size-4 animate-spin rounded-full border-2 border-current border-t-transparent", "aria-hidden": true }),
-                                    "در حال انتقال...",
+                                    "در حال انتقال",
                                   ],
                                 })
                               : "تکمیل خرید و پرداخت",
@@ -646,7 +646,7 @@ function J() {
                                   className: "inline-flex items-center gap-2",
                                   children: [
                                     e.jsx("span", { className: "size-4 animate-spin rounded-full border-2 border-current border-t-transparent", "aria-hidden": true }),
-                                    "در حال انتقال...",
+                                    "در حال انتقال",
                                   ],
                                 })
                               : "مشاهده سبد خرید",

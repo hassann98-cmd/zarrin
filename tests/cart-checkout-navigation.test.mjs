@@ -20,7 +20,8 @@ test("MiniCart has direct checkout/cart actions with immediate per-target busy s
   assert.match(miniCart, /"مشاهده سبد خرید"/);
   assert.equal((miniCart.match(/"aria-busy": navigatingTarget ===/g) || []).length, 2);
   assert.equal((miniCart.match(/size-4 animate-spin rounded-full border-2/g) || []).length, 2);
-  assert.match(miniCart, /در حال انتقال\.\.\./);
+  assert.match(miniCart, /"در حال انتقال"/);
+  assert.doesNotMatch(miniCart, /در حال انتقال\.\.\./);
   assert.match(miniCart, /active:scale-\[0\.98\]/);
   assert.match(miniCart, /navigationLock\.current = target/);
   assert.match(miniCart, /window\.addEventListener\("pageshow", resetNavigation\)/);
@@ -29,7 +30,8 @@ test("MiniCart has direct checkout/cart actions with immediate per-target busy s
   assert.match(miniCart, /event\.button !== 0 \|\| event\.ctrlKey \|\| event\.metaKey \|\| event\.shiftKey/);
   const manifest = JSON.parse(read("assets/compiled/manifest.json"));
   const compiledMiniCart = read(`assets/compiled/${manifest["src/islands/MiniCart.js"].file}`);
-  assert.match(compiledMiniCart, /در حال انتقال\.\.\./, "the built MiniCart chunk includes the transfer state");
+  assert.match(compiledMiniCart, /در حال انتقال/, "the built MiniCart chunk includes the short transfer state");
+  assert.doesNotMatch(compiledMiniCart, /در حال انتقال\.\.\./);
 });
 
 test("cart proceed-to-checkout displays a reversible, immediate checkout spinner and prevents duplicate submits", (t) => {
@@ -46,7 +48,7 @@ test("cart proceed-to-checkout displays a reversible, immediate checkout spinner
   const link = dom.window.document.querySelector(".checkout-button");
   const first = new dom.window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
   link.dispatchEvent(first);
-  assert.equal(link.textContent, "در حال انتقال به تسویه‌حساب...");
+  assert.equal(link.textContent, "در حال انتقال");
   assert.equal(link.getAttribute("aria-busy"), "true");
   assert.equal(link.getAttribute("aria-disabled"), "true");
   assert.ok(link.hasAttribute("data-jluxe-checkout-navigation-loading"));

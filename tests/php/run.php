@@ -9522,8 +9522,8 @@ check(
 	array( '' => 'انتخاب شهرستان', 'بیستون' => 'بیستون' ) === $r267_posted_city['options'] &&
 	array( 'KRH' => 'کرمانشاه' ) === $r267_empty_fields['billing']['billing_state']['options'] &&
 	true === $r267_empty_fields['billing']['billing_state']['required'] &&
-	'off' === $r267_empty_fields['billing']['billing_state']['autocomplete'] &&
-	'off' === $r267_empty_city['autocomplete'] &&
+	'section-jluxe-manual-state one-time-code' === $r267_empty_fields['billing']['billing_state']['autocomplete'] &&
+	'section-jluxe-manual-city one-time-code' === $r267_empty_city['autocomplete'] &&
 	'THR' === $r267_checkout_default_state && 'تهران' === $r267_checkout_default_city && 'KRH' === $r267_checkout_posted_state &&
 	isset( $r267_posted_fields['billing']['billing_state']['custom_attributes']['data-jluxe-preserve-checkout-location'] ) &&
 	isset( $r267_posted_city['custom_attributes']['data-jluxe-preserve-checkout-location'] ) &&
@@ -9555,7 +9555,7 @@ check(
 	in_array( 'ابوموسی', $r267_city_map['HRZ'], true ) &&
 	1511 === $r267_city_count && $r267_unique_city_values &&
 	false !== strpos( $r267_js_source, 'window.JLuxeThemeSettings && window.JLuxeThemeSettings.iranCities' ) &&
-	false !== strpos( $r267_js_source, 'window.jQuery(stateSelect).on("change"' ),
+	false !== strpos( $r267_js_source, 'window.jQuery(stateSelect).on("change.jluxeProvinceGuard"' ),
 	'R267 the expanded 31-province map keeps legacy options, includes MIT-source cities, deduplicates Persian spelling variants and preserves the dependent selector'
 );
 $r267_previous_localized = $GLOBALS['localized']['JLuxeThemeSettings'] ?? null;

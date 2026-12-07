@@ -332,7 +332,12 @@ test("checkout navigation CTAs announce transfer/back navigation, ignore modifie
 
   proceed.click();
   assert.equal(proceed.getAttribute("aria-busy"), "true");
-  assert.equal(proceed.textContent, "در حال انتقال به تسویه‌حساب...");
+  assert.equal(proceed.textContent, "در حال انتقال");
+  assert.match(storefrontStyles, /body\.woocommerce-cart \.jluxe-checkout-btn-wrap \.checkout-button\[data-jluxe-checkout-navigation-loading\]\s*\{[^}]*height:\s*3rem;[^}]*min-height:\s*3rem;[^}]*white-space:\s*nowrap;/s);
+  assert.match(storefrontStyles, /\.jluxe-checkout-action-button\[data-jluxe-checkout-navigation-loading\]\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;[^}]*gap:\s*0\.5rem;[^}]*white-space:\s*nowrap;/s);
+  const miniCartSource = fs.readFileSync(new URL("../src/islands/MiniCart.js", import.meta.url), "utf8");
+  assert.match(miniCartSource, /"در حال انتقال"/);
+  assert.doesNotMatch(miniCartSource, /در حال انتقال\.\.\./);
   assert.equal(proceed.classList.contains("is-loading"), true);
 
   window.dispatchEvent(new window.Event("pageshow"));
@@ -580,26 +585,52 @@ test("detached SelectWoo province/city search stays above the mobile keyboard", 
   assert.ok(fieldTop + 36 <= 272, "the detached province search input is moved above the keyboard");
 });
 
-test("mobile location dropdowns suppress automatic search focus but allow a tap on the search field", (t) => {
+test("touch SelectWoo locks automatic search focus and unlocks only on a direct search-box tap", (t) => {
   const dom = new JSDOM(`<!doctype html><html><body><form class="checkout">
     <select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR">تهران</option></select>
     <select id="billing_city" name="billing_city"><option value="">شهر</option></select>
-    <span class="select2-container--open"><input id="select2-billing_state-search" class="select2-search__field" aria-controls="select2-billing_state-results"></span>
-  </form></body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only" });
+    <span id="province-dropdown" class="select2-container--open"><span class="select2-search--dropdown"><input id="province-search" class="select2-search__field" placeholder="جستجو"></span></span>
+  </form></body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only", pretendToBeVisual: true });
   t.after(() => dom.window.close());
   const { window } = dom;
-  window.matchMedia = (query) => ({ matches: query === "(pointer: coarse)" });
+  window.matchMedia = (query) => ({ matches: query === "(pointer: coarse)" || query === "(hover: none)" });
+  window.navigator.maxTouchPoints = 1;
   window.JLuxeThemeSettings = { iranCities: cityMap, cartCheckout: { copy: {} } };
   window.jQuery = jqueryFactory(window);
   window.eval(cityScript);
+  const state = window.document.getElementById("billing_state");
+  const city = window.document.getElementById("billing_city");
+  const provinceSearch = window.document.getElementById("province-search");
 
-  const search = window.document.getElementById("select2-billing_state-search");
-  search.focus(); // SelectWoo automatically focuses this field when opening its menu.
-  assert.notEqual(window.document.activeElement, search, "automatic SelectWoo focus does not summon the phone keyboard");
+  window.jQuery(state).trigger("select2:open");
+  assert.equal(provinceSearch.readOnly, true);
+  assert.equal(provinceSearch.inputMode, "none");
+  assert.equal(provinceSearch.tabIndex, -1);
+  assert.equal(provinceSearch.classList.contains("jluxe-select2-search-locked"), true);
+  assert.equal(provinceSearch.placeholder, "جستجوی استان...");
+  provinceSearch.focus(); // SelectWoo's automatic focus is rejected before keyboard entry.
+  assert.notEqual(window.document.activeElement, provinceSearch);
 
-  search.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
-  search.focus();
-  assert.equal(window.document.activeElement, search, "a direct tap on the search field allows focus and the keyboard");
+  provinceSearch.parentElement.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
+  assert.equal(provinceSearch.readOnly, false);
+  assert.equal(provinceSearch.inputMode, "search");
+  assert.equal(provinceSearch.tabIndex, 0);
+  assert.equal(provinceSearch.classList.contains("jluxe-select2-search-locked"), false);
+  assert.equal(window.document.activeElement, provinceSearch, "direct tap focuses the search field synchronously");
+  window.jQuery(state).trigger("select2:close");
+  window.document.getElementById("province-dropdown").classList.remove("select2-container--open");
+  assert.equal(provinceSearch.readOnly, true, "closing re-locks search for the next opening");
+  assert.equal(provinceSearch.inputMode, "none");
+
+  const cityDropdown = window.document.createElement("span");
+  cityDropdown.className = "select2-container--open";
+  cityDropdown.innerHTML = '<span class="select2-search--dropdown"><input id="city-search" class="select2-search__field"></span>';
+  window.document.body.appendChild(cityDropdown);
+  window.jQuery(city).trigger("select2:open");
+  const citySearch = window.document.getElementById("city-search");
+  assert.equal(citySearch.readOnly, true);
+  assert.equal(citySearch.inputMode, "none");
+  assert.equal(citySearch.placeholder, "جستجوی شهر...");
 });
 
 test("WooCommerce pagination expands base/format pairs and the page-jump input uses the final pattern", () => {
@@ -1264,7 +1295,9 @@ test("select2:select synchronously installs and enables local cities in the same
   t.after(() => window.close());
   let citySelectWooRefreshes = 0;
   window.jQuery(city).on("change.select2", () => { citySelectWooRefreshes += 1; });
+  state.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
   state.value = "THR";
+  state.dispatchEvent(new window.Event("change", { bubbles: true }));
   window.jQuery(state).trigger("select2:select");
   assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"]);
   assert.equal(city.disabled, false, "the field is enabled before select2:select returns to the province dropdown");
@@ -1324,11 +1357,13 @@ test("R305 the province list is rechecked if public city settings become availab
   assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"]);
 });
 
-test("checkout rejects silently autofilled province values but loads cities after the customer selects a province", (t) => {
+test("checkout rejects silently autofilled province values but loads cities after the customer selects a province", async (t) => {
   const dom = new JSDOM(
     `<!doctype html><html><body class="woocommerce-checkout">
       <form class="checkout woocommerce-checkout">
         <input name="billing_first_name" value="">
+        <input name="billing_last_name" value="">
+        <input name="billing_phone" value="">
         <input name="billing_address_1" value="">
         <p class="form-row" id="billing_state_field">
           <select id="billing_state" name="billing_state" autocomplete="address-level1">
@@ -1356,8 +1391,8 @@ test("checkout rejects silently autofilled province values but loads cities afte
   assert.equal(state.value, "", "a province silently filled on page load is cleared until the customer chooses it");
   assert.equal(city.value, "", "the city list is not loaded from a clipboard/autofill province");
   assert.equal(city.disabled, true);
-  assert.equal(state.getAttribute("autocomplete"), "off");
-  assert.equal(city.getAttribute("autocomplete"), "off");
+  assert.equal(state.getAttribute("autocomplete"), "section-jluxe-manual-state one-time-code");
+  assert.equal(city.getAttribute("autocomplete"), "section-jluxe-manual-city one-time-code");
 
   const stateRefreshes = [];
   const cityRefreshes = [];
@@ -1375,6 +1410,31 @@ test("checkout rejects silently autofilled province values but loads cities afte
   assert.ok(stateRefreshes.length > 0, "the state SelectWoo display is refreshed after rejecting autofill");
   assert.ok(!transportChanges.some(([name]) => name === "billing_state"), "the unchosen province is never announced to checkout extensions");
 
+  window.jQuery(state).trigger("select2:opening");
+  state.value = "KHZ";
+  state.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(state.value, "", "merely opening SelectWoo does not authorize an autofilled province");
+  assert.equal(city.disabled, true);
+  state.value = "KHZ";
+  window.jQuery(state).trigger("select2:select");
+  assert.equal(state.value, "", "a synthetic SelectWoo selection event cannot authorize an autofilled province");
+  assert.equal(city.disabled, true);
+
+  const lastName = window.document.querySelector('[name="billing_last_name"]');
+  lastName.dispatchEvent(new window.Event("input", { bubbles: true }));
+  state.value = "KHZ"; // mobile autofill can populate the select after the text-field event
+  await new Promise((resolve) => window.setTimeout(resolve, 80));
+  assert.equal(state.value, "", "the delayed post-input check removes a silent province fill");
+  assert.equal(city.disabled, true);
+
+  const phone = window.document.querySelector('[name="billing_phone"]');
+  phone.dispatchEvent(new window.Event("paste", { bubbles: true, cancelable: true }));
+  state.value = "THR";
+  await new Promise((resolve) => window.setTimeout(resolve, 270));
+  assert.equal(state.value, "", "the post-paste checks remove a province filled by mobile clipboard/autofill");
+  assert.deepEqual(Array.from(city.options, (option) => option.value), [""]);
+  assert.equal(city.disabled, true);
+
   state.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
   state.value = "KHZ";
   state.dispatchEvent(new window.Event("change", { bubbles: true }));
@@ -1383,15 +1443,10 @@ test("checkout rejects silently autofilled province values but loads cities afte
   assert.ok(cityRefreshes.length > 0, "the city SelectWoo display refreshes for the manual selection");
   assert.ok(transportChanges.some(([name, value]) => name === "billing_state" && value === "KHZ"), "the manual province choice reaches body-level shipping extensions");
 
-  state.value = "THR"; // a new value arrives silently from the clipboard/autofill
-  const autofillAnimation = new window.Event("animationstart", { bubbles: true });
-  Object.defineProperty(autofillAnimation, "animationName", { value: "jluxe-checkout-autofill-detect" });
-  state.dispatchEvent(autofillAnimation);
-  assert.equal(state.value, "", "the autofill animation cannot silently restore a province");
-  assert.equal(city.disabled, true, "the autofilled province cannot unlock city selection");
   state.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
   state.value = "THR";
   state.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"], "a second direct province choice refreshes the dependent city list");
   city.value = "ری";
   const cityAutofillAnimation = new window.Event("animationstart", { bubbles: true });
   Object.defineProperty(cityAutofillAnimation, "animationName", { value: "jluxe-checkout-autofill-detect" });
@@ -1402,6 +1457,47 @@ test("checkout rejects silently autofilled province values but loads cities afte
   Object.defineProperty(cachedPageShow, "persisted", { value: true });
   window.dispatchEvent(cachedPageShow);
   assert.equal(state.value, "THR", "BFCache restoration preserves the latest current valid province");
+});
+
+test("city retry re-dispatches numeric province changes and rebuilds local Iranian cities", (t) => {
+  const numericDom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout"><form class="checkout">
+    <p class="form-row"><select id="billing_state" name="billing_state"><option value="">استان</option><option value="2409">گلستان</option></select></p>
+    <p class="form-row" id="billing_city_field"><select id="billing_city" name="billing_city" disabled><option value="">ابتدا استان را انتخاب کنید</option></select></p>
+  </form></body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only" });
+  t.after(() => numericDom.window.close());
+  const { window: numericWindow } = numericDom;
+  numericWindow.JLuxeThemeSettings = { iranCities: {}, cartCheckout: { copy: {} } };
+  numericWindow.jQuery = jqueryFactory(numericWindow);
+  numericWindow.eval(cityScript);
+  const numericState = numericWindow.document.getElementById("billing_state");
+  const numericCity = numericWindow.document.getElementById("billing_city");
+  numericState.dispatchEvent(new numericWindow.Event("pointerdown", { bubbles: true }));
+  numericState.value = "2409";
+  numericState.dispatchEvent(new numericWindow.Event("change", { bubbles: true }));
+  let jqueryRetries = 0;
+  let nativeRetries = 0;
+  numericWindow.jQuery(numericState).on("change.retry-test", () => { jqueryRetries += 1; });
+  numericState.addEventListener("change", () => { nativeRetries += 1; });
+  const numericRetry = numericWindow.document.querySelector(".jluxe-city-loading__retry");
+  numericRetry.hidden = false;
+  numericRetry.click();
+  assert.ok(jqueryRetries > 0, "numeric provider receives the jQuery change event");
+  assert.equal(nativeRetries, 1, "numeric provider also receives a native change event");
+  assert.equal(numericCity.disabled, true, "the numeric city list stays gated while the provider retries");
+  assert.equal(numericState.value, "2409");
+
+  const { window: localWindow, state: localState, city: localCity } = bootCity({ state: "", checkout: true });
+  t.after(() => localWindow.close());
+  localState.dispatchEvent(new localWindow.Event("pointerdown", { bubbles: true }));
+  localState.value = "THR";
+  localState.dispatchEvent(new localWindow.Event("change", { bubbles: true }));
+  localCity.innerHTML = '<option value="">بارگذاری شهرها ناموفق بود</option>';
+  localCity.disabled = true;
+  const localRetry = localWindow.document.querySelector(".jluxe-city-loading__retry");
+  localRetry.hidden = false;
+  localRetry.click();
+  assert.deepEqual(Array.from(localCity.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"]);
+  assert.equal(localCity.disabled, false, "local city data is rebuilt and enabled without an AJAX provider");
 });
 
 test("only the theme autofill animation reconciles values, and a city animation never auto-opens SelectWoo", async (t) => {
@@ -1463,8 +1559,8 @@ test("mobile clipboard input cannot populate province or city SelectWoo controls
   const city = document.getElementById("billing_city");
   assert.equal(state.value, "", "both guest and signed-in checkout start with no implicit province selection");
   assert.equal(city.disabled, true, "city remains unavailable until the customer selects a province normally");
-  assert.equal(state.getAttribute("autocomplete"), "off");
-  assert.equal(city.getAttribute("autocomplete"), "off");
+  assert.equal(state.getAttribute("autocomplete"), "section-jluxe-manual-state one-time-code");
+  assert.equal(city.getAttribute("autocomplete"), "section-jluxe-manual-city one-time-code");
 
   const provinceSearch = document.createElement("input");
   provinceSearch.className = "select2-search__field";
@@ -1495,7 +1591,7 @@ test("mobile clipboard input cannot populate province or city SelectWoo controls
   const normalTyping = new window.InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType: "insertText", data: "ت" });
   citySearch.dispatchEvent(normalTyping);
   assert.equal(normalTyping.defaultPrevented, false, "ordinary SelectWoo search typing is not mistaken for clipboard insertion");
-  assert.equal(state.getAttribute("autocomplete"), "off");
+  assert.equal(state.getAttribute("autocomplete"), "section-jluxe-manual-state one-time-code");
 });
 
 test("account billing and shipping address forms both load and refresh their own province-scoped city selectors",  (t) => {
