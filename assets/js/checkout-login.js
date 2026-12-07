@@ -14,24 +14,27 @@
     return document.getElementById(id);
   }
 
+  function asciiPhoneDigits(value) {
+    return String(value == null ? "" : value).replace(/[۰-۹٠-٩]/g, function (digit) {
+      return String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10);
+    });
+  }
+
   function normalizeMobile(value) {
-    var normalized = String(value == null ? "" : value)
-      .replace(/[۰-۹٠-٩]/g, function (digit) {
-        return String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10);
-      }).replace(/[\s()\-]+/g, "");
+    var normalized = asciiPhoneDigits(value).replace(/[\s()\-]+/g, "");
     if (/^09[0-9]{9}$/.test(normalized)) return normalized;
     if (/^\+989[0-9]{9}$/.test(normalized)) return "0" + normalized.slice(3);
     return "";
   }
 
-  function validateMobileField(input, messageText) {
-    if (!input) return true;
-    var normalized = normalizeMobile(input.value);
+  function mobileInputHasImmediateError(value) {
+    var compact = asciiPhoneDigits(value).replace(/[\s()\-]+/g, "");
+    return /[^0-9+]/.test(compact) || compact.length > 13 || compact.indexOf("+") > 0 || (compact.match(/\+/g) || []).length > 1;
+  }
+
+  function mobileErrorElement(input, messageText) {
     var row = input.closest(".form-row") || input.parentElement;
     var error = row && row.querySelector("[data-jluxe-phone-error]");
-    var raw = String(input.value || "").trim();
-    var valid = !raw || !!normalized;
-    if (normalized) input.value = normalized;
     if (!error && row) {
       error = document.createElement("span");
       error.setAttribute("data-jluxe-phone-error", "");
@@ -41,10 +44,37 @@
     }
     if (error) {
       error.textContent = messageText || "شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.";
-      error.hidden = valid;
       error.setAttribute("role", "alert");
     }
-    input.setAttribute("aria-invalid", valid ? "false" : "true");
+    return error;
+  }
+
+  function setMobileError(input, invalid, messageText) {
+    var error = mobileErrorElement(input, messageText);
+    if (error) error.hidden = !invalid;
+    input.setAttribute("aria-invalid", invalid ? "true" : "false");
+  }
+
+  function handleMobileInput(input) {
+    if (!input) return;
+    var asciiValue = asciiPhoneDigits(input.value);
+    if (input.value !== asciiValue) input.value = asciiValue;
+    var normalized = normalizeMobile(asciiValue);
+    if (normalized) {
+      input.value = normalized;
+      setMobileError(input, false);
+    } else {
+      setMobileError(input, mobileInputHasImmediateError(asciiValue));
+    }
+  }
+
+  function validateMobileField(input, messageText) {
+    if (!input) return true;
+    var raw = asciiPhoneDigits(input.value).trim();
+    var normalized = normalizeMobile(raw);
+    var valid = !raw || !!normalized;
+    if (normalized) input.value = normalized;
+    setMobileError(input, !valid, messageText);
     return valid;
   }
 
@@ -261,15 +291,6 @@
 
   function init() {
     installCheckoutAddressThrottle();
-    var guestPhone = field("billing_phone");
-    if (guestPhone) {
-      ["input", "blur"].forEach(function (eventName) {
-        guestPhone.addEventListener(eventName, function () { validateMobileField(guestPhone); });
-      });
-      guestPhone.form && guestPhone.form.addEventListener("submit", function (event) {
-        if (!validateMobileField(guestPhone)) { event.preventDefault(); guestPhone.focus(); }
-      });
-    }
     var selector = document.querySelector("[data-jluxe-address-selector]");
     if (!selector) return;
 
@@ -294,16 +315,19 @@
             ? "billing_last_name"
             : "billing_phone";
       if (name === "phone") {
-        ["input", "blur"].forEach(function (eventName) {
-          input.addEventListener(eventName, function () {
-            validateMobileField(input);
-            if (normalizeMobile(input.value)) setField(targetId, normalizeMobile(input.value));
-          });
+        input.addEventListener("input", function () {
+          handleMobileInput(input);
+          setField(targetId, normalizeMobile(input.value) || asciiPhoneDigits(input.value));
+        });
+        input.addEventListener("blur", function () {
+          validateMobileField(input);
+          if (normalizeMobile(input.value)) setField(targetId, normalizeMobile(input.value));
+        });
+      } else {
+        input.addEventListener("input", function () {
+          setField(targetId, input.value);
         });
       }
-      input.addEventListener("input", function () {
-        setField(targetId, name === "phone" ? (normalizeMobile(input.value) || input.value) : input.value);
-      });
     });
 
     /* ---------- استان/شهر: همان فیلدهای واقعی ووکامرس ----------
@@ -1039,11 +1063,9 @@
           return;
         }
         data.phone = normalizedPhone;
-        if (!data.phone || !data.phone.replace(/\D/g, "")) {
-          showStatus("وارد کردن شمارهٔ موبایل تحویل‌گیرنده الزامی است.", true);
-          var phoneEl = identityField("phone");
-          if (phoneEl) phoneEl.focus();
-          return;
+        if (phoneInput) {
+          phoneInput.value = normalizedPhone;
+          validateMobileField(phoneInput);
         }
         if (!data.address_1) {
           showStatus("وارد کردن آدرس الزامی است.", true);

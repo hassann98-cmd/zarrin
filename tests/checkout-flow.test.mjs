@@ -2170,14 +2170,33 @@ test("invalid Iranian mobile numbers are reported before leaving shipping for gu
   t.after(() => guest.window.close());
   const guestDocument = guest.window.document;
   guestDocument.getElementById("customer_details").insertAdjacentHTML("beforeend", `
-    <p class="form-row" id="billing_phone_field"><label for="billing_phone">موبایل</label><input id="billing_phone" name="billing_phone" type="tel" value="1234567890"></p>
+    <p class="form-row" id="billing_phone_field"><label for="billing_phone">موبایل</label><input id="billing_phone" name="billing_phone" type="tel" value=""></p>
   `);
+  const guestPhone = guestDocument.getElementById("billing_phone");
+  guestPhone.value = "0";
+  guestPhone.dispatchEvent(new guest.window.Event("input", { bubbles: true }));
+  assert.equal(guestDocument.querySelector("[data-jluxe-mobile-validation]").hidden, true, "a partial number does not show an early error");
+  guestPhone.value = "0912";
+  guestPhone.dispatchEvent(new guest.window.Event("input", { bubbles: true }));
+  assert.equal(guestDocument.querySelector("[data-jluxe-mobile-validation]").hidden, true);
+  guestPhone.value = "0912x";
+  guestPhone.dispatchEvent(new guest.window.Event("input", { bubbles: true }));
+  assert.equal(guestDocument.querySelector("[data-jluxe-mobile-validation]").hidden, false, "an invalid letter is reported immediately");
+  guestPhone.value = "0912";
+  guestPhone.dispatchEvent(new guest.window.Event("input", { bubbles: true }));
+  assert.equal(guestDocument.querySelector("[data-jluxe-mobile-validation]").hidden, true, "editing back to incomplete digits clears an old warning");
+  guestPhone.dispatchEvent(new guest.window.Event("blur", { bubbles: true }));
+  assert.equal(guestDocument.querySelector("[data-jluxe-mobile-validation]").hidden, false, "blur performs full validation");
   guestDocument.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(guestDocument), "shipping");
-  assert.equal(guestDocument.getElementById("billing_phone").getAttribute("aria-invalid"), "true");
-  assert.match(guestDocument.querySelector("[data-jluxe-required-error]").textContent, /شماره موبایل معتبر نیست/);
+  assert.equal(guestPhone.getAttribute("aria-invalid"), "true");
+  assert.equal(guestDocument.querySelectorAll("[data-jluxe-mobile-validation], [data-jluxe-required-error]").length, 1, "guest phone has one styled message owner");
+  assert.match(guestDocument.querySelector("[data-jluxe-mobile-validation]").textContent, /شماره موبایل معتبر نیست/);
 
-  guestDocument.getElementById("billing_phone").value = "۰۹۱۲۳۴۵۶۷۸۹";
+  guestPhone.value = "۰۹۱۲۳۴۵۶۷۸۹";
+  guestPhone.dispatchEvent(new guest.window.Event("input", { bubbles: true }));
+  assert.equal(guestPhone.value, "09123456789");
+  assert.equal(guestDocument.querySelector("[data-jluxe-mobile-validation]").hidden, true);
   guestDocument.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(guestDocument), "payment", "Persian digits in a valid Iranian mobile are accepted after correction");
 

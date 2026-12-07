@@ -924,6 +924,23 @@ function jluxe_enqueue_checkout_login_assets(): void {
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_checkout_login_assets', 23 );
 
 
+/** Recover a checkout identity phone from OTP's national form, then billing metadata. */
+function jluxe_checkout_identity_phone_from_meta( $otp_phone, $billing_phone ): string {
+	if ( ! function_exists( 'jluxe_normalize_phone' ) ) {
+		return '';
+	}
+	foreach ( array( $otp_phone, $billing_phone ) as $stored_phone ) {
+		if ( ! is_scalar( $stored_phone ) ) {
+			continue;
+		}
+		$normalized = jluxe_normalize_phone( (string) $stored_phone );
+		if ( '' !== $normalized ) {
+			return '0' . $normalized;
+		}
+	}
+	return '';
+}
+
 /**
  * رندر بخش آدرس در تسویه‌حساب اصلی: نام/نام خانوادگی + تلفن (از OTP) +
  * لیست آدرس‌های ذخیره‌شده + آکاردئون آدرس جدید.
@@ -936,11 +953,10 @@ function jluxe_render_address_selector(): void {
 	}
 	$addresses = jluxe_get_customer_addresses();
 	$user = wp_get_current_user();
-	$phone = get_user_meta( get_current_user_id(), 'jluxe_phone', true );
-	if ( '' === $phone ) {
-		$phone = get_user_meta( get_current_user_id(), 'billing_phone', true );
-	}
-	$phone = function_exists( 'jluxe_normalize_checkout_mobile' ) ? jluxe_normalize_checkout_mobile( (string) $phone ) : '';
+	$phone = jluxe_checkout_identity_phone_from_meta(
+		get_user_meta( get_current_user_id(), 'jluxe_phone', true ),
+		get_user_meta( get_current_user_id(), 'billing_phone', true )
+	);
 	$first_name = get_user_meta( get_current_user_id(), 'billing_first_name', true );
 	$last_name  = get_user_meta( get_current_user_id(), 'billing_last_name', true );
 	if ( '' === $first_name && $user ) {

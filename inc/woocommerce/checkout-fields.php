@@ -1276,6 +1276,14 @@ function jluxe_optional_checkout_postcodes( array $fields ): array {
 		unset( $fields[ $address_type ][ $key ]['description'] );
 		$fields[ $address_type ][ $key ]['desc_tip'] = false;
 	}
+	if ( ! apply_filters( 'woocommerce_ship_to_different_address_checkbox_enabled', true ) && isset( $fields['shipping'] ) && is_array( $fields['shipping'] ) ) {
+		foreach ( $fields['shipping'] as &$shipping_field ) {
+			if ( is_array( $shipping_field ) ) {
+				$shipping_field['required'] = false;
+			}
+		}
+		unset( $shipping_field );
+	}
 	return $fields;
 }
 
@@ -1298,6 +1306,35 @@ function jluxe_validate_required_checkout_postcode_for_post_shipping( array $dat
 			'کدپستی باید ۱۰ رقم باشد.',
 			array( 'id' => $field_key )
 		);
+	}
+}
+
+/** Normalize raw phone POST values before WooCommerce Persian extensions inspect $_POST. */
+function jluxe_normalize_checkout_phone_post_fields(): void {
+	$billing_phone = '';
+	if ( isset( $_POST['billing_phone'] ) && is_scalar( $_POST['billing_phone'] ) ) {
+		$billing_raw = function_exists( 'wp_unslash' ) ? wp_unslash( $_POST['billing_phone'] ) : $_POST['billing_phone'];
+		$billing_phone = jluxe_normalize_checkout_mobile( (string) $billing_raw );
+		if ( '' !== $billing_phone ) {
+			$_POST['billing_phone'] = $billing_phone;
+		}
+	}
+
+	$shipping_phone = '';
+	if ( isset( $_POST['shipping_phone'] ) && is_scalar( $_POST['shipping_phone'] ) ) {
+		$shipping_raw = function_exists( 'wp_unslash' ) ? wp_unslash( $_POST['shipping_phone'] ) : $_POST['shipping_phone'];
+		$shipping_phone = jluxe_normalize_checkout_mobile( (string) $shipping_raw );
+	}
+	if ( '' !== $shipping_phone ) {
+		$_POST['shipping_phone'] = $shipping_phone;
+	}
+
+	if ( empty( $_POST['ship_to_different_address'] ) ) {
+		if ( '' !== $billing_phone && '' === $shipping_phone ) {
+			$_POST['shipping_phone'] = $billing_phone;
+		} elseif ( '' === $shipping_phone && isset( $_POST['shipping_phone'] ) ) {
+			$_POST['shipping_phone'] = '';
+		}
 	}
 }
 

@@ -62,7 +62,7 @@ test("saved-address dialog traps keyboard focus, restores its opener, and does n
       '<input id="billing_address_1"><input id="billing_postcode"><input id="billing_phone"><input id="billing_first_name"><input id="billing_last_name">' +
       '<select id="billing_state"><option value="">استان</option><option value="THR">تهران</option></select>' +
       '<select id="billing_city"><option value="">شهر</option><option value="1">تهران</option></select>' +
-      '<section data-jluxe-address-selector><div data-jluxe-address-list><article data-jluxe-address-card><input type="radio" checked value="billing" data-jluxe-address-option>' +
+      '<section data-jluxe-address-selector><div class="jluxe-checkout-addresses__field"><input id="jluxe-identity-phone" data-jluxe-identity-field="phone" data-jluxe-identity-required="1"></div><div data-jluxe-address-list><article data-jluxe-address-card><input type="radio" checked value="billing" data-jluxe-address-option>' +
       '<span hidden data-jluxe-address-data></span></article></div>' +
       '<button type="button" data-jluxe-address-toggle aria-expanded="false">آدرس تازه</button>' +
       '<div data-jluxe-address-modal hidden><div data-jluxe-address-form role="dialog" aria-modal="true">' +
@@ -85,6 +85,24 @@ test("saved-address dialog traps keyboard focus, restores its opener, and does n
   const dialog = document.querySelector("[data-jluxe-address-form]");
   const close = document.querySelector("[data-jluxe-address-close]");
   const save = document.querySelector("[data-jluxe-address-save]");
+  const identityPhone = document.getElementById("jluxe-identity-phone");
+  identityPhone.value = "۰";
+  identityPhone.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(identityPhone.value, "0", "Persian digits convert during input without an early warning");
+  assert.equal(identityPhone.getAttribute("aria-invalid"), "false");
+  assert.equal(document.querySelector("[data-jluxe-phone-error]").hidden, true);
+  identityPhone.value = "0912x";
+  identityPhone.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(document.querySelector("[data-jluxe-phone-error]").hidden, false, "a nonnumeric character is flagged immediately");
+  identityPhone.value = "+989120902336";
+  identityPhone.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(identityPhone.value, "09120902336", "a complete international number normalizes while typing");
+  assert.equal(document.querySelector("[data-jluxe-phone-error]").hidden, true);
+  identityPhone.value = "0912";
+  identityPhone.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(document.querySelector("[data-jluxe-phone-error]").hidden, true, "an incomplete numeric value stays quiet while typing");
+  identityPhone.dispatchEvent(new window.Event("blur", { bubbles: true }));
+  assert.equal(document.querySelector("[data-jluxe-phone-error]").hidden, false, "blur performs full modal validation");
   assert.equal(dialog.hidden, true, "initialization synchronizes the server-hidden modal with its visible fallback form");
   assert.equal(document.activeElement, document.body, "initializing a closed modal must not move focus");
   toggle.click();
@@ -173,7 +191,8 @@ test("address selector renders saved addresses and identity from OTP", () => {
   assert.match(php, /data-jluxe-identity-field="phone"/);
   assert.match(php, /jluxe_normalize_phone/);
   const js = read("assets/js/checkout-login.js");
-  assert.match(js, /!data\.phone[\s\S]*?شمارهٔ موبایل تحویل‌گیرنده الزامی است/);
+  assert.match(js, /if \(!normalizedPhone\)/);
+  assert.doesNotMatch(js, /if \(!data\.phone \|\| !data\.phone\.replace/);
 });
 
 test("retired mobile-guided checkout is absent while the classic checkout keeps saved addresses", () => {
@@ -835,7 +854,7 @@ test("editing a non-selected saved address loads and saves that record's own pro
   assert.equal(renderedCard.querySelector("label").contains(editButton), false, "edit and delete controls are outside the radio's clickable label");
 });
 
-test("checkout mobile accepts only the two requested formats, normalizes localized digits, and blocks invalid input", async (t) => {
+test("checkout-login leaves guest billing phone validation to the checkout bundle", async (t) => {
   const dom = new JSDOM(
     '<!doctype html><html><body><form class="checkout"><p class="form-row"><input id="billing_phone" name="billing_phone"></p></form></body></html>',
     { url: "https://shop.test/checkout/", runScripts: "outside-only" },
@@ -847,19 +866,9 @@ test("checkout mobile accepts only the two requested formats, normalizes localiz
   if (window.document.readyState === "loading") {
     await new Promise((resolve) => window.document.addEventListener("DOMContentLoaded", resolve, { once: true }));
   }
-  input.value = "+۹۸ (۹۱۲) ۰۹۰-۲۳۳۶";
+  input.value = "bad-number";
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  assert.equal(input.value, "09120902336");
-  assert.equal(input.getAttribute("aria-invalid"), "false");
-  input.value = "989120902336";
-  input.dispatchEvent(new window.Event("blur", { bubbles: true }));
-  assert.equal(input.getAttribute("aria-invalid"), "true", "bare country prefix is rejected");
-  assert.equal(input.parentElement.querySelector("[data-jluxe-phone-error]").hidden, false);
-  input.value = "09١٢٣٤٥٦٧٨٩";
-  input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  assert.equal(input.value, "09123456789", "Arabic digits are normalized");
-  assert.equal(input.getAttribute("aria-invalid"), "false");
-  const checkoutJs = read("assets/js/woocommerce.js");
-  assert.match(checkoutJs, /function normalizeIranianMobile/);
-  assert.match(checkoutJs, /data-jluxe-mobile-validation/);
+  assert.equal(window.document.querySelector("[data-jluxe-phone-error]"), null, "the address bundle does not create a second guest-phone error");
+  assert.doesNotMatch(read("assets/js/checkout-login.js"), /guestPhone/);
+  assert.match(read("assets/js/woocommerce.js"), /data-jluxe-mobile-validation/);
 });

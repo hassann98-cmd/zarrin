@@ -87,6 +87,21 @@ body.woocommerce-checkout .jluxe-checkout-addresses__identity .jluxe-checkout-ad
 }
 
 /* فیلد هویت خالی هنگام ادامهٔ خرید: قرمز تا کاربر بفهمد کجاست. */
+body.woocommerce-checkout .jluxe-phone-error {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: hsl(var(--error, 0 72% 51%));
+}
+body.woocommerce-checkout .jluxe-phone-error[hidden] {
+  display: none !important;
+}
+body.woocommerce-checkout .jluxe-checkout-addresses__field input[aria-invalid="true"] {
+  border-color: hsl(var(--error, 0 72% 51%)) !important;
+  box-shadow: 0 0 0 3px hsl(var(--error, 0 72% 51%) / 0.1);
+}
+
 body.woocommerce-checkout .jluxe-checkout-addresses__identity .jluxe-checkout-addresses__field input.jluxe-identity-invalid {
   border-color: hsl(var(--error));
   box-shadow: 0 0 0 3px hsl(var(--error) / 0.12);

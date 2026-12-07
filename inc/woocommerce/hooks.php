@@ -116,6 +116,8 @@ add_filter( 'woocommerce_my_account_edit_address_field_value', 'jluxe_account_ed
 add_filter( 'woocommerce_checkout_fields', 'jluxe_optional_checkout_postcodes', 999 );
 
 
+add_action( 'woocommerce_checkout_process', 'jluxe_normalize_checkout_phone_post_fields', 1 );
+
 add_filter( 'woocommerce_checkout_posted_data', 'jluxe_normalize_checkout_numeric_fields', 999 );
 
 add_filter( 'woocommerce_form_field', 'jluxe_hide_field_wrapper', 10, 2 );

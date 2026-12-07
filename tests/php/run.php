@@ -10143,6 +10143,40 @@ check(
 	'09120000000' === ( $r_mobile_sync['shipping_phone'] ?? '' ),
 	'checkout mobile normalization accepts only 09/+989, returns local format, and syncs blank shipping phone to billing when shipping separately is disabled'
 );
+check(
+	'09120902336' === jluxe_checkout_identity_phone_from_meta( '9120902336', '09120000000' ) &&
+	'09120902336' === jluxe_checkout_identity_phone_from_meta( 'broken', '+989120902336' ) &&
+	'' === jluxe_checkout_identity_phone_from_meta( 'broken', '123' ),
+	'checkout identity phone recovers OTP 10-digit metadata and falls back to billing metadata only when OTP data is invalid'
+);
+$_POST = array( 'billing_phone' => '+989120902336', 'shipping_phone' => '', 'ship_to_different_address' => '0' );
+jluxe_normalize_checkout_phone_post_fields();
+$r_mobile_post_synced = $_POST;
+$_POST = array( 'billing_phone' => '+989120902336', 'shipping_phone' => '+989120902336', 'ship_to_different_address' => '1' );
+jluxe_normalize_checkout_phone_post_fields();
+$r_mobile_post_separate = $_POST;
+check(
+	1 === has_action( 'woocommerce_checkout_process', 'jluxe_normalize_checkout_phone_post_fields' ) &&
+	'09120902336' === ( $r_mobile_post_synced['billing_phone'] ?? '' ) &&
+	'09120902336' === ( $r_mobile_post_synced['shipping_phone'] ?? '' ) &&
+	'09120902336' === ( $r_mobile_post_separate['billing_phone'] ?? '' ) &&
+	'09120902336' === ( $r_mobile_post_separate['shipping_phone'] ?? '' ),
+	'checkout process priority-1 normalization rewrites billing and shipping $_POST before extension validation'
+);
+$_POST = array();
+$GLOBALS['test_filters']['woocommerce_ship_to_different_address_checkbox_enabled'] = static fn( $enabled ) => false;
+$r_hidden_shipping_fields = jluxe_optional_checkout_postcodes( array( 'shipping' => array(
+	'shipping_phone' => array( 'required' => true ),
+	'shipping_state' => array( 'required' => true ),
+	'shipping_custom' => array( 'required' => true ),
+) ) );
+unset( $GLOBALS['test_filters']['woocommerce_ship_to_different_address_checkbox_enabled'] );
+check(
+	false === $r_hidden_shipping_fields['shipping']['shipping_phone']['required'] &&
+	false === $r_hidden_shipping_fields['shipping']['shipping_state']['required'] &&
+	false === $r_hidden_shipping_fields['shipping']['shipping_custom']['required'],
+	'hidden shipping fields remain optional when the separate-shipping address checkbox is disabled'
+);
 $r276_checkout_css = (string) file_get_contents( ABSPATH . 'src/styles/route-cart-checkout.css' );
 $r276_checkout_js = (string) file_get_contents( ABSPATH . 'assets/js/woocommerce.js' );
 $r276_cart_totals = (string) file_get_contents( ABSPATH . 'woocommerce/cart/cart-totals.php' );

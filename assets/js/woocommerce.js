@@ -6714,22 +6714,31 @@ function jluxeEnhanceShopSort(root) {
 	 * woocommerce-invalid/woocommerce-invalid-required-field که CSS
 	 * قرمزِ globals.css روش سوار می‌شه) — نه یک اعتبارسنجیِ ابداعیِ جدید.
 	 */
-	function normalizeIranianMobile(value) {
-		var normalized = String(value || "").replace(/[۰-۹٠-٩]/g, function (digit) {
+	function asciiIranianMobileDigits(value) {
+		return String(value || "").replace(/[۰-۹٠-٩]/g, function (digit) {
 			return String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10);
-		}).replace(/[\s()\-]+/g, "");
+		});
+	}
+	function normalizeIranianMobile(value) {
+		var normalized = asciiIranianMobileDigits(value).replace(/[\s()\-]+/g, "");
 		if (/^09[0-9]{9}$/.test(normalized)) return normalized;
 		if (/^\+989[0-9]{9}$/.test(normalized)) return "0" + normalized.slice(3);
 		return "";
 	}
 	function isValidIranianMobile(value) { return !!normalizeIranianMobile(value); }
+	function mobileInputHasImmediateError(value) {
+		var compact = asciiIranianMobileDigits(value).replace(/[\s()\-]+/g, "");
+		return /[^0-9+]/.test(compact) || compact.length > 13 || compact.indexOf("+") > 0 || (compact.match(/\+/g) || []).length > 1;
+	}
 
-	function updateMobileFieldFeedback(field) {
+	function updateMobileFieldFeedback(field, validationMode) {
 		if (!field || field.name !== "billing_phone") return true;
-		var raw = String(field.value || "").trim();
+		var asciiValue = asciiIranianMobileDigits(field.value);
+		if (field.value !== asciiValue) field.value = asciiValue;
+		var raw = String(asciiValue || "").trim();
 		var normalized = normalizeIranianMobile(raw);
-		var valid = !raw || !!normalized;
 		if (normalized) field.value = normalized;
+		var invalid = mobileInputHasImmediateError(raw) || (validationMode !== "input" && !!raw && !normalized);
 		var row = field.closest(".form-row") || field.parentElement;
 		var message = row && row.querySelector("[data-jluxe-mobile-validation]");
 		if (!message && row) {
@@ -6741,16 +6750,24 @@ function jluxeEnhanceShopSort(root) {
 		}
 		if (message) {
 			message.textContent = "شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.";
-			message.hidden = valid;
+			message.hidden = !invalid;
 		}
-		field.setAttribute("aria-invalid", valid ? "false" : "true");
-		return valid;
+		field.setAttribute("aria-invalid", invalid ? "true" : "false");
+		return !invalid;
 	}
 	document.addEventListener("input", function (event) {
-		if (event.target && event.target.name === "billing_phone") updateMobileFieldFeedback(event.target);
+		if (event.target && event.target.name === "billing_phone") updateMobileFieldFeedback(event.target, "input");
 	}, true);
 	document.addEventListener("blur", function (event) {
-		if (event.target && event.target.name === "billing_phone") updateMobileFieldFeedback(event.target);
+		if (event.target && event.target.name === "billing_phone") updateMobileFieldFeedback(event.target, "blur");
+	}, true);
+	document.addEventListener("submit", function (event) {
+		if (!event.target || !event.target.matches || !event.target.matches("form.checkout")) return;
+		var phoneField = document.getElementById("billing_phone");
+		if (phoneField && !updateMobileFieldFeedback(phoneField, "submit")) {
+			event.preventDefault();
+			phoneField.focus();
+		}
 	}, true);
 
 	function revealIdentityValidationField(field) {
@@ -6790,6 +6807,7 @@ function jluxeEnhanceShopSort(root) {
 		$nativeFields.each(function () {
 			var field = this;
 			if (field.name === "billing_phone" && String(field.value || "").trim() && !isValidIranianMobile(field.value)) {
+				updateMobileFieldFeedback(field, "submit");
 				field.setAttribute("aria-invalid", "true");
 				field.setAttribute("data-jluxe-format-invalid", "phone");
 				if (field.closest(".form-row")) field.closest(".form-row").classList.add("woocommerce-invalid");
@@ -6930,6 +6948,9 @@ function jluxeEnhanceShopSort(root) {
 		form.querySelectorAll("[data-jluxe-format-invalid]").forEach(function (field) {
 			field.removeAttribute("data-jluxe-format-invalid");
 		});
+		form.querySelectorAll("[data-jluxe-mobile-validation]").forEach(function (message) {
+			message.hidden = true;
+		});
 		form.querySelectorAll(".jluxe-identity-invalid").forEach(function (field) {
 			field.classList.remove("jluxe-identity-invalid");
 		});
@@ -6948,6 +6969,10 @@ function jluxeEnhanceShopSort(root) {
 			: target.querySelector && target.querySelector("input, select, textarea");
 		if (!field) return;
 		var row = field.closest(".form-row");
+		if (field.name === "billing_phone" && field.getAttribute("data-jluxe-format-invalid") === "phone") {
+			updateMobileFieldFeedback(field, "submit");
+			return;
+		}
 		var identityWrap = field.closest(".jluxe-checkout-addresses__field");
 		var container = row || identityWrap || target;
 		var label = container.querySelector && container.querySelector("label");

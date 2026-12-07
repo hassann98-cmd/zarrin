@@ -608,8 +608,21 @@ body.woocommerce-checkout select:autofill {
   animation-duration: 0.01s;
 }
 body.woocommerce-checkout .woocommerce form .form-row.woocommerce-invalid :is(.input-text, select, textarea), body.woocommerce-checkout .woocommerce form :is(.input-text, select, textarea)[aria-invalid="true"] {
-  --jluxe-checkout-control-border: hsl(var(--error) / 0.72);
-  box-shadow: 0 0 0 3px hsl(var(--error) / 0.08);
+  --jluxe-checkout-control-border: hsl(var(--error, 0 72% 51%));
+  box-shadow: 0 0 0 3px hsl(var(--error, 0 72% 51%) / 0.08);
+}
+body.woocommerce-checkout .jluxe-mobile-validation-message {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: hsl(var(--error, 0 72% 51%));
+}
+body.woocommerce-checkout .jluxe-mobile-validation-message[hidden] {
+  display: none !important;
+}
+body.woocommerce-checkout .woocommerce form :is(.input-text, select, textarea)[aria-invalid="true"] {
+  border-color: hsl(var(--error, 0 72% 51%)) !important;
 }
 body.woocommerce-checkout .woocommerce form :is(.input-text, select, textarea):focus-visible, body.woocommerce-checkout .woocommerce form .select2-selection[role="combobox"]:focus-visible {
   --jluxe-checkout-control-border: hsl(var(--primary));
