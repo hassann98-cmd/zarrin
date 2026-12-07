@@ -131,6 +131,47 @@ function jluxe_dsn_checkout_address_id( array $dsn ): string {
 	return 'dsn-' . substr( md5( json_encode( jluxe_convert_dsn_checkout_address( $dsn ) ) ), 0, 12 );
 }
 
+/** Resolve checkout address values to readable names without changing stored IDs. */
+function jluxe_checkout_address_location_names( array $address ): array {
+	$state = isset( $address['state'] ) && is_scalar( $address['state'] ) ? trim( (string) $address['state'] ) : '';
+	$city  = isset( $address['city'] ) && is_scalar( $address['city'] ) ? trim( (string) $address['city'] ) : '';
+	$state_name = isset( $address['state_name'] ) && is_scalar( $address['state_name'] ) ? trim( (string) $address['state_name'] ) : '';
+	$city_name  = isset( $address['city_name'] ) && is_scalar( $address['city_name'] ) ? trim( (string) $address['city_name'] ) : '';
+
+	$states = array();
+	$wc = function_exists( 'WC' ) ? WC() : null;
+	if ( is_object( $wc ) && isset( $wc->countries ) && is_object( $wc->countries ) && method_exists( $wc->countries, 'get_states' ) ) {
+		$wc_states = $wc->countries->get_states( 'IR' );
+		$states = is_array( $wc_states ) ? $wc_states : array();
+	}
+	if ( ! $states && '' !== $state && ! ctype_digit( $state ) ) {
+		$states[ $state ] = $state;
+	}
+	if ( '' === $state_name && isset( $states[ $state ] ) ) {
+		$state_name = (string) $states[ $state ];
+	}
+	if ( '' === $state_name && '' !== $state && ! ctype_digit( $state ) ) {
+		$state_name = $state;
+	}
+	$state_name = apply_filters( 'jluxe_checkout_location_display_name', $state_name, 'state', $state, $address );
+
+	if ( '' === $city_name && '' !== $city && ! ctype_digit( $city ) ) {
+		$city_name = $city;
+	}
+	if ( '' === $city_name && ctype_digit( $city ) && function_exists( 'WC' ) && WC() && method_exists( WC(), 'checkout' ) ) {
+		$checkout = WC()->checkout();
+		$fields = $checkout && method_exists( $checkout, 'get_checkout_fields' ) ? $checkout->get_checkout_fields( 'billing' ) : array();
+		$options = isset( $fields['billing_city']['options'] ) && is_array( $fields['billing_city']['options'] ) ? $fields['billing_city']['options'] : array();
+		if ( isset( $options[ $city ] ) && is_scalar( $options[ $city ] ) ) {
+			$city_name = (string) $options[ $city ];
+		}
+	}
+	$city_name = apply_filters( 'jluxe_checkout_location_display_name', $city_name, 'city', $city, $address );
+	$address['state_name'] = is_scalar( $state_name ) ? sanitize_text_field( (string) $state_name ) : '';
+	$address['city_name']  = is_scalar( $city_name ) ? sanitize_text_field( (string) $city_name ) : '';
+	return $address;
+}
+
 /**
  * دریافت آدرس‌های ذخیره‌شدهٔ مشتری (صورتحساب + ارسال) از ووکامرس.
  *
@@ -174,7 +215,7 @@ function jluxe_get_customer_addresses(): array {
 			$out[] = array(
 				'type'    => 'billing',
 				'label'   => 'آدرس ذخیره‌شده',
-				'address' => $saved,
+				'address' => jluxe_checkout_address_location_names( $saved ),
 			);
 		}
 		if ( $needs_id_save ) {
@@ -208,7 +249,7 @@ function jluxe_get_customer_addresses(): array {
 		$out[] = array(
 			'type'    => 'billing',
 			'label'   => 'آدرس صورتحساب',
-			'address' => $billing,
+			'address' => jluxe_checkout_address_location_names( $billing ),
 		);
 	}
 
@@ -237,7 +278,7 @@ function jluxe_get_customer_addresses(): array {
 		$out[] = array(
 			'type'    => 'shipping',
 			'label'   => 'آدرس ارسال',
-			'address' => $shipping,
+			'address' => jluxe_checkout_address_location_names( $shipping ),
 		);
 	}
 
@@ -265,7 +306,7 @@ function jluxe_get_customer_addresses(): array {
 				$out[] = array(
 					'type'    => 'billing',
 					'label'   => 'آدرس ذخیره‌شده',
-					'address' => $converted,
+					'address' => jluxe_checkout_address_location_names( $converted ),
 				);
 			}
 		}

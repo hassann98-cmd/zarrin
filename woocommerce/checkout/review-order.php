@@ -75,7 +75,7 @@ defined( 'ABSPATH' ) || exit;
 		?>
 		<div id="jluxe-shipping-section" class="jluxe-checkout-shipping">
 			<?php if ( jluxe_cart_checkout_option( 'checkout_shipping_heading_enabled', true ) ) : ?>
-				<?php $shipping_heading = jluxe_cart_checkout_copy( 'checkout_shipping_heading', 'روش ارسال را انتخاب کنید!' ); ?>
+				<?php $shipping_heading = jluxe_cart_checkout_copy( 'checkout_shipping_heading', 'روش ارسال' ); ?>
 				<?php if ( '' !== trim( $shipping_heading ) ) : ?>
 					<p class="mb-3 text-small font-medium text-foreground"><?php echo esc_html( $shipping_heading ); ?></p>
 				<?php endif; ?>

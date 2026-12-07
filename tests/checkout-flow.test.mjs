@@ -110,6 +110,97 @@ function bootCity({ state = "THR", initialCity = "", map = cityMap, copy = {}, c
   };
 }
 
+test("checkout location triggers keep native selects authoritative and never focus the mobile search automatically", (t) => {
+  const { window, state, city } = bootCity({ state: "", checkout: true });
+  t.after(() => window.close());
+  const { document } = window;
+  const stateTrigger = document.querySelector('.jluxe-location-trigger[data-jluxe-location-trigger="state"]');
+  const cityTrigger = document.querySelector('.jluxe-location-trigger[data-jluxe-location-trigger="city"]');
+  const panel = document.querySelector("[data-jluxe-location-picker-panel]");
+  const search = panel.querySelector("[data-jluxe-location-search]");
+  assert.ok(stateTrigger && cityTrigger, "both checkout fields receive the dedicated location picker controls");
+  assert.equal(state.getAttribute("aria-hidden"), "true");
+  assert.equal(city.getAttribute("aria-hidden"), "true");
+  assert.equal(document.querySelectorAll(".jluxe-location-trigger").length, 2);
+
+  stateTrigger.click();
+  assert.equal(panel.hidden, false);
+  assert.notEqual(document.activeElement, search, "opening the picker does not focus the search or raise a mobile keyboard");
+  panel.querySelector('[role="option"]:not([aria-selected="true"])').click();
+  assert.equal(state.value, "THR", "the real WooCommerce state select stores the chosen value");
+  assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"]);
+  assert.equal(stateTrigger.querySelector("[data-jluxe-location-value]").textContent, "تهران");
+
+  cityTrigger.click();
+  assert.notEqual(document.activeElement, search, "the city search is also left unfocused until a deliberate tap");
+  panel.querySelector('[role="option"]').click();
+  assert.equal(city.value, "تهران", "the selected city is written to WooCommerce's actual select");
+  assert.equal(cityTrigger.querySelector("[data-jluxe-location-value]").textContent, "تهران");
+});
+
+test("saved location picker retains numeric transport IDs, readable names, and emits one atomic checkout refresh", (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout"><form class="checkout">
+    <p class="form-row"><select id="billing_state" name="billing_state"><option value="">استان</option><option value="2409">گلستان</option></select></p>
+    <p class="form-row"><select id="billing_city" name="billing_city" disabled><option value="0">انتخاب شهر</option></select></p>
+  </form></body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only" });
+  const { window } = dom;
+  t.after(() => window.close());
+  window.JLuxeThemeSettings = { iranCities: {}, cartCheckout: { copy: {} } };
+  window.jQuery = jqueryFactory(window);
+  window.eval(cityScript);
+  let refreshCount = 0;
+  let stateChanges = 0;
+  let cityChanges = 0;
+  window.jQuery(window.document.body).on("update_checkout", () => { refreshCount += 1; });
+  window.document.getElementById("billing_state").addEventListener("change", () => { stateChanges += 1; });
+  window.document.getElementById("billing_city").addEventListener("change", () => { cityChanges += 1; });
+  assert.equal(window.jluxeLocationPicker.setSavedLocation({ state: "2409", stateName: "گلستان", city: "2424", cityName: "گرگان" }), true);
+  assert.equal(window.document.getElementById("billing_state").value, "2409");
+  const city = window.document.getElementById("billing_city");
+  assert.equal(city.value, "2424", "the plugin's numeric city ID stays the submitted value");
+  assert.equal(city.options[city.selectedIndex].textContent, "گرگان", "numeric IDs render as their readable saved labels");
+  assert.equal(city.disabled, false);
+  assert.equal(stateChanges, 1);
+  assert.equal(cityChanges, 1);
+  assert.equal(refreshCount, 1, "the completed province/city pair asks WooCommerce to refresh once");
+});
+
+test("complete province/city map preloads during idle, caches by data version, and reuses the matching local cache", async (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body><form><select id="billing_state"><option value="THR" selected>تهران</option></select><select id="billing_city"><option value="">شهر</option></select></form></body></html>`, {
+    url: "https://shop.test/checkout/", runScripts: "outside-only",
+  });
+  const { window } = dom;
+  t.after(() => window.close());
+  window.JLuxeThemeSettings = { iranCities: {}, locationDataUrl: "/wp-json/jluxe/v1/location-data?ver=42", locationDataVersion: "42" };
+  let requests = 0;
+  window.requestIdleCallback = (callback) => callback();
+  window.fetch = async (url) => {
+    requests += 1;
+    assert.equal(url, "/wp-json/jluxe/v1/location-data?ver=42");
+    return { ok: true, json: async () => ({ تهران: ["تهران", "ری"] }) };
+  };
+  window.eval(cityScript);
+  await new Promise((resolve) => window.setTimeout(resolve, 0));
+  assert.equal(requests, 1, "the full map is fetched once on an idle callback");
+  const cached = JSON.parse(window.localStorage.getItem("jluxe-location-map:v42"));
+  assert.equal(cached.version, "42");
+  assert.deepEqual(cached.cities["تهران"], ["تهران", "ری"]);
+
+  const cachedDom = new JSDOM(`<!doctype html><html><body><form><select id="billing_state"><option value="THR" selected>تهران</option></select><select id="billing_city"><option value="">شهر</option></select></form></body></html>`, {
+    url: "https://shop.test/checkout/", runScripts: "outside-only",
+  });
+  t.after(() => cachedDom.window.close());
+  const cachedWindow = cachedDom.window;
+  cachedWindow.localStorage.setItem("jluxe-location-map:v42", JSON.stringify(cached));
+  cachedWindow.JLuxeThemeSettings = { iranCities: {}, locationDataUrl: "/wp-json/jluxe/v1/location-data?ver=42", locationDataVersion: "42" };
+  cachedWindow.requestIdleCallback = (callback) => callback();
+  let repeatRequests = 0;
+  cachedWindow.fetch = async () => { repeatRequests += 1; throw new Error("cache should satisfy this version"); };
+  cachedWindow.eval(cityScript);
+  await new Promise((resolve) => cachedWindow.setTimeout(resolve, 0));
+  assert.equal(repeatRequests, 0, "a matching versioned local map is reused without another request");
+});
+
 function bootAccountCities({
   billingState = "THR",
   billingCity = "تهران",
@@ -284,11 +375,9 @@ test("cart product removal is ordered to the left in the RTL mobile product row"
 });
 
 test("cart and checkout action rows share responsive RTL buttons with return on the right", () => {
-  const actionRow = storefrontStyles.match(/\.jluxe-checkout-action-row\s*\{([^}]+)\}/)?.[1] || "";
-  assert.match(actionRow, /display:\s*flex/);
-  assert.match(actionRow, /flex-direction:\s*row/);
-  assert.match(actionRow, /direction:\s*rtl/);
-  assert.match(storefrontStyles, /\.jluxe-checkout-action-row\s*>\s*\.jluxe-checkout-action-button,[\s\S]*?flex:\s*1 1 0%/);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-action-row\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);[^}]*gap:\s*\.75rem/s);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-action-row:has\(\[data-jluxe-checkout-back\]\[hidden\]\)\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-action-button\s*\{[^}]*height:\s*48px;[^}]*min-height:\s*48px/s);
 
   const mobileStart = storefrontStyles.indexOf(
     "@media (max-width: 767.98px) {\n  body.woocommerce-checkout .jluxe-checkout-layout",
@@ -1391,8 +1480,8 @@ test("checkout rejects silently autofilled province values but loads cities afte
   assert.equal(state.value, "", "a province silently filled on page load is cleared until the customer chooses it");
   assert.equal(city.value, "", "the city list is not loaded from a clipboard/autofill province");
   assert.equal(city.disabled, true);
-  assert.equal(state.getAttribute("autocomplete"), "section-jluxe-manual-state one-time-code");
-  assert.equal(city.getAttribute("autocomplete"), "section-jluxe-manual-city one-time-code");
+  assert.equal(state.getAttribute("autocomplete"), "new-password");
+  assert.equal(city.getAttribute("autocomplete"), "new-password");
 
   const stateRefreshes = [];
   const cityRefreshes = [];
@@ -1559,8 +1648,8 @@ test("mobile clipboard input cannot populate province or city SelectWoo controls
   const city = document.getElementById("billing_city");
   assert.equal(state.value, "", "both guest and signed-in checkout start with no implicit province selection");
   assert.equal(city.disabled, true, "city remains unavailable until the customer selects a province normally");
-  assert.equal(state.getAttribute("autocomplete"), "section-jluxe-manual-state one-time-code");
-  assert.equal(city.getAttribute("autocomplete"), "section-jluxe-manual-city one-time-code");
+  assert.equal(state.getAttribute("autocomplete"), "new-password");
+  assert.equal(city.getAttribute("autocomplete"), "new-password");
 
   const provinceSearch = document.createElement("input");
   provinceSearch.className = "select2-search__field";
@@ -1591,7 +1680,7 @@ test("mobile clipboard input cannot populate province or city SelectWoo controls
   const normalTyping = new window.InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType: "insertText", data: "ت" });
   citySearch.dispatchEvent(normalTyping);
   assert.equal(normalTyping.defaultPrevented, false, "ordinary SelectWoo search typing is not mistaken for clipboard insertion");
-  assert.equal(state.getAttribute("autocomplete"), "section-jluxe-manual-state one-time-code");
+  assert.equal(state.getAttribute("autocomplete"), "new-password");
 });
 
 test("account billing and shipping address forms both load and refresh their own province-scoped city selectors",  (t) => {
@@ -1909,8 +1998,8 @@ test("saved numeric province and city IDs are restored when the external city se
   const state = window.document.getElementById("billing_state");
   const city = window.document.getElementById("billing_city");
   assert.equal(state.value, "2409", "the selected saved province ID is applied");
-  assert.equal(city.disabled, true, "the external city control stays gated until its options arrive");
-  assert.equal(city.value, "", "a placeholder is never accepted as the saved city");
+  assert.equal(city.disabled, false, "the saved numeric city is retained as a valid selectable option");
+  assert.equal(city.value, "2424", "the saved numeric city ID is retained while its human-readable label remains available");
 
   city.innerHTML = '<option value="0">انتخاب شهر</option><option value="2412">آزادشهر</option><option value="2424">گرگان</option>';
   await new Promise((resolve) => window.setTimeout(resolve, 0));
@@ -1992,7 +2081,7 @@ test("saved addresses with a legacy city ID do not block checkout when the provi
   const state = document.getElementById("billing_state");
   const city = document.getElementById("billing_city");
   assert.equal(state.value, "THR", "the saved province is applied to the WooCommerce checkout field");
-  assert.equal(city.value, "تهران", "the saved city display name remains selectable when its legacy ID is not in the current city list");
+  assert.equal(city.value, "1973", "the saved legacy city ID remains the submitted form value");
   assert.equal(city.options[city.selectedIndex].textContent, "تهران");
 
   document.querySelector("[data-jluxe-checkout-next]").click();

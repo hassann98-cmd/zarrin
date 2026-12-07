@@ -92,11 +92,12 @@ test("neumorphic home product cards separate section, card, and image surfaces w
 
   const section = rules.find((rule) => rule.selector === `${prefix} .jluxe-home-section`);
   assert.equal(declaration(section, "background"), "var(--neu-bg)");
-  assert.equal(declaration(section, "box-shadow"), "var(--neu-raised)");
+  assert.equal(declaration(section, "box-shadow"), "8px 8px 20px rgba(100, 117, 132,.22), -7px -7px 18px rgba(255, 255, 255,.56)");
 
   const card = findRule("[data-jluxe-product-card-variant]");
   assert.equal(declaration(card, "background"), "var(--neu-surface-soft)");
-  assert.equal(declaration(card, "box-shadow"), "var(--neu-raised-small)");
+  assert.equal(declaration(card, "box-shadow"), "5px 5px 12px rgba(100, 117, 132,.28), -4px -4px 10px rgba(255,255,255,.5)");
+  assert.doesNotMatch(declaration(card, "transition"), /box-shadow/);
   assert.equal(declaration(card, "border"), "1px solid rgba(255, 255, 255,.78)");
 
   const imageFrame = findRule(".jluxe-product-card > div > a[data-jluxe-product-link]");

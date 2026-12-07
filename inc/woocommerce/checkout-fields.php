@@ -605,6 +605,42 @@ function jluxe_iran_city_name_key( $city ): string {
 	return is_string( $city ) ? trim( $city ) : '';
 }
 
+/** Register the public, cacheable full Iranian province/city map for checkout controls. */
+function jluxe_register_location_data_endpoint(): void {
+	if ( ! function_exists( 'register_rest_route' ) ) {
+		return;
+	}
+	register_rest_route(
+		'jluxe/v1',
+		'/location-data',
+		array(
+			'methods'             => 'GET',
+			'callback'            => 'jluxe_location_data_response',
+			'permission_callback' => '__return_true',
+		)
+	);
+}
+add_action( 'rest_api_init', 'jluxe_register_location_data_endpoint' );
+
+/** Return the shared map with a short public cache; the URL's file version controls cache busting. */
+function jluxe_location_data_response() {
+	$path = JLUXE_THEME_DIR . '/inc/data/iran-cities.json';
+	if ( ! is_readable( $path ) ) {
+		return new WP_Error( 'jluxe_location_data_missing', __( 'Location data is unavailable.', 'zarrin' ), array( 'status' => 404 ) );
+	}
+	$contents = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	$data = is_string( $contents ) ? json_decode( $contents, true ) : null;
+	if ( ! is_array( $data ) ) {
+		return new WP_Error( 'jluxe_location_data_invalid', __( 'Location data is invalid.', 'zarrin' ), array( 'status' => 500 ) );
+	}
+	$response = rest_ensure_response( $data );
+	if ( is_object( $response ) && method_exists( $response, 'header' ) ) {
+		$response->header( 'Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800' );
+		$response->header( 'X-Content-Type-Options', 'nosniff' );
+	}
+	return $response;
+}
+
 /**
  * WooCommerce IR-state city map. The original theme values remain first as a
  * fallback and to preserve legacy labels; the shared, province-name keyed data
@@ -849,7 +885,7 @@ function jluxe_billing_fields( array $fields ): array {
 	if ( isset( $fields['billing']['billing_state'] ) ) {
 		$fields['billing']['billing_state']['priority']    = 25;
 		$fields['billing']['billing_state']['required']    = true;
-		$fields['billing']['billing_state']['autocomplete'] = 'section-jluxe-manual-state one-time-code';
+		$fields['billing']['billing_state']['autocomplete'] = 'new-password';
 	}
 	if ( isset( $fields['billing']['billing_city'] ) ) {
 		// مقدار POST برای بازنمایی checkout خطادار حفظ می‌شود؛ مقدار شهرِ معتبرِ
@@ -860,7 +896,7 @@ function jluxe_billing_fields( array $fields ): array {
 			: '';
 		$fields['billing']['billing_city']['priority']     = 26;
 		$fields['billing']['billing_city']['required']     = true;
-		$fields['billing']['billing_city']['autocomplete'] = 'section-jluxe-manual-city one-time-code';
+		$fields['billing']['billing_city']['autocomplete'] = 'new-password';
 		$fields['billing']['billing_city']['type']         = 'select';
 		$city_classes = isset( $fields['billing']['billing_city']['class'] ) && is_array( $fields['billing']['billing_city']['class'] )
 			? $fields['billing']['billing_city']['class']

@@ -3402,18 +3402,12 @@ function jluxe_categories_mega_menu_style( array $config ): string {
 
 function jluxe_localize_public_settings(): void {
 	$settings = jluxe_get_theme_settings();
-	$include_iran_cities = function_exists( 'is_checkout' ) && is_checkout();
-	if ( $include_iran_cities && function_exists( 'is_order_received_page' ) && is_order_received_page() ) {
-		$include_iran_cities = false;
-	}
-	if (
-		! $include_iran_cities &&
-		function_exists( 'is_account_page' ) && is_account_page() &&
-		function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'edit-address' )
-	) {
-		$include_iran_cities = true;
-	}
-	$iran_cities = $include_iran_cities && function_exists( 'jluxe_iran_cities' ) ? jluxe_iran_cities() : array();
+	// The complete list is fetched from the cacheable JSON source after the first paint.
+	// Keep the legacy inline contract empty on every route to avoid shipping dead payload.
+	$iran_cities = array();
+	$location_data_path = JLUXE_THEME_DIR . '/inc/data/iran-cities.json';
+	$location_data_version = is_file( $location_data_path ) ? (string) filemtime( $location_data_path ) : '1';
+	$location_data_url = add_query_arg( 'ver', $location_data_version, rest_url( 'jluxe/v1/location-data' ) );
 
 	/*
 	 * باگِ واقعیِ گزارش‌شده («فقط قسمت اینمادش کار نمی‌کنه»، بقیه‌ی نمادها
@@ -3440,7 +3434,9 @@ function jluxe_localize_public_settings(): void {
 	if ( $is_minimal_checkout_context ) {
 		$public_settings = array(
 			'cartCheckout' => $settings['cart_checkout'],
-			'iranCities'   => $iran_cities,
+			'iranCities'   => array(),
+			'locationDataUrl' => esc_url_raw( $location_data_url ),
+			'locationDataVersion' => $location_data_version,
 			'pwa'          => function_exists( 'jluxe_pwa_public_settings' ) ? jluxe_pwa_public_settings() : array( 'enabled' => false ),
 			'aiAssistant'  => jluxe_get_ai_public_settings(),
 			'auth'         => array(
@@ -3503,8 +3499,10 @@ function jluxe_localize_public_settings(): void {
 			'mobileLogoImage'  => jluxe_get_mobile_logo_image_data(),
 			'shopUrl'          => jluxe_shop_url(),
 			'cartCheckout'     => $settings['cart_checkout'],
-			// v1.7.58 checkout contract: ship the province-scoped map only on forms that use it.
+			// The full map stays out of inline localization and is loaded through the versioned endpoint.
 			'iranCities'       => $iran_cities,
+			'locationDataUrl' => esc_url_raw( $location_data_url ),
+			'locationDataVersion' => $location_data_version,
 			'urls' => jluxe_public_urls(),
 			'pwa'  => function_exists( 'jluxe_pwa_public_settings' ) ? jluxe_pwa_public_settings() : array( 'enabled' => false ),
 			'rest' => array(

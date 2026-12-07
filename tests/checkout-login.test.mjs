@@ -485,6 +485,21 @@ test("order-pay endpoint is excluded from the OTP login redirect", () => {
   assert.match(php, /is_wc_endpoint_url\( 'order-pay' \)/);
 });
 
+test("full province/city map is served from a public versioned cache endpoint instead of checkout localization", () => {
+  const theme = read("inc/theme-settings.php");
+  const checkout = read("inc/woocommerce/checkout-fields.php");
+  const map = JSON.parse(read("inc/data/iran-cities.json"));
+  assert.match(theme, /location_data_version\s*=\s*is_file\(\s*\$location_data_path\s*\)\s*\?\s*\(string\)\s*filemtime\(\s*\$location_data_path\s*\)/);
+  assert.match(theme, /rest_url\(\s*'jluxe\/v1\/location-data'\s*\)/);
+  assert.match(theme, /'locationDataUrl'\s*=>\s*esc_url_raw\(\s*\$location_data_url\s*\)/);
+  assert.match(theme, /'locationDataVersion'\s*=>\s*\$location_data_version/);
+  assert.match(checkout, /register_rest_route\([\s\S]*?jluxe\/v1[\s\S]*?location-data/);
+  assert.match(checkout, /'permission_callback'\s*=>\s*'__return_true'/);
+  assert.match(checkout, /Cache-Control', 'public, max-age=86400/);
+  assert.ok(Object.keys(map).length >= 30, "the background map covers all Iranian provinces");
+  assert.ok(Object.values(map).every((cities) => Array.isArray(cities) && cities.length > 0));
+});
+
 test("checkout address localize carries no dead provinces/cities payload", () => {
   const php = read("inc/checkout-login.php");
   // استان/شهر همان فیلدهای واقعی ووکامرس‌اند؛ localize کردن دوبارهٔ دادهٔ

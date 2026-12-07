@@ -1408,6 +1408,7 @@ foreach($GLOBALS['actions'] as $action) {
 check($GLOBALS['routes']['jluxe/v1/order-track']['methods']==='POST', 'R21 tracking only accepts a POST body, not query-string credentials');
 check($GLOBALS['routes']['jluxe/v1/auth/otp-verify']['args']['code']['type']==='string', 'R03 REST schema validates OTP input before invoking the handler');
 check($GLOBALS['routes']['jluxe/v1/assistant']['methods']==='POST' && $GLOBALS['routes']['jluxe/v1/assistant/stream']['methods']==='POST', 'R134 both the legacy JSON assistant endpoint and the new stream endpoint accept POST');
+check($GLOBALS['routes']['jluxe/v1/location-data']['methods']==='GET' && $GLOBALS['routes']['jluxe/v1/location-data']['permission_callback']==='__return_true', 'Checkout province/city data is served by a public read-only REST route');
 check($GLOBALS['routes']['jluxe/v1/assistant']['args']===$GLOBALS['routes']['jluxe/v1/assistant/stream']['args'], 'R134 JSON and stream routes share the same request validation schema');
 
 $r134_sse_events = array();
@@ -9522,8 +9523,8 @@ check(
 	array( '' => 'انتخاب شهرستان', 'بیستون' => 'بیستون' ) === $r267_posted_city['options'] &&
 	array( 'KRH' => 'کرمانشاه' ) === $r267_empty_fields['billing']['billing_state']['options'] &&
 	true === $r267_empty_fields['billing']['billing_state']['required'] &&
-	'section-jluxe-manual-state one-time-code' === $r267_empty_fields['billing']['billing_state']['autocomplete'] &&
-	'section-jluxe-manual-city one-time-code' === $r267_empty_city['autocomplete'] &&
+	'new-password' === $r267_empty_fields['billing']['billing_state']['autocomplete'] &&
+	'new-password' === $r267_empty_city['autocomplete'] &&
 	'THR' === $r267_checkout_default_state && 'تهران' === $r267_checkout_default_city && 'KRH' === $r267_checkout_posted_state &&
 	isset( $r267_posted_fields['billing']['billing_state']['custom_attributes']['data-jluxe-preserve-checkout-location'] ) &&
 	isset( $r267_posted_city['custom_attributes']['data-jluxe-preserve-checkout-location'] ) &&
@@ -9554,7 +9555,7 @@ check(
 	in_array( 'توپ آغاج', $r267_city_map['KRD'], true ) &&
 	in_array( 'ابوموسی', $r267_city_map['HRZ'], true ) &&
 	1511 === $r267_city_count && $r267_unique_city_values &&
-	false !== strpos( $r267_js_source, 'window.JLuxeThemeSettings && window.JLuxeThemeSettings.iranCities' ) &&
+	false !== strpos( $r267_js_source, 'settings.iranCities && typeof settings.iranCities === "object"' ) &&
 	false !== strpos( $r267_js_source, 'window.jQuery(stateSelect).on("change.jluxeProvinceGuard"' ),
 	'R267 the expanded 31-province map keeps legacy options, includes MIT-source cities, deduplicates Persian spelling variants and preserves the dependent selector'
 );
@@ -9583,10 +9584,12 @@ if ( null === $r267_localize_previous_endpoint ) {
 	$GLOBALS['endpoint'] = $r267_localize_previous_endpoint;
 }
 check(
-	$r267_localized_checkout_cities === $r267_city_map &&
+	array() === $r267_localized_checkout_cities &&
 	array() === $r267_localized_shop_cities &&
-	$r267_localized_account_cities === $r267_city_map,
-	'R267 public settings send the city map to checkout and account address editing only, not unrelated shop pages'
+	array() === $r267_localized_account_cities &&
+	false !== strpos( (string) ( $GLOBALS['localized']['JLuxeThemeSettings']['locationDataUrl'] ?? '' ), 'jluxe/v1/location-data' ) &&
+	! empty( $GLOBALS['localized']['JLuxeThemeSettings']['locationDataVersion'] ),
+	'R267 public settings keep the full map out of inline payloads and expose a versioned endpoint instead'
 );
 if ( null === $r267_previous_localized ) {
 	unset( $GLOBALS['localized']['JLuxeThemeSettings'] );

@@ -2093,11 +2093,64 @@ function jluxeEnhanceShopSort(root) {
  * locations and provider AJAX lists until the selected city's list is known.
  */
 (function () {
-	var cities = window.JLuxeThemeSettings && window.JLuxeThemeSettings.iranCities;
+	var locationSettings = window.JLuxeThemeSettings || {};
+	var cities = locationSettings.iranCities;
 	if (!cities || typeof cities !== "object") cities = {};
-	var checkoutCopy = window.JLuxeThemeSettings && window.JLuxeThemeSettings.cartCheckout && window.JLuxeThemeSettings.cartCheckout.copy || {};
+	var checkoutCopy = locationSettings.cartCheckout && locationSettings.cartCheckout.copy || {};
 	var cacheVersion = "jluxe-checkout-city-options:v1:";
+	var locationMapVersion = String(locationSettings.locationDataVersion || "1");
+	var locationMapStorageKey = "jluxe-location-map:v" + encodeURIComponent(locationMapVersion);
+	var locationDataUrl = String(locationSettings.locationDataUrl || "");
 	var cityCache = Object.create(null);
+	var locationMapListeners = [];
+	var locationMapLoaded = false;
+	var locationMapPromise = null;
+	var hasLocalizedCityMap = Object.keys(cities).length > 0;
+	var provinceCodeByName = {
+		"تهران":"THR", "البرز":"ABZ", "آذربایجانشرقی":"EAZ", "آذربایجانغربی":"WAZ", "اردبیل":"ADL", "اصفهان":"ESF", "ایلام":"ILM", "بوشهر":"BHR",
+		"چهارمحالوبختیاری":"CHB", "چهارمحالبختیاری":"CHB", "خوزستان":"KHZ", "فارس":"FRS", "قزوین":"GZN", "گیلان":"GIL", "گلستان":"GLS", "لرستان":"LRS", "مرکزی":"MKZ",
+		"مازندران":"MZN", "هرمزگان":"HRZ", "همدان":"HDN", "یزد":"YZD", "کرمانشاه":"KRH", "کرمان":"KRN", "کردستان":"KRD", "کهگیلویهوبویراحمد":"KBD",
+		"خراسانجنوبی":"SKH", "خراسانرضوی":"RKH", "خراسانشمالی":"NKH", "سمنان":"SMN", "سیستانوبلوچستان":"SBN", "زنجان":"ZJN", "قم":"QHM"
+	};
+	function installLocationMap(rawMap) {
+		if (!rawMap || typeof rawMap !== "object") return false;
+		var mapped = Object.create(null);
+		Object.keys(rawMap).forEach(function (provinceName) {
+			var code = provinceCodeByName[normalizeLocationName(provinceName)];
+			if (!code || !Array.isArray(rawMap[provinceName])) return;
+			mapped[code] = rawMap[provinceName].map(cityLabel).filter(Boolean);
+		});
+		if (!Object.keys(mapped).length) return false;
+		cities = Object.assign({}, cities, mapped);
+		locationMapLoaded = true;
+		locationMapListeners.forEach(function (listener) { try { listener(); } catch (error) { /* Keep one checkout pair from blocking the rest. */ } });
+		return true;
+	}
+	try {
+		var cachedLocationMap = JSON.parse(window.localStorage.getItem(locationMapStorageKey) || "null");
+		if (cachedLocationMap && cachedLocationMap.version === locationMapVersion) installLocationMap(cachedLocationMap.cities);
+	} catch (error) { /* localStorage can be disabled or full. */ }
+	if (hasLocalizedCityMap) locationMapLoaded = true;
+	function preloadLocationMap() {
+		if (!locationDataUrl || locationMapPromise || hasLocalizedCityMap || locationMapLoaded) return locationMapPromise || Promise.resolve(cities);
+		locationMapPromise = window.fetch(locationDataUrl, { credentials: "same-origin", cache: "force-cache" })
+			.then(function (response) { if (!response.ok) throw new Error("Location data unavailable"); return response.json(); })
+			.then(function (data) {
+				if (installLocationMap(data)) {
+					try { window.localStorage.setItem(locationMapStorageKey, JSON.stringify({ version: locationMapVersion, cities: data })); } catch (error) { /* Keep the in-memory map. */ }
+				}
+				return cities;
+			})
+			.catch(function () { locationMapPromise = null; return cities; });
+		return locationMapPromise;
+	}
+	function scheduleLocationPrefetch() {
+		if (hasLocalizedCityMap || !locationDataUrl || (!document.getElementById("billing_state") && !document.getElementById("shipping_state"))) return;
+		var schedule = function () { preloadLocationMap(); };
+		if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(schedule, { timeout: 500 });
+		else window.setTimeout(schedule, 250);
+	}
+	scheduleLocationPrefetch();
 	function getCheckoutText(key, fallback) {
 		var settings = window.JLuxeThemeSettings || {};
 		var copy = settings.cartCheckout && settings.cartCheckout.copy || checkoutCopy;
@@ -2142,16 +2195,13 @@ function jluxeEnhanceShopSort(root) {
 		var checkoutForm = stateSelect.closest("form.checkout");
 		var cityRow = citySelect.closest(".form-row") || citySelect.parentElement;
 		var preservePosted = !!(stateSelect.hasAttribute("data-jluxe-preserve-checkout-location") || citySelect.hasAttribute("data-jluxe-preserve-checkout-location"));
-		var provinceCodesByName = {
-			"تهران":"THR", "البرز":"ABZ", "آذربایجانشرقی":"EAZ", "آذربایجانغربی":"WAZ", "اردبیل":"ADL", "اصفهان":"ESF", "ایلام":"ILM", "بوشهر":"BHR",
-			"چهارمحالوبختیاری":"CHB", "چهارمحالبختیاری":"CHB", "خوزستان":"KHZ", "فارس":"FRS", "قزوین":"GZN", "گیلان":"GIL", "گلستان":"GLS", "لرستان":"LRS", "مرکزی":"MKZ",
-			"مازندران":"MZN", "هرمزگان":"HRZ", "همدان":"HDN", "یزد":"YZD", "کرمانشاه":"KRH", "کرمان":"KRN", "کردستان":"KRD", "کهگیلویهوبویراحمد":"KBD",
-			"خراسانجنوبی":"SKH", "خراسانرضوی":"RKH", "خراسانشمالی":"NKH", "سمنان":"SMN", "سیستانوبلوچستان":"SBN", "زنجان":"ZJN", "قم":"QHM"
-		};
+		var provinceCodesByName = provinceCodeByName;
 		function province() { return String(stateSelect.value || "").trim().toUpperCase(); }
 		function provinceMapKey(code) {
 			var settings = window.JLuxeThemeSettings || {};
-			if (settings.iranCities && typeof settings.iranCities === "object") cities = settings.iranCities;
+			if (settings.iranCities && typeof settings.iranCities === "object" && Object.keys(settings.iranCities).length) {
+				cities = Object.assign({}, cities, settings.iranCities);
+			}
 			if (Array.isArray(cities[code])) return code;
 			var option = stateSelect.options[stateSelect.selectedIndex];
 			return option ? provinceCodesByName[normalizeLocationName(option.textContent)] || "" : "";
@@ -2486,7 +2536,9 @@ function jluxeEnhanceShopSort(root) {
 		}
 		function setDisabled(disabled) {
 			citySelect.disabled = !!disabled;
+			if (locationPickerRefresh) locationPickerRefresh();
 		}
+		var locationPickerRefresh = null;
 		function setPlaceholder(text) {
 			citySelect.innerHTML = "";
 			var option = document.createElement("option");
@@ -2843,8 +2895,241 @@ function jluxeEnhanceShopSort(root) {
 			if (!(target === citySelect || target === cityRow || (target && target.closest && target.closest(".select2-container")))) return;
 			ensureBeforeCityOpen(event);
 		}
-		stateSelect.setAttribute("autocomplete", checkoutForm ? "section-jluxe-manual-state one-time-code" : "off");
-		citySelect.setAttribute("autocomplete", checkoutForm ? "section-jluxe-manual-city one-time-code" : "off");
+		function createLocationPicker() {
+			if (!checkoutForm || pair.stateId !== "billing_state" || !stateSelect.parentNode || !citySelect.parentNode) return null;
+			if (stateSelect.getAttribute("data-jluxe-location-picker") === "1") return window.jluxeLocationPicker || null;
+			stateSelect.setAttribute("data-jluxe-location-picker", "1");
+			citySelect.setAttribute("data-jluxe-location-picker", "1");
+			[stateSelect, citySelect].forEach(function (select) {
+				select.classList.add("jluxe-location-native-select");
+				select.setAttribute("autocomplete", "new-password");
+				select.setAttribute("tabindex", "-1");
+				select.setAttribute("aria-hidden", "true");
+				select.setAttribute("data-jluxe-location-autofill-guard", "");
+				var adjacent = select.nextElementSibling;
+				if (adjacent && adjacent.classList.contains("select2-container")) {
+					adjacent.setAttribute("data-jluxe-location-select2-hidden", "");
+					adjacent.hidden = true;
+				}
+			});
+
+			function rowFor(select) { return select.closest(".form-row") || select.parentElement; }
+			function insertAfterField(select, button) {
+				var row = rowFor(select);
+				var wrapper = select.closest(".woocommerce-input-wrapper");
+				var anchor = wrapper || select;
+				if (anchor.parentNode) anchor.parentNode.insertBefore(button, anchor.nextSibling);
+				if (row) row.classList.add("jluxe-location-picker-row");
+			}
+			function makeTrigger(kind, select, label) {
+				var button = document.createElement("button");
+				button.type = "button";
+				button.className = "jluxe-location-trigger";
+				button.setAttribute("data-jluxe-location-trigger", kind);
+				button.setAttribute("aria-haspopup", "dialog");
+				button.setAttribute("aria-expanded", "false");
+				button.setAttribute("aria-label", "انتخاب " + label);
+				button.setAttribute("aria-required", select.required ? "true" : "false");
+				button.innerHTML = '<span data-jluxe-location-value></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>';
+				insertAfterField(select, button);
+				return button;
+			}
+			var stateTrigger = makeTrigger("state", stateSelect, "استان");
+			var cityTrigger = makeTrigger("city", citySelect, "شهر");
+			var layer = document.createElement("div");
+			layer.className = "jluxe-location-picker-layer";
+			layer.hidden = true;
+			layer.setAttribute("data-jluxe-location-picker-panel", "");
+			layer.innerHTML = '<div class="jluxe-location-picker-backdrop" data-jluxe-location-close></div><section class="jluxe-location-picker-panel" role="dialog" aria-modal="true" aria-labelledby="jluxe-location-picker-title"><header class="jluxe-location-picker-header"><h2 id="jluxe-location-picker-title" data-jluxe-location-title></h2><button type="button" class="jluxe-location-picker-close" aria-label="بستن" data-jluxe-location-close>×</button></header><label class="jluxe-location-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input type="search" autocomplete="off" inputmode="search" enterkeyhint="search" data-jluxe-location-search></label><div class="jluxe-location-picker-list" role="listbox" data-jluxe-location-options></div><p class="jluxe-location-empty" hidden data-jluxe-location-empty>موردی پیدا نشد.</p></section>';
+			document.body.appendChild(layer);
+			var panel = layer.querySelector(".jluxe-location-picker-panel");
+			var title = layer.querySelector("[data-jluxe-location-title]");
+			var search = layer.querySelector("[data-jluxe-location-search]");
+			var optionsHost = layer.querySelector("[data-jluxe-location-options]");
+			var emptyState = layer.querySelector("[data-jluxe-location-empty]");
+			var activeKind = "state";
+			var activeTrigger = null;
+			var pickerOptions = [];
+			var previousOverflow = "";
+			function fieldOptions(select, kind) {
+				var list = Array.prototype.slice.call(select.options || []).filter(function (option) {
+					return String(option.value || "") && !isPrompt(option);
+				}).map(function (option) { return { value: String(option.value), label: String(option.textContent || option.value).trim() }; });
+				if (kind === "city" && !list.length) {
+					list = provinceCities(province()).map(function (name) { return { value: name, label: name }; });
+				}
+				return list;
+			}
+			function refreshButtons() {
+				var stateOption = stateSelect.options[stateSelect.selectedIndex];
+				var cityOption = citySelect.options[citySelect.selectedIndex];
+				stateTrigger.querySelector("[data-jluxe-location-value]").textContent = stateOption && stateSelect.value ? stateOption.textContent.trim() : "استان را انتخاب کنید";
+				cityTrigger.querySelector("[data-jluxe-location-value]").textContent = cityOption && citySelect.value && !isPrompt(cityOption) ? cityOption.textContent.trim() : "ابتدا استان را انتخاب کنید";
+				cityTrigger.disabled = citySelect.disabled || !hasProvinceValue();
+				cityTrigger.setAttribute("aria-disabled", cityTrigger.disabled ? "true" : "false");
+				[stateTrigger, cityTrigger].forEach(function (trigger) {
+					trigger.setAttribute("aria-invalid", rowFor(trigger === stateTrigger ? stateSelect : citySelect).classList.contains("woocommerce-invalid") ? "true" : "false");
+				});
+			}
+			function renderOptions() {
+				var query = normalizeLocationName(search.value);
+				var filtered = pickerOptions.filter(function (item) { return !query || normalizeLocationName(item.label).indexOf(query) !== -1; });
+				optionsHost.textContent = "";
+				filtered.forEach(function (item) {
+					var option = document.createElement("button");
+					option.type = "button";
+					option.className = "jluxe-location-picker-option";
+					option.setAttribute("role", "option");
+					option.setAttribute("aria-selected", String(item.value === (activeKind === "state" ? stateSelect.value : citySelect.value)));
+					option.textContent = item.label;
+					option.addEventListener("click", function () { choose(item); });
+					optionsHost.appendChild(option);
+				});
+				emptyState.hidden = filtered.length > 0;
+			}
+			function closePicker(restoreFocus) {
+				if (layer.hidden) return;
+				layer.hidden = true;
+				document.body.classList.remove("jluxe-location-picker-open");
+				document.body.style.overflow = previousOverflow;
+				if (activeTrigger) activeTrigger.setAttribute("aria-expanded", "false");
+				var trigger = activeTrigger;
+				activeTrigger = null;
+				search.value = "";
+				if (restoreFocus && trigger && trigger.focus) trigger.focus();
+			}
+			function openPicker(kind, trigger) {
+				if (kind === "city" && (citySelect.disabled || !hasProvinceValue())) return;
+				activeKind = kind;
+				activeTrigger = trigger;
+				var select = kind === "state" ? stateSelect : citySelect;
+				title.textContent = kind === "state" ? "انتخاب استان" : "انتخاب شهر";
+				search.placeholder = kind === "state" ? "جستجوی استان..." : "جستجوی شهر...";
+				search.setAttribute("aria-label", search.placeholder);
+				pickerOptions = fieldOptions(select, kind);
+				if (kind === "state" && !pickerOptions.length) {
+					pickerOptions = Object.keys(provinceCodeByName).map(function (normalizedName) {
+						var code = provinceCodesByName[normalizedName];
+						return { value: code, label: normalizedName };
+					});
+				}
+				if (kind === "city" && externalControl(province()) && !fieldOptions(citySelect, "city").length) {
+					preloadLocationMap();
+				}
+				search.value = "";
+				renderOptions();
+				layer.hidden = false;
+				previousOverflow = document.body.style.overflow;
+				document.body.style.overflow = "hidden";
+				document.body.classList.add("jluxe-location-picker-open");
+				trigger.setAttribute("aria-expanded", "true");
+				// Deliberately do not focus the search input: the mobile keyboard opens
+				// only after the shopper taps that field themselves.
+				var selected = optionsHost.querySelector('[aria-selected="true"]');
+				if (selected && selected.focus) selected.focus({ preventScroll: true });
+			}
+			function addOption(select, value, label) {
+				var option = document.createElement("option");
+				option.value = String(value);
+				option.textContent = String(label || value);
+				option.setAttribute("data-jluxe-saved-location", "");
+				select.appendChild(option);
+				return option;
+			}
+			function choose(item) {
+				var select = activeKind === "state" ? stateSelect : citySelect;
+				var previous = select.value;
+				if (activeKind === "state") {
+					stateExplicitlyChosen = true;
+					explicitStateInteractionPending = false;
+					savedCityAwaiting = null;
+				}
+				if (!Array.prototype.some.call(select.options, function (option) { return option.value === item.value; })) addOption(select, item.value, item.label);
+				select.value = item.value;
+				refreshSelect(select);
+				if (previous !== select.value || activeKind === "state") dispatchChange(select);
+				refreshButtons();
+				closePicker(true);
+			}
+			stateTrigger.addEventListener("click", function () { openPicker("state", stateTrigger); });
+			cityTrigger.addEventListener("click", function () { openPicker("city", cityTrigger); });
+			search.addEventListener("input", renderOptions);
+			layer.addEventListener("click", function (event) {
+				if (event.target && event.target.hasAttribute("data-jluxe-location-close")) closePicker(true);
+			});
+			document.addEventListener("keydown", function (event) {
+				if (!layer.hidden && event.key === "Escape") { event.preventDefault(); closePicker(true); }
+			});
+			locationPickerRefresh = refreshButtons;
+			refreshButtons();
+			var observer = window.MutationObserver ? new MutationObserver(function () {
+				refreshButtons();
+				if (!layer.hidden) { pickerOptions = fieldOptions(activeKind === "state" ? stateSelect : citySelect, activeKind); renderOptions(); }
+			}) : null;
+			if (observer) {
+				observer.observe(stateSelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+				observer.observe(citySelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+			}
+			return {
+				refresh: refreshButtons,
+				setSavedLocation: function (location) {
+					location = location || {};
+					var stateValue = String(location.state == null ? "" : location.state).trim();
+					var stateName = String(location.stateName == null ? "" : location.stateName).trim();
+					var stateMatch = findOption(Array.prototype.slice.call(stateSelect.options), [stateValue, stateName]);
+					if (!stateMatch && (stateValue || stateName)) stateMatch = addOption(stateSelect, stateValue || stateName, stateName || stateValue);
+					var cityValue = String(location.city == null ? "" : location.city).trim();
+					var cityName = String(location.cityName == null ? "" : location.cityName).trim();
+					stateExplicitlyChosen = true;
+					explicitStateInteractionPending = false;
+					savedCityAwaiting = { province: stateMatch ? String(stateMatch.value).toUpperCase() : "", city: cityValue, cityName: cityName };
+					if (stateMatch) {
+						var stateChanged = stateSelect.value !== stateMatch.value;
+						stateSelect.value = stateMatch.value;
+						observedProvince = province();
+						activeProvince = "";
+						// Build the dependent options only after the country and state values
+						// have settled, then notify integrations once with the completed pair.
+						syncProvince("valid", cityValue || cityName ? { value: cityValue, text: cityName || cityValue } : null);
+						if (stateChanged) dispatchChange(stateSelect);
+					}
+					var cityMatch = findOption(Array.prototype.slice.call(citySelect.options), [cityValue, cityName]);
+					if (!cityMatch && (cityValue || cityName)) cityMatch = addOption(citySelect, cityValue || cityName, cityName || cityValue);
+					if (cityMatch) {
+						var cityChanged = citySelect.value !== cityMatch.value;
+						citySelect.value = cityMatch.value;
+						savedCityAwaiting = null;
+						clearTimer();
+						externalAwaiting = null;
+						setDisabled(false);
+						if (cityChanged) dispatchChange(citySelect);
+					}
+					// The saved pair is already complete; do not let the state change
+					// listener restart a provider wait after the synthetic saved option
+					// has made the real form value valid.
+					if (stateMatch && cityMatch) {
+						var completedProvince = province();
+					activeProvince = completedProvince;
+					renderedProvince = completedProvince;
+					renderedSignature = provinceCities(completedProvince).join("\u0000");
+					clearTimer();
+					externalAwaiting = null;
+				}
+				refreshSelect(stateSelect);
+					refreshSelect(citySelect);
+					refreshButtons();
+					if (window.jQuery) window.jQuery(document.body).trigger("update_checkout");
+					else document.body.dispatchEvent(new CustomEvent("update_checkout", { bubbles: true }));
+					return !!(stateMatch && (cityMatch || !cityValue));
+				},
+			};
+		}
+		var pickerApi = createLocationPicker();
+		if (pickerApi && pickerApi.setSavedLocation) {
+			window.jluxeLocationPicker = pickerApi;
+		}
+		stateSelect.setAttribute("autocomplete", checkoutForm ? "new-password" : "off");
+		citySelect.setAttribute("autocomplete", checkoutForm ? "new-password" : "off");
 		getStatus();
 		function guardStateChange(event) {
 			if (acceptStateEvent(event) && event && event.type === "change") {
@@ -2954,9 +3239,14 @@ function jluxeEnhanceShopSort(root) {
 			var cityObserver = new MutationObserver(function () {
 				syncExternalOptions();
 				restoreSavedCityWhenReady();
+				if (locationPickerRefresh) locationPickerRefresh();
 			});
 			cityObserver.observe(citySelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
 		}
+		locationMapListeners.push(function () {
+			if (province() && !externalControl(province())) rebuildLocal(province(), captureCity(), "valid");
+			if (locationPickerRefresh) locationPickerRefresh();
+		});
 		if (checkoutForm && !stateExplicitlyChosen && hasProvinceValue()) {
 			// Ignore values silently filled by the mobile keyboard/address clipboard.
 			// Saved-address cards re-apply their own province through the explicit

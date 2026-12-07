@@ -17,7 +17,9 @@
   function setField(id, value) {
     var el = field(id);
     if (!el) return;
-    el.value = value == null ? "" : String(value);
+    var nextValue = value == null ? "" : String(value);
+    if (String(el.value || "") === nextValue) return;
+    el.value = nextValue;
     el.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
@@ -50,6 +52,9 @@
   }
 
   function applyStateCity(state, city, stateName, cityName) {
+    if (window.jluxeLocationPicker && typeof window.jluxeLocationPicker.setSavedLocation === "function") {
+      return window.jluxeLocationPicker.setSavedLocation({ state: state, stateName: stateName, city: city, cityName: cityName });
+    }
     var stateEl = field("billing_state");
     var cityEl = field("billing_city");
     if (!stateEl) return;
@@ -128,6 +133,15 @@
 
   function applyAddress(address, prefix) {
     if (!address) return;
+    // Country must be settled before the province/city transaction. WooCommerce
+    // resets both location fields when country changes; an unchanged IR value
+    // must not emit a redundant change event.
+    var countryField = field(prefix + "_country");
+    var countryValue = String(address.country || "IR");
+    if (countryField && String(countryField.value || "") !== countryValue) {
+      countryField.value = countryValue;
+      countryField.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     setField(prefix + "_first_name", address.first_name);
     setField(prefix + "_last_name", address.last_name);
     setField(prefix + "_company", address.company);
@@ -142,7 +156,6 @@
     var postcodeInput = field(prefix + "_postcode");
     setField(prefix + "_postcode", address.postcode);
     syncUnknownPostcodeFor(postcodeInput);
-    setField(prefix + "_country", address.country);
     if (prefix === "billing") {
       setField("billing_phone", address.phone);
       setField("billing_landline", address.landline);
@@ -1116,6 +1129,7 @@
         var initialCity = field("billing_city");
         var stateBeforeSelection = initialState ? String(initialState.value || "") : "";
         var cityBeforeSelection = initialCity ? String(initialCity.value || "") : "";
+        var pickerOwnsRefresh = !!(window.jluxeLocationPicker && typeof window.jluxeLocationPicker.setSavedLocation === "function");
         suppressInitialAddressCheckoutRefresh = true;
         try {
           select(checkedCard);
@@ -1124,7 +1138,7 @@
         }
         var stateAfterSelection = initialState ? String(initialState.value || "") : "";
         var cityAfterSelection = initialCity ? String(initialCity.value || "") : "";
-        if ((!stateBeforeSelection && stateAfterSelection) || (!cityBeforeSelection && cityAfterSelection)) {
+        if (!pickerOwnsRefresh && ((!stateBeforeSelection && stateAfterSelection) || (!cityBeforeSelection && cityAfterSelection))) {
           // Apply the fully resolved province/city pair in one explicit review
           // refresh after the saved-address cascade has finished synchronously.
           try {
