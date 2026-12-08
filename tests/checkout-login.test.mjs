@@ -292,7 +292,9 @@ test("multiple addresses are stored per customer in a dedicated meta", () => {
   const php = read("inc/checkout-login.php");
   // ووکامرس فقط یک صورتحساب/ارسال نگه می‌دارد؛ لیست چند آدرس در متای اختصاصی است.
   assert.match(php, /jluxe_saved_addresses/);
-  assert.match(php, /function jluxe_upsert_saved_address_atomically\( int \$user_id, array \$new_address, string \$address_id = '' \)/);
+  assert.match(php, /function jluxe_upsert_saved_address_atomically\( int \$user_id, array \$new_address, string \$address_id = '', string &\$error_code = '' \)/);
+  assert.match(php, /count\( \$saved \) >= 20/);
+  assert.match(php, /\$error_code = 'address_limit'/);
   assert.match(php, /update_user_meta\( \$user_id, \$meta_key, \$saved, \$stored_snapshot \)/);
   assert.match(php, /add_user_meta\( \$user_id, \$meta_key, \$saved, true \)/);
   assert.match(php, /get_user_meta\( \$user_id, \$meta_key, true \)/);
@@ -356,7 +358,7 @@ test("save AJAX handler forwards address_id so edits update in place instead of 
   assert.match(php, /'address_id' => isset\( \$_POST\['address_id'\] \)/);
   // تابع ذخیره شناسهٔ آدرس ذخیره‌شده را برمی‌گرداند تا کلاینت همان کارت را
   // انتخاب کند (نه آخرین آیتم لیست).
-  assert.match(php, /function jluxe_save_customer_address\( array \$data \): string/);
+  assert.match(php, /function jluxe_save_customer_address\( array \$data, string &\$error_code = '' \): string/);
   assert.match(php, /return \(string\) \( \$new_address\['id'\] \?\? \$address_id \);/);
   assert.match(php, /'saved_id' => \$saved_id/);
   const js = read("assets/js/checkout-login.js");

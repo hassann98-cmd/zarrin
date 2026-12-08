@@ -3159,7 +3159,14 @@ function jluxe_add_site_trust_badge_image_dimensions( string $html ): string {
 	if ( false === stripos( $html, '<img' ) ) {
 		return $html;
 	}
-	$dimension_cache = get_option( 'jluxe_site_trust_badge_dimensions', array() );
+	static $primed = false;
+	$dimension_cache = get_option( 'jluxe_site_trust_badge_dimensions', false );
+	if ( false === $dimension_cache && ! $primed ) {
+		$primed   = true;
+		$settings = jluxe_get_theme_settings();
+		jluxe_refresh_site_trust_badge_dimensions_cache( is_array( $settings['footer'] ?? null ) ? $settings['footer'] : array() );
+		$dimension_cache = get_option( 'jluxe_site_trust_badge_dimensions', array() );
+	}
 	$dimension_cache = is_array( $dimension_cache ) ? $dimension_cache : array();
 
 	return (string) preg_replace_callback(

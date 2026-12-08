@@ -403,9 +403,10 @@
           '<button type="button" data-copy="' + escapeHtml(shipping.tracking_code) + '">کپی کد</button>' +
           "</div>";
         var carrier = getCarrierInfo(shipping.shipping_company, shipping.tracking_code);
-        if (shipping.tracking_url) {
+        var rawTrackingUrl = shipping.tracking_url ? String(shipping.tracking_url).trim() : "";
+        if (/^https?:\/\//i.test(rawTrackingUrl)) {
           carrier = {
-            url: String(shipping.tracking_url),
+            url: rawTrackingUrl,
             color: (carrier && carrier.color) || "#7c3aed",
           };
         }

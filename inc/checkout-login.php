@@ -466,7 +466,8 @@ function jluxe_format_address_line( array $address ): string {
  * @return string شناسهٔ آدرس ذخیره‌شده ('billing'/'shipping' برای متای
  *                ووکامرس، شناسهٔ واقعی برای لیست اختصاصی) یا '' در صورت خطا
  */
-function jluxe_upsert_saved_address_atomically( int $user_id, array $new_address, string $address_id = '' ) {
+function jluxe_upsert_saved_address_atomically( int $user_id, array $new_address, string $address_id = '', string &$error_code = '' ) {
+	$error_code = '';
 	$meta_key = 'jluxe_saved_addresses';
 	$generated_id = 'a' . substr( md5( uniqid( '', true ) ), 0, 12 );
 	for ( $attempt = 0; $attempt < 4; $attempt++ ) {
@@ -498,6 +499,10 @@ function jluxe_upsert_saved_address_atomically( int $user_id, array $new_address
 				}
 			}
 			if ( ! $exists ) {
+				if ( count( $saved ) >= 20 ) {
+					$error_code = 'address_limit';
+					return false;
+				}
 				$candidate['id'] = $generated_id;
 				$saved[] = $candidate;
 			}
@@ -520,7 +525,8 @@ function jluxe_upsert_saved_address_atomically( int $user_id, array $new_address
 	return false;
 }
 
-function jluxe_save_customer_address( array $data ): string {
+function jluxe_save_customer_address( array $data, string &$error_code = '' ): string {
+	$error_code = '';
 	if ( ! is_user_logged_in() ) {
 		return '';
 	}
@@ -567,7 +573,7 @@ function jluxe_save_customer_address( array $data ): string {
 	// با upsert اتمیک در فهرست اختصاصی ذخیره می‌شوند.
 	$is_meta_address = in_array( $address_id, array( 'billing', 'shipping' ), true );
 	if ( ! $is_meta_address ) {
-		$persisted_address = jluxe_upsert_saved_address_atomically( $user_id, $new_address, $address_id );
+		$persisted_address = jluxe_upsert_saved_address_atomically( $user_id, $new_address, $address_id, $error_code );
 		if ( ! is_array( $persisted_address ) || empty( $persisted_address['id'] ) ) {
 			return '';
 		}
@@ -618,12 +624,12 @@ function jluxe_save_customer_address( array $data ): string {
 		);
 		if ( 'billing' === $prefix ) {
 			if ( ! empty( $data['landline'] ) ) {
-				$fields['billing_landline'] = preg_replace( '/\D/', '', sanitize_text_field( $data['landline'] ) );
+				$fields['billing_landline'] = preg_replace( '/\D/', '', jluxe_ascii_digits( sanitize_text_field( $data['landline'] ) ) );
 			} else {
 				delete_user_meta( $user_id, 'billing_landline' );
 			}
 			if ( ! empty( $data['phone'] ) ) {
-				$fields['billing_phone'] = preg_replace( '/\D/', '', sanitize_text_field( $data['phone'] ) );
+				$fields['billing_phone'] = preg_replace( '/\D/', '', jluxe_ascii_digits( sanitize_text_field( $data['phone'] ) ) );
 			}
 		}
 	}
@@ -720,9 +726,13 @@ function jluxe_ajax_save_checkout_address(): void {
 			wp_send_json_error( array( 'message' => 'تلفن معتبر نیست.' ) );
 		}
 	}
-	$saved_id = jluxe_save_customer_address( $data );
+	$save_error_code = '';
+	$saved_id        = jluxe_save_customer_address( $data, $save_error_code );
 	if ( '' === $saved_id ) {
-		wp_send_json_error( array( 'message' => 'ذخیرهٔ آدرس ناموفق بود.' ) );
+		$error_message = ( 'address_limit' === $save_error_code )
+			? 'حداکثر ۲۰ آدرس می‌توانید ذخیره کنید؛ لطفاً ابتدا یکی از آدرس‌های قبلی را حذف کنید.'
+			: 'ذخیرهٔ آدرس ناموفق بود.';
+		wp_send_json_error( array( 'message' => $error_message ) );
 	}
 	$addresses = jluxe_get_customer_addresses();
 	$formatted = array();

@@ -245,7 +245,13 @@ final class DSN_ACF {
 		return trim( preg_replace( '/\s+/u', ' ', str_replace( [ 'ي', 'ك' ], [ 'ی', 'ک' ], (string) $s ) ) );
 	}
 	static function en2fa_digits( $s ) {
-		return strtr( (string) $s, [ '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9' ] );
+		if ( function_exists( 'jluxe_ascii_digits' ) ) {
+			return jluxe_ascii_digits( (string) $s );
+		}
+		return strtr( (string) $s, [
+			'۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+			'٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+		] );
 	}
 	static function match_province( $state ) {
 		$st = self::norm( preg_replace( '/^استان\s+/u', '', (string) $state ) );
@@ -273,6 +279,13 @@ final class DSN_ACF {
 
 		$ck = 'dsn_geo2_' . md5( round( $lat, 5 ) . ',' . round( $lng, 5 ) );
 		if ( $c = get_transient( $ck ) ) wp_send_json_success( $c );
+
+		if ( function_exists( 'jluxe_security_rate_limit' ) ) {
+			$client_ip = function_exists( 'jluxe_theme_get_client_ip' ) ? jluxe_theme_get_client_ip() : sanitize_text_field( (string) ( $_SERVER['REMOTE_ADDR'] ?? 'unknown' ) );
+			if ( ! jluxe_security_rate_limit( 'dsn_geocode_ip', $client_ip, 45, 5 * MINUTE_IN_SECONDS ) ) {
+				wp_send_json_error( [ 'message' => 'تعداد درخواست‌های نقشه بیش از حد مجاز است؛ لطفاً کمی بعد دوباره تلاش کنید.' ], 429 );
+			}
+		}
 
 		$f = [ 'province' => '', 'city' => '', 'street' => '', 'alley' => '', 'plaque' => '', 'postcode' => '' ];
 		$skey = trim( (string) get_option( 'dsn_acf_service_key' ) );
@@ -326,11 +339,11 @@ final class DSN_ACF {
 		$f = function ( $k ) use ( $raw ) { return sanitize_text_field( $raw[ $k ] ?? '' ); };
 		$a = [
 			'id' => $f( 'id' ), 'first_name' => $f( 'first_name' ), 'last_name' => $f( 'last_name' ),
-			'phone' => preg_replace( '/\D/', '', $f( 'phone' ) ),
+			'phone' => preg_replace( '/\D/', '', self::en2fa_digits( $f( 'phone' ) ) ),
 			'lat' => $f( 'lat' ), 'lng' => $f( 'lng' ), 'map_address' => $f( 'map_address' ),
 			'province' => $f( 'province' ), 'city' => $f( 'city' ),
 			'address' => sanitize_textarea_field( $raw['address'] ?? '' ),
-			'plaque' => $f( 'plaque' ), 'postcode' => preg_replace( '/\D/', '', $f( 'postcode' ) ),
+			'plaque' => $f( 'plaque' ), 'postcode' => preg_replace( '/\D/', '', self::en2fa_digits( $f( 'postcode' ) ) ),
 		];
 		foreach ( [ 'first_name', 'last_name', 'province', 'city', 'address', 'plaque', 'postcode' ] as $req ) {
 			if ( $a[ $req ] === '' ) wp_send_json_error( [ 'message' => 'لطفاً همه فیلدها را تکمیل کنید.' ] );
@@ -346,7 +359,13 @@ final class DSN_ACF {
 		foreach ( $list as $i => $old ) {
 			if ( $a['id'] && $old['id'] === $a['id'] ) { $list[ $i ] = $a; $found = true; break; }
 		}
-		if ( ! $found ) { $a['id'] = wp_generate_uuid4(); $list[] = $a; }
+		if ( ! $found ) {
+			if ( count( $list ) >= 20 ) {
+				wp_send_json_error( [ 'message' => 'حداکثر ۲۰ آدرس می‌توانید ذخیره کنید؛ لطفاً ابتدا یکی از آدرس‌های قبلی را حذف کنید.' ] );
+			}
+			$a['id'] = wp_generate_uuid4();
+			$list[] = $a;
+		}
 		self::put_addresses( $list );
 		self::put_sel( $a['id'] );
 		wp_send_json_success( self::state() );
@@ -502,13 +521,27 @@ final class DSN_ACF {
 
 	static function ajax_pay() {
 		self::guard();
+		if ( function_exists( 'jluxe_store_closure_is_closed' ) && jluxe_store_closure_is_closed() ) {
+			$closure_msg = function_exists( 'jluxe_store_closure_message' ) ? jluxe_store_closure_message() : 'ثبت سفارش موقتاً متوقف است.';
+			wp_send_json_error( [ 'message' => $closure_msg ] );
+		}
 		$gws  = WC()->payment_gateways()->get_available_payment_gateways();
 		$gid  = sanitize_text_field( $_POST['gateway'] ?? '' );
 		$addr = self::selected();
 		if ( ! isset( $gws[ $gid ] ) ) wp_send_json_error( [ 'message' => 'درگاه نامعتبر است.' ] );
 		if ( ! $addr ) wp_send_json_error( [ 'message' => 'آدرسی انتخاب نشده است.' ] );
 		if ( ! self::city_matches_province( $addr['province'] ?? '', $addr['city'] ?? '' ) ) wp_send_json_error( [ 'message' => 'شهر آدرس ذخیره‌شده با استان هم‌خوانی ندارد؛ لطفاً آن را ویرایش کنید.' ] );
-		if ( WC()->cart->is_empty() ) wp_send_json_error( [ 'message' => 'سبد خرید خالی است.' ] );
+		$cart = WC()->cart;
+		if ( ! $cart || $cart->is_empty() ) wp_send_json_error( [ 'message' => 'سبد خرید خالی است.' ] );
+		$stock_check = $cart->check_cart_item_stock();
+		if ( is_wp_error( $stock_check ) ) {
+			wp_send_json_error( [ 'message' => wp_strip_all_tags( $stock_check->get_error_message() ) ] );
+		}
+		foreach ( $cart->get_cart() as $it ) {
+			if ( empty( $it['data'] ) || ! ( $it['data'] instanceof WC_Product ) || ! $it['data']->exists() || ! $it['data']->is_purchasable() ) {
+				wp_send_json_error( [ 'message' => 'برخی اقلام سبد خرید قابل خرید نیستند؛ لطفاً سبد خرید را بررسی کنید.' ] );
+			}
+		}
 		try {
 			$shipping_rates = self::recalculate_for_address( $addr );
 		} catch ( Throwable $e ) {
@@ -517,7 +550,6 @@ final class DSN_ACF {
 		if ( false === $shipping_rates ) wp_send_json_error( [ 'message' => self::shipping_method_unavailable_message() ] );
 
 		try {
-			$cart = WC()->cart;
 			$uid  = get_current_user_id();
 			$user = $uid ? get_userdata( $uid ) : null;
 			$phone = $addr['phone'] ?? '';

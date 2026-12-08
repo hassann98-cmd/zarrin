@@ -1207,24 +1207,25 @@ function jluxe_ai_tool_recommend_products( array $args ): array {
 	if ( ! class_exists( 'WooCommerce' ) ) {
 		return array( 'products' => array() );
 	}
+	$max_price = 0.0;
+	if ( isset( $args['max_price'] ) && '' !== (string) $args['max_price'] ) {
+		$raw_max_price = (string) $args['max_price'];
+		if ( function_exists( 'jluxe_convert_digits_to_en' ) ) {
+			$raw_max_price = jluxe_convert_digits_to_en( $raw_max_price );
+		}
+		$parsed_max_price = (float) str_replace( array( ',', '٬', ' ' ), '', $raw_max_price );
+		if ( $parsed_max_price > 0 ) {
+			$max_price = $parsed_max_price;
+		}
+	}
 	$query_args = array(
-		'limit'        => 6,
+		'limit'        => $max_price > 0 ? 40 : 6,
 		'status'       => 'publish',
 		'orderby'      => 'popularity',
 		'stock_status' => 'instock', // R94 — پیشنهاد فقط کالای موجود.
 	);
 	if ( ! empty( $args['category'] ) ) {
 		$query_args['category'] = array( jluxe_ai_product_category_slug( (string) $args['category'] ) );
-	}
-	if ( isset( $args['max_price'] ) && '' !== (string) $args['max_price'] ) {
-		$max_price = (string) $args['max_price'];
-		if ( function_exists( 'jluxe_convert_digits_to_en' ) ) {
-			$max_price = jluxe_convert_digits_to_en( $max_price );
-		}
-		$max_price = (float) str_replace( array( ',', '٬', ' ' ), '', $max_price );
-		if ( $max_price > 0 ) {
-			$query_args['max_price'] = $max_price;
-		}
 	}
 	if ( ! empty( $args['on_sale'] ) ) {
 		$on_sale_ids = wc_get_product_ids_on_sale();
@@ -1234,7 +1235,27 @@ function jluxe_ai_tool_recommend_products( array $args ): array {
 		$query_args['include'] = $on_sale_ids;
 	}
 	$products = array_values( array_filter( wc_get_products( $query_args ), 'jluxe_product_is_public' ) );
-	return array( 'products' => array_map( 'jluxe_ai_product_summary', $products ) );
+	if ( $max_price > 0 ) {
+		$products = array_values(
+			array_filter(
+				$products,
+				static function ( WC_Product $product ) use ( $max_price ): bool {
+					$price = (float) $product->get_price();
+					if ( $product->is_type( 'variable' ) && method_exists( $product, 'get_variation_prices' ) ) {
+						$variation_prices = $product->get_variation_prices( true );
+						$positive_prices  = array_filter(
+							(array) ( $variation_prices['price'] ?? array() ),
+							static fn( $item_price ): bool => is_numeric( $item_price ) && (float) $item_price > 0
+						);
+						$price = $positive_prices ? (float) min( $positive_prices ) : 0.0;
+					}
+					return $price > 0 && $price <= $max_price;
+				}
+			)
+		);
+	}
+	$products = array_slice( $products, 0, 6 );
+	return array( 'products' => array_values( array_filter( array_map( 'jluxe_ai_product_summary', $products ) ) ) );
 }
 
 function jluxe_ai_tool_get_product_reviews( array $args ): array {
@@ -1515,18 +1536,35 @@ function jluxe_call_anthropic( array $settings, string $api_key, string $system,
 
 	$an_messages = array();
 	foreach ( $messages as $m ) {
-		$an_messages[] = array( 'role' => $m['role'], 'content' => $m['content'] );
+		$role    = ( 'assistant' === ( $m['role'] ?? '' ) ) ? 'assistant' : 'user';
+		$content = trim( (string) ( $m['content'] ?? '' ) );
+		if ( '' === $content ) {
+			continue;
+		}
+		$last_index = count( $an_messages ) - 1;
+		if ( $last_index >= 0 && $an_messages[ $last_index ]['role'] === $role ) {
+			$an_messages[ $last_index ]['content'] .= "\n" . $content;
+		} else {
+			$an_messages[] = array( 'role' => $role, 'content' => $content );
+		}
+	}
+	while ( ! empty( $an_messages ) && 'user' !== $an_messages[0]['role'] ) {
+		array_shift( $an_messages );
+	}
+	if ( empty( $an_messages ) ) {
+		return new WP_Error( 'jluxe_ai_bad_request', 'پیامی برای ارسال به سرویس هوش مصنوعی وجود ندارد.', array( 'status' => 400 ) );
 	}
 
-	$model    = $settings['model'] ?: 'claude-sonnet-5';
+	$model    = $settings['model'] ?: 'claude-sonnet-4-20250514';
 	$an_tools = jluxe_ai_tools_to_anthropic_schema( $tool_specs );
 
 	for ( $round = 0; $round < 3; $round++ ) {
 		$body = array(
-			'model'      => $model,
-			'max_tokens' => (int) $settings['max_tokens'],
-			'system'     => $system,
-			'messages'   => $an_messages,
+			'model'       => $model,
+			'max_tokens'  => max( 1, (int) ( $settings['max_tokens'] ?? 1024 ) ),
+			'system'      => $system,
+			'messages'    => $an_messages,
+			'temperature' => max( 0.0, min( 1.0, (float) ( $settings['temperature'] ?? 0.5 ) ) ),
 		);
 		if ( ! empty( $an_tools ) ) {
 			$body['tools'] = $an_tools;

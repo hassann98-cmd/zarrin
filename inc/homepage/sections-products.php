@@ -73,7 +73,9 @@ function jluxe_get_homepage_bestsellers_from_lookup( int $limit, string $categor
 	if ( ! $product_ids ) {
 		return array();
 	}
-	$products = wc_get_products( array( 'include' => $product_ids, 'orderby' => 'include', 'limit' => count( $product_ids ), 'status' => 'publish' ) );
+	$products = function_exists( 'jluxe_get_products_in_query_order' )
+		? jluxe_get_products_in_query_order( array( 'include' => $product_ids, 'orderby' => 'include', 'limit' => count( $product_ids ), 'status' => 'publish' ) )
+		: wc_get_products( array( 'include' => $product_ids, 'orderby' => 'include', 'limit' => count( $product_ids ), 'status' => 'publish' ) );
 	return is_array( $products ) ? $products : array();
 }
 
@@ -542,19 +544,22 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 			break;
 
 		default: // bestsellers
-			// wc_get_products() forwards these meta_* query vars to WP_Query;
-			// the WooCommerce CPT data store does not forward a generic meta_query.
-			// Thus only products with numeric total_sales > 0 stay eligible.
-			$args['meta_key']     = 'total_sales';
-			$args['meta_value']   = 0;
-			$args['meta_compare'] = '>';
-			$args['meta_type']    = 'NUMERIC';
-			// wc_get_products() forwards orderby to WP_Query; 'popularity' is
-			// not a WP_Query orderby token here and silently falls back to date.
-			// The active meta_key makes meta_value_num the explicit sales sort.
-			$args['orderby']      = 'meta_value_num';
-			$args['order']        = 'DESC';
-			$products             = jluxe_get_products_in_query_order( $args );
+			$products = jluxe_get_homepage_bestsellers_from_lookup( $count );
+			if ( null === $products ) {
+				// wc_get_products() forwards these meta_* query vars to WP_Query;
+				// the WooCommerce CPT data store does not forward a generic meta_query.
+				// Thus only products with numeric total_sales > 0 stay eligible.
+				$args['meta_key']     = 'total_sales';
+				$args['meta_value']   = 0;
+				$args['meta_compare'] = '>';
+				$args['meta_type']    = 'NUMERIC';
+				// wc_get_products() forwards orderby to WP_Query; 'popularity' is
+				// not a WP_Query orderby token here and silently falls back to date.
+				// The active meta_key makes meta_value_num the explicit sales sort.
+				$args['orderby']      = 'meta_value_num';
+				$args['order']        = 'DESC';
+				$products             = jluxe_get_products_in_query_order( $args );
+			}
 	}
 
 	if ( empty( $products ) ) {

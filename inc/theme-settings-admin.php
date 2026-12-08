@@ -474,7 +474,7 @@ function jluxe_update_settings_section( string $section_key, array $section_valu
 	jluxe_get_theme_settings( true );
 	update_option( 'jluxe_theme_settings_updated_at', current_time( 'mysql' ), false );
 	wp_cache_delete( 'alloptions', 'options' );
-	if ( 'footer' === $section_key && $previous_section !== $section_value && function_exists( 'jluxe_refresh_site_trust_badge_dimensions_cache' ) ) {
+	if ( 'footer' === $section_key && function_exists( 'jluxe_refresh_site_trust_badge_dimensions_cache' ) ) {
 		jluxe_refresh_site_trust_badge_dimensions_cache( $section_value );
 	}
 

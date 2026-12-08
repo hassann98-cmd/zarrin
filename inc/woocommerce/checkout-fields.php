@@ -1428,10 +1428,11 @@ function jluxe_enqueue_woocommerce_assets(): void {
 	// هستهٔ مشترکِ Woo (درگاه cart امن، کارت‌ها، مودال تنوع سریع و مینی‌سبد)
 	// در صفحه‌هایی می‌آید که ممکن است UI محصول داشته باشند. تعاملات سنگین‌تر
 	// محصول و checkout در bundleهای جدا و شرطی پایین‌تر قرار دارند.
-	$jluxe_wc_js_path = JLUXE_THEME_DIR . '/assets/js/woocommerce.js';
-	$jluxe_wc_js_url  = JLUXE_THEME_URI . '/assets/js/woocommerce.js';
+	$jluxe_wc_js_path  = JLUXE_THEME_DIR . '/assets/js/woocommerce.js';
+	$jluxe_wc_js_url   = JLUXE_THEME_URI . '/assets/js/woocommerce.js';
 	$jluxe_wc_min_path = JLUXE_ASSET_DIR . '/woocommerce.min.js';
-	if ( ! jluxe_is_dev() && is_file( $jluxe_wc_min_path ) ) {
+	$use_min_bundle    = ! jluxe_is_dev() || ! is_file( $jluxe_wc_js_path );
+	if ( $use_min_bundle && is_file( $jluxe_wc_min_path ) ) {
 		$jluxe_wc_js_path = $jluxe_wc_min_path;
 		$jluxe_wc_js_url  = JLUXE_ASSET_URI . '/woocommerce.min.js';
 	}
@@ -1479,7 +1480,7 @@ function jluxe_enqueue_woocommerce_assets(): void {
 
 	// Filters and custom catalog sorting are archive-only; keep them out of
 	// the homepage's shared WooCommerce bundle and load them on shop/search.
-	if ( ! jluxe_is_dev() && in_array( jluxe_page_context(), array( 'shop', 'search' ), true ) ) {
+	if ( $use_min_bundle && in_array( jluxe_page_context(), array( 'shop', 'search' ), true ) ) {
 		$catalog_path = JLUXE_ASSET_DIR . '/woocommerce.catalog.min.js';
 		if ( is_file( $catalog_path ) ) {
 			wp_enqueue_script(
@@ -1493,7 +1494,7 @@ function jluxe_enqueue_woocommerce_assets(): void {
 	}
 
 	// جزئیاتِ فرم محصول و نوار/آکاردئون خرید، فقط روی صفحهٔ محصول اجرا شوند.
-	if ( ! jluxe_is_dev() && function_exists( 'is_product' ) && is_product() ) {
+	if ( $use_min_bundle && function_exists( 'is_product' ) && is_product() ) {
 		$product_path = JLUXE_ASSET_DIR . '/woocommerce.product.min.js';
 		$product_url  = JLUXE_ASSET_URI . '/woocommerce.product.min.js';
 		if ( is_file( $product_path ) ) {
@@ -1508,7 +1509,7 @@ function jluxe_enqueue_woocommerce_assets(): void {
 	}
 
 	// تغییراتِ سبد و فرمِ checkout در همان دو صفحه لازم‌اند، نه Home/archive.
-	if ( ! jluxe_is_dev() && ( ( function_exists( 'is_cart' ) && is_cart() ) || ( function_exists( 'is_checkout' ) && is_checkout() ) ) ) {
+	if ( $use_min_bundle && ( ( function_exists( 'is_cart' ) && is_cart() ) || ( function_exists( 'is_checkout' ) && is_checkout() ) ) ) {
 		$cart_checkout_path = JLUXE_ASSET_DIR . '/woocommerce.cart-checkout.min.js';
 		$cart_checkout_url  = JLUXE_ASSET_URI . '/woocommerce.cart-checkout.min.js';
 		if ( is_file( $cart_checkout_path ) ) {
