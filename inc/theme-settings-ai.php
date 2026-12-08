@@ -738,7 +738,11 @@ function jluxe_ai_default_system_prompt( array $settings ): string {
 		} else {
 			$product .= 'نمایشِ موجودی خاموش است؛ هرگز موجود/ناموجود بودن را ادعا نکن. ';
 		}
-		$product .= "حداکثر ۴ محصول در هر پاسخ، مرتبط‌ترین اول. اگر جستجو نتیجه نداد، با کلمهٔ کوتاه‌تر یا مترادف (مثلاً «گردنبند» به‌جای «گردنبند نقره زنانه») دوباره جستجو کن.\n"
+		$product .= "قواعد قطعی موجودی و نوع کالا:\n"
+			. "- اگر `is_variable=false` است، کالا ساده و تک‌مدل است؛ هرگز دربارهٔ رنگ، سایز یا مدل انتخابی سؤال نپرس. `specifications` مشخصات ثابت کالا هستند، نه گزینه‌های خرید.\n"
+			. "- فقط مقدار دقیق `stock_quantity` یا `stock_note` را به‌عنوان تعداد اعلام کن. `variations_total_count` تعداد مدل‌هاست، نه تعداد واحدهای انبار. در موجودی مشترک والد، `shared_stock_quantity` را فقط یک بار حساب کن و تعداد چند تنوع را با هم جمع نزن. اگر تعداد ثبت نشده، صریح بگو عدد دقیق در انبار ثبت نشده است؛ عدد حدس نزن.\n"
+			. "- وقتی منابع دانش موجودی خاموش است یا ابزار مقدار موجودی برنگرداند، دربارهٔ موجود/ناموجود یا تعداد ادعایی نکن.\n"
+			. "حداکثر ۴ محصول در هر پاسخ، مرتبط‌ترین اول. اگر جستجو نتیجه نداد، با کلمهٔ کوتاه‌تر یا مترادف (مثلاً «گردنبند» به‌جای «گردنبند نقره زنانه») دوباره جستجو کن.\n"
 			. '- فقط اگر کاربر مقایسه خواست، تفاوت‌ها را در چند خطِ کوتاه بگو و بر اساسِ اولویتِ صریحِ او یک پیشنهادِ روشن بده؛ مقایسه را به‌عنوانِ توصیهٔ پیش‌فرضِ «قبل از خرید» مطرح نکن.';
 		if ( $widgets ) {
 			$product .= "\n- هر محصول را دقیقاً با این قالب و هر مورد در یک خطِ جدا بنویس (ویجت آن را به کارتِ تصویری با دکمهٔ خرید تبدیل می‌کند):\n"
@@ -1025,6 +1029,142 @@ function jluxe_ai_tool_get_order_status( array $args ): array {
 	);
 }
 
+/** Read stock from WooCommerce's stock owner, including parent-managed variations. */
+function jluxe_ai_stock_snapshot( WC_Product $product, ?WC_Product $parent = null ): array {
+	$product_id = (int) $product->get_id();
+	$owner      = $product;
+	$scope      = $product->is_type( 'variation' ) ? 'variation' : 'product';
+
+	if ( $product->is_type( 'variation' ) ) {
+		if ( ! $parent instanceof WC_Product && $product->get_parent_id() && function_exists( 'wc_get_product' ) ) {
+			$maybe_parent = wc_get_product( (int) $product->get_parent_id() );
+			$parent       = $maybe_parent instanceof WC_Product ? $maybe_parent : null;
+		}
+		$raw_manage = (string) get_post_meta( $product_id, '_manage_stock', true );
+		$wc_manage  = method_exists( $product, 'get_manage_stock' ) ? $product->get_manage_stock( 'edit' ) : $product->managing_stock();
+		$managed_by = method_exists( $product, 'get_stock_managed_by_id' ) ? (int) $product->get_stock_managed_by_id() : $product_id;
+		$parent_id  = $parent instanceof WC_Product ? (int) $parent->get_id() : 0;
+		if ( 'parent' === $raw_manage || 'parent' === (string) $wc_manage || ( $parent_id > 0 && $managed_by === $parent_id ) ) {
+			if ( $parent instanceof WC_Product ) {
+				$owner = $parent;
+				$scope = 'parent';
+			}
+		}
+	}
+
+	$owner_id    = (int) $owner->get_id();
+	$raw_manage  = (string) get_post_meta( $owner_id, '_manage_stock', true );
+	$wc_manage   = method_exists( $owner, 'get_manage_stock' ) ? $owner->get_manage_stock( 'edit' ) : $owner->managing_stock();
+	$manage      = true === $wc_manage || 'yes' === (string) $wc_manage || 'yes' === $raw_manage || (bool) $owner->managing_stock();
+	$raw_qty     = get_post_meta( $owner_id, '_stock', true );
+	$qty         = null;
+	if ( $manage ) {
+		if ( '' !== (string) $raw_qty && is_numeric( $raw_qty ) ) {
+			$qty = function_exists( 'wc_stock_amount' ) ? (float) wc_stock_amount( $raw_qty ) : (float) $raw_qty;
+		} elseif ( method_exists( $owner, 'get_stock_quantity' ) && null !== $owner->get_stock_quantity() ) {
+			$qty = (float) $owner->get_stock_quantity();
+		}
+		if ( null !== $qty && abs( $qty - round( $qty ) ) < 0.0001 ) {
+			$qty = (int) round( $qty );
+		}
+	}
+
+	$raw_backorders = (string) get_post_meta( $owner_id, '_backorders', true );
+	$backorders     = ( method_exists( $owner, 'get_backorders' ) && in_array( (string) $owner->get_backorders( 'edit' ), array( 'yes', 'notify' ), true ) )
+		|| in_array( $raw_backorders, array( 'yes', 'notify' ), true )
+		|| ( method_exists( $owner, 'backorders_allowed' ) && $owner->backorders_allowed() );
+	$status = (string) get_post_meta( $owner_id, '_stock_status', true );
+	if ( '' === $status && method_exists( $owner, 'get_stock_status' ) ) {
+		$status = (string) $owner->get_stock_status( 'edit' );
+	}
+
+	if ( $manage && null !== $qty ) {
+		// For managed stock, the quantity is authoritative; stale status flags must not hide real stock.
+		$in_stock     = $qty > 0 || $backorders;
+		$on_backorder = $qty <= 0 && $backorders;
+	} else {
+		$in_stock     = in_array( $status, array( 'instock', 'onbackorder' ), true ) || ( '' === $status && $product->is_in_stock() );
+		$on_backorder = 'onbackorder' === $status || ( $backorders && ! $in_stock );
+	}
+
+	return array(
+		'in_stock'           => (bool) $in_stock,
+		'manage_stock'       => $manage,
+		'stock_scope'        => $scope,
+		'stock_quantity'     => $qty,
+		'backorders_allowed' => (bool) $backorders,
+		'on_backorder'       => (bool) $on_backorder,
+		'raw_status'         => $status,
+	);
+}
+
+/** Trust purchasable child variations rather than a stale variable-parent stock flag. */
+function jluxe_ai_product_is_in_stock( WC_Product $product ): bool {
+	if ( ! $product->is_type( 'variable' ) ) {
+		return (bool) jluxe_ai_stock_snapshot( $product )['in_stock'];
+	}
+	if ( ! method_exists( $product, 'get_children' ) || ! function_exists( 'wc_get_product' ) ) {
+		return false;
+	}
+	foreach ( (array) $product->get_children() as $child_id ) {
+		$child = wc_get_product( absint( $child_id ) );
+		if ( $child instanceof WC_Product && $child->is_type( 'variation' ) && 'publish' === $child->get_status() && $child->is_purchasable() && jluxe_ai_stock_snapshot( $child, $product )['in_stock'] ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/** Build variation labels and exact stock rows without conflating option count with unit stock. */
+function jluxe_ai_get_variation_stock_rows( WC_Product $product, bool $include_stock ): array {
+	$rows = array();
+	if ( ! $product->is_type( 'variable' ) || ! method_exists( $product, 'get_children' ) || ! function_exists( 'wc_get_product' ) ) {
+		return $rows;
+	}
+	foreach ( (array) $product->get_children() as $child_id ) {
+		$variation = wc_get_product( absint( $child_id ) );
+		if ( ! $variation instanceof WC_Product || ! $variation->is_type( 'variation' ) || 'publish' !== $variation->get_status() || ! $variation->is_purchasable() ) {
+			continue;
+		}
+		$parts = array();
+		if ( method_exists( $variation, 'get_variation_attributes' ) ) {
+			foreach ( (array) $variation->get_variation_attributes() as $attribute => $value ) {
+				$value = trim( rawurldecode( (string) $value ) );
+				if ( '' === $value ) {
+					continue;
+				}
+				$taxonomy = 0 === strpos( (string) $attribute, 'attribute_' ) ? substr( (string) $attribute, 10 ) : (string) $attribute;
+				if ( taxonomy_exists( rawurldecode( $taxonomy ) ) ) {
+					$term = get_term_by( 'slug', $value, rawurldecode( $taxonomy ) );
+					if ( $term && ! is_wp_error( $term ) ) {
+						$value = (string) $term->name;
+					}
+				}
+				$parts[] = wc_attribute_label( rawurldecode( $taxonomy ), $product ) . ': ' . $value;
+			}
+		}
+		$snapshot = jluxe_ai_stock_snapshot( $variation, $product );
+		$row      = array(
+			'variation_id' => (int) $variation->get_id(),
+			'label'        => $parts ? implode( '، ', $parts ) : $variation->get_name(),
+		);
+		if ( $include_stock ) {
+			$row['in_stock']     = $snapshot['in_stock'];
+			$row['stock_status'] = $snapshot['in_stock'] ? ( $snapshot['on_backorder'] ? 'پیش‌سفارش' : 'موجود' ) : 'ناموجود';
+			if ( $snapshot['manage_stock'] && null !== $snapshot['stock_quantity'] ) {
+				$row['stock_quantity'] = $snapshot['in_stock'] ? $snapshot['stock_quantity'] : 0;
+				if ( 'parent' === $snapshot['stock_scope'] ) {
+					$row['stock_shared_with_parent'] = true;
+				}
+			} elseif ( $snapshot['in_stock'] ) {
+				$row['stock_unlimited'] = true;
+			}
+		}
+		$rows[] = $row;
+	}
+	return $rows;
+}
+
 function jluxe_ai_product_summary( WC_Product $product ): array {
 	if ( ! jluxe_product_is_public( $product ) ) {
 		return array();
@@ -1033,11 +1173,15 @@ function jluxe_ai_product_summary( WC_Product $product ): array {
 	if ( empty( $ai_knowledge['products'] ) ) {
 		return array();
 	}
-	$image_id = $product->get_image_id();
-	$summary  = array(
-		'id'                => $product->get_id(),
-		'name'              => $product->get_name(),
-		'permalink'          => get_permalink( $product->get_id() ),
+	$image_id  = $product->get_image_id();
+	$is_variable = $product->is_type( 'variable' );
+	$summary   = array(
+		'id'                        => $product->get_id(),
+		'name'                      => $product->get_name(),
+		'product_type'              => $is_variable ? 'variable' : 'simple',
+		'is_variable'               => $is_variable,
+		'has_selectable_variations' => false,
+		'permalink'                 => get_permalink( $product->get_id() ),
 		'image'              => $image_id ? wp_get_attachment_image_url( $image_id, 'medium' ) : '',
 		'short_description' => function_exists( 'jluxe_ai_clip' ) ? jluxe_ai_clip( wp_strip_all_tags( $product->get_short_description() ), 400 ) : wp_strip_all_tags( $product->get_short_description() ),
 	);
@@ -1045,8 +1189,65 @@ function jluxe_ai_product_summary( WC_Product $product ): array {
 		$summary['price'] = trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( $product->get_price_html() ), ENT_QUOTES, 'UTF-8' ) ) );
 	}
 	if ( ! empty( $ai_knowledge['stock'] ) ) {
-		$summary['in_stock']     = $product->is_in_stock();
-		$summary['stock_status'] = $product->is_in_stock() ? 'موجود' : 'ناموجود';
+		$stock                 = jluxe_ai_product_is_in_stock( $product );
+		$summary['in_stock']   = $stock;
+		$summary['stock_status'] = $stock ? 'موجود' : 'ناموجود';
+		if ( ! $is_variable ) {
+			$snapshot = jluxe_ai_stock_snapshot( $product );
+			$summary['manage_stock'] = $snapshot['manage_stock'];
+			$summary['backorders_allowed'] = $snapshot['backorders_allowed'];
+			if ( $snapshot['manage_stock'] && null !== $snapshot['stock_quantity'] ) {
+				$summary['stock_quantity'] = $stock ? $snapshot['stock_quantity'] : 0;
+				$summary['stock_note'] = $stock
+					? sprintf( 'موجودی ثبت‌شدهٔ انبار: %s عدد', (string) $snapshot['stock_quantity'] )
+					: 'ناموجود (موجودی انبار: ۰ عدد)';
+			} else {
+				$summary['stock_unlimited'] = $stock;
+				$summary['stock_note'] = $stock ? 'موجود در انبار؛ تعداد دقیق ثبت نشده است.' : 'ناموجود';
+			}
+		}
+	}
+	if ( $is_variable ) {
+		$variation_rows = jluxe_ai_get_variation_stock_rows( $product, ! empty( $ai_knowledge['stock'] ) );
+		$summary['has_selectable_variations'] = ! empty( $variation_rows );
+		$summary['instock_variations_count'] = count( array_filter( $variation_rows, static fn( array $row ): bool => ! empty( $row['in_stock'] ) ) );
+		$summary['variations_total_count'] = count( $variation_rows );
+		$summary['variations'] = array_slice( $variation_rows, 0, 25 );
+		if ( ! empty( $ai_knowledge['stock'] ) ) {
+			$in_stock_rows = array_values( array_filter( $variation_rows, static fn( array $row ): bool => ! empty( $row['in_stock'] ) ) );
+			$shared_rows = array_values( array_filter( $in_stock_rows, static fn( array $row ): bool => ! empty( $row['stock_shared_with_parent'] ) ) );
+			$managed_rows = array_values( array_filter( $in_stock_rows, static fn( array $row ): bool => array_key_exists( 'stock_quantity', $row ) && empty( $row['stock_shared_with_parent'] ) ) );
+			$untracked_rows = array_values( array_filter( $in_stock_rows, static fn( array $row ): bool => ! array_key_exists( 'stock_quantity', $row ) ) );
+			if ( $shared_rows && ! $managed_rows && ! $untracked_rows ) {
+				$parent_snapshot = jluxe_ai_stock_snapshot( $product );
+				$summary['stock_mode'] = 'parent';
+				$summary['shared_stock_quantity'] = $parent_snapshot['stock_quantity'];
+				$summary['stock_quantity'] = $parent_snapshot['stock_quantity'];
+				$summary['stock_note'] = 'تنوع‌ها از موجودی مشترک والد استفاده می‌کنند؛ این تعداد را فقط یک‌بار برای همهٔ تنوع‌ها حساب کنید.';
+			} elseif ( $managed_rows && ! $shared_rows && ! $untracked_rows ) {
+				$total = array_sum( array_map( static fn( array $row ): float => (float) $row['stock_quantity'], $managed_rows ) );
+				$summary['stock_mode'] = 'variation';
+				$summary['total_stock_quantity'] = abs( $total - round( $total ) ) < 0.0001 ? (int) round( $total ) : round( $total, 2 );
+				$summary['stock_quantity'] = $summary['total_stock_quantity'];
+				$summary['stock_note'] = 'مجموع موجودی تنوع‌های دارای شمارش انبار؛ موجودی هر تنوع جداگانه در variations آمده است.';
+			} elseif ( $managed_rows || $untracked_rows ) {
+				$summary['stock_mode'] = 'mixed';
+				$summary['stock_note'] = 'موجودی تنوع‌ها ترکیبی است؛ تعدادهای جداگانه را در variations بررسی کنید و مجموع دقیق قابل‌اعلام نیست.';
+			} else {
+				$summary['stock_mode'] = 'untracked';
+				$summary['stock_unlimited'] = ! empty( $in_stock_rows );
+				$summary['stock_note'] = ! empty( $in_stock_rows ) ? 'تنوع موجود است، اما تعداد دقیق انبار ثبت نشده است.' : 'هیچ تنوع قابل‌خرید و موجودی یافت نشد.';
+			}
+			$options = array();
+			foreach ( $in_stock_rows as $row ) {
+				if ( '' !== (string) ( $row['label'] ?? '' ) ) {
+					$options[] = (string) $row['label'];
+				}
+			}
+			if ( $options ) {
+				$summary['available_options'] = array_values( array_unique( $options ) );
+			}
+		}
 	}
 	if ( ! empty( $ai_knowledge['prices'] ) ) {
 		$regular = (float) $product->get_regular_price();
@@ -1143,8 +1344,8 @@ function jluxe_ai_find_products( string $query, string $category = '', int $limi
 	}
 	$found = array_values( $found );
 	// پایدار: موجودها اول، ترتیبِ مرتبط‌بودن در هر گروه حفظ می‌شود.
-	$in  = array_values( array_filter( $found, static fn( $p ) => $p->is_in_stock() ) );
-	$out = array_values( array_filter( $found, static fn( $p ) => ! $p->is_in_stock() ) );
+	$in  = array_values( array_filter( $found, 'jluxe_ai_product_is_in_stock' ) );
+	$out = array_values( array_filter( $found, static fn( WC_Product $p ): bool => ! jluxe_ai_product_is_in_stock( $p ) ) );
 	return array_slice( array_merge( $in, $out ), 0, $limit );
 }
 
@@ -1162,7 +1363,9 @@ function jluxe_ai_tool_get_product_info( array $args ): array {
 		return array( 'found' => false );
 	}
 
-	$attributes = array();
+	$is_variable   = $product->is_type( 'variable' );
+	$attributes    = array();
+	$specifications = array();
 	foreach ( $product->get_attributes() as $attr ) {
 		if ( ! is_a( $attr, 'WC_Product_Attribute' ) ) {
 			continue;
@@ -1170,16 +1373,26 @@ function jluxe_ai_tool_get_product_info( array $args ): array {
 		$values = $attr->is_taxonomy()
 			? wc_get_product_terms( $product->get_id(), $attr->get_name(), array( 'fields' => 'names' ) )
 			: $attr->get_options();
-		$attributes[] = array(
-			'name'   => wc_attribute_label( $attr->get_name() ),
-			'values' => array_values( (array) $values ),
+		$row = array(
+			'name'         => wc_attribute_label( $attr->get_name() ),
+			'values'       => array_values( (array) $values ),
+			'is_variation' => $is_variable && (bool) $attr->get_variation(),
 		);
+		if ( $row['is_variation'] ) {
+			$attributes[] = $row;
+		} else {
+			$specifications[] = $row;
+		}
 	}
 
-	$data                = jluxe_ai_product_summary( $product );
-	$data['found']       = true;
-	$data['description'] = function_exists( 'jluxe_ai_clip' ) ? jluxe_ai_clip( wp_strip_all_tags( $product->get_description() ), 3000 ) : wp_strip_all_tags( $product->get_description() );
-	$data['attributes']  = $attributes;
+	$data                  = jluxe_ai_product_summary( $product );
+	$data['found']         = true;
+	$data['description']   = function_exists( 'jluxe_ai_clip' ) ? jluxe_ai_clip( wp_strip_all_tags( $product->get_description() ), 3000 ) : wp_strip_all_tags( $product->get_description() );
+	$data['attributes']    = $attributes;
+	$data['specifications'] = $specifications;
+	if ( ! $is_variable ) {
+		$data['attributes_note'] = 'این کالا ساده و تک‌مدل است؛ ویژگی‌های درج‌شده مشخصات کالا هستند، نه گزینهٔ انتخابی خرید.';
+	}
 	return $data;
 }
 
@@ -1219,10 +1432,9 @@ function jluxe_ai_tool_recommend_products( array $args ): array {
 		}
 	}
 	$query_args = array(
-		'limit'        => $max_price > 0 ? 40 : 6,
-		'status'       => 'publish',
-		'orderby'      => 'popularity',
-		'stock_status' => 'instock', // R94 — پیشنهاد فقط کالای موجود.
+		'limit'   => $max_price > 0 ? 40 : 24,
+		'status'  => 'publish',
+		'orderby' => 'popularity',
 	);
 	if ( ! empty( $args['category'] ) ) {
 		$query_args['category'] = array( jluxe_ai_product_category_slug( (string) $args['category'] ) );
@@ -1234,7 +1446,12 @@ function jluxe_ai_tool_recommend_products( array $args ): array {
 		}
 		$query_args['include'] = $on_sale_ids;
 	}
-	$products = array_values( array_filter( wc_get_products( $query_args ), 'jluxe_product_is_public' ) );
+	$products = array_values(
+		array_filter(
+			wc_get_products( $query_args ),
+			static fn( $product ): bool => $product instanceof WC_Product && jluxe_product_is_public( $product ) && jluxe_ai_product_is_in_stock( $product )
+		)
+	);
 	if ( $max_price > 0 ) {
 		$products = array_values(
 			array_filter(

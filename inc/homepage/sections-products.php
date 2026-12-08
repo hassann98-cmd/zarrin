@@ -79,13 +79,33 @@ function jluxe_get_homepage_bestsellers_from_lookup( int $limit, string $categor
 	return is_array( $products ) ? $products : array();
 }
 
-/** A featured homepage card is eligible only when WooCommerce reports it truly in stock. */
+/** Shared homepage eligibility rule: public/catalog-visible and actually purchasable from stock. */
+function jluxe_homepage_product_is_in_stock( $product ): bool {
+	if ( ! $product instanceof WC_Product || ( function_exists( 'jluxe_product_is_public' ) && ! jluxe_product_is_public( $product ) ) || 'publish' !== $product->get_status() || 'hidden' === $product->get_catalog_visibility() ) {
+		return false;
+	}
+	if ( method_exists( $product, 'is_visible' ) && ! $product->is_visible() ) {
+		return false;
+	}
+	if ( $product->is_type( 'variable' ) ) {
+		return function_exists( 'jluxe_variable_has_available_variation' ) && jluxe_variable_has_available_variation( $product );
+	}
+	if ( function_exists( 'jluxe_ai_stock_snapshot' ) ) {
+		return (bool) jluxe_ai_stock_snapshot( $product )['in_stock'];
+	}
+	if ( method_exists( $product, 'managing_stock' ) && $product->managing_stock() && ! $product->backorders_allowed() && method_exists( $product, 'get_stock_quantity' ) ) {
+		$quantity = $product->get_stock_quantity();
+		if ( null !== $quantity && (float) $quantity <= 0 ) {
+			return false;
+		}
+	}
+	return method_exists( $product, 'is_in_stock' ) && $product->is_in_stock() &&
+		( ! method_exists( $product, 'get_stock_status' ) || in_array( $product->get_stock_status(), array( 'instock', 'onbackorder' ), true ) );
+}
+
+/** Featured cards use the same stock gate as every other homepage section. */
 function jluxe_homepage_featured_product_is_available( $product ): bool {
-	return $product instanceof WC_Product &&
-		method_exists( $product, 'get_stock_status' ) &&
-		method_exists( $product, 'is_in_stock' ) &&
-		'instock' === $product->get_stock_status() &&
-		$product->is_in_stock();
+	return jluxe_homepage_product_is_in_stock( $product );
 }
 
 /** Shared heading/action row for homepage product and editorial sections. */
@@ -112,10 +132,11 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 		return;
 	}
 
-	$count = (int) ( $section['count'] ?? 8 );
-	$args  = array(
+	$count       = max( 1, absint( $section['count'] ?? 8 ) );
+	$fetch_limit = min( 48, max( $count, $count * 3 ) );
+	$args        = array(
 		'status'   => 'publish',
-		'limit'    => $count,
+		'limit'    => $fetch_limit,
 		'orderby'  => 'date',
 		'order'    => 'DESC',
 	);
@@ -138,15 +159,12 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 			}
 			break;
 		case 'featured':
-			$count                = max( 2, min( 16, absint( $count ) ) );
-			$args['featured']     = true;
-			$args['stock_status'] = 'instock';
-			$args['visibility']   = 'visible';
-			$args['orderby']      = 'menu_order';
-			$args['order']        = 'ASC';
-			// Fetch a small reserve so stale variable-parent stock flags can be
-			// checked below without leaving a short row when another item is available.
-			$args['limit'] = min( 48, $count * 3 );
+			$count              = max( 2, min( 16, absint( $count ) ) );
+			$args['featured']   = true;
+			$args['visibility'] = 'visible';
+			$args['orderby']    = 'menu_order';
+			$args['order']      = 'ASC';
+			$args['limit']      = min( 48, $count * 3 );
 			break;
 	}
 
@@ -157,10 +175,11 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 	if ( null === $products ) {
 		$products = jluxe_get_products_in_query_order( $args );
 	}
-	if ( 'featured' === ( $section['query'] ?? 'newest' ) ) {
-		$products = array_values( array_filter( (array) $products, 'jluxe_homepage_featured_product_is_available' ) );
-		$products = array_slice( $products, 0, $count );
-	}
+	$products = array_slice(
+		array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ),
+		0,
+		$count
+	);
 	if ( empty( $products ) ) {
 		return;
 	}
@@ -315,20 +334,17 @@ function jluxe_render_homepage_special_products( array $section ): void {
 		return;
 	}
 
-	$count             = max( 4, min( 30, (int) ( $section['count'] ?? 10 ) ) );
-	$sort              = $section['sort'] ?? 'discount';
-	$hide_out_of_stock = ! empty( $section['hide_out_of_stock'] );
+	$count       = max( 4, min( 30, (int) ( $section['count'] ?? 10 ) ) );
+	$sort        = $section['sort'] ?? 'discount';
+	$fetch_limit = min( 60, max( $count, $count * 3 ) );
 
 	$args = array(
-		'status'  => 'publish',
-		'include' => $sale_ids,
-		'limit'   => $count,
-		'visibility' => 'catalog',
+		'status'          => 'publish',
+		'include'         => $sale_ids,
+		'limit'           => $fetch_limit,
+		'visibility'      => 'catalog',
 		'jluxe_sale_grid' => true,
 	);
-	if ( $hide_out_of_stock ) {
-		$args['stock_status'] = 'instock';
-	}
 
 	switch ( $sort ) {
 		case 'latest':
@@ -415,8 +431,9 @@ function jluxe_render_homepage_special_products( array $section ): void {
 
 	// The database sorts BEFORE LIMIT; never instantiate every sale product just to slice it.
 	if ( 'rand' !== $sort ) {
-		$products = array_values( array_filter( jluxe_get_products_in_query_order( $args ), 'jluxe_product_is_public' ) );
+		$products = jluxe_get_products_in_query_order( $args );
 	}
+	$products = array_slice( array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ), 0, $count );
 	if ( empty( $products ) ) {
 		return;
 	}
@@ -490,11 +507,8 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 	$source = $section['source'] ?? 'bestsellers';
 	$args   = array(
 		'status' => 'publish',
-		'limit'  => $count,
+		'limit'  => min( 48, $count * 3 ),
 	);
-	if ( ! empty( $section['hide_out_of_stock'] ) ) {
-		$args['stock_status'] = 'instock';
-	}
 
 	switch ( $source ) {
 		case 'category':
@@ -562,6 +576,7 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 			}
 	}
 
+	$products = array_slice( array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ), 0, $count );
 	if ( empty( $products ) ) {
 		return;
 	}
@@ -732,17 +747,19 @@ function jluxe_render_homepage_recommended_panels( array $section ): void {
 		if ( ! $term || is_wp_error( $term ) ) {
 			continue;
 		}
-		$sort_args = $sort_map[ $panel['sort'] ?? 'date' ] ?? $sort_map['date'];
-		$products  = jluxe_get_products_in_query_order(
+		$panel_count = max( 2, min( 8, (int) ( $panel['count'] ?? 4 ) ) );
+		$sort_args   = $sort_map[ $panel['sort'] ?? 'date' ] ?? $sort_map['date'];
+		$products    = jluxe_get_products_in_query_order(
 			array_merge(
 				array(
 					'status'   => 'publish',
-					'limit'    => max( 2, min( 8, (int) ( $panel['count'] ?? 4 ) ) ),
+					'limit'    => min( 24, $panel_count * 3 ),
 					'category' => array( $term->slug ),
 				),
 				$sort_args
 			)
 		);
+		$products = array_slice( array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ), 0, $panel_count );
 		if ( empty( $products ) ) {
 			continue;
 		}

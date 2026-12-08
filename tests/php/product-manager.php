@@ -92,9 +92,9 @@ class ProductManagerTestProduct extends WC_Product {
 	public function get_attributes() { return $this->attributes; }
 	public function get_children() { return $this->children_ids; }
 	public function get_parent_id() { return $this->parent_id; }
-	public function get_manage_stock() { return $this->manage_stock; }
+	public function get_manage_stock( $context = 'view' ) { return $this->manage_stock; }
 	public function get_stock_quantity( $context = 'view' ) { return $this->stock_quantity; }
-	public function get_stock_status() { return $this->stock_status; }
+	public function get_stock_status( $context = 'view' ) { return $this->stock_status; }
 	public function get_backorders() { return $this->backorders; }
 	public function get_default_attributes() { return $this->default_attributes; }
 	public function get_image_id( $context = 'view' ) { return $this->image_id; }

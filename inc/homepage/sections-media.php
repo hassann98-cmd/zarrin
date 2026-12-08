@@ -353,7 +353,7 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 		$primary_product = null;
 		if ( 'product' === $target_type ) {
 			$primary_product = $prefetched_products[ (int) ( $campaign['product_id'] ?? 0 ) ] ?? false;
-			if ( ! $primary_product || ! $primary_product->is_visible() ) { continue; }
+			if ( ! $primary_product || ! $primary_product->is_visible() || ! jluxe_homepage_product_is_in_stock( $primary_product ) ) { continue; }
 			$target_name = $primary_product->get_name();
 		} else {
 			$taxonomy = 'category' === $target_type ? 'product_cat' : 'product_brand';
@@ -368,10 +368,9 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 		if ( $primary_product ) { $products[] = $primary_product; }
 		if ( empty( $product_ids ) && $term && in_array( $target_type, array( 'brand', 'category' ), true ) ) {
 			$automatic_products = wc_get_products( array(
-				'status'       => 'publish',
-				'stock_status' => 'instock',
-				'limit'        => 8,
-				'return'       => 'objects',
+				'status' => 'publish',
+				'limit'  => 24,
+				'return' => 'objects',
 				'tax_query'    => array( array(
 					'taxonomy' => 'category' === $target_type ? 'product_cat' : 'product_brand',
 					'field'    => 'term_id',
@@ -387,6 +386,10 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 				$product = $prefetched_products[ (int) $product_id ] ?? false;
 				if ( $product && $product->is_visible() ) { $products[] = $product; }
 			}
+		}
+		$products = array_slice( array_values( array_filter( $products, 'jluxe_homepage_product_is_in_stock' ) ), 0, 8 );
+		if ( empty( $products ) ) {
+			continue;
 		}
 		$logo = ! empty( $campaign['logo_id'] ) ? wp_get_attachment_image_url( (int) $campaign['logo_id'], 'thumbnail' ) : '';
 		if ( ! $logo && $term ) {

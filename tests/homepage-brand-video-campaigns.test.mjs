@@ -71,8 +71,9 @@ test("brand video campaign section is registered, editable, sanitized, and rende
   assert.match(homepage, /width="32" height="32" loading="lazy"/);
   assert.match(homepage, /data-jluxe-product-link/);
   assert.match(homepage, /get_variation_prices\( true \)/);
-  assert.match(homepage, /'stock_status'\s*=>\s*'instock'/);
-  assert.match(homepage, /'limit'\s*=>\s*8/);
+  assert.doesNotMatch(homepage, /'stock_status'\s*=>\s*'instock'/);
+  assert.match(homepage, /'limit'\s*=>\s*24/);
+  assert.match(homepage, /array_filter\( \$products, 'jluxe_homepage_product_is_in_stock' \)/);
   assert.match(homepage, /data-jluxe-bvc-bg-picker/);
   assert.match(homepage, /\[campaigns\].*\[bg_color\]/);
   assert.match(homepage, /static \$printed = false/);

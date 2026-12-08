@@ -482,16 +482,18 @@ class WC_Product {
  function get_status(){return $this->status;}
  function get_catalog_visibility(){return $this->visibility;}
  function get_featured(){return $this->featured;}
- function get_stock_status(){return is_string($this->stock_status)?$this->stock_status:($this->stock>0?'instock':'outofstock');}
+ function get_stock_status($context='view'){return is_string($this->stock_status)?$this->stock_status:($this->stock>0?'instock':'outofstock');}
  function get_parent_id(){return $this->parent;}
  function is_sold_individually(){return $this->sold;}
  function is_purchasable(){return $this->status==='publish';}
  function is_in_stock(){return $this->stock>0;}
  function managing_stock(){return $this->manage_stock;}
- function get_stock_quantity(){return $this->stock;}
+ function get_manage_stock($context='view'){return $this->manage_stock;}
+ function get_stock_quantity($context='view'){return $this->stock;}
+ function backorders_allowed(){return false;}
  function get_max_purchase_quantity(){return $this->sold?1:$this->stock;}
  function has_enough_stock($quantity){return $quantity<=$this->stock;}
- function get_stock_managed_by_id(){return $this->parent?:$this->id;}
+ function get_stock_managed_by_id(){return $this->manage_stock?$this->id:($this->parent?:$this->id);}
  function get_children(){return $this->children;}
  function get_available_variations(){$this->variationCalls++;return ['test-variation'];}
  function get_image_id(){return $this->image_id;}

@@ -1270,7 +1270,7 @@ $variable->children=range(1,5);
 check(is_array(jluxe_available_variations_for_form($variable)) && $variable->variationCalls===1, 'R19 small variable product keeps the inline variation payload');
 $GLOBALS['sale_ids']=array(1,2);$GLOBALS['product_query_results']=array();
 ob_start();jluxe_render_homepage_special_products(array('count'=>999,'sort'=>'discount'));ob_end_clean();
-check($GLOBALS['product_query_args']['limit']===30 && $GLOBALS['product_query_args']['jluxe_discount_order']===true, 'R19 sale grid uses a capped SQL query instead of loading all products');
+check($GLOBALS['product_query_args']['limit']===60 && $GLOBALS['product_query_args']['jluxe_discount_order']===true, 'R19 sale grid fetches a bounded reserve so filtering unavailable products does not leave the homepage row short');
 check(jluxe_sale_grid_query_args(array(),array('jluxe_sale_grid'=>true))['has_password']===false, 'R19 sale grid also excludes protected products at query time');
 $r518_saved_sale_ids=$GLOBALS['sale_ids']??null;
 $r518_saved_product_handler=$GLOBALS['product_query_handler']??null;
@@ -1288,9 +1288,9 @@ ob_start();jluxe_render_homepage_special_products(array('count'=>4,'sort'=>'rand
 $r518_queries=$GLOBALS['r518_random_queries'];
 $r518_random_queries_bounded=2===count($r518_queries);
 foreach($r518_queries as $r518_query){
- $r518_random_queries_bounded=$r518_random_queries_bounded&&'include'===($r518_query['orderby']??'')&&'instock'===($r518_query['stock_status']??'')&&count((array)($r518_query['include']??array()))<=12;
+ $r518_random_queries_bounded=$r518_random_queries_bounded&&'include'===($r518_query['orderby']??'')&&!isset($r518_query['stock_status'])&&count((array)($r518_query['include']??array()))<=12;
 }
-check($r518_random_queries_bounded,'R518 random sale products use bounded shuffled include batches, retain stock/visibility filters, and retry after a private product instead of SQL RAND()');
+check($r518_random_queries_bounded,'R518 random sale products use bounded shuffled include batches, apply the authoritative PHP stock/public checks, and retry after a private product instead of SQL RAND()');
 $GLOBALS['sale_ids']=$r518_saved_sale_ids;
 if(null===$r518_saved_product_handler)unset($GLOBALS['product_query_handler']);else$GLOBALS['product_query_handler']=$r518_saved_product_handler;
 if(null===$r518_saved_product_args)unset($GLOBALS['product_query_args']);else$GLOBALS['product_query_args']=$r518_saved_product_args;
@@ -4435,6 +4435,10 @@ $bvc_old_variation_prices = $GLOBALS['variation_prices'] ?? array();
 $GLOBALS['products'][598] = new WC_Product( 598 );
 $GLOBALS['products'][599] = new WC_Product( 599 );
 $GLOBALS['products'][599]->type = 'variable';
+$GLOBALS['products'][599]->children = array( 5991 );
+$GLOBALS['products'][5991] = new WC_Product( 5991 );
+$GLOBALS['products'][5991]->type = 'variation';
+$GLOBALS['products'][5991]->parent = 599;
 $GLOBALS['variation_prices'][599] = array(
 	'regular_price' => array( 5991 => '100', 5992 => '200' ),
 	'sale_price' => array( 5991 => '50', 5992 => '120' ),
@@ -4457,8 +4461,8 @@ jluxe_render_homepage_brand_video_campaigns( array(
 $bvc_rendered = (string) ob_get_clean();
 check(
 	2 === count( $GLOBALS['bvc_auto_queries'] ) &&
-	8 === $GLOBALS['bvc_auto_queries'][0]['limit'] &&
-	'instock' === $GLOBALS['bvc_auto_queries'][0]['stock_status'] && 'product_brand' === $GLOBALS['bvc_auto_queries'][0]['tax_query'][0]['taxonomy'] &&
+	24 === $GLOBALS['bvc_auto_queries'][0]['limit'] &&
+	! isset( $GLOBALS['bvc_auto_queries'][0]['stock_status'] ) && 'product_brand' === $GLOBALS['bvc_auto_queries'][0]['tax_query'][0]['taxonomy'] &&
 	'product_cat' === $GLOBALS['bvc_auto_queries'][1]['tax_query'][0]['taxonomy'] &&
 	false !== strpos( $bvc_rendered, 'data-fg-color="#ECEDEF"' ) && false !== strpos( $bvc_rendered, 'data-fg-color="#1F1F1F"' ) &&
 	false !== strpos( $bvc_rendered, 'تخفیف‌های تازه' ) && false !== strpos( $bvc_rendered, '<h2>کمپین نمونه</h2>' ) &&
@@ -4774,7 +4778,7 @@ check(strpos($settings_inc,"'out_of_stock_last'          => true")!==false && st
 $__oos_settings=$__oos_original_settings;
 $__oos_settings['shop']['out_of_stock_last']=false;
 update_test_settings($__oos_settings);
-$__archive_sort_expected="CASE WHEN COALESCE( jluxe_oos.stock_status, 'instock' ) = 'outofstock' THEN 1 ELSE 0 END ASC, wp_posts.post_date DESC, wp_posts.ID DESC";
+$__archive_stock_order_prefix = 'CASE';
 $__archive_contexts=array(
  'shop'=>array('post_type'=>'product','is_post_type_archive'=>true),
  'product_category'=>array('post_type'=>'product','queried_taxonomies'=>array('product_cat')),
@@ -4787,13 +4791,13 @@ foreach($__archive_contexts as $__archive_context=>$__archive_query_args){
  $__archive_query_args['is_main_query']=true;
  $__archive_query=new WP_Query($__archive_query_args);
  $__archive_clauses=jluxe_out_of_stock_last_clauses(array('join'=>'','where'=>'1=1','orderby'=>'wp_posts.menu_order ASC'),$__archive_query);
- $__archives_sorted=$__archives_sorted && false!==strpos($__archive_clauses['join'],'wp_wc_product_meta_lookup AS jluxe_oos') && false===strpos($__archive_clauses['join'],'wp_postmeta') && strpos($__archive_clauses['orderby'],$__archive_sort_expected)===0 && false===strpos($__archive_clauses['orderby'],'menu_order');
+ $__archives_sorted=$__archives_sorted && false!==strpos($__archive_clauses['join'],'wp_wc_product_meta_lookup AS jluxe_oos') && false===strpos($__archive_clauses['join'],'wp_postmeta') && strpos($__archive_clauses['orderby'],$__archive_stock_order_prefix)===0 && false===strpos($__archive_clauses['orderby'],'menu_order') && false!==strpos($__archive_clauses['orderby'],'wp_posts.post_date DESC, wp_posts.ID DESC');
 }
 check($__archives_sorted, 'R337 shop, category, brand, and product-attribute main archives use current WP_Query flags to sort available first and newest first even when global conditionals disagree and the legacy toggle is off');
 
 $__brand_query_without_post_type=new WP_Query(array('is_main_query'=>true,'queried_taxonomies'=>array('product_brand')));
 $__brand_query_clauses=jluxe_out_of_stock_last_clauses(array('join'=>'','where'=>'1=1','orderby'=>'wp_posts.menu_order ASC'),$__brand_query_without_post_type);
-check(false!==strpos($__brand_query_clauses['join'],'wp_wc_product_meta_lookup AS jluxe_oos') && strpos($__brand_query_clauses['orderby'],$__archive_sort_expected)===0, 'R372 a product-brand main archive uses the WooCommerce lookup stock index even when WooCommerce has not populated post_type yet');
+check(false!==strpos($__brand_query_clauses['join'],'wp_wc_product_meta_lookup AS jluxe_oos') && strpos($__brand_query_clauses['orderby'],$__archive_stock_order_prefix)===0 && false!==strpos($__brand_query_clauses['orderby'],'wp_posts.post_date DESC, wp_posts.ID DESC'), 'R372 a product-brand main archive uses the WooCommerce lookup stock index even when WooCommerce has not populated post_type yet');
 $GLOBALS['wpdb']->wc_product_meta_lookup=''; // Exercise compatibility fallback in the legacy secondary-query assertions below.
 
 // R337: stock transitions invalidate only the product/variation and related parent caches.
@@ -4844,17 +4848,17 @@ $__in_stock_clauses=array('join'=>'','where'=>'1=1','orderby'=>'RAND()');
 check($__in_stock_clauses===jluxe_out_of_stock_last_clauses($__in_stock_clauses,$__in_stock_query), 'R517 in-stock-only secondary lists keep their custom/random order and avoid the redundant stock join and CASE');
 $__or_stock_query=new WP_Query(array('post_type'=>'product','meta_query'=>array('relation'=>'OR',array('key'=>'_stock_status','value'=>'instock'),array('key'=>'total_sales','value'=>0,'compare'=>'>'))));
 $__or_stock_clauses=jluxe_out_of_stock_last_clauses(array('join'=>'','where'=>'1=1','orderby'=>'wp_posts.post_date DESC'),$__or_stock_query);
-check(false!==strpos($__or_stock_clauses['join'],' AS jluxe_oos ') && strpos($__or_stock_clauses['orderby'],'CASE WHEN COALESCE')===0, 'R517 mixed OR filters still apply stock ordering because they can include out-of-stock products');
+check(false===strpos($__or_stock_clauses['join'],' AS jluxe_oos ') && strpos(ltrim($__or_stock_clauses['orderby']),'CASE')===0 && false!==strpos($__or_stock_clauses['orderby'],'WHEN EXISTS') && false!==strpos($__or_stock_clauses['orderby'],'_stock_status') && false!==strpos($__or_stock_clauses['orderby'],'wp_posts.post_date DESC'), 'R517 mixed OR filters still apply variable-aware stock ordering through the postmeta fallback because they can include out-of-stock products');
 $__q=new WP_Query(array('post_type'=>'product'));
 $__c=jluxe_out_of_stock_last_clauses(array('join'=>' INNER JOIN wp_term_relationships ON x ','where'=>'1=1','orderby'=>'wp_posts.post_date DESC'),$__q);
-check(false!==strpos($__c['join'],' AS jluxe_oos ') && strpos($__c['join'],'jluxe_oos.meta_key = ')!==false && strpos($__c['orderby'],"CASE WHEN COALESCE( jluxe_oos.meta_value, 'instock' ) = 'outofstock' THEN 1 ELSE 0 END ASC, wp_posts.post_date DESC")===0, 'R64 the enabled legacy toggle places out-of-stock products last while preserving a secondary query\'s original order');
+check(false===strpos($__c['join'],' AS jluxe_oos ') && strpos(ltrim($__c['orderby']),'CASE')===0 && false!==strpos($__c['orderby'],'WHEN EXISTS') && false!==strpos($__c['orderby'],'_stock_status') && false!==strpos($__c['orderby'],'wp_posts.post_date DESC'), 'R64 the enabled legacy toggle applies variable-aware stock ordering through postmeta fallback while preserving a secondary query\'s original order');
 $__c2=jluxe_out_of_stock_last_clauses($__c,$__q);
-check(substr_count($__c2['join'],' AS jluxe_oos ')===1, 'R64 the stock join is never duplicated when the clauses round-trip through the filter again');
+check(substr_count($__c2['join'],' AS jluxe_oos ')===0, 'R64 the postmeta compatibility fallback never adds or duplicates a lookup-table stock join');
 $__q2=new WP_Query(array('post_type'=>'post'));
 $__c3=jluxe_out_of_stock_last_clauses(array('join'=>'','orderby'=>'wp_posts.post_date DESC'),$__q2);
 check(strpos($__c3['orderby'],'CASE')===false && strpos($__c3['join'],'jluxe_oos')===false, 'R64 non-product queries (blog posts) are left untouched');
 update_test_settings($__oos_original_settings);
-check(strpos($woo_inc,"add_filter( 'posts_clauses', 'jluxe_out_of_stock_last_clauses', 10, 2 )")!==false && strpos($store_css,'flex-direction: row-reverse')!==false && strpos($store_css,'.woocommerce-Price-amount bdi')!==false, 'R64 the central posts_clauses filter is registered and the toman glyph is pinned to the LEFT of the price via row-reverse flex on the amount bdi');
+check(strpos($woo_inc,"add_filter( 'posts_clauses', 'jluxe_out_of_stock_last_clauses', 9999, 2 )")!==false && strpos($store_css,'flex-direction: row-reverse')!==false && strpos($store_css,'.woocommerce-Price-amount bdi')!==false, 'R64 the central posts_clauses filter is registered and the toman glyph is pinned to the LEFT of the price via row-reverse flex on the amount bdi');
 check(strpos($store_css,'[data-jluxe-variation-group] > p { font-size: 11.5px')!==false && strpos($store_css,'.jluxe-variant-modal .woocommerce-variation-price')!==false && strpos($store_css,'.jluxe-pa-price { color: hsl(var(--foreground))')!==false, 'R64 size/color labels and variation prices are smaller and the price color is black (foreground) in the picker, product page and suggestion rows');
 $route_product_css=(string) file_get_contents(ABSPATH.'src/styles/route-product.css');
 check(strpos($store_css,'.single_add_to_cart_button.button')!==false && strpos($route_product_css,'.jluxe-btn-primary[data-jluxe-sticky-add]')!==false && substr_count($store_css . $route_product_css,'min-height: 48px')>=2 && strpos($store_css,'.single_add_to_cart_button.disabled')!==false, 'R64 every textual add-to-cart button (single form, variant modal, sticky CTA, modal confirm) shares one 48px/16px-radius primary style with a real disabled state');
@@ -5012,6 +5016,11 @@ $p74automatic->jluxe_rows = array(
 	array( 'attributes' => array( 'attribute_pa_rang' => 'green' ), 'is_in_stock' => true, 'is_purchasable' => true ),
 );
 check(array( 'pa_rang' => 'blue' ) === jluxe_default_variation_pick( $p74automatic ) && array( 'pa_rang' => 'blue' ) === jluxe_auto_variable_default_attributes( array(), $p74automatic ), 'R138 a blank default skips out-of-stock and non-purchasable variations and selects the first eligible variation in Woo order');
+$p74automatic->children = array( 7421 );
+$GLOBALS['products'][7421] = new WC_Product( 7421 );
+$GLOBALS['products'][7421]->type = 'variation';
+$GLOBALS['products'][7421]->parent = 742;
+$GLOBALS['variation_attributes'][7421] = array( 'attribute_pa_rang' => 'blue' );
 $r149_available_sticky = jluxe_sticky_stock_presentation( $p74automatic );
 ob_start(); jluxe_render_sticky_add_to_cart( $p74automatic ); $r149_available_sticky_html = (string) ob_get_clean();
 check( 'in-stock' === $r149_available_sticky['state'] && false !== strpos( $r149_available_sticky_html, 'data-jluxe-sticky-mode="add"' ) && false === strpos( $r149_available_sticky_html, 'انتخاب گزینه‌ها' ), 'R149 a valid in-stock default variation makes the sticky CTA add that selected variation instead of asking for another choice' );
@@ -5030,6 +5039,7 @@ $r149_empty_stock = jluxe_sticky_stock_presentation( $p74_empty_variable );
 ob_start(); jluxe_render_sticky_add_to_cart( $p74_empty_variable ); $r149_empty_stock_html = (string) ob_get_clean();
 check( 'out-of-stock' === $r149_empty_stock['state'] && false !== strpos( $r149_empty_stock_html, 'ناموجود' ) && false === strpos( $r149_empty_stock_html, 'data-jluxe-sticky-add' ), 'R149 a variable product with no variations is unavailable even if the cached parent stock flag says instock' );
 check( 'outofstock' === jluxe_variable_product_stock_status( 'instock', $p74_empty_variable ) && 'instock' === jluxe_variable_product_stock_status( 'instock', new WC_Product( 752 ) ), 'R149 WooCommerce stock-status consumers, including standard product feeds, see unavailable variable parents as out of stock without changing simple products');
+$p74automatic->children = array(); // Keep this assertion focused on the public-array compatibility path.
 $p74automatic->jluxe_rows[2]['price_html'] = '<span class="woocommerce-Price-amount amount">۲۱۵,۰۰۰</span>';
 $p74automatic->jluxe_rows[3]['price_html'] = '<span class="woocommerce-Price-amount amount">۴۵۰,۰۰۰</span>';
 $cp3_blue_variation = jluxe_find_default_variable_variation( $p74automatic, array( 'pa_rang' => 'blue' ) );
@@ -8591,6 +8601,84 @@ update_test_settings( jluxe_theme_settings_defaults() );
 $GLOBALS['product_prices'][987] = array( 'price' => 750, 'regular' => 1000 );
 $r94_sale_summary = jluxe_ai_product_summary( $r94_product );
 check( 25 === $r94_sale_summary['discount_percent'] && $r94_sale_summary['price'] === $r94_sale_summary['price_after_discount'] && $r94_sale_summary['price_before_discount'] !== $r94_sale_summary['price_after_discount'], 'R94 a sale exposes one unambiguous current price plus the real old price and discount' );
+
+$r602_stock_settings = jluxe_theme_settings_defaults();
+$r602_stock_settings['ai_assistant']['knowledge']['stock'] = true;
+update_test_settings( $r602_stock_settings );
+$r602_simple_stock = new WC_Product( 16021 );
+$r602_simple_stock->manage_stock = true;
+$r602_simple_stock->stock = 10;
+$r602_simple_stock->stock_status = 'outofstock'; // Deliberately stale flag; the managed quantity is authoritative.
+$GLOBALS['products'][16021] = $r602_simple_stock;
+$GLOBALS['post_meta'][16021]['_manage_stock'] = 'yes';
+$GLOBALS['post_meta'][16021]['_stock'] = '10';
+$GLOBALS['post_meta'][16021]['_stock_status'] = 'outofstock';
+$r602_simple_summary = jluxe_ai_product_summary( $r602_simple_stock );
+check(
+	true === jluxe_ai_stock_snapshot( $r602_simple_stock )['in_stock'] && 10 === $r602_simple_summary['stock_quantity'] && 'simple' === $r602_simple_summary['product_type'],
+	'R602 AI stock snapshot reports exact managed simple-product quantity even when the cached status flag is stale'
+);
+
+$r602_variable = new WC_Product( 16022 );
+$r602_variable->type = 'variable';
+$r602_variable->stock_status = 'outofstock';
+$r602_variable->children = array( 16023 );
+$r602_variation = new WC_Product( 16023 );
+$r602_variation->type = 'variation';
+$r602_variation->parent = 16022;
+$r602_variation->manage_stock = true;
+$r602_variation->stock = 10;
+$r602_variation->stock_status = 'outofstock';
+$GLOBALS['products'][16022] = $r602_variable;
+$GLOBALS['products'][16023] = $r602_variation;
+$GLOBALS['post_meta'][16023]['_manage_stock'] = 'yes';
+$GLOBALS['post_meta'][16023]['_stock'] = '10';
+$GLOBALS['post_meta'][16023]['_stock_status'] = 'outofstock';
+$r602_variable_summary = jluxe_ai_product_summary( $r602_variable );
+check(
+	true === jluxe_ai_product_is_in_stock( $r602_variable ) && 10 === $r602_variable_summary['variations'][0]['stock_quantity'] && 10 === $r602_variable_summary['total_stock_quantity'],
+	'R602 variable-product availability and exact variation quantity come from purchasable children, not a stale parent status'
+);
+
+$r602_simple_attribute = new WC_Product_Attribute();
+$r602_simple_attribute->set_name( 'سایز' );
+$r602_simple_attribute->set_options( array( 'کوچک' ) );
+$r602_simple_attribute->set_variation( false );
+$r602_simple_stock->set_attributes( array( $r602_simple_attribute ) );
+$r602_info = jluxe_ai_tool_get_product_info( array( 'product_id' => 16021 ) );
+check(
+	array() === $r602_info['attributes'] && 'سایز' === $r602_info['specifications'][0]['name'] && false === $r602_info['is_variable'],
+	'R602 a simple product exposes size/color-like attributes as fixed specifications, not selectable variations'
+);
+$r602_prompt = jluxe_ai_default_system_prompt( array( 'name' => 'زرین', 'tools' => array( 'get_product_info' => true ), 'knowledge' => array( 'stock' => true, 'products' => true ) ) );
+check( false !== strpos( $r602_prompt, 'هرگز دربارهٔ رنگ، سایز یا مدل انتخابی سؤال نپرس' ) && false !== strpos( $r602_prompt, 'تعداد مدل‌هاست، نه تعداد واحدهای انبار' ), 'R602 system prompt explicitly distinguishes simple product attributes and variation counts from stock quantities' );
+$r602_home_oos = new WC_Product( 16024 );
+$r602_home_oos->manage_stock = true;
+$r602_home_oos->stock = 0;
+$r602_home_oos->stock_status = 'outofstock';
+$GLOBALS['post_meta'][16024]['_manage_stock'] = 'yes';
+$GLOBALS['post_meta'][16024]['_stock'] = '0';
+$GLOBALS['post_meta'][16024]['_stock_status'] = 'outofstock';
+$r602_home_variable = new WC_Product( 16025 );
+$r602_home_variable->type = 'variable';
+$r602_home_variable->stock_status = 'outofstock';
+$r602_home_variable->children = array( 16026 );
+$r602_home_variation = new WC_Product( 16026 );
+$r602_home_variation->type = 'variation';
+$r602_home_variation->parent = 16025;
+$r602_home_variation->manage_stock = true;
+$r602_home_variation->stock = 5;
+$r602_home_variation->stock_status = 'instock';
+$GLOBALS['products'][16025] = $r602_home_variable;
+$GLOBALS['products'][16026] = $r602_home_variation;
+$GLOBALS['post_meta'][16026]['_manage_stock'] = 'yes';
+$GLOBALS['post_meta'][16026]['_stock'] = '5';
+$GLOBALS['post_meta'][16026]['_stock_status'] = 'instock';
+check(
+	false === jluxe_homepage_product_is_in_stock( $r602_home_oos ) && true === jluxe_homepage_product_is_in_stock( $r602_home_variable ),
+	'R602 homepage filter removes genuinely out-of-stock simple items and retains variable parents with an available child'
+);
+update_test_settings( jluxe_theme_settings_defaults() );
 $r94_sanitized = jluxe_sanitize_ai_assistant(
 	array(
 		'show_desktop' => '1', 'system_prompt_mode' => 'replace', 'mobile_breakpoint' => '820',
@@ -9086,6 +9174,9 @@ $GLOBALS['products'][319] = new WC_Product( 319 );
 $GLOBALS['products'][319]->type = 'variation';
 $GLOBALS['products'][319]->parent = 318;
 $GLOBALS['products'][319]->stock = 1;
+$GLOBALS['products'][319]->manage_stock = true;
+$GLOBALS['post_meta'][319]['_manage_stock'] = 'yes';
+$GLOBALS['post_meta'][319]['_stock'] = '1';
 $GLOBALS['products'][320] = new WC_Product( 320 );
 $GLOBALS['products'][320]->type = 'variation';
 $GLOBALS['products'][320]->parent = 318;
@@ -9116,9 +9207,9 @@ $GLOBALS['variation_price_ranges'][318] = array( 'price' => array( 'min' => 1780
 $r160_recent = jluxe_rest_recent_products( new WP_REST_Request( array( 'ids' => '314,317,318,321,323,315,316,314' ) ) );
 $r160_recent_items = $r160_recent->get_data()['items'];
 $r160_recent_by_id = array_column( $r160_recent_items, null, 'id' );
-check( array( 314, 317, 318, 321, 323 ) === array_column( $r160_recent_items, 'id' ), 'R160 recently-viewed endpoint caps input to public unique parent products' );
+check( array( 314, 317, 318 ) === array_column( $r160_recent_items, 'id' ), 'R160 recently-viewed endpoint caps input to public unique parent products and filters unavailable products' );
 check( 'no-store, no-cache, must-revalidate, max-age=0' === $r160_recent->get_headers()['Cache-Control'] && 'no-cache' === $r160_recent->get_headers()['Pragma'], 'R168 recent-product data opts out of intermediary caching so return-to-tab price/stock refreshes are fresh' );
-check( true === $r160_recent_by_id[318]['inStock'] && false === $r160_recent_by_id[321]['inStock'] && false === $r160_recent_by_id[323]['inStock'], 'recent-product stock checks purchasable variation children instead of a stale variable-parent status' );
+check( true === $r160_recent_by_id[318]['inStock'] && ! isset( $r160_recent_by_id[321], $r160_recent_by_id[323] ), 'recent-product stock checks purchasable variation children instead of a stale variable-parent status and omits unavailable products' );
 check( '۱,۷۸۰,۰۰۰ – ۱,۸۵۰,۰۰۰' === jluxe_recent_product_price_text( $GLOBALS['products'][318] ), 'recent-product fallback price decodes double-escaped dashes and removes a duplicated variable price range' );
 check( '1780000 – 1850000' === $r160_recent_by_id[318]['currentPrice'] && '1900000 – 2000000' === $r160_recent_by_id[318]['regularPrice'] && true === $r160_recent_by_id[318]['priceIsRange'] && true === $r160_recent_by_id[318]['onSale'], 'recent-product REST data separates the current variable price range from its original range during a sale' );
 unset( $GLOBALS['product_price_html'][318] );
@@ -12011,9 +12102,9 @@ $r329_brick_section = array(
 jluxe_render_homepage_brick_products( $r329_brick_section );
 $r329_bestseller_args = $GLOBALS['r329_brick_queries'][0] ?? array();
 check(
-	6 === ( $r329_bestseller_args['limit'] ?? 0 ) &&
+	18 === ( $r329_bestseller_args['limit'] ?? 0 ) &&
 	'publish' === ( $r329_bestseller_args['status'] ?? '' ) &&
-	'instock' === ( $r329_bestseller_args['stock_status'] ?? '' ) &&
+	! isset( $r329_bestseller_args['stock_status'] ) &&
 	'meta_value_num' === ( $r329_bestseller_args['orderby'] ?? '' ) &&
 	'DESC' === ( $r329_bestseller_args['order'] ?? '' ) &&
 	'total_sales' === ( $r329_bestseller_args['meta_key'] ?? '' ) &&
@@ -12052,8 +12143,8 @@ check(
 	'term_id' === ( $r329_brand_query['field'] ?? '' ) &&
 	32902 === ( $r329_brand_query['terms'] ?? 0 ) &&
 	'date' === ( $r329_brand_args['orderby'] ?? '' ) &&
-	'instock' === ( $r329_brand_args['stock_status'] ?? '' ) &&
-	! isset( $r329_brand_args['meta_query'] ),
+	18 === ( $r329_brand_args['limit'] ?? 0 ) &&
+	! isset( $r329_brand_args['stock_status'], $r329_brand_args['meta_query'] ),
 	'R329 brand source remains limited to the selected brand and keeps new products eligible'
 );
 
@@ -12064,8 +12155,7 @@ $r329_manual_args = end( $GLOBALS['r329_brick_queries'] );
 check(
 	array( 32911, 32912 ) === ( $r329_manual_args['include'] ?? array() ) &&
 	'include' === ( $r329_manual_args['orderby'] ?? '' ) &&
-	'instock' === ( $r329_manual_args['stock_status'] ?? '' ) &&
-	! isset( $r329_manual_args['meta_query'] ),
+	! isset( $r329_manual_args['stock_status'], $r329_manual_args['meta_query'] ),
 	'R329 manual source preserves the administrator-selected order and does not apply bestseller eligibility rules'
 );
 $r329_homepage_admin_source = theme_test_php_source( 'homepage' );
@@ -12432,6 +12522,8 @@ $r422_in_stock = new WC_Product( 94220 );
 $r422_out_of_stock = new WC_Product( 94221 );
 $r422_out_of_stock->stock = 0;
 $r422_backorder = new WC_Product( 94222 );
+$r422_backorder->manage_stock = true;
+$r422_backorder->stock = 0;
 $r422_backorder->stock_status = 'onbackorder';
 $r422_variable_without_available_option = new WC_Product( 94223 );
 $r422_variable_without_available_option->type = 'variable';
@@ -12457,7 +12549,7 @@ check(
 	true === ( $r422_query_args['featured'] ?? false ) &&
 	$r422_manager_list_reply->success &&
 	true === ( $r422_manager_query_args['featured'] ?? false ) &&
-	'instock' === ( $r422_query_args['stock_status'] ?? '' ) &&
+	! isset( $r422_query_args['stock_status'] ) &&
 	'publish' === ( $r422_query_args['status'] ?? '' ) &&
 	'visible' === ( $r422_query_args['visibility'] ?? '' ) &&
 	15 === ( $r422_query_args['limit'] ?? 0 ) &&

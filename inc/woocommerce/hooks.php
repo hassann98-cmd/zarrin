@@ -183,7 +183,7 @@ add_action( 'woocommerce_cart_calculate_fees', 'jluxe_pa_apply_service_fees' );
 
 add_action( 'woocommerce_cart_emptied', 'jluxe_pa_clear_service_fees' );
 
-add_filter( 'posts_clauses', 'jluxe_out_of_stock_last_clauses', 10, 2 );
+add_filter( 'posts_clauses', 'jluxe_out_of_stock_last_clauses', 9999, 2 );
 
 add_filter( 'woocommerce_get_privacy_policy_text', 'jluxe_hide_checkout_privacy_text', 10, 2 );
 
