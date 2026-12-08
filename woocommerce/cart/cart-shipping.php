@@ -17,13 +17,6 @@ $formatted_destination    = isset( $formatted_destination ) ? $formatted_destina
 $has_calculated_shipping  = ! empty( $has_calculated_shipping );
 $show_shipping_calculator = ! empty( $show_shipping_calculator );
 $calculator_text = '';
-$jluxe_checkout_review_ajax = false;
-if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() && isset( $_GET['wc-ajax'] ) && is_scalar( $_GET['wc-ajax'] ) ) {
-	$jluxe_checkout_review_ajax = 'update_order_review' === sanitize_key( wp_unslash( (string) $_GET['wc-ajax'] ) );
-}
-$jluxe_guided_shipping = ( ( function_exists( 'is_checkout' ) && is_checkout() ) || $jluxe_checkout_review_ajax )
-	&& function_exists( 'jluxe_checkout_layout' )
-	&& 'guided' === jluxe_checkout_layout();
 $shipping_card_radius = function_exists( 'jluxe_get_setting' ) ? jluxe_get_setting( 'cart_checkout.shipping_card_radius', 12 ) : 12;
 $shipping_card_radius     = is_scalar( $shipping_card_radius ) ? (int) $shipping_card_radius : 12;
 if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) ) {
@@ -52,9 +45,8 @@ if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) 
 						? jluxe_cart_checkout_shipping_method_settings( $kind )
 						: array( 'enabled' => false, 'summary' => '', 'description' => '' );
 					$has_method_note = isset( $method_copy['note'] ) && is_scalar( $method_copy['note'] ) && '' !== trim( (string) $method_copy['note'] );
-					$show_method_details = jluxe_cart_checkout_option( 'show_shipping_accordions', true )
+					$show_method_description = jluxe_cart_checkout_option( 'show_shipping_accordions', true )
 						&& ! empty( $method_copy['enabled'] )
-						&& '' !== trim( (string) $method_copy['summary'] )
 						&& '' !== trim( (string) $method_copy['description'] );
 					printf(
 						'<input type="radio" name="shipping_method[%1$d]" data-index="%1$d" id="%2$s" value="%3$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4$s" />',
@@ -70,22 +62,16 @@ if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) 
 									<span class="jluxe-shipping-card__icon" aria-hidden="true"><?php echo jluxe_icon_svg_markup( $shipping_icon, 'size-5' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- خروجی فقط از آیکون‌های ثابت و escapeشدهٔ پوسته ساخته می‌شود. ?></span>
 								<?php endif; ?>
 <div class="jluxe-shipping-card__text">
-<span class="jluxe-shipping-card__label"><?php echo wc_cart_totals_shipping_method_label( $method ); // phpcs:ignore ?></span>
+<span class="jluxe-shipping-card__label"><?php echo wc_cart_totals_shipping_method_label( $method ); // phpcs:ignore ?><?php if ( 'post' === $kind && ! is_cart() ) : ?><span class="jluxe-shipping-card__postcode-tag">نیاز به کد پستی</span><?php endif; ?></span>
 <?php if ( $has_method_note ) : ?>
 <span class="jluxe-shipping-note jluxe-shipping-note--<?php echo esc_attr( $kind ); ?>" style="--jluxe-shipping-note-bg: <?php echo esc_attr( $method_copy['note_background_color'] ); ?>; --jluxe-shipping-note-color: <?php echo esc_attr( $method_copy['note_text_color'] ); ?>;"><?php echo esc_html( trim( (string) $method_copy['note'] ) ); ?></span>
 <?php endif; ?>
 </div>
 </span>
 						</label>
-						<?php if ( $show_method_details ) : ?>
-							<details class="jluxe-shipping-method-accordion jluxe-shipping-method-accordion--<?php echo esc_attr( $kind ); ?>" style="--jluxe-shipping-details-bg: <?php echo esc_attr( $method_copy['details_background_color'] ); ?>; --jluxe-shipping-details-color: <?php echo esc_attr( $method_copy['details_text_color'] ); ?>;"<?php echo $jluxe_guided_shipping ? '' : ' open'; ?>>
-							<summary>
-								<span><?php echo esc_html( $method_copy['summary'] ); ?></span>
-								<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
-							</summary>
-							<div class="jluxe-shipping-method-accordion__content"><?php echo nl2br( esc_html( $method_copy['description'] ) ); ?></div>
-						</details>
-					<?php endif; ?>
+						<?php if ( $show_method_description ) : ?>
+							<p class="jluxe-shipping-method-desc jluxe-shipping-method-desc--<?php echo esc_attr( $kind ); ?>" style="--jluxe-shipping-details-bg: <?php echo esc_attr( $method_copy['details_background_color'] ); ?>; --jluxe-shipping-details-color: <?php echo esc_attr( $method_copy['details_text_color'] ); ?>;"><?php echo nl2br( esc_html( $method_copy['description'] ) ); ?></p>
+						<?php endif; ?>
 					<?php do_action( 'woocommerce_after_shipping_rate', $method, $index ); ?>
 				</li>
 			<?php endforeach; ?>

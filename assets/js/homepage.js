@@ -395,16 +395,34 @@
 			var inView = false;
 			var rewinding = false;
 			var resumeTimer = null;
+			var originalScrollBehavior = scroller.style.scrollBehavior;
+			var autoScrollBehaviorActive = false;
+
+			function setAutoScrollBehavior(active) {
+				if (active && !autoScrollBehaviorActive) {
+					originalScrollBehavior = scroller.style.scrollBehavior;
+					scroller.style.scrollBehavior = "auto";
+					autoScrollBehaviorActive = true;
+				} else if (!active && autoScrollBehaviorActive) {
+					scroller.style.scrollBehavior = originalScrollBehavior;
+					autoScrollBehaviorActive = false;
+				}
+			}
 
 			function maxNegativeScroll() {
 				return -(scroller.scrollWidth - scroller.clientWidth);
 			}
 
 			function easedScrollTo(target, duration, done) {
+				setAutoScrollBehavior(true);
 				var start = scroller.scrollLeft;
 				var change = target - start;
 				var startTime = null;
 				function step(ts) {
+					if (!rewinding) {
+						setAutoScrollBehavior(false);
+						return;
+					}
 					if (!startTime) {
 						startTime = ts;
 					}
@@ -413,8 +431,9 @@
 					scroller.scrollLeft = start + change * eased;
 					if (t < 1) {
 						requestAnimationFrame(step);
-					} else if (done) {
-						done();
+					} else {
+						setAutoScrollBehavior(false);
+						if (done) done();
 					}
 				}
 				requestAnimationFrame(step);
@@ -424,6 +443,7 @@
 				if (!paused && inView && !rewinding && !scroller.classList.contains("jluxe-dragging")) {
 					var max = maxNegativeScroll();
 					if (max < -1) {
+						setAutoScrollBehavior(true);
 						if (scroller.scrollLeft > max) {
 							scroller.scrollLeft = Math.max(max, scroller.scrollLeft - FORWARD_SPEED);
 						} else {
@@ -432,7 +452,11 @@
 								rewinding = false;
 							});
 						}
+					} else {
+						setAutoScrollBehavior(false);
 					}
+				} else if (!rewinding) {
+					setAutoScrollBehavior(false);
 				}
 				requestAnimationFrame(tick);
 			}
@@ -443,6 +467,7 @@
 					function (entries) {
 						entries.forEach(function (entry) {
 							inView = entry.isIntersecting;
+							if (!inView) setAutoScrollBehavior(false);
 						});
 					},
 					{ threshold: 0.2 }
@@ -454,6 +479,7 @@
 
 			function pause() {
 				paused = true;
+				setAutoScrollBehavior(false);
 			}
 			function resume() {
 				paused = false;
@@ -519,10 +545,14 @@
 						done = true;
 						observer.disconnect();
 						window.setTimeout(function () {
+							var originalScrollBehavior = scroller.style.scrollBehavior;
+							scroller.style.scrollBehavior = "auto";
 							var peek = Math.min(56, scroller.clientWidth * 0.16);
 							easedScrollTo(scroller, -peek, 420, function () {
 								window.setTimeout(function () {
-									easedScrollTo(scroller, 0, 420);
+									easedScrollTo(scroller, 0, 420, function () {
+										scroller.style.scrollBehavior = originalScrollBehavior;
+									});
 								}, 260);
 							});
 						}, 400);
@@ -802,6 +832,17 @@
 		});
 		if (firstVisible < 0) firstVisible = 0;
 
+		// Read every candidate's geometry before mutating classes. Interleaving
+		// getBoundingClientRect() with class writes can force repeated style/layout
+		// work during homepage startup on slower mobile CPUs.
+		var revealTargets = [];
+		sections.forEach(function (section, index) {
+			if (index <= firstVisible || section.matches(".jluxe-hero") || section.closest(".jluxe-hero") || section.querySelector(".jluxe-hero")) return;
+			var rect = section.getBoundingClientRect();
+			if (rect.top >= viewportHeight && rect.bottom > 0) revealTargets.push(section);
+		});
+		if (!revealTargets.length) return;
+
 		var observer = new IntersectionObserver(function (entries) {
 			entries.forEach(function (entry) {
 				if (!entry.isIntersecting) return;
@@ -810,10 +851,7 @@
 			});
 		}, { threshold: 0.08 });
 
-		sections.forEach(function (section, index) {
-			if (index <= firstVisible || section.matches(".jluxe-hero") || section.closest(".jluxe-hero") || section.querySelector(".jluxe-hero")) return;
-			var rect = section.getBoundingClientRect();
-			if (rect.top < viewportHeight || rect.bottom <= 0) return;
+		revealTargets.forEach(function (section) {
 			section.classList.add("jluxe-home-reveal");
 			observer.observe(section);
 		});

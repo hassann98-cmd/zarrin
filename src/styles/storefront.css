@@ -2837,6 +2837,10 @@ video {
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 0.15s;
 }
+.transition-\[transform\,color\,background-color\,border-color\] {
+  transition-property: transform, color, background-color, border-color;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
 .transition-colors {
   transition-property:
     color, background-color, border-color, text-decoration-color, fill, stroke;
@@ -3426,7 +3430,7 @@ body {
   box-sizing: border-box;
   display: block;
   max-width: 100%;
-  padding: 0.15rem 0.5rem;
+  padding: 0.3rem 0.65rem;
   border-radius: var(--jluxe-shipping-note-radius, 0.375rem);
   background-color: var(--jluxe-shipping-note-bg, transparent);
   color: var(--jluxe-shipping-note-color, hsl(var(--text-secondary)));
@@ -3438,59 +3442,23 @@ body {
   overflow-wrap: anywhere;
   direction: rtl;
 }
-/* سازگاری با قالب قدیمی: توضیح به‌عنوان فرزند مستقیم کارت رندر می‌شود
-   (بیرون از __text). در این حالت توضیح را زیر نام روش می‌نشانیم تا
-   مثل ساختار جدید دیده شود. */
-.jluxe-shipping-method-accordion {
+/* The active method shows its compact explanation without an accordion control. */
+.jluxe-shipping-method-desc {
   display: none;
   width: calc(100% - 0.5rem);
   min-width: 0;
-  margin-inline: 0.25rem;
-  overflow: hidden;
-  border: 1px solid hsl(var(--foreground) / 0.15);
-  border-radius: 0.75rem;
+  margin: 0.35rem 0.25rem 0;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.5rem;
   background: var(--jluxe-shipping-details-bg, hsl(var(--muted)));
   color: var(--jluxe-shipping-details-color, hsl(var(--text-secondary)));
-  box-shadow: none;
   font-size: 0.8rem;
-  line-height: 1.8;
-}
-input.shipping_method:checked ~ .jluxe-shipping-method-accordion {
-  display: block;
-}
-.jluxe-shipping-method-accordion > summary {
-  display: flex;
-  min-height: 3rem;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.7rem 1rem;
-  color: var(--jluxe-shipping-details-color, hsl(var(--foreground)));
-  font-weight: 750;
-  cursor: pointer;
-  list-style: none;
-}
-.jluxe-shipping-method-accordion > summary::-webkit-details-marker {
-  display: none;
-}
-.jluxe-shipping-method-accordion > summary:focus-visible {
-  border-radius: 0.75rem;
-  outline: 2px solid hsl(var(--primary));
-  outline-offset: 2px;
-}
-.jluxe-shipping-method-accordion > summary svg {
-  flex: 0 0 auto;
-  transition: transform 0.16s ease;
-}
-.jluxe-shipping-method-accordion[open] > summary svg {
-  transform: rotate(180deg);
-}
-.jluxe-shipping-method-accordion[open] > summary {
-  border-bottom: 1px solid hsl(var(--foreground) / 0.08);
-}
-.jluxe-shipping-method-accordion__content {
-  padding: 0.75rem 1rem 1rem;
+  line-height: 1.6;
   overflow-wrap: anywhere;
+  direction: rtl;
+}
+input.shipping_method:checked ~ .jluxe-shipping-method-desc {
+  display: block;
 }
 @media (max-width: 639.98px) {
   /* چیدمان: آیکون اول، اسم روش جلوش (کنارش)، توضیحات زیر اسم — در همهٔ
@@ -3518,11 +3486,6 @@ input.shipping_method:checked ~ .jluxe-shipping-method-accordion {
   }
   .jluxe-shipping-note {
     font-size: 0.74rem;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .jluxe-shipping-method-accordion > summary svg {
-    transition: none;
   }
 }
 /* Keep the cart delete control last in its RTL row so it sits on the left on both mobile and desktop. */
@@ -3614,12 +3577,11 @@ input.shipping_method:checked ~ .jluxe-shipping-method-accordion {
 }
 /* R256 — checkout cards share one measured grid and a consistent field rhythm. */
 /* چیدمان: آیکون اول، اسم روش جلوش، توضیح روش کنار اسم روی یک خط — مثل بقیهٔ جاها. */
-/* Replace WooCommerce's early coupon prompt with the accessible payment-step control. */
+/* Coupon entry is handled on the cart page; keep checkout free of duplicate prompts. */
 /* افکت‌های لمسی/ماوسی دکمه‌های چک‌اوت: لیفتِ ملایم روی hover و فشردگیِ
    واقعی روی active — حسِ «قابل کلیک بودن» بدون تغییرِ رنگِ برند. */
-/* اسپینرِ بارگذاری برای دکمه‌های AJAX (ذخیرهٔ آدرس، اعمال کوپن): وقتی
-   aria-busy=true یا کلاس is-loading دارند، اسپینر می‌چرخد و متن کم‌رنگ
-   می‌شود تا کاربر بفهمد درخواست در جریان است. */
+/* اسپینر فقط برای عملیات واقعیِ درحال‌اجرا (مثل ذخیرهٔ آدرس) نمایش داده می‌شود؛
+   قفلِ محاسبهٔ خودکار جمع سفارش به‌تنهایی روی دکمه لودینگ نمی‌سازد. */
 @keyframes jluxe-button-spin {
   to { transform: rotate(360deg); }
 }
@@ -3934,6 +3896,7 @@ input[type="number"].qty {
 }
 input.jluxe-qty-fa-input {
   color: transparent;
+  -webkit-text-fill-color: transparent;
   caret-color: hsl(var(--foreground));
 }
 
@@ -5909,6 +5872,17 @@ body.jluxe-has-sticky-cta { padding-bottom: 4.75rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
+}
+/* Lenis owns desktop document scrolling; avoid stacking native smooth-scroll. */
+html.lenis { scroll-behavior: auto !important; }
+/* Coarse-pointer devices retain native touch scrolling and browser edge behavior. */
+@media (pointer: coarse) {
+  html, body { overscroll-behavior-y: auto; }
+}
+/* Fast, native-feeling taps without the platform's default flash. */
+:is(a, button, [role="button"], summary, input[type="button"], input[type="submit"], .jluxe-product-card, .jluxe-category-showcase-card) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* =======================================================================
@@ -8092,7 +8066,7 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
 .jluxe-recent-card__media[data-empty-image="true"]::after { color: hsl(var(--primary) / .42); content: "◇"; font-size: 38px; font-weight: 300; }
 .jluxe-recent-card__image { display: block; width: 100%; height: 100%; aspect-ratio: 1 / 1; object-fit: contain; padding: 13px; transition: transform .25s ease; }
 .jluxe-recent-card__image[hidden] { display: none; }
-.jluxe-recent-card__stock { position: absolute; inset-block-start: 9px; inset-inline-start: 9px; display: inline-flex; align-items: center; gap: 5px; min-height: 25px; border: 1px solid hsl(var(--border) / .72); border-radius: 999px; background: hsl(var(--surface) / .94); color: hsl(var(--text-muted)); padding: 4px 9px; font-size: 10px; font-weight: 700; line-height: 1.4; backdrop-filter: blur(8px); }
+.jluxe-recent-card__stock { position: absolute; inset-block-start: 9px; inset-inline-start: 9px; display: inline-flex; align-items: center; gap: 5px; min-height: 25px; border: 1px solid hsl(var(--border) / .72); border-radius: 999px; background: hsl(var(--surface) / .94); color: hsl(var(--text-muted)); padding: 4px 9px; font-size: 10px; font-weight: 700; line-height: 1.4; }
 .jluxe-recent-card__stock::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
 .jluxe-recent-card__stock.is-in-stock { border-color: hsl(var(--success) / .18); background: hsl(var(--success) / .1); color: hsl(var(--success)); }
 .jluxe-recent-card__stock.is-out-of-stock { border-color: hsl(var(--error) / .18); background: hsl(var(--error) / .1); color: hsl(var(--error)); }
@@ -9168,6 +9142,9 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
 .jluxe-mobile-search-dialog { z-index: 220; }
 
 /* Inline search/sort popovers clear the dock; full-screen search/dialog layers are promoted further below. */
+/* iOS-like eased motion on the existing drawer surfaces; paint and dimensions stay unchanged. */
+.jluxe-mobile-drawer-backdrop,
+.jluxe-mobile-drawer-panel { transition-timing-function: cubic-bezier(.32, .72, 0, 1); }
 /* Mobile drawers cover both the sticky header and dock; their own close buttons/backdrop dismiss them. */
 @media (max-width: 767.98px) {
   #masthead .jluxe-header-bar {
@@ -9178,6 +9155,11 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
   }
   .jluxe-mobile-nav[data-jluxe-mobile-nav-dock] {
     z-index: 160;
+  }
+  /* Keep the dock reachable above the post-add suggestions overlay. Its click
+     handler dismisses that overlay and opens the requested mobile drawer. */
+  body:has(.jluxe-pa:not(.hidden)) .jluxe-mobile-nav[data-jluxe-mobile-nav-dock] {
+    z-index: 195;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -9197,6 +9179,15 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
   .jluxe-uicons-attribution--standalone {
     padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important;
   }
+}
+
+/* Consistent, fine-weight navigation glyphs in both mobile dock variants. */
+.jluxe-mobile-nav-icon > svg {
+  width: 22px !important;
+  height: 22px !important;
+  stroke-width: 1.8px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* Touch confirmation shared by classic/floating docks, without delaying navigation. */
@@ -9366,7 +9357,7 @@ body .jluxe-add-progress [data-state="success"]::before{content:'✓';display:in
 
 /* Keep the switch's painted and interactive surfaces identical after mobile scrolling. */
 
-.jluxe-product-card-swatches{position:absolute;inset-inline-start:8px;bottom:8px;z-index:2;display:flex;align-items:center;gap:4px;padding:4px 6px;border:1px solid hsl(var(--border)/.7);border-radius:99px;background:hsl(var(--surface)/.86);backdrop-filter:blur(6px);transition:opacity .2s}
+.jluxe-product-card-swatches{position:absolute;inset-inline-start:8px;bottom:8px;z-index:2;display:flex;align-items:center;gap:4px;padding:4px 6px;border:1px solid hsl(var(--border)/.7);border-radius:99px;background:hsl(var(--surface)/.86);transition:opacity .2s}
 .jluxe-product-card-swatches [role=img]{display:block;width:10px;height:10px;flex:none;overflow:hidden;border:1px solid hsl(var(--foreground)/.18);border-radius:50%}
 .jluxe-product-card-swatches img{display:block;width:100%;height:100%;object-fit:cover}
 .jluxe-product-card-swatches__more{font-size:10px;font-weight:700;line-height:1;color:hsl(var(--foreground))}
@@ -9384,3 +9375,20 @@ body .jluxe-add-progress [data-state="success"]::before{content:'✓';display:in
 @media(hover:hover){.jluxe-product-card:hover{transform:translateY(-4px);border-color:hsl(var(--primary)/.38);box-shadow:0 16px 34px -14px rgb(15 23 42/.18),0 4px 12px -4px hsl(var(--primary)/.14)}}
 @media(prefers-reduced-motion:reduce){.jluxe-product-card,.jluxe-product-card:hover,.jluxe-product-card:active,.jluxe-product-card .jluxe-product-card-cta,.jluxe-product-card-cta-icon{transition:none!important;transform:none!important}}
 html.jluxe-lite .jluxe-product-card,html.jluxe-lite .jluxe-product-card:hover,html.jluxe-lite .jluxe-product-card:active,html.jluxe-lite .jluxe-product-card .jluxe-product-card-cta,html.jluxe-lite .jluxe-product-card-cta-icon{transition:none!important;transform:none!important}
+
+
+/* Mobile quick-add feedback: announce loading and make success unmistakable. */
+@media (max-width: 767.98px) {
+  .jluxe-product-card-cta.add_to_cart_button[aria-busy="true"] { position: relative; color: hsl(var(--primary-foreground, 0 0% 100%)); font-size: 0; }
+  .jluxe-product-card-cta.add_to_cart_button[aria-busy="true"] > * { visibility: hidden; }
+  .jluxe-product-card-cta.add_to_cart_button[aria-busy="true"]::after {
+    position: absolute; inset: 50% auto auto 50%; width: 16px; height: 16px;
+    margin: -9px; border: 2px solid currentColor; border-inline-end-color: transparent;
+    border-radius: 50%; content: ""; color: hsl(var(--primary-foreground, 0 0% 100%)); animation: jluxe-qspin .7s linear infinite;
+  }
+  .jluxe-product-card-cta.add_to_cart_button.jluxe-btn-added {
+    background: #16803c !important; border-color: #16803c !important; color: #fff !important;
+  }
+}
+@keyframes jluxe-qspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .jluxe-product-card-cta.add_to_cart_button[aria-busy="true"]::after { animation-duration: 1.4s; } }

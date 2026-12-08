@@ -33,8 +33,8 @@ const requestedNext = process.argv[2] || process.env.THEME_RELEASE_VERSION || ""
 const next = resolveReleaseVersion(current, requestedNext, process.env.THEME_ALLOW_VERSION_DOWNGRADE === "1");
 
 const stylesheet = await read("style.css");
-const buildMatch = /^Build: JLUXE (\d+\.\d+\.\d+)(.*)$/m.exec(stylesheet);
-const versionMatch = /^Version: (\d+\.\d+\.\d+)$/m.exec(stylesheet);
+const buildMatch = /^Build: JLUXE (\d+\.\d+(?:\.\d+)?)(.*)$/m.exec(stylesheet);
+const versionMatch = /^Version: (\d+\.\d+(?:\.\d+)?)$/m.exec(stylesheet);
 if (buildMatch?.[1] !== current || versionMatch?.[1] !== current) {
   throw new Error("style.css build/version markers do not match package.json.");
 }
@@ -65,8 +65,8 @@ pkg.version = next;
 lock.version = next;
 lock.packages[""].version = next;
 const nextStylesheet = stylesheet
-  .replace(/^Build: JLUXE \d+\.\d+\.\d+/m, `Build: JLUXE ${next}`)
-  .replace(/^Version: \d+\.\d+\.\d+$/m, `Version: ${next}`);
+  .replace(/^Build: JLUXE \d+\.\d+(?:\.\d+)?/m, `Build: JLUXE ${next}`)
+  .replace(/^Version: \d+\.\d+(?:\.\d+)?$/m, `Version: ${next}`);
 
 await write("package.json", `${JSON.stringify(pkg, null, 2)}\n`);
 await write("package-lock.json", `${JSON.stringify(lock, null, 2)}\n`);

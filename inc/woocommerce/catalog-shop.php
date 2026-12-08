@@ -319,7 +319,31 @@ function jluxe_related_product_date_timestamp( int $product_id, $product = null 
 /** Fetch products without changing WooCommerce's configured ordering. */
 function jluxe_get_products_in_query_order( array $args ): array {
 	$products = wc_get_products( $args );
-	return is_array( $products ) ? $products : array();
+	$products = is_array( $products ) ? $products : array();
+	$is_homepage = ( function_exists( 'is_front_page' ) && is_front_page() )
+		|| ( function_exists( 'jluxe_visual_builder_preview_request_is_authorized' ) && jluxe_visual_builder_preview_request_is_authorized() );
+	if ( $is_homepage && function_exists( '_prime_post_caches' ) ) {
+		$attachment_ids = array();
+		foreach ( $products as $product ) {
+			if ( ! $product instanceof WC_Product ) {
+				continue;
+			}
+			$image_id = absint( $product->get_image_id() );
+			if ( $image_id ) {
+				$attachment_ids[] = $image_id;
+			}
+			foreach ( array_slice( (array) $product->get_gallery_image_ids(), 0, 4 ) as $gallery_id ) {
+				if ( $gallery_id = absint( $gallery_id ) ) {
+					$attachment_ids[] = $gallery_id;
+				}
+			}
+		}
+		$attachment_ids = array_values( array_unique( $attachment_ids ) );
+		if ( $attachment_ids ) {
+			_prime_post_caches( $attachment_ids, false, true );
+		}
+	}
+	return $products;
 }
 
 /** Sort automatic related products by availability, then publication date. */
@@ -1040,62 +1064,89 @@ function jluxe_out_of_stock_last_clauses( array $clauses, WP_Query $query ): arr
 	if ( is_admin() && ! wp_doing_ajax() ) {
 		return $clauses;
 	}
+	if ( $query->get( 'jluxe_skip_oos_last' ) ) {
+		return $clauses;
+	}
 
-	$post_type        = $query->get( 'post_type' );
-	$is_product_query = 'product' === $post_type || ( is_array( $post_type ) && in_array( 'product', $post_type, true ) );
-	$is_main_query    = $query->is_main_query();
-	$product_taxonomies = function_exists( 'get_object_taxonomies' ) ? get_object_taxonomies( 'product', 'names' ) : array();
+	$post_type           = $query->get( 'post_type' );
+	$is_product_query    = 'product' === $post_type || ( is_array( $post_type ) && in_array( 'product', $post_type, true ) );
+	$is_main_query       = $query->is_main_query();
+	$is_wc_product_query = 'product_query' === $query->get( 'wc_query' );
+	$product_taxonomies  = function_exists( 'get_object_taxonomies' ) ? (array) get_object_taxonomies( 'product', 'names' ) : array();
+	foreach ( array( 'product_cat', 'product_tag', 'product_brand' ) as $known_tax ) {
+		if ( taxonomy_exists( $known_tax ) && ! in_array( $known_tax, $product_taxonomies, true ) ) {
+			$product_taxonomies[] = $known_tax;
+		}
+	}
+	$tax_query_terms_product = false;
+	$raw_tax_query           = $query->get( 'tax_query' );
+	if ( is_array( $raw_tax_query ) && ! empty( $raw_tax_query ) && ! empty( $product_taxonomies ) ) {
+		array_walk_recursive(
+			$raw_tax_query,
+			static function ( $val, $key ) use ( $product_taxonomies, &$tax_query_terms_product ): void {
+				if ( 'taxonomy' === $key && is_string( $val ) && in_array( $val, $product_taxonomies, true ) ) {
+					$tax_query_terms_product = true;
+				}
+			}
+		);
+	}
+
 	$is_catalog_archive = $is_main_query
 		&& (
 			$query->is_post_type_archive( 'product' ) ||
-			( ! empty( $product_taxonomies ) && $query->is_tax( $product_taxonomies ) )
+			( ! empty( $product_taxonomies ) && $query->is_tax( $product_taxonomies ) ) ||
+			( $query->is_search() && $is_product_query )
 		);
 
-	// Product tax archives are authoritative even if a custom WooCommerce setup has
-	// not populated post_type on the query yet. All other queries must explicitly
-	// include product so the legacy optional ordering never touches unrelated posts.
-	if ( ! $is_product_query && ! $is_catalog_archive ) {
+	if ( ! $is_product_query && ! $is_catalog_archive && ! $is_wc_product_query && ! $tax_query_terms_product ) {
 		return $clauses;
 	}
-	if ( ! $is_catalog_archive && ! jluxe_get_setting( 'shop.out_of_stock_last', true ) ) {
+	if ( ! $is_catalog_archive && ! $is_wc_product_query && ! $tax_query_terms_product && ! jluxe_get_setting( 'shop.out_of_stock_last', true ) ) {
 		return $clauses;
 	}
-
-	$meta_query_requires_in_stock = jluxe_meta_query_requires_in_stock( (array) $query->get( 'meta_query' ) );
-	// A secondary list restricted to in-stock products is already correctly grouped;
-	// preserve its requested order (including RAND()) without another postmeta join.
-	if ( ! $is_catalog_archive && $meta_query_requires_in_stock ) {
+	if ( ! $is_catalog_archive && jluxe_meta_query_requires_in_stock( (array) $query->get( 'meta_query' ) ) ) {
 		return $clauses;
 	}
 
 	global $wpdb;
-	$stock_lookup_table  = isset( $wpdb->wc_product_meta_lookup ) ? (string) $wpdb->wc_product_meta_lookup : '';
-	$stock_status_column = '' !== $stock_lookup_table ? 'jluxe_oos.stock_status' : 'jluxe_oos.meta_value';
-	if ( ! $meta_query_requires_in_stock && false === strpos( (string) $clauses['join'], ' jluxe_oos ' ) ) {
-		if ( '' !== $stock_lookup_table ) {
-			// WooCommerce maintains this one-row-per-product lookup table; prefer it
-			// to scanning postmeta for the stock sort, with a legacy fallback below.
-			$clauses['join'] .= " LEFT JOIN {$stock_lookup_table} AS jluxe_oos ON ({$wpdb->posts}.ID = jluxe_oos.product_id)";
-		} else {
-			$clauses['join'] .= " LEFT JOIN {$wpdb->postmeta} AS jluxe_oos ON ({$wpdb->posts}.ID = jluxe_oos.post_id AND jluxe_oos.meta_key = '_stock_status')";
-		}
+	$stock_lookup_table = isset( $wpdb->wc_product_meta_lookup ) ? (string) $wpdb->wc_product_meta_lookup : '';
+	if ( '' !== $stock_lookup_table && false === strpos( (string) $clauses['join'], ' jluxe_oos ' ) ) {
+		$clauses['join'] .= " LEFT JOIN {$stock_lookup_table} AS jluxe_oos ON ({$wpdb->posts}.ID = jluxe_oos.product_id)";
 	}
 
-	if ( $is_catalog_archive ) {
-		// Fixed sort for the requested catalog archives: stock priority, newest first,
-		// then ID as a deterministic tie-breaker. Do not let WooCommerce's menu order,
-		// popularity, or post__in order override this storefront rule.
+	$meta_status_subquery = "(SELECT jluxe_pm.meta_value FROM {$wpdb->postmeta} AS jluxe_pm WHERE jluxe_pm.post_id = {$wpdb->posts}.ID AND jluxe_pm.meta_key = '_stock_status' ORDER BY jluxe_pm.meta_id DESC LIMIT 1)";
+	$parent_status_expr   = '' !== $stock_lookup_table
+		? "COALESCE( NULLIF( {$meta_status_subquery}, '' ), jluxe_oos.stock_status, 'instock' )"
+		: "COALESCE( NULLIF( {$meta_status_subquery}, '' ), 'instock' )";
+
+	$availability_order = "CASE
+		WHEN EXISTS (
+			SELECT 1 FROM {$wpdb->posts} AS jluxe_pv
+			WHERE jluxe_pv.post_parent = {$wpdb->posts}.ID
+				AND jluxe_pv.post_type = 'product_variation'
+		) THEN CASE
+			WHEN EXISTS (
+				SELECT 1 FROM {$wpdb->posts} AS jluxe_pv_ok
+				LEFT JOIN {$wpdb->postmeta} AS jluxe_pvm_st ON (jluxe_pvm_st.post_id = jluxe_pv_ok.ID AND jluxe_pvm_st.meta_key = '_stock_status')
+				WHERE jluxe_pv_ok.post_parent = {$wpdb->posts}.ID
+					AND jluxe_pv_ok.post_type = 'product_variation'
+					AND jluxe_pv_ok.post_status = 'publish'
+					AND COALESCE( NULLIF( jluxe_pvm_st.meta_value, '' ), {$parent_status_expr} ) <> 'outofstock'
+			) THEN 0 ELSE 1
+		END
+		WHEN {$parent_status_expr} = 'outofstock' THEN 1
+		ELSE 0
+	END ASC";
+
+	$base = trim( (string) $clauses['orderby'] );
+	$explicit_orderby = isset( $_GET['orderby'] ) && '' !== trim( (string) wp_unslash( $_GET['orderby'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	if ( $is_catalog_archive && ! $explicit_orderby && ( '' === $base || 0 === stripos( $base, "{$wpdb->posts}.menu_order" ) ) ) {
 		$base = "{$wpdb->posts}.post_date DESC, {$wpdb->posts}.ID DESC";
-	} else {
-		$base = trim( (string) $clauses['orderby'] );
-		if ( '' === $base ) {
-			$base = "{$wpdb->posts}.post_date DESC, {$wpdb->posts}.ID DESC";
-		}
+	} elseif ( '' === $base ) {
+		$base = "{$wpdb->posts}.post_date DESC, {$wpdb->posts}.ID DESC";
 	}
 
-	$clauses['orderby'] = $meta_query_requires_in_stock
-		? $base
-		: "CASE WHEN COALESCE( {$stock_status_column}, 'instock' ) = 'outofstock' THEN 1 ELSE 0 END ASC, " . $base;
+	$clauses['orderby'] = $availability_order . ', ' . $base;
 	return $clauses;
 }
 

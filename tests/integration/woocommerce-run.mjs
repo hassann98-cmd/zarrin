@@ -684,7 +684,7 @@ try {
         response.text.includes('class="checkout woocommerce-checkout"') &&
         response.text.includes("payment_method") && paymentListHasHorizontalGatewayCard && cityIsV1758Select && cityIsRequired && cityOptionCount >= 1 && stateOptionCount >= 2 &&
         legacyCityMapLoaded && expandedCityMapLoaded && checkoutAddressDataRemoved && cityLabelPayloadRemoved && baselineProgress &&
-        billingPostcodeOptional && billingPostcodePlaceholder === "برای ارسال پستی، کد پستی الزامی است" && billingPostcodeHelpRemoved && shipsToBillingByDefault && hiddenShippingRecipientIsRequired && hasPlaceOrderButton && noJsPaymentFallback && hasCheckoutNonce,
+        billingPostcodeOptional && billingPostcodePlaceholder === "اختیاری؛ برای ارسال پستی کد پستی لازم است" && billingPostcodeHelpRemoved && shipsToBillingByDefault && hiddenShippingRecipientIsRequired && hasPlaceOrderButton && noJsPaymentFallback && hasCheckoutNonce,
       `The real classic checkout renders the required dependent city, native postcode placeholder, a single-column real gateway, order button and nonce, plus visible no-JavaScript payment/Update Totals fallback (${checkoutDiagnostic})`,
     );
 
@@ -772,7 +772,7 @@ try {
         coreCityValidation.emptyCityError && coreCityValidation.emptyCityRemainsEmpty &&
         coreCityValidation.postedCityOptionAdded && !coreCityValidation.nonemptyCityError &&
         !coreCityValidation.postcodeRequired && !coreCityValidation.emptyPostcodeError &&
-        coreCityValidation.postcodePlaceholder === "برای ارسال پستی، کد پستی الزامی است" &&
+        coreCityValidation.postcodePlaceholder === "برای ارسال پستی کد پستی الزامی می‌باشد" &&
         coreCityValidation.postcodeDescriptionMissing &&
         !coreCityValidation.shippingPostcodeRequired &&
         coreCityValidation.shippingPostcodePlaceholder === coreCityValidation.postcodePlaceholder &&
@@ -890,9 +890,188 @@ try {
       await phpJson("return is_wp_error(wp_remote_get('https://example.invalid/blocked'));"),
       "Outbound HTTP remains blocked for the entire real WooCommerce integration test",
     );
+
+    // Exercise WooCommerce's complete server-side checkout/thank-you path with
+    // its built-in offline bank-transfer gateway. This creates one isolated
+    // order in the disposable SQLite site, never contacts a payment provider.
+    const termsPageId = await phpJson(`
+      $id=wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>'Integration terms','post_content'=>'Sandbox checkout terms'));
+      update_option('woocommerce_terms_page_id',$id);
+      $gate=new WC_Product_Simple();
+      $gate->set_name('Integration terms-gate product');
+      $gate->set_status('publish');
+      $gate->set_virtual(true);
+      $gate->set_regular_price('3.00');
+      $gate->set_manage_stock(true);
+      $gate->set_stock_quantity(3);
+      $gate->set_stock_status('instock');
+      $gateId=$gate->save();
+      return array('termsPageId'=>$id,'termsGateProductId'=>$gateId);
+    `);
+    const orderSession = await getSession();
+    check(
+      termsPageId.termsPageId > 0 && termsPageId.termsGateProductId > 0 && !orderSession.auth.isLoggedIn,
+      "The real checkout fixture starts as a guest without an account email",
+    );
+    const orderProductSetup = await phpJson(`
+      $simple=wc_get_product(${fixtures.simple});
+      $variation=wc_get_product(${fixtures.variation});
+      if (!$simple || !$variation) return null;
+      // Stock mutations are covered by the cart suite above; keep this order-path
+      // fixture independent from PHP-WASM/SQLite's order stock-reduction internals.
+      $simple->set_manage_stock(false);
+      $simple->save();
+      $variation->set_manage_stock(false);
+      $variation->save();
+      return array('simpleStockManaged'=>$simple->managing_stock(),'variationStockManaged'=>$variation->managing_stock());
+    `);
+    check(
+      orderProductSetup?.simpleStockManaged === false && orderProductSetup.variationStockManaged === false,
+      "The submitted-order fixture isolates payment and order persistence from the separately tested stock-management path",
+    );
+    const orderSimple = await ajax({
+      action: "jluxe_cart", nonce: orderSession.cartNonce, op: "add",
+      product_id: String(fixtures.simple), quantity: "1",
+    });
+    const orderVariable = await ajax({
+      action: "jluxe_cart", nonce: orderSession.cartNonce, op: "add",
+      product_id: String(fixtures.variable), variation_id: String(fixtures.variation),
+      quantity: "1", [`attribute_${fixtures.taxonomy}`]: "red",
+    });
+    const orderCoupon = await ajax({
+      action: "jluxe_cart", nonce: orderSession.cartNonce, op: "apply_coupon",
+      coupon_code: "integration-fixed",
+    });
+    const orderCartBeforeSubmit = orderCoupon.json().data || {};
+    check(
+      orderSimple.json().success === true && orderVariable.json().success === true &&
+        orderCoupon.json().success === true && orderCartBeforeSubmit.itemCount === 2 &&
+        orderCartBeforeSubmit.items?.length === 2 && orderCartBeforeSubmit.items.every((item) => item.qty === 1),
+      `The isolated order fixture has exactly two one-unit lines and a real coupon (${JSON.stringify({ cart: orderCartBeforeSubmit.items?.map((item) => ({ productId: item.productId, qty: item.qty })) })})`,
+    );
+
+    const orderCheckoutPage = await request(`${root}?pagename=checkout`, { method: "GET" });
+    const checkoutNonceInput = orderCheckoutPage.text.match(/<input\b(?=[^>]*\bname="woocommerce-process-checkout-nonce")[^>]*>/)?.[0] || "";
+    const checkoutNonce = checkoutNonceInput.match(/\bvalue="([^"]+)"/)?.[1] || "";
+    const checkoutRateInput = orderCheckoutPage.text.match(/<input\b(?=[^>]*\bclass="[^"]*\bshipping_method\b)[^>]*>/)?.[0] || "";
+    const checkoutRate = checkoutRateInput.match(/\bvalue="([^"]+)"/)?.[1] || "";
+    const termsCheckbox = orderCheckoutPage.text.match(/<input\b(?=[^>]*\bname="terms")[^>]*>/)?.[0] || "";
+    const termsHidden = orderCheckoutPage.text.match(/<input\b(?=[^>]*\bname="terms-field")[^>]*>/)?.[0] || "";
+    const checkoutOrderFields = {
+      "woocommerce-process-checkout-nonce": checkoutNonce,
+      _wp_http_referer: "/store/checkout/",
+      billing_first_name: "Integration",
+      billing_last_name: "Buyer",
+      billing_country: "US",
+      billing_state: "CA",
+      billing_city: "Test City",
+      billing_address_1: "10 Integration Road",
+      billing_postcode: "90001",
+      billing_phone: "09120000000",
+      shipping_first_name: "Integration",
+      shipping_last_name: "Buyer",
+      shipping_country: "US",
+      shipping_state: "CA",
+      shipping_city: "Test City",
+      shipping_address_1: "10 Integration Road",
+      shipping_postcode: "90001",
+      payment_method: "bacs",
+      "shipping_method[0]": checkoutRate,
+      "terms-field": "1",
+      woocommerce_checkout_place_order: "ثبت سفارش",
+    };
+    check(
+      checkoutNonce !== "" && checkoutRate !== "" && !!termsCheckbox && !!termsHidden,
+      "The real checkout renders WooCommerce's nonce, selected shipping rate, and required-terms controls",
+    );
+
+    const acceptedCheckout = await request(`${root}?wc-ajax=checkout`, {
+      body: { ...checkoutOrderFields, terms: "1" },
+      form: true,
+    });
+    const acceptedCheckoutResult = acceptedCheckout.json();
+    const checkoutRedirect = typeof acceptedCheckoutResult.redirect === "string"
+      ? acceptedCheckoutResult.redirect
+      : "";
+    const checkoutRedirectUrl = checkoutRedirect ? new URL(checkoutRedirect, "https://shop.test") : null;
+    const orderReceivedMatch = checkoutRedirectUrl?.pathname.match(/order-received\/(\d+)/);
+    const orderId = orderReceivedMatch
+      ? Number(orderReceivedMatch[1])
+      : Number(checkoutRedirectUrl?.searchParams.get("order-received") || 0);
+    check(
+      acceptedCheckout.status === 200 && acceptedCheckoutResult.result === "success" &&
+        checkoutRedirectUrl?.host === "shop.test" && orderId > 0,
+      `Accepting terms submits the real WooCommerce checkout through offline BACS and returns a same-site order-received URL (${JSON.stringify({ status: acceptedCheckout.status, result: acceptedCheckoutResult.result, messages: acceptedCheckoutResult.messages || "", cart: orderCartBeforeSubmit.items?.map((item) => ({ productId: item.productId, qty: item.qty })), redirect: checkoutRedirect })})`,
+    );
+
+    const orderReceived = await request(`${checkoutRedirectUrl.pathname}${checkoutRedirectUrl.search}`, { method: "GET" });
+    const submittedOrder = await phpJson(`
+      $order=wc_get_order(${orderId});
+      if (!$order) return null;
+      $shipping=array_values($order->get_shipping_methods());
+      return array(
+        'status'=>$order->get_status(),
+        'customerId'=>$order->get_customer_id(),
+        'paymentMethod'=>$order->get_payment_method(),
+        'total'=>(float)$order->get_total(),
+        'discount'=>(float)$order->get_discount_total(),
+        'billingCity'=>$order->get_billing_city(),
+        'billingPostcode'=>$order->get_billing_postcode(),
+        'billingPhone'=>$order->get_billing_phone(),
+        'billingEmail'=>$order->get_billing_email(),
+        'items'=>count($order->get_items()),
+        'couponCodes'=>$order->get_coupon_codes(),
+        'shippingMethod'=>isset($shipping[0])?$shipping[0]->get_method_id():'',
+        'orderKeyValid'=>wc_get_order_id_by_order_key($order->get_order_key())===$order->get_id()
+      );
+    `);
+    check(
+      orderReceived.status === 200 && orderReceived.text.includes("سفارش شما ثبت شد — در انتظار تأیید") &&
+        submittedOrder?.status === "on-hold" && submittedOrder.customerId === 0 &&
+        submittedOrder.billingEmail === "" && submittedOrder.paymentMethod === "bacs" &&
+        submittedOrder.items === 2 && submittedOrder.couponCodes.includes("integration-fixed") &&
+        submittedOrder.discount > 0 && submittedOrder.total > 0 &&
+        submittedOrder.billingCity === "Test City" && submittedOrder.billingPostcode === "90001" &&
+        submittedOrder.billingPhone === "09120000000" && submittedOrder.shippingMethod === "flat_rate" &&
+        submittedOrder.orderKeyValid,
+      `A guest can complete the real WooCommerce checkout without an email or forced account; the order remains guest-owned and preserves coupon, shipping and order key (${JSON.stringify({ status: orderReceived.status, order: submittedOrder, pendingNotice: orderReceived.text.includes("سفارش شما ثبت شد — در انتظار تأیید") })})`,
+    );
+    const gateSession = await getSession();
+    const termsGateAdded = await ajax({
+      action: "jluxe_cart", nonce: gateSession.cartNonce, op: "add",
+      product_id: String(termsPageId.termsGateProductId), quantity: "1",
+    });
+    const termsGatePage = await request(`${root}?pagename=checkout`, { method: "GET" });
+    const termsGateNonceInput = termsGatePage.text.match(/<input\b(?=[^>]*\bname="woocommerce-process-checkout-nonce")[^>]*>/)?.[0] || "";
+    const termsGateNonce = termsGateNonceInput.match(/\bvalue="([^"]+)"/)?.[1] || "";
+    const termsGateCheckbox = termsGatePage.text.match(/<input\b(?=[^>]*\bname="terms")[^>]*>/)?.[0] || "";
+    const termsGateHidden = termsGatePage.text.match(/<input\b(?=[^>]*\bname="terms-field")[^>]*>/)?.[0] || "";
+    const termsGateFields = { ...checkoutOrderFields, "woocommerce-process-checkout-nonce": termsGateNonce };
+    delete termsGateFields["shipping_method[0]"];
+    const checkoutTermsMissing = await request(`${root}?wc-ajax=checkout`, {
+      body: termsGateFields,
+      form: true,
+    });
+    const missingTermsResult = checkoutTermsMissing.json();
+    const stateAfterTermsRejection = await phpJson(`
+      $product=wc_get_product(${termsPageId.termsGateProductId});
+      return array('orders'=>count(wc_get_orders(array('limit'=>-1,'return'=>'ids'))),'gateStock'=>$product?$product->get_stock_quantity():null);
+    `);
+    check(
+      termsPageId.termsGateProductId > 0 && termsGateAdded.status === 200 &&
+        termsGateAdded.json().success === true && termsGateNonce !== "" &&
+        !!termsGateCheckbox && !!termsGateHidden && missingTermsResult.result === "failure" &&
+        /terms|شرایط/i.test(missingTermsResult.messages || "") &&
+        stateAfterTermsRejection.orders === 1 && stateAfterTermsRejection.gateStock === 3,
+      `Real WooCommerce rejects a second checkout without terms acceptance and creates no order or stock change (${JSON.stringify({ status: checkoutTermsMissing.status, result: missingTermsResult.result, terms: !!termsGateCheckbox, hiddenTerms: !!termsGateHidden, state: stateAfterTermsRejection })})`,
+    );
+    check(
+      await phpJson("return is_wp_error(wp_remote_get('https://example.invalid/blocked'));"),
+      "The offline checkout and order-return path makes no outbound payment-provider request",
+    );
     console.log(`WOOCOMMERCE_INTEGRATION_PASSED: ${results.length}`);
     console.log(
-      "Scope: WordPress 7.0, PHP-WASM, SQLite, built WooCommerce 11.2.0; simple/variable cart, stock, coupon and checkout render. No order submission, live gateway, SMS, browser, MySQL or production data.",
+      "Scope: WordPress 7.0, PHP-WASM, SQLite, built WooCommerce 11.2.0; real cart, coupon, required terms, shipping, checkout submission, offline BACS order and thank-you return. No live gateway, browser, SMS, MySQL or production data.",
     );
   } finally {
     await handler[Symbol.asyncDispose]();

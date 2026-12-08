@@ -57,7 +57,7 @@ function escapeHtml(value) {
 async function currentRelease() {
   const pkg = JSON.parse(await readFile(packagePath, "utf8"));
   const version = customVersion || pkg.version;
-  if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(String(version))) {
+  if (!/^\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?$/.test(String(version))) {
     throw new Error("Theme release has no valid version");
   }
   const file = safeFilename(customFile || `jluxe-mobile-nav-${version}.zip`);

@@ -41,8 +41,27 @@ function jluxe_homepage_mobile_category_hint_enabled(): bool {
 	return (bool) jluxe_get_setting( 'homepage.mobile_category_swipe_hint_enabled', true );
 }
 
+/** Prime configured homepage media attachments in one batch before section loops. */
+function jluxe_prime_homepage_media_caches( $value, array &$ids = array(), string $key = '' ): array {
+	if ( is_array( $value ) ) {
+		foreach ( $value as $child_key => $child_value ) {
+			jluxe_prime_homepage_media_caches( $child_value, $ids, (string) $child_key );
+		}
+	} elseif ( is_numeric( $value ) && preg_match( '/(?:image|media|thumb|poster|logo|attachment)_id$/i', $key ) ) {
+		$id = absint( $value );
+		if ( $id ) { $ids[] = $id; }
+	}
+	return $ids;
+}
+
 function jluxe_render_homepage_sections(): void {
 	$settings = jluxe_get_theme_settings();
+	$homepage_media_ids = array();
+	jluxe_prime_homepage_media_caches( $settings['homepage']['sections'] ?? array(), $homepage_media_ids );
+	$homepage_media_ids = array_values( array_unique( $homepage_media_ids ) );
+	if ( $homepage_media_ids && function_exists( '_prime_post_caches' ) ) {
+		_prime_post_caches( $homepage_media_ids, false, true );
+	}
 	?>
 	<style id="jluxe-homepage-system-style">
 	.jluxe-home-section{box-sizing:border-box;width:100%;max-width:var(--jluxe-container-max,1320px);margin-inline:auto;padding-inline:16px;}
@@ -415,7 +434,20 @@ function jluxe_enqueue_builder_animations(): void {
 }
 
 require_once __DIR__ . '/homepage/homepage-backup.php';
-require_once __DIR__ . '/homepage/admin-editor.php';
+if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
+	require_once __DIR__ . '/homepage/admin-editor.php';
+} else {
+	// Page-builder preview authorization is available only after its module loads.
+	add_action( 'wp', static function (): void {
+		if (
+			function_exists( 'jluxe_visual_builder_preview_request_is_authorized' ) &&
+			jluxe_visual_builder_preview_request_is_authorized() &&
+			current_user_can( 'manage_options' )
+		) {
+			require_once __DIR__ . '/homepage/admin-editor.php';
+		}
+	}, 0 );
+}
 require_once __DIR__ . '/homepage/sections-products.php';
 require_once __DIR__ . '/homepage/sections-media.php';
 require_once __DIR__ . '/homepage/sections-catalog.php';

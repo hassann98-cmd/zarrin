@@ -370,8 +370,6 @@ function jluxe_theme_settings_defaults(): array {
 			'gift_wrap_description'           => '',
 			'gift_wrap_note_enabled'          => true,
 			'payment_adjustments'             => array(),
-			'checkout_layout'                 => 'classic',
-			'checkout_map_enabled'            => true,
 			'show_stepper'                    => true,
 			'show_cart_coupon'                => true,
 			'cart_fragments_compatibility'    => false,
@@ -386,7 +384,7 @@ function jluxe_theme_settings_defaults(): array {
 			'require_last_name'              => true,
 			'require_phone'                  => true,
 			'require_address'                => true,
-			'require_postcode_for_post'      => true,
+			'require_postcode_for_post'      => false,
 			'checkout_payment_warning_background' => '#FFF7ED',
 			'checkout_payment_warning_text_color' => '#334155',
 			'payment_card_background'          => '#FFFFFF',
@@ -428,7 +426,6 @@ function jluxe_theme_settings_defaults(): array {
 				'checkout_postcode_label'      => 'کد پستی',
 				'checkout_address_label'        => 'آدرس',
 				'checkout_landline_label'       => 'تلفن ثابت',
-				'checkout_create_account_label' => 'ایجاد حساب کاربری؟',
 				'checkout_summary_heading'      => 'خلاصه سفارش',
 				'checkout_shipping_heading'     => 'روش ارسال را انتخاب کنید!',
 				'checkout_shipping_error'       => 'روش ارسال را انتخاب کنید.',
@@ -1112,6 +1109,7 @@ function jluxe_theme_settings_defaults(): array {
 				'get_order_status'     => true,
 				'search_products'      => true,
 				'get_product_info'     => true,
+				'create_cart_invoice' => false, // ایجاد سبد خرید اثر جانبی دارد؛ مدیر باید آگاهانه فعال کند.
 				'get_categories'       => true,
 				'recommend_products'   => true,
 				'get_product_reviews'  => true,
@@ -1449,6 +1447,15 @@ function jluxe_get_theme_settings( bool $refresh = false ): array {
 	}
 
 	$cached = jluxe_array_merge_deep( jluxe_theme_settings_defaults(), $stored );
+	// Existing installations can have the invoice tool checked while its newer
+	// product/stock source flags are absent or disabled. Normalize that dependency
+	// on reads as well as saves so the provider never exposes a broken quote tool.
+	if ( ! empty( $cached['ai_assistant']['tools']['create_cart_invoice'] ) ) {
+		$cached['ai_assistant']['knowledge']['products'] = true;
+		$cached['ai_assistant']['knowledge']['stock']    = true;
+		$cached['ai_assistant']['tools']['search_products']  = true;
+		$cached['ai_assistant']['tools']['get_product_info'] = true;
+	}
 	return function_exists( 'jluxe_visual_builder_filter_frontend_settings_for_preview' )
 		? jluxe_visual_builder_filter_frontend_settings_for_preview( $cached )
 		: $cached;
@@ -3110,6 +3117,48 @@ function jluxe_get_mobile_logo_url(): string {
 	return ! empty( $image['src'] ) ? (string) $image['src'] : '';
 }
 
+/** Persist dimensions for configured trust-badge sources when footer settings are saved. */
+function jluxe_refresh_site_trust_badge_dimensions_cache( array $footer_settings ): void {
+	$cache  = array();
+	$badges = is_array( $footer_settings['trust_badges'] ?? null ) ? $footer_settings['trust_badges'] : array();
+	$urls   = array();
+
+	foreach ( $badges as $badge ) {
+		if ( ! is_array( $badge ) ) {
+			continue;
+		}
+		if ( ! empty( $badge['image_id'] ) ) {
+			$attachment_id = absint( $badge['image_id'] );
+			if ( $attachment_id && function_exists( 'wp_get_attachment_url' ) ) {
+				$url = wp_get_attachment_url( $attachment_id );
+				if ( $url ) {
+					$urls[ (string) $url ] = $attachment_id;
+				}
+			}
+		}
+		$html = (string) ( $badge['html'] ?? '' );
+		if ( preg_match_all( '#<img\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|\'([^\']+)\'|([^\s>]+))[^>]*>#i', $html, $matches, PREG_SET_ORDER ) ) {
+			foreach ( $matches as $match ) {
+				$url = html_entity_decode( $match[1] ?: ( $match[2] ?: $match[3] ), ENT_QUOTES, 'UTF-8' );
+				$urls[ $url ] = 0;
+			}
+		}
+	}
+
+	foreach ( $urls as $url => $attachment_id ) {
+		if ( ! $attachment_id && function_exists( 'attachment_url_to_postid' ) ) {
+			$attachment_id = absint( attachment_url_to_postid( $url ) );
+		}
+		$metadata = $attachment_id && function_exists( 'wp_get_attachment_metadata' ) ? wp_get_attachment_metadata( $attachment_id ) : array();
+		$width    = (int) ( $metadata['width'] ?? 0 );
+		$height   = (int) ( $metadata['height'] ?? 0 );
+		if ( $width > 0 && $height > 0 ) {
+			$cache[ $url ] = array( 'width' => $width, 'height' => $height );
+		}
+	}
+	update_option( 'jluxe_site_trust_badge_dimensions', $cache, false );
+}
+
 /**
  * قدیمی‌ترین/عمومی‌ترین HTML گواهی‌نامه‌ها اغلب بدون width/height ذخیره شده‌اند.
  * وقتی تصویر از کتابخانهٔ رسانهٔ وردپرس باشد، ابعاد ذاتی فایل را به <img> اضافه
@@ -3117,28 +3166,32 @@ function jluxe_get_mobile_logo_url(): string {
  * فایل‌هایی که attachment lookup نشوند عمداً دست‌نخورده می‌مانند.
  */
 function jluxe_add_site_trust_badge_image_dimensions( string $html ): string {
-	if ( false === stripos( $html, '<img' ) || ! function_exists( 'attachment_url_to_postid' ) || ! function_exists( 'wp_get_attachment_metadata' ) ) {
+	if ( false === stripos( $html, '<img' ) ) {
 		return $html;
 	}
+	static $primed = false;
+	$dimension_cache = get_option( 'jluxe_site_trust_badge_dimensions', false );
+	if ( false === $dimension_cache && ! $primed ) {
+		$primed   = true;
+		$settings = jluxe_get_theme_settings();
+		jluxe_refresh_site_trust_badge_dimensions_cache( is_array( $settings['footer'] ?? null ) ? $settings['footer'] : array() );
+		$dimension_cache = get_option( 'jluxe_site_trust_badge_dimensions', array() );
+	}
+	$dimension_cache = is_array( $dimension_cache ) ? $dimension_cache : array();
 
 	return (string) preg_replace_callback(
-		'#<img\\b[^>]*>#i',
-		static function ( array $matches ): string {
+		'#<img\b[^>]*>#i',
+		static function ( array $matches ) use ( $dimension_cache ): string {
 			$tag = $matches[0];
-			if ( preg_match( '/\\b(?:width|height)\\s*=/i', $tag )
-				|| ! preg_match( '/\\bsrc\\s*=\\s*(?:"([^"]+)"|\'([^\']+)\'|([^\\s>]+))/i', $tag, $src_match ) ) {
+			if ( preg_match( '/\b(?:width|height)\s*=/i', $tag )
+				|| ! preg_match( '/\bsrc\s*=\s*(?:"([^"]+)"|\'([^\']+)\'|([^\s>]+))/i', $tag, $src_match ) ) {
 				return $tag;
 			}
 
 			$src = html_entity_decode( $src_match[1] ?: ( $src_match[2] ?: $src_match[3] ), ENT_QUOTES, 'UTF-8' );
-			$attachment_id = absint( attachment_url_to_postid( $src ) );
-			if ( ! $attachment_id ) {
-				return $tag;
-			}
-
-			$metadata = wp_get_attachment_metadata( $attachment_id );
-			$width    = (int) ( $metadata['width'] ?? 0 );
-			$height   = (int) ( $metadata['height'] ?? 0 );
+			$dimensions = $dimension_cache[ $src ] ?? array();
+			$width      = (int) ( $dimensions['width'] ?? 0 );
+			$height     = (int) ( $dimensions['height'] ?? 0 );
 			if ( $width < 1 || $height < 1 ) {
 				return $tag;
 			}
@@ -3405,19 +3458,15 @@ function jluxe_categories_mega_menu_style( array $config ): string {
 
 function jluxe_localize_public_settings(): void {
 	$settings = jluxe_get_theme_settings();
-	$categories_menu = jluxe_categories_mega_menu_config();
-	$include_iran_cities = function_exists( 'is_checkout' ) && is_checkout();
-	if ( $include_iran_cities && function_exists( 'is_order_received_page' ) && is_order_received_page() ) {
-		$include_iran_cities = false;
+	// The complete list is fetched from the cacheable JSON source after the first paint.
+	// Keep the legacy inline contract empty on every route to avoid shipping dead payload.
+	$iran_cities = array();
+	$location_data_path = JLUXE_THEME_DIR . '/inc/data/iran-cities.json';
+	$location_data_version = is_file( $location_data_path ) ? (string) filemtime( $location_data_path ) : '1';
+	if ( function_exists( 'wp_cache_get_last_changed' ) ) {
+		$location_data_version .= '-' . substr( md5( (string) wp_cache_get_last_changed( 'terms' ) ), 0, 10 );
 	}
-	if (
-		! $include_iran_cities &&
-		function_exists( 'is_account_page' ) && is_account_page() &&
-		function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'edit-address' )
-	) {
-		$include_iran_cities = true;
-	}
-	$iran_cities = $include_iran_cities && function_exists( 'jluxe_iran_cities' ) ? jluxe_iran_cities() : array();
+	$location_data_url = add_query_arg( 'ver', $location_data_version, rest_url( 'jluxe/v1/location-data' ) );
 
 	/*
 	 * باگِ واقعیِ گزارش‌شده («فقط قسمت اینمادش کار نمی‌کنه»، بقیه‌ی نمادها
@@ -3440,18 +3489,79 @@ function jluxe_localize_public_settings(): void {
 	$footer                 = $settings['footer'];
 	$footer['trust_badges'] = array();
 
-	wp_localize_script(
-		'jluxe-main',
-		'JLuxeThemeSettings',
-		array(
+	$is_minimal_checkout_context = in_array( jluxe_page_context(), array( 'cart', 'checkout' ), true );
+	if ( $is_minimal_checkout_context ) {
+		$public_settings = array(
+			'cartCheckout' => $settings['cart_checkout'],
+			'iranCities'   => array(),
+			'locationDataUrl' => esc_url_raw( $location_data_url ),
+			'locationDataVersion' => $location_data_version,
+			'pwa'          => function_exists( 'jluxe_pwa_public_settings' ) ? jluxe_pwa_public_settings() : array( 'enabled' => false ),
+			'aiAssistant'  => jluxe_get_ai_public_settings(),
+			'auth'         => array(
+				'isLoggedIn' => is_user_logged_in(),
+				'registrationEnabled' => jluxe_registration_enabled(),
+				'otpOnly' => ! empty( $settings['sms']['otp_only'] ) && jluxe_otp_available(),
+			),
+			'cart'         => array(
+				'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
+				'nonce'        => wp_create_nonce( 'jluxe_cart' ),
+				'cartUrl'      => function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : home_url( '/cart/' ),
+				'initialCount' => function_exists( 'WC' ) && WC()->cart ? WC()->cart->get_cart_contents_count() : 0,
+				'showCoupon'   => ! empty( $settings['shop']['mini_cart_show_coupon'] ),
+			),
+			'urls'     => jluxe_public_urls(),
+			'sms'      => jluxe_get_sms_public_settings(),
+			'rest'     => array(
+				'root'       => esc_url_raw( rest_url( 'jluxe/v1/' ) ),
+				'sessionUrl' => admin_url( 'admin-ajax.php' ),
+			),
+			'siteName' => $settings['identity']['site_name'],
+		);
+		$header = $settings['header'] ?? array();
+		$chrome_header = array_intersect_key( $header, array_fill_keys( array(
+			'show_search_desktop', 'show_account_desktop', 'show_account_mobile',
+			'show_cart_desktop', 'show_cart_mobile', 'show_search_mobile',
+			'search_placeholder',
+		), true ) );
+		if ( ! $is_minimal_checkout_context ) {
+			$chrome_header['trending_searches'] = $header['trending_searches'] ?? array();
+		}
+		$chrome_settings = array(
+			'logoUrl' => jluxe_get_logo_url(),
+			'mobileLogoUrl' => jluxe_get_mobile_logo_url(),
+			'logoImage' => jluxe_get_logo_image_data(),
+			'mobileLogoImage' => jluxe_get_mobile_logo_image_data(),
+			'auth' => array(
+				'isLoggedIn' => is_user_logged_in(),
+				'registrationEnabled' => jluxe_registration_enabled(),
+				'otpOnly' => ! empty( $settings['sms']['otp_only'] ) && jluxe_otp_available(),
+			),
+			'mobile' => $settings['mobile'] ?? array(),
+			'header' => $chrome_header,
+			'search' => array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'jluxe_search' ) ),
+			'navigation' => array( 'prefetch' => ! empty( $settings['performance']['page_prefetch'] ) ),
+		);
+		if ( ! $is_minimal_checkout_context ) {
+			$chrome_settings['megaMenu'] = array(
+				'categories' => function_exists( 'jluxe_get_mega_menu_categories' ) ? jluxe_get_mega_menu_categories() : array(),
+				'url' => function_exists( 'jluxe_header_categories_url' ) ? jluxe_header_categories_url() : jluxe_shop_url(),
+			);
+		}
+		wp_add_inline_script( 'jluxe-main', 'window.JLuxeCheckoutChromeSettings = ' . wp_json_encode( $chrome_settings ) . ';', 'before' );
+	} else {
+		$categories_menu = jluxe_categories_mega_menu_config();
+		$public_settings = array(
 			'logoUrl'          => jluxe_get_logo_url(),
 			'mobileLogoUrl'    => jluxe_get_mobile_logo_url(),
 			'logoImage'        => jluxe_get_logo_image_data(),
 			'mobileLogoImage'  => jluxe_get_mobile_logo_image_data(),
 			'shopUrl'          => jluxe_shop_url(),
 			'cartCheckout'     => $settings['cart_checkout'],
-			// v1.7.58 checkout contract: ship the province-scoped map only on forms that use it.
+			// The full map stays out of inline localization and is loaded through the versioned endpoint.
 			'iranCities'       => $iran_cities,
+			'locationDataUrl' => esc_url_raw( $location_data_url ),
+			'locationDataVersion' => $location_data_version,
 			'urls' => jluxe_public_urls(),
 			'pwa'  => function_exists( 'jluxe_pwa_public_settings' ) ? jluxe_pwa_public_settings() : array( 'enabled' => false ),
 			'rest' => array(
@@ -3506,8 +3616,9 @@ function jluxe_localize_public_settings(): void {
 				'initialCount' => function_exists( 'WC' ) && WC()->cart ? WC()->cart->get_cart_contents_count() : 0,
 				'showCoupon'   => ! empty( $settings['shop']['mini_cart_show_coupon'] ),
 			),
-		)
-	);
+		);
+	}
+	wp_localize_script( 'jluxe-main', 'JLuxeThemeSettings', $public_settings );
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_localize_public_settings', 21 );
 

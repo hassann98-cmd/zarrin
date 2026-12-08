@@ -5,6 +5,7 @@ if ( PHP_SAPI !== 'cli' ) { http_response_code( 404 ); exit; }
 error_reporting(E_ALL);
 $_SERVER['REQUEST_METHOD'] = 'POST';
 define( 'ABSPATH', dirname( __DIR__, 2 ) . '/' );
+define( 'WP_PLUGIN_DIR', '/var/www/html/wp-content/plugins' );
 const MINUTE_IN_SECONDS = 60;
 const HOUR_IN_SECONDS = 3600;
 const DAY_IN_SECONDS = 86400;
@@ -53,13 +54,25 @@ function get_option($k,$default=false){
  }
  return $value;
 }
-function update_option($k,$v,...$a){$GLOBALS['options'][$k]=$v; return true;}
-function delete_option($k){unset($GLOBALS['options'][$k]);}
+function update_option($k,$v,...$a){$GLOBALS['options'][$k]=$v;if($a)$GLOBALS['option_autoload'][$k]=$a[0];return true;}
+function add_option($k,$v,$deprecated='',$autoload='yes'){if(array_key_exists($k,$GLOBALS['options']??[]))return false;$GLOBALS['options'][$k]=$v;$GLOBALS['option_autoload'][$k]=$autoload;return true;}
+function delete_option($k){unset($GLOBALS['options'][$k],$GLOBALS['option_autoload'][$k]);}
 function get_transient($k){return $GLOBALS['transients'][$k]??false;}
 function set_transient($k,$v,$ttl){$GLOBALS['transients'][$k]=$v; return true;}
 function delete_transient($k){unset($GLOBALS['transients'][$k]);}
 function get_user_meta($id,$key,...$a){return $GLOBALS['user_meta'][$id][$key]??'';}
-function update_user_meta($id,$key,$val){if(!empty($GLOBALS['fail_user_meta']))return false;$GLOBALS['user_meta'][$id][$key]=$val;return true;}
+function metadata_exists($meta_type,$object_id,$meta_key){$store='user'===$meta_type?($GLOBALS['user_meta'][$object_id]??[]):($GLOBALS['post_meta'][$object_id]??[]);return array_key_exists($meta_key,$store);}
+function add_user_meta($id,$key,$val,$unique=false){if(!empty($GLOBALS['fail_user_meta']))return false;if($unique&&array_key_exists($key,$GLOBALS['user_meta'][$id]??[]))return false;$GLOBALS['user_meta'][$id][$key]=$val;return true;}
+function update_user_meta($id,$key,$val,$prev_value=null){
+ if(!empty($GLOBALS['fail_user_meta']))return false;
+ if(func_num_args()>=4){
+  $injected=$GLOBALS['mutate_user_meta_before_cas'][$id][$key]??null;
+  if(is_array($injected)&&is_array($GLOBALS['user_meta'][$id][$key]??null)){$GLOBALS['user_meta'][$id][$key]=array_merge($GLOBALS['user_meta'][$id][$key],$injected);unset($GLOBALS['mutate_user_meta_before_cas'][$id][$key]);}
+  if(!array_key_exists($key,$GLOBALS['user_meta'][$id]??[])||$GLOBALS['user_meta'][$id][$key]!==$prev_value)return false;
+ }
+ $GLOBALS['user_meta'][$id][$key]=$val;return true;
+}
+function delete_user_meta($id,$key){unset($GLOBALS['user_meta'][$id][$key]);return true;}
 function wp_list_pluck($list,$field,$index=null){return array_column($list,$field,$index);}
 function wp_is_numeric_array($a){return is_array($a) && (!$a || array_keys($a)===range(0,count($a)-1));}
 function sanitize_text_field($v){if(!is_scalar($v))return '';return preg_replace('/%[a-f0-9]{2}/i','',trim(strip_tags((string)$v)));}
@@ -105,6 +118,8 @@ function wp_generate_password(...$a){return bin2hex(random_bytes(16));}
 function wp_generate_uuid4(){return bin2hex(random_bytes(16));}
 function wp_enqueue_script($h,...$a){$GLOBALS['scripts'][$h]=$a;}
 function wp_enqueue_style($h,...$a){$GLOBALS['styles'][$h]=$a;}
+function wp_register_script($h,$src,...$a){$GLOBALS['registered_scripts'][$h]=array_merge(array($src),$a);}
+function wp_register_style($h,$src,...$a){$GLOBALS['registered_styles'][$h]=array_merge(array($src),$a);}
 function wp_add_inline_style($h,$css){$GLOBALS['inline_styles'][$h][]=$css;return true;}
 function is_wp_error($e){return $e instanceof WP_Error;}
 class WP_Error {public $code; public $data; public $message; public function __construct($code='',$message='',$data=[]){$this->code=$code;$this->data=$data;$this->message=$message;} public function get_error_code(){return $this->code;} public function get_error_message(){return $this->message;} public function has_errors(){return (bool)$this->code;}}
@@ -123,6 +138,7 @@ class WP_REST_Response {
  function get_headers(){return $this->headers;}
  function header($key,$value){$this->headers[$key]=$value;}
 }
+if(!function_exists('rest_ensure_response')){function rest_ensure_response($response){return $response instanceof WP_REST_Response?$response:new WP_REST_Response($response);}}
 class WC_Order_Item_Product {
  public $name='';
  public $quantity=1;
@@ -466,16 +482,18 @@ class WC_Product {
  function get_status(){return $this->status;}
  function get_catalog_visibility(){return $this->visibility;}
  function get_featured(){return $this->featured;}
- function get_stock_status(){return is_string($this->stock_status)?$this->stock_status:($this->stock>0?'instock':'outofstock');}
+ function get_stock_status($context='view'){return is_string($this->stock_status)?$this->stock_status:($this->stock>0?'instock':'outofstock');}
  function get_parent_id(){return $this->parent;}
  function is_sold_individually(){return $this->sold;}
  function is_purchasable(){return $this->status==='publish';}
  function is_in_stock(){return $this->stock>0;}
  function managing_stock(){return $this->manage_stock;}
- function get_stock_quantity(){return $this->stock;}
+ function get_manage_stock($context='view'){return $this->manage_stock;}
+ function get_stock_quantity($context='view'){return $this->stock;}
+ function backorders_allowed(){return false;}
  function get_max_purchase_quantity(){return $this->sold?1:$this->stock;}
  function has_enough_stock($quantity){return $quantity<=$this->stock;}
- function get_stock_managed_by_id(){return $this->parent?:$this->id;}
+ function get_stock_managed_by_id(){return $this->manage_stock?$this->id:($this->parent?:$this->id);}
  function get_children(){return $this->children;}
  function get_available_variations(){$this->variationCalls++;return ['test-variation'];}
  function get_image_id(){return $this->image_id;}
@@ -596,7 +614,7 @@ $_SERVER['REMOTE_ADDR']='192.0.2.8';
 set_error_handler(function($severity,$message,$file,$line){if(error_reporting()&$severity)throw new ErrorException($message,0,$severity,$file,$line);return false;});
 
 function get_post_meta($id,$key,...$args){return $GLOBALS['post_meta'][$id][$key]??'';}
-function metadata_exists($meta_type,$object_id,$meta_key){return array_key_exists($meta_key,$GLOBALS['post_meta'][$object_id]??[]);}
+
 function get_locale(){return 'fa_IR';}
 function untrailingslashit($text){return rtrim($text,'/');}
 function get_header(){}

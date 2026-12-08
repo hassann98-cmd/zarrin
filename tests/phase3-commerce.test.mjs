@@ -9,8 +9,8 @@ test('the current release keeps prior regressions closed and fixes panel and pro
   const gallery = woo.slice(woo.indexOf("track.addEventListener('scroll',function(){edges();clearTimeout(timer)", woo.indexOf('/* Mobile gallery:')), woo.indexOf("new MutationObserver(function(){sync();}", woo.indexOf('/* Mobile gallery:')));
   assert.match(gallery, /if\(index<dots\.length\|\|\(!dots\.length&&index===0\)\)\{updateMeter\(index\);if\(dots\[index\]&&index!==Number\(gallery\.getAttribute\('data-jluxe-gallery-current'\)\|\|0\)\)/);
   const checkout = read('assets/js/checkout-login.js');
-  assert.match(checkout, /form\.querySelectorAll\("\.jluxe-unknown-postcode-checkbox"\)\.forEach\(function \(checkbox\)/);
-  assert.match(checkout, /if \(input && form\.contains\(input\)\) syncUnknownPostcodeFor\(input\)/);
+  assert.doesNotMatch(checkout, /syncUnknownPostcodeFor|installUnknownPostcodeShortcuts|jluxe-unknown-postcode-checkbox/);
+  assert.match(checkout, /normalized\.postcode\)\.trim\(\) === "1111111111"/);
   assert.match(read('src/styles/route-product.css'), /\.single-product \.product\[data-jluxe-layout="default"\] \.woocommerce-product-gallery \{\s*position: relative;/);
   const loader = read('inc/theme-settings-homepage.php');
   const editor = read('inc/homepage/admin-editor.php');
@@ -18,7 +18,7 @@ test('the current release keeps prior regressions closed and fixes panel and pro
   assert.match(editor, /function jluxe_render_homepage_page\(/);
   assert.match(loader, /require_once __DIR__ \. '\/homepage\/admin-editor\.php'/);
   const version = JSON.parse(read('package.json')).version;
-  for (const path of ['package.json', 'package-lock.json', 'style.css', 'README.md', 'docs/FIXES.fa.md']) {
+  for (const path of ['package.json', 'package-lock.json', 'style.css', 'README.md']) {
     assert.ok(read(path).includes(version), `${path} advertises the current ${version} release`);
   }
 });

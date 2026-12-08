@@ -1,3 +1,30 @@
+function syncPersianQty(input) {
+	if (!input || !input.matches || !input.matches(".jluxe-qty-fa-input")) return;
+	var wrapper = input.closest("[data-jluxe-qty-fa-wrap]") || input.closest(".quantity");
+	var overlay = wrapper && wrapper.querySelector("[data-jluxe-qty-fa]");
+	if (!overlay) return;
+	overlay.textContent = String(input.value || "0").replace(/[0-9]/g, function (digit) {
+		return String.fromCharCode(0x06f0 + Number(digit));
+	});
+}
+
+(function () {
+	["input", "change"].forEach(function (eventName) {
+		document.addEventListener(eventName, function (event) {
+			if (event.target && event.target.matches && event.target.matches(".jluxe-qty-fa-input")) {
+				syncPersianQty(event.target);
+			}
+		});
+	});
+	function syncAll() {
+		document.querySelectorAll(".jluxe-qty-fa-input").forEach(syncPersianQty);
+	}
+	syncAll();
+	if (window.jQuery) {
+		window.jQuery(document.body).on("updated_cart_totals updated_wc_div", syncAll);
+	}
+})();
+
 function jluxeHaptic() {
 	try {
 		if (window.JLuxeStorefrontUtils && typeof window.JLuxeStorefrontUtils.haptic === "function") {
@@ -39,6 +66,7 @@ function jluxeHaptic() {
 		}
 
 		input.value = next;
+		syncPersianQty(input);
 		input.dispatchEvent(new Event("change", { bubbles: true }));
 
 		var form = input.closest("form.woocommerce-cart-form");
@@ -55,78 +83,7 @@ function jluxeHaptic() {
 	});
 })();
 
-/**
- * Show a clear, reversible loading state while cart/checkout links navigate.
- */
-(function () {
-	var selectors = [
-		{
-			selector: "body.woocommerce-cart .jluxe-checkout-btn-wrap .checkout-button[href]",
-			label: "در حال انتقال به صفحهٔ پرداخت…"
-		},
-		{
-			selector: "body.woocommerce-checkout [data-jluxe-checkout-to-cart][href]",
-			label: "در حال بازگشت به سبد خرید…"
-		}
-	];
 
-	function reset(link) {
-		if (!link || !link.hasAttribute("data-jluxe-checkout-navigation-loading")) {
-			return;
-		}
-		link.textContent = link.getAttribute("data-jluxe-checkout-navigation-original-label") || "";
-		link.removeAttribute("data-jluxe-checkout-navigation-original-label");
-		link.removeAttribute("data-jluxe-checkout-navigation-loading");
-		link.removeAttribute("aria-busy");
-		link.classList.remove("is-loading");
-	}
-
-	function resetAll() {
-		document.querySelectorAll("[data-jluxe-checkout-navigation-loading]").forEach(reset);
-	}
-
-	document.addEventListener("click", function (event) {
-		if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-			return;
-		}
-		var link = event.target.closest("a[href]");
-		if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) {
-			return;
-		}
-		var config = selectors.find(function (item) { return link.matches(item.selector); });
-		if (!config) {
-			return;
-		}
-		try {
-			if (new URL(link.href, window.location.href).origin !== window.location.origin) {
-				return;
-			}
-		} catch (error) {
-			return;
-		}
-		if (link.hasAttribute("data-jluxe-checkout-navigation-loading")) {
-			event.preventDefault();
-			return;
-		}
-
-		link.setAttribute("data-jluxe-checkout-navigation-original-label", link.textContent.trim());
-		link.textContent = config.label;
-		link.setAttribute("data-jluxe-checkout-navigation-loading", "");
-		link.setAttribute("aria-busy", "true");
-		link.classList.add("is-loading");
-
-		// If another handler cancels navigation, do not leave the CTA stuck.
-		window.setTimeout(function () {
-			if (event.defaultPrevented) {
-				reset(link);
-			}
-		}, 0);
-	});
-
-	// pageshow also fires when Back restores this page from the browser cache.
-	// Clear the stale spinner then so the customer can use the CTA again.
-	window.addEventListener("pageshow", resetAll);
-})();
 
 /** Immediate, truthful product-add feedback; confirmed cart totals stay server-owned. */
 (function () {
@@ -353,6 +310,81 @@ function jluxeHaptic() {
 
 /* @jluxe-bundle:cart-checkout:start */
 /**
+ * Show a clear, reversible loading state while cart/checkout links navigate.
+ */
+(function () {
+	var selectors = [
+		{
+			selector: "body.woocommerce-cart .jluxe-checkout-btn-wrap .checkout-button[href]",
+			label: "در حال انتقال"
+		},
+		{
+			selector: "body.woocommerce-checkout [data-jluxe-checkout-to-cart][href]",
+			label: "در حال بازگشت"
+		}
+	];
+
+	function reset(link) {
+		if (!link || !link.hasAttribute("data-jluxe-checkout-navigation-loading")) {
+			return;
+		}
+		link.textContent = link.getAttribute("data-jluxe-checkout-navigation-original-label") || "";
+		link.removeAttribute("data-jluxe-checkout-navigation-original-label");
+		link.removeAttribute("data-jluxe-checkout-navigation-loading");
+		link.removeAttribute("aria-busy");
+		link.removeAttribute("aria-disabled");
+		link.classList.remove("is-loading");
+	}
+
+	function resetAll() {
+		document.querySelectorAll("[data-jluxe-checkout-navigation-loading]").forEach(reset);
+	}
+
+	document.addEventListener("click", function (event) {
+		if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+			return;
+		}
+		var link = event.target.closest("a[href]");
+		if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) {
+			return;
+		}
+		var config = selectors.find(function (item) { return link.matches(item.selector); });
+		if (!config) {
+			return;
+		}
+		try {
+			if (new URL(link.href, window.location.href).origin !== window.location.origin) {
+				return;
+			}
+		} catch (error) {
+			return;
+		}
+		if (link.hasAttribute("data-jluxe-checkout-navigation-loading")) {
+			event.preventDefault();
+			return;
+		}
+
+		link.setAttribute("data-jluxe-checkout-navigation-original-label", link.textContent.trim());
+		link.textContent = config.label;
+		link.setAttribute("data-jluxe-checkout-navigation-loading", "");
+		link.setAttribute("aria-busy", "true");
+		link.setAttribute("aria-disabled", "true");
+		link.classList.add("is-loading");
+
+		// If another handler cancels navigation, do not leave the CTA stuck.
+		window.setTimeout(function () {
+			if (event.defaultPrevented) {
+				reset(link);
+			}
+		}, 0);
+	});
+
+	// pageshow also fires when Back restores this page from the browser cache.
+	// Clear the stale spinner then so the customer can use the CTA again.
+	window.addEventListener("pageshow", resetAll);
+})();
+
+/**
  * Fast cart-page mutations. WooCommerce still validates and calculates the cart
  * on the server; the response carries only the changed cart fragments instead
  * of forcing a navigation or parsing a full checkout page.
@@ -458,18 +490,20 @@ function jluxeHaptic() {
 		if (message) { message.remove(); }
 	}
 
-	function showCartMessage(text) {
+	function showCartMessage(text, isError) {
 		var message = document.querySelector("[data-jluxe-cart-ajax-message]");
 		if (!message) {
 			message = document.createElement("div");
-			message.className = "woocommerce-error";
-			message.setAttribute("role", "alert");
 			message.setAttribute("data-jluxe-cart-ajax-message", "");
 			var form = document.querySelector("form.woocommerce-cart-form");
 			var host = form && form.parentNode;
 			if (host && form) { host.insertBefore(message, form); }
 		}
-		if (message) { message.textContent = text; }
+		if (message) {
+			message.className = isError === false ? "woocommerce-message" : "woocommerce-error";
+			message.setAttribute("role", isError === false ? "status" : "alert");
+			message.textContent = text;
+		}
 	}
 
 	function restoreConfirmedQuantity(row) {
@@ -545,6 +579,16 @@ function jluxeHaptic() {
 		}
 		rememberConfirmedSnapshot(snapshot);
 		clearCartMessage();
+		if (typeof snapshot.cartPage.noticesHtml === "string") {
+			var noticeHost = document.querySelector(".woocommerce-notices-wrapper");
+			if (!noticeHost) {
+				noticeHost = document.createElement("div");
+				noticeHost.className = "woocommerce-notices-wrapper";
+				var cartForm = document.querySelector("form.woocommerce-cart-form");
+				if (cartForm && cartForm.parentNode) cartForm.parentNode.insertBefore(noticeHost, cartForm);
+			}
+			if (noticeHost) noticeHost.innerHTML = snapshot.cartPage.noticesHtml;
+		}
 
 		var emptied = snapshot.cartPage.isEmpty === true || snapshot.items.length === 0;
 		if (emptied) {
@@ -727,10 +771,71 @@ function jluxeHaptic() {
 		state.intentRevision = revision;
 		enqueueMutation("remove", key, null, row, state, revision);
 	});
+
+	function enqueueCouponMutation(operation, code) {
+		var form = document.querySelector("form.woocommerce-cart-form");
+		if (!form || !code) return false;
+		var body = new URLSearchParams({
+			action: "jluxe_cart",
+			nonce: cartSettings.nonce || "",
+			op: operation,
+			coupon_code: code,
+			cart_page: "1",
+		});
+		form.setAttribute("aria-busy", "true");
+		function execute() {
+			return window.jluxeCartPost(cartSettings.ajaxUrl, body, cartSettings).then(function (payload) {
+				if (!payload || payload.success !== true || !isValidCartPageSnapshot(payload.data)) {
+					var message = payload && payload.data && payload.data.message
+						? payload.data.message
+						: "اعمال کد تخفیف تأیید نشد؛ وضعیت سبد را تازه‌سازی کنید.";
+					showCartMessage(message);
+					if (!payload || payload.success !== false) window.location.reload();
+					return;
+				}
+				if (applyCartSnapshot(payload.data) && typeof payload.data.cartPage.noticesHtml !== "string") {
+					showCartMessage("apply_coupon" === operation ? "کد تخفیف با موفقیت اعمال شد." : "کد تخفیف از سبد حذف شد.", false);
+				}
+			}, function () {
+				showCartMessage("وضعیت تغییر کد تخفیف مشخص نیست؛ صفحه را تازه کنید و سبد را بررسی کنید.");
+				window.location.reload();
+			});
+		}
+		var task = requestQueue.then(execute, execute);
+		requestQueue = task.then(function () {}, function () {});
+		return task.finally(function () { if (form.isConnected) form.removeAttribute("aria-busy"); });
+	}
+
+	document.addEventListener("submit", function (event) {
+		var form = event.target;
+		if (!form || !form.matches || !form.matches("form.woocommerce-cart-form")) return;
+		var submitter = event.submitter;
+		if (submitter && "update_cart" === submitter.name) return;
+		var couponInput = form.querySelector("#coupon_code[name='coupon_code']");
+		if (!couponInput) return;
+		if (submitter && "apply_coupon" !== submitter.name) return;
+		var code = String(couponInput.value || "").trim();
+		if (!code) return; // Keep WooCommerce's native validation/fallback for an empty field.
+		event.preventDefault();
+		enqueueCouponMutation("apply_coupon", code);
+	}, true);
+
+	document.addEventListener("click", function (event) {
+		var remove = event.target.closest && event.target.closest("a.woocommerce-remove-coupon");
+		if (!remove || !document.querySelector("form.woocommerce-cart-form")) return;
+		var code = remove.getAttribute("data-coupon") || "";
+		if (!code) {
+			try { code = new URL(remove.href, window.location.href).searchParams.get("remove_coupon") || ""; } catch (error) {}
+		}
+		if (!code) return;
+		event.preventDefault();
+		enqueueCouponMutation("remove_coupon", code);
+	});
 })();
 
 /* @jluxe-bundle:cart-checkout:end */
 
+/* @jluxe-bundle:product:start */
 /**
  * گالری تصویر صفحه‌ی محصول (woocommerce/single-product/product-image.php):
  * جابه‌جایی بین تصاویر با opacity + به‌روزرسانی شمارنده‌ی فعال. ناوبری هم با
@@ -813,8 +918,7 @@ function jluxeHaptic() {
 		}
 	});
 })();
-
-
+/* @jluxe-bundle:product:end */
 
 /**
  * جعبه‌ی قیمتِ صفحه‌ی محصولِ متغیر (woocommerce/single-product/price.php):
@@ -1668,6 +1772,11 @@ window.jluxeSyncAllVariationForms = jluxeSyncAllVariationForms;
 	});
 
 
+
+})();
+
+/* @jluxe-bundle:catalog:start */
+(function () {
 	/**
 	 * پنل فیلتر صفحه‌ی فروشگاه (inc/woocommerce.php: jluxe_render_shop_toolbar).
 	 * باز/بسته‌شدنِ پنل صرفاً UI محلیه؛ اعمال واقعیِ فیلترها با ناوبری به
@@ -1806,7 +1915,7 @@ window.jluxeSyncAllVariationForms = jluxeSyncAllVariationForms;
 		var jluxeFilterForm = event.target.closest && event.target.closest("[data-jluxe-filter-form]");
 		if (jluxeFilterForm) jluxeSubmitCatalogFilters(jluxeFilterForm, event);
 	});
-})();
+
 
 /**
  * لیستِ کرکره‌ایِ مرتب‌سازی (.jluxe-shop-sort select.orderby) — خودِ
@@ -2003,260 +2112,1215 @@ function jluxeEnhanceShopSort(root) {
 	window.jluxeEnhanceShopSort = jluxeEnhanceShopSort;
 	jluxeEnhanceShopSort(document);
 })();
+})();
+/* @jluxe-bundle:catalog:end */
 
 /**
- * شهرستان (billing_city) وابسته به استان (billing_state) برای checkout و
- * فرم ویرایش نشانی حساب. billing در checkout و حساب جفت مستقل خودش را دارد؛
- * shipping فقط در فرم حساب فعال می‌شود تا جریان/فیلدهای ارسال در checkout
- * دست‌نخورده بمانند. فقط cityهای native از نوع select بازسازی می‌شوند.
- *
- * مرورگرهای موبایل گاهی استان را با Address Autofill بدون رویداد change
- * روی select می‌نویسند. تغییر را هم از رویدادها و هم هنگام فوکوس/پرشدنِ
- * فیلدهای آدرس کوتاه‌مدت بررسی می‌کنیم تا برای بارگذاری فهرست، مشتری مجبور
- * به انتخاب استان دیگر و برگشتن به استان اصلی نباشد.
+ * Province→city sync for native WooCommerce selects. Require a deliberate
+ * province choice at checkout, while preserving explicitly posted/saved
+ * locations and provider AJAX lists until the selected city's list is known.
  */
 (function () {
-	var cities = window.JLuxeThemeSettings && window.JLuxeThemeSettings.iranCities;
-	if (!cities || "object" !== typeof cities) { cities = {}; }
-	var checkoutCopy = (window.JLuxeThemeSettings && window.JLuxeThemeSettings.cartCheckout && window.JLuxeThemeSettings.cartCheckout.copy) || {};
-	function getCheckoutText(key, fallback) {
-		var currentSettings = window.JLuxeThemeSettings || {};
-		var currentCopy = currentSettings.cartCheckout && currentSettings.cartCheckout.copy || checkoutCopy;
-		var value = currentCopy[key];
-		return typeof value === "string" && value.trim() ? value : fallback;
+	var locationSettings = window.JLuxeThemeSettings || {};
+	var cities = locationSettings.iranCities;
+	if (!cities || typeof cities !== "object") cities = {};
+	var checkoutCopy = locationSettings.cartCheckout && locationSettings.cartCheckout.copy || {};
+	var cacheVersion = "jluxe-checkout-city-options:v1:";
+	var locationMapVersion = String(locationSettings.locationDataVersion || "1");
+	var locationMapStorageKey = "jluxe-location-map:v" + encodeURIComponent(locationMapVersion);
+	var locationDataUrl = String(locationSettings.locationDataUrl || "");
+	var cityCache = Object.create(null);
+	var pwsCityMaps = Object.create(null);
+	var locationMapListeners = [];
+	var locationMapLoaded = false;
+	var locationMapPromise = null;
+	var hasLocalizedCityMap = Object.keys(cities).length > 0;
+	var provinceCodeByName = {
+		"تهران":"THR", "البرز":"ABZ", "آذربایجانشرقی":"EAZ", "آذربایجانغربی":"WAZ", "اردبیل":"ADL", "اصفهان":"ESF", "ایلام":"ILM", "بوشهر":"BHR",
+		"چهارمحالوبختیاری":"CHB", "چهارمحالبختیاری":"CHB", "خوزستان":"KHZ", "فارس":"FRS", "قزوین":"GZN", "گیلان":"GIL", "گلستان":"GLS", "لرستان":"LRS", "مرکزی":"MKZ",
+		"مازندران":"MZN", "هرمزگان":"HRZ", "همدان":"HDN", "یزد":"YZD", "کرمانشاه":"KRH", "کرمان":"KRN", "کردستان":"KRD", "کهگیلویهوبویراحمد":"KBD",
+		"خراسانجنوبی":"SKH", "خراسانرضوی":"RKH", "خراسانشمالی":"NKH", "سمنان":"SMN", "سیستانوبلوچستان":"SBN", "زنجان":"ZJN", "قم":"QHM"
+	};
+	function installLocationMap(payload) {
+		if (!payload || typeof payload !== "object") return false;
+		var rawMap = payload.fallback && typeof payload.fallback === "object" ? payload.fallback : payload;
+		var mapped = Object.create(null);
+		Object.keys(rawMap).forEach(function (provinceName) {
+			var code = provinceCodeByName[normalizeLocationName(provinceName)];
+			if (!code || !Array.isArray(rawMap[provinceName])) return;
+			mapped[code] = rawMap[provinceName].map(cityLabel).filter(Boolean);
+		});
+		var numericMaps = Object.create(null);
+		if (payload.states && typeof payload.states === "object") {
+			Object.keys(payload.states).forEach(function (stateId) {
+				if (!/^\d+$/.test(String(stateId)) || !Array.isArray(payload.states[stateId])) return;
+				numericMaps[String(stateId)] = payload.states[stateId].map(function (city) {
+					if (!city || typeof city !== "object") return null;
+					var value = String(city.value == null ? "" : city.value);
+					var label = String(city.label || city.name || "").trim();
+					return /^\d+$/.test(value) && label ? { value: value, label: label } : null;
+				}).filter(Boolean);
+			});
+		}
+		if (!Object.keys(mapped).length && !Object.keys(numericMaps).length) return false;
+		cities = Object.assign({}, cities, mapped);
+		pwsCityMaps = Object.assign(Object.create(null), pwsCityMaps, numericMaps);
+		locationMapLoaded = true;
+		locationMapListeners.forEach(function (listener) { try { listener(); } catch (error) { /* Keep one checkout pair from blocking the rest. */ } });
+		return true;
 	}
-
+	try {
+		var cachedLocationMap = JSON.parse(window.localStorage.getItem(locationMapStorageKey) || "null");
+		if (cachedLocationMap && cachedLocationMap.version === locationMapVersion) installLocationMap(cachedLocationMap.cities);
+	} catch (error) { /* localStorage can be disabled or full. */ }
+	function preloadLocationMap() {
+		if (!locationDataUrl || locationMapPromise || locationMapLoaded) return locationMapPromise || Promise.resolve(cities);
+		locationMapPromise = window.fetch(locationDataUrl, { credentials: "same-origin", cache: "force-cache" })
+			.then(function (response) { if (!response.ok) throw new Error("Location data unavailable"); return response.json(); })
+			.then(function (data) {
+				if (installLocationMap(data)) {
+					try { window.localStorage.setItem(locationMapStorageKey, JSON.stringify({ version: locationMapVersion, cities: data })); } catch (error) { /* Keep the in-memory map. */ }
+				}
+				return cities;
+			})
+			.catch(function () { locationMapPromise = null; return cities; });
+		return locationMapPromise;
+	}
+	function scheduleLocationPrefetch() {
+		if (!locationDataUrl || (!document.body.classList.contains("woocommerce-cart") && !document.getElementById("billing_state") && !document.getElementById("shipping_state"))) return;
+		var schedule = function () { preloadLocationMap(); };
+		if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(schedule, { timeout: 500 });
+		else window.setTimeout(schedule, 250);
+	}
+	scheduleLocationPrefetch();
+	function getCheckoutText(key, fallback) {
+		var settings = window.JLuxeThemeSettings || {};
+		var copy = settings.cartCheckout && settings.cartCheckout.copy || checkoutCopy;
+		return typeof copy[key] === "string" && copy[key].trim() ? copy[key] : fallback;
+	}
+	function normalizeLocationName(value) {
+		return String(value == null ? "" : value).replace(/[يى]/g, "ی").replace(/ك/g, "ک")
+			.replace(/[\s\u200c\u200d\u200e\u200f\ufeff]+/g, "").toLowerCase();
+	}
+	function cityLabel(city) {
+		if (city && typeof city === "object") return String(city.text || city.label || city.name || city.value || "");
+		return String(city == null ? "" : city);
+	}
+	function cacheKey(province) { return cacheVersion + encodeURIComponent(String(province || "")); }
+	function readCityCache(province) {
+		if (cityCache[province]) return cityCache[province];
+		try {
+			var saved = JSON.parse(window.localStorage.getItem(cacheKey(province)) || "null");
+			if (Array.isArray(saved) && saved.length && saved.every(function (item) {
+				return item && typeof item.value === "string" && typeof item.text === "string";
+			})) {
+				cityCache[province] = saved;
+				return saved;
+			}
+		} catch (error) { /* Storage may be disabled in private browsing. */ }
+		return [];
+	}
+	function writeCityCache(province, options) {
+		if (!province || !options || !options.length) return;
+		var snapshot = options.map(function (option) { return { value: String(option.value), text: String(option.text) }; });
+		cityCache[province] = snapshot;
+		try { window.localStorage.setItem(cacheKey(province), JSON.stringify(snapshot)); } catch (error) { /* Keep the in-memory cache. */ }
+	}
 	var addressPairs = [{ stateId: "billing_state", cityId: "billing_city" }];
-	if (
-		document.body &&
-		document.body.classList.contains("woocommerce-account") &&
-		document.querySelector(".woocommerce-address-fields")
-	) {
+	if (document.body && document.body.classList.contains("woocommerce-account") && document.querySelector(".woocommerce-address-fields")) {
 		addressPairs.push({ stateId: "shipping_state", cityId: "shipping_city" });
 	}
-
-	addressPairs.forEach(function (addressPair) {
-		var stateSelect = document.getElementById(addressPair.stateId);
-		var citySelect = document.getElementById(addressPair.cityId);
-		if (!stateSelect || !citySelect || stateSelect.tagName !== "SELECT" || citySelect.tagName !== "SELECT") {
-			return;
-		}
-
-		function getProvinceCode() {
-			return String(stateSelect.value || "").trim().toUpperCase();
-		}
-
-		function getProvinceCities(provinceCode) {
-			var currentSettings = window.JLuxeThemeSettings || {};
-			var currentCities = currentSettings.iranCities;
-			if (currentCities && "object" === typeof currentCities) {
-				cities = currentCities;
-			}
-			var list = cities[provinceCode];
-			return Array.isArray(list) ? list : [];
-		}
-
+	addressPairs.forEach(function (pair) {
+		var stateSelect = document.getElementById(pair.stateId);
+		var citySelect = document.getElementById(pair.cityId);
+		if (!stateSelect || !citySelect || stateSelect.tagName !== "SELECT" || citySelect.tagName !== "SELECT") return;
 		var checkoutForm = stateSelect.closest("form.checkout");
-		var preservePostedCheckoutLocation = !!(
-			checkoutForm &&
-			(stateSelect.hasAttribute("data-jluxe-preserve-checkout-location") || citySelect.hasAttribute("data-jluxe-preserve-checkout-location"))
-		);
-		var checkoutProvinceTouched = !checkoutForm || preservePostedCheckoutLocation;
-		var checkoutLocationWasPreselected = false;
-		if (checkoutForm) {
-			stateSelect.setAttribute("autocomplete", "off");
-			citySelect.setAttribute("autocomplete", "off");
-			if (!preservePostedCheckoutLocation) {
-				checkoutLocationWasPreselected = !!(stateSelect.value || citySelect.value);
-				var hasBlankProvinceOption = Array.prototype.some.call(stateSelect.options, function (option) {
-					return "" === option.value;
+		var cityRow = citySelect.closest(".form-row") || citySelect.parentElement;
+		var preservePosted = !!(stateSelect.hasAttribute("data-jluxe-preserve-checkout-location") || citySelect.hasAttribute("data-jluxe-preserve-checkout-location"));
+		var provinceCodesByName = provinceCodeByName;
+		function province() { return String(stateSelect.value || "").trim().toUpperCase(); }
+		function isNumericProvince(code) { return /^\d+$/.test(String(code || "").trim()); }
+		function provinceMapKey(code) {
+			var settings = window.JLuxeThemeSettings || {};
+			if (settings.iranCities && typeof settings.iranCities === "object" && Object.keys(settings.iranCities).length) {
+				cities = Object.assign({}, cities, settings.iranCities);
+			}
+			if (Array.isArray(cities[code])) return code;
+			var option = stateSelect.options[stateSelect.selectedIndex];
+			return option ? provinceCodesByName[normalizeLocationName(option.textContent)] || "" : "";
+		}
+		function provinceCities(code) {
+			var key = provinceMapKey(code);
+			return key && Array.isArray(cities[key]) ? cities[key].map(cityLabel) : [];
+		}
+		function pwsProvinceCities(code) {
+			return Array.isArray(pwsCityMaps[String(code || "")]) ? pwsCityMaps[String(code)] : [];
+		}
+		function refreshSelect(select) {
+			if (!window.jQuery) return;
+			try { window.jQuery(select).trigger("change.select2"); } catch (error) { /* SelectWoo is optional. */ }
+		}
+		function dispatchChange(select) {
+			try { select.dispatchEvent(new Event("change", { bubbles: true })); } catch (error) { /* Keep the native value. */ }
+		}
+		function dispatchCityChange() {
+			if (window.jQuery) window.jQuery(citySelect).trigger("change");
+			dispatchChange(citySelect);
+		}
+		function triggerProviderCityLoad() {
+			if (window.jQuery) {
+				window.jQuery(stateSelect).trigger("change");
+				window.jQuery(stateSelect).trigger("select2:select");
+			}
+			dispatchChange(stateSelect);
+		}
+		function citySignature() {
+			return Array.prototype.map.call(citySelect.options, function (option) {
+				return String(option.value) + "\u0001" + String(option.textContent || "");
+			}).join("\u0000");
+		}
+		function isKnownCityLabel(text) {
+			var normalized = normalizeLocationName(text);
+			return !!normalized && Object.keys(cities || {}).some(function (key) {
+				return Array.isArray(cities[key]) && cities[key].some(function (city) {
+					return normalizeLocationName(cityLabel(city)) === normalized;
 				});
-				if (!hasBlankProvinceOption) {
-					var blankProvinceOption = document.createElement("option");
-					blankProvinceOption.value = "";
-					blankProvinceOption.textContent = getCheckoutText("checkout_province_placeholder", "انتخاب استان");
-					stateSelect.insertBefore(blankProvinceOption, stateSelect.firstChild);
-				}
-				stateSelect.value = "";
-				citySelect.value = "";
+			});
+		}
+		function isPrompt(option) {
+			var text = normalizeLocationName(option.textContent);
+			var value = String(option.value || "");
+			var temporaryProviderText = /درحال(?:بارگذاری|دریافت)|لطفا(?:صبرکنید)?|صبرکنید|loading|pleasewait/.test(text);
+			var nonCityZeroValue = /^0$/.test(value) && !isKnownCityLabel(text);
+			return !value || option.hasAttribute("data-jluxe-city-placeholder") ||
+				temporaryProviderText || nonCityZeroValue ||
+				/^(ابتدااستان|انتخابشهر|انتخابشهرستان|درحالبارگذاریشهرها|فهرستشهرستانهایایناستاندردسترسنیست)/.test(text);
+		}
+		function realOptions() {
+			return Array.prototype.slice.call(citySelect.options).filter(function (option) { return !isPrompt(option); });
+		}
+		function optionsMatchProvince(list) {
+			if (!list.length) return false;
+			var expected = Object.create(null);
+			list.forEach(function (name) { expected[normalizeLocationName(name)] = true; });
+			return realOptions().some(function (option) { return !!expected[normalizeLocationName(option.textContent)]; });
+		}
+		function externalControl(code) {
+			if (/^\d+$/.test(String(code || ""))) return true;
+			return Array.prototype.slice.call(citySelect.options, 1).some(function (option) {
+				return /^\d+$/.test(String(option.value || "")) && !/^\d+$/.test(String(option.textContent || "").trim());
+			});
+		}
+		function captureCity() {
+			var option = citySelect.options[citySelect.selectedIndex];
+			var value = String(citySelect.value || "");
+			var text = option ? String(option.textContent || "") : "";
+			return value && !(option && isPrompt(option)) ? { value: value, text: text } : null;
+		}
+		function findOption(options, candidates) {
+			var normalized = (candidates || []).map(normalizeLocationName).filter(Boolean);
+			return options.find(function (option) {
+				return normalized.indexOf(normalizeLocationName(option.value)) >= 0 || normalized.indexOf(normalizeLocationName(option.textContent)) >= 0;
+			}) || null;
+		}
+		function findProviderCityOption(options, candidate) {
+			if (!candidate) return null;
+			var names = [candidate.text, candidate.value].map(normalizeLocationName).filter(Boolean);
+			var numericProviderOption = options.find(function (option) {
+				return /^\d+$/.test(String(option.value || "")) && names.indexOf(normalizeLocationName(option.textContent)) >= 0;
+			});
+			return numericProviderOption || findOption(options, [candidate.value, candidate.text]);
+		}
+		function cityBelongsElsewhere(candidate, targetKey) {
+			if (!candidate) return false;
+			var names = [candidate.value, candidate.text].map(normalizeLocationName).filter(Boolean);
+			return Object.keys(cities || {}).some(function (key) {
+				if (key === targetKey || !Array.isArray(cities[key])) return false;
+				return cities[key].some(function (city) { return names.indexOf(normalizeLocationName(cityLabel(city))) >= 0; });
+			});
+		}
+		var externalAwaiting = null;
+		var externalProvinceChange = null;
+		var lastKnownCity = null;
+		var savedCityAwaiting = null;
+		var activeProvince = "";
+		var observedProvince = String(stateSelect.value || "").trim().toUpperCase();
+		var observedCityValue = String(citySelect.value || "");
+		var renderedProvince = null;
+		var renderedSignature = null;
+		var renderedPwsProvince = null;
+		var handledProvinceEvents = new WeakSet();
+		var stateExplicitlyChosen = !checkoutForm || stateSelect.hasAttribute("data-jluxe-preserve-checkout-location");
+		var explicitStateInteractionPending = false;
+		var lastSearchInputs = Object.create(null);
+		function hasProvinceValue() {
+			var value = province();
+			return !!value && (!/^\d+$/.test(value) || Number(value) !== 0);
+		}
+		function isStateResultsTarget(target) {
+			if (!target || !target.closest) return false;
+			var results = document.getElementById("select2-" + pair.stateId + "-results");
+			return !!(results && results.contains(target));
+		}
+		function isStateInteractionTarget(target) {
+			if (!target || !target.closest) return target === stateSelect;
+			if (target === stateSelect || isStateResultsTarget(target)) return true;
+			var selection = document.getElementById("select2-" + pair.stateId + "-container");
+			var container = selection && selection.closest(".select2-container");
+			return !!(container && container.contains(target));
+		}
+		function markExplicitStateInteraction(event) {
+			if (!checkoutForm) return;
+			var target = event && event.target;
+			// A tap on the native select or an actual results option can commit a
+			// value. Tapping only the SelectWoo control opens it, but is not a choice.
+			if (target === stateSelect || isStateResultsTarget(target)) explicitStateInteractionPending = true;
+		}
+		function markKeyboardStateInteraction(event) {
+			var key = String(event && event.key || "");
+			if (!event || event.ctrlKey || event.metaKey || event.altKey || key.toLowerCase() === "v") return;
+			if ((/^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown|Enter| )$/.test(key) || key.length === 1) && isStateInteractionTarget(event.target)) {
+				explicitStateInteractionPending = true;
 			}
 		}
-
-		var renderedProvince = null;
-		var renderedCitySignature = null;
-		function rebuildCityOptions(preserveMode) {
-			var provinceCode = getProvinceCode();
-			var list = getProvinceCities(provinceCode);
-			renderedProvince = provinceCode;
-			renderedCitySignature = list.join("\u0000");
-			var currentCity = citySelect.value;
-			if ("clear" === preserveMode || !currentCity || ("valid" === preserveMode && list.indexOf(currentCity) === -1)) {
-				currentCity = "";
+		function ensureProvincePlaceholder() {
+			var blank = Array.prototype.slice.call(stateSelect.options).find(function (option) { return option.value === ""; });
+			if (!blank) {
+				blank = document.createElement("option");
+				blank.value = "";
+				blank.textContent = getCheckoutText("checkout_state_placeholder", "انتخاب استان");
+				stateSelect.insertBefore(blank, stateSelect.firstChild);
+			} else if (stateSelect.options[0] !== blank) {
+				stateSelect.insertBefore(blank, stateSelect.firstChild);
 			}
-
+			return blank;
+		}
+		function resetCityToProvincePrompt() {
+			externalAwaiting = null;
+			externalProvinceChange = null;
+			savedCityAwaiting = null;
+			lastKnownCity = null;
+			activeProvince = "";
+			renderedProvince = null;
+			renderedSignature = null;
+			if (cityRow) cityRow.removeAttribute("data-jluxe-city-open-pending");
 			citySelect.innerHTML = "";
 			var placeholder = document.createElement("option");
 			placeholder.value = "";
-			placeholder.textContent = list.length
-				? getCheckoutText("checkout_city_placeholder", "انتخاب شهرستان")
-				: provinceCode
-					? getCheckoutText("checkout_city_unavailable", "فهرست شهرستان‌های این استان در دسترس نیست")
-					: getCheckoutText("checkout_city_prompt", "ابتدا استان را انتخاب کنید");
+			placeholder.textContent = getCheckoutText("checkout_city_prompt", "ابتدا استان را انتخاب کنید");
+			placeholder.setAttribute("data-jluxe-city-placeholder", "");
 			citySelect.appendChild(placeholder);
-
-			list.forEach(function (city) {
-				var opt = document.createElement("option");
-				opt.value = city;
-				opt.textContent = city;
-				citySelect.appendChild(opt);
-			});
-
-			if (currentCity) {
-				if (list.indexOf(currentCity) === -1) {
-					// Keep a legacy/custom saved value on first render only.
-					var keep = document.createElement("option");
-					keep.value = currentCity;
-					keep.textContent = currentCity;
-					citySelect.insertBefore(keep, citySelect.children[1] || null);
-				}
-				citySelect.value = currentCity;
-			}
+			citySelect.removeAttribute("aria-busy");
+			setDisabled(true);
+			observedCityValue = "";
+			refreshSelect(citySelect);
 		}
-
-		var activeProvince = getProvinceCode();
-		rebuildCityOptions(checkoutForm && !preservePostedCheckoutLocation ? "clear" : "legacy");
-
-		function stopAutofillWatch() {
-			if (null !== autofillWatchTimer) {
-				window.clearTimeout(autofillWatchTimer);
-				autofillWatchTimer = null;
-			}
-		}
-
-		function syncProvince(preserveMode) {
-			var nextProvince = getProvinceCode();
-			var nextCities = getProvinceCities(nextProvince);
-			var nextCitySignature = nextCities.join("\u0000");
-			var provinceChanged = nextProvince !== activeProvince;
-			var cityListChanged = nextProvince !== renderedProvince || nextCitySignature !== renderedCitySignature;
-			if (!provinceChanged && !cityListChanged) {
-				return false;
-			}
-			activeProvince = nextProvince;
-			rebuildCityOptions(provinceChanged ? preserveMode : "valid");
-			citySelect.dispatchEvent(new Event("change", { bubbles: true }));
-			return true;
-		}
-
-		var autofillWatchTimer = null;
-		function clearAutofilledCheckoutLocation() {
-			if (!checkoutForm || checkoutProvinceTouched) {
-				return false;
-			}
-			var hadProvince = !!stateSelect.value;
-			var hadCity = !!citySelect.value;
-			if (!hadProvince && !hadCity) {
-				return false;
-			}
+		function rejectSilentProvince(event) {
+			if (event && event.target === stateSelect && event.stopImmediatePropagation) event.stopImmediatePropagation();
+			explicitStateInteractionPending = false;
+			ensureProvincePlaceholder();
 			stateSelect.value = "";
-			citySelect.value = "";
-			activeProvince = "";
-			rebuildCityOptions("clear");
-			if (hadProvince) {
-				stateSelect.dispatchEvent(new Event("change", { bubbles: true }));
+			stateSelect.selectedIndex = 0;
+			observedProvince = "";
+			resetCityToProvincePrompt();
+			refreshSelect(stateSelect);
+		}
+		function acceptStateEvent(event) {
+			if (!checkoutForm) return true;
+			if (!hasProvinceValue()) {
+				explicitStateInteractionPending = false;
+				return true;
 			}
-			if (hadCity) {
-				citySelect.dispatchEvent(new Event("change", { bubbles: true }));
+			if (!stateExplicitlyChosen && explicitStateInteractionPending) stateExplicitlyChosen = true;
+			if (!stateExplicitlyChosen) {
+				rejectSilentProvince(event);
+				return false;
 			}
+			explicitStateInteractionPending = false;
 			return true;
 		}
-
-		function watchForAutofilledProvince() {
-			stopAutofillWatch();
-			var startedAt = Date.now();
-			function checkForAutofill() {
-				if (clearAutofilledCheckoutLocation()) {
-					stopAutofillWatch();
-					return;
-				}
-				if (syncProvince("valid")) {
-					stopAutofillWatch();
-					return;
-				}
-				if (Date.now() - startedAt >= 1800) {
-					stopAutofillWatch();
-					return;
-				}
-				autofillWatchTimer = window.setTimeout(checkForAutofill, 100);
+		function checkSilentProvince() {
+			if (checkoutForm && !stateExplicitlyChosen && hasProvinceValue()) {
+				rejectSilentProvince();
+				return true;
 			}
-			checkForAutofill();
+			return false;
 		}
-
-		function markCheckoutProvinceTouched() {
-			if (!checkoutForm) {
-				return;
-			}
-			checkoutProvinceTouched = true;
-			stopAutofillWatch();
+		function isTouchDevice() {
+			try {
+				return !!((window.matchMedia && (window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(hover: none)").matches)) || (window.navigator && window.navigator.maxTouchPoints > 0));
+			} catch (error) { return !!(window.navigator && window.navigator.maxTouchPoints > 0); }
 		}
-
-		function handleProvinceEvent() {
-			if (clearAutofilledCheckoutLocation()) {
-				stopAutofillWatch();
-				return;
-			}
-			if (syncProvince("valid")) {
-				stopAutofillWatch();
-			}
+		function searchInputFor(select) {
+			var inputs = Array.prototype.slice.call(document.querySelectorAll(".select2-container--open .select2-search--dropdown .select2-search__field"));
+			if (!inputs.length) inputs = Array.prototype.slice.call(document.querySelectorAll(".select2-search--dropdown .select2-search__field"));
+			if (!inputs.length) return null;
+			var resultsId = "select2-" + select.id + "-results";
+			var selectionId = "select2-" + select.id + "-container";
+			return inputs.find(function (input) {
+				var region = input.closest(".select2-container--open");
+				var controls = input.getAttribute("aria-controls") || "";
+				var labelledBy = region && (region.getAttribute("aria-labelledby") || "");
+				return controls === resultsId || input.id === "select2-" + select.id + "-search" || labelledBy.indexOf(selectionId) >= 0 || !!(region && region.querySelector("#" + resultsId));
+			}) || (inputs.length === 1 ? inputs[0] : null);
 		}
-
-		/* WooCommerce SelectWoo emits jQuery events; mobile autofill may be native or silent. */
-		if (window.jQuery) {
-			window.jQuery(stateSelect).on("change", handleProvinceEvent);
-			window.jQuery(stateSelect).on("select2:select", markCheckoutProvinceTouched);
+		function searchKind(input, fallbackSelect) {
+			var controls = input && input.getAttribute("aria-controls") || "";
+			if (controls.indexOf(pair.stateId) >= 0 || (input && input.id.indexOf(pair.stateId) >= 0)) return "استان";
+			if (controls.indexOf(pair.cityId) >= 0 || (input && input.id.indexOf(pair.cityId) >= 0)) return "شهر";
+			return fallbackSelect === stateSelect ? "استان" : "شهر";
 		}
-		stateSelect.addEventListener("change", handleProvinceEvent);
-		stateSelect.addEventListener("input", handleProvinceEvent);
-		if (checkoutForm) {
-			var stateRow = stateSelect.closest(".form-row");
-			[stateSelect, stateRow].forEach(function (target) {
-				if (!target) {
-					return;
-				}
-				target.addEventListener("pointerdown", markCheckoutProvinceTouched, true);
-				target.addEventListener("touchstart", markCheckoutProvinceTouched, true);
-				target.addEventListener("keydown", markCheckoutProvinceTouched, true);
-			});
+		function lockSearchInput(input, select) {
+			if (!input) return;
+			input.readOnly = true;
+			input.inputMode = "none";
+			input.tabIndex = -1;
+			input.classList.add("jluxe-select2-search-locked");
+			input.placeholder = "جستجوی " + searchKind(input, select) + "...";
+			input.removeAttribute("data-jluxe-search-unlocked");
+			if (select) lastSearchInputs[select.id] = input;
 		}
-
-		var addressRoot = stateSelect.closest("form") || document;
-		function watchAfterOtherAddressField(event) {
-			// The state control has its own direct handlers; don't rebuild ahead of WooCommerce's change listener.
-			if (event && event.target === stateSelect) {
-				return;
-			}
-			watchForAutofilledProvince();
-		}
-		addressRoot.addEventListener("focusin", watchForAutofilledProvince, true);
-		addressRoot.addEventListener("input", watchAfterOtherAddressField, true);
-		addressRoot.addEventListener("change", watchAfterOtherAddressField, true);
-		window.addEventListener("pageshow", function (event) {
-			if (checkoutForm && event && event.persisted) {
-				checkoutProvinceTouched = false;
-				clearAutofilledCheckoutLocation();
-			}
-			watchForAutofilledProvince();
-		});
-		if (checkoutLocationWasPreselected) {
+		function lockSearchFor(select) {
+			if (!isTouchDevice()) return;
+			var input = searchInputFor(select) || lastSearchInputs[select.id];
+			lockSearchInput(input, select);
 			window.setTimeout(function () {
-				stateSelect.dispatchEvent(new Event("change", { bubbles: true }));
+				lockSearchInput(searchInputFor(select), select);
 			}, 0);
 		}
-		// Catch autofill applied shortly after DOM/script initialization as well.
-		watchForAutofilledProvince();
+		function unlockSearchInput(input, select) {
+			if (!input) return;
+			input.readOnly = false;
+			input.inputMode = "search";
+			input.tabIndex = 0;
+			input.classList.remove("jluxe-select2-search-locked");
+			input.setAttribute("data-jluxe-search-unlocked", "true");
+			if (input.focus) input.focus();
+			if (select) lastSearchInputs[select.id] = input;
+		}
+		function selectForSearchInput(input) {
+			var controls = input && input.getAttribute("aria-controls") || "";
+			if (controls.indexOf(pair.stateId) >= 0 || (input && input.id.indexOf(pair.stateId) >= 0) || lastSearchInputs[stateSelect.id] === input) return stateSelect;
+			return citySelect;
+		}
+		function onSearchInteraction(event) {
+			if (!isTouchDevice()) return;
+			var target = event.target;
+			var region = target && target.closest && target.closest(".select2-search--dropdown");
+			if (!region) return;
+			var input = region.querySelector(".select2-search__field");
+			if (!input) return;
+			unlockSearchInput(input, selectForSearchInput(input));
+		}
+		function bindSelect2Search(select) {
+			if (!window.jQuery) return;
+			window.jQuery(select).on("select2:opening select2:open", function () { lockSearchFor(select); });
+			window.jQuery(select).on("select2:close", function () {
+				if (isTouchDevice()) lockSearchInput(lastSearchInputs[select.id] || searchInputFor(select), select);
+			});
+		}
+		document.addEventListener("focusin", function (event) {
+			var input = event.target;
+			if (!isTouchDevice() || !input || !input.matches || !input.matches(".select2-search--dropdown .select2-search__field")) return;
+			if (input.getAttribute("data-jluxe-search-unlocked") === "true") return;
+			var select = selectForSearchInput(input);
+			lockSearchInput(input, select);
+			event.stopImmediatePropagation();
+			if (input.blur) input.blur();
+		}, true);
+		document.addEventListener("pointerdown", onSearchInteraction, true);
+		document.addEventListener("click", onSearchInteraction, true);
+		document.addEventListener("touchstart", onSearchInteraction, true);
+		document.addEventListener("pointerdown", markExplicitStateInteraction, true);
+		document.addEventListener("touchstart", markExplicitStateInteraction, true);
+		document.addEventListener("click", markExplicitStateInteraction, true);
+		function setDisabled(disabled) {
+			citySelect.disabled = !!disabled;
+			if (locationPickerRefresh) locationPickerRefresh();
+		}
+		var locationPickerRefresh = null;
+		function setPlaceholder(text) {
+			citySelect.innerHTML = "";
+			var option = document.createElement("option");
+			option.value = "";
+			option.textContent = text;
+			option.setAttribute("data-jluxe-city-placeholder", "");
+			citySelect.appendChild(option);
+			refreshSelect(citySelect);
+		}
+		function selectedOption(candidates) { return findOption(Array.prototype.slice.call(citySelect.options), candidates || []); }
+		function selectCandidate(candidate, notify) {
+			if (!candidate) return false;
+			var match = selectedOption([candidate.value, candidate.text]);
+			if (!match) return false;
+			var changed = citySelect.value !== match.value;
+			citySelect.value = match.value;
+			refreshSelect(citySelect);
+			if (changed && notify) dispatchCityChange();
+			return true;
+		}
+		function installCachedOptions(code, cached, candidate) {
+			if (!cached || !cached.length) return false;
+			citySelect.innerHTML = "";
+			var placeholder = document.createElement("option");
+			placeholder.value = "";
+			placeholder.textContent = getCheckoutText("checkout_city_placeholder", "انتخاب شهرستان");
+			placeholder.setAttribute("data-jluxe-city-placeholder", "");
+			citySelect.appendChild(placeholder);
+			cached.forEach(function (item) {
+				var option = document.createElement("option");
+				option.value = item.value;
+				option.textContent = item.text;
+				option.setAttribute("data-jluxe-city-cache", "");
+				citySelect.appendChild(option);
+			});
+			var match = findOption(Array.prototype.slice.call(citySelect.options), candidate ? [candidate.value, candidate.text] : []);
+			citySelect.value = match ? match.value : "";
+			lastKnownCity = captureCity();
+			renderedProvince = code;
+			renderedSignature = provinceCities(code).join("\u0000");
+			setDisabled(false);
+			refreshSelect(citySelect);
+			if (candidate && match && candidate.value !== match.value) dispatchCityChange();
+			return true;
+		}
+		function citySelect2IsOpen() {
+			var open = document.querySelector(".select2-container--open");
+			if (!open) return false;
+			if (citySelect.nextElementSibling && citySelect.nextElementSibling.classList.contains("select2-container--open")) return true;
+			var active = document.activeElement;
+			return !!(active && active.getAttribute && /billing_city.*results|shipping_city.*results/.test(active.getAttribute("aria-controls") || ""));
+		}
+		function openCity() {
+			try {
+				if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) { window.jQuery(citySelect).select2("open"); return; }
+				if (window.jQuery && window.jQuery.fn && window.jQuery.fn.selectWoo) { window.jQuery(citySelect).selectWoo("open"); return; }
+			} catch (error) { /* Native control fallback. */ }
+			try { citySelect.focus(); } catch (error) { /* Keep the control usable. */ }
+		}
+		function refreshOpenCity(wasOpen) {
+			refreshSelect(citySelect);
+			if (wasOpen) {
+				try { if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) window.jQuery(citySelect).select2("close"); } catch (error) { /* Optional SelectWoo. */ }
+				window.setTimeout(openCity, 0);
+			}
+
+		}
+		function realOptionSnapshot() {
+			var options = realOptions().filter(function (option) {
+				return !option.hasAttribute("data-jluxe-city-cache") && !option.hasAttribute("data-jluxe-saved-location");
+			});
+			var numericProviderOptions = options.filter(function (option) {
+				return /^\d+$/.test(String(option.value || "")) && !/^\d+$/.test(String(option.textContent || "").trim());
+			});
+			if (numericProviderOptions.length) options = numericProviderOptions;
+			return options.map(function (option) { return { value: String(option.value), text: String(option.textContent || "").trim() }; })
+				.filter(function (item) { return item.value && item.text; });
+		}
+		function finishExternalLoad(code, candidate) {
+			candidate = candidate || lastKnownCity || captureCity();
+			var wasOpen = citySelect2IsOpen();
+			var options = realOptions();
+			if (!options.length) return false;
+			Array.prototype.slice.call(citySelect.options).forEach(function (option) {
+				if (option.hasAttribute("data-jluxe-city-placeholder")) option.remove();
+			});
+			writeCityCache(code, realOptionSnapshot());
+			externalAwaiting = null;
+			var match = findProviderCityOption(Array.prototype.slice.call(citySelect.options), candidate);
+			var changed = citySelect.value !== (match ? match.value : "");
+			citySelect.value = match ? match.value : "";
+			lastKnownCity = captureCity();
+			setDisabled(false);
+			refreshOpenCity(wasOpen);
+			if (changed && candidate) dispatchCityChange();
+			return true;
+		}
+		function startExternalLoad(code, candidate) {
+			if (externalAwaiting && externalAwaiting.province === code) return true;
+			var cached = readCityCache(code);
+			if (cached.length) {
+				externalAwaiting = null;
+				return installCachedOptions(code, cached, candidate);
+			}
+			setPlaceholder(getCheckoutText("checkout_city_placeholder", "انتخاب شهرستان"));
+			if (candidate && candidate.value) {
+				var saved = document.createElement("option");
+				saved.value = candidate.value;
+				saved.textContent = candidate.text || candidate.value;
+				saved.setAttribute("data-jluxe-saved-location", "");
+				citySelect.appendChild(saved);
+				citySelect.value = saved.value;
+			}
+			setDisabled(false);
+			refreshSelect(citySelect);
+			externalAwaiting = { province: code, signature: citySignature(), candidate: candidate };
+			triggerProviderCityLoad();
+			return true;
+		}
+		function restoreSavedCityWhenReady() {
+			if (!savedCityAwaiting || savedCityAwaiting.province !== province()) return false;
+			var match = selectedOption([savedCityAwaiting.city, savedCityAwaiting.cityName]);
+			if (!match || isPrompt(match)) return false;
+			var changed = citySelect.value !== match.value;
+			citySelect.value = match.value;
+			lastKnownCity = captureCity();
+			savedCityAwaiting = null;
+			setDisabled(false);
+			refreshSelect(citySelect);
+			if (changed) dispatchCityChange();
+			return true;
+		}
+		function syncExternalOptions() {
+			var code = province();
+			if (!code || !externalControl(code)) return;
+			if (externalAwaiting && externalAwaiting.province === code) {
+				if (citySignature() !== externalAwaiting.signature && realOptions().length) {
+					finishExternalLoad(code, externalAwaiting.candidate);
+					return;
+				}
+			}
+			var snapshot = realOptionSnapshot();
+			if (snapshot.length) {
+				var wasOpen = citySelect2IsOpen();
+				var candidate = lastKnownCity || captureCity();
+				var previousValue = String(citySelect.value || "");
+				writeCityCache(code, snapshot);
+				Array.prototype.slice.call(citySelect.options).forEach(function (option) {
+					if (option.hasAttribute("data-jluxe-city-cache")) option.remove();
+				});
+				var refreshedOptions = Array.prototype.slice.call(citySelect.options);
+				var match = findProviderCityOption(refreshedOptions, candidate);
+				if (match) citySelect.value = match.value;
+				else if (candidate && cityBelongsElsewhere(candidate, provinceMapKey(code))) citySelect.value = "";
+				else if (candidate && !selectedOption([candidate.value])) {
+					var legacy = document.createElement("option");
+					legacy.value = candidate.value;
+					legacy.textContent = candidate.text || candidate.value;
+					legacy.setAttribute("data-jluxe-saved-location", "");
+					citySelect.appendChild(legacy);
+					citySelect.value = legacy.value;
+				}
+				setDisabled(false);
+					refreshOpenCity(wasOpen);
+				lastKnownCity = captureCity();
+				observedCityValue = String(citySelect.value || "");
+				if (previousValue !== citySelect.value) dispatchCityChange();
+				restoreSavedCityWhenReady();
+			}
+		}
+		function rebuildPwsOptions(code, candidate, mode) {
+			var options = pwsProvinceCities(code);
+			var previousValue = String(citySelect.value || "");
+			citySelect.innerHTML = "";
+			var placeholder = document.createElement("option");
+			placeholder.value = "";
+			placeholder.textContent = getCheckoutText("checkout_city_placeholder", "انتخاب شهرستان");
+			placeholder.setAttribute("data-jluxe-city-placeholder", "");
+			citySelect.appendChild(placeholder);
+			options.forEach(function (city) {
+				var option = document.createElement("option");
+				option.value = city.value;
+				option.textContent = city.label;
+				citySelect.appendChild(option);
+			});
+			var match = candidate && findOption(Array.prototype.slice.call(citySelect.options), [candidate.value, candidate.text]);
+			citySelect.value = match ? match.value : "";
+			renderedProvince = code;
+			renderedPwsProvince = code;
+			renderedSignature = options.map(function (city) { return city.value + "\u0001" + city.label; }).join("\u0000");
+			lastKnownCity = captureCity();
+			setDisabled(false);
+			refreshSelect(stateSelect);
+			refreshSelect(citySelect);
+			if (candidate && match && previousValue !== match.value && mode !== "initial") dispatchCityChange();
+			return options;
+		}
+		function rebuildLocal(code, candidate, mode) {
+			var list = provinceCities(code);
+			var mapKey = provinceMapKey(code);
+			renderedProvince = code;
+			renderedPwsProvince = null;
+			renderedSignature = list.join("\u0000");
+			externalAwaiting = null;
+			citySelect.innerHTML = "";
+			var placeholder = document.createElement("option");
+			placeholder.value = "";
+			placeholder.textContent = list.length ? getCheckoutText("checkout_city_placeholder", "انتخاب شهرستان") : code ? getCheckoutText("checkout_city_unavailable", "فهرست شهرستان‌های این استان در دسترس نیست") : getCheckoutText("checkout_city_prompt", "ابتدا استان را انتخاب کنید");
+			placeholder.setAttribute("data-jluxe-city-placeholder", "");
+			citySelect.appendChild(placeholder);
+			list.forEach(function (name) {
+				var option = document.createElement("option");
+				option.value = name;
+				option.textContent = name;
+				citySelect.appendChild(option);
+			});
+			var match = candidate && findOption(Array.prototype.slice.call(citySelect.options), [candidate.value, candidate.text]);
+			if (match) citySelect.value = match.value;
+			else if (candidate && !cityBelongsElsewhere(candidate, mapKey)) {
+				var legacy = document.createElement("option");
+				legacy.value = candidate.value;
+				legacy.textContent = candidate.text || candidate.value;
+				legacy.setAttribute("data-jluxe-saved-location", "");
+				citySelect.appendChild(legacy);
+				citySelect.value = legacy.value;
+			}
+			lastKnownCity = captureCity();
+			setDisabled(!code || citySelect.options.length < 2);
+			refreshSelect(stateSelect);
+			refreshSelect(citySelect);
+			var cityValueChanged = !!(candidate && candidate.value !== citySelect.value);
+			if ((cityValueChanged && mode !== "initial") || (!checkoutForm && mode !== "initial")) dispatchChange(citySelect);
+			return list;
+		}
+		function syncProvince(mode, candidateOverride) {
+			var code = province();
+			var priorCandidate = candidateOverride || captureCity();
+			var list = provinceCities(code);
+			var signature = list.join("\u0000");
+			var numericCities = pwsProvinceCities(code);
+			var changed = code !== activeProvince;
+			if (numericCities.length && renderedPwsProvince === code) {
+				refreshSelect(stateSelect);
+				restoreSavedCityWhenReady();
+				return false;
+			}
+			if (numericCities.length && renderedPwsProvince !== code) {
+				activeProvince = code;
+				externalAwaiting = null;
+				rebuildPwsOptions(code, priorCandidate, mode || "valid");
+				restoreSavedCityWhenReady();
+				return true;
+			}
+			if (!changed && code === renderedProvince && signature === renderedSignature) {
+				refreshSelect(stateSelect);
+				restoreSavedCityWhenReady();
+				return false;
+			}
+			activeProvince = code;
+			if (code && isNumericProvince(code) && !numericCities.length) {
+				if (realOptions().length) {
+					externalAwaiting = null;
+					setDisabled(false);
+					renderedProvince = code;
+					renderedPwsProvince = null;
+					renderedSignature = signature;
+					if (priorCandidate) selectCandidate(priorCandidate, true);
+					refreshSelect(citySelect);
+				} else {
+					rebuildLocal(code, priorCandidate, mode || "valid");
+					setDisabled(false);
+				}
+				externalAwaiting = { province: code, signature: citySignature(), candidate: priorCandidate || captureCity() };
+				triggerProviderCityLoad();
+			} else if (code && externalControl(code)) {
+				if (optionsMatchProvince(list) || (externalProvinceChange && externalProvinceChange.province === code && citySignature() !== externalProvinceChange.signature && realOptions().length)) {
+					writeCityCache(code, realOptionSnapshot());
+					externalAwaiting = null;
+					setDisabled(false);
+					renderedProvince = code;
+					renderedSignature = signature;
+					if (priorCandidate && !selectCandidate(priorCandidate, true)) {
+						var candidateIsOtherProvince = cityBelongsElsewhere(priorCandidate, provinceMapKey(code));
+						if (candidateIsOtherProvince) citySelect.value = "";
+					}
+					refreshSelect(stateSelect);
+					restoreSavedCityWhenReady();
+					refreshOpenCity(false);
+				} else {
+					startExternalLoad(code, priorCandidate);
+				}
+			} else if (code && readCityCache(code).length && externalControl(code)) {
+				installCachedOptions(code, readCityCache(code), priorCandidate);
+			} else {
+				rebuildLocal(code, priorCandidate, mode || "valid");
+				restoreSavedCityWhenReady();
+			}
+			externalProvinceChange = null;
+			return true;
+		}
+		function handleProvinceEvent(event) {
+			var identity = event && event.originalEvent || event;
+			if (identity && (typeof identity === "object" || typeof identity === "function")) {
+				if (handledProvinceEvents.has(identity)) return;
+				handledProvinceEvents.add(identity);
+			}
+			observedProvince = province();
+			refreshSelect(stateSelect);
+			if (savedCityAwaiting && savedCityAwaiting.province !== observedProvince) savedCityAwaiting = null;
+			syncProvince("valid");
+			observedCityValue = String(citySelect.value || "");
+		}
+		function reconcileSilentCityValue(forceDispatch) {
+			var code = province();
+			var candidate = captureCity();
+			if (!code) return false;
+			if (!candidate) {
+				lastKnownCity = null;
+				observedCityValue = String(citySelect.value || "");
+				refreshSelect(citySelect);
+				if (forceDispatch) dispatchChange(citySelect);
+				return true;
+			}
+			if (externalAwaiting && externalAwaiting.province === code) {
+				externalAwaiting.candidate = candidate;
+				return true;
+			}
+			var before = String(citySelect.value || "");
+			var match = selectedOption([candidate.value, candidate.text]);
+			if (match) citySelect.value = match.value;
+			else if (cityBelongsElsewhere(candidate, provinceMapKey(code))) citySelect.value = "";
+			else if (!selectedOption([candidate.value])) {
+				var legacy = document.createElement("option");
+				legacy.value = candidate.value;
+				legacy.textContent = candidate.text || candidate.value;
+				legacy.setAttribute("data-jluxe-saved-location", "");
+				citySelect.appendChild(legacy);
+				citySelect.value = legacy.value;
+			}
+			refreshSelect(citySelect);
+			observedCityValue = String(citySelect.value || "");
+			if (forceDispatch || before !== observedCityValue) dispatchChange(citySelect);
+			return true;
+		}
+		function detectSilentAutofill(forceDispatch) {
+			var value = province();
+			var cityValue = String(citySelect.value || "");
+			if (value !== observedProvince) {
+				if (checkoutForm && value && !stateExplicitlyChosen) {
+					rejectSilentProvince();
+					return true;
+				}
+				observedProvince = value;
+				var candidate = captureCity();
+				syncProvince("valid", candidate);
+				refreshSelect(stateSelect);
+				observedCityValue = String(citySelect.value || "");
+				if (forceDispatch) dispatchChange(stateSelect);
+				return true;
+			}
+			if (cityValue !== observedCityValue) {
+				observedCityValue = cityValue;
+				reconcileSilentCityValue(true);
+			}
+			if (value) {
+				if (externalAwaiting && externalAwaiting.province === value) return false;
+				if (externalControl(value) && !realOptions().length && !readCityCache(value).length) startExternalLoad(value, captureCity());
+				else if (!externalControl(value)) syncProvince("valid", captureCity());
+				else syncExternalOptions();
+			}
+			return false;
+		}
+		function ensureBeforeCityOpen() {
+			detectSilentAutofill(true);
+			var code = province();
+			if (code) syncProvince("valid", lastKnownCity || captureCity());
+		}
+		function onCityInteraction(event) {
+			var target = event.target;
+			if (!(target === citySelect || target === cityRow || (target && target.closest && target.closest(".select2-container")))) return;
+			ensureBeforeCityOpen(event);
+		}
+		function createLocationPicker() {
+			if (!checkoutForm || pair.stateId !== "billing_state" || !stateSelect.parentNode || !citySelect.parentNode) return null;
+			if (stateSelect.getAttribute("data-jluxe-location-picker") === "1") return window.jluxeLocationPicker || null;
+			stateSelect.setAttribute("data-jluxe-location-picker", "1");
+			citySelect.setAttribute("data-jluxe-location-picker", "1");
+			[stateSelect, citySelect].forEach(function (select) {
+				select.classList.add("jluxe-location-native-select");
+				select.setAttribute("autocomplete", "new-password");
+				select.setAttribute("tabindex", "-1");
+				select.setAttribute("aria-hidden", "true");
+				select.setAttribute("data-jluxe-location-autofill-guard", "");
+				var adjacent = select.nextElementSibling;
+				if (adjacent && adjacent.classList.contains("select2-container")) {
+					adjacent.setAttribute("data-jluxe-location-select2-hidden", "");
+					adjacent.hidden = true;
+				}
+			});
+
+			function rowFor(select) { return select.closest(".form-row") || select.parentElement; }
+			function insertAfterField(select, button) {
+				var row = rowFor(select);
+				var wrapper = select.closest(".woocommerce-input-wrapper");
+				var anchor = wrapper || select;
+				if (anchor.parentNode) anchor.parentNode.insertBefore(button, anchor.nextSibling);
+				if (row) row.classList.add("jluxe-location-picker-row");
+			}
+			function makeTrigger(kind, select, label) {
+				var button = document.createElement("button");
+				button.type = "button";
+				button.className = "jluxe-location-trigger";
+				button.setAttribute("data-jluxe-location-trigger", kind);
+				button.setAttribute("aria-haspopup", "dialog");
+				button.setAttribute("aria-expanded", "false");
+				button.setAttribute("aria-label", "انتخاب " + label);
+				button.setAttribute("aria-required", select.required ? "true" : "false");
+				button.innerHTML = '<span data-jluxe-location-value></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>';
+				insertAfterField(select, button);
+				return button;
+			}
+			var stateTrigger = makeTrigger("state", stateSelect, "استان");
+			var cityTrigger = makeTrigger("city", citySelect, "شهر");
+			var layer = document.createElement("div");
+			layer.className = "jluxe-location-picker-layer";
+			layer.hidden = true;
+			layer.setAttribute("data-jluxe-location-picker-panel", "");
+			layer.innerHTML = '<div class="jluxe-location-picker-backdrop" data-jluxe-location-close></div><section class="jluxe-location-picker-panel" role="dialog" aria-modal="true" aria-labelledby="jluxe-location-picker-title"><header class="jluxe-location-picker-header"><h2 id="jluxe-location-picker-title" data-jluxe-location-title></h2><button type="button" class="jluxe-location-picker-close" aria-label="بستن" data-jluxe-location-close>×</button></header><label class="jluxe-location-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input type="search" autocomplete="off" inputmode="search" enterkeyhint="search" data-jluxe-location-search></label><div class="jluxe-location-picker-list" role="listbox" data-jluxe-location-options></div><p class="jluxe-location-empty" hidden data-jluxe-location-empty>موردی پیدا نشد.</p><p class="jluxe-location-loading" hidden data-jluxe-location-loading role="status" aria-live="polite">در حال بارگذاری فهرست شهرها…</p></section>';
+			document.body.appendChild(layer);
+			var panel = layer.querySelector(".jluxe-location-picker-panel");
+			var title = layer.querySelector("[data-jluxe-location-title]");
+			var search = layer.querySelector("[data-jluxe-location-search]");
+			var optionsHost = layer.querySelector("[data-jluxe-location-options]");
+			var emptyState = layer.querySelector("[data-jluxe-location-empty]");
+			var loadingState = layer.querySelector("[data-jluxe-location-loading]");
+			var activeKind = "state";
+			var activeTrigger = null;
+			var pickerOptions = [];
+			var previousOverflow = "";
+			function fieldOptions(select, kind) {
+				var list = Array.prototype.slice.call(select.options || []).filter(function (option) {
+					return String(option.value || "") && !isPrompt(option);
+				}).map(function (option) { return { value: String(option.value), label: String(option.textContent || option.value).trim() }; });
+				if (kind === "city" && !list.length) {
+					list = provinceCities(province()).map(function (name) { return { value: name, label: name }; });
+				}
+				return list;
+			}
+			function cityMapPending() {
+				var currentState = province();
+				return hasProvinceValue() && !isNumericProvince(currentState) && !fieldOptions(citySelect, "city").length && !locationMapLoaded && !hasLocalizedCityMap && !!locationDataUrl;
+			}
+			function refreshButtons() {
+				var stateOption = stateSelect.options[stateSelect.selectedIndex];
+				var cityOption = citySelect.options[citySelect.selectedIndex];
+				stateTrigger.querySelector("[data-jluxe-location-value]").textContent = stateOption && stateSelect.value ? stateOption.textContent.trim() : "استان را انتخاب کنید";
+				cityTrigger.querySelector("[data-jluxe-location-value]").textContent = cityOption && citySelect.value && !isPrompt(cityOption) ? cityOption.textContent.trim() : (hasProvinceValue() ? "شهر را انتخاب کنید" : "ابتدا استان را انتخاب کنید");
+				cityTrigger.disabled = (citySelect.disabled && !cityMapPending()) || !hasProvinceValue();
+				cityTrigger.setAttribute("aria-disabled", cityTrigger.disabled ? "true" : "false");
+				[stateTrigger, cityTrigger].forEach(function (trigger) {
+					trigger.setAttribute("aria-invalid", rowFor(trigger === stateTrigger ? stateSelect : citySelect).classList.contains("woocommerce-invalid") ? "true" : "false");
+				});
+			}
+			function renderOptions() {
+				var query = normalizeLocationName(search.value);
+				var filtered = pickerOptions.filter(function (item) { return !query || normalizeLocationName(item.label).indexOf(query) !== -1; });
+				optionsHost.textContent = "";
+				filtered.forEach(function (item) {
+					var option = document.createElement("button");
+					option.type = "button";
+					option.className = "jluxe-location-picker-option";
+					option.setAttribute("role", "option");
+					option.setAttribute("aria-selected", String(item.value === (activeKind === "state" ? stateSelect.value : citySelect.value)));
+					option.textContent = item.label;
+					option.addEventListener("click", function () { choose(item); });
+					optionsHost.appendChild(option);
+				});
+				emptyState.hidden = filtered.length > 0 || optionsHost.dataset.loading === "1";
+				loadingState.hidden = optionsHost.dataset.loading !== "1";
+			}
+			function closePicker(restoreFocus) {
+				if (layer.hidden) return;
+				layer.hidden = true;
+				document.body.classList.remove("jluxe-location-picker-open");
+				document.body.style.overflow = previousOverflow;
+				if (activeTrigger) activeTrigger.setAttribute("aria-expanded", "false");
+				var trigger = activeTrigger;
+				activeTrigger = null;
+				search.value = "";
+				if (restoreFocus && trigger && trigger.focus) trigger.focus();
+			}
+			function openPicker(kind, trigger) {
+				if (kind === "city" && ((citySelect.disabled && !cityMapPending()) || !hasProvinceValue())) return;
+				activeKind = kind;
+				activeTrigger = trigger;
+				var select = kind === "state" ? stateSelect : citySelect;
+				title.textContent = kind === "state" ? "انتخاب استان" : "انتخاب شهر";
+				search.placeholder = kind === "state" ? "جستجوی استان..." : "جستجوی شهر...";
+				search.setAttribute("aria-label", search.placeholder);
+				pickerOptions = fieldOptions(select, kind);
+				if (kind === "state" && !pickerOptions.length) {
+					pickerOptions = Object.keys(provinceCodeByName).map(function (normalizedName) {
+						var code = provinceCodesByName[normalizedName];
+						return { value: code, label: normalizedName };
+					});
+				}
+				var mapPending = kind === "city" && cityMapPending();
+				if (mapPending) {
+					optionsHost.dataset.loading = "1";
+					loadingState.hidden = false;
+					emptyState.hidden = true;
+					preloadLocationMap().then(function () {
+						if (!layer.hidden && activeKind === "city") {
+							delete optionsHost.dataset.loading;
+							pickerOptions = fieldOptions(citySelect, "city");
+							renderOptions();
+						}
+					});
+				} else { delete optionsHost.dataset.loading; }
+				search.value = "";
+				renderOptions();
+				layer.hidden = false;
+				previousOverflow = document.body.style.overflow;
+				document.body.style.overflow = "hidden";
+				document.body.classList.add("jluxe-location-picker-open");
+				trigger.setAttribute("aria-expanded", "true");
+				// Deliberately do not focus the search input: the mobile keyboard opens
+				// only after the shopper taps that field themselves.
+				var selected = optionsHost.querySelector('[aria-selected="true"]');
+				if (selected && selected.focus) selected.focus({ preventScroll: true });
+			}
+			function addOption(select, value, label) {
+				var option = document.createElement("option");
+				option.value = String(value);
+				option.textContent = String(label || value);
+				option.setAttribute("data-jluxe-saved-location", "");
+				select.appendChild(option);
+				return option;
+			}
+			function choose(item) {
+				var kind = activeKind;
+				var select = kind === "state" ? stateSelect : citySelect;
+				var previous = select.value;
+				if (kind === "state") {
+					stateExplicitlyChosen = true;
+					explicitStateInteractionPending = false;
+					savedCityAwaiting = null;
+				}
+				if (!Array.prototype.some.call(select.options, function (option) { return option.value === item.value; })) addOption(select, item.value, item.label);
+				select.value = item.value;
+				if (kind === "city") {
+					setDisabled(false);
+					lastKnownCity = captureCity();
+					observedCityValue = String(citySelect.value || "");
+				}
+				refreshSelect(select);
+				if (kind === "city") dispatchCityChange();
+				else if (previous !== select.value || kind === "state") dispatchChange(select);
+				refreshButtons();
+				renderOptions();
+				closePicker(true);
+			}
+			stateTrigger.addEventListener("click", function () { openPicker("state", stateTrigger); });
+			cityTrigger.addEventListener("click", function () { openPicker("city", cityTrigger); });
+			search.addEventListener("input", renderOptions);
+			layer.addEventListener("click", function (event) {
+				if (event.target && event.target.hasAttribute("data-jluxe-location-close")) closePicker(true);
+			});
+			document.addEventListener("keydown", function (event) {
+				if (!layer.hidden && event.key === "Escape") { event.preventDefault(); closePicker(true); }
+			});
+			locationPickerRefresh = refreshButtons;
+			refreshButtons();
+			var observer = window.MutationObserver ? new MutationObserver(function () {
+				refreshButtons();
+				if (!layer.hidden) { pickerOptions = fieldOptions(activeKind === "state" ? stateSelect : citySelect, activeKind); renderOptions(); }
+			}) : null;
+			if (observer) {
+				observer.observe(stateSelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+				observer.observe(citySelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+			}
+			return {
+				refresh: refreshButtons,
+				setSavedLocation: function (location) {
+					location = location || {};
+					var stateValue = String(location.state == null ? "" : location.state).trim();
+					var stateName = String(location.stateName == null ? "" : location.stateName).trim();
+					var stateMatch = findOption(Array.prototype.slice.call(stateSelect.options), [stateValue, stateName]);
+					if (!stateMatch && (stateValue || stateName)) stateMatch = addOption(stateSelect, stateValue || stateName, stateName || stateValue);
+					var cityValue = String(location.city == null ? "" : location.city).trim();
+					var cityName = String(location.cityName == null ? "" : location.cityName).trim();
+					var cityValueBefore = String(citySelect.value || "");
+					stateExplicitlyChosen = true;
+					explicitStateInteractionPending = false;
+					savedCityAwaiting = { province: stateMatch ? String(stateMatch.value).toUpperCase() : "", city: cityValue, cityName: cityName };
+					if (stateMatch) {
+						var stateChanged = stateSelect.value !== stateMatch.value;
+						stateSelect.value = stateMatch.value;
+						observedProvince = province();
+						activeProvince = "";
+						// Build the dependent options only after the country and state values
+						// have settled, then notify integrations once with the completed pair.
+						syncProvince("valid", cityValue || cityName ? { value: cityValue, text: cityName || cityValue } : null);
+						if (stateChanged) dispatchChange(stateSelect);
+					}
+					var cityMatch = findOption(Array.prototype.slice.call(citySelect.options), [cityValue, cityName]);
+					if (!cityMatch && (cityValue || cityName)) cityMatch = addOption(citySelect, cityValue || cityName, cityName || cityValue);
+					if (cityMatch) {
+						var cityChanged = citySelect.value !== cityMatch.value;
+						citySelect.value = cityMatch.value;
+						savedCityAwaiting = null;
+									externalAwaiting = null;
+						setDisabled(false);
+						if (cityChanged || cityValueBefore !== cityMatch.value) dispatchCityChange();
+					}
+					// The saved pair is already complete; do not let the state change
+					// listener restart a provider wait after the synthetic saved option
+					// has made the real form value valid.
+					if (stateMatch && cityMatch) {
+						var completedProvince = province();
+					activeProvince = completedProvince;
+					renderedProvince = completedProvince;
+					renderedSignature = provinceCities(completedProvince).join("\u0000");
+							externalAwaiting = null;
+				}
+				refreshSelect(stateSelect);
+					refreshSelect(citySelect);
+					refreshButtons();
+					if (window.jQuery) window.jQuery(document.body).trigger("update_checkout");
+					else document.body.dispatchEvent(new CustomEvent("update_checkout", { bubbles: true }));
+					return !!(stateMatch && (cityMatch || !cityValue));
+				},
+			};
+		}
+		var pickerApi = createLocationPicker();
+		if (pickerApi && pickerApi.setSavedLocation) {
+			window.jluxeLocationPicker = pickerApi;
+		}
+		stateSelect.setAttribute("autocomplete", checkoutForm ? "new-password" : "off");
+		citySelect.setAttribute("autocomplete", checkoutForm ? "new-password" : "off");
+		function guardStateChange(event) {
+			if (acceptStateEvent(event) && event && event.type === "change") {
+				var code = province();
+				externalProvinceChange = code ? { province: code, signature: citySignature() } : null;
+				return true;
+			}
+			return !checkoutForm || !hasProvinceValue() || stateExplicitlyChosen;
+		}
+		stateSelect.addEventListener("input", guardStateChange, true);
+		stateSelect.addEventListener("change", guardStateChange, true);
+		stateSelect.addEventListener("keydown", markKeyboardStateInteraction, true);
+		if (checkoutForm) {
+			["input", "change", "paste", "focusout"].forEach(function (eventName) {
+				checkoutForm.addEventListener(eventName, function (event) {
+					if (event.target === stateSelect) {
+						guardStateChange(event);
+						return;
+					}
+					if (event.target === citySelect) return;
+					checkSilentProvince();
+					if (eventName === "input" || eventName === "paste") {
+						window.setTimeout(checkSilentProvince, 60);
+						window.setTimeout(checkSilentProvince, 250);
+					}
+				}, true);
+			});
+			checkoutForm.addEventListener("animationstart", function (event) {
+				if (event.animationName !== "jluxe-checkout-autofill-detect") return;
+				if (event.target === stateSelect) guardStateChange(event);
+				else if (event.target === citySelect) detectSilentAutofill(true);
+				else checkSilentProvince();
+			}, true);
+		}
+		document.addEventListener("paste", function (event) {
+			var target = event.target;
+			if (target && target.matches && target.matches('.select2-search__field[aria-controls*="billing_state-results"], .select2-search__field[aria-controls*="shipping_state-results"]')) {
+				event.preventDefault();
+			}
+		}, true);
+		document.addEventListener("beforeinput", function (event) {
+			var target = event.target;
+			if (event.inputType === "insertFromPaste" && target && target.matches && target.matches('.select2-search__field[aria-controls*="billing_state-results"], .select2-search__field[aria-controls*="shipping_state-results"]')) {
+				event.preventDefault();
+			}
+		}, true);
+		document.addEventListener("keydown", function (event) {
+			var target = event.target;
+			if ((event.ctrlKey || event.metaKey) && String(event.key || "").toLowerCase() === "v" && target && target.matches && target.matches('.select2-search__field[aria-controls*="billing_state-results"], .select2-search__field[aria-controls*="shipping_state-results"]')) {
+				event.preventDefault();
+			}
+		}, true);
+		citySelect.addEventListener("change", function () {
+			observedCityValue = String(citySelect.value || "");
+			lastKnownCity = captureCity();
+			refreshSelect(citySelect);
+		});
+		stateSelect.addEventListener("change", handleProvinceEvent);
+		stateSelect.addEventListener("input", handleProvinceEvent);
+		stateSelect.addEventListener("jluxe:apply-saved-location", function (event) {
+			stateExplicitlyChosen = true;
+			explicitStateInteractionPending = false;
+			var detail = event && event.detail || {};
+			savedCityAwaiting = { province: province(), city: detail.city, cityName: detail.cityName };
+			syncProvince("valid", captureCity());
+			restoreSavedCityWhenReady();
+		});
+		if (window.jQuery) {
+			window.jQuery(citySelect).on("change", function () {
+				observedCityValue = String(citySelect.value || "");
+				lastKnownCity = captureCity();
+			});
+			window.jQuery(stateSelect).on("change.jluxeProvinceGuard", function (event) {
+				if (!guardStateChange(event)) {
+					event.stopImmediatePropagation();
+					return;
+				}
+				handleProvinceEvent(event);
+			});
+			window.jQuery(stateSelect).on("select2:opening", function () { lockSearchFor(stateSelect); });
+			window.jQuery(stateSelect).on("select2:open", function () { lockSearchFor(stateSelect); });
+			window.jQuery(stateSelect).on("select2:close", function () {
+				explicitStateInteractionPending = false;
+				if (isTouchDevice()) lockSearchInput(lastSearchInputs[stateSelect.id] || searchInputFor(stateSelect), stateSelect);
+			});
+			window.jQuery(stateSelect).on("select2:select", function () {
+				// The change guard authorizes an actual result tap/key selection;
+				// a synthetic select2:select alone must not unlock autofilled data.
+				if (checkoutForm && !stateExplicitlyChosen) {
+					if (hasProvinceValue()) rejectSilentProvince();
+					return;
+				}
+				handleProvinceEvent();
+			});
+			window.jQuery(citySelect).on("select2:opening", function (event) { ensureBeforeCityOpen(event); lockSearchFor(citySelect); });
+			window.jQuery(citySelect).on("select2:open", function () { lockSearchFor(citySelect); });
+			window.jQuery(citySelect).on("select2:close", function () {
+				if (isTouchDevice()) lockSearchInput(lastSearchInputs[citySelect.id] || searchInputFor(citySelect), citySelect);
+			});
+		}
+		if (checkoutForm) {
+			["pointerdown", "touchstart", "focusin"].forEach(function (eventName) {
+				cityRow.addEventListener(eventName, onCityInteraction, true);
+			});
+		}
+		if (window.MutationObserver) {
+			var cityObserver = new MutationObserver(function () {
+				syncExternalOptions();
+				restoreSavedCityWhenReady();
+				if (locationPickerRefresh) locationPickerRefresh();
+			});
+			cityObserver.observe(citySelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+		}
+		locationMapListeners.push(function () {
+			if (province()) syncProvince("valid", lastKnownCity || captureCity());
+			if (locationPickerRefresh) locationPickerRefresh();
+		});
+		if (checkoutForm && !stateExplicitlyChosen && hasProvinceValue()) {
+			// Ignore values silently filled by the mobile keyboard/address clipboard.
+			// Saved-address cards re-apply their own province through the explicit
+			// jluxe:apply-saved-location event after this script initializes.
+			rejectSilentProvince();
+		}
+		if (province()) {
+			syncProvince("initial", captureCity());
+			if (externalAwaiting && !realOptions().length) dispatchChange(stateSelect);
+		} else {
+			rebuildLocal("", null, "initial");
+		}
+		observedCityValue = String(citySelect.value || "");
+		lastKnownCity = captureCity();
+		if (checkoutForm) {
+			window.addEventListener("pageshow", function (event) {
+				if (event && event.persisted) {
+					observedProvince = province();
+					if (observedProvince) {
+						syncProvince("valid", captureCity());
+					}
+				}
+			});
+		}
 	});
 })();
-
 /**
  * پیش‌نمایش عکس‌های دیگرِ محصول روی کارت (woocommerce/content-product.php):
  * هاور (دسکتاپ) یا لمس طولانی (موبایل) یک ردیف تامبنیل کوچیک پایین عکس
@@ -2511,6 +3575,13 @@ function jluxeEnhanceShopSort(root) {
 		window.jluxeCloseSuggestedProductsModal = null;
 	}
 
+	function shouldAutoOpenSuggestions(button) {
+		// A product-card plus is a quick action in the product grid. On mobile
+		// the suggested-products sheet would cover the fixed navigation and
+		// trap focus, making the menu feel dead immediately after the add.
+		return !(window.innerWidth < 768 && button && button.classList && button.classList.contains("jluxe-product-card-cta"));
+	}
+
 	function mountAndOpenSuggestedModal(html, revision, sourceButton, queueError) {
 		if (!html) { discardSuggestedModal(); return null; }
 		if (typeof window.jluxeMountSuggestedModal !== "function") { return null; }
@@ -2532,7 +3603,7 @@ function jluxeEnhanceShopSort(root) {
 		return fresh;
 	}
 
-	function refreshNativeAddSnapshot(productId, revision) {
+	function refreshNativeAddSnapshot(productId, revision, sourceButton) {
 		var cart = window.JLuxeThemeSettings && window.JLuxeThemeSettings.cart;
 		if (!cart || !cart.ajaxUrl || !productId || typeof window.jluxeCartPost !== "function") {
 			if (revision === cartFeedbackRevision) {
@@ -2556,8 +3627,8 @@ function jluxeEnhanceShopSort(root) {
 			}
 			var snapshot = response.data;
 			window.dispatchEvent(new CustomEvent("jluxe:cart-updated", { detail: snapshot }));
-			if (typeof snapshot.suggested_html === "string" && snapshot.suggested_html) {
-				mountAndOpenSuggestedModal(snapshot.suggested_html, revision);
+			if (typeof snapshot.suggested_html === "string" && snapshot.suggested_html && shouldAutoOpenSuggestions(sourceButton)) {
+				mountAndOpenSuggestedModal(snapshot.suggested_html, revision, sourceButton);
 			} else {
 				discardSuggestedModal();
 			}
@@ -2756,6 +3827,29 @@ function jluxeEnhanceShopSort(root) {
 		}, 420);
 	}
 
+	document.addEventListener("click", function (event) {
+		var target = event.target && event.target.closest ? event.target.closest(".jluxe-product-card-cta.add_to_cart_button") : null;
+		if (!target || window.innerWidth >= 768 || target.classList.contains("is-unavailable") || target.classList.contains("disabled") || target.disabled || target.getAttribute("aria-disabled") === "true") return;
+		if (target._jluxeBusyTimer) { window.clearTimeout(target._jluxeBusyTimer); target._jluxeBusyTimer = null; }
+		if (target._jluxeBusyObserver) { target._jluxeBusyObserver.disconnect(); target._jluxeBusyObserver = null; }
+		target.setAttribute("aria-busy", "true");
+		if (window.MutationObserver) {
+			target._jluxeBusyObserver = new MutationObserver(function () {
+				if (!target.classList.contains("loading")) {
+					target.removeAttribute("aria-busy");
+					target._jluxeBusyObserver.disconnect();
+					target._jluxeBusyObserver = null;
+				}
+			});
+			target._jluxeBusyObserver.observe(target, { attributes: true, attributeFilter: ["class"] });
+		}
+		target._jluxeBusyTimer = window.setTimeout(function () {
+			target.removeAttribute("aria-busy");
+			if (target._jluxeBusyObserver) { target._jluxeBusyObserver.disconnect(); target._jluxeBusyObserver = null; }
+			target._jluxeBusyTimer = null;
+		}, 6000);
+	}, true);
+
 	window.jQuery(document.body).on("added_to_cart", function (event, fragments, cartHash, $button, cartSnapshot) {
 		var feedbackRevision = ++cartFeedbackRevision;
 		var button = $button && $button.length ? $button[0] : null;
@@ -2789,9 +3883,9 @@ function jluxeEnhanceShopSort(root) {
 		var fromSuggestion = !!(button && button.closest("[data-jluxe-suggested-modal], .jluxe-variant-modal-backdrop[data-jluxe-from-suggested='1']"));
 		var hasSuggestionPayload = !!(cartSnapshot && typeof cartSnapshot.suggested_html === "string");
 		var suggestedHtml = !fromSuggestion && hasSuggestionPayload ? cartSnapshot.suggested_html : "";
-		if (suggestedHtml) {
+		if (suggestedHtml && shouldAutoOpenSuggestions(button)) {
 			mountAndOpenSuggestedModal(suggestedHtml, feedbackRevision, button, cartSnapshot.queued_add_error);
-		} else if (hasSuggestionPayload && !fromSuggestion) {
+		} else if ((suggestedHtml || hasSuggestionPayload) && !fromSuggestion) {
 			discardSuggestedModal();
 		}
 		if (!button || button.dataset.jluxeCompactAdd !== "1") showToast("✓ به سبد اضافه شد", {
@@ -2805,6 +3899,9 @@ function jluxeEnhanceShopSort(root) {
 		(بجِ سبد/مینی‌کارت توسطِ رویدادِ jluxe:cart-updatedِ همین هندلر —
 		چند خط پایین‌تر — از مسیرِ REST رفرش می‌شود.) */
 		if (button && button.classList && button.classList.contains("add_to_cart_button")) {
+			if (button._jluxeBusyTimer) { window.clearTimeout(button._jluxeBusyTimer); button._jluxeBusyTimer = null; }
+			if (button._jluxeBusyObserver) { button._jluxeBusyObserver.disconnect(); button._jluxeBusyObserver = null; }
+			button.removeAttribute("aria-busy");
 			if (button._jluxeAddedTimer) { window.clearTimeout(button._jluxeAddedTimer); button._jluxeAddedTimer = null; }
 			if (button.dataset.jluxeOrigHtml === undefined) { button.dataset.jluxeOrigHtml = button.innerHTML; }
 			button.classList.add("jluxe-btn-added");
@@ -2815,19 +3912,20 @@ function jluxeEnhanceShopSort(root) {
 				button.setAttribute("aria-label", "افزودن به سبد خرید");
 				button.innerHTML = button.dataset.jluxeOrigHtml;
 				button._jluxeAddedTimer = null;
-			}, 2200);
+			}, 1800);
 		}
 		/* Our endpoint already returns the post-add cart snapshot and fresh suggestions.
 		 * Native WooCommerce loop adds have no such payload, so one read-only op=get
 		 * returns both in a single request; it never adds the product a second time. */
 		if (!fromSuggestion && !hasSuggestionPayload) {
-			refreshNativeAddSnapshot(productIdFromButton(button), feedbackRevision);
+			refreshNativeAddSnapshot(productIdFromButton(button), feedbackRevision, button);
 		} else {
 			window.dispatchEvent(new CustomEvent("jluxe:cart-updated", { detail: cartSnapshot || null }));
 		}
 	});
 })();
 
+/* @jluxe-bundle:product:start */
 /*
  * R73: پاپ‌آپِ «ثبت دیدگاه» — فرمِ واقعیِ ووکامرس (#review_form_wrapper با
  * ستارهٔ کلی + ستاره‌های معیارها از تنظیماتِ پوسته) به‌صورتِ Progressive
@@ -3072,6 +4170,7 @@ function jluxeEnhanceShopSort(root) {
 		});
 	}
 })();
+/* @jluxe-bundle:product:end */
 
 /**
  * پاپ‌آپِ «محصولات پیشنهادی» — HTML سمتِ سرور رندر می‌شود، اما این ماژول
@@ -4115,38 +5214,7 @@ function jluxeEnhanceShopSort(root) {
 	});
 })();
 
-/**
- * سینکِ لایه‌ی رقمِ فارسیِ روی input[type=number].qty (تعداد قابل‌تغییر —
- * quantity-input.php + globals.css). چون ممکنه input دیرتر (مودالِ
- * افزودنِ سریع، AJAX) به DOM اضافه بشه، به‌جای querySelectorAll یک‌باره
- * روی document با delegation گوش می‌دیم — هر inputای که بعداً هم اضافه
- * بشه پوشش داده می‌شه. دو رویداد لازمه: "input" برای تایپِ دستی/اسپینرِ
- * بومیِ مرورگر، "change" برای وقتی دکمه‌های +/- بالای همین فایل مقدار رو
- * با جاوااسکریپت ست می‌کنن و change رو dispatch می‌کنن (که خودش رویدادِ
- * input رو تولید نمی‌کنه).
- */
-(function () {
-	var faDigitsMap = { "0": "۰", "1": "۱", "2": "۲", "3": "۳", "4": "۴", "5": "۵", "6": "۶", "7": "۷", "8": "۸", "9": "۹" };
-	function toFaDigits(value) {
-		return String(value).replace(/[0-9]/g, function (d) {
-			return faDigitsMap[d];
-		});
-	}
-	function syncOverlay(input) {
-		var wrap = input.closest("[data-jluxe-qty-fa-wrap]");
-		var overlay = wrap && wrap.querySelector("[data-jluxe-qty-fa]");
-		if (overlay) {
-			overlay.textContent = toFaDigits(input.value || "0");
-		}
-	}
-	["input", "change"].forEach(function (eventName) {
-		document.addEventListener(eventName, function (event) {
-			if (event.target.matches && event.target.matches(".jluxe-qty-fa-input")) {
-				syncOverlay(event.target);
-			}
-		});
-	});
-})();
+
 
 /**
  * کنترلِ تعدادِ نوارهای چسبانِ موبایل (چیدمانِ پیش‌فرض و classic).
@@ -4876,101 +5944,50 @@ function jluxeEnhanceShopSort(root) {
 /* @jluxe-bundle:product:end */
 /* @jluxe-bundle:cart-checkout:start */
 
-/**
- * R307 — کد پستی فقط برای نرخِ انتخاب‌شدهٔ ادارهٔ پست لازم است.
- * فیلدها در HTML پایه اختیاری می‌مانند؛ هنگام انتخاب Post، فقط فیلدِ مقصد
- * (billing یا shipping) در مرورگر required می‌شود. نرخ و مبلغ WooCommerce
- * دست‌کاری نمی‌شوند و الزامِ سمتِ سرور هم جداگانه اعمال می‌شود.
- */
+/** Keep postcode optional in every checkout state and expose the postal-shipping guidance. */
 (function () {
 	var form = document.querySelector("form.checkout");
-	if (!form) {
-		return;
-	}
+	if (!form) return;
 
-	function postcodeRequiredForPost() {
-		var settings = window.JLuxeThemeSettings && window.JLuxeThemeSettings.cartCheckout;
-		var value = settings && settings.require_postcode_for_post;
-		return false !== value && 0 !== value && "0" !== value;
-	}
-
-	function selectedPostRate() {
-		return form.querySelectorAll('input.shipping_method:checked[data-jluxe-shipping-kind="post"]').length > 0;
-	}
-
-	function setPostcodeRequired(input, required, placeholder) {
-		if (!input) {
-			return;
-		}
-
-		input.setAttribute("placeholder", placeholder);
+	function keepPostcodeGuidance(input) {
+		if (!input) return;
+		input.required = false;
+		input.removeAttribute("required");
+		input.removeAttribute("aria-required");
+		input.setAttribute("placeholder", "برای ارسال پستی کد پستی الزامی می‌باشد");
 		var row = input.closest(".form-row");
-		if (row) {
-			row.classList.toggle("validate-required", required);
-			row.classList.toggle("validate-optional", !required);
-			if (!required) {
-				row.classList.remove("woocommerce-invalid", "woocommerce-invalid-required-field");
-			}
-		}
-		input.required = required;
-		if (required) {
-			input.setAttribute("aria-required", "true");
-		} else {
-			input.removeAttribute("aria-required");
-		}
-
-		var label = row ? row.querySelector("label") : null;
-		if (!label) {
-			return;
-		}
+		if (!row) return;
+		row.classList.remove("validate-required", "woocommerce-invalid", "woocommerce-invalid-required-field");
+		row.classList.add("validate-optional");
+		var label = row.querySelector("label");
+		if (!label) return;
 		var requiredMarker = label.querySelector(".required");
+		if (requiredMarker) requiredMarker.remove();
 		var optionalMarker = label.querySelector(".optional");
-		if (required) {
-			if (optionalMarker) {
-				optionalMarker.remove();
-			}
-			if (!requiredMarker) {
-				requiredMarker = document.createElement("abbr");
-				requiredMarker.className = "required";
-				requiredMarker.title = "الزامی";
-				requiredMarker.setAttribute("aria-hidden", "true");
-				requiredMarker.textContent = "*";
-				label.appendChild(document.createTextNode(" "));
-				label.appendChild(requiredMarker);
-			}
+		var guidance = "برای ارسال پستی کد پستی الزامی می‌باشد";
+		if (label.textContent.indexOf(guidance) !== -1) {
+			if (optionalMarker) optionalMarker.remove();
 		} else {
-			if (requiredMarker) {
-				requiredMarker.remove();
-			}
 			if (!optionalMarker) {
 				optionalMarker = document.createElement("span");
 				optionalMarker.className = "optional";
-				optionalMarker.textContent = " (اختیاری)";
 				label.appendChild(optionalMarker);
 			}
+			optionalMarker.textContent = " (اختیاری — " + guidance + ")";
 		}
 	}
 
-	function updatePostcodeRequirement() {
-		var postcodeSettingEnabled = postcodeRequiredForPost();
-		var needsPostcode = postcodeSettingEnabled && selectedPostRate();
-		var placeholder = postcodeSettingEnabled
-			? "برای ارسال پستی، کد پستی الزامی است"
-			: "کد پستی (اختیاری)";
-		var billingPostcode = form.querySelector('input[name="billing_postcode"]');
-		var shippingPostcode = form.querySelector('input[name="shipping_postcode"]');
-		var shipToDifferent = form.querySelector('#ship-to-different-address-checkbox, input[name="ship_to_different_address"]');
-		var useShippingAddress = !!(shipToDifferent && shipToDifferent.checked && shippingPostcode);
-
-		setPostcodeRequired(billingPostcode, needsPostcode && !useShippingAddress, placeholder);
-		setPostcodeRequired(shippingPostcode, needsPostcode && useShippingAddress, placeholder);
+	function updatePostcodeGuidance() {
+		keepPostcodeGuidance(form.querySelector('input[name="billing_postcode"]'));
+		keepPostcodeGuidance(form.querySelector('input[name="shipping_postcode"]'));
 	}
 
-	document.addEventListener("change", updatePostcodeRequirement, true);
+	document.addEventListener("change", updatePostcodeGuidance, true);
 	if (window.jQuery) {
-		window.jQuery(document.body).on("updated_checkout", updatePostcodeRequirement);
+		window.jQuery(document.body).on("updated_checkout", updatePostcodeGuidance);
+		window.jQuery(document.body).on("jluxe:shipping-restored", updatePostcodeGuidance);
 	}
-	updatePostcodeRequirement();
+	updatePostcodeGuidance();
 })();
 
 /**
@@ -4989,7 +6006,24 @@ function jluxeEnhanceShopSort(root) {
 	var revealTimer = null;
 
 	function isEditableCheckoutField(target) {
-		if (!target || !form.contains(target) || target.nodeType !== 1) {
+		if (!target || target.nodeType !== 1) {
+			return false;
+		}
+		var isInCheckoutForm = form.contains(target);
+		if (
+			!isInCheckoutForm &&
+			target.matches("input.select2-search__field") &&
+			target.closest(".select2-container--open")
+		) {
+			// SelectWoo appends its searchable province/city dropdown to body,
+			// outside form.checkout. Its search input still belongs to this
+			// checkout if aria-controls points at a results list for a live form field.
+			var resultsId = target.getAttribute("aria-controls") || "";
+			var resultsMatch = resultsId.match(/^select2-(.+)-results$/);
+			var sourceSelect = resultsMatch ? document.getElementById(resultsMatch[1]) : null;
+			isInCheckoutForm = !!(sourceSelect && form.contains(sourceSelect));
+		}
+		if (!isInCheckoutForm) {
 			return false;
 		}
 		var tagName = target.tagName;
@@ -5037,6 +6071,15 @@ function jluxeEnhanceShopSort(root) {
 		var visibleBottom = viewportTop + viewportHeight;
 		var safeTop = viewportTop + Math.min(72, Math.max(28, viewportHeight * 0.12));
 		var safeBottom = visibleBottom - 28;
+		var actionBar = document.querySelector(
+			".jluxe-checkout-step-actions:not([hidden]), #jluxe-payment-submit .jluxe-checkout-place-order-row:not([hidden])"
+		);
+		if (actionBar && window.getComputedStyle(actionBar).position === "fixed") {
+			var actionRect = actionBar.getBoundingClientRect();
+			if (actionRect && actionRect.top < visibleBottom && actionRect.bottom > viewportTop) {
+				safeBottom = Math.min(safeBottom, actionRect.top - 16);
+			}
+		}
 		var delta = rect.bottom > safeBottom
 			? rect.bottom - safeBottom
 			: rect.top < safeTop
@@ -5076,8 +6119,10 @@ function jluxeEnhanceShopSort(root) {
 		}, 0);
 	}
 
-	form.addEventListener("focusin", handleFocusIn, true);
-	form.addEventListener("focusout", handleFocusOut, true);
+	// Use document delegation because SelectWoo's searchable dropdown lives
+	// under body rather than inside form.checkout.
+	document.addEventListener("focusin", handleFocusIn, true);
+	document.addEventListener("focusout", handleFocusOut, true);
 	if (window.visualViewport && "function" === typeof window.visualViewport.addEventListener) {
 		window.visualViewport.addEventListener("resize", queueReveal);
 		window.visualViewport.addEventListener("scroll", queueReveal);
@@ -5211,17 +6256,15 @@ function jluxeEnhanceShopSort(root) {
  * (فرمِ آدرس) و هم #jluxe-shipping-section (انتخابِ روشِ ارسال) مخفی
  * می‌شن — نه فقط #payment که قبلاً تنها چیزِ مخفی‌شده بود.
  *
- * همچنین طبقِ درخواستِ صریح، نه روشِ ارسال و نه روشِ پرداخت هیچ‌کدوم از
- * پیش انتخاب‌شده نیستن (woocommerce/cart/cart-shipping.php و
- * woocommerce/checkout/payment-method.php دیگه هیچ رادیویی رو pre-check
- * نمی‌کنن) — پس این‌جا هم قبلِ رفتنِ به مرحله‌ی بعد واقعاً چک می‌کنیم که
- * کاربر خودش یکی رو زده باشه، وگرنه پیغامِ خطای واقعی نشون می‌دیم.
+ * نرخ ارسال و چنددرگاهی از ابتدا پیش‌انتخاب نمی‌شوند؛ اما در حالت تک‌درگاهی،
+ * یک گزینهٔ فعال باید برای WooCommerce ارسال شود و به‌صورت روشن انتخاب می‌شود.
+ * انتخاب‌های صریحِ کاربر پس از تعویض fragment حفظ و پیش از ادامه اعتبارسنجی می‌شوند.
  *
- * چون #jluxe-shipping-section و #payment هر دو داخلِ #order_review
- * هستن و با هر AJAX ووکامرس (تغییرِ آدرس/روشِ ارسال → updated_checkout)
- * کاملاً از نو رندر می‌شن، وضعیتِ نمایش/مخفی‌بودن باید رویِ همون رویداد
- * دوباره اعمال بشه. دکمه‌های «ادامه»/«بازگشت» عمداً بیرونِ #order_review
- * (بلافاصله بعدش) قرار می‌گیرن تا خودِ همون AJAX پاکشون نکنه.
+ * #jluxe-shipping-section ابتدا در fragmentِ #order_review تولید می‌شود،
+ * سپس پایینِ فرم آدرس قرار می‌گیرد؛ با هر AJAX ووکامرس fragment جایگزین
+ * می‌شود، پس نرخ‌های ارسال و وضعیتِ مرحله را بعد از updated_checkout
+ * دوباره به محل/حالتِ درست برمی‌گردانیم. دکمه‌های «ادامه»/«بازگشت» عمداً
+ * بیرونِ #order_review می‌مانند تا خودِ همان AJAX پاکشان نکند.
  */
 (function () {
 	var form = document.querySelector("form.checkout");
@@ -5232,7 +6275,7 @@ function jluxeEnhanceShopSort(root) {
 	// #order_review دارد، ولی مرحله‌بندیِ دوگامیِ چک‌اوتِ جدید این‌جا
 	// معنی ندارد؛ اگر اجرا شود، #payment را مخفی و دکمه‌های اشتباهِ
 	// «بازگشت به سبد خرید»/«نهایی‌سازی سفارش» تزریق می‌کند.
-	if (!form || !orderReview || !window.jQuery || form.getAttribute("data-jluxe-checkout-flow") === "guided" || form.id === "pay_for_order") {
+	if (!form || !orderReview || !window.jQuery || form.id === "pay_for_order") {
 		return;
 	}
 
@@ -5241,6 +6284,9 @@ function jluxeEnhanceShopSort(root) {
 	var currentStep = "shipping";
 	var checkoutRefreshRequestCount = 0;
 	var checkoutRefreshPending = false;
+	var paymentFragmentState = null;
+	var explicitlyChosenShippingMethod = new Map();
+	var selectedPaymentMethod = null;
 	var customerDetails = document.getElementById("customer_details");
 	// آدرسِ واقعیِ سبدِ خرید — از inc/woocommerce.php (wc_get_cart_url())
 	// localize شده؛ قبلاً از یک لینکِ داخلِ #payment خونده می‌شد که دیگه
@@ -5304,9 +6350,83 @@ function jluxeEnhanceShopSort(root) {
 		applyStepVisibility();
 	}
 
-	// #jluxe-shipping-section/#payment داخل #order_review هستن و با هر
-	// AJAX از نو ساخته می‌شن، پس هر بار از DOM واقعی (نه یک متغیرِ ذخیره‌شده)
-	// خونده می‌شن.
+	// WooCommerce rebuilds the order-review fragment during address/rate
+	// refreshes. Keep its live shipping radios immediately below the address
+	// fields, then place the replacement fragment there again after each refresh.
+	function placeShippingMethodsBelowAddress() {
+		var orderReviewNode = document.getElementById("order_review");
+		var shippingSection = orderReviewNode && orderReviewNode.querySelector("#jluxe-shipping-section");
+		if (!shippingSection) shippingSection = document.getElementById("jluxe-shipping-section");
+		// The previous fragment lives outside #order_review after relocation.
+		// Keep only the fresh instance WooCommerce just injected.
+		document.querySelectorAll("#jluxe-shipping-section").forEach(function (section) {
+			if (section !== shippingSection) section.remove();
+		});
+		var addressAnchor = customerDetails || document.querySelector("[data-jluxe-address-selector]");
+		if (!shippingSection || !addressAnchor || !addressAnchor.parentNode) {
+			return;
+		}
+		if (shippingSection.previousElementSibling !== addressAnchor) {
+			addressAnchor.insertAdjacentElement("afterend", shippingSection);
+		}
+	}
+
+	// #jluxe-shipping-section بازسازی‌شده در #order_review fragment هست؛
+	// #payment هم ممکن است با هر AJAX عوض شود، پس هر دو را از DOM تازه می‌خوانیم.
+	function restoreExplicitShippingMethod() {
+		var section = document.getElementById("jluxe-shipping-section");
+		var radios = section ? section.querySelectorAll("input.shipping_method") : [];
+		var availableGroups = new Set();
+		Array.prototype.forEach.call(radios, function (radio) { availableGroups.add(radio.name); });
+		explicitlyChosenShippingMethod.forEach(function (value, name) {
+			var selected = Array.prototype.find.call(radios, function (radio) {
+				return radio.name === name && String(radio.value) === value;
+			});
+			if (selected) selected.checked = true;
+			else explicitlyChosenShippingMethod.delete(name); // Never silently select a different rate.
+		});
+		explicitlyChosenShippingMethod.forEach(function (_value, name) {
+			if (!availableGroups.has(name)) explicitlyChosenShippingMethod.delete(name);
+		});
+		window.jQuery(document.body).trigger("jluxe:shipping-restored");
+	}
+
+	function syncPaymentMethodSelection() {
+		var payment = document.getElementById("payment");
+		var radios = payment ? Array.prototype.filter.call(payment.querySelectorAll("input.payment_method"), function (radio) { return !radio.disabled; }) : [];
+		var marker = document.querySelector('[name="jluxe_payment_method_touched"]');
+		if (!radios.length) {
+			if (marker) marker.value = "0";
+			selectedPaymentMethod = null;
+			return;
+		}
+		var selected = null;
+		if (radios.length === 1) {
+			selected = radios[0];
+			selected.checked = true;
+			var onlyMethod = String(selected.value || "");
+			if (selectedPaymentMethod && selectedPaymentMethod !== onlyMethod) selectedPaymentMethod = null;
+			if (marker) marker.value = "1";
+		} else if (selectedPaymentMethod) {
+			selected = Array.prototype.find.call(radios, function (radio) { return String(radio.value) === selectedPaymentMethod; }) || null;
+			if (selected) {
+				selected.checked = true;
+				if (marker) marker.value = "1";
+			} else {
+				selectedPaymentMethod = null;
+				if (marker) marker.value = "0";
+			}
+		} else {
+			radios.forEach(function (radio) { radio.checked = false; });
+			if (marker) marker.value = "0";
+		}
+		radios.forEach(function (radio) {
+			var row = radio.closest("li");
+			var box = row && row.querySelector(".payment_box");
+			if (box) box.style.display = selected === radio ? "block" : "none";
+		});
+	}
+
 	function applyStepVisibility() {
 		var shippingSection = document.getElementById("jluxe-shipping-section");
 		var payment = document.getElementById("payment");
@@ -5320,18 +6440,19 @@ function jluxeEnhanceShopSort(root) {
 		// دکمه‌ی «پرداخت» + شرایط — حالا توی سایدبار، کنارِ «بازگشت»
 		// (inc/woocommerce.php: jluxe_render_payment_submit).
 		var paymentSubmit = document.getElementById("jluxe-payment-submit");
+		var backButton = getBackButton();
 		var noPaymentMethods = payment && payment.querySelector("[data-jluxe-no-payment-methods]");
 		var placeOrderButton = document.getElementById("place_order");
 		var paymentError = document.querySelector("[data-jluxe-payment-error]");
 		if (placeOrderButton) {
+			// Background total refresh disables stale submissions, but is not an
+			// order-submit operation; announce progress in the status text instead
+			// of showing a misleading spinner on the final payment button.
 			placeOrderButton.disabled = !!noPaymentMethods || checkoutRefreshPending;
-			if (checkoutRefreshPending) {
-				placeOrderButton.setAttribute("aria-busy", "true");
-			} else {
-				placeOrderButton.removeAttribute("aria-busy");
-			}
+			placeOrderButton.removeAttribute("aria-busy");
 		}
-		if (paymentError && checkoutRefreshPending) {
+		if (checkoutRefreshPending) {
+			paymentError = getOrCreatePaymentError();
 			paymentError.textContent = getCheckoutCopy(
 				"checkout_totals_updating",
 				"در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید."
@@ -5342,7 +6463,8 @@ function jluxeEnhanceShopSort(root) {
 			paymentError.hidden = true;
 			paymentError.removeAttribute("data-jluxe-checkout-refresh-pending");
 		}
-		if (paymentError && noPaymentMethods) {
+		if (noPaymentMethods) {
+			paymentError = getOrCreatePaymentError();
 			paymentError.textContent = getCheckoutCopy(
 				"checkout_no_payment_methods",
 				"در حال حاضر روش پرداختی در دسترس نیست؛ با پشتیبانی فروشگاه تماس بگیرید."
@@ -5354,9 +6476,8 @@ function jluxeEnhanceShopSort(root) {
 			paymentError.removeAttribute("data-jluxe-unavailable-gateway");
 		}
 		// بخش «آدرس تحویل» (inc/checkout-login.php) بیرونِ #customer_details
-		// رندر می‌شه، پس با مخفی‌شدنِ #customer_details به‌تنهایی مخفی نمی‌شه
-		// و در مرحله‌ی پرداخت بالای ستونِ پرداخت دیده می‌موند — مثلِ
-		// guided که کل پنلِ ارسال مخفی می‌شه، این‌جا هم باید مخفی بشه.
+		// رندر می‌شود، بنابراین با مخفی‌شدنِ #customer_details به‌تنهایی
+		// پنهان نمی‌شود؛ در مرحلهٔ پرداخت باید همراه پنل ارسال مخفی شود.
 		var addressSelector = document.querySelector("[data-jluxe-address-selector]");
 		var giftWrap = document.querySelector("[data-jluxe-gift-wrap]");
 		var showShipping = "shipping" === currentStep;
@@ -5380,6 +6501,9 @@ function jluxeEnhanceShopSort(root) {
 		}
 		if (paymentSubmit) {
 			paymentSubmit.hidden = showShipping;
+		}
+		if (backButton) {
+			backButton.hidden = "payment" !== currentStep;
 		}
 		if (actions) {
 			actions.hidden = !showShipping;
@@ -5415,12 +6539,71 @@ function jluxeEnhanceShopSort(root) {
 		return true;
 	}
 
+	function selectedPostcodeIssue() {
+		var shipToDifferent = form.querySelector("#ship-to-different-address-checkbox");
+		var prefix = shipToDifferent && shipToDifferent.checked ? "shipping" : "billing";
+		var postcode = form.querySelector('input[name="' + prefix + '_postcode"]');
+		if (!postcode) return null;
+		var value = String(postcode.value || "").trim().replace(/[۰-۹٠-٩]/g, function (digit) {
+			return String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10);
+		});
+		if (value === "1111111111") value = "";
+		if (!value || /^\d{10}$/.test(value)) return null;
+		return { input: postcode, invalid: true };
+	}
+
+	function showPostcodeIssue(issue) {
+		var addressSelector = form.querySelector("[data-jluxe-address-selector]");
+		if (addressSelector) {
+			var status = addressSelector.querySelector("[data-jluxe-address-selection-status]");
+			if (status) {
+				status.textContent = "کدپستی باید ۱۰ رقم باشد.";
+				status.hidden = false;
+				status.classList.add("is-error");
+				status.scrollIntoView({ behavior: "smooth", block: "center" });
+				return;
+			}
+		}
+		var control = issue.input;
+		if (!control) return;
+		var row = control.closest(".form-row");
+		var label = control.closest("label");
+		var error = document.createElement("p");
+		error.className = "jluxe-checkout-required-error";
+		error.setAttribute("role", "alert");
+		error.setAttribute("data-jluxe-required-error", "");
+		error.textContent = "کدپستی باید ۱۰ رقم باشد.";
+		control.setAttribute("aria-invalid", "true");
+		control.setAttribute("data-jluxe-required-error-field", "");
+		if (row) row.insertAdjacentElement("afterend", error);
+		else if (label) label.insertAdjacentElement("afterend", error);
+		else control.insertAdjacentElement("afterend", error);
+		error.scrollIntoView({ behavior: "smooth", block: "center" });
+		if (typeof control.focus === "function") control.focus();
+	}
+
 	function toggleError(selector, show) {
 		var el = document.querySelector(selector);
 		if (el) {
 			el.hidden = !show;
 		}
 		return el;
+	}
+
+	function getOrCreatePaymentError() {
+		var error = document.querySelector("[data-jluxe-payment-error]");
+		if (error) {
+			return error;
+		}
+		error = document.createElement("p");
+		error.setAttribute("data-jluxe-payment-error", "");
+		error.setAttribute("role", "alert");
+		error.className = "mb-2 text-caption text-error";
+		error.hidden = true;
+		var submitArea = document.getElementById("jluxe-payment-submit");
+		var form = document.querySelector("form.checkout");
+		(submitArea || form || document.body).insertBefore(error, (submitArea || form || document.body).firstChild);
+		return error;
 	}
 
 	function scrollCheckoutToTop() {
@@ -5458,7 +6641,36 @@ function jluxeEnhanceShopSort(root) {
 	actions.appendChild(toCartBtn);
 	actions.appendChild(nextBtn);
 	orderReview.insertAdjacentElement("afterend", actions);
-	var paymentBackBtn = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
+	function getBackButton() {
+		return document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
+	}
+
+	function focusStepContent(step) {
+		var container = "payment" === step
+			? document.getElementById("jluxe-payment-column") || document.getElementById("payment")
+			: customerDetails || document.getElementById("jluxe-shipping-section");
+		if (!container) {
+			return;
+		}
+		var target = container.querySelector("h1, h2, h3, h4, [data-jluxe-step-heading]");
+		if (!target) {
+			target = container.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
+		}
+		if (!target && "payment" === step) {
+			target = document.querySelector("[data-jluxe-payment-error]");
+		}
+		if (!target || typeof target.focus !== "function") {
+			return;
+		}
+		if (!target.matches("input, select, textarea, button, a, [tabindex]")) {
+			target.setAttribute("tabindex", "-1");
+		}
+		try {
+			target.focus({ preventScroll: true });
+		} catch (error) {
+			target.focus();
+		}
+	}
 
 	function goToPayment() {
 		currentStep = "payment";
@@ -5467,10 +6679,10 @@ function jluxeEnhanceShopSort(root) {
 		applyStepVisibility();
 		nextBtn.hidden = true;
 		toCartBtn.hidden = true;
-		if (paymentBackBtn) {
-			paymentBackBtn.hidden = false;
-		}
+		var backButton = getBackButton();
+		if (backButton) backButton.hidden = false;
 		scrollCheckoutToTop();
+		focusStepContent("payment");
 	}
 
 	function goToShipping() {
@@ -5480,11 +6692,11 @@ function jluxeEnhanceShopSort(root) {
 		applyStepVisibility();
 		nextBtn.hidden = false;
 		toCartBtn.hidden = false;
-		if (paymentBackBtn) {
-			paymentBackBtn.hidden = true;
-		}
+		var backButton = getBackButton();
+		if (backButton) backButton.hidden = true;
 		toggleError('[data-jluxe-payment-error]', false);
 		scrollCheckoutToTop();
+		focusStepContent("shipping");
 	}
 
 	/*
@@ -5502,59 +6714,115 @@ function jluxeEnhanceShopSort(root) {
 	 * woocommerce-invalid/woocommerce-invalid-required-field که CSS
 	 * قرمزِ globals.css روش سوار می‌شه) — نه یک اعتبارسنجیِ ابداعیِ جدید.
 	 */
-	function findFirstInvalidRequiredField() {
-		var checkoutSettings = window.JLuxeThemeSettings && window.JLuxeThemeSettings.cartCheckout;
-		var postcodeSetting = checkoutSettings && checkoutSettings.require_postcode_for_post;
-		var requirePostcodeForPost = false !== postcodeSetting && 0 !== postcodeSetting && "0" !== postcodeSetting;
-		var selectedPostMethod = form && form.querySelector('input.shipping_method:checked[data-jluxe-shipping-kind="post"]');
-		var shipToDifferentAddress = form && form.querySelector('#ship-to-different-address-checkbox, input[name="ship_to_different_address"]');
-		var useShippingAddress = !!(shipToDifferentAddress && shipToDifferentAddress.checked);
-		var destinationPostcode = form && form.querySelector(useShippingAddress ? '#shipping_postcode' : '#billing_postcode');
-		if (requirePostcodeForPost && selectedPostMethod && destinationPostcode && String(destinationPostcode.value || "").trim() === "") {
-			// A separately selected shipping address is validated on its own
-			// WooCommerce field below; never block it because billing postcode is empty.
-			if (useShippingAddress) {
-				var destinationPostcodeRow = destinationPostcode.closest(".form-row");
-				destinationPostcode.setAttribute("aria-invalid", "true");
-				if (destinationPostcodeRow) {
-					destinationPostcodeRow.classList.add("woocommerce-invalid", "woocommerce-invalid-required-field");
-				}
-				return destinationPostcodeRow || destinationPostcode;
-			}
-			var addressSelector = document.querySelector("[data-jluxe-address-selector]");
-			var addressStatus = addressSelector && addressSelector.querySelector("[data-jluxe-address-status]");
-			if (addressSelector) {
-				var checkedAddress = addressSelector.querySelector("[data-jluxe-address-option]:checked");
-				var checkedCard = checkedAddress && checkedAddress.closest("[data-jluxe-address-card]");
-				var editAddress = checkedCard && checkedCard.querySelector("[data-jluxe-address-edit]");
-				if (editAddress) {
-					editAddress.click();
-				} else {
-					var addressForm = addressSelector.querySelector("[data-jluxe-address-form]");
-					var addressToggle = addressSelector.querySelector("[data-jluxe-address-toggle]");
-					if (addressForm && addressForm.hidden && addressToggle) addressToggle.click();
-				}
-				var editablePostcode = addressSelector.querySelector('[data-jluxe-new-field="postcode"]');
-				if (editablePostcode) editablePostcode.focus();
-				else if (editAddress) editAddress.focus();
-				if (typeof addressSelector.scrollIntoView === "function") addressSelector.scrollIntoView({ behavior: "smooth", block: "center" });
-			}
-			if (addressStatus) {
-				addressStatus.textContent = "برای ارسال پستی، کد پستی نشانیِ انتخاب‌شده لازم است؛ اگر کد پستی ندارید، گزینهٔ «کد پستی خود را نمی‌دانم» را بزنید.";
-				addressStatus.hidden = false;
-				addressStatus.classList.add("is-error");
-				return addressStatus;
-			}
-			if (addressSelector) return addressSelector;
+	function asciiIranianMobileDigits(value) {
+		return String(value || "").replace(/[۰-۹٠-٩]/g, function (digit) {
+			return String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10);
+		});
+	}
+	function normalizeIranianMobile(value) {
+		var normalized = asciiIranianMobileDigits(value).replace(/[\s()\-]+/g, "");
+		if (/^09[0-9]{9}$/.test(normalized)) return normalized;
+		if (/^\+989[0-9]{9}$/.test(normalized)) return "0" + normalized.slice(3);
+		return "";
+	}
+	function isValidIranianMobile(value) { return !!normalizeIranianMobile(value); }
+	function mobileInputHasImmediateError(value) {
+		var compact = asciiIranianMobileDigits(value).replace(/[\s()\-]+/g, "");
+		return /[^0-9+]/.test(compact) || compact.length > 13 || compact.indexOf("+") > 0 || (compact.match(/\+/g) || []).length > 1;
+	}
+
+	function updateMobileFieldFeedback(field, validationMode) {
+		if (!field || field.name !== "billing_phone") return true;
+		var asciiValue = asciiIranianMobileDigits(field.value);
+		if (field.value !== asciiValue) field.value = asciiValue;
+		var raw = String(asciiValue || "").trim();
+		var normalized = normalizeIranianMobile(raw);
+		if (normalized) field.value = normalized;
+		var invalid = mobileInputHasImmediateError(raw) || (validationMode !== "input" && !!raw && !normalized);
+		var row = field.closest(".form-row") || field.parentElement;
+		var message = row && row.querySelector("[data-jluxe-mobile-validation]");
+		if (!message && row) {
+			message = document.createElement("span");
+			message.setAttribute("data-jluxe-mobile-validation", "");
+			message.className = "jluxe-mobile-validation-message";
+			message.setAttribute("role", "alert");
+			row.appendChild(message);
 		}
+		if (message) {
+			message.textContent = "تلفن معتبر نیست";
+			message.hidden = !invalid;
+			// Some checkout integrations leave their own phone error beside ours.
+			// Keep a single inline message under this field, including stale copies
+			// left behind when checkout fragments are refreshed.
+			if (row) {
+				row.querySelectorAll("[data-jluxe-mobile-validation], [data-jluxe-phone-error]").forEach(function (duplicate) {
+					if (duplicate !== message) duplicate.remove();
+				});
+			}
+		}
+		field.setAttribute("aria-invalid", invalid ? "true" : "false");
+		return !invalid;
+	}
+	document.addEventListener("input", function (event) {
+		if (event.target && event.target.name === "billing_phone") updateMobileFieldFeedback(event.target, "input");
+	}, true);
+	document.addEventListener("blur", function (event) {
+		if (event.target && event.target.name === "billing_phone") updateMobileFieldFeedback(event.target, "blur");
+	}, true);
+	document.addEventListener("submit", function (event) {
+		if (!event.target || !event.target.matches || !event.target.matches("form.checkout")) return;
+		var phoneField = document.getElementById("billing_phone");
+		if (phoneField && !updateMobileFieldFeedback(phoneField, "submit")) {
+			event.preventDefault();
+			phoneField.focus();
+		}
+	}, true);
+
+	function revealIdentityValidationField(field) {
+		var addressSelector = document.querySelector("[data-jluxe-address-selector]");
+		if (!addressSelector) return field;
+		var selectionStatus = addressSelector.querySelector("[data-jluxe-address-selection-status]");
+		var selectedInput = addressSelector.querySelector("[data-jluxe-address-option]:checked");
+		var selectedCard = selectedInput && selectedInput.closest("[data-jluxe-address-card]");
+		var message = field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim()
+			? "تلفن معتبر نیست"
+			: "نام، نام خانوادگی و شمارهٔ موبایل گیرنده باید کامل باشد؛ برای اصلاح، فرم نشانی را باز کنید.";
+		var editButton = selectedCard && selectedCard.querySelector("[data-jluxe-address-edit]");
+		var toggle = addressSelector.querySelector("[data-jluxe-address-toggle]");
+		if (editButton) editButton.click();
+		else if (toggle) toggle.click();
+		if (selectionStatus) {
+			selectionStatus.textContent = message;
+			selectionStatus.hidden = false;
+			selectionStatus.classList.add("is-error");
+			selectionStatus.setAttribute("role", "alert");
+		}
+		return field;
+	}
+
+	function findFirstInvalidRequiredField() {
 		if (!customerDetails || !window.jQuery) {
 			return null;
 		}
 		var $ = window.jQuery;
 		var $nativeFields = $(customerDetails).find("input, select, textarea").filter(":visible");
+		var billingPhone = document.getElementById("billing_phone");
+		if (billingPhone && String(billingPhone.value || "").trim()) {
+			var canonicalPhone = normalizeIranianMobile(billingPhone.value);
+			if (canonicalPhone) billingPhone.value = canonicalPhone;
+		}
 		var $firstNativeInvalid = null;
 		$nativeFields.each(function () {
 			var field = this;
+			if (field.name === "billing_phone" && String(field.value || "").trim() && !isValidIranianMobile(field.value)) {
+				updateMobileFieldFeedback(field, "submit");
+				field.setAttribute("aria-invalid", "true");
+				field.setAttribute("data-jluxe-format-invalid", "phone");
+				if (field.closest(".form-row")) field.closest(".form-row").classList.add("woocommerce-invalid");
+				if (!$firstNativeInvalid) $firstNativeInvalid = field.closest(".form-row") || field;
+				return;
+			}
+			if (field.name === "billing_phone") field.removeAttribute("data-jluxe-format-invalid");
 			if (typeof field.checkValidity !== "function" || false === field.willValidate) {
 				return;
 			}
@@ -5604,12 +6872,30 @@ function jluxeEnhanceShopSort(root) {
 		var identityFields = form.querySelectorAll("[data-jluxe-identity-field]");
 		for (var i = 0; i < identityFields.length; i++) {
 			var field = identityFields[i];
-			if (String(field.value || "").trim() === "") {
+			if (
+				field.getAttribute("data-jluxe-identity-required") === "1" &&
+				String(field.value || "").trim() === ""
+			) {
 				field.setAttribute("aria-invalid", "true");
 				field.classList.add("jluxe-identity-invalid");
-				return field.closest(".jluxe-checkout-addresses__field") || field;
+				return revealIdentityValidationField(field);
+			}
+			if (field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim() && !isValidIranianMobile(field.value)) {
+				field.setAttribute("aria-invalid", "true");
+				field.setAttribute("data-jluxe-format-invalid", "phone");
+				field.classList.add("jluxe-identity-invalid");
+				return revealIdentityValidationField(field);
+			}
+			if (field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim()) {
+				var canonicalIdentityPhone = normalizeIranianMobile(field.value);
+				if (canonicalIdentityPhone) {
+					field.value = canonicalIdentityPhone;
+					var billingPhoneTarget = document.getElementById("billing_phone");
+					if (billingPhoneTarget) billingPhoneTarget.value = canonicalIdentityPhone;
+				}
 			}
 			field.removeAttribute("aria-invalid");
+			field.removeAttribute("data-jluxe-format-invalid");
 			field.classList.remove("jluxe-identity-invalid");
 		}
 		// استان/شهر (billing_state/billing_city) در آکاردئونِ آدرس‌اند و ممکن
@@ -5617,35 +6903,142 @@ function jluxeEnhanceShopSort(root) {
 		// بررسی می‌شوند تا کاربر قبل از مرحلهٔ پرداخت بفهمد.
 		var stateField = document.getElementById("billing_state");
 		var cityField = document.getElementById("billing_city");
+		function locationValidationTarget(field) {
+			var addressSelector = document.querySelector("[data-jluxe-address-selector]");
+			if (!addressSelector) return field.closest(".form-row") || field;
+			var selectedInput = addressSelector.querySelector("[data-jluxe-address-option]:checked");
+			var selectedCard = selectedInput && selectedInput.closest("[data-jluxe-address-card]");
+			if (!selectedCard && addressSelector.querySelector("[data-jluxe-address-card]")) {
+				var selectionStatus = addressSelector.querySelector("[data-jluxe-address-selection-status]");
+				if (selectionStatus) {
+					selectionStatus.textContent = "برای ادامه، یک نشانی ذخیره‌شده را انتخاب کنید یا آدرس جدید وارد کنید.";
+					selectionStatus.hidden = false;
+					selectionStatus.classList.add("is-error");
+				}
+				if (typeof addressSelector.scrollIntoView === "function") addressSelector.scrollIntoView({ behavior: "smooth", block: "center" });
+				return selectionStatus || addressSelector;
+			}
+			if (selectedCard) {
+				// Validation must not synthesize a click on the card's edit button:
+				// doing so unexpectedly opens the address dialog when customers only
+				// press “next”. Keep the error in the visible selector and let them
+				// choose whether to open the editor.
+				var selectionStatus = addressSelector.querySelector("[data-jluxe-address-selection-status]");
+				if (selectionStatus) {
+					selectionStatus.textContent = field.id === "billing_state"
+						? "کادر «استان» خالی است؛ برای تکمیل نشانی، دکمهٔ ویرایش همان کارت را بزنید و استان را انتخاب کنید."
+						: "کادر «شهر» خالی است؛ برای تکمیل نشانی، دکمهٔ ویرایش همان کارت را بزنید و شهر را انتخاب کنید.";
+					selectionStatus.hidden = false;
+					selectionStatus.classList.add("is-error");
+					return selectionStatus;
+				}
+			}
+			return field.closest(".form-row") || field;
+		}
 		if (stateField && String(stateField.value || "").trim() === "") {
-			return stateField.closest(".form-row") || stateField;
+			return locationValidationTarget(stateField);
 		}
 		if (cityField && String(cityField.value || "").trim() === "") {
-			return cityField.closest(".form-row") || cityField;
+			return locationValidationTarget(cityField);
 		}
 		return null;
 	}
 
+	function clearCheckoutFieldErrors() {
+		if (!form || typeof form.querySelectorAll !== "function") return;
+		form.querySelectorAll("[data-jluxe-required-error]").forEach(function (message) {
+			message.remove();
+		});
+		form.querySelectorAll("[data-jluxe-required-error-field]").forEach(function (field) {
+			field.removeAttribute("data-jluxe-required-error-field");
+			field.removeAttribute("aria-invalid");
+		});
+		form.querySelectorAll("[data-jluxe-format-invalid]").forEach(function (field) {
+			field.removeAttribute("data-jluxe-format-invalid");
+		});
+		form.querySelectorAll("[data-jluxe-mobile-validation]").forEach(function (message) {
+			message.hidden = true;
+		});
+		form.querySelectorAll(".jluxe-identity-invalid").forEach(function (field) {
+			field.classList.remove("jluxe-identity-invalid");
+		});
+		form.querySelectorAll("[data-jluxe-address-status].is-error, [data-jluxe-address-selection-status].is-error").forEach(function (status) {
+			status.hidden = true;
+			status.textContent = "";
+			status.classList.remove("is-error");
+			status.removeAttribute("aria-label");
+		});
+	}
+
+	function showCheckoutFieldError(target) {
+		if (!target) return;
+		var field = target.matches && target.matches("input, select, textarea")
+			? target
+			: target.querySelector && target.querySelector("input, select, textarea");
+		if (!field) return;
+		var row = field.closest(".form-row");
+		if (field.name === "billing_phone" && field.getAttribute("data-jluxe-format-invalid") === "phone") {
+			updateMobileFieldFeedback(field, "submit");
+			return;
+		}
+		var identityWrap = field.closest(".jluxe-checkout-addresses__field");
+		var container = row || identityWrap || target;
+		var label = container.querySelector && container.querySelector("label");
+		var labelText = label ? label.textContent.replace(/[＊*]/g, "").trim() : "";
+		var error = document.createElement("div");
+		error.className = "jluxe-checkout-required-error";
+		error.setAttribute("role", "alert");
+		error.setAttribute("data-jluxe-required-error", "");
+		if (field.getAttribute("data-jluxe-format-invalid") === "phone") {
+			error.textContent = "تلفن معتبر نیست";
+		} else {
+			error.textContent = labelText
+				? "کادر «" + labelText + "» خالی است؛ لطفاً آن را تکمیل کنید."
+				: "یک کادر الزامی خالی است؛ لطفاً آن را تکمیل کنید.";
+		}
+		field.setAttribute("aria-invalid", "true");
+		field.setAttribute("data-jluxe-required-error-field", "");
+		if (row) {
+			row.insertAdjacentElement("afterend", error);
+		} else {
+			container.appendChild(error);
+		}
+	}
+
 	nextBtn.addEventListener("click", function () {
+		clearCheckoutFieldErrors();
 		var invalid = findFirstInvalidRequiredField();
 		if (invalid) {
-			invalid.scrollIntoView({ behavior: "smooth", block: "center" });
-			var focusable = invalid.querySelector("input, select, textarea");
-			if (focusable) {
-				focusable.focus();
+			if (!(invalid.matches && invalid.matches("[data-jluxe-address-status], [data-jluxe-address-selection-status]"))) {
+				showCheckoutFieldError(invalid);
 			}
+			invalid.scrollIntoView({ behavior: "smooth", block: "center" });
+			var focusable = invalid.matches && invalid.matches("input, select, textarea")
+				? invalid
+				: invalid.querySelector("input, select, textarea");
+			if (focusable) focusable.focus();
 			return;
 		}
 		if (!hasShippingMethodSelected()) {
-			var errorEl = toggleError('[data-jluxe-shipping-error]', true);
 			var shippingSection = document.getElementById("jluxe-shipping-section");
 			var shippingRates = shippingSection ? shippingSection.querySelectorAll("input.shipping_method") : [];
 			var noShippingRates = !!shippingSection && !shippingRates.length;
-			if (errorEl && noShippingRates) {
-				errorEl.textContent = getCheckoutCopy(
-					"checkout_no_shipping_methods",
-					"برای این نشانی روش ارسالی در دسترس نیست؛ نشانی را بررسی کنید یا با پشتیبانی تماس بگیرید."
-				);
+			var errorEl = toggleError('[data-jluxe-shipping-error]', true);
+			if (!errorEl && shippingSection) {
+				errorEl = document.createElement("p");
+				errorEl.setAttribute("data-jluxe-shipping-error", "");
+				errorEl.setAttribute("role", "alert");
+				errorEl.className = "mt-2 text-caption text-error";
+				shippingSection.appendChild(errorEl);
+			}
+			if (errorEl) {
+				errorEl.textContent = noShippingRates
+					? getCheckoutCopy(
+						"checkout_no_shipping_methods",
+						"برای این نشانی روش ارسالی در دسترس نیست؛ نشانی را بررسی کنید یا با پشتیبانی تماس بگیرید."
+					)
+					: "کادر «روش ارسال» خالی است؛ لطفاً یکی از روش‌های ارسال را انتخاب کنید.";
+				errorEl.hidden = false;
 			}
 			var shippingErrorTarget = errorEl || shippingSection;
 			if (shippingErrorTarget) {
@@ -5653,37 +7046,49 @@ function jluxeEnhanceShopSort(root) {
 			}
 			return;
 		}
+		var postcodeIssue = selectedPostcodeIssue();
+		if (postcodeIssue) {
+			showPostcodeIssue(postcodeIssue);
+			return;
+		}
 		toggleError('[data-jluxe-shipping-error]', false);
 		goToPayment();
 	});
-	if (paymentBackBtn) {
-		paymentBackBtn.addEventListener("click", goToShipping);
-	}
+	document.addEventListener("click", function (event) {
+		var backButton = event.target && event.target.closest
+			? event.target.closest("#jluxe-payment-submit [data-jluxe-checkout-back]")
+			: null;
+		if (backButton) goToShipping();
+	});
 
-	// وقتی کاربر روش ارسال/پرداخت را عوض می‌کند، خطای قبلی پاک می‌شود.
-	// برای پرداخت، refresh totals هم لازم است چون fee هر درگاه مستقل است.
-	var lastPaymentMethodTotalsRefresh = null;
+	// با تغییر روش ارسال/پرداخت، فقط خطای قبلی پاک می‌شود؛ تغییر درگاه به‌تنهایی
+	// مبلغ سفارش را عوض نمی‌کند و نباید باعث refresh یا حالتِ در حال بارگذاری شود.
 	document.addEventListener("change", function (event) {
+		if (event.target && event.target.id === "terms" && event.target.checked) {
+			document.querySelectorAll("[data-jluxe-terms-error]").forEach(function (error) { error.remove(); });
+			event.target.removeAttribute("aria-invalid");
+		}
+		if (event.isTrusted && event.target && event.target.matches && event.target.matches("#jluxe-shipping-section input.shipping_method")) {
+			explicitlyChosenShippingMethod.set(event.target.name, String(event.target.value || ""));
+		}
+		if (event.isTrusted && event.target && event.target.matches && event.target.matches("#payment input.payment_method")) {
+			selectedPaymentMethod = String(event.target.value || "");
+			var gatewayChoice = document.querySelector("[name=\"jluxe_payment_method_touched\"]");
+			if (gatewayChoice) gatewayChoice.value = "1";
+		}
 		if (event.target && event.target.classList && event.target.classList.contains("shipping_method")) {
 			toggleError('[data-jluxe-shipping-error]', false);
 		}
 		if (event.target && event.target.classList && event.target.classList.contains("payment_method")) {
 			toggleError('[data-jluxe-payment-error]', false);
-			// WooCommerce does not normally need to refresh totals for a gateway change.
-			// Payment adjustments do; remember the gateway to avoid duplicate fragment refreshes.
-			var selectedPaymentMethod = String(event.target.value || "");
-			if (event.target.checked && selectedPaymentMethod && selectedPaymentMethod !== lastPaymentMethodTotalsRefresh && window.jQuery) {
-				lastPaymentMethodTotalsRefresh = selectedPaymentMethod;
-				window.jQuery(document.body).trigger("update_checkout");
-			}
 		}
 	});
 	/*
 	 * در مرحلهٔ ارسال، زدنِ Enter داخلِ هر فیلدِ متنی فرم را submit می‌کند
 	 * و ووکامرس مستقیم سفارش را می‌سازد — یعنی مرحلهٔ پرداخت (انتخابِ
-	 * درگاه) کاملاً دور زده می‌شود. مثلِ حالتِ guided، این‌جا هم submitِ
-	 * مرحلهٔ ارسال متوقف و همان منطقِ دکمهٔ «نهایی‌سازی سفارش» (اعتبارسنجی
-	 * + انتقال به پرداخت) اجرا می‌شود.
+	 * درگاه) کاملاً دور زده می‌شود. این‌جا submitِ مرحلهٔ ارسال متوقف و
+	 * همان منطقِ دکمهٔ «ادامه به پرداخت» (اعتبارسنجی + انتقال به پرداخت)
+	 * اجرا می‌شود.
 	 */
 	document.addEventListener(
 		"submit",
@@ -5698,14 +7103,11 @@ function jluxeEnhanceShopSort(root) {
 		true
 	);
 	/*
-	 * روشِ پرداخت هم دیگه از پیش انتخاب نیست، پس قبلِ اجازه‌دادنِ submitِ
-	 * واقعیِ فرم (که خودِ اسکریپتِ چک‌اوتِ ووکامرس روی همین رویداد گوش
-	 * می‌ده و پردازشِ AJAX سفارش رو شروع می‌کنه) چک می‌کنیم یک درگاه واقعاً
-	 * انتخاب شده. capture:true عمداً استفاده شده — این‌طوری این listener
-	 * تضمینی، مستقل از ترتیبِ لودِ اسکریپت‌ها، زودتر از هر listenerِ
-	 * دیگه‌ای (از جمله خودِ ووکامرس) روی همین submit اجرا می‌شه؛
-	 * stopImmediatePropagation جلوی رسیدنِ رویداد به اون listenerها رو
-	 * کاملاً می‌گیره، نه فقطِ preventDefault.
+	 * وقتی چند درگاه در دسترس است، پیش از submit باید دست‌کم یکی انتخاب شده
+	 * باشد؛ در حالت تک‌درگاه انتخاب خودکار WooCommerce معتبر است. Listener
+	 * در capture اجرا می‌شود تا validationِ شرایط و درگاه‌ها پیش از handler
+	 * سفارش WooCommerce تمام شود و stopImmediatePropagation بتواند submit
+	 * نامعتبر را متوقف کند.
 	 */
 	document.addEventListener(
 		"submit",
@@ -5716,7 +7118,8 @@ function jluxeEnhanceShopSort(root) {
 			if (checkoutRefreshPending) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
-				var refreshError = toggleError('[data-jluxe-payment-error]', true);
+				var refreshError = getOrCreatePaymentError();
+				refreshError.hidden = false;
 				if (refreshError) {
 					refreshError.textContent = getCheckoutCopy(
 						"checkout_totals_updating",
@@ -5727,6 +7130,24 @@ function jluxeEnhanceShopSort(root) {
 				}
 				return;
 			}
+			var terms = document.getElementById("terms");
+			if (terms && !terms.checked) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				var termsWrap = terms.closest(".woocommerce-terms-and-conditions-wrapper") || terms.closest(".form-row") || terms.parentElement;
+				var termsError = document.querySelector("[data-jluxe-terms-error]");
+				if (!termsError && termsWrap) {
+					termsError = document.createElement("p");
+					termsError.setAttribute("data-jluxe-terms-error", "");
+					termsError.setAttribute("role", "alert");
+					termsError.className = "jluxe-checkout-required-error";
+					termsError.textContent = "برای ادامهٔ خرید، پذیرش شرایط و قوانین الزامی است.";
+					termsWrap.appendChild(termsError);
+				}
+				if (termsWrap && termsWrap.scrollIntoView) termsWrap.scrollIntoView({ behavior: "smooth", block: "center" });
+				terms.focus();
+				return;
+			}
 			var payment = document.getElementById("payment");
 			var methodRadios = payment ? payment.querySelectorAll("input.payment_method") : [];
 			if (!methodRadios.length) {
@@ -5734,68 +7155,34 @@ function jluxeEnhanceShopSort(root) {
 				if (noPaymentMethods) {
 					event.preventDefault();
 					event.stopImmediatePropagation();
-					var unavailableError = toggleError('[data-jluxe-payment-error]', true);
-					if (unavailableError) {
-						unavailableError.scrollIntoView({ behavior: "smooth", block: "center" });
-					}
+					var unavailableError = getOrCreatePaymentError();
+					unavailableError.textContent = getCheckoutCopy(
+						"checkout_no_payment_methods",
+						"در حال حاضر روش پرداختی در دسترس نیست؛ با پشتیبانی فروشگاه تماس بگیرید."
+					);
+					unavailableError.hidden = false;
+					unavailableError.scrollIntoView({ behavior: "smooth", block: "center" });
 				}
 				return; // Zero-total orders need no gateway; paid orders with no methods are blocked above.
 			}
-			var chosen = payment.querySelectorAll("input.payment_method:checked").length > 0;
-			if (!chosen) {
+				var chosen = payment.querySelectorAll("input.payment_method:checked").length > 0;
+			if (methodRadios.length > 1 && !chosen) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
-				var errorEl = toggleError('[data-jluxe-payment-error]', true);
-				if (errorEl) {
-					errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
-				}
+				var errorEl = getOrCreatePaymentError();
+				errorEl.textContent = getCheckoutCopy("checkout_payment_error", "روش پرداخت را انتخاب کنید.");
+				errorEl.hidden = false;
+				errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
 			}
 		},
 		true
 	);
 
-	/*
-	 * باگِ واقعیِ گزارش‌شده (با تستِ زنده پیدا شد): با اینکه دیگه
-	 * payment-method.php رادیوی درگاه رو pre-check نمی‌کنه، وقتی فقط یک
-	 * درگاهِ پرداخت فعال باشه، خودِ اسکریپتِ هسته‌ی ووکامرس
-	 * (assets/js/frontend/checkout.js) مستقل از تمپلیت، همون تنها رادیو
-	 * رو با جاوااسکریپت خودش دوباره checked می‌کنه (رفتارِ استانداردِ
-	 * خودِ ووکامرس برای «وقتی فقط یک انتخاب هست»). چون طبقِ درخواستِ صریحِ
-	 * کاربر روشِ پرداخت هم نباید هیچ‌وقت از پیش انتخاب‌شده باشه، این‌جا
-	 * دقیقاً همون رفتارِ خودکارِ ووکامرس رو (فقط همین یک مورد، نه هیچ
-	 * منطقِ دیگه‌ای از چک‌اوت) خنثی می‌کنیم — با تأخیرِ کوتاه تا مطمئن
-	 * بشیم بعد از اجرای اسکریپتِ خودِ ووکامرس اجرا می‌شه، نه قبلش.
-	 */
-	var jluxeManualPaymentMethod = null;
-	document.addEventListener("change", function (event) {
-		if (event.isTrusted && event.target.matches("#payment input.payment_method") && event.target.checked) {
-			jluxeManualPaymentMethod = event.target.value;
-		}
-	}, true);
-	function clearAutoSelectedPaymentMethod() {
-		var payment = document.getElementById("payment");
-		if (!payment) {
-			return;
-		}
-		var radios = payment.querySelectorAll("input.payment_method");
-		if (jluxeManualPaymentMethod) {
-			var selected = Array.prototype.find.call(radios, function (radio) { return radio.value === jluxeManualPaymentMethod; });
-			if (selected) {
-				if (!selected.checked) window.jQuery(selected).trigger("click");
-				return;
-			}
-		}
-		if (radios.length !== 1 || !radios[0].checked) {
-			return;
-		}
-		radios[0].checked = false;
-		var box = payment.querySelector(".payment_box.payment_method_" + radios[0].value.replace(/[^a-zA-Z0-9_-]/g, ""));
-		if (box) {
-			box.style.display = "none";
-		}
-	}
-
 	window.jQuery(document.body).on("update_checkout.jluxeCheckoutRefresh", function () {
+		var terms = document.querySelector("#terms");
+		paymentFragmentState = {
+			termsChecked: terms ? !!terms.checked : null,
+		};
 		setCheckoutRefreshPending(true);
 	});
 	window.jQuery(document).on("ajaxSend.jluxeCheckoutRefresh", function (_event, _xhr, settings) {
@@ -5814,23 +7201,31 @@ function jluxeEnhanceShopSort(root) {
 			setCheckoutRefreshPending(false);
 		}
 	});
+	placeShippingMethodsBelowAddress();
+	restoreExplicitShippingMethod();
+	syncPaymentMethodSelection();
 	applyStepVisibility();
 	window.jQuery(document.body).on("updated_checkout", function () {
+		if (paymentFragmentState) {
+			var terms = document.querySelector("#terms");
+			if (terms && paymentFragmentState.termsChecked !== null) terms.checked = paymentFragmentState.termsChecked;
+			paymentFragmentState = null;
+		}
+		placeShippingMethodsBelowAddress();
+		restoreExplicitShippingMethod();
+		syncPaymentMethodSelection();
+		applyStepVisibility();
 		if (0 === checkoutRefreshRequestCount) {
 			setCheckoutRefreshPending(false);
 		} else {
 			applyStepVisibility();
 		}
-		var payment = document.getElementById("payment");
-		var selectedPaymentMethod = payment ? payment.querySelector("input.payment_method:checked") : null;
-		lastPaymentMethodTotalsRefresh = selectedPaymentMethod ? String(selectedPaymentMethod.value || "") : null;
-		setTimeout(clearAutoSelectedPaymentMethod, 50);
 	});
-	setTimeout(clearAutoSelectedPaymentMethod, 50);
 })();
 
 /* @jluxe-bundle:cart-checkout:end */
 
+/* @jluxe-bundle:catalog:start */
 /**
  * اینپوتِ پرشِ صفحه در پاژینیشنِ آرشیوِ محصولات (woocommerce/loop/pagination.php).
  * data-jluxe-pagination-base الگوی نهاییِ URL با placeholderِ %#% رو داره؛
@@ -5894,7 +7289,9 @@ function jluxeEnhanceShopSort(root) {
 		true
 	);
 })();
+/* @jluxe-bundle:catalog:end */
 
+/* @jluxe-bundle:product:start */
 /* R321 — Product-description gallery links open in an accessible, navigable lightbox. */
 (function () {
 	var descriptionSelector = '.jluxe-product-description-content, [data-jluxe-short-desc-text]';
@@ -6110,6 +7507,7 @@ function jluxeEnhanceShopSort(root) {
 		initializeDescriptionGalleries();
 	}
 })();
+/* @jluxe-bundle:product:end */
 
 /**
  * پاپ‌آپِ آلبومِ تصاویرِ محصول (woocommerce/single-product/product-image.php):

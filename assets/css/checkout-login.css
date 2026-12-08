@@ -1,4 +1,4 @@
-/* تسویه‌حساب اصلی: مدیریت آدرس (لیست ذخیره‌شده + آکاردئون آدرس جدید).
+/* تسویه‌حساب اصلی: لیست آدرس‌های ذخیره‌شده و فرم modal آدرس جدید/ویرایش.
    هماهنگ با توکن‌های پوسته (سبز اصلی، سطح سفید، حاشیهٔ نرم، گردی ۱٫۳۷۵rem). */
 
 body.woocommerce-checkout .jluxe-checkout-addresses {
@@ -52,6 +52,15 @@ body.woocommerce-checkout .jluxe-checkout-addresses__identity .jluxe-checkout-ad
   line-height: 1.5;
 }
 
+@media (max-width: 767px) {
+  /* Prevent iOS zoom and keep guest/logged-in checkout controls touch-readable. */
+  body.woocommerce-checkout form.checkout :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea),
+  body.woocommerce-checkout .select2-container--default .select2-selection--single .select2-selection__rendered,
+  body.woocommerce-checkout .select2-container--open .select2-search__field {
+    font-size: 16px !important;
+  }
+}
+
 body.woocommerce-checkout .jluxe-checkout-addresses__identity .jluxe-checkout-addresses__field input {
   box-sizing: border-box;
   width: 100%;
@@ -78,6 +87,21 @@ body.woocommerce-checkout .jluxe-checkout-addresses__identity .jluxe-checkout-ad
 }
 
 /* فیلد هویت خالی هنگام ادامهٔ خرید: قرمز تا کاربر بفهمد کجاست. */
+body.woocommerce-checkout .jluxe-phone-error {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: hsl(var(--error, 0 72% 51%));
+}
+body.woocommerce-checkout .jluxe-phone-error[hidden] {
+  display: none !important;
+}
+body.woocommerce-checkout .jluxe-checkout-addresses__field input[aria-invalid="true"] {
+  border-color: hsl(var(--error, 0 72% 51%)) !important;
+  box-shadow: 0 0 0 3px hsl(var(--error, 0 72% 51%) / 0.1);
+}
+
 body.woocommerce-checkout .jluxe-checkout-addresses__identity .jluxe-checkout-addresses__field input.jluxe-identity-invalid {
   border-color: hsl(var(--error));
   box-shadow: 0 0 0 3px hsl(var(--error) / 0.12);
@@ -130,6 +154,15 @@ body.woocommerce-checkout .jluxe-checkout-addresses__card input[type="radio"] {
   position: absolute;
   opacity: 0;
   pointer-events: none;
+}
+
+body.woocommerce-checkout .jluxe-checkout-addresses__choice {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 0.75rem;
+  cursor: pointer;
 }
 
 body.woocommerce-checkout .jluxe-checkout-addresses__radio {
@@ -229,26 +262,6 @@ body.woocommerce-checkout .jluxe-checkout-addresses__action--danger:hover {
   background: rgb(185 28 28 / 0.05);
 }
 
-/* حالت تأیید حذف دوکلیکی (وقتی فقط یک آدرس وجود دارد): دکمه قرمز پر می‌شود
-   تا کاربر بفهمد کلیک بعدی حذف می‌کند. */
-body.woocommerce-checkout .jluxe-checkout-addresses__action.is-confirming {
-  border-color: #b91c1c;
-  background: #b91c1c;
-  color: #fff;
-  animation: jluxe-delete-confirm-pulse 0.9s ease-in-out infinite;
-}
-
-@keyframes jluxe-delete-confirm-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgb(185 28 28 / 0.35); }
-  50% { box-shadow: 0 0 0 5px rgb(185 28 28 / 0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  body.woocommerce-checkout .jluxe-checkout-addresses__action.is-confirming {
-    animation: none;
-  }
-}
-
 body.woocommerce-checkout .jluxe-checkout-addresses__add {
   width: 100%;
   border-style: dashed;
@@ -259,12 +272,43 @@ body.woocommerce-checkout .jluxe-checkout-addresses__add svg {
   height: 1rem;
 }
 
+body.woocommerce-checkout .jluxe-checkout-addresses__modal[hidden],
+body.woocommerce-checkout .jluxe-checkout-addresses__form[hidden] {
+  display: none !important;
+}
+
+body.woocommerce-checkout.jluxe-address-dialog-open .select2-container--open,
+body.woocommerce-checkout.jluxe-address-dialog-open .select2-dropdown {
+  /* SelectWoo appends dropdowns to body by default; keep them above the address modal. */
+  z-index: 100002 !important;
+}
+
+body.woocommerce-checkout .jluxe-checkout-addresses__modal {
+  position: fixed;
+  z-index: 100000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+  background: rgb(15 23 42 / 0.58);
+  direction: rtl;
+}
+
 body.woocommerce-checkout .jluxe-checkout-addresses__form {
-  margin-block-start: 0.875rem;
-  padding: 1rem;
+  box-sizing: border-box;
+  width: min(100%, 42rem);
+  max-height: min(90vh, 54rem);
+  max-height: min(90dvh, 54rem);
+  overflow-y: auto;
+  margin: auto;
+  padding: clamp(1rem, 3vw, 1.5rem);
   border: 1px solid hsl(var(--border));
   border-radius: 1rem;
-  background: hsl(var(--primary) / 0.03);
+  background: hsl(var(--surface));
+  box-shadow: 0 24px 80px rgb(15 23 42 / 0.28);
 }
 
 body.woocommerce-checkout .jluxe-checkout-addresses__form-header {
@@ -309,6 +353,15 @@ body.woocommerce-checkout .jluxe-checkout-addresses__close:hover {
 body.woocommerce-checkout .jluxe-checkout-addresses__close svg {
   width: 1rem;
   height: 1rem;
+}
+
+body.woocommerce-checkout .jluxe-checkout-addresses__identity--modal {
+  grid-column: 1 / -1;
+  margin-block-end: 0;
+}
+
+body.woocommerce-checkout.jluxe-address-dialog-open {
+  overflow: hidden;
 }
 
 body.woocommerce-checkout .jluxe-checkout-addresses__fields {
@@ -437,32 +490,6 @@ body.woocommerce-checkout .jluxe-checkout-addresses__fields .form-row select:foc
   border-color: hsl(var(--primary));
   box-shadow: 0 0 0 3px hsl(var(--primary) / 0.15);
   outline: none;
-}
-
-/* Optional postcode shortcut stays beside its own field and remains keyboard-accessible. */
-body.woocommerce-checkout .jluxe-unknown-postcode {
-  display: flex;
-  width: fit-content;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-  color: hsl(var(--text-secondary));
-  font-size: 0.8125rem;
-  line-height: 1.6;
-  cursor: pointer;
-}
-
-body.woocommerce-checkout .jluxe-unknown-postcode-checkbox {
-  width: 1rem;
-  height: 1rem;
-  flex: 0 0 1rem;
-  accent-color: hsl(var(--primary));
-}
-
-body.woocommerce-checkout .jluxe-unknown-postcode:focus-within {
-  outline: 2px solid hsl(var(--primary) / 0.35);
-  outline-offset: 3px;
-  border-radius: 4px;
 }
 
 /* کانتینر Select2 هم‌خانواده با اینپوت‌های همین بخش */

@@ -29,6 +29,18 @@ $out_of_stock = $is_variable
 $regular_price = (float) $product->get_regular_price();
 $sale_price    = (float) $product->get_sale_price();
 $has_discount  = ! $is_variable && $product->is_on_sale() && $sale_price > 0 && $sale_price < $regular_price;
+$variable_card_price = null;
+if ( $is_variable && method_exists( $product, 'get_variation_prices' ) ) {
+	$variation_prices = $product->get_variation_prices( true );
+	$positive_prices = array_filter(
+		(array) ( $variation_prices['price'] ?? array() ),
+		static fn( $price ): bool => is_numeric( $price ) && (float) $price > 0
+	);
+	if ( $positive_prices ) {
+		$variable_card_price = (float) min( $positive_prices );
+	}
+}
+$card_current_price = $has_discount ? $sale_price : ( $is_variable ? $variable_card_price : $regular_price );
 $discount_pct  = $has_discount ? (int) round( 100 - ( $sale_price / $regular_price ) * 100 ) : 0;
 $rating        = (float) $product->get_average_rating();
 $review_count  = (int) $product->get_review_count();
@@ -168,7 +180,7 @@ $jluxe_radius   = $jluxe_radius_map[ $jluxe_pc['radius'] ?? 'lg' ] ?? $jluxe_rad
 $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounded' ) ) ? '' : $jluxe_radius['image_inner'];
 
 ?>
-<li <?php wc_product_class( 'jluxe-product-card group relative flex flex-col ' . esc_attr( $jluxe_radius['card'] ) . ' border border-border bg-surface transition-all duration-300 hover:border-primary/30 ' . $jluxe_card_item_class, $product ); ?> data-jluxe-product-card-variant="<?php echo esc_attr( $jluxe_card_variant ); ?>">
+<li <?php wc_product_class( 'jluxe-product-card group relative flex flex-col ' . esc_attr( $jluxe_radius['card'] ) . ' border border-border bg-surface transition-[transform,color,background-color,border-color] duration-300 hover:border-primary/30 ' . $jluxe_card_item_class, $product ); ?> data-jluxe-product-card-variant="<?php echo esc_attr( $jluxe_card_variant ); ?>">
 	<?php
 	// گالری محصول (عکس‌های دیگه، غیر از تصویر شاخص) — با هاور (دسکتاپ) یا
 	// لمس طولانی (موبایل) به‌صورت ردیف تامبنیل کوچیک پایین باکس تصویر
@@ -300,7 +312,7 @@ $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounde
 
 		<div class="jluxe-product-card-footer">
 			<div class="jluxe-product-card-price">
-				<span class="jluxe-product-card-current-price text-[14px] font-semibold text-foreground md:text-[15px]"<?php echo $jluxe_price_style; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>><?php echo wp_kses_post( wc_price( $has_discount ? $sale_price : ( $is_variable ? $product->get_variation_price( 'min' ) : $regular_price ) ) ); ?></span>
+				<?php if ( null !== $card_current_price && (float) $card_current_price > 0 ) : ?><span class="jluxe-product-card-current-price text-[14px] font-semibold text-foreground md:text-[15px]"<?php echo $jluxe_price_style; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>><?php echo wp_kses_post( wc_price( $card_current_price ) ); ?></span><?php endif; ?>
 				<?php if ( $has_discount ) : ?>
 					<del class="jluxe-product-card-old-price text-[11px] text-text-muted line-through"><?php echo wp_kses_post( wc_price( $regular_price ) ); ?></del>
 				<?php endif; ?>

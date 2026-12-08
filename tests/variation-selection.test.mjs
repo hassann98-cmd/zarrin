@@ -100,7 +100,7 @@ test("swatch click remains a real user action; reset clears selections without a
   const marker = source.indexOf("سواچ‌های pill محصول متغیر");
   const handlerStart = source.indexOf('document.addEventListener("click", function (event) {', marker);
   const resetStart = source.indexOf('\n\tdocument.addEventListener("click", function (event) {\n\t\tif (!event.target.closest(".reset_variations"))', handlerStart);
-  const handlerEnd = source.indexOf("\n\n\t/**\n\t * پنل فیلتر", resetStart);
+  const handlerEnd = source.indexOf("\n\n})();\n\n/* @jluxe-bundle:catalog:start */", resetStart);
   assert.ok(marker >= 0 && handlerStart > marker && resetStart > handlerStart && handlerEnd > resetStart, "the real swatch and reset listeners are isolated");
   window.eval(`(function () {\n${source.slice(handlerStart, handlerEnd)}\n})();`);
 

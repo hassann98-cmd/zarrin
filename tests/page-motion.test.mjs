@@ -97,7 +97,8 @@ test('page CSS uses native opt-in, no reduced-motion animations, and no fake pro
   assert.match(css, /jluxe-page-in 100ms/);
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /navigation: none/);
-  assert.match(css, /outline-color:color-mix\(in srgb,currentColor 28%,transparent\)/);
+  assert.match(css, /a\.jluxe-navigation-pressed\{transform:scale\(\.975\);opacity:\.92;transition:transform 120ms cubic-bezier\(\.32,\.72,0,1\),opacity 120ms ease;/);
+  assert.match(css, /a\.jluxe-navigation-pressed:focus-visible\{outline:2px solid color-mix\(in srgb,currentColor 38%,transparent\);outline-offset:2px;/);
   assert.doesNotMatch(script, /preventDefault\(|pushState\(|innerHTML|\bfetch\(/);
 });
 
@@ -190,6 +191,72 @@ test('guest prefetch does not wait for the deferred private-session request', t 
   const another = link('/product/private/', { 'data-jluxe-product-link': '' });
   another.dispatchEvent(new win.FocusEvent('focusin', { bubbles: true }));
   assert.equal(hints().length, 1, 'an authenticated setting still blocks speculation');
+});
+
+test('delayed idle warmup prefetches only a couple of public product/article destinations after the page loads', t => {
+  const dom = new JSDOM(
+    '<!doctype html><html><head></head><body><a data-jluxe-product-link href="/product/first/">First product</a><article class="jluxe-blog-card"><h2 class="jluxe-blog-card__title"><a href="/journal/story/">Story</a></h2></article><a data-jluxe-product-link href="/product/third/">Third product</a></body></html>',
+    { url: 'https://shop.test/category/all/', runScripts: 'outside-only' },
+  );
+  t.after(() => dom.window.close());
+  const win = dom.window;
+  const timers = new Map();
+  let nextTimer = 0;
+  win.setTimeout = (callback, delay) => { timers.set(++nextTimer, { callback, delay }); return nextTimer; };
+  win.clearTimeout = id => timers.delete(id);
+  win.HTMLScriptElement.supports = type => type === 'speculationrules';
+  win.jluxePageMotion = { prefetch: true, home: 'https://shop.test/', excluded: ['https://shop.test/cart/', 'https://shop.test/checkout/'] };
+  win.JLuxeThemeSettings = { auth: { isLoggedIn: false } };
+  win.eval(script);
+  win.dispatchEvent(new win.Event('load'));
+  assert.equal(win.document.querySelector('script[data-jluxe-speculation]'), null, 'nothing is speculated during initial HTML parsing');
+  const idle = [...timers].find(([, timer]) => timer.delay === 1200);
+  assert.ok(idle, 'a delayed idle task is scheduled after load');
+  timers.delete(idle[0]);
+  idle[1].callback();
+  const rule = JSON.parse(win.document.querySelector('script[data-jluxe-speculation]').textContent);
+  assert.deepEqual(rule.prefetch[0].urls, ['https://shop.test/product/first/', 'https://shop.test/journal/story/']);
+  assert.equal(rule.prefetch[0].eagerness, 'immediate');
+  assert.equal(win.document.querySelectorAll('link[data-jluxe-page-prefetch]').length, 2, 'the automatic warm-up has a strict two-page budget');
+});
+
+test('starting an interaction cancels not-yet-started page warmups so they never compete with navigation', t => {
+  const dom = new JSDOM('<!doctype html><html><head></head><body><a data-jluxe-product-link href="/product/next/">Next</a></body></html>', { url: 'https://shop.test/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const win = dom.window;
+  const timers = new Map();
+  let nextTimer = 0;
+  win.setTimeout = (callback, delay) => { timers.set(++nextTimer, { callback, delay }); return nextTimer; };
+  win.clearTimeout = id => timers.delete(id);
+  win.jluxePageMotion = { prefetch: true, home: 'https://shop.test/' };
+  win.eval(script);
+  win.dispatchEvent(new win.Event('load'));
+  assert.ok([...timers.values()].some(timer => timer.delay === 1200));
+  win.document.querySelector('a').dispatchEvent(new win.MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+  assert.equal([...timers.values()].some(timer => timer.delay === 1200 || timer.delay === 800), false);
+  assert.equal(win.document.querySelector('link[rel="prefetch"]'), null);
+});
+
+test('delayed warmup is skipped on cart/checkout and pages with address province/city fields', t => {
+  for (const page of [
+    { url: 'https://shop.test/cart/', body: '<body class="woocommerce-cart"><a data-jluxe-product-link href="/product/x/">Product</a></body>' },
+    { url: 'https://shop.test/checkout/', body: '<body class="woocommerce-checkout"><form class="checkout"><a data-jluxe-product-link href="/product/x/">Product</a></form></body>' },
+    { url: 'https://shop.test/address/', body: '<body><select id="billing_state"></select><select id="billing_city"></select><a data-jluxe-product-link href="/product/x/">Product</a></body>' },
+  ]) {
+    const dom = new JSDOM(`<!doctype html><html><head></head>${page.body}</html>`, { url: page.url, runScripts: 'outside-only' });
+    t.after(() => dom.window.close());
+    const win = dom.window;
+    const timers = new Map();
+    let nextTimer = 0;
+    win.setTimeout = (callback, delay) => { timers.set(++nextTimer, { callback, delay }); return nextTimer; };
+    win.clearTimeout = id => timers.delete(id);
+    win.jluxePageMotion = { prefetch: true, home: 'https://shop.test/', excluded: ['https://shop.test/cart/', 'https://shop.test/checkout/'] };
+    win.JLuxeThemeSettings = { auth: { isLoggedIn: false } };
+    win.eval(script);
+    win.dispatchEvent(new win.Event('load'));
+    assert.equal([...timers.values()].some(timer => timer.delay === 1200 || timer.delay === 800), false, `${page.url} must not schedule background page requests`);
+    assert.equal(win.document.querySelector('link[rel="prefetch"]'), null);
+  }
 });
 
 test('idle homepage warmup prerenders on supported browsers and falls back to the bounded prefetch path', t => {

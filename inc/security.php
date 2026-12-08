@@ -12,10 +12,20 @@ function jluxe_ascii_digits( string $value ): string {
 /** Iranian mobile numbers only; never turn arbitrary trailing digits into an identity. */
 function jluxe_normalize_phone( string $phone ): string {
 	$phone = preg_replace( '/[\s()\-]+/u', '', jluxe_ascii_digits( $phone ) );
-	if ( ! is_string( $phone ) || ! preg_match( '/^(?:(?:\+|00)?98|0)?(9[0-9]{9})$/D', $phone, $match ) ) {
+	if ( ! is_string( $phone ) || ! preg_match( '/^(?:(?:\+|00)?0?98(?:0)?|0)?(9[0-9]{9})$/D', $phone, $match ) ) {
 		return '';
 	}
 	return $match[1];
+}
+
+/** Strict checkout-only Iranian mobile normalization; intentionally separate from OTP/account identity parsing. */
+function jluxe_normalize_checkout_mobile( string $phone ): string {
+	$phone = jluxe_ascii_digits( $phone );
+	$phone = preg_replace( '/[\s()\-]+/u', '', $phone );
+	if ( ! is_string( $phone ) ) { return ''; }
+	if ( preg_match( '/^09[0-9]{9}$/D', $phone ) ) { return $phone; }
+	if ( preg_match( '/^\+989[0-9]{9}$/D', $phone ) ) { return '0' . substr( $phone, 3 ); }
+	return '';
 }
 
 /** Redact common contact details before public user text is sent to an AI provider. */

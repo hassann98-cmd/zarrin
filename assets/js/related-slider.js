@@ -43,15 +43,18 @@
 		var second = list[1].getBoundingClientRect();
 		return Math.abs(second.left - first.left) || first.width;
 	}
-	function isScrollable() { return maxScroll() > 2 && cards().length > 1; }
-
 	function sync() {
-		var scrollable = isScrollable();
+		// Complete all geometry reads before writing the controls. Hiding the
+		// navigation can change layout; reading scrollWidth afterward would force
+		// a synchronous reflow on initial product-page setup and each scroll sync.
+		var cardCount = cards().length;
+		var max = maxScroll();
+		var pos = position();
+		var scrollable = max > 2 && cardCount > 1;
 		nav.hidden = !scrollable;
 		if (!scrollable) { return; }
-		var pos = position();
 		prev.disabled = pos <= 2;
-		next.disabled = pos >= maxScroll() - 2;
+		next.disabled = pos >= max - 2;
 	}
 
 	function move(direction) {

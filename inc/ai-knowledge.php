@@ -875,7 +875,7 @@ function jluxe_ai_page_context( $page ): string {
 			$summary = jluxe_ai_product_summary( $product );
 			if ( ! empty( $summary ) ) {
 				jluxe_ai_remember_products( array( $summary ) );
-				return '## صفحهٔ فعلیِ کاربر' . "\nکاربر همین الان در صفحهٔ این محصول است؛ اگر گفت «این محصول/این/همین»، منظورش همین است (برای جزئیاتِ بیشتر get_product_info با product_id=" . $summary['id'] . "):\n" . wp_json_encode( array_intersect_key( $summary, array_flip( array( 'id', 'name', 'price', 'stock_status', 'permalink', 'short_description' ) ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+				return '## صفحهٔ فعلیِ کاربر' . "\nکاربر همین الان در صفحهٔ این محصول است؛ اگر گفت «این محصول/این/همین»، منظورش همین است (برای جزئیاتِ بیشتر get_product_info با product_id=" . $summary['id'] . "):\n" . wp_json_encode( array_intersect_key( $summary, array_flip( array( 'id', 'name', 'product_type', 'is_variable', 'has_selectable_variations', 'price', 'in_stock', 'stock_status', 'stock_quantity', 'stock_unlimited', 'stock_note', 'stock_mode', 'shared_stock_quantity', 'total_stock_quantity', 'instock_variations_count', 'variations', 'variations_total_count', 'available_options', 'permalink', 'short_description' ) ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 			}
 		}
 	}

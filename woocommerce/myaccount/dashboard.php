@@ -12,23 +12,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-function jluxe_account_order_count( int $user_id, $status ): int {
-	if ( $user_id < 1 ) {
-		return 0;
+if ( ! function_exists( 'jluxe_account_order_count' ) ) {
+	function jluxe_account_order_count( int $user_id, $status ): int {
+		if ( $user_id < 1 ) {
+			return 0;
+		}
+		$result = wc_get_orders(
+			array(
+				'customer' => $user_id,
+				'status'   => $status,
+				'return'   => 'ids',
+				'limit'    => 1,
+				'paginate' => true,
+			)
+		);
+		if ( is_object( $result ) && isset( $result->total ) ) {
+			return max( 0, (int) $result->total );
+		}
+		return is_countable( $result ) ? count( $result ) : 0;
 	}
-	$result = wc_get_orders(
-		array(
-			'customer' => $user_id,
-			'status'   => $status,
-			'return'   => 'ids',
-			'limit'    => 1,
-			'paginate' => true,
-		)
-	);
-	if ( is_object( $result ) && isset( $result->total ) ) {
-		return max( 0, (int) $result->total );
-	}
-	return is_countable( $result ) ? count( $result ) : 0;
 }
 
 $jluxe_user_id  = get_current_user_id();

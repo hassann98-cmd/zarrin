@@ -3,13 +3,109 @@ defined( 'ABSPATH' ) || exit;
 
 /** Homepage product-section renderers and WooCommerce queries. */
 
-/** A featured homepage card is eligible only when WooCommerce reports it truly in stock. */
+/** Bump the short-lived popularity-ID cache after product or order changes. */
+function jluxe_invalidate_homepage_bestseller_cache(): void {
+	update_option( 'jluxe_home_bestseller_cache_version', (string) microtime( true ), false );
+}
+add_action( 'woocommerce_update_product', 'jluxe_invalidate_homepage_bestseller_cache' );
+add_action( 'woocommerce_product_set_stock', 'jluxe_invalidate_homepage_bestseller_cache' );
+add_action( 'woocommerce_order_status_changed', 'jluxe_invalidate_homepage_bestseller_cache' );
+add_action( 'updated_post_meta', static function ( $meta_id, $post_id, $meta_key ): void {
+	if ( 'total_sales' === $meta_key && 'product' === get_post_type( $post_id ) ) {
+		jluxe_invalidate_homepage_bestseller_cache();
+	}
+}, 10, 3 );
+
+/**
+ * Read a small bestseller ID list from WooCommerce's indexed lookup table.
+ * Null means the lookup table is unavailable and callers should use WooCommerce's fallback query.
+ *
+ * @return array<int, WC_Product>|null
+ */
+function jluxe_get_homepage_bestsellers_from_lookup( int $limit, string $category_slug = '' ): ?array {
+	global $wpdb;
+	if ( ! isset( $wpdb ) || ! method_exists( $wpdb, 'get_var' ) || ! method_exists( $wpdb, 'get_col' ) ) {
+		return null;
+	}
+	$table = $wpdb->prefix . 'wc_product_meta_lookup';
+	$exists = get_transient( 'jluxe_home_product_lookup_exists' );
+	if ( false === $exists ) {
+		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table ? '1' : '0';
+		set_transient( 'jluxe_home_product_lookup_exists', $exists, DAY_IN_SECONDS );
+	}
+	if ( '1' !== (string) $exists ) {
+		return null;
+	}
+
+	$limit = max( 1, min( 48, $limit ) );
+	$version = (string) get_option( 'jluxe_home_bestseller_cache_version', '1' );
+	$cache_key = 'jluxe_home_bestseller_' . md5( $version . '|' . $limit . '|' . $category_slug );
+	$product_ids = get_transient( $cache_key );
+	if ( false === $product_ids ) {
+		$visibility_ids = function_exists( 'wc_get_product_visibility_term_ids' ) ? wc_get_product_visibility_term_ids() : array();
+		$hidden_ids = array_values( array_filter( array_map( 'absint', array(
+			$visibility_ids['exclude-from-catalog'] ?? 0,
+			$visibility_ids['exclude-from-search'] ?? 0,
+		) ) ) );
+		$hidden_sql = $hidden_ids ? ' AND NOT EXISTS (SELECT 1 FROM ' . $wpdb->term_relationships . ' tr JOIN ' . $wpdb->term_taxonomy . ' tt ON tt.term_taxonomy_id = tr.term_taxonomy_id WHERE tr.object_id = p.ID AND tt.taxonomy = \'product_visibility\' AND tt.term_id IN (' . implode( ',', $hidden_ids ) . '))' : '';
+		$category_sql = '';
+		if ( '' !== $category_slug ) {
+			$category = get_term_by( 'slug', sanitize_title( $category_slug ), 'product_cat' );
+			if ( ! $category || is_wp_error( $category ) ) {
+				return array();
+			}
+			$category_sql = $wpdb->prepare(
+				' AND EXISTS (SELECT 1 FROM ' . $wpdb->term_relationships . ' ctr JOIN ' . $wpdb->term_taxonomy . ' ctt ON ctt.term_taxonomy_id = ctr.term_taxonomy_id WHERE ctr.object_id = p.ID AND ctt.taxonomy = %s AND ctt.term_id = %d)',
+				'product_cat',
+				(int) $category->term_id
+			);
+		}
+		$sql = $wpdb->prepare(
+			'SELECT l.product_id FROM ' . $table . ' l INNER JOIN ' . $wpdb->posts . ' p ON p.ID = l.product_id WHERE p.post_type = %s AND p.post_status = %s AND l.stock_status = %s AND l.total_sales > 0' . $hidden_sql . $category_sql . ' ORDER BY l.total_sales DESC, p.ID DESC LIMIT %d',
+			'product',
+			'publish',
+			'instock',
+			$limit
+		);
+		$product_ids = array_values( array_filter( array_map( 'absint', (array) $wpdb->get_col( $sql ) ) ) );
+		set_transient( $cache_key, $product_ids, 10 * MINUTE_IN_SECONDS );
+	}
+	if ( ! $product_ids ) {
+		return array();
+	}
+	$products = function_exists( 'jluxe_get_products_in_query_order' )
+		? jluxe_get_products_in_query_order( array( 'include' => $product_ids, 'orderby' => 'include', 'limit' => count( $product_ids ), 'status' => 'publish' ) )
+		: wc_get_products( array( 'include' => $product_ids, 'orderby' => 'include', 'limit' => count( $product_ids ), 'status' => 'publish' ) );
+	return is_array( $products ) ? $products : array();
+}
+
+/** Shared homepage eligibility rule: public/catalog-visible and actually purchasable from stock. */
+function jluxe_homepage_product_is_in_stock( $product ): bool {
+	if ( ! $product instanceof WC_Product || ( function_exists( 'jluxe_product_is_public' ) && ! jluxe_product_is_public( $product ) ) || 'publish' !== $product->get_status() || 'hidden' === $product->get_catalog_visibility() ) {
+		return false;
+	}
+	if ( method_exists( $product, 'is_visible' ) && ! $product->is_visible() ) {
+		return false;
+	}
+	if ( $product->is_type( 'variable' ) ) {
+		return function_exists( 'jluxe_variable_has_available_variation' ) && jluxe_variable_has_available_variation( $product );
+	}
+	if ( function_exists( 'jluxe_ai_stock_snapshot' ) ) {
+		return (bool) jluxe_ai_stock_snapshot( $product )['in_stock'];
+	}
+	if ( method_exists( $product, 'managing_stock' ) && $product->managing_stock() && ! $product->backorders_allowed() && method_exists( $product, 'get_stock_quantity' ) ) {
+		$quantity = $product->get_stock_quantity();
+		if ( null !== $quantity && (float) $quantity <= 0 ) {
+			return false;
+		}
+	}
+	return method_exists( $product, 'is_in_stock' ) && $product->is_in_stock() &&
+		( ! method_exists( $product, 'get_stock_status' ) || in_array( $product->get_stock_status(), array( 'instock', 'onbackorder' ), true ) );
+}
+
+/** Featured cards use the same stock gate as every other homepage section. */
 function jluxe_homepage_featured_product_is_available( $product ): bool {
-	return $product instanceof WC_Product &&
-		method_exists( $product, 'get_stock_status' ) &&
-		method_exists( $product, 'is_in_stock' ) &&
-		'instock' === $product->get_stock_status() &&
-		$product->is_in_stock();
+	return jluxe_homepage_product_is_in_stock( $product );
 }
 
 /** Shared heading/action row for homepage product and editorial sections. */
@@ -36,13 +132,15 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 		return;
 	}
 
-	$count = (int) ( $section['count'] ?? 8 );
-	$args  = array(
+	$count       = max( 1, absint( $section['count'] ?? 8 ) );
+	$fetch_limit = min( 48, max( $count, $count * 3 ) );
+	$args        = array(
 		'status'   => 'publish',
-		'limit'    => $count,
+		'limit'    => $fetch_limit,
 		'orderby'  => 'date',
 		'order'    => 'DESC',
 	);
+	$products = null;
 
 	switch ( $section['query'] ?? 'newest' ) {
 		case 'sale':
@@ -52,20 +150,21 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 			}
 			break;
 		case 'bestseller':
-			$args['orderby']  = 'meta_value_num';
-			$args['meta_key'] = 'total_sales'; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-			$args['order']    = 'DESC';
+			$category_slug = ! empty( $section['category'] ) ? sanitize_title( (string) $section['category'] ) : '';
+			$products = jluxe_get_homepage_bestsellers_from_lookup( $count, $category_slug );
+			if ( null === $products ) {
+				$args['orderby']  = 'meta_value_num';
+				$args['meta_key'] = 'total_sales'; // Fallback for stores without WooCommerce's lookup table.
+				$args['order']    = 'DESC';
+			}
 			break;
 		case 'featured':
-			$count                = max( 2, min( 16, absint( $count ) ) );
-			$args['featured']     = true;
-			$args['stock_status'] = 'instock';
-			$args['visibility']   = 'visible';
-			$args['orderby']      = 'menu_order';
-			$args['order']        = 'ASC';
-			// Fetch a small reserve so stale variable-parent stock flags can be
-			// checked below without leaving a short row when another item is available.
-			$args['limit'] = min( 48, $count * 3 );
+			$count              = max( 2, min( 16, absint( $count ) ) );
+			$args['featured']   = true;
+			$args['visibility'] = 'visible';
+			$args['orderby']    = 'menu_order';
+			$args['order']      = 'ASC';
+			$args['limit']      = min( 48, $count * 3 );
 			break;
 	}
 
@@ -73,11 +172,14 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 		$args['category'] = array( sanitize_title( $section['category'] ) );
 	}
 
-	$products = jluxe_get_products_in_query_order( $args );
-	if ( 'featured' === ( $section['query'] ?? 'newest' ) ) {
-		$products = array_values( array_filter( (array) $products, 'jluxe_homepage_featured_product_is_available' ) );
-		$products = array_slice( $products, 0, $count );
+	if ( null === $products ) {
+		$products = jluxe_get_products_in_query_order( $args );
 	}
+	$products = array_slice(
+		array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ),
+		0,
+		$count
+	);
 	if ( empty( $products ) ) {
 		return;
 	}
@@ -232,20 +334,17 @@ function jluxe_render_homepage_special_products( array $section ): void {
 		return;
 	}
 
-	$count             = max( 4, min( 30, (int) ( $section['count'] ?? 10 ) ) );
-	$sort              = $section['sort'] ?? 'discount';
-	$hide_out_of_stock = ! empty( $section['hide_out_of_stock'] );
+	$count       = max( 4, min( 30, (int) ( $section['count'] ?? 10 ) ) );
+	$sort        = $section['sort'] ?? 'discount';
+	$fetch_limit = min( 60, max( $count, $count * 3 ) );
 
 	$args = array(
-		'status'  => 'publish',
-		'include' => $sale_ids,
-		'limit'   => $count,
-		'visibility' => 'catalog',
+		'status'          => 'publish',
+		'include'         => $sale_ids,
+		'limit'           => $fetch_limit,
+		'visibility'      => 'catalog',
 		'jluxe_sale_grid' => true,
 	);
-	if ( $hide_out_of_stock ) {
-		$args['stock_status'] = 'instock';
-	}
 
 	switch ( $sort ) {
 		case 'latest':
@@ -332,8 +431,9 @@ function jluxe_render_homepage_special_products( array $section ): void {
 
 	// The database sorts BEFORE LIMIT; never instantiate every sale product just to slice it.
 	if ( 'rand' !== $sort ) {
-		$products = array_values( array_filter( jluxe_get_products_in_query_order( $args ), 'jluxe_product_is_public' ) );
+		$products = jluxe_get_products_in_query_order( $args );
 	}
+	$products = array_slice( array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ), 0, $count );
 	if ( empty( $products ) ) {
 		return;
 	}
@@ -407,11 +507,8 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 	$source = $section['source'] ?? 'bestsellers';
 	$args   = array(
 		'status' => 'publish',
-		'limit'  => $count,
+		'limit'  => min( 48, $count * 3 ),
 	);
-	if ( ! empty( $section['hide_out_of_stock'] ) ) {
-		$args['stock_status'] = 'instock';
-	}
 
 	switch ( $source ) {
 		case 'category':
@@ -461,21 +558,25 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 			break;
 
 		default: // bestsellers
-			// wc_get_products() forwards these meta_* query vars to WP_Query;
-			// the WooCommerce CPT data store does not forward a generic meta_query.
-			// Thus only products with numeric total_sales > 0 stay eligible.
-			$args['meta_key']     = 'total_sales';
-			$args['meta_value']   = 0;
-			$args['meta_compare'] = '>';
-			$args['meta_type']    = 'NUMERIC';
-			// wc_get_products() forwards orderby to WP_Query; 'popularity' is
-			// not a WP_Query orderby token here and silently falls back to date.
-			// The active meta_key makes meta_value_num the explicit sales sort.
-			$args['orderby']      = 'meta_value_num';
-			$args['order']        = 'DESC';
-			$products             = jluxe_get_products_in_query_order( $args );
+			$products = jluxe_get_homepage_bestsellers_from_lookup( $count );
+			if ( null === $products ) {
+				// wc_get_products() forwards these meta_* query vars to WP_Query;
+				// the WooCommerce CPT data store does not forward a generic meta_query.
+				// Thus only products with numeric total_sales > 0 stay eligible.
+				$args['meta_key']     = 'total_sales';
+				$args['meta_value']   = 0;
+				$args['meta_compare'] = '>';
+				$args['meta_type']    = 'NUMERIC';
+				// wc_get_products() forwards orderby to WP_Query; 'popularity' is
+				// not a WP_Query orderby token here and silently falls back to date.
+				// The active meta_key makes meta_value_num the explicit sales sort.
+				$args['orderby']      = 'meta_value_num';
+				$args['order']        = 'DESC';
+				$products             = jluxe_get_products_in_query_order( $args );
+			}
 	}
 
+	$products = array_slice( array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ), 0, $count );
 	if ( empty( $products ) ) {
 		return;
 	}
@@ -646,17 +747,19 @@ function jluxe_render_homepage_recommended_panels( array $section ): void {
 		if ( ! $term || is_wp_error( $term ) ) {
 			continue;
 		}
-		$sort_args = $sort_map[ $panel['sort'] ?? 'date' ] ?? $sort_map['date'];
-		$products  = jluxe_get_products_in_query_order(
+		$panel_count = max( 2, min( 8, (int) ( $panel['count'] ?? 4 ) ) );
+		$sort_args   = $sort_map[ $panel['sort'] ?? 'date' ] ?? $sort_map['date'];
+		$products    = jluxe_get_products_in_query_order(
 			array_merge(
 				array(
 					'status'   => 'publish',
-					'limit'    => max( 2, min( 8, (int) ( $panel['count'] ?? 4 ) ) ),
+					'limit'    => min( 24, $panel_count * 3 ),
 					'category' => array( $term->slug ),
 				),
 				$sort_args
 			)
 		);
+		$products = array_slice( array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ), 0, $panel_count );
 		if ( empty( $products ) ) {
 			continue;
 		}

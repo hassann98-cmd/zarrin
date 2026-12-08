@@ -106,6 +106,12 @@ add_action( 'rest_api_init', 'jluxe_register_wishlist_rest_route' );
  * WooCommerce can leave a variable parent's cached stock status stale after variation edits.
  */
 function jluxe_recent_product_is_in_stock( WC_Product $product ): bool {
+	if ( function_exists( 'jluxe_homepage_product_is_in_stock' ) ) {
+		return jluxe_homepage_product_is_in_stock( $product );
+	}
+	if ( function_exists( 'jluxe_ai_product_is_in_stock' ) ) {
+		return jluxe_ai_product_is_in_stock( $product );
+	}
 	if ( ! $product->is_type( 'variable' ) ) {
 		return (bool) $product->is_in_stock();
 	}
@@ -322,6 +328,9 @@ function jluxe_rest_recent_products( WP_REST_Request $request ) {
 				continue;
 			}
 			if ( method_exists( $product, 'is_visible' ) && ! $product->is_visible() ) {
+				continue;
+			}
+			if ( ! jluxe_recent_product_is_in_stock( $product ) ) {
 				continue;
 			}
 

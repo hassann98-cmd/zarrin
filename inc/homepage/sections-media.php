@@ -353,7 +353,7 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 		$primary_product = null;
 		if ( 'product' === $target_type ) {
 			$primary_product = $prefetched_products[ (int) ( $campaign['product_id'] ?? 0 ) ] ?? false;
-			if ( ! $primary_product || ! $primary_product->is_visible() ) { continue; }
+			if ( ! $primary_product || ! $primary_product->is_visible() || ! jluxe_homepage_product_is_in_stock( $primary_product ) ) { continue; }
 			$target_name = $primary_product->get_name();
 		} else {
 			$taxonomy = 'category' === $target_type ? 'product_cat' : 'product_brand';
@@ -368,10 +368,9 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 		if ( $primary_product ) { $products[] = $primary_product; }
 		if ( empty( $product_ids ) && $term && in_array( $target_type, array( 'brand', 'category' ), true ) ) {
 			$automatic_products = wc_get_products( array(
-				'status'       => 'publish',
-				'stock_status' => 'instock',
-				'limit'        => 8,
-				'return'       => 'objects',
+				'status' => 'publish',
+				'limit'  => 24,
+				'return' => 'objects',
 				'tax_query'    => array( array(
 					'taxonomy' => 'category' === $target_type ? 'product_cat' : 'product_brand',
 					'field'    => 'term_id',
@@ -387,6 +386,10 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 				$product = $prefetched_products[ (int) $product_id ] ?? false;
 				if ( $product && $product->is_visible() ) { $products[] = $product; }
 			}
+		}
+		$products = array_slice( array_values( array_filter( $products, 'jluxe_homepage_product_is_in_stock' ) ), 0, 8 );
+		if ( empty( $products ) ) {
+			continue;
 		}
 		$logo = ! empty( $campaign['logo_id'] ) ? wp_get_attachment_image_url( (int) $campaign['logo_id'], 'thumbnail' ) : '';
 		if ( ! $logo && $term ) {
@@ -604,11 +607,14 @@ function jluxe_render_homepage_brand_marquee( array $section ): void {
 						if ( empty( $logo_image['src'] ) ) {
 							continue;
 						}
-						$url = ! empty( $item['link'] ) ? $item['link'] : '';
-					?>
+		$url = ! empty( $item['link'] ) ? $item['link'] : '';
+		$logo_dimensions = ! empty( $logo_image['width'] ) && ! empty( $logo_image['height'] )
+			? ' width="' . absint( $logo_image['width'] ) . '" height="' . absint( $logo_image['height'] ) . '"'
+			: '';
+		?>
 						<div class="jluxe-brand-strip-item">
 							<?php if ( $url ) : ?><a href="<?php echo esc_url( $url ); ?>" class="jluxe-brand-strip-link" aria-label="<?php echo esc_attr( $item['title'] ?? 'برند' ); ?>"><?php endif; ?>
-								<span class="jluxe-brand-strip-logo"><img src="<?php echo esc_url( $logo_image['src'] ); ?>"<?php echo jluxe_responsive_image_attributes( $logo_image ); ?> alt="<?php echo esc_attr( $item['title'] ?? '' ); ?>" loading="lazy" class="<?php echo $gray ? 'is-gray' : ''; ?>" /></span>
+								<span class="jluxe-brand-strip-logo"><img src="<?php echo esc_url( $logo_image['src'] ); ?>"<?php echo $logo_dimensions; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- integer dimensions from the attachment helper. ?><?php echo jluxe_responsive_image_attributes( $logo_image ); ?> alt="<?php echo esc_attr( $item['title'] ?? '' ); ?>" loading="lazy" class="<?php echo $gray ? 'is-gray' : ''; ?>" /></span>
 							<?php if ( $url ) : ?></a><?php endif; ?>
 						</div>
 					<?php endforeach; ?>
@@ -617,7 +623,7 @@ function jluxe_render_homepage_brand_marquee( array $section ): void {
 		</div>
 	</section>
 	<?php if ( ! $printed ) : $printed = true; ?><style>
-	.jluxe-brand-strip{box-sizing:border-box;width:min(calc(100% - 32px),1288px);max-width:none;margin:24px auto;padding:0 16px;border:1px solid hsl(var(--border));border-radius:16px;background:hsl(var(--surface));overflow:hidden}.jluxe-brand-strip-inner{box-sizing:border-box;width:100%;height:64px;min-height:64px;display:flex;align-items:center;gap:16px;padding:5px 16px}.jluxe-brand-strip-title{flex:0 0 auto;max-width:120px;font-size:11px;font-weight:800;color:#1F2937;white-space:nowrap}.jluxe-brand-strip-viewport{min-width:0;flex:1;overflow:hidden}.jluxe-brand-marquee-track{display:flex;align-items:center;width:max-content;height:54px;animation:jluxe-brand-marquee var(--jluxe-brand-speed) linear infinite}.jluxe-brand-marquee-pause:hover{animation-play-state:paused}.jluxe-brand-strip-item{box-sizing:border-box;width:126px;min-width:126px;height:54px;display:flex;align-items:center;justify-content:center;padding:0 7px}.jluxe-brand-strip-link{display:flex;align-items:center;justify-content:center;width:100%;height:100%}.jluxe-brand-strip-logo{width:96px;height:40px;display:flex;align-items:center;justify-content:center}.jluxe-brand-strip-logo img{display:block;width:auto!important;height:auto!important;max-width:96px!important;max-height:40px!important;object-fit:contain!important;object-position:50% 50%!important;transition:opacity .24s ease,transform .24s cubic-bezier(.22,1,.36,1)}.jluxe-brand-strip-logo img.is-gray{filter:grayscale(1);opacity:.62}.jluxe-brand-strip-link:hover img.is-gray{filter:grayscale(0);opacity:1}@keyframes jluxe-brand-marquee{from{transform:translateX(0)}to{transform:translateX(50%)}}@media(prefers-reduced-motion:reduce){.jluxe-brand-marquee-track{animation:none!important}.jluxe-brand-strip-logo img{transition:none!important}}@media(max-width:767px){.jluxe-brand-strip{width:calc(100% - 24px);padding-inline:0;margin:14px auto;border-radius:12px}.jluxe-brand-strip-inner{height:56px;min-height:56px;padding:4px 9px;gap:9px}.jluxe-brand-strip-title{max-width:76px;font-size:9px}.jluxe-brand-marquee-track{height:48px}.jluxe-brand-strip-item{width:102px;min-width:102px;height:48px;padding:0 5px}.jluxe-brand-strip-logo{width:78px;height:32px}.jluxe-brand-strip-logo img{max-width:78px!important;max-height:32px!important}}
+	.jluxe-brand-strip{box-sizing:border-box;width:min(calc(100% - 32px),1288px);max-width:none;margin:24px auto;padding:0 16px;border:1px solid hsl(var(--border));border-radius:16px;background:hsl(var(--surface));overflow:hidden}.jluxe-brand-strip-inner{box-sizing:border-box;width:100%;height:64px;min-height:64px;display:flex;align-items:center;gap:16px;padding:5px 16px}.jluxe-brand-strip-title{flex:0 0 auto;max-width:120px;font-size:11px;font-weight:800;color:#1F2937;white-space:nowrap}.jluxe-brand-strip-viewport{min-width:0;flex:1;overflow:hidden}.jluxe-brand-marquee-track{display:flex;align-items:center;width:max-content;height:54px;animation:jluxe-brand-marquee var(--jluxe-brand-speed) linear infinite}.jluxe-brand-marquee-pause:hover{animation-play-state:paused}.jluxe-brand-strip-item{box-sizing:border-box;width:126px;min-width:126px;height:54px;display:flex;align-items:center;justify-content:center;padding:0 7px}.jluxe-brand-strip-link{display:flex;align-items:center;justify-content:center;width:100%;height:100%}.jluxe-brand-strip-logo{width:96px;height:40px;display:flex;align-items:center;justify-content:center}.jluxe-brand-strip-logo img{display:block;flex:0 0 auto;width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;aspect-ratio:auto!important;object-fit:contain!important;object-position:50% 50%!important;transition:opacity .24s ease,filter .24s ease}.jluxe-brand-strip-logo img.is-gray{filter:grayscale(1);opacity:.62}.jluxe-brand-strip-link:hover img.is-gray{filter:grayscale(0);opacity:1}@keyframes jluxe-brand-marquee{from{transform:translateX(0)}to{transform:translateX(50%)}}@media(prefers-reduced-motion:reduce){.jluxe-brand-marquee-track{animation:none!important}.jluxe-brand-strip-logo img{transition:none!important}}@media(max-width:767px){.jluxe-brand-strip{width:calc(100% - 24px);padding-inline:0;margin:14px auto;border-radius:12px}.jluxe-brand-strip-inner{height:56px;min-height:56px;padding:4px 9px;gap:9px}.jluxe-brand-strip-title{max-width:76px;font-size:9px}.jluxe-brand-marquee-track{height:48px}.jluxe-brand-strip-item{width:102px;min-width:102px;height:48px;padding:0 5px}.jluxe-brand-strip-logo{width:78px;height:32px}.jluxe-brand-strip-logo img{max-width:78px!important;max-height:32px!important}}
 	</style><?php endif; ?>
 	<?php
 }
@@ -1208,11 +1214,12 @@ function jluxe_render_homepage_hero( array $section ): void {
 				<div class="jluxe-hero__slide" data-jluxe-hero-slide data-active="<?php echo $first ? 'true' : 'false'; ?>" role="group" aria-roledescription="slide" aria-label="<?php echo esc_attr( $label ); ?>"<?php echo $first ? '' : ' aria-hidden="true" inert'; ?>>
 					<<?php echo esc_html( $tag ) . $href; ?> class="jluxe-hero__card"<?php echo 'a' === $tag && '' === $alt ? ' aria-label="' . esc_attr( 'بنر ' . $label ) . '"' : ''; ?>>
 						<picture>
-							<source media="(min-width: 768px)" srcset="<?php echo esc_attr( $slide['desktop_srcset'] ?: $slide['desktop_url'] ); ?>" sizes="<?php echo esc_attr( $sizes['desktop'] ); ?>">
+							<source media="(min-width: 768px)" srcset="<?php echo esc_attr( $slide['desktop_srcset'] ?: $slide['desktop_url'] ); ?>" sizes="<?php echo esc_attr( $sizes['desktop'] ); ?>"<?php if ( ! empty( $slide['desktop']['width'] ) && ! empty( $slide['desktop']['height'] ) ) : ?> width="<?php echo absint( $slide['desktop']['width'] ); ?>" height="<?php echo absint( $slide['desktop']['height'] ); ?>"<?php endif; ?>>
 							<img
 								class="jluxe-hero__img<?php echo $slide['has_mobile'] ? '' : ' is-contain'; ?>"
 								src="<?php echo esc_url( $slide['mobile_url'] ); ?>"
 								<?php if ( $slide['mobile_srcset'] ) : ?>srcset="<?php echo esc_attr( $slide['mobile_srcset'] ); ?>" sizes="<?php echo esc_attr( $sizes['mobile'] ); ?>"<?php endif; ?>
+								<?php if ( ! empty( $slide['mobile']['width'] ) && ! empty( $slide['mobile']['height'] ) ) : ?>width="<?php echo absint( $slide['mobile']['width'] ); ?>" height="<?php echo absint( $slide['mobile']['height'] ); ?>"<?php endif; ?>
 								alt="<?php echo esc_attr( $alt ); ?>"
 								draggable="false"
 								decoding="<?php echo $first ? 'sync' : 'async'; ?>"

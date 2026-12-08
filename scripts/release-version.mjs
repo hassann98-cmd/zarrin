@@ -1,9 +1,9 @@
-const STABLE_SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
+const STABLE_SEMVER = /^(\d+)\.(\d+)(?:\.(\d+))?$/;
 
 function parseVersion(version) {
   const match = STABLE_SEMVER.exec(String(version));
-  if (!match) throw new Error(`Expected a stable x.y.z release version, got: ${version}`);
-  return match.slice(1).map(Number);
+  if (!match) throw new Error(`Expected a stable x.y or x.y.z release version, got: ${version}`);
+  return [Number(match[1]), Number(match[2]), Number(match[3] || 0)];
 }
 
 export function compareVersions(left, right) {

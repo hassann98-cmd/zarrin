@@ -86,7 +86,7 @@ function jluxe_render_page_skeleton(): void {
 					<span class="jluxe-page-skeleton__block jluxe-page-skeleton__action"></span>
 				</div>
 			</div>
-			<main class="jluxe-page-skeleton__content">
+			<div class="jluxe-page-skeleton__content">
 				<?php if ( 'home' === $layout ) : ?>
 					<div class="jluxe-page-skeleton__block jluxe-page-skeleton__hero"></div>
 					<div class="jluxe-page-skeleton__categories" aria-hidden="true">
@@ -178,7 +178,7 @@ function jluxe_render_page_skeleton(): void {
 						<?php endfor; ?>
 					</div>
 				<?php endif; ?>
-			</main>
+			</div>
 		</div>
 	</div>
 	<?php

@@ -1,9 +1,8 @@
 name: Publish installable theme ZIP
 
 on:
-  # A release-version bump is the release signal. Handle release commits from
-  # main and Arena work branches so publishing doesn't depend on the sandbox's
-  # outbound connection to GitHub's upload host.
+  # Release-version bumps and runtime-asset changes are the release signals.
+  # Publishing runs on GitHub's hosted runner, not through the sandbox upload host.
   push:
     branches:
       - main
@@ -11,6 +10,15 @@ on:
     paths:
       - package.json
       - package-lock.json
+      - .github/workflows/release-assets.yml
+      - assets/compiled/**
+      - assets/css/checkout-login.css
+      - assets/js/checkout-login.js
+      - assets/js/woocommerce.js
+      - inc/checkout-login.php
+      - inc/woocommerce/checkout-fields.php
+      - inc/woocommerce/hooks.php
+      - src/styles/route-cart-checkout.css
   release:
     types: [published]
   workflow_dispatch:
@@ -57,6 +65,7 @@ jobs:
           RELEASE_EVENT_TAG: ${{ github.event.release.tag_name || '' }}
           DISPATCH_TAG: ${{ inputs.tag || '' }}
           EVENT_BEFORE: ${{ github.event.before || '' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == "release" ]]; then
@@ -66,17 +75,30 @@ jobs:
           else
             version="$(node -p "require('./package.json').version")"
             previous_version=""
-            if [[ -n "$EVENT_BEFORE" && ! "$EVENT_BEFORE" =~ ^0+$ ]]; then
+            if [[ -n "$EVENT_BEFORE" && ! "$EVENT_BEFORE" =~ ^0+$ ]] && git cat-file -e "${EVENT_BEFORE}:package.json" 2>/dev/null; then
               previous_version="$(git show "${EVENT_BEFORE}:package.json" | node -e "let input=''; process.stdin.on('data', chunk => input += chunk).on('end', () => console.log(JSON.parse(input).version));")"
             fi
-            if [[ -n "$previous_version" && "$version" == "$previous_version" ]]; then
-              echo "Release skipped: package.json version remains $version."
-              echo "publish=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
             release_tag="v$version"
+            if [[ -n "$previous_version" && "$version" == "$previous_version" ]]; then
+              published_assets="$(gh release view "$release_tag" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+              if grep -Fxq "zarrin-${version}.zip" <<< "$published_assets"; then
+                changed_runtime_files="$(git diff --name-only "$EVENT_BEFORE" "$GITHUB_SHA" -- \
+                  assets/compiled assets/css/checkout-login.css assets/js/checkout-login.js \
+                  assets/js/woocommerce.js inc/checkout-login.php \
+                  inc/woocommerce/checkout-fields.php inc/woocommerce/hooks.php \
+                  src/styles/route-cart-checkout.css)"
+                if [[ -z "$changed_runtime_files" ]]; then
+                  echo "Release skipped: version $version and its runtime files are unchanged; ZIP is already published."
+                  echo "publish=false" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
+                echo "Runtime assets changed without a version bump; refreshing the v$version release ZIP."
+              else
+                echo "The release ZIP for $version is missing; validating and repairing the GitHub release asset."
+              fi
+            fi
           fi
-          if [[ ! "$release_tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+          if [[ ! "$release_tag" =~ ^v([0-9]+)\.([0-9]+)(\.([0-9]+))?$ ]]; then
             echo "Invalid release tag: $release_tag" >&2
             exit 1
           fi
@@ -153,15 +175,15 @@ jobs:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           set -euo pipefail
-          remote_refs="$(git ls-remote origin "refs/tags/${RELEASE_TAG}" "refs/tags/${RELEASE_TAG}^{}")"
-          remote_tag="$(printf '%s\n' "$remote_refs" | awk '$2 ~ /\^\{\}$/ { peeled = $1; next } { direct = $1 } END { print peeled != "" ? peeled : direct }')"
-          if [[ -n "$remote_tag" && "$remote_tag" != "$GITHUB_SHA" ]]; then
-            echo "Refusing to publish $RELEASE_TAG: it already points to $remote_tag, not $GITHUB_SHA." >&2
-            exit 1
-          fi
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Release $RELEASE_TAG already exists; the validated ZIP will be refreshed."
+            echo "Release $RELEASE_TAG already exists; the validated ZIP from $GITHUB_SHA will be refreshed."
           else
+            remote_refs="$(git ls-remote origin "refs/tags/${RELEASE_TAG}" "refs/tags/${RELEASE_TAG}^{}")"
+            remote_tag="$(printf '%s\n' "$remote_refs" | awk '$2 ~ /\^\{\}$/ { peeled = $1; next } { direct = $1 } END { print peeled != "" ? peeled : direct }')"
+            if [[ -n "$remote_tag" && "$remote_tag" != "$GITHUB_SHA" ]]; then
+              echo "Refusing to publish $RELEASE_TAG: it already points to $remote_tag, not $GITHUB_SHA." >&2
+              exit 1
+            fi
             notes_file="$RUNNER_TEMP/release-notes.md"
             awk '/^## R[0-9]+/ { if (started) exit; started = 1 } started { print }' docs/FIXES.fa.md > "$notes_file"
             test -s "$notes_file"

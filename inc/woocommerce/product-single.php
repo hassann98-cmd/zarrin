@@ -1199,12 +1199,48 @@ function jluxe_product_stock_quantity_for_display( WC_Product $product, $default
 	return is_numeric( $quantity ) ? (int) $quantity : null;
 }
 
-/** Do not expose a variable parent as in stock through WooCommerce's view API when no child can be bought. */
+/** Check every child variation instead of treating an unset default as an unavailable product. */
+function jluxe_variable_has_available_variation( WC_Product $product ): bool {
+	if ( ! $product->is_type( 'variable' ) ) {
+		return (bool) $product->is_in_stock();
+	}
+	if ( ! method_exists( $product, 'get_children' ) || ! function_exists( 'wc_get_product' ) ) {
+		return false;
+	}
+	$children = array_values( array_filter( array_map( 'absint', (array) $product->get_children() ) ) );
+	if ( function_exists( '_prime_post_caches' ) && $children ) {
+		_prime_post_caches( $children );
+	}
+	foreach ( $children as $child_id ) {
+		$variation = wc_get_product( $child_id );
+		if ( ! $variation instanceof WC_Product || ! $variation->is_type( 'variation' ) || 'publish' !== $variation->get_status() || ! $variation->is_purchasable() ) {
+			continue;
+		}
+		if ( function_exists( 'jluxe_ai_stock_snapshot' ) ) {
+			if ( jluxe_ai_stock_snapshot( $variation, $product )['in_stock'] ) {
+				return true;
+			}
+			continue;
+		}
+		$manage = method_exists( $variation, 'get_manage_stock' ) ? $variation->get_manage_stock( 'edit' ) : $variation->managing_stock();
+		if ( 'parent' === (string) $manage || ( method_exists( $variation, 'get_stock_managed_by_id' ) && (int) $variation->get_stock_managed_by_id() === (int) $product->get_id() ) ) {
+			$qty = method_exists( $product, 'get_stock_quantity' ) ? $product->get_stock_quantity() : null;
+			if ( ( null !== $qty && (float) $qty > 0 ) || $product->backorders_allowed() ) {
+				return true;
+			}
+		} elseif ( $variation->is_in_stock() ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/** Keep WooCommerce's variable-parent status aligned with actual purchasable children. */
 function jluxe_variable_product_stock_status( $stock_status, $product ) {
 	if ( ! $product instanceof WC_Product || ! $product->is_type( 'variable' ) ) {
 		return $stock_status;
 	}
-	return empty( jluxe_default_variation_pick( $product ) ) ? 'outofstock' : $stock_status;
+	return jluxe_variable_has_available_variation( $product ) ? ( 'outofstock' === $stock_status ? 'instock' : $stock_status ) : 'outofstock';
 }
 
 /** Compare defaults without treating attribute ordering as a data change. */
@@ -1266,6 +1302,17 @@ function jluxe_sync_variable_defaults_from_change( ...$args ): void {
 	$syncing[ $parent_id ] = true;
 	try {
 		jluxe_sync_variable_default_attributes( $parent );
+		$expected_status = jluxe_variable_has_available_variation( $parent ) ? 'instock' : 'outofstock';
+		if ( (string) get_post_meta( $parent_id, '_stock_status', true ) !== $expected_status ) {
+			update_post_meta( $parent_id, '_stock_status', $expected_status );
+			if ( method_exists( $parent, 'set_stock_status' ) && method_exists( $parent, 'save' ) ) {
+				$parent->set_stock_status( $expected_status );
+				$parent->save();
+			}
+			if ( function_exists( 'jluxe_purge_product_related_caches' ) ) {
+				jluxe_purge_product_related_caches( $parent_id );
+			}
+		}
 	} finally {
 		unset( $syncing[ $parent_id ] );
 	}

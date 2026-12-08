@@ -569,9 +569,20 @@ function jluxe_ajax_cart(): void {
 	if ( ! $cart_totals_are_current ) {
 		$cart->calculate_totals();
 	}
+	$cart_page_request = '1' === jluxe_cart_post_string( 'cart_page' );
+	$cart_page_coupon_operation = $cart_page_request && in_array( $op, array( 'apply_coupon', 'remove_coupon' ), true );
+	$coupon_notices_html = '';
+	if ( $cart_page_coupon_operation && function_exists( 'wc_print_notices' ) ) {
+		$coupon_notices_html = (string) wc_print_notices( true );
+	} else {
+		wc_clear_notices();
+	}
 	$snapshot = jluxe_cart_snapshot();
-	if ( '1' === jluxe_cart_post_string( 'cart_page' ) && in_array( $op, array( 'remove', 'update_qty', 'gift_wrap' ), true ) ) {
+	if ( $cart_page_request && in_array( $op, array( 'remove', 'update_qty', 'gift_wrap', 'apply_coupon', 'remove_coupon' ), true ) ) {
 		$snapshot['cartPage'] = jluxe_cart_page_ajax_fragment();
+		if ( $cart_page_coupon_operation ) {
+			$snapshot['cartPage']['noticesHtml'] = $coupon_notices_html;
+		}
 	}
 	if ( in_array( $op, array( 'add', 'get' ), true ) ) {
 		/* A successful add already has a fresh snapshot. Native WooCommerce

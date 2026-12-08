@@ -5,9 +5,9 @@ import { JSDOM } from "jsdom";
 import jqueryFactory from "jquery";
 
 const source = fs.readFileSync(new URL("../assets/js/woocommerce.js", import.meta.url), "utf8");
-const quantityStart = source.indexOf("(function () {");
-const quantityEnd = source.indexOf("\n})();", quantityStart);
-assert.ok(quantityStart >= 0 && quantityEnd > quantityStart, "the quantity stepper module can be isolated");
+const quantityStart = source.indexOf("function syncPersianQty(input)");
+const quantityEnd = source.indexOf("\n})();", source.indexOf("input.value = next;", quantityStart));
+assert.ok(quantityStart >= 0 && quantityEnd > quantityStart, "shared Persian quantity synchronization and the stepper can be isolated");
 const quantityScript = source.slice(quantityStart, quantityEnd + "\n})();".length);
 
 const cartMarker = source.indexOf("Fast cart-page mutations.");
@@ -90,9 +90,9 @@ test("rapid quantity taps coalesce into one secure cart request and render WooCo
 
   const row = document.querySelector('[data-jluxe-cart-item-key="line-a"]');
   row.querySelector('[data-jluxe-qty-step="increase"]').click();
-  await wait(window, 25);
   row.querySelector('[data-jluxe-qty-step="increase"]').click();
   assert.equal(row.querySelector("input.qty").value, "3", "the number responds immediately while the request is coalesced");
+  assert.equal(row.querySelector("[data-jluxe-qty-fa]").textContent, "۳", "the Persian overlay is synchronized synchronously on each stepper click");
   assert.equal(calls.length, 0, "rapid taps stay within the shorter debounce window");
   assert.equal(updateButtonClicks(), 0, "the hidden full-cart form submit is no longer used when the endpoint is available");
 
@@ -121,6 +121,30 @@ test("rapid quantity taps coalesce into one secure cart request and render WooCo
   assert.equal(Object.hasOwn(published, "cartPage"), false, "server-rendered HTML fragments are not copied into React cart state");
   assert.equal(totalsEvents, 1);
   assert.equal(fragmentRefreshEvents, 0, "the default cart path avoids Woo's extra cart-fragments AJAX refresh");
+});
+
+test("cart quantity overlay synchronizes immediately on startup, input/change, and WooCommerce refreshes", (t) => {
+  const staleRow = cartRow("line-a", 1, "10").replace(">1</span><input", ">stale</span><input");
+  const { dom, window } = bootCart({ rows: [staleRow] });
+  t.after(() => window.close());
+  const { document } = window;
+  const input = document.querySelector(".jluxe-qty-fa-input");
+  const overlay = document.querySelector("[data-jluxe-qty-fa]");
+  assert.equal(overlay.textContent, "۱", "new cart markup is synchronized immediately at startup");
+
+  input.value = "5";
+  input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(overlay.textContent, "۵", "manual input updates the Persian display in the same event turn");
+  input.value = "6";
+  input.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(overlay.textContent, "۶", "change updates the Persian display immediately too");
+
+  overlay.textContent = "old";
+  window.jQuery(document.body).trigger("updated_cart_totals");
+  assert.equal(overlay.textContent, "۶", "updated_cart_totals repairs replacement/stale markup");
+  overlay.textContent = "old";
+  window.jQuery(document.body).trigger("updated_wc_div");
+  assert.equal(overlay.textContent, "۶", "updated_wc_div also synchronizes all quantity inputs");
 });
 
 test("remove cancels an unsent quantity update, prevents navigation and refreshes remaining line totals", async (t) => {
@@ -246,4 +270,13 @@ test('malformed removal fragments do not remove the row and a later valid reques
  let replies=0;const {window,calls}=bootCart({onRequest:()=>Promise.resolve({success:true,data:++replies===1?quantitySnapshot({items:[],isEmpty:true,itemCount:0,emptyHtml:'<p>missing cart wrapper</p>'}):quantitySnapshot({items:[],isEmpty:true,itemCount:0})})});t.after(()=>window.close());const row=window.document.querySelector('[data-jluxe-cart-item-key]');row.querySelector('[data-jluxe-cart-remove]').click();await wait(window);
  assert.equal(row.isConnected,true);assert.equal(row.hasAttribute('data-jluxe-cart-removing'),false);assert.equal(row.hasAttribute('aria-busy'),false);assert.match(window.document.querySelector('[data-jluxe-cart-ajax-message]').textContent,/مشخص نیست/);
  row.querySelector('[data-jluxe-cart-remove]').click();await wait(window);assert.equal(window.document.querySelector('form.woocommerce-cart-form'),null);assert.equal(calls.length,2);
+});
+
+test("cart coupon AJAX returns WooCommerce notices and refreshed totals instead of synthetic-only success", () => {
+  const php = fs.readFileSync(new URL("../inc/cart-ux.php", import.meta.url), "utf8");
+  assert.match(php, /'apply_coupon', 'remove_coupon'/);
+  assert.match(php, /wc_print_notices\( true \)/);
+  assert.match(php, /\$snapshot\['cartPage'\]\['noticesHtml'\] = \$coupon_notices_html/);
+  assert.match(source, /snapshot\.cartPage\.noticesHtml/);
+  assert.match(source, /\.woocommerce-notices-wrapper/);
 });

@@ -9,7 +9,7 @@ const source = fs.readFileSync(new URL("../assets/js/woocommerce.js", import.met
 const styles = readStorefrontCss();
 const marker = source.indexOf("فیدبکِ افزودن به سبد جایگزینِ نوتیس استاندارد ووکامرس است.");
 const start = source.indexOf("(function () {", marker);
-const endMarker = source.indexOf("\n})();\n\n/*\n * R73:", start);
+const endMarker = source.indexOf("\n})();\n\n/* @jluxe-bundle:product:start */", start);
 assert.ok(marker >= 0 && start > marker && endMarker > start, "the shared cart-feedback module is isolated for regression coverage");
 const cartFeedbackScript = source.slice(start, endMarker + "\n})();".length);
 
@@ -77,6 +77,104 @@ function boot() {
 function addToCart(window, button, snapshot = { suggested_html: '<div data-jluxe-suggested-modal><button data-pa-product="55"><span class="jluxe-pa-name">کیف چرمی</span></button><button data-pa-product="56"><span class="jluxe-pa-name">کمربند</span></button></div>' }) {
   window.jQuery(window.document.body).trigger("added_to_cart", [null, null, window.jQuery(button), snapshot]);
 }
+
+test("mobile card quick-add ignores unavailable controls and clears its six-second busy safeguard", (t) => {
+  const dom = boot();
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  window.innerWidth = 390;
+  const card = window.document.createElement("li");
+  card.className = "product jluxe-product-card";
+  card.innerHTML = `
+    <a id="available" class="jluxe-product-card-cta add_to_cart_button"></a>
+    <a id="unavailable" class="jluxe-product-card-cta add_to_cart_button is-unavailable"></a>
+    <a id="disabled-class" class="jluxe-product-card-cta add_to_cart_button disabled"></a>
+    <button id="disabled-attr" class="jluxe-product-card-cta add_to_cart_button" disabled></button>
+    <a id="aria-disabled" class="jluxe-product-card-cta add_to_cart_button" aria-disabled="true"></a>`;
+  window.document.body.appendChild(card);
+
+  const timers = new Map();
+  const cleared = [];
+  let nextTimer = 1;
+  const nativeSetTimeout = window.setTimeout.bind(window);
+  const nativeClearTimeout = window.clearTimeout.bind(window);
+  window.setTimeout = (callback, delay, ...args) => {
+    if (delay === 6000) {
+      const id = nextTimer++;
+      timers.set(id, () => callback(...args));
+      return id;
+    }
+    return nativeSetTimeout(callback, delay, ...args);
+  };
+  window.clearTimeout = (id) => {
+    if (timers.has(id)) { cleared.push(id); timers.delete(id); return; }
+    nativeClearTimeout(id);
+  };
+  const click = (element) => element.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+
+  for (const selector of ["#unavailable", "#disabled-class", "#disabled-attr", "#aria-disabled"]) {
+    const button = window.document.querySelector(selector);
+    click(button);
+    assert.equal(button.hasAttribute("aria-busy"), false, `${selector} must not start a spinner`);
+    assert.equal(button._jluxeBusyTimer, undefined);
+  }
+
+  const available = window.document.getElementById("available");
+  click(available);
+  assert.equal(available.getAttribute("aria-busy"), "true");
+  const firstTimer = available._jluxeBusyTimer;
+  click(available);
+  assert.ok(cleared.includes(firstTimer), "a repeated tap clears the old safety timer");
+  const currentTimer = available._jluxeBusyTimer;
+  assert.equal(timers.has(currentTimer), true);
+  timers.get(currentTimer)();
+  assert.equal(available.hasAttribute("aria-busy"), false, "the six-second fallback releases the spinner");
+  assert.equal(available._jluxeBusyTimer, null);
+  assert.equal(available._jluxeBusyObserver, null, "the fallback disconnects its MutationObserver");
+
+  click(available);
+  const completedTimer = available._jluxeBusyTimer;
+  addToCart(window, available);
+  assert.ok(cleared.includes(completedTimer), "added_to_cart clears the outstanding safety timer");
+  assert.equal(available._jluxeBusyTimer, null);
+  assert.equal(available._jluxeBusyObserver, null);
+  assert.equal(available.hasAttribute("aria-busy"), false);
+});
+
+test("mobile product-card plus adds do not open a recommendations overlay over navigation", async (t) => {
+  const dom = boot();
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  window.innerWidth = 390;
+  const card = window.document.createElement("li");
+  card.className = "product jluxe-product-card";
+  card.innerHTML = '<a id="card-plus" class="jluxe-product-card-cta add_to_cart_button ajax_add_to_cart" data-product_id="551" aria-label="افزودن محصول به سبد"><svg aria-hidden="true"></svg></a>';
+  window.document.body.appendChild(card);
+  let navOpened = 0;
+  const navLink = window.document.createElement("a");
+  navLink.href = "#shop-menu";
+  navLink.addEventListener("click", () => { navOpened++; });
+  window.document.querySelector("[data-jluxe-mobile-nav-dock]").appendChild(navLink);
+
+  addToCart(window, card.querySelector("#card-plus"), {
+    suggested_html: '<div data-jluxe-suggested-modal class="hidden"><div role="dialog">پیشنهادهای خرید</div></div>',
+  });
+  await new Promise((resolve) => window.setTimeout(resolve, 5));
+  assert.equal(window.openedSuggestions || 0, 0, "a compact mobile-card add must not steal interaction with an auto-opened modal");
+  assert.equal(window.document.querySelector("[data-jluxe-suggested-modal]"), null, "the blocking suggestions sheet is not mounted for this action");
+
+  window.jluxeCartPost = () => Promise.resolve({
+    success: true,
+    data: { itemCount: 2, items: [], suggested_html: '<div data-jluxe-suggested-modal class="hidden"><div role="dialog">پیشنهادهای تازه</div></div>' },
+  });
+  window.jQuery(window.document.body).trigger("added_to_cart", [{}, "card-hash", window.jQuery(card.querySelector("#card-plus"))]);
+  await new Promise((resolve) => window.setTimeout(resolve, 5));
+  assert.equal(window.openedSuggestions || 0, 0, "the native WooCommerce add snapshot must not re-open a blocking sheet");
+  assert.equal(window.document.querySelector("[data-jluxe-suggested-modal]"), null, "the asynchronous native-add response follows the same navigation-safe policy");
+
+  navLink.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+  assert.equal(navOpened, 1, "mobile navigation still receives taps after the add succeeds");
+});
 
 test("desktop adds keep the toast; mobile adds keep recommendations without a blocking success toast", async (t) => {
   const dom = boot();

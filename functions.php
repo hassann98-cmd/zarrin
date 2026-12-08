@@ -15,7 +15,9 @@ define( 'JLUXE_ASSET_DIR', JLUXE_THEME_DIR . '/assets/compiled' );
 define( 'JLUXE_ASSET_URI', JLUXE_THEME_URI . '/assets/compiled' );
 
 require_once JLUXE_THEME_DIR . '/inc/responsive-images.php';
-require_once JLUXE_THEME_DIR . '/inc/theme-upload-overwrite-guard.php';
+if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
+	require_once JLUXE_THEME_DIR . '/inc/theme-upload-overwrite-guard.php';
+}
 
 /**
  * Theme supports.
@@ -301,6 +303,27 @@ function jluxe_preload_body_fonts(): void {
 }
 add_action( 'wp_head', 'jluxe_preload_body_fonts', 2 );
 
+/** Start the shared stylesheet request before WordPress prints queued styles. */
+function jluxe_preload_main_stylesheet(): void {
+	if ( jluxe_is_dev() ) {
+		return;
+	}
+
+	$manifest = jluxe_vite_manifest();
+	$entry    = $manifest['src/main.js'] ?? array();
+	foreach ( $entry['css'] ?? array() as $file ) {
+		$path = JLUXE_ASSET_DIR . '/' . ltrim( (string) $file, '/' );
+		if ( ! is_file( $path ) ) {
+			continue;
+		}
+
+		$url = JLUXE_ASSET_URI . '/' . ltrim( (string) $file, '/' );
+		$url = add_query_arg( 'ver', (string) filemtime( $path ), $url );
+		printf( '<link rel="preload" as="style" href="%s">' . "\n", esc_url( $url ) );
+	}
+}
+add_action( 'wp_head', 'jluxe_preload_main_stylesheet', 2 );
+
 /**
  * Critical CSS — طبقِ اولویتِ کاربر («Performance واقعی»)، نسخه‌ی امنِ این
  * کار، نه بازنویسیِ کاملِ معماری. یک بازنویسیِ کاملِ CSS به‌ازایِ هر نوع
@@ -461,7 +484,14 @@ function jluxe_enqueue_assets() {
 	}
 
 	$js_path = JLUXE_ASSET_DIR . '/' . $entry_data['file'];
-	wp_enqueue_script( 'jluxe-main', JLUXE_ASSET_URI . '/' . $entry_data['file'], array(), is_file( $js_path ) ? (string) filemtime( $js_path ) : null, true );
+	/*
+	 * This entry is emitted as type="module" by jluxe_module_script_attrs().
+	 * Module scripts are deferred by the browser, so placing the tag in head
+	 * starts its download early without executing storefront code before HTML
+	 * parsing completes. This shortens the JS discovery chain without making it
+	 * render-blocking.
+	 */
+	wp_enqueue_script( 'jluxe-main', JLUXE_ASSET_URI . '/' . $entry_data['file'], array(), is_file( $js_path ) ? (string) filemtime( $js_path ) : null, false );
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_assets' );
 
@@ -782,9 +812,12 @@ require_once JLUXE_THEME_DIR . '/inc/ai-comments.php';
 require_once JLUXE_THEME_DIR . '/inc/order-tracking.php';
 require_once JLUXE_THEME_DIR . '/inc/order-label.php';
 require_once JLUXE_THEME_DIR . '/inc/invoice.php';
-require_once JLUXE_THEME_DIR . '/inc/product-manager.php';
+if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
+	// These modules register only wp-admin screens and admin-post/wp_ajax handlers.
+	require_once JLUXE_THEME_DIR . '/inc/product-manager.php';
+	require_once JLUXE_THEME_DIR . '/inc/site-diagnosis.php';
+}
 require_once JLUXE_THEME_DIR . '/inc/required-pages.php';
-require_once JLUXE_THEME_DIR . '/inc/site-diagnosis.php';
 /*
  * افزونه‌ی «ویرایشگر/بهینه‌سازِ تصویر» (inc/image-optimizer.php + inc/image-optimizer/)
  * طبقِ درخواستِ صریحِ کاربر کاملاً از پوسته حذف شد — داشت تصاویرِ محصولات

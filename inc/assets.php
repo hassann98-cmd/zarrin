@@ -109,7 +109,7 @@ function jluxe_default_asset_plan( string $context ): array {
 		'cart_fragments'   => function_exists( 'jluxe_get_setting' )
 			? (bool) jluxe_get_setting( 'cart_checkout.cart_fragments_compatibility', false )
 			: false, // opt-in for plugins that integrate with WooCommerce fragments.
-		'jquery_migrate'   => ! $is_lean,
+		'jquery_migrate'   => ! $is_lean && ! in_array( $context, array( 'cart', 'checkout' ), true ),
 	);
 }
 
@@ -150,6 +150,10 @@ function jluxe_apply_asset_plan(): void {
 
 	if ( empty( $plan['theme_woo_ux'] ) ) {
 		$dequeue_scripts( array( 'jluxe-woocommerce', 'jluxe-woocommerce-product', 'jluxe-woocommerce-cart-checkout', 'wc-add-to-cart-variation' ) );
+	}
+
+	if ( in_array( $plan['context'] ?? '', array( 'cart', 'checkout' ), true ) ) {
+		$dequeue_scripts( array( 'wc-add-to-cart-variation' ) );
 	}
 
 	if ( empty( $plan['cart_fragments'] ) ) {
@@ -196,3 +200,16 @@ function jluxe_apply_asset_plan(): void {
 	}
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_apply_asset_plan', 100 );
+
+/** Remove shipping-plugin Select2 assets when the cart has no shipping calculator. */
+function jluxe_dequeue_cart_shipping_selectors(): void {
+	if ( 'cart' !== jluxe_page_context() || 'no' !== get_option( 'woocommerce_enable_shipping_calc' ) ) {
+		return;
+	}
+
+	wp_dequeue_script( 'select2' );
+	wp_dequeue_script( 'selectWoo' );
+	wp_dequeue_style( 'select2' );
+	wp_dequeue_style( 'selectWoo' );
+}
+add_action( 'wp_enqueue_scripts', 'jluxe_dequeue_cart_shipping_selectors', 1100 );

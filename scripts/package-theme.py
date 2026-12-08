@@ -68,6 +68,7 @@ with zipfile.ZipFile(destination) as archive:
         'assets/compiled/woocommerce.min.js',
         'assets/compiled/woocommerce.product.min.js',
         'assets/compiled/woocommerce.cart-checkout.min.js',
+        'assets/compiled/woocommerce.catalog.min.js',
         'inc/data/iran-cities.json',
         'inc/data/iran-cities-GPL-3.0.txt',
         'inc/data/iran-cities-MIT-LICENSE.txt',

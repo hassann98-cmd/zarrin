@@ -42,14 +42,14 @@ if ( ! wp_doing_ajax() ) {
 		 * یادآوریِ متنیه، به هیچ منطقِ واقعیِ ووکامرس دست نمی‌زنه.
 		 */
 		?>
-		<?php if ( jluxe_cart_checkout_option( 'checkout_payment_warning_enabled', true ) && ( ! function_exists( 'jluxe_checkout_layout' ) || 'guided' !== jluxe_checkout_layout() ) ) : ?>
+		<?php if ( jluxe_cart_checkout_option( 'checkout_payment_warning_enabled', true ) ) : ?>
 			<?php $payment_warning = jluxe_cart_checkout_copy( 'checkout_payment_warning', 'در صورتی که از فیلترشکن (VPN) استفاده می‌کنید، قبل از ورود به درگاه پرداخت آن را خاموش کنید.' ); ?>
 			<?php if ( '' !== trim( $payment_warning ) ) : ?>
 				<?php $payment_warning_background = jluxe_cart_checkout_color( 'checkout_payment_warning_background', '#FFF8E6' ); ?>
 				<?php $payment_warning_text_color = jluxe_cart_checkout_color( 'checkout_payment_warning_text_color', '#334155' ); ?>
 				<div class="jluxe-checkout-vpn-note mb-4 flex items-start gap-2 rounded-xl p-4 text-small" style="--jluxe-checkout-vpn-background: <?php echo esc_attr( $payment_warning_background ); ?>; --jluxe-checkout-vpn-text-color: <?php echo esc_attr( $payment_warning_text_color ); ?>;">
-					<span class="mt-0.5 shrink-0 text-warning">⚠</span>
-					<span><?php echo nl2br( esc_html( $payment_warning ) ); ?></span>
+					<span class="jluxe-checkout-vpn-note__icon mt-0.5 shrink-0" aria-hidden="true">⚠</span>
+					<span class="jluxe-checkout-vpn-note__copy"><?php echo nl2br( esc_html( $payment_warning ) ); ?></span>
 				</div>
 			<?php endif; ?>
 		<?php endif; ?>
@@ -76,11 +76,12 @@ if ( ! wp_doing_ajax() ) {
 					? jluxe_cart_checkout_copy( 'checkout_no_payment_methods', 'در حال حاضر روش پرداختی در دسترس نیست. لطفاً با پشتیبانی تماس بگیرید.' )
 					: jluxe_cart_checkout_copy( 'checkout_payment_details_prompt', 'برای مشاهدهٔ روش‌های پرداخت، اطلاعات خود را تکمیل کنید.' );
 				$message = apply_filters( 'woocommerce_no_available_payment_methods_message', $message );
-				if ( is_scalar( $message ) && '' !== trim( wp_strip_all_tags( (string) $message ) ) ) {
-					echo '<li data-jluxe-no-payment-methods>';
-					wc_print_notice( (string) $message, 'notice' );
-					echo '</li>';
+				if ( ! is_scalar( $message ) || '' === trim( wp_strip_all_tags( (string) $message ) ) ) {
+					$message = 'در حال حاضر روش پرداختی در دسترس نیست. لطفاً با پشتیبانی تماس بگیرید.';
 				}
+				echo '<li data-jluxe-no-payment-methods>';
+				wc_print_notice( (string) $message, 'notice' );
+				echo '</li>';
 			}
 			?>
 		</ul>
