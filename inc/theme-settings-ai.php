@@ -241,7 +241,8 @@ function jluxe_render_ai_assistant_page(): void {
 			</table>
 
 			<h2>ابزارهای دیتا</h2>
-			<p class="description">دستیار حین مکالمه، در صورت نیاز، این ابزارها را صدا می‌زند تا داده‌ی واقعی و لحظه‌ای بگیرد (نه حدس بزند).</p>
+			<p class="description">دستیار حین مکالمه، در صورت نیاز، این ابزارها را صدا می‌زند تا داده‌ی واقعی و لحظه‌ای بگیرد (نه حدس بزند). ابزار پیش‌فاکتور فقط وقتی فعال می‌شود که «محصولات» و «موجودی انبار» در منابع دانش هم روشن باشند.</p>
+			<p class="description" style="color:#9a6700"><strong>پیش‌فاکتور:</strong> این ابزار فقط اقلام را به سبد خرید مشتری اضافه می‌کند و سفارش/پرداخت ثبت نمی‌کند. به‌دلیلِ اثرگذاری روی سبد، به‌صورت پیش‌فرض خاموش است؛ فقط در صورتِ نیاز آن را آگاهانه فعال کنید.</p>
 			<p class="description" style="color:#b32d2e"><strong>⚠️ حریمِ خصوصی:</strong> اگر «پروفایل مشتری» را روشن کنید، هنگامِ گفت‌وگوی یک مشتریِ واردشده، <strong>نام، شمارهٔ سفارش، وضعیت و مبلغِ سفارش‌های اخیرِ او</strong> برای پاسخ‌دادن به سرویسِ هوش مصنوعی (بیرونی) فرستاده می‌شود. این گزینه از این نسخه <strong>به‌صورت پیش‌فرض خاموش</strong> است؛ فقط اگر با این انتقالِ داده موافقید روشنش کنید.</p>
 			<table class="form-table" role="presentation">
 				<?php
@@ -249,6 +250,7 @@ function jluxe_render_ai_assistant_page(): void {
 					'get_order_status'     => array( 'وضعیت سفارش', 'get_order_status' ),
 					'search_products'      => array( 'جستجوی محصول', 'search_products' ),
 					'get_product_info'     => array( 'جزئیات محصول', 'get_product_info' ),
+					'create_cart_invoice' => array( 'ساخت پیش‌فاکتور و افزودن به سبد خرید (فعال‌سازیِ آگاهانه)', 'create_cart_invoice' ),
 					'get_categories'       => array( 'دسته‌بندی‌ها', 'get_categories' ),
 					'recommend_products'   => array( 'پیشنهاد محصول', 'recommend_products' ),
 					'get_product_reviews'  => array( 'نظرات محصول', 'get_product_reviews' ),
@@ -723,6 +725,9 @@ function jluxe_ai_default_system_prompt( array $settings ): string {
 	if ( $has( 'search_site_content' ) ) {
 		$accuracy .= "\n- برای پرسش‌های مربوط به قوانین، ارسال، پرداخت، بازگشت کالا، گارانتی، درباره/تماس یا هر اطلاعاتِ عمومیِ سایت که در داده‌های پایین نیست، اول search_site_content را صدا بزن.";
 	}
+	if ( $has( 'create_cart_invoice' ) && ! empty( $settings['knowledge']['products'] ) && ! empty( $settings['knowledge']['stock'] ) ) {
+		$accuracy .= "\n- فقط وقتی کاربر صریحاً درخواستِ افزودن/خرید/پیش‌فاکتور کرده، create_cart_invoice را اجرا کن؛ هیچ‌وقت فقط با پیشنهاد یا اشارهٔ مبهم سبد را تغییر نده. برای محصول متغیر، اول get_product_info را بگیر و فقط شناسهٔ تنوعی را بفرست که گزینه‌ها و موجودی‌اش از ابزار آمده؛ برای هر تنوع یک ردیف بساز. اگر سایز/رنگ یا تعداد روشن نیست، قبل از تغییر سبد سؤال کن؛ هرگز تنوع/شناسه یا موجودی را حدس نزن. ابزار پیش‌فاکتور اقلام را با قیمت و تنوع‌های برگشتی آماده می‌کند و به سبد می‌افزاید، نه سفارش یا پرداخت؛ پس از موفقیت هر ردیف و جمع اقلام را فقط از خروجی ابزار گزارش کن، روشن بگو هزینهٔ ارسال/تخفیف نهایی در سبد یا تسویه مشخص می‌شود، و لینک سبد را از خروجی ابزار بگیر.";
+	}
 	$lines[] = $accuracy;
 
 	if ( $has( 'search_products' ) || $has( 'get_product_info' ) || $has( 'recommend_products' ) ) {
@@ -828,12 +833,16 @@ function jluxe_ai_effective_tools( array $settings ): array {
 	$tools     = (array) ( $settings['tools'] ?? array() );
 	$knowledge = (array) ( $settings['knowledge'] ?? array() );
 	if ( empty( $knowledge['products'] ) ) {
-		foreach ( array( 'search_products', 'get_product_info', 'recommend_products', 'get_product_reviews' ) as $name ) {
+		foreach ( array( 'search_products', 'get_product_info', 'create_cart_invoice', 'recommend_products', 'get_product_reviews' ) as $name ) {
 			$tools[ $name ] = false;
 		}
 	}
 	if ( empty( $knowledge['categories'] ) ) {
 		$tools['get_categories'] = false;
+	}
+	// Creating a cart requires reliable, current stock/variation availability.
+	if ( empty( $knowledge['stock'] ) ) {
+		$tools['create_cart_invoice'] = false;
 	}
 	return $tools;
 }
@@ -871,6 +880,29 @@ function jluxe_ai_tool_specs( array $enabled_tools ): array {
 					'name'       => array( 'type' => 'string', 'description' => 'نام یا بخشی از نام محصول' ),
 				),
 				'required'   => array(),
+			),
+		),
+		'create_cart_invoice' => array(
+			'description' => 'پس از درخواست صریح کاربر، کالاهای منتشرشده و تنوع‌های دقیقِ موجود را به سبد خرید فعلی اضافه می‌کند و لینک سبد را برای بازبینی/پرداخت برمی‌گرداند؛ سفارش یا پرداخت انجام نمی‌دهد.',
+			'parameters'  => array(
+				'type'       => 'object',
+				'properties' => array(
+					'items' => array(
+						'type' => 'array',
+						'minItems' => 1,
+						'maxItems' => 20,
+						'items' => array(
+							'type' => 'object',
+							'properties' => array(
+								'product_id' => array( 'type' => 'integer', 'description' => 'شناسه محصول والد (یا خود محصول ساده)' ),
+								'variation_id' => array( 'type' => 'integer', 'description' => 'شناسه دقیق تنوع برگشتی از get_product_info؛ برای محصول ساده 0' ),
+								'quantity' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 100 ),
+							),
+							'required' => array( 'product_id' ),
+						),
+					),
+				),
+				'required' => array( 'items' ),
 			),
 		),
 		'get_categories'       => array(
@@ -976,6 +1008,8 @@ function jluxe_ai_run_tool( string $name, array $args ): array {
 			return jluxe_ai_tool_search_products( $args );
 		case 'get_product_info':
 			return jluxe_ai_tool_get_product_info( $args );
+		case 'create_cart_invoice':
+			return jluxe_ai_tool_create_cart_invoice( $args );
 		case 'get_categories':
 			return jluxe_ai_tool_get_categories();
 		case 'recommend_products':
@@ -1390,10 +1424,235 @@ function jluxe_ai_tool_get_product_info( array $args ): array {
 	$data['description']   = function_exists( 'jluxe_ai_clip' ) ? jluxe_ai_clip( wp_strip_all_tags( $product->get_description() ), 3000 ) : wp_strip_all_tags( $product->get_description() );
 	$data['attributes']    = $attributes;
 	$data['specifications'] = $specifications;
+	if ( $is_variable && ! empty( jluxe_get_theme_settings()['ai_assistant']['knowledge']['stock'] ) ) {
+		$data['variation_options'] = jluxe_ai_public_variation_options( $product );
+	}
 	if ( ! $is_variable ) {
 		$data['attributes_note'] = 'این کالا ساده و تک‌مدل است؛ ویژگی‌های درج‌شده مشخصات کالا هستند، نه گزینهٔ انتخابی خرید.';
 	}
 	return $data;
+}
+
+/** گزینه‌های خریدِ قابل‌انتخاب را با شناسهٔ واقعی تنوع برمی‌گرداند. */
+function jluxe_ai_public_variation_options( $product ): array {
+	$options = array();
+	if ( ! is_object( $product ) || ! method_exists( $product, 'get_children' ) ) {
+		return $options;
+	}
+	foreach ( array_slice( (array) $product->get_children(), 0, 100 ) as $variation_id ) {
+		$variation = wc_get_product( absint( $variation_id ) );
+		if ( ! jluxe_product_is_public( $variation ) || ! $variation->is_type( 'variation' ) || (int) $variation->get_parent_id() !== (int) $product->get_id() || ! $variation->is_purchasable() || ! $variation->is_in_stock() ) {
+			continue;
+		}
+		$attributes = array();
+		foreach ( (array) $variation->get_attributes() as $name => $value ) {
+			$name  = (string) preg_replace( '/^attribute_/', '', (string) $name );
+			$value = (string) $value;
+			if ( '' === $value ) {
+				continue;
+			}
+			$label = function_exists( 'wc_attribute_label' ) ? wc_attribute_label( $name ) : $name;
+			$shown = $value;
+			if ( taxonomy_exists( $name ) ) {
+				$term = get_term_by( 'slug', $value, $name );
+				if ( $term && ! is_wp_error( $term ) ) {
+					$shown = (string) $term->name;
+				}
+			}
+			$attributes[ $label ] = $shown;
+		}
+		$options[] = array( 'variation_id' => (int) $variation->get_id(), 'attributes' => $attributes );
+	}
+	return $options;
+}
+
+/**
+ * فقط کالاهای منتشرشده و تنوع‌های دقیق را به سبد جاری اضافه می‌کند. افزودن
+ * چندردیفی اتمیک است: اگر هر ردیفی رد شود، تغییرات همین فراخوانی برگردانده می‌شود.
+ */
+function jluxe_ai_tool_create_cart_invoice( array $args ): array {
+	if ( ! class_exists( 'WooCommerce' ) || ! function_exists( 'WC' ) || ! WC() || ! isset( WC()->cart ) ) {
+		return array( 'created' => false, 'message' => 'سبد خرید در دسترس نیست.' );
+	}
+	$ai_settings = (array) ( jluxe_get_theme_settings()['ai_assistant'] ?? array() );
+	$knowledge = (array) ( $ai_settings['knowledge'] ?? array() );
+	if ( empty( $knowledge['products'] ) || empty( $knowledge['stock'] ) ) {
+		return array( 'created' => false, 'message' => 'دسترسی محصولات و موجودی برای ساخت پیش‌فاکتور فعال نیست.' );
+	}
+	$show_prices = ! empty( $knowledge['prices'] );
+	$items = $args['items'] ?? null;
+	if ( ! is_array( $items ) || count( $items ) < 1 || count( $items ) > 20 ) {
+		return array( 'created' => false, 'message' => 'فهرست کالاها معتبر نیست؛ سبد تغییری نکرد.' );
+	}
+	$validated = array();
+	$unique    = array();
+	foreach ( $items as $item ) {
+		if ( ! is_array( $item ) || ! isset( $item['product_id'] ) ) {
+			return array( 'created' => false, 'message' => 'هر ردیف باید شناسه کالا داشته باشد؛ سبد تغییری نکرد.' );
+		}
+		$variation_input = $item['variation_id'] ?? 0;
+		$quantity_input = $item['quantity'] ?? 1;
+		$integer_input = static function ( $value ): bool {
+			return is_int( $value ) || ( is_string( $value ) && 1 === preg_match( '/^[0-9]+$/D', $value ) );
+		};
+		if ( ! $integer_input( $item['product_id'] ) || ! $integer_input( $variation_input ) || ! $integer_input( $quantity_input ) ) {
+			return array( 'created' => false, 'message' => 'شناسه یا تعداد کالا معتبر نیست؛ سبد تغییری نکرد.' );
+		}
+		$product_id   = absint( $item['product_id'] );
+		$variation_id = absint( $variation_input );
+		$quantity     = (int) $quantity_input;
+		if ( ! $product_id || $quantity < 1 || $quantity > 100 ) {
+			return array( 'created' => false, 'message' => 'شناسه یا تعداد کالا معتبر نیست؛ سبد تغییری نکرد.' );
+		}
+		$key = $product_id . ':' . $variation_id;
+		if ( isset( $unique[ $key ] ) ) {
+			return array( 'created' => false, 'message' => 'یک تنوع در چند ردیف تکرار شده؛ سبد تغییری نکرد.' );
+		}
+		$unique[ $key ] = true;
+		$product = wc_get_product( $product_id );
+		if ( ! jluxe_product_is_public( $product ) || ! $product->is_purchasable() ) {
+			return array( 'created' => false, 'message' => 'یکی از کالاها برای خرید در دسترس نیست؛ سبد تغییری نکرد.' );
+		}
+		$variation = null;
+		$attributes = array();
+		$variation_label = '';
+		$display_attributes = array();
+		if ( $product->is_type( 'variable' ) ) {
+			if ( ! $variation_id || ! in_array( $variation_id, array_map( 'absint', (array) $product->get_children() ), true ) ) {
+				return array( 'created' => false, 'message' => 'برای کالای متغیر باید شناسهٔ دقیق یکی از تنوع‌های خودش ارائه شود؛ سبد تغییری نکرد.' );
+			}
+			$variation = wc_get_product( $variation_id );
+			if ( ! jluxe_product_is_public( $variation ) || ! $variation->is_type( 'variation' ) || (int) $variation->get_parent_id() !== $product_id || ! $variation->is_purchasable() || ! $variation->is_in_stock() ) {
+				return array( 'created' => false, 'message' => 'تنوع انتخاب‌شده موجود یا قابل‌خرید نیست؛ سبد تغییری نکرد.' );
+			}
+			$attributes = method_exists( $variation, 'get_variation_attributes' )
+				? (array) $variation->get_variation_attributes()
+				: (array) $variation->get_attributes();
+			$cart_attributes = array();
+			foreach ( $attributes as $attribute_name => $attribute_value ) {
+				$cart_key = 0 === strpos( (string) $attribute_name, 'attribute_' ) ? (string) $attribute_name : 'attribute_' . $attribute_name;
+				$cart_attributes[ $cart_key ] = (string) $attribute_value;
+			}
+			$attributes = $cart_attributes;
+			$label_parts = array();
+			foreach ( $attributes as $attribute_key => $attribute_value ) {
+				$attribute_name = substr( (string) $attribute_key, 10 );
+				$attribute_label = function_exists( 'wc_attribute_label' ) ? wc_attribute_label( $attribute_name, $product ) : $attribute_name;
+				$shown_value = rawurldecode( (string) $attribute_value );
+				if ( taxonomy_exists( $attribute_name ) ) {
+					$term = get_term_by( 'slug', $shown_value, $attribute_name );
+					if ( $term && ! is_wp_error( $term ) ) {
+						$shown_value = (string) $term->name;
+					}
+				}
+				$display_attributes[ $attribute_label ] = $shown_value;
+				$label_parts[] = $attribute_label . ': ' . $shown_value;
+			}
+			$variation_label = implode( '، ', $label_parts );
+		} elseif ( $variation_id ) {
+			return array( 'created' => false, 'message' => 'برای کالای ساده شناسهٔ تنوع نباید تعیین شود؛ سبد تغییری نکرد.' );
+		}
+		$target = $variation ?: $product;
+		if ( method_exists( $target, 'get_max_purchase_quantity' ) ) {
+			$maximum = (int) $target->get_max_purchase_quantity();
+			if ( $maximum >= 0 && $quantity > $maximum ) {
+				return array( 'created' => false, 'message' => 'تعداد درخواستی از سقف خرید/موجودی این کالا بیشتر است؛ سبد تغییری نکرد.' );
+			}
+		}
+		$line = array(
+			'product_id' => $product_id,
+			'variation_id' => $variation_id,
+			'quantity' => $quantity,
+			'attributes' => $attributes,
+			'name' => $product->get_name(),
+			'variation_label' => $variation_label,
+			'variation_attributes' => $display_attributes,
+		);
+		if ( $show_prices ) {
+			$unit_price = function_exists( 'wc_get_price_to_display' )
+				? (float) wc_get_price_to_display( $target )
+				: (float) $target->get_price();
+			$line_price = $unit_price * $quantity;
+			$line['unit_price'] = $unit_price;
+			$line['line_total'] = $line_price;
+			$line['unit_price_label'] = trim( html_entity_decode( wp_strip_all_tags( wc_price( $unit_price ) ), ENT_QUOTES, 'UTF-8' ) );
+			$line['line_total_label'] = trim( html_entity_decode( wp_strip_all_tags( wc_price( $line_price ) ), ENT_QUOTES, 'UTF-8' ) );
+		}
+		$validated[] = $line;
+	}
+
+	$cart = WC()->cart;
+	$before = array();
+	foreach ( (array) $cart->get_cart() as $cart_key => $cart_item ) {
+		$before[ (string) $cart_key ] = (int) ( $cart_item['quantity'] ?? 0 );
+	}
+	try {
+		foreach ( $validated as $line ) {
+			$added_key = $cart->add_to_cart( $line['product_id'], $line['quantity'], $line['variation_id'], $line['attributes'] );
+			if ( ! $added_key ) {
+				throw new RuntimeException( 'افزودن یکی از کالاها به سبد ناموفق بود.' );
+			}
+		}
+		if ( method_exists( $cart, 'check_cart_item_stock' ) ) {
+			$stock_check = $cart->check_cart_item_stock();
+			if ( is_wp_error( $stock_check ) ) {
+				throw new RuntimeException( 'موجودی یکی از کالاها هنگام بررسی نهایی کافی نبود.' );
+			}
+		}
+		if ( method_exists( $cart, 'calculate_totals' ) ) {
+			$cart->calculate_totals();
+		}
+	} catch ( Throwable $error ) {
+		$current = (array) $cart->get_cart();
+		foreach ( $current as $cart_key => $cart_item ) {
+			$key = (string) $cart_key;
+			if ( isset( $before[ $key ] ) ) {
+				if ( (int) ( $cart_item['quantity'] ?? 0 ) !== $before[ $key ] && method_exists( $cart, 'set_quantity' ) ) {
+					$cart->set_quantity( $cart_key, $before[ $key ], false );
+				}
+			} elseif ( method_exists( $cart, 'remove_cart_item' ) ) {
+				$cart->remove_cart_item( $cart_key );
+			}
+		}
+		if ( method_exists( $cart, 'calculate_totals' ) ) {
+			$cart->calculate_totals();
+		}
+		return array( 'created' => false, 'message' => 'افزودن کامل اقلام ناموفق بود؛ سبد به وضعیت قبلی برگشت. لطفاً دوباره تلاش کنید.' );
+	}
+	$invoice_items = array();
+	$items_subtotal = 0.0;
+	foreach ( $validated as $line ) {
+		$row = array(
+			'product_id' => $line['product_id'],
+			'variation_id' => $line['variation_id'],
+			'quantity' => $line['quantity'],
+			'name' => $line['name'],
+			'variation_label' => $line['variation_label'],
+			'variation_attributes' => $line['variation_attributes'],
+		);
+		if ( $show_prices ) {
+			$row['unit_price'] = $line['unit_price'];
+			$row['unit_price_label'] = $line['unit_price_label'];
+			$row['line_total'] = $line['line_total'];
+			$row['line_total_label'] = $line['line_total_label'];
+			$items_subtotal += $line['line_total'];
+		}
+		$invoice_items[] = $row;
+	}
+	$result = array(
+		'created' => true,
+		'message' => 'پیش‌فاکتور اقلام آماده و به سبد خرید افزوده شد؛ سفارش یا پرداختی ثبت نشده است. هزینهٔ ارسال و تخفیف‌های احتمالی در سبد/مرحلهٔ تسویه محاسبه می‌شود.',
+		'items' => $invoice_items,
+		'cart_url' => wc_get_cart_url(),
+	);
+	if ( $show_prices ) {
+		$result['currency'] = get_woocommerce_currency();
+		$result['items_subtotal'] = $items_subtotal;
+		$result['items_subtotal_label'] = trim( html_entity_decode( wp_strip_all_tags( wc_price( $items_subtotal ) ), ENT_QUOTES, 'UTF-8' ) );
+	} else {
+		$result['prices_included'] = false;
+	}
+	return $result;
 }
 
 function jluxe_ai_tool_get_categories(): array {

@@ -13584,6 +13584,85 @@ jluxe_get_theme_settings(true);
 ob_start(); jluxe_test_render_card_probe('content','product'); $phase_card_off = (string) ob_get_clean();
 check(substr_count($phase_swatch_html,'role="img"') === 4 && str_contains($phase_swatch_html,'+۲') && !str_contains($phase_card_off,'class="jluxe-product-card-swatches"'),'R399 archive product cards render at most four accessible color swatches plus a Persian +N count and obey the disable switch');
 
+// Cart-invoice tool: only exact, public, in-stock variants can be added; multi-line additions roll back atomically.
+class InvoiceTestCart extends FakeCart {
+	public $failOnCall = 0;
+	function add_to_cart($id, $qty, $variation = 0, $attrs = array()) {
+		++$this->added;
+		$this->addCalls[] = array( $id, $qty, $variation, $attrs );
+		if ( $this->failOnCall && $this->added === $this->failOnCall ) { return false; }
+		$key = 'invoice-' . $id . '-' . $variation;
+		$this->items[ $key ] = array( 'data' => wc_get_product( $variation ?: $id ), 'product_id' => $id, 'variation_id' => $variation, 'variation' => $attrs, 'quantity' => $qty );
+		return $key;
+	}
+}
+$invoice_saved_wc = $GLOBALS['wc'];
+$invoice_saved_products = $GLOBALS['products'] ?? array();
+$invoice_saved_attrs = $GLOBALS['product_attributes'] ?? array();
+$invoice_saved_variation_attrs = $GLOBALS['variation_attributes'] ?? array();
+$invoice_saved_taxonomies = $GLOBALS['taxonomies'] ?? array();
+$invoice_parent = new WC_Product( 9700 );
+$invoice_parent->type = 'variable';
+$invoice_parent->children = array( 9701, 9702, 9703 );
+$invoice_parent->attributes = array();
+$invoice_size_attribute = new WC_Product_Attribute();
+$invoice_size_attribute->set_name( 'pa_size' );
+$invoice_size_attribute->set_options( array( 'small', 'medium', 'large' ) );
+$invoice_size_attribute->set_variation( true );
+$invoice_parent->attributes = array( $invoice_size_attribute );
+$GLOBALS['product_attributes'][9700] = $invoice_parent->attributes;
+$GLOBALS['attribute_labels']['pa_size'] = 'سایز';
+$GLOBALS['taxonomies']['pa_size'] = true;
+$GLOBALS['terms_by_slug']['pa_size'] = array(
+	'small' => (object) array( 'slug' => 'small', 'name' => 'کوچک' ),
+	'medium' => (object) array( 'slug' => 'medium', 'name' => 'متوسط' ),
+	'large' => (object) array( 'slug' => 'large', 'name' => 'بزرگ' ),
+);
+$GLOBALS['products'][9700] = $invoice_parent;
+foreach ( array( 9701 => 'small', 9702 => 'medium', 9703 => 'large' ) as $invoice_id => $invoice_size ) {
+	$invoice_variant = new WC_Product( $invoice_id );
+	$invoice_variant->type = 'variation';
+	$invoice_variant->parent = 9700;
+	$invoice_variant->attributes = array( 'attribute_pa_size' => $invoice_size );
+	$GLOBALS['product_attributes'][ $invoice_id ] = $invoice_variant->attributes;
+	$GLOBALS['variation_attributes'][ $invoice_id ] = $invoice_variant->attributes;
+	$GLOBALS['products'][ $invoice_id ] = $invoice_variant;
+}
+$GLOBALS['wc']->cart = new InvoiceTestCart();
+$invoice_product_info = jluxe_ai_tool_get_product_info( array( 'product_id' => 9700 ) );
+check( count( $invoice_product_info['variation_options'] ?? array() ) === 3 && array_column( $invoice_product_info['variation_options'], 'variation_id' ) === array( 9701, 9702, 9703 ), 'AI product details expose real public in-stock variation IDs for exact selection' );
+$invoice_default_tools = jluxe_theme_settings_defaults()['ai_assistant']['tools'] ?? array();
+check( empty( $invoice_default_tools['create_cart_invoice'] ) && empty( jluxe_ai_tool_specs( array( 'create_cart_invoice' => false ) )['create_cart_invoice'] ), 'Cart-invoice tool is opt-in and absent from provider schemas while disabled' );
+$invoice_enabled_settings = jluxe_theme_settings_defaults()['ai_assistant'];
+$invoice_enabled_settings['tools']['create_cart_invoice'] = true;
+check( ! empty( jluxe_ai_effective_tools( $invoice_enabled_settings )['create_cart_invoice'] ), 'Explicitly enabled cart-invoice tool is available when product and stock knowledge are enabled' );
+$invoice_enabled_settings['knowledge']['stock'] = false;
+check( empty( jluxe_ai_effective_tools( $invoice_enabled_settings )['create_cart_invoice'] ), 'Disabling stock knowledge disables the cart-invoice tool so availability is never guessed or leaked' );
+$GLOBALS['wc']->cart = new InvoiceTestCart();
+$invoice_disabled_call = jluxe_ai_execute_tool( 'create_cart_invoice', array( 'items' => array( array( 'product_id' => 9700, 'variation_id' => 9701, 'quantity' => 1 ) ) ), array( 'create_cart_invoice' => false ) );
+check( isset( $invoice_disabled_call['error'] ) && 0 === $GLOBALS['wc']->cart->added, 'Tool execution rejects calls while cart-invoice permission is disabled and leaves cart untouched' );
+$invoice_result = jluxe_ai_tool_create_cart_invoice( array( 'items' => array(
+	array( 'product_id' => 9700, 'variation_id' => 9701, 'quantity' => 1 ),
+	array( 'product_id' => 9700, 'variation_id' => 9702, 'quantity' => 1 ),
+	array( 'product_id' => 9700, 'variation_id' => 9703, 'quantity' => 1 ),
+) ) );
+check( ! empty( $invoice_result['created'] ) && count( $invoice_result['items'] ) === 3 && count( $GLOBALS['wc']->cart->items ) === 3 && array_column( $GLOBALS['wc']->cart->addCalls, 2 ) === array( 9701, 9702, 9703 ) && array_column( $GLOBALS['wc']->cart->addCalls, 3 ) === array( array( 'attribute_pa_size' => 'small' ), array( 'attribute_pa_size' => 'medium' ), array( 'attribute_pa_size' => 'large' ) ) && array_column( $invoice_result['items'], 'variation_label' ) === array( 'سایز: کوچک', 'سایز: متوسط', 'سایز: بزرگ' ) && isset( $invoice_result['items'][0]['unit_price_label'], $invoice_result['items'][0]['line_total_label'], $invoice_result['items_subtotal_label'] ) && isset( $invoice_result['cart_url'] ) && ! isset( $invoice_result['checkout_url'] ), 'One-of-each-size request adds three exact variation lines with WooCommerce attribute keys and returns the cart review URL without creating an order' );
+$GLOBALS['wc']->cart = new InvoiceTestCart();
+$GLOBALS['wc']->cart->failOnCall = 2;
+$invoice_rollback = jluxe_ai_tool_create_cart_invoice( array( 'items' => array(
+	array( 'product_id' => 9700, 'variation_id' => 9701, 'quantity' => 1 ),
+	array( 'product_id' => 9700, 'variation_id' => 9702, 'quantity' => 1 ),
+) ) );
+check( empty( $invoice_rollback['created'] ) && empty( $GLOBALS['wc']->cart->items ), 'Failed multi-line cart invoice restores the cart to its pre-call state' );
+$GLOBALS['wc']->cart = new InvoiceTestCart();
+$invoice_wrong_parent = jluxe_ai_tool_create_cart_invoice( array( 'items' => array( array( 'product_id' => 9700, 'variation_id' => 9999, 'quantity' => 1 ) ) ) );
+check( empty( $invoice_wrong_parent['created'] ) && 0 === $GLOBALS['wc']->cart->added, 'Cart invoice rejects variation IDs not belonging to the requested parent before mutation' );
+$GLOBALS['products'] = $invoice_saved_products;
+$GLOBALS['product_attributes'] = $invoice_saved_attrs;
+$GLOBALS['variation_attributes'] = $invoice_saved_variation_attrs;
+$GLOBALS['taxonomies'] = $invoice_saved_taxonomies;
+$GLOBALS['wc'] = $invoice_saved_wc;
+
 $_POST = $phase_old_post;
 if ( null === $phase_old_settings ) { unset($GLOBALS['options'][ JLUXE_SETTINGS_OPTION ]); } else { $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = $phase_old_settings; }
 $GLOBALS['wc'] = $phase_old_wc;

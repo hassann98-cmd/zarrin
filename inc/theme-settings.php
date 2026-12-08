@@ -1109,6 +1109,7 @@ function jluxe_theme_settings_defaults(): array {
 				'get_order_status'     => true,
 				'search_products'      => true,
 				'get_product_info'     => true,
+				'create_cart_invoice' => false, // ایجاد سبد خرید اثر جانبی دارد؛ مدیر باید آگاهانه فعال کند.
 				'get_categories'       => true,
 				'recommend_products'   => true,
 				'get_product_reviews'  => true,
