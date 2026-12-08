@@ -8607,8 +8607,8 @@ $r602_stock_settings['ai_assistant']['knowledge']['stock'] = true;
 update_test_settings( $r602_stock_settings );
 $r602_simple_stock = new WC_Product( 16021 );
 $r602_simple_stock->manage_stock = true;
-$r602_simple_stock->stock = 10;
-$r602_simple_stock->stock_status = 'outofstock'; // Deliberately stale flag; the managed quantity is authoritative.
+$r602_simple_stock->stock = 2; // Deliberately stale CRUD cache; latest persisted stock meta below is authoritative.
+$r602_simple_stock->stock_status = 'outofstock'; // Deliberately stale status flag; the managed quantity is authoritative.
 $GLOBALS['products'][16021] = $r602_simple_stock;
 $GLOBALS['post_meta'][16021]['_manage_stock'] = 'yes';
 $GLOBALS['post_meta'][16021]['_stock'] = '10';
@@ -8618,6 +8618,11 @@ check(
 	true === jluxe_ai_stock_snapshot( $r602_simple_stock )['in_stock'] && 10 === $r602_simple_summary['stock_quantity'] && 'simple' === $r602_simple_summary['product_type'],
 	'R602 AI stock snapshot reports exact managed simple-product quantity even when the cached status flag is stale'
 );
+$r602_previous_global_manage = $GLOBALS['options']['woocommerce_manage_stock'] ?? null;
+$GLOBALS['options']['woocommerce_manage_stock'] = 'no';
+$r602_global_stock_off = jluxe_ai_stock_snapshot( $r602_simple_stock );
+check( false === $r602_global_stock_off['manage_stock'] && null === $r602_global_stock_off['stock_quantity'], 'AI stock reader does not claim numeric inventory when WooCommerce global stock management is disabled' );
+if ( null === $r602_previous_global_manage ) { unset( $GLOBALS['options']['woocommerce_manage_stock'] ); } else { $GLOBALS['options']['woocommerce_manage_stock'] = $r602_previous_global_manage; }
 
 $r602_variable = new WC_Product( 16022 );
 $r602_variable->type = 'variable';
@@ -8639,6 +8644,28 @@ check(
 	true === jluxe_ai_product_is_in_stock( $r602_variable ) && 10 === $r602_variable_summary['variations'][0]['stock_quantity'] && 10 === $r602_variable_summary['total_stock_quantity'],
 	'R602 variable-product availability and exact variation quantity come from purchasable children, not a stale parent status'
 );
+$r602_parent_managed = new WC_Product( 16027 );
+$r602_parent_managed->type = 'variable';
+$r602_parent_managed->manage_stock = true;
+$r602_parent_managed->stock = 7;
+$r602_parent_managed->stock_status = 'outofstock';
+$r602_parent_managed->children = array( 16028 );
+$r602_parent_child = new WC_Product( 16028 );
+$r602_parent_child->type = 'variation';
+$r602_parent_child->parent = 16027;
+$r602_parent_child->manage_stock = false;
+$r602_parent_child->stock = 7;
+$r602_parent_child->stock_status = 'outofstock';
+$GLOBALS['products'][16027] = $r602_parent_managed;
+$GLOBALS['products'][16028] = $r602_parent_child;
+$GLOBALS['post_meta'][16027]['_manage_stock'] = 'yes';
+$GLOBALS['post_meta'][16027]['_stock'] = '7';
+$GLOBALS['post_meta'][16027]['_stock_status'] = 'outofstock'; // Stale parent status; managed quantity is authoritative.
+$GLOBALS['post_meta'][16028]['_manage_stock'] = 'parent';
+$GLOBALS['post_meta'][16028]['_stock_status'] = 'outofstock';
+$r602_parent_snapshot = jluxe_ai_stock_snapshot( $r602_parent_child, $r602_parent_managed );
+$r602_parent_rows = jluxe_ai_get_variation_stock_rows( $r602_parent_managed, true );
+check( true === $r602_parent_snapshot['in_stock'] && 'parent' === $r602_parent_snapshot['stock_scope'] && 7 === $r602_parent_snapshot['stock_quantity'] && 7 === $r602_parent_rows[0]['stock_quantity'], 'Parent-managed variations report the authoritative parent quantity and ignore a stale out-of-stock flag' );
 
 $r602_simple_attribute = new WC_Product_Attribute();
 $r602_simple_attribute->set_name( 'سایز' );
@@ -13619,6 +13646,25 @@ $GLOBALS['terms_by_slug']['pa_size'] = array(
 	'large' => (object) array( 'slug' => 'large', 'name' => 'بزرگ' ),
 );
 $GLOBALS['products'][9700] = $invoice_parent;
+$invoice_stock_parent = new WC_Product( 9711 );
+$invoice_stock_parent->type = 'variable';
+$invoice_stock_parent->manage_stock = true;
+$invoice_stock_parent->stock = 7;
+$invoice_stock_parent->stock_status = 'outofstock';
+$invoice_stock_parent->children = array( 9712 );
+$invoice_stock_child = new WC_Product( 9712 );
+$invoice_stock_child->type = 'variation';
+$invoice_stock_child->parent = 9711;
+$invoice_stock_child->manage_stock = false;
+$invoice_stock_child->stock = 7;
+$invoice_stock_child->stock_status = 'outofstock';
+$GLOBALS['products'][9711] = $invoice_stock_parent;
+$GLOBALS['products'][9712] = $invoice_stock_child;
+$GLOBALS['post_meta'][9711]['_manage_stock'] = 'yes';
+$GLOBALS['post_meta'][9711]['_stock'] = '7';
+$GLOBALS['post_meta'][9711]['_stock_status'] = 'outofstock';
+$GLOBALS['post_meta'][9712]['_manage_stock'] = 'parent';
+$GLOBALS['post_meta'][9712]['_stock_status'] = 'outofstock';
 foreach ( array( 9701 => 'small', 9702 => 'medium', 9703 => 'large' ) as $invoice_id => $invoice_size ) {
 	$invoice_variant = new WC_Product( $invoice_id );
 	$invoice_variant->type = 'variation';
@@ -13632,7 +13678,25 @@ $GLOBALS['wc']->cart = new InvoiceTestCart();
 $invoice_product_info = jluxe_ai_tool_get_product_info( array( 'product_id' => 9700 ) );
 check( count( $invoice_product_info['variation_options'] ?? array() ) === 3 && array_column( $invoice_product_info['variation_options'], 'variation_id' ) === array( 9701, 9702, 9703 ), 'AI product details expose real public in-stock variation IDs for exact selection' );
 $invoice_default_tools = jluxe_theme_settings_defaults()['ai_assistant']['tools'] ?? array();
+$invoice_saved_setting_option = $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] ?? null;
+$invoice_legacy_settings = jluxe_theme_settings_defaults();
+$invoice_legacy_settings['ai_assistant']['tools']['create_cart_invoice'] = true;
+$invoice_legacy_settings['ai_assistant']['tools']['search_products'] = false;
+$invoice_legacy_settings['ai_assistant']['tools']['get_product_info'] = false;
+$invoice_legacy_settings['ai_assistant']['knowledge']['products'] = false;
+$invoice_legacy_settings['ai_assistant']['knowledge']['stock'] = false;
+$GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = $invoice_legacy_settings;
+$invoice_runtime_normalized = jluxe_get_theme_settings( true )['ai_assistant'];
+check( ! empty( $invoice_runtime_normalized['knowledge']['products'] ) && ! empty( $invoice_runtime_normalized['knowledge']['stock'] ) && ! empty( $invoice_runtime_normalized['tools']['search_products'] ) && ! empty( $invoice_runtime_normalized['tools']['get_product_info'] ), 'Legacy saved settings with invoice enabled are normalized at runtime so stock and product lookup tools are reachable' );
+if ( null === $invoice_saved_setting_option ) { unset( $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] ); } else { $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = $invoice_saved_setting_option; }
+jluxe_get_theme_settings( true );
 check( empty( $invoice_default_tools['create_cart_invoice'] ) && empty( jluxe_ai_tool_specs( array( 'create_cart_invoice' => false ) )['create_cart_invoice'] ), 'Cart-invoice tool is opt-in and absent from provider schemas while disabled' );
+$invoice_sanitized_settings = jluxe_sanitize_ai_assistant(
+	array( 'tools' => array( 'create_cart_invoice' => true ), 'knowledge' => array( 'products' => false, 'stock' => false ) ),
+	jluxe_theme_settings_defaults()['ai_assistant']
+);
+$invoice_sanitized_effective = jluxe_ai_effective_tools( $invoice_sanitized_settings );
+check( ! empty( $invoice_sanitized_settings['knowledge']['products'] ) && ! empty( $invoice_sanitized_settings['knowledge']['stock'] ) && ! empty( $invoice_sanitized_effective['get_product_info'] ) && ! empty( $invoice_sanitized_effective['search_products'] ), 'Enabling invoice automatically enables product/stock knowledge and the product lookup tools it depends on' );
 $invoice_enabled_settings = jluxe_theme_settings_defaults()['ai_assistant'];
 $invoice_enabled_settings['tools']['create_cart_invoice'] = true;
 check( ! empty( jluxe_ai_effective_tools( $invoice_enabled_settings )['create_cart_invoice'] ), 'Explicitly enabled cart-invoice tool is available when product and stock knowledge are enabled' );
@@ -13641,6 +13705,21 @@ check( empty( jluxe_ai_effective_tools( $invoice_enabled_settings )['create_cart
 $GLOBALS['wc']->cart = new InvoiceTestCart();
 $invoice_disabled_call = jluxe_ai_execute_tool( 'create_cart_invoice', array( 'items' => array( array( 'product_id' => 9700, 'variation_id' => 9701, 'quantity' => 1 ) ) ), array( 'create_cart_invoice' => false ) );
 check( isset( $invoice_disabled_call['error'] ) && 0 === $GLOBALS['wc']->cart->added, 'Tool execution rejects calls while cart-invoice permission is disabled and leaves cart untouched' );
+$invoice_stale_status_product = new WC_Product( 9710 );
+$invoice_stale_status_product->manage_stock = true;
+$invoice_stale_status_product->stock = 5;
+$invoice_stale_status_product->stock_status = 'outofstock';
+$GLOBALS['products'][9710] = $invoice_stale_status_product;
+$GLOBALS['post_meta'][9710]['_manage_stock'] = 'yes';
+$GLOBALS['post_meta'][9710]['_stock'] = '5';
+$GLOBALS['post_meta'][9710]['_stock_status'] = 'outofstock';
+$GLOBALS['wc']->cart = new InvoiceTestCart();
+$invoice_stale_status_result = jluxe_ai_tool_create_cart_invoice( array( 'items' => array( array( 'product_id' => 9710, 'quantity' => 2 ) ) ) );
+check( ! empty( $invoice_stale_status_result['created'] ) && count( $GLOBALS['wc']->cart->items ) === 1, 'Invoice uses the authoritative managed quantity and does not reject an in-stock product because its cached Woo stock-status flag is stale' );
+$GLOBALS['wc']->cart = new InvoiceTestCart();
+$invoice_parent_managed_result = jluxe_ai_tool_create_cart_invoice( array( 'items' => array( array( 'product_id' => 9711, 'variation_id' => 9712, 'quantity' => 1 ) ) ) );
+check( ! empty( $invoice_parent_managed_result['created'] ) && 9712 === $GLOBALS['wc']->cart->addCalls[0][2], 'Invoice resolves a parent-managed variation against the actual parent stock quantity' );
+$GLOBALS['wc']->cart = new InvoiceTestCart();
 $invoice_result = jluxe_ai_tool_create_cart_invoice( array( 'items' => array(
 	array( 'product_id' => 9700, 'variation_id' => 9701, 'quantity' => 1 ),
 	array( 'product_id' => 9700, 'variation_id' => 9702, 'quantity' => 1 ),

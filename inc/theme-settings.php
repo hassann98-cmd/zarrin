@@ -1447,6 +1447,15 @@ function jluxe_get_theme_settings( bool $refresh = false ): array {
 	}
 
 	$cached = jluxe_array_merge_deep( jluxe_theme_settings_defaults(), $stored );
+	// Existing installations can have the invoice tool checked while its newer
+	// product/stock source flags are absent or disabled. Normalize that dependency
+	// on reads as well as saves so the provider never exposes a broken quote tool.
+	if ( ! empty( $cached['ai_assistant']['tools']['create_cart_invoice'] ) ) {
+		$cached['ai_assistant']['knowledge']['products'] = true;
+		$cached['ai_assistant']['knowledge']['stock']    = true;
+		$cached['ai_assistant']['tools']['search_products']  = true;
+		$cached['ai_assistant']['tools']['get_product_info'] = true;
+	}
 	return function_exists( 'jluxe_visual_builder_filter_frontend_settings_for_preview' )
 		? jluxe_visual_builder_filter_frontend_settings_for_preview( $cached )
 		: $cached;

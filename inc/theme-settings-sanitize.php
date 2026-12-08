@@ -1573,6 +1573,12 @@ function jluxe_sanitize_ai_assistant( array $posted, array $defaults ): array {
 	foreach ( array_keys( $defaults['tools'] ) as $key ) {
 		$tools[ $key ] = ! empty( $posted['tools'][ $key ] );
 	}
+	// The invoice action depends on live catalog and stock data; opting into it
+	// automatically enables those non-personal product sources so it can work.
+	if ( ! empty( $tools['create_cart_invoice'] ) ) {
+		$knowledge['products'] = true;
+		$knowledge['stock']    = true;
+	}
 
 	$widgets = array();
 	foreach ( array_keys( $defaults['widgets'] ) as $key ) {

@@ -241,7 +241,7 @@ function jluxe_render_ai_assistant_page(): void {
 			</table>
 
 			<h2>ابزارهای دیتا</h2>
-			<p class="description">دستیار حین مکالمه، در صورت نیاز، این ابزارها را صدا می‌زند تا داده‌ی واقعی و لحظه‌ای بگیرد (نه حدس بزند). ابزار پیش‌فاکتور فقط وقتی فعال می‌شود که «محصولات» و «موجودی انبار» در منابع دانش هم روشن باشند.</p>
+			<p class="description">دستیار حین مکالمه، در صورت نیاز، این ابزارها را صدا می‌زند تا داده‌ی واقعی و لحظه‌ای بگیرد (نه حدس بزند). با فعال‌کردن پیش‌فاکتور، منابع «محصولات» و «موجودی انبار» و ابزارهای جستجو/جزئیات محصول به‌طور خودکار روشن می‌شوند؛ پیش‌فاکتور بدون استعلام موجودی فعال نمی‌ماند.</p>
 			<p class="description" style="color:#9a6700"><strong>پیش‌فاکتور:</strong> این ابزار فقط اقلام را به سبد خرید مشتری اضافه می‌کند و سفارش/پرداخت ثبت نمی‌کند. به‌دلیلِ اثرگذاری روی سبد، به‌صورت پیش‌فرض خاموش است؛ فقط در صورتِ نیاز آن را آگاهانه فعال کنید.</p>
 			<p class="description" style="color:#b32d2e"><strong>⚠️ حریمِ خصوصی:</strong> اگر «پروفایل مشتری» را روشن کنید، هنگامِ گفت‌وگوی یک مشتریِ واردشده، <strong>نام، شمارهٔ سفارش، وضعیت و مبلغِ سفارش‌های اخیرِ او</strong> برای پاسخ‌دادن به سرویسِ هوش مصنوعی (بیرونی) فرستاده می‌شود. این گزینه از این نسخه <strong>به‌صورت پیش‌فرض خاموش</strong> است؛ فقط اگر با این انتقالِ داده موافقید روشنش کنید.</p>
 			<table class="form-table" role="presentation">
@@ -844,6 +844,11 @@ function jluxe_ai_effective_tools( array $settings ): array {
 	if ( empty( $knowledge['stock'] ) ) {
 		$tools['create_cart_invoice'] = false;
 	}
+	// A quote workflow must be able to look up the product and its live options first.
+	if ( ! empty( $tools['create_cart_invoice'] ) && ! empty( $knowledge['products'] ) && ! empty( $knowledge['stock'] ) ) {
+		$tools['search_products']  = true;
+		$tools['get_product_info'] = true;
+	}
 	return $tools;
 }
 
@@ -1063,59 +1068,136 @@ function jluxe_ai_tool_get_order_status( array $args ): array {
 	);
 }
 
-/** Read stock from WooCommerce's stock owner, including parent-managed variations. */
+/** Read the newest stock metadata row directly, bypassing stale/duplicate post-meta cache values. */
+function jluxe_ai_latest_post_meta( int $post_id, string $meta_key ): ?string {
+	if ( $post_id <= 0 || '' === $meta_key ) {
+		return null;
+	}
+	global $wpdb;
+	if ( isset( $wpdb->postmeta ) && method_exists( $wpdb, 'prepare' ) && method_exists( $wpdb, 'get_var' ) ) {
+		try {
+			$value = $wpdb->get_var( $wpdb->prepare(
+				"SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s ORDER BY meta_id DESC LIMIT 1",
+				$post_id,
+				$meta_key
+			) );
+			if ( null !== $value && false !== $value && is_scalar( $value ) ) {
+				return (string) $value;
+			}
+		} catch ( Throwable $error ) {
+			// Some test doubles or legacy database adapters do not expose wp_postmeta queries.
+		}
+	}
+	if ( function_exists( 'metadata_exists' ) && metadata_exists( 'post', $post_id, $meta_key ) ) {
+		$value = get_post_meta( $post_id, $meta_key, true );
+		return is_scalar( $value ) ? (string) $value : null;
+	}
+	$value = get_post_meta( $post_id, $meta_key, true );
+	return is_scalar( $value ) && '' !== (string) $value ? (string) $value : null;
+}
+
+/** Last-resort stock lookup fallback when post meta and the CRUD object have no quantity. */
+function jluxe_ai_lookup_product_stock( int $product_id ): ?array {
+	global $wpdb;
+	if ( $product_id <= 0 || empty( $wpdb->wc_product_meta_lookup ) || ! method_exists( $wpdb, 'prepare' ) || ! method_exists( $wpdb, 'get_row' ) ) {
+		return null;
+	}
+	try {
+		$row = $wpdb->get_row( $wpdb->prepare(
+			"SELECT stock_quantity, stock_status FROM {$wpdb->wc_product_meta_lookup} WHERE product_id = %d LIMIT 1",
+			$product_id
+		), ARRAY_A );
+	} catch ( Throwable $error ) {
+		return null;
+	}
+	return is_array( $row ) ? $row : null;
+}
+
+/**
+ * Read WooCommerce's authoritative stock owner and current stock state. Numeric quantity is exposed
+ * only when global and per-product stock management are actually enabled. Variation stock belongs
+ * to its parent only when WooCommerce explicitly marks the variation as parent-managed.
+ */
 function jluxe_ai_stock_snapshot( WC_Product $product, ?WC_Product $parent = null ): array {
 	$product_id = (int) $product->get_id();
 	$owner      = $product;
 	$scope      = $product->is_type( 'variation' ) ? 'variation' : 'product';
+	$raw_manage = jluxe_ai_latest_post_meta( $product_id, '_manage_stock' );
+	$wc_manage  = method_exists( $product, 'get_manage_stock' ) ? $product->get_manage_stock( 'edit' ) : $product->managing_stock();
 
 	if ( $product->is_type( 'variation' ) ) {
 		if ( ! $parent instanceof WC_Product && $product->get_parent_id() && function_exists( 'wc_get_product' ) ) {
 			$maybe_parent = wc_get_product( (int) $product->get_parent_id() );
 			$parent       = $maybe_parent instanceof WC_Product ? $maybe_parent : null;
 		}
-		$raw_manage = (string) get_post_meta( $product_id, '_manage_stock', true );
-		$wc_manage  = method_exists( $product, 'get_manage_stock' ) ? $product->get_manage_stock( 'edit' ) : $product->managing_stock();
-		$managed_by = method_exists( $product, 'get_stock_managed_by_id' ) ? (int) $product->get_stock_managed_by_id() : $product_id;
-		$parent_id  = $parent instanceof WC_Product ? (int) $parent->get_id() : 0;
-		if ( 'parent' === $raw_manage || 'parent' === (string) $wc_manage || ( $parent_id > 0 && $managed_by === $parent_id ) ) {
-			if ( $parent instanceof WC_Product ) {
-				$owner = $parent;
-				$scope = 'parent';
+		$parent_id = $parent instanceof WC_Product ? (int) $parent->get_id() : 0;
+		$inherits  = in_array( strtolower( trim( (string) $raw_manage ) ), array( 'parent' ), true )
+			|| 'parent' === (string) $wc_manage;
+		if ( ! $inherits && $parent_id > 0 && method_exists( $product, 'get_stock_managed_by_id' ) && (int) $product->get_stock_managed_by_id() === $parent_id ) {
+			$parent_manage_meta = jluxe_ai_latest_post_meta( $parent_id, '_manage_stock' );
+			$parent_manage_wc   = method_exists( $parent, 'get_manage_stock' ) ? $parent->get_manage_stock( 'edit' ) : $parent->managing_stock();
+			$inherits           = 'yes' === strtolower( trim( (string) $parent_manage_meta ) ) || true === $parent_manage_wc || 'yes' === (string) $parent_manage_wc || $parent->managing_stock();
+		}
+		if ( $inherits && $parent instanceof WC_Product ) {
+			$owner = $parent;
+			$scope = 'parent';
+		}
+	}
+
+	$owner_id   = (int) $owner->get_id();
+	$manage_raw = jluxe_ai_latest_post_meta( $owner_id, '_manage_stock' );
+	$manage_wc  = method_exists( $owner, 'get_manage_stock' ) ? $owner->get_manage_stock( 'edit' ) : $owner->managing_stock();
+	$global_manage = ! function_exists( 'get_option' ) || 'no' !== strtolower( trim( (string) get_option( 'woocommerce_manage_stock', 'yes' ) ) );
+	$manage = $global_manage && 'no' !== strtolower( trim( (string) $manage_raw ) ) && (
+		'yes' === strtolower( trim( (string) $manage_raw ) )
+		|| true === $manage_wc
+		|| 'yes' === (string) $manage_wc
+		|| true === $owner->managing_stock()
+	);
+
+	$quantity = null;
+	if ( $manage ) {
+		$edit_quantity = method_exists( $owner, 'get_stock_quantity' ) ? $owner->get_stock_quantity( 'edit' ) : null;
+		$view_quantity = method_exists( $owner, 'get_stock_quantity' ) ? $owner->get_stock_quantity( 'view' ) : null;
+		$db_quantity   = jluxe_ai_latest_post_meta( $owner_id, '_stock' );
+		if ( null !== $db_quantity && '' !== trim( $db_quantity ) && is_numeric( $db_quantity ) ) {
+			$quantity = (float) wc_stock_amount( $db_quantity );
+		} elseif ( null !== $edit_quantity && is_numeric( $edit_quantity ) ) {
+			$quantity = (float) wc_stock_amount( $edit_quantity );
+		} elseif ( null !== $view_quantity && is_numeric( $view_quantity ) ) {
+			$quantity = (float) wc_stock_amount( $view_quantity );
+		} else {
+			$lookup = jluxe_ai_lookup_product_stock( $owner_id );
+			if ( is_array( $lookup ) && isset( $lookup['stock_quantity'] ) && is_numeric( $lookup['stock_quantity'] ) ) {
+				$quantity = (float) wc_stock_amount( $lookup['stock_quantity'] );
 			}
 		}
-	}
-
-	$owner_id    = (int) $owner->get_id();
-	$raw_manage  = (string) get_post_meta( $owner_id, '_manage_stock', true );
-	$wc_manage   = method_exists( $owner, 'get_manage_stock' ) ? $owner->get_manage_stock( 'edit' ) : $owner->managing_stock();
-	$manage      = true === $wc_manage || 'yes' === (string) $wc_manage || 'yes' === $raw_manage || (bool) $owner->managing_stock();
-	$raw_qty     = get_post_meta( $owner_id, '_stock', true );
-	$qty         = null;
-	if ( $manage ) {
-		if ( '' !== (string) $raw_qty && is_numeric( $raw_qty ) ) {
-			$qty = function_exists( 'wc_stock_amount' ) ? (float) wc_stock_amount( $raw_qty ) : (float) $raw_qty;
-		} elseif ( method_exists( $owner, 'get_stock_quantity' ) && null !== $owner->get_stock_quantity() ) {
-			$qty = (float) $owner->get_stock_quantity();
-		}
-		if ( null !== $qty && abs( $qty - round( $qty ) ) < 0.0001 ) {
-			$qty = (int) round( $qty );
+		if ( null !== $quantity && abs( $quantity - round( $quantity ) ) < 0.0001 ) {
+			$quantity = (int) round( $quantity );
 		}
 	}
 
-	$raw_backorders = (string) get_post_meta( $owner_id, '_backorders', true );
-	$backorders     = ( method_exists( $owner, 'get_backorders' ) && in_array( (string) $owner->get_backorders( 'edit' ), array( 'yes', 'notify' ), true ) )
-		|| in_array( $raw_backorders, array( 'yes', 'notify' ), true )
+	$backorders_raw = jluxe_ai_latest_post_meta( $owner_id, '_backorders' );
+	$backorders_wc  = method_exists( $owner, 'get_backorders' ) ? $owner->get_backorders( 'edit' ) : '';
+	$backorders = in_array( strtolower( trim( (string) $backorders_raw ) ), array( 'yes', 'notify' ), true )
+		|| in_array( strtolower( trim( (string) $backorders_wc ) ), array( 'yes', 'notify' ), true )
 		|| ( method_exists( $owner, 'backorders_allowed' ) && $owner->backorders_allowed() );
-	$status = (string) get_post_meta( $owner_id, '_stock_status', true );
-	if ( '' === $status && method_exists( $owner, 'get_stock_status' ) ) {
-		$status = (string) $owner->get_stock_status( 'edit' );
-	}
 
-	if ( $manage && null !== $qty ) {
-		// For managed stock, the quantity is authoritative; stale status flags must not hide real stock.
-		$in_stock     = $qty > 0 || $backorders;
-		$on_backorder = $qty <= 0 && $backorders;
+	$status = jluxe_ai_latest_post_meta( $owner_id, '_stock_status' );
+	if ( null === $status || '' === trim( $status ) ) {
+		$status = method_exists( $owner, 'get_stock_status' ) ? (string) $owner->get_stock_status( 'edit' ) : '';
+	}
+	if ( '' === $status && $manage ) {
+		$lookup = jluxe_ai_lookup_product_stock( $owner_id );
+		if ( is_array( $lookup ) && ! empty( $lookup['stock_status'] ) ) {
+			$status = (string) $lookup['stock_status'];
+		}
+	}
+	$status = strtolower( trim( (string) $status ) );
+
+	if ( $manage && null !== $quantity ) {
+		$in_stock     = $quantity > 0 || $backorders;
+		$on_backorder = $quantity <= 0 && $backorders;
 	} else {
 		$in_stock     = in_array( $status, array( 'instock', 'onbackorder' ), true ) || ( '' === $status && $product->is_in_stock() );
 		$on_backorder = 'onbackorder' === $status || ( $backorders && ! $in_stock );
@@ -1123,12 +1205,12 @@ function jluxe_ai_stock_snapshot( WC_Product $product, ?WC_Product $parent = nul
 
 	return array(
 		'in_stock'           => (bool) $in_stock,
-		'manage_stock'       => $manage,
+		'manage_stock'       => (bool) $manage,
 		'stock_scope'        => $scope,
-		'stock_quantity'     => $qty,
+		'stock_quantity'     => $quantity,
 		'backorders_allowed' => (bool) $backorders,
 		'on_backorder'       => (bool) $on_backorder,
-		'raw_status'         => $status,
+		'raw_status'         => $status ?: ( $in_stock ? 'instock' : 'outofstock' ),
 	);
 }
 
@@ -1441,7 +1523,7 @@ function jluxe_ai_public_variation_options( $product ): array {
 	}
 	foreach ( array_slice( (array) $product->get_children(), 0, 100 ) as $variation_id ) {
 		$variation = wc_get_product( absint( $variation_id ) );
-		if ( ! jluxe_product_is_public( $variation ) || ! $variation->is_type( 'variation' ) || (int) $variation->get_parent_id() !== (int) $product->get_id() || ! $variation->is_purchasable() || ! $variation->is_in_stock() ) {
+		if ( ! jluxe_product_is_public( $variation ) || ! $variation->is_type( 'variation' ) || (int) $variation->get_parent_id() !== (int) $product->get_id() || ! $variation->is_purchasable() || ! jluxe_ai_stock_snapshot( $variation, $product )['in_stock'] ) {
 			continue;
 		}
 		$attributes = array();
@@ -1522,7 +1604,7 @@ function jluxe_ai_tool_create_cart_invoice( array $args ): array {
 				return array( 'created' => false, 'message' => 'برای کالای متغیر باید شناسهٔ دقیق یکی از تنوع‌های خودش ارائه شود؛ سبد تغییری نکرد.' );
 			}
 			$variation = wc_get_product( $variation_id );
-			if ( ! jluxe_product_is_public( $variation ) || ! $variation->is_type( 'variation' ) || (int) $variation->get_parent_id() !== $product_id || ! $variation->is_purchasable() || ! $variation->is_in_stock() ) {
+			if ( ! jluxe_product_is_public( $variation ) || ! $variation->is_type( 'variation' ) || (int) $variation->get_parent_id() !== $product_id || ! $variation->is_purchasable() ) {
 				return array( 'created' => false, 'message' => 'تنوع انتخاب‌شده موجود یا قابل‌خرید نیست؛ سبد تغییری نکرد.' );
 			}
 			$attributes = method_exists( $variation, 'get_variation_attributes' )
@@ -1553,6 +1635,16 @@ function jluxe_ai_tool_create_cart_invoice( array $args ): array {
 			return array( 'created' => false, 'message' => 'برای کالای ساده شناسهٔ تنوع نباید تعیین شود؛ سبد تغییری نکرد.' );
 		}
 		$target = $variation ?: $product;
+		$target_stock = jluxe_ai_stock_snapshot( $target, $variation ? $product : null );
+		if ( ! $target_stock['in_stock'] || ! $target->is_purchasable() ) {
+			return array( 'created' => false, 'message' => 'یکی از کالاها یا تنوع‌های انتخاب‌شده در حال حاضر موجود و قابل‌خرید نیست؛ سبد تغییری نکرد.' );
+		}
+		if ( $target_stock['manage_stock'] && null !== $target_stock['stock_quantity'] && ! $target_stock['backorders_allowed'] && $quantity > $target_stock['stock_quantity'] ) {
+			return array( 'created' => false, 'message' => 'تعداد درخواستی از موجودی واقعی انبار بیشتر است؛ سبد تغییری نکرد.' );
+		}
+		if ( method_exists( $target, 'is_sold_individually' ) && $target->is_sold_individually() && $quantity > 1 ) {
+			return array( 'created' => false, 'message' => 'این کالا فقط به‌صورت تکی قابل خرید است؛ سبد تغییری نکرد.' );
+		}
 		if ( method_exists( $target, 'get_max_purchase_quantity' ) ) {
 			$maximum = (int) $target->get_max_purchase_quantity();
 			if ( $maximum >= 0 && $quantity > $maximum ) {
