@@ -65,11 +65,68 @@ jluxe_banner_image_check(
 	false !== strpos( $single_banner_html, '--jluxe-home-banner-aspect:16/5;--jluxe-home-banner-mobile-aspect:16/5' ) &&
 	false !== strpos( $single_banner_html, 'src="https://shop.test/uploads/banner-original-1920x600.webp"' ) &&
 	false === strpos( $single_banner_html, 'srcset=' ) && false === strpos( $single_banner_html, 'group-hover:scale-105' ) &&
-	false !== strpos( $single_banner_html, 'jluxe-home-banner--no-zoom' ) && false !== strpos( $single_banner_html, 'object-contain' ),
+	false !== strpos( $single_banner_html, 'jluxe-home-banner--no-zoom' ) &&
+	false !== strpos( $single_banner_html, 'jluxe-home-banner--mobile-full-image' ) &&
+	false !== strpos( $single_banner_html, 'object-contain' ),
 	'a remaining single banner uses its wide frame and original 16:5 file instead of square thumbnails or hover-cropping'
 );
-$homepage_settings_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-homepage.php' );
+
+$aspect_saved = jluxe_sanitize_homepage_section(
+	array(
+		'type' => 'banner',
+		'items' => array(
+			array(
+				'image_id' => 71004,
+				'desktop_aspect' => 'custom',
+				'desktop_aspect_width' => '1920',
+				'desktop_aspect_height' => '600',
+				'mobile_aspect' => '9/16',
+			),
+		),
+	)
+);
+$GLOBALS['attachment_metadata'][71005] = array( 'width' => 1920, 'height' => 600 );
+$mobile_default_saved = jluxe_sanitize_homepage_section(
+	array( 'type' => 'banner', 'items' => array( array( 'image_id' => 71004, 'mobile_image_id' => 71005 ) ) )
+);
 jluxe_banner_image_check(
-	false !== strpos( $homepage_settings_source, '.jluxe-home-section .jluxe-home-banner--no-zoom:hover .jluxe-home-media{transform:none;}' ),
-	'homepage inline hover effects cannot scale non-cropping banner images'
+	'original' === $mobile_default_saved['items'][0]['mobile_aspect'] &&
+	'1920/600' === jluxe_homepage_banner_aspect_ratio( $mobile_default_saved['items'][0], 'mobile_aspect', '16/5', array( 'width' => 600, 'height' => 600 ), 71005 ),
+	'a separate mobile image defaults to its own uploaded aspect ratio, not its generated thumbnail ratio'
+);
+jluxe_banner_image_check(
+	'custom' === $aspect_saved['items'][0]['desktop_aspect'] &&
+	1920 === $aspect_saved['items'][0]['desktop_aspect_width'] && 600 === $aspect_saved['items'][0]['desktop_aspect_height'] &&
+	'9/16' === $aspect_saved['items'][0]['mobile_aspect'] &&
+	'1920/600' === jluxe_homepage_banner_aspect_ratio( $aspect_saved['items'][0], 'desktop_aspect', '16/5', array( 'width' => 600, 'height' => 600 ) ) &&
+	'1920/600' === jluxe_homepage_banner_aspect_ratio( array( 'desktop_aspect' => 'original' ), 'desktop_aspect', '16/5', array( 'width' => 600, 'height' => 600 ), 71005 ) &&
+	'9/16' === jluxe_homepage_banner_aspect_ratio( $aspect_saved['items'][0], 'mobile_aspect', '1920/600', array( 'width' => 600, 'height' => 600 ) ),
+	'admins can save a custom desktop frame and independently choose the mobile frame ratio'
+);
+ob_start();
+jluxe_render_homepage_banners(
+	array(
+		'type' => 'banner',
+		'items' => array( array_merge( $aspect_saved['items'][0], array( 'image_id' => 71003, 'image_fit' => 'contain' ) ) ),
+	)
+);
+$custom_ratio_html = (string) ob_get_clean();
+jluxe_banner_image_check(
+	false !== strpos( $custom_ratio_html, '--jluxe-home-banner-aspect:1920/600;--jluxe-home-banner-mobile-aspect:9/16' ) &&
+	false !== strpos( $custom_ratio_html, 'jluxe-home-banner--mobile-full-image' ) &&
+	false !== strpos( $custom_ratio_html, 'src="https://shop.test/uploads/banner-original-1920x600.webp"' ),
+	'custom frame sizes render independently while an unselected mobile image keeps the desktop artwork whole'
+);
+$homepage_settings_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-homepage.php' );
+$theme_stylesheet = (string) file_get_contents( ABSPATH . 'style.css' );
+$banner_editor_source = (string) file_get_contents( ABSPATH . 'inc/homepage/admin-editor.php' );
+jluxe_banner_image_check(
+	false !== strpos( $homepage_settings_source, '.jluxe-home-section .jluxe-home-banner--no-zoom:hover .jluxe-home-media{transform:none;}' ) &&
+	false !== strpos( $theme_stylesheet, '.jluxe-home-banner--mobile-full-image .jluxe-home-media{object-fit:contain!important;transform:none!important}' ),
+	'hover effects cannot crop desktop contain images or mobile fallback images'
+);
+jluxe_banner_image_check(
+	false !== strpos( $banner_editor_source, "'desktop_aspect'" ) && false !== strpos( $banner_editor_source, "'mobile_aspect'" ) &&
+	false !== strpos( $banner_editor_source, 'نسبت دلخواه دسکتاپ' ) && false !== strpos( $banner_editor_source, 'نسبت دلخواه موبایل' ),
+	'banner editor exposes independent desktop and mobile aspect-ratio controls, including custom dimensions'
 );

@@ -533,8 +533,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					?>
 					<p class="description">
 						<strong>اندازهٔ پیشنهادی فایل‌ها:</strong> دسکتاپ <?php echo esc_html( $desktop_dimensions ); ?>؛ موبایل <?php echo esc_html( $mobile_dimensions ); ?>.
-						نسخهٔ موبایل اختیاری است؛ با ثبت آن، مرورگر در موبایل فقط فایل/مشتقات موبایل را می‌گیرد. بدونِ آن، srcset نسخهٔ کم‌عرضِ تصویر دسکتاپ را انتخاب می‌کند.
-						برای بنرهای ۲ و ۳تایی، حالت «نسبت اصلی» اندازهٔ طبیعی هر تصویر را حفظ می‌کند و برش نمی‌دهد.
+						نسبت قاب دسکتاپ و موبایل برای هر تصویر جداگانه قابل تنظیم است؛ می‌توانید نسبت دلخواه را هم با واردکردن عرض و ارتفاع بسازید. نسخهٔ موبایل اختیاری است؛ اگر انتخاب نشود، همان تصویر دسکتاپ در موبایل کامل و بدون برش نمایش داده می‌شود.
 					</p>
 					<?php
 					for ( $b = 0; $b < $count; $b++ ) :
@@ -550,7 +549,12 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 							<?php jluxe_render_media_field( "{$name}[items][{$b}][image_id]", (int) ( $item['image_id'] ?? 0 ), 'تصویری انتخاب نشده' ); ?>
 							<label>نسخهٔ موبایل (اختیاری)</label>
 							<?php jluxe_render_media_field( "{$name}[items][{$b}][mobile_image_id]", (int) ( $item['mobile_image_id'] ?? 0 ), 'تصویر موبایل انتخاب نشده' ); ?>
-							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'image_fit', 'ابعاد و برش تصویر', $item['image_fit'] ?? 'cover', array( 'cover' => 'پرکردن قاب (برش برای حفظ ظاهر فعلی)', 'contain' => 'نمایش کامل داخل قاب، بدون برش', 'original' => 'نسبت اصلی فایل ارسالی، بدون برش' ) ); ?>
+							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'image_fit', 'نحوهٔ نمایش تصویر در دسکتاپ', $item['image_fit'] ?? 'cover', array( 'cover' => 'پرکردن قاب (ممکن است برش بخورد)', 'contain' => 'نمایش کامل داخل قاب، بدون برش', 'original' => 'نسبت اصلی فایل ارسالی' ) ); ?>
+							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'desktop_aspect', 'نسبت قاب دسکتاپ', $item['desktop_aspect'] ?? ( 'original' === ( $item['image_fit'] ?? '' ) ? 'original' : 'section' ), array( 'section' => 'پیش‌فرضِ نوع/تعداد بنر', 'original' => 'نسبت اصلی فایل', '16/5' => '۱۶:۵', '16/9' => '۱۶:۹', '9/5' => '۹:۵', '4/3' => '۴:۳', '3/2' => '۳:۲', '1/1' => '۱:۱ مربع', '9/16' => '۹:۱۶ عمودی', 'custom' => 'نسبت دلخواه' ) ); ?>
+							<div class="jluxe-hb-inline-fields"><span>نسبت دلخواه دسکتاپ:</span><?php jluxe_hb_field_number( "{$name}[items][{$b}]", 'desktop_aspect_width', 'عرض', $item['desktop_aspect_width'] ?? 16, 1, 10000 ); ?><?php jluxe_hb_field_number( "{$name}[items][{$b}]", 'desktop_aspect_height', 'ارتفاع', $item['desktop_aspect_height'] ?? 5, 1, 10000 ); ?></div>
+							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'mobile_aspect', 'نسبت قاب موبایل', $item['mobile_aspect'] ?? ( ! empty( $item['mobile_image_id'] ) ? 'original' : 'same' ), array( 'same' => 'همان نسبت دسکتاپ (پیش‌فرض؛ بدون برش)', 'original' => 'نسبت اصلی تصویر موبایل/دسکتاپ', '16/5' => '۱۶:۵', '16/9' => '۱۶:۹', '9/5' => '۹:۵', '4/3' => '۴:۳', '3/2' => '۳:۲', '1/1' => '۱:۱ مربع', '9/16' => '۹:۱۶ عمودی', 'custom' => 'نسبت دلخواه' ) ); ?>
+							<div class="jluxe-hb-inline-fields"><span>نسبت دلخواه موبایل:</span><?php jluxe_hb_field_number( "{$name}[items][{$b}]", 'mobile_aspect_width', 'عرض', $item['mobile_aspect_width'] ?? 16, 1, 10000 ); ?><?php jluxe_hb_field_number( "{$name}[items][{$b}]", 'mobile_aspect_height', 'ارتفاع', $item['mobile_aspect_height'] ?? 5, 1, 10000 ); ?></div>
+							<p class="description">اگر تصویر موبایل انتخاب نشود، همان تصویر دسکتاپ در موبایل با نسبت قاب انتخاب‌شده و به‌صورت کامل (بدون برش) نمایش داده می‌شود. برای تصویر جداگانهٔ موبایل، از فیلد بالا استفاده کنید.</p>
 							<?php jluxe_hb_field_text( "{$name}[items][{$b}]", 'title', 'عنوان', $item['title'] ?? '' ); ?>
 							<?php jluxe_hb_field_text( "{$name}[items][{$b}]", 'subtitle', 'زیرعنوان', $item['subtitle'] ?? '' ); ?>
 							<?php jluxe_hb_field_text( "{$name}[items][{$b}]", 'button', 'متن دکمه', $item['button'] ?? '' ); ?>
