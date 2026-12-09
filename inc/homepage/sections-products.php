@@ -79,31 +79,49 @@ function jluxe_get_homepage_bestsellers_from_lookup( int $limit, string $categor
 	return is_array( $products ) ? $products : array();
 }
 
-/** Shared homepage eligibility rule: public/catalog-visible and actually purchasable from stock. */
+/** Canonical homepage product eligibility check: public, catalog-visible, and truly in stock (checking variations too). */
 function jluxe_homepage_product_is_in_stock( $product ): bool {
-	if ( ! $product instanceof WC_Product || ( function_exists( 'jluxe_product_is_public' ) && ! jluxe_product_is_public( $product ) ) || 'publish' !== $product->get_status() || 'hidden' === $product->get_catalog_visibility() ) {
+	if ( ! $product instanceof WC_Product ) {
+		return false;
+	}
+	if ( function_exists( 'jluxe_product_is_public' ) && ! jluxe_product_is_public( $product ) ) {
+		return false;
+	}
+	if ( 'publish' !== $product->get_status() || 'hidden' === $product->get_catalog_visibility() ) {
 		return false;
 	}
 	if ( method_exists( $product, 'is_visible' ) && ! $product->is_visible() ) {
 		return false;
 	}
 	if ( $product->is_type( 'variable' ) ) {
-		return function_exists( 'jluxe_variable_has_available_variation' ) && jluxe_variable_has_available_variation( $product );
+		if ( function_exists( 'jluxe_variable_has_available_variation' ) ) {
+			return jluxe_variable_has_available_variation( $product );
+		}
+		if ( method_exists( $product, 'get_children' ) ) {
+			foreach ( (array) $product->get_children() as $child_id ) {
+				$child = wc_get_product( absint( $child_id ) );
+				if ( $child instanceof WC_Product_Variation && 'publish' === $child->get_status() && $child->is_purchasable() && $child->is_in_stock() && 'outofstock' !== $child->get_stock_status() ) {
+					return true;
+				}
+			}
+			if ( ! empty( $product->get_children() ) ) {
+				return false;
+			}
+		}
 	}
-	if ( function_exists( 'jluxe_ai_stock_snapshot' ) ) {
-		return (bool) jluxe_ai_stock_snapshot( $product )['in_stock'];
-	}
-	if ( method_exists( $product, 'managing_stock' ) && $product->managing_stock() && ! $product->backorders_allowed() && method_exists( $product, 'get_stock_quantity' ) ) {
-		$quantity = $product->get_stock_quantity();
-		if ( null !== $quantity && (float) $quantity <= 0 ) {
+	if ( method_exists( $product, 'managing_stock' ) && $product->managing_stock() && method_exists( $product, 'backorders_allowed' ) && ! $product->backorders_allowed() && method_exists( $product, 'get_stock_quantity' ) ) {
+		$qty = $product->get_stock_quantity();
+		if ( null !== $qty && (float) $qty <= 0 ) {
 			return false;
 		}
 	}
-	return method_exists( $product, 'is_in_stock' ) && $product->is_in_stock() &&
-		( ! method_exists( $product, 'get_stock_status' ) || in_array( $product->get_stock_status(), array( 'instock', 'onbackorder' ), true ) );
+	return method_exists( $product, 'get_stock_status' ) &&
+		method_exists( $product, 'is_in_stock' ) &&
+		'instock' === $product->get_stock_status() &&
+		$product->is_in_stock();
 }
 
-/** Featured cards use the same stock gate as every other homepage section. */
+/** A featured homepage card is eligible only when WooCommerce reports it truly in stock. */
 function jluxe_homepage_featured_product_is_available( $product ): bool {
 	return jluxe_homepage_product_is_in_stock( $product );
 }
@@ -132,13 +150,14 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 		return;
 	}
 
-	$count       = max( 1, absint( $section['count'] ?? 8 ) );
+	$count       = max( 1, (int) ( $section['count'] ?? 8 ) );
 	$fetch_limit = min( 48, max( $count, $count * 3 ) );
 	$args        = array(
-		'status'   => 'publish',
-		'limit'    => $fetch_limit,
-		'orderby'  => 'date',
-		'order'    => 'DESC',
+		'status'       => 'publish',
+		'limit'        => $fetch_limit,
+		'orderby'      => 'date',
+		'order'        => 'DESC',
+		'stock_status' => 'instock',
 	);
 	$products = null;
 
@@ -151,20 +170,22 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 			break;
 		case 'bestseller':
 			$category_slug = ! empty( $section['category'] ) ? sanitize_title( (string) $section['category'] ) : '';
-			$products = jluxe_get_homepage_bestsellers_from_lookup( $count, $category_slug );
+			$products      = jluxe_get_homepage_bestsellers_from_lookup( $fetch_limit, $category_slug );
 			if ( null === $products ) {
 				$args['orderby']  = 'meta_value_num';
-				$args['meta_key'] = 'total_sales'; // Fallback for stores without WooCommerce's lookup table.
+				$args['meta_key'] = 'total_sales'; // Fallback for stores without WooCommerce's lookup table or stock filter.
 				$args['order']    = 'DESC';
 			}
 			break;
 		case 'featured':
-			$count              = max( 2, min( 16, absint( $count ) ) );
-			$args['featured']   = true;
-			$args['visibility'] = 'visible';
-			$args['orderby']    = 'menu_order';
-			$args['order']      = 'ASC';
-			$args['limit']      = min( 48, $count * 3 );
+			$count                = max( 2, min( 16, absint( $count ) ) );
+			$args['featured']     = true;
+			$args['stock_status'] = 'instock';
+			$args['visibility']   = 'visible';
+			$args['orderby']      = 'menu_order';
+			$args['order']        = 'ASC';
+			// Fetch a reserve so stale variable-parent stock flags can be filtered cleanly.
+			$args['limit']        = min( 48, $count * 3 );
 			break;
 	}
 
@@ -175,11 +196,8 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 	if ( null === $products ) {
 		$products = jluxe_get_products_in_query_order( $args );
 	}
-	$products = array_slice(
-		array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ),
-		0,
-		$count
-	);
+	$products = array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) );
+	$products = array_slice( $products, 0, $count );
 	if ( empty( $products ) ) {
 		return;
 	}
@@ -242,11 +260,12 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 					<?php jluxe_scroll_arrows(); ?>
 				</div>
 			<?php else : ?>
+				<?php $pg_id = sanitize_key( (string) ( $section['id'] ?? '' ) ) ?: 'pg-' . wp_unique_id(); ?>
 				<style>
-					@media(min-width:640px){.jluxe-pg-<?php echo esc_attr( $section['id'] ); ?>{grid-template-columns:repeat(<?php echo esc_attr( (string) $cols_t ); ?>,1fr)!important}}
-					@media(min-width:1024px){.jluxe-pg-<?php echo esc_attr( $section['id'] ); ?>{grid-template-columns:repeat(<?php echo esc_attr( (string) $cols_d ); ?>,1fr)!important}}
+					@media(min-width:640px){.jluxe-pg-<?php echo esc_attr( $pg_id ); ?>{grid-template-columns:repeat(<?php echo esc_attr( (string) $cols_t ); ?>,1fr)!important}}
+					@media(min-width:1024px){.jluxe-pg-<?php echo esc_attr( $pg_id ); ?>{grid-template-columns:repeat(<?php echo esc_attr( (string) $cols_d ); ?>,1fr)!important}}
 				</style>
-				<ul class="jluxe-pg-<?php echo esc_attr( $section['id'] ); ?> m-0 grid list-none gap-4 p-0" style="grid-template-columns:repeat(<?php echo esc_attr( (string) $cols_m ); ?>,1fr)" aria-label="<?php echo esc_attr( $section['title'] ?: 'محصولات' ); ?>">
+				<ul class="jluxe-pg-<?php echo esc_attr( $pg_id ); ?> m-0 grid list-none gap-4 p-0" style="grid-template-columns:repeat(<?php echo esc_attr( (string) $cols_m ); ?>,1fr)" aria-label="<?php echo esc_attr( $section['title'] ?: 'محصولات' ); ?>">
 					<?php
 					jluxe_with_product_card_image_sizes(
 						jluxe_product_card_grid_image_sizes( $cols_m, $cols_t, $cols_d, $highlight, 640 ),
@@ -321,11 +340,12 @@ function jluxe_render_homepage_special_products( array $section ): void {
 		}
 		$category_sale_ids = wc_get_products(
 			array(
-				'status'   => 'publish',
-				'include'  => array_map( 'absint', (array) $sale_ids ),
-				'category' => array( (string) $category->slug ),
-				'limit'    => max( 1, count( (array) $sale_ids ) ),
-				'return'   => 'ids',
+				'status'       => 'publish',
+				'stock_status' => 'instock',
+				'include'      => array_map( 'absint', (array) $sale_ids ),
+				'category'     => array( (string) $category->slug ),
+				'limit'        => max( 1, count( (array) $sale_ids ) ),
+				'return'       => 'ids',
 			)
 		);
 		$sale_ids = array_values( array_map( 'absint', (array) $category_sale_ids ) );
@@ -343,6 +363,7 @@ function jluxe_render_homepage_special_products( array $section ): void {
 		'include'         => $sale_ids,
 		'limit'           => $fetch_limit,
 		'visibility'      => 'catalog',
+		'stock_status'    => 'instock',
 		'jluxe_sale_grid' => true,
 	);
 
@@ -400,7 +421,7 @@ function jluxe_render_homepage_special_products( array $section ): void {
 							continue;
 					}
 						$returned_ids[] = $product_id;
-						if ( jluxe_product_is_public( $product ) ) {
+						if ( jluxe_homepage_product_is_in_stock( $product ) ) {
 							$products[] = $product;
 							if ( count( $products ) >= $count ) {
 								break;
@@ -431,9 +452,12 @@ function jluxe_render_homepage_special_products( array $section ): void {
 
 	// The database sorts BEFORE LIMIT; never instantiate every sale product just to slice it.
 	if ( 'rand' !== $sort ) {
-		$products = jluxe_get_products_in_query_order( $args );
+		$products = array_slice(
+			array_values( array_filter( jluxe_get_products_in_query_order( $args ), 'jluxe_homepage_product_is_in_stock' ) ),
+			0,
+			$count
+		);
 	}
-	$products = array_slice( array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ), 0, $count );
 	if ( empty( $products ) ) {
 		return;
 	}
@@ -502,12 +526,14 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 	// تعداد محصول همیشه از چیدمانِ واقعی محاسبه می‌شه (ستون دسکتاپ × ردیف)
 	// نه یک عدد دستیِ جدا — باگ قبلی دقیقاً همین بود: «تعداد محصول» می‌تونست
 	// با گرید واقعی هم‌خونی نداشته باشه.
-	$count = $cols_d * $rows;
+	$count       = $cols_d * $rows;
+	$fetch_limit = min( 48, max( $count, $count * 3 ) );
 
 	$source = $section['source'] ?? 'bestsellers';
 	$args   = array(
-		'status' => 'publish',
-		'limit'  => min( 48, $count * 3 ),
+		'status'       => 'publish',
+		'limit'        => $fetch_limit,
+		'stock_status' => 'instock',
 	);
 
 	switch ( $source ) {
@@ -550,15 +576,14 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 			if ( empty( $ids ) ) {
 				return;
 			}
-			// همون ترتیبِ انتخاب‌شده در ادمین حفظ می‌شه (post__in به‌ترتیب include
-			// مرتب می‌کنه، نه به‌ترتیب تاریخ/ID).
-			$args['include'] = array_slice( $ids, 0, $count );
+			$args['include'] = $ids;
+			$args['limit']   = count( $ids );
 			$args['orderby'] = 'include';
 			$products        = jluxe_get_products_in_query_order( $args );
 			break;
 
 		default: // bestsellers
-			$products = jluxe_get_homepage_bestsellers_from_lookup( $count );
+			$products = jluxe_get_homepage_bestsellers_from_lookup( $fetch_limit );
 			if ( null === $products ) {
 				// wc_get_products() forwards these meta_* query vars to WP_Query;
 				// the WooCommerce CPT data store does not forward a generic meta_query.
@@ -576,11 +601,16 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 			}
 	}
 
-	$products = array_slice( array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ), 0, $count );
+	$products = array_slice(
+		array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ),
+		0,
+		$count
+	);
 	if ( empty( $products ) ) {
 		return;
 	}
-	$grid_class = 'jluxe-bp-' . $section['id'];
+	$bp_id      = sanitize_key( (string) ( $section['id'] ?? '' ) ) ?: 'bp-' . wp_unique_id();
+	$grid_class = 'jluxe-bp-' . $bp_id;
 
 	// لینکِ «نمایش همه» — طبقِ منبعِ انتخاب‌شده، به آرشیوِ واقعیِ همون
 	// دسته/برند می‌ره (نه همیشه صفحه‌ی کلیِ فروشگاه)، مگر اینکه کاربر خودش
@@ -683,7 +713,8 @@ function jluxe_render_homepage_brick_card( WC_Product $product ): void {
 	$regular_price = (float) $product->get_regular_price();
 	$sale_price    = (float) $product->get_sale_price();
 	$has_discount  = ! $is_variable && $product->is_on_sale() && $sale_price > 0 && $sale_price < $regular_price;
-	$price         = $is_variable ? $product->get_variation_price( 'min' ) : ( $has_discount ? $sale_price : $regular_price );
+	$has_price     = '' !== (string) $product->get_price();
+	$price         = $is_variable ? (float) $product->get_variation_price( 'min' ) : ( $has_discount ? $sale_price : $regular_price );
 	?>
 	<a data-jluxe-product-link href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="group flex flex-col justify-between p-4 transition-colors hover:bg-muted/40">
 		<div class="flex items-center gap-3">
@@ -701,9 +732,16 @@ function jluxe_render_homepage_brick_card( WC_Product $product ): void {
 			</div>
 			<h3 class="line-clamp-2 min-w-0 flex-1 pt-1 text-[12.5px] leading-5 text-text-secondary sm:text-[13px]"><?php echo esc_html( $product->get_name() ); ?></h3>
 		</div>
-		<div class="mt-2 flex items-center justify-end gap-1 text-foreground">
-			<span class="text-[13px] font-bold"><?php echo esc_html( jluxe_fa_digits( number_format( (float) $price, 0 ) ) ); ?></span>
-			<?php echo jluxe_toman_display_icon_svg( 'shrink-0 text-text-muted', '16px', '13px' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+		<div class="mt-2 flex items-center justify-end gap-1.5 text-foreground">
+			<?php if ( $has_price && $price > 0 ) : ?>
+				<?php if ( $has_discount ) : ?>
+					<del class="text-[11px] font-normal text-text-muted"><?php echo esc_html( jluxe_fa_digits( number_format( $regular_price, 0 ) ) ); ?></del>
+				<?php endif; ?>
+				<span class="text-[13px] font-bold"><?php echo esc_html( jluxe_fa_digits( number_format( (float) $price, 0 ) ) ); ?></span>
+				<?php echo jluxe_toman_display_icon_svg( 'shrink-0 text-text-muted', '16px', '13px' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			<?php else : ?>
+				<span class="text-[11px] font-medium text-text-muted">تماس بگیرید</span>
+			<?php endif; ?>
 		</div>
 	</a>
 	<?php
@@ -752,14 +790,19 @@ function jluxe_render_homepage_recommended_panels( array $section ): void {
 		$products    = jluxe_get_products_in_query_order(
 			array_merge(
 				array(
-					'status'   => 'publish',
-					'limit'    => min( 24, $panel_count * 3 ),
-					'category' => array( $term->slug ),
+					'status'       => 'publish',
+					'stock_status' => 'instock',
+					'limit'        => min( 24, max( 6, $panel_count * 3 ) ),
+					'category'     => array( $term->slug ),
 				),
 				$sort_args
 			)
 		);
-		$products = array_slice( array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ), 0, $panel_count );
+		$products = array_slice(
+			array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) ),
+			0,
+			$panel_count
+		);
 		if ( empty( $products ) ) {
 			continue;
 		}
@@ -947,10 +990,426 @@ function jluxe_render_homepage_recommended_card( WC_Product $product, bool $bord
 				<span class="text-[13px] font-medium text-text-secondary"><?php echo esc_html( jluxe_fa_digits( number_format_i18n( $average_rating, 1 ) ) ); ?></span>
 			</div><?php else : ?><span aria-hidden="true"></span><?php endif; ?>
 			<div class="flex items-center gap-1 text-foreground">
-				<span class="jluxe-recommended-card-price text-[14px] font-bold sm:text-[15px]"><?php echo esc_html( jluxe_fa_digits( number_format( (float) $price, 0 ) ) ); ?></span>
-				<?php echo jluxe_toman_display_icon_svg( 'jluxe-recommended-card-currency shrink-0 text-text-muted', '18px', '15px' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				<?php if ( '' !== (string) $product->get_price() && (float) $price > 0 ) : ?>
+					<span class="jluxe-recommended-card-price text-[14px] font-bold sm:text-[15px]"><?php echo esc_html( jluxe_fa_digits( number_format( (float) $price, 0 ) ) ); ?></span>
+					<?php echo jluxe_toman_display_icon_svg( 'jluxe-recommended-card-currency shrink-0 text-text-muted', '18px', '15px' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				<?php else : ?>
+					<span class="text-[11px] font-medium text-text-muted">تماس بگیرید</span>
+				<?php endif; ?>
 			</div>
 		</div>
 	</a>
 	<?php
+}
+
+/**
+ * Resolve product query arrays shared by homepage sections (newest/bestseller/sale/featured/rating).
+ */
+function jluxe_homepage_query_products( array $opts ): array {
+	$query       = in_array( $opts['query'] ?? '', array( 'newest', 'bestseller', 'sale', 'featured', 'rating' ), true ) ? $opts['query'] : 'newest';
+	$count       = max( 2, min( 16, absint( $opts['count'] ?? 8 ) ) );
+	$fetch_limit = min( 48, max( $count, $count * 3 ) );
+	$cat_slug    = '';
+	$cat_id      = absint( $opts['category_id'] ?? 0 );
+	if ( $cat_id ) {
+		$term = get_term( $cat_id, 'product_cat' );
+		if ( ! $term || is_wp_error( $term ) ) {
+			return array();
+		}
+		$cat_slug = (string) $term->slug;
+	}
+
+	if ( 'bestseller' === $query ) {
+		$lookup_products = jluxe_get_homepage_bestsellers_from_lookup( $fetch_limit, $cat_slug );
+		if ( is_array( $lookup_products ) ) {
+			return array_slice(
+				array_values( array_filter( $lookup_products, 'jluxe_homepage_product_is_in_stock' ) ),
+				0,
+				$count
+			);
+		}
+	}
+
+	$args = array(
+		'status'       => 'publish',
+		'limit'        => $fetch_limit,
+		'orderby'      => 'date',
+		'order'        => 'DESC',
+		'stock_status' => 'instock',
+	);
+	if ( '' !== $cat_slug ) {
+		$args['category'] = array( $cat_slug );
+	}
+	if ( 'sale' === $query ) {
+		$sale_ids = wc_get_product_ids_on_sale();
+		if ( empty( $sale_ids ) ) {
+			return array();
+		}
+		$args['include'] = array_map( 'absint', (array) $sale_ids );
+	} elseif ( 'bestseller' === $query ) {
+		$args['meta_key'] = 'total_sales'; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+		$args['orderby']  = 'meta_value_num';
+	} elseif ( 'rating' === $query ) {
+		$args['meta_key'] = '_wc_average_rating'; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+		$args['orderby']  = 'meta_value_num';
+	} elseif ( 'featured' === $query ) {
+		$args['featured']     = true;
+		$args['stock_status'] = 'instock';
+		$args['visibility']   = 'visible';
+		$args['orderby']      = 'menu_order';
+		$args['order']        = 'ASC';
+	}
+
+	$products = jluxe_get_products_in_query_order( $args );
+	$products = array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) );
+	return array_slice( $products, 0, $count );
+}
+
+/**
+ * ویترین تب‌دار دسته‌بندی‌ها — مشتری بدون خروج از صفحهٔ اصلی بین ۲ تا ۶ دسته/مجموعه جابه‌جا می‌شود.
+ */
+function jluxe_render_homepage_tabbed_products( array $section ): void {
+	static $printed = false;
+	if ( ! class_exists( 'WooCommerce' ) ) {
+		return;
+	}
+
+	$raw_tabs          = array_slice( (array) ( $section['tabs'] ?? array() ), 0, 6 );
+	$count             = max( 4, min( 16, absint( $section['count'] ?? 8 ) ) );
+	$hide_out_of_stock = true;
+	$layout            = 'grid' === ( $section['layout'] ?? 'carousel' ) ? 'grid' : 'carousel';
+	$cols_d            = max( 2, min( 6, absint( $section['columns_desktop'] ?? 4 ) ) );
+	$cols_t            = max( 2, min( 4, absint( $section['columns_tablet'] ?? 3 ) ) );
+	$cols_m            = max( 1, min( 3, absint( $section['columns_mobile'] ?? 2 ) ) );
+
+	$tabs = array();
+	foreach ( $raw_tabs as $tab ) {
+		if ( ! is_array( $tab ) ) {
+			continue;
+		}
+		$cat_id    = absint( $tab['category'] ?? 0 );
+		$query     = (string) ( $tab['query'] ?? 'newest' );
+		$label     = trim( (string) ( $tab['label'] ?? '' ) );
+		$link      = trim( (string) ( $tab['view_all_link'] ?? '' ) );
+		$cat_term  = $cat_id ? get_term( $cat_id, 'product_cat' ) : null;
+		if ( $cat_id && ( ! $cat_term || is_wp_error( $cat_term ) ) ) {
+			continue;
+		}
+		if ( '' === $label ) {
+			if ( $cat_term ) {
+				$label = (string) $cat_term->name;
+			} elseif ( 'sale' === $query ) {
+				$label = 'فروش ویژه';
+			} elseif ( 'bestseller' === $query ) {
+				$label = 'پرفروش‌ها';
+			} else {
+				$label = 'منتخب فروشگاه';
+			}
+		}
+		if ( '' === $link ) {
+			if ( $cat_term ) {
+				$term_link = get_term_link( $cat_term );
+				$link      = ! is_wp_error( $term_link ) ? (string) $term_link : wc_get_page_permalink( 'shop' );
+			} elseif ( 'sale' === $query ) {
+				$link = add_query_arg( 'on_sale', '1', wc_get_page_permalink( 'shop' ) );
+			} else {
+				$link = wc_get_page_permalink( 'shop' );
+			}
+		}
+		$products = jluxe_homepage_query_products(
+			array(
+				'category_id'       => $cat_id,
+				'query'             => $query,
+				'count'             => $count,
+				'hide_out_of_stock' => $hide_out_of_stock,
+			)
+		);
+		if ( empty( $products ) ) {
+			continue;
+		}
+		$tabs[] = array(
+			'label'    => $label,
+			'link'     => $link,
+			'products' => $products,
+		);
+	}
+	if ( empty( $tabs ) ) {
+		return;
+	}
+
+	$sec_id   = 'jluxe-tp-' . ( sanitize_key( (string) ( $section['id'] ?? '' ) ) ?: wp_unique_id() );
+	$title    = trim( (string) ( $section['title'] ?? 'ویترین دسته‌بندی‌ها' ) );
+	$subtitle = trim( (string) ( $section['subtitle'] ?? '' ) );
+	?>
+	<section id="<?php echo esc_attr( $sec_id ); ?>" class="jluxe-home-section jluxe-tabbed-products mx-auto max-w-[1320px] px-3 md:px-4 py-6" data-jluxe-tabbed-products dir="rtl">
+		<div class="jluxe-tp-head">
+			<div class="jluxe-tp-title-wrap">
+				<?php if ( '' !== $title ) : ?><h2 class="text-h2 text-foreground"><?php echo esc_html( $title ); ?></h2><?php endif; ?>
+				<?php if ( '' !== $subtitle ) : ?><p class="jluxe-tp-subtitle"><?php echo esc_html( $subtitle ); ?></p><?php endif; ?>
+			</div>
+			<div class="jluxe-tp-controls">
+				<div class="jluxe-tp-tabs" role="tablist" aria-label="<?php echo esc_attr( $title ?: 'انتخاب دسته‌بندی' ); ?>">
+					<?php foreach ( $tabs as $ti => $tab ) : ?>
+						<button
+							type="button"
+							role="tab"
+							class="jluxe-tp-tab<?php echo 0 === $ti ? ' is-active' : ''; ?>"
+							id="<?php echo esc_attr( $sec_id . '-tab-' . $ti ); ?>"
+							aria-selected="<?php echo 0 === $ti ? 'true' : 'false'; ?>"
+							aria-controls="<?php echo esc_attr( $sec_id . '-panel-' . $ti ); ?>"
+							tabindex="<?php echo 0 === $ti ? '0' : '-1'; ?>"
+							data-jluxe-tp-tab="<?php echo esc_attr( (string) $ti ); ?>"
+							data-view-all-url="<?php echo esc_url( $tab['link'] ); ?>"
+							data-view-all-label="<?php echo esc_attr( sprintf( 'مشاهده همهٔ %s', $tab['label'] ) ); ?>"
+						><?php echo esc_html( $tab['label'] ); ?></button>
+					<?php endforeach; ?>
+				</div>
+				<a class="jluxe-home-section-view-all jluxe-tp-view-all shrink-0 rounded-lg border border-border px-3 py-1.5 text-caption font-medium text-foreground" data-jluxe-tp-view-all href="<?php echo esc_url( $tabs[0]['link'] ); ?>" aria-label="<?php echo esc_attr( sprintf( 'مشاهده همهٔ %s', $tabs[0]['label'] ) ); ?>">مشاهده همه <span aria-hidden="true">←</span></a>
+			</div>
+		</div>
+
+		<?php if ( 'grid' === $layout ) : ?>
+			<style>
+				@media(min-width:640px){#<?php echo esc_attr( $sec_id ); ?> .jluxe-tp-grid{grid-template-columns:repeat(<?php echo esc_attr( (string) $cols_t ); ?>,1fr)!important}}
+				@media(min-width:1024px){#<?php echo esc_attr( $sec_id ); ?> .jluxe-tp-grid{grid-template-columns:repeat(<?php echo esc_attr( (string) $cols_d ); ?>,1fr)!important}}
+			</style>
+		<?php endif; ?>
+
+		<?php foreach ( $tabs as $ti => $tab ) : ?>
+			<div
+				class="jluxe-tp-panel<?php echo 0 === $ti ? ' is-active' : ''; ?>"
+				role="tabpanel"
+				id="<?php echo esc_attr( $sec_id . '-panel-' . $ti ); ?>"
+				aria-labelledby="<?php echo esc_attr( $sec_id . '-tab-' . $ti ); ?>"
+				data-jluxe-tp-panel="<?php echo esc_attr( (string) $ti ); ?>"
+				<?php echo 0 === $ti ? '' : 'hidden'; ?>
+			>
+				<?php if ( 'carousel' === $layout ) : ?>
+					<div class="relative">
+						<ul data-jluxe-scroller class="jluxe-scroll-x jluxe-hide-scrollbar m-0 flex list-none gap-4 overflow-x-auto p-0 scroll-smooth pb-2" aria-label="<?php echo esc_attr( $tab['label'] ); ?>">
+							<?php
+							jluxe_with_product_card_image_sizes(
+								'(max-width: 639px) 126px, (max-width: 1023px) 156px, 266px',
+								static function () use ( $tab ): void {
+									foreach ( $tab['products'] as $product ) {
+										$GLOBALS['product'] = $product; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+										wc_get_template_part( 'content', 'product' );
+									}
+									wp_reset_postdata();
+								},
+								'w-[160px] shrink-0 sm:w-[190px] lg:w-[300px]'
+							);
+							?>
+						</ul>
+						<?php jluxe_scroll_arrows(); ?>
+					</div>
+				<?php else : ?>
+					<ul class="jluxe-tp-grid m-0 grid list-none gap-4 p-0" style="grid-template-columns:repeat(<?php echo esc_attr( (string) $cols_m ); ?>,1fr)" aria-label="<?php echo esc_attr( $tab['label'] ); ?>">
+						<?php
+						jluxe_with_product_card_image_sizes(
+							jluxe_product_card_grid_image_sizes( $cols_m, $cols_t, $cols_d, false, 640 ),
+							static function () use ( $tab ): void {
+								foreach ( $tab['products'] as $product ) {
+									$GLOBALS['product'] = $product; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+									wc_get_template_part( 'content', 'product' );
+								}
+								wp_reset_postdata();
+							}
+						);
+						?>
+					</ul>
+				<?php endif; ?>
+			</div>
+		<?php endforeach; ?>
+	</section>
+	<?php if ( ! $printed ) : $printed = true; ?>
+	<style>
+	.jluxe-tp-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:16px}
+	.jluxe-tp-title-wrap{min-width:0}
+	.jluxe-tp-subtitle{margin:4px 0 0;color:hsl(var(--text-muted));font-size:13px;line-height:1.7}
+	.jluxe-tp-controls{display:flex;align-items:center;gap:10px;max-width:100%;min-width:0;flex:1 1 auto;justify-content:flex-end}
+	.jluxe-tp-tabs{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0;max-width:100%}
+	.jluxe-tp-tabs::-webkit-scrollbar{display:none}
+	.jluxe-tp-tab{appearance:none;border:1px solid hsl(var(--border));background:hsl(var(--surface));color:hsl(var(--text-secondary));border-radius:999px;padding:8px 16px;min-height:38px;font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease}
+	.jluxe-tp-tab:hover{border-color:hsl(var(--primary) / .5);color:hsl(var(--primary))}
+	.jluxe-tp-tab.is-active{background:hsl(var(--primary));border-color:hsl(var(--primary));color:hsl(var(--primary-foreground));box-shadow:0 6px 16px -6px hsl(var(--primary) / .45)}
+	.jluxe-tp-panel[hidden]{display:none!important}
+	.jluxe-tp-panel.is-active{animation:jluxe-tp-fade .22s ease both}
+	@keyframes jluxe-tp-fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+	@media(max-width:767px){.jluxe-tp-controls{justify-content:space-between;width:100%}.jluxe-tp-tab{padding:7px 13px;font-size:12px}}
+	@media(prefers-reduced-motion:reduce){.jluxe-tp-panel.is-active{animation:none!important}.jluxe-tp-tab{transition:none!important}}
+	</style>
+	<?php endif;
+}
+
+/**
+ * پیشنهاد لحظه‌ای تایمردار — ایجاد فوریت واقعی با شمارنده زنده و اتصال به محصولات دارای تخفیف.
+ */
+function jluxe_render_homepage_countdown_deal( array $section ): void {
+	static $printed = false;
+	if ( ! class_exists( 'WooCommerce' ) ) {
+		return;
+	}
+
+	$end_raw = trim( (string) ( $section['end_at'] ?? '' ) );
+	if ( function_exists( 'wp_timezone' ) ) {
+		$timezone = wp_timezone();
+	} else {
+		$tz_str   = function_exists( 'get_option' ) ? (string) get_option( 'timezone_string', '' ) : '';
+		$timezone = null;
+		if ( '' !== $tz_str ) {
+			try {
+				$timezone = new DateTimeZone( $tz_str );
+			} catch ( Exception $e ) {
+				$timezone = null;
+			}
+		}
+		if ( ! $timezone ) {
+			$offset_min = function_exists( 'get_option' ) ? (int) round( (float) get_option( 'gmt_offset', 0 ) * 60 ) : 0;
+			$sign       = $offset_min < 0 ? '-' : '+';
+			$abs_min    = abs( $offset_min );
+			$timezone   = new DateTimeZone( sprintf( '%s%02d:%02d', $sign, (int) floor( $abs_min / 60 ), $abs_min % 60 ) );
+		}
+	}
+	$end_ts   = 0;
+	if ( '' !== $end_raw ) {
+		try {
+			$dt     = new DateTimeImmutable( str_replace( 'T', ' ', $end_raw ), $timezone );
+			$end_ts = $dt->getTimestamp();
+		} catch ( Exception $e ) {
+			$end_ts = 0;
+		}
+	}
+	$now             = time();
+	$is_expired      = $end_ts > 0 && $end_ts <= $now;
+	$expire_behavior = 'message' === ( $section['expire_behavior'] ?? 'hide' ) ? 'message' : 'hide';
+	if ( $is_expired && 'hide' === $expire_behavior ) {
+		return;
+	}
+
+	$source = 'product' === ( $section['source'] ?? 'sale_strip' ) ? 'product' : 'sale_strip';
+	$products = array();
+	if ( 'product' === $source && ! empty( $section['product_id'] ) ) {
+		$spotlight = wc_get_product( absint( $section['product_id'] ) );
+		if ( jluxe_homepage_product_is_in_stock( $spotlight ) ) {
+			$products = array( $spotlight );
+		}
+	} else {
+		$products = jluxe_homepage_query_products(
+			array(
+				'query'             => 'sale',
+				'category_id'       => absint( $section['category'] ?? 0 ),
+				'count'             => max( 2, min( 6, absint( $section['count'] ?? 4 ) ) ),
+				'hide_out_of_stock' => true,
+			)
+		);
+		if ( empty( $products ) ) {
+			$products = jluxe_homepage_query_products(
+				array(
+					'query'             => 'featured',
+					'category_id'       => absint( $section['category'] ?? 0 ),
+					'count'             => max( 2, min( 6, absint( $section['count'] ?? 4 ) ) ),
+					'hide_out_of_stock' => true,
+				)
+			);
+		}
+	}
+
+	$title          = trim( (string) ( $section['title'] ?? 'پیشنهاد ویژه لحظه‌ای' ) );
+	$eyebrow        = trim( (string) ( $section['eyebrow'] ?? 'زمان محدود' ) );
+	$description    = trim( (string) ( $section['description'] ?? '' ) );
+	$button_label   = trim( (string) ( $section['button_label'] ?? 'مشاهده پیشنهادها' ) );
+	$button_link    = trim( (string) ( $section['button_link'] ?? '' ) );
+	$expire_message = trim( (string) ( $section['expire_message'] ?? 'مهلت این پیشنهاد به پایان رسیده است.' ) );
+	$tone           = in_array( $section['tone'] ?? 'brand', array( 'brand', 'dark', 'soft' ), true ) ? $section['tone'] : 'brand';
+	if ( '' === $button_link ) {
+		$button_link = add_query_arg( 'on_sale', '1', wc_get_page_permalink( 'shop' ) );
+	}
+	if ( empty( $products ) && ! $end_ts && '' === $description ) {
+		return;
+	}
+	?>
+	<section class="jluxe-home-section jluxe-countdown jluxe-countdown--<?php echo esc_attr( $tone ); ?>" dir="rtl" data-jluxe-countdown data-end-ts="<?php echo esc_attr( (string) $end_ts ); ?>" data-expire-behavior="<?php echo esc_attr( $expire_behavior ); ?>" aria-label="<?php echo esc_attr( $title ?: 'پیشنهاد لحظه‌ای' ); ?>">
+		<div class="jluxe-cd-wrap">
+			<div class="jluxe-cd-info">
+				<?php if ( '' !== $eyebrow ) : ?><span class="jluxe-cd-eyebrow"><?php echo esc_html( $eyebrow ); ?></span><?php endif; ?>
+				<?php if ( '' !== $title ) : ?><h2 class="jluxe-cd-title"><?php echo esc_html( $title ); ?></h2><?php endif; ?>
+				<?php if ( '' !== $description ) : ?><p class="jluxe-cd-desc"><?php echo esc_html( $description ); ?></p><?php endif; ?>
+
+				<?php if ( $end_ts > 0 ) : ?>
+					<div class="jluxe-cd-timer" data-jluxe-cd-timer <?php echo $is_expired ? 'hidden' : ''; ?> aria-label="زمان باقی‌مانده">
+						<div class="jluxe-cd-unit"><strong data-cd-seconds>۰۰</strong><span>ثانیه</span></div>
+						<span class="jluxe-cd-sep" aria-hidden="true">:</span>
+						<div class="jluxe-cd-unit"><strong data-cd-minutes>۰۰</strong><span>دقیقه</span></div>
+						<span class="jluxe-cd-sep" aria-hidden="true">:</span>
+						<div class="jluxe-cd-unit"><strong data-cd-hours>۰۰</strong><span>ساعت</span></div>
+						<span class="jluxe-cd-sep" aria-hidden="true">:</span>
+						<div class="jluxe-cd-unit"><strong data-cd-days>۰</strong><span>روز</span></div>
+					</div>
+					<p class="jluxe-cd-expired" data-jluxe-cd-expired <?php echo $is_expired ? '' : 'hidden'; ?>><?php echo esc_html( $expire_message ); ?></p>
+				<?php endif; ?>
+
+				<?php if ( '' !== $button_label && '' !== $button_link ) : ?>
+					<a class="jluxe-cd-cta" href="<?php echo esc_url( $button_link ); ?>"><?php echo esc_html( $button_label ); ?> <span aria-hidden="true">←</span></a>
+				<?php endif; ?>
+			</div>
+
+			<?php if ( ! empty( $products ) ) : ?>
+				<div class="jluxe-cd-products jluxe-cd-products--<?php echo 'product' === $source ? 'single' : 'strip'; ?>">
+					<?php foreach ( $products as $product ) :
+						$price_html = $product->get_price_html();
+						$pct        = $product->is_on_sale() ? (int) round( jluxe_product_discount_percent( $product ) ) : 0;
+						?>
+						<a class="jluxe-cd-card" data-jluxe-product-link href="<?php echo esc_url( $product->get_permalink() ); ?>">
+							<?php if ( $pct > 0 ) : ?><span class="jluxe-cd-badge"><?php echo esc_html( jluxe_fa_digits( (string) $pct ) ); ?>٪ تخفیف</span><?php endif; ?>
+							<div class="jluxe-cd-card-img"><?php echo wp_kses_post( $product->get_image( 'woocommerce_thumbnail', array( 'loading' => 'lazy', 'decoding' => 'async' ) ) ); ?></div>
+							<div class="jluxe-cd-card-body">
+								<h3><?php echo esc_html( $product->get_name() ); ?></h3>
+								<?php if ( $price_html ) : ?><div class="jluxe-cd-card-price"><?php echo wp_kses_post( $price_html ); ?></div><?php endif; ?>
+							</div>
+						</a>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+		</div>
+	</section>
+	<?php if ( ! $printed ) : $printed = true; ?>
+	<style>
+	.jluxe-countdown{width:min(calc(100% - 32px),1288px);margin:24px auto;padding:0;border-radius:20px;overflow:hidden}
+	.jluxe-countdown--brand .jluxe-cd-wrap{background:linear-gradient(135deg,hsl(var(--primary)) 0%,hsl(var(--primary-active)) 100%);color:hsl(var(--primary-foreground))}
+	.jluxe-countdown--dark .jluxe-cd-wrap{background:linear-gradient(135deg,#18181b 0%,#27272a 100%);color:#fafafa}
+	.jluxe-countdown--soft .jluxe-cd-wrap{background:hsl(var(--surface));border:1px solid hsl(var(--border));color:hsl(var(--foreground));box-shadow:0 6px 24px -10px rgba(15,23,42,.08)}
+	.jluxe-cd-wrap{display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr);gap:24px;padding:clamp(20px,3vw,32px);align-items:center}
+	.jluxe-cd-eyebrow{display:inline-flex;align-items:center;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.16);font-size:11.5px;font-weight:700;margin-bottom:10px}
+	.jluxe-countdown--soft .jluxe-cd-eyebrow{background:hsl(var(--primary) / .1);color:hsl(var(--primary))}
+	.jluxe-cd-title{margin:0;font-size:clamp(19px,2.2vw,26px);font-weight:800;line-height:1.45;color:inherit!important}
+	.jluxe-cd-desc{margin:8px 0 0;font-size:13.5px;line-height:1.8;opacity:.88}
+	.jluxe-cd-timer{display:flex;align-items:center;gap:6px;margin-top:16px;direction:ltr;justify-content:flex-end;flex-wrap:wrap}
+	.jluxe-cd-unit{min-width:56px;padding:8px 6px;border-radius:12px;background:rgba(255,255,255,.94);color:#111827;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+	.jluxe-countdown--soft .jluxe-cd-unit{background:hsl(var(--muted) / .7);border:1px solid hsl(var(--border))}
+	.jluxe-cd-unit strong{display:block;font-size:18px;font-weight:800;line-height:1.2}
+	.jluxe-cd-unit span{display:block;font-size:10.5px;color:#52525b;margin-top:2px}
+	.jluxe-cd-sep{font-size:18px;font-weight:800;opacity:.75}
+	.jluxe-cd-expired{margin:14px 0 0;padding:8px 12px;border-radius:10px;background:rgba(0,0,0,.2);font-size:13px;font-weight:600}
+	.jluxe-cd-cta{display:inline-flex;align-items:center;gap:8px;margin-top:18px;padding:10px 20px;border-radius:999px;background:#fff;color:hsl(var(--primary));font-size:13px;font-weight:700;text-decoration:none;transition:transform .16s ease}
+	.jluxe-countdown--dark .jluxe-cd-cta{color:#18181b}
+	.jluxe-countdown--soft .jluxe-cd-cta{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+	.jluxe-cd-cta:hover{transform:translateY(-2px)}
+	.jluxe-cd-products{display:grid;gap:12px}
+	.jluxe-cd-products--strip{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
+	.jluxe-cd-products--single{max-width:340px;margin-inline-start:auto}
+	.jluxe-cd-card{position:relative;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:#fff;color:#111827;text-decoration:none;border:1px solid rgba(15,23,42,.08);transition:transform .18s ease,box-shadow .18s ease}
+	.jluxe-cd-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px -10px rgba(0,0,0,.22)}
+	.jluxe-cd-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:1;padding:3px 8px;border-radius:999px;background:hsl(var(--primary));color:#fff;font-size:10.5px;font-weight:700}
+	.jluxe-cd-card-img{aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden;border-radius:10px;background:#fff}
+	.jluxe-cd-card-img img{width:100%;height:100%;object-fit:contain;display:block}
+	.jluxe-cd-card-body h3{margin:0;font-size:12.5px;font-weight:600;line-height:1.6;color:#1f2937;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:40px}
+	.jluxe-cd-card-price{margin-top:4px;font-size:13px;font-weight:800;color:#111827}
+	.jluxe-cd-card-price del{font-size:11px;font-weight:400;color:#71717a;margin-inline-end:6px}
+	.jluxe-cd-card-price ins{text-decoration:none}
+	@media(max-width:900px){.jluxe-cd-wrap{grid-template-columns:1fr}.jluxe-cd-timer{justify-content:flex-start}.jluxe-cd-products--strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+	@media(max-width:639px){.jluxe-countdown{width:calc(100% - 24px);border-radius:16px}.jluxe-cd-unit{min-width:48px}}
+	@media(prefers-reduced-motion:reduce){.jluxe-cd-cta,.jluxe-cd-card{transition:none!important}}
+	</style>
+	<?php endif;
 }

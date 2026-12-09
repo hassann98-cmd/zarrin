@@ -13,6 +13,8 @@ function jluxe_homepage_section_types(): array {
 		'hero'                => 'اسلایدر هیرو',
 		'stories'             => 'نوار استوری',
 		'product_grid'        => 'گرید محصولات (جدید/تخفیف‌دار/پرفروش/ویژه)',
+		'tabbed_products'     => 'ویترین تب‌دار دسته‌بندی‌ها',
+		'countdown_deal'      => 'پیشنهاد لحظه‌ای تایمردار',
 		'category_grid'       => 'دسته‌بندی‌های محصول',
 		'category_showcase'  => 'دسته‌بندی‌های ویژه (جدید)',
 		'brand_marquee'      => 'نوار متحرک برندها',
@@ -110,7 +112,9 @@ function jluxe_render_homepage_sections(): void {
 		$section_type = isset( $section['type'] ) ? sanitize_key( (string) $section['type'] ) : '';
 		echo '<div class="jvb-preview-section" data-jvb-preview-index="' . esc_attr( (string) $index ) . '" data-jvb-preview-enabled="' . ( $enabled ? 'true' : 'false' ) . '" data-jvb-preview-type="' . esc_attr( $section_type ) . '" style="display:contents">';
 		if ( ! $enabled ) {
+			echo '<div class="jvb-node-preview" data-jvb-node="' . esc_attr( (string) ( $section['id'] ?? '' ) ) . '">';
 			jluxe_visual_builder_render_preview_placeholder( $section, 'disabled' );
+			echo '</div>';
 		} else {
 			ob_start();
 			jluxe_render_homepage_section_frontend( $section );
@@ -188,6 +192,14 @@ function jluxe_enqueue_homepage_assets(): void {
 
 			case 'product_grid':
 				$needs_homepage_script = 'carousel' === ( $section['layout'] ?? 'grid' );
+				break;
+
+			case 'tabbed_products':
+				$needs_homepage_script = ! empty( $section['tabs'] );
+				break;
+
+			case 'countdown_deal':
+				$needs_homepage_script = ! empty( $section['end_at'] );
 				break;
 
 			case 'special_products':
@@ -327,6 +339,14 @@ function jluxe_render_homepage_section_content( array $section ): void {
 
 		case 'product_grid':
 			jluxe_render_homepage_product_grid( $section );
+			break;
+
+		case 'tabbed_products':
+			jluxe_render_homepage_tabbed_products( $section );
+			break;
+
+		case 'countdown_deal':
+			jluxe_render_homepage_countdown_deal( $section );
 			break;
 
 		case 'category_grid':

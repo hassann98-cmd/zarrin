@@ -306,21 +306,31 @@ function jluxe_ai_fill_missing_summaries( int $max ): int {
 				if ( '' !== trim( (string) get_post_meta( $product_id, JLUXE_AI_SUMMARY_META, true ) ) ) {
 					continue; // متنِ دستیِ مدیر ملاک است؛ پولِ API هدر نرود.
 				}
-				$has_review = false;
-				foreach ( array( 'review', 'comment' ) as $type ) {
-					foreach ( get_comments( array( 'status' => 'approve', 'type' => $type, 'post_id' => $product_id, 'number' => 1 ) ) as $comment ) {
-						if ( $comment instanceof WP_Comment ) {
-							$has_review = true;
-							break 2;
-						}
-					}
-				}
-				if ( ! $has_review ) {
+				$min_reviews = max( 1, min( 50, (int) ( jluxe_get_theme_settings()['ai_assistant']['review_summary_min_count'] ?? 3 ) ) );
+				$review_count = (int) get_comments(
+					array(
+						'status'  => 'approve',
+						'type'    => 'review',
+						'post_id' => $product_id,
+						'count'   => true,
+					)
+				);
+				if ( $review_count < $min_reviews ) {
 					continue;
 				}
-				if ( '' === jluxe_get_ai_review_summary( $product_id ) ) {
+				// Check transient directly without scheduling a duplicate single cron event.
+				$ctx = function_exists( 'jluxe_ai_review_context' ) ? jluxe_ai_review_context( $product_id ) : null;
+				if ( ! $ctx ) {
+					continue;
+				}
+				$cached = get_transient( 'jluxe_ai_review_summary_' . $product_id );
+				$already_cached = is_array( $cached ) && isset( $cached['signature'], $cached['text'] )
+					&& hash_equals( $ctx['signature'], (string) $cached['signature'] )
+					&& '' !== trim( (string) $cached['text'] );
+				if ( ! $already_cached ) {
 					jluxe_generate_ai_review_summary( $product_id );
-					if ( '' !== jluxe_get_ai_review_summary( $product_id ) ) {
+					$fresh = get_transient( 'jluxe_ai_review_summary_' . $product_id );
+					if ( is_array( $fresh ) && '' !== trim( (string) ( $fresh['text'] ?? '' ) ) ) {
 						++$filled;
 					}
 				}

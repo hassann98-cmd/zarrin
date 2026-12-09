@@ -1582,3 +1582,168 @@
 	.jluxe-settings[data-jluxe-settings-app] *::before,
 	.jluxe-settings[data-jluxe-settings-app] *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+.jluxe-hb-section-details {
+	scroll-margin-top: 76px;
+}
+
+@keyframes jluxeSectionPulse {
+	0% { box-shadow: 0 0 0 3px rgba(163, 19, 185, .28); }
+	100% { box-shadow: 0 0 0 0 rgba(163, 19, 185, 0); }
+}
+
+.jluxe-hb-section-details.is-hash-targeted {
+	border-color: var(--jluxe-admin-primary) !important;
+	animation: jluxeSectionPulse 1.4s ease-out;
+}
+
+/* گالری مدل‌های چیدمان پیشنهادی با پیش‌نمایش وایرفریم */
+.jluxe-preset-gallery-wrap {
+	margin: 0 0 22px;
+	padding: 14px 16px;
+	border: 1px solid var(--jluxe-admin-border);
+	border-radius: 14px;
+	background: var(--jluxe-admin-surface);
+	box-shadow: var(--jluxe-admin-shadow);
+}
+.jluxe-preset-gallery-summary {
+	cursor: pointer;
+	font-size: 13.5px;
+	color: var(--jluxe-admin-ink);
+	list-style-position: inside;
+}
+.jluxe-preset-gallery {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+	gap: 14px;
+	margin-top: 14px;
+}
+.jluxe-preset-card {
+	display: flex;
+	flex-direction: column;
+	border: 1px solid #e2e8f0;
+	border-radius: 12px;
+	background: #fcfcfd;
+	overflow: hidden;
+	transition: border-color .16s ease, box-shadow .16s ease;
+}
+.jluxe-preset-card:hover {
+	border-color: var(--jluxe-admin-primary);
+	box-shadow: 0 8px 20px -12px rgba(163, 19, 185, .28);
+}
+.jluxe-preset-wireframe {
+	padding: 10px;
+	background: #f1f5f9;
+	border-bottom: 1px solid #e2e8f0;
+}
+.jluxe-preset-chrome {
+	display: flex;
+	gap: 4px;
+	margin-bottom: 8px;
+}
+.jluxe-preset-chrome span {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: #cbd5e1;
+}
+.jluxe-preset-blocks {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-height: 158px;
+}
+.jluxe-pw-block {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 4px 8px;
+	border-radius: 6px;
+	background: #ffffff;
+	border: 1px solid #e2e8f0;
+	color: #334155;
+	font-size: 10px;
+	font-weight: 600;
+	text-align: center;
+}
+.jluxe-pw-block--hero { min-height: 28px; border-style: dashed; color: #64748b; }
+.jluxe-pw-block--cats { border-radius: 999px; background: #faf5ff; border-color: #e9d5ff; }
+.jluxe-pw-block--tabs { border-inline-start: 3px solid var(--jluxe-admin-primary); }
+.jluxe-pw-block--countdown,
+.jluxe-pw-block.is-accent {
+	background: linear-gradient(135deg, #a313b9, #7a0f8a);
+	border-color: transparent;
+	color: #fff;
+}
+.jluxe-pw-block.is-dark {
+	background: #18181b;
+	border-color: transparent;
+	color: #f8fafc;
+}
+.jluxe-preset-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	padding: 12px 14px 14px;
+}
+.jluxe-preset-meta {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 6px;
+}
+.jluxe-preset-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var(--jluxe-admin-bg);
+	color: var(--jluxe-admin-primary-dark);
+	font-size: 10.5px;
+	font-weight: 700;
+}
+.jluxe-preset-count {
+	font-size: 11px;
+	color: var(--jluxe-admin-muted);
+}
+.jluxe-preset-body h3 {
+	margin: 0 0 4px;
+	font-size: 14px;
+	line-height: 1.5;
+}
+.jluxe-preset-audience {
+	margin: 0 0 6px;
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--jluxe-admin-primary-dark);
+}
+.jluxe-preset-desc {
+	margin: 0 0 12px;
+	flex: 1;
+	font-size: 12px;
+	line-height: 1.7;
+	color: var(--jluxe-admin-muted);
+}
+.jluxe-preset-form .button {
+	width: 100%;
+	text-align: center;
+	justify-content: center;
+}
+.jluxe-settings[data-theme="dark"] .jluxe-preset-gallery-wrap,
+.jluxe-settings[data-theme="dark"] .jluxe-preset-card {
+	background: var(--jluxe-admin-surface);
+	border-color: var(--jluxe-admin-border);
+}
+.jluxe-settings[data-theme="dark"] .jluxe-preset-wireframe {
+	background: #0f172a;
+	border-color: var(--jluxe-admin-border);
+}
+.jluxe-settings[data-theme="dark"] .jluxe-pw-block {
+	background: #1e293b;
+	border-color: #334155;
+	color: #e2e8f0;
+}
+.jluxe-settings[data-theme="dark"] .jluxe-preset-badge {
+	background: #3b0764;
+	color: #f5d0fe;
+}

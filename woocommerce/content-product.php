@@ -24,7 +24,7 @@ $is_variable = $product->is_type( 'variable' );
 // همان منبعی را استفاده کن که فرم/CTA محصول استفاده می‌کند: دست‌کم یک
 // تنوعِ قابل‌خرید و واقعاً موجود؛ در غیر این صورت کارت هم ناموجود است.
 $out_of_stock = $is_variable
-	? ( function_exists( 'jluxe_default_variation_pick' ) ? empty( jluxe_default_variation_pick( $product ) ) : ! $product->is_in_stock() )
+	? ( function_exists( 'jluxe_variable_has_available_variation' ) ? ! jluxe_variable_has_available_variation( $product ) : ( function_exists( 'jluxe_default_variation_pick' ) ? empty( jluxe_default_variation_pick( $product ) ) : ! $product->is_in_stock() ) )
 	: ! $product->is_in_stock();
 $regular_price = (float) $product->get_regular_price();
 $sale_price    = (float) $product->get_sale_price();

@@ -1473,10 +1473,14 @@ function jluxe_verification_meta_tags_text( $tags ): string {
 
 function jluxe_sanitize_seo( array $posted, array $defaults ): array {
 	return array(
-		'default_meta_title'       => isset( $posted['default_meta_title'] ) ? sanitize_text_field( $posted['default_meta_title'] ) : '',
-		'default_meta_description' => isset( $posted['default_meta_description'] ) ? sanitize_textarea_field( $posted['default_meta_description'] ) : '',
-		'og_image_id'              => isset( $posted['og_image_id'] ) ? absint( $posted['og_image_id'] ) : 0,
-		'verification_meta_tags'   => jluxe_sanitize_verification_meta_tags( $posted['verification_meta_tags'] ?? array() ),
+		'default_meta_title'        => isset( $posted['default_meta_title'] ) ? sanitize_text_field( $posted['default_meta_title'] ) : '',
+		'default_meta_description'  => isset( $posted['default_meta_description'] ) ? sanitize_textarea_field( $posted['default_meta_description'] ) : '',
+		'og_image_id'               => isset( $posted['og_image_id'] ) ? absint( $posted['og_image_id'] ) : 0,
+		'verification_meta_tags'    => jluxe_sanitize_verification_meta_tags( $posted['verification_meta_tags'] ?? array() ),
+		'llms_txt_enabled'          => array_key_exists( 'llms_txt_enabled', $posted ) ? ! empty( $posted['llms_txt_enabled'] ) : ! empty( $defaults['llms_txt_enabled'] ),
+		'schema_currency_irr'       => array_key_exists( 'schema_currency_irr', $posted ) ? ! empty( $posted['schema_currency_irr'] ) : ! empty( $defaults['schema_currency_irr'] ),
+		'auto_image_alt'            => array_key_exists( 'auto_image_alt', $posted ) ? ! empty( $posted['auto_image_alt'] ) : ! empty( $defaults['auto_image_alt'] ),
+		'rankmath_sync_custom_data' => array_key_exists( 'rankmath_sync_custom_data', $posted ) ? ! empty( $posted['rankmath_sync_custom_data'] ) : ! empty( $defaults['rankmath_sync_custom_data'] ),
 	);
 }
 
@@ -1573,9 +1577,10 @@ function jluxe_sanitize_ai_assistant( array $posted, array $defaults ): array {
 	foreach ( array_keys( $defaults['tools'] ) as $key ) {
 		$tools[ $key ] = ! empty( $posted['tools'][ $key ] );
 	}
-	// The invoice action depends on live catalog and stock data; opting into it
-	// automatically enables those non-personal product sources so it can work.
-	if ( ! empty( $tools['create_cart_invoice'] ) ) {
+	// A quote is an explicit, read-only pre-order workflow; direct order creation is not offered.
+	$tools['create_order_from_quote'] = false;
+	$quote_tools_enabled = ! empty( $tools['create_cart_invoice'] );
+	if ( $quote_tools_enabled ) {
 		$knowledge['products'] = true;
 		$knowledge['stock']    = true;
 	}
@@ -1654,7 +1659,7 @@ function jluxe_sanitize_ai_assistant( array $posted, array $defaults ): array {
 		'base_url'         => isset( $posted['base_url'] ) ? esc_url_raw( trim( (string) $posted['base_url'] ) ) : '',
 		'model'            => isset( $posted['model'] ) ? sanitize_text_field( $posted['model'] ) : '',
 		'temperature'      => max( 0, min( 2, $temperature ) ),
-		'max_tokens'       => max( 50, min( 4000, $max_tokens ) ),
+		'max_tokens'       => max( 50, min( 16000, $max_tokens ) ),
 		'reasoning_effort' => in_array( $reasoning_effort, array( 'minimal', 'low', 'medium', 'high' ), true ) ? $reasoning_effort : $defaults['reasoning_effort'],
 		'system_prompt'    => isset( $posted['system_prompt'] ) ? jluxe_substr( sanitize_textarea_field( (string) $posted['system_prompt'] ), 0, 8000 ) : '',
 		'review_summary_enabled'   => ! empty( $posted['review_summary_enabled'] ),
@@ -1995,10 +2000,90 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 			$section['columns_desktop'] = max( 2, min( 6, absint( $posted['columns_desktop'] ?? 4 ) ) );
 			$section['columns_tablet']  = max( 2, min( 4, absint( $posted['columns_tablet'] ?? 3 ) ) );
 			$section['columns_mobile']  = max( 1, min( 3, absint( $posted['columns_mobile'] ?? 2 ) ) );
+			$section['hide_out_of_stock'] = ! empty( $posted['hide_out_of_stock'] );
 			// layout: grid (چیدمان معمولی) | carousel (اسکرول افقی، مثل «فروش ویژه» مرجع).
 			$section['layout'] = in_array( $layout, array( 'grid', 'carousel' ), true ) ? $layout : 'grid';
 			// style: plain | highlight (پس‌زمینه‌ی گرادیانِ رنگ اصلی + عنوان سفید، برای برجسته‌کردن یک ردیف — مثل «فروش ویژه»).
 			$section['style'] = in_array( $style, array( 'plain', 'highlight' ), true ) ? $style : 'plain';
+			break;
+
+		case 'tabbed_products':
+			$tp_layout                   = isset( $posted['layout'] ) ? sanitize_key( $posted['layout'] ) : 'carousel';
+			$section['title']            = isset( $posted['title'] ) ? sanitize_text_field( (string) $posted['title'] ) : 'ویترین دسته‌بندی‌ها';
+			$section['subtitle']         = isset( $posted['subtitle'] ) ? sanitize_text_field( (string) $posted['subtitle'] ) : '';
+			$section['layout']           = in_array( $tp_layout, array( 'carousel', 'grid' ), true ) ? $tp_layout : 'carousel';
+			$section['count']            = max( 4, min( 16, absint( $posted['count'] ?? 8 ) ) );
+			$section['columns_desktop']  = max( 2, min( 6, absint( $posted['columns_desktop'] ?? 4 ) ) );
+			$section['columns_tablet']   = max( 2, min( 4, absint( $posted['columns_tablet'] ?? 3 ) ) );
+			$section['columns_mobile']   = max( 1, min( 3, absint( $posted['columns_mobile'] ?? 2 ) ) );
+			$section['hide_out_of_stock'] = array_key_exists( 'hide_out_of_stock', $posted ) ? ! empty( $posted['hide_out_of_stock'] ) : true;
+			$section['tabs']             = array();
+			$tp_queries                  = array( 'newest', 'bestseller', 'sale', 'featured', 'rating' );
+			foreach ( array_slice( (array) ( $posted['tabs'] ?? array() ), 0, 6 ) as $raw_tab ) {
+				if ( ! is_array( $raw_tab ) ) {
+					continue;
+				}
+				$cat_id   = absint( $raw_tab['category'] ?? 0 );
+				$tp_query = isset( $raw_tab['query'] ) ? sanitize_key( $raw_tab['query'] ) : 'newest';
+				$label    = isset( $raw_tab['label'] ) ? sanitize_text_field( (string) $raw_tab['label'] ) : '';
+				if ( $cat_id && ( ! function_exists( 'term_exists' ) || ! term_exists( $cat_id, 'product_cat' ) ) ) {
+					$cat_id = 0;
+				}
+				if ( ! $cat_id && '' === trim( $label ) && ! in_array( $tp_query, $tp_queries, true ) ) {
+					continue;
+				}
+				$section['tabs'][] = array(
+					'label'         => $label,
+					'category'      => $cat_id,
+					'query'         => in_array( $tp_query, $tp_queries, true ) ? $tp_query : 'newest',
+					'view_all_link' => isset( $raw_tab['view_all_link'] ) ? esc_url_raw( trim( (string) $raw_tab['view_all_link'] ) ) : '',
+				);
+			}
+			// Enforce minimum 2 tabs matching admin/docs contract even on incomplete POST payloads.
+			$tp_fallbacks = array(
+				array( 'label' => 'جدیدترین‌ها', 'category' => 0, 'query' => 'newest', 'view_all_link' => '' ),
+				array( 'label' => 'پرفروش‌ترین‌ها', 'category' => 0, 'query' => 'bestseller', 'view_all_link' => '' ),
+			);
+			foreach ( $tp_fallbacks as $tp_fb ) {
+				if ( count( $section['tabs'] ) >= 2 ) {
+					break;
+				}
+				$already = false;
+				foreach ( $section['tabs'] as $existing_tab ) {
+					if ( 0 === (int) $existing_tab['category'] && $existing_tab['query'] === $tp_fb['query'] ) {
+						$already = true;
+						break;
+					}
+				}
+				if ( ! $already ) {
+					$section['tabs'][] = $tp_fb;
+				}
+			}
+			break;
+
+		case 'countdown_deal':
+			$cd_source                     = isset( $posted['source'] ) ? sanitize_key( $posted['source'] ) : 'sale_strip';
+			$cd_tone                       = isset( $posted['tone'] ) ? sanitize_key( $posted['tone'] ) : 'brand';
+			$cd_expire                     = isset( $posted['expire_behavior'] ) ? sanitize_key( $posted['expire_behavior'] ) : 'hide';
+			$cd_cat                        = absint( $posted['category'] ?? 0 );
+			$cd_pid                        = absint( $posted['product_id'] ?? 0 );
+			$cd_end_raw                    = isset( $posted['end_at'] ) ? sanitize_text_field( trim( (string) $posted['end_at'] ) ) : '';
+			if ( '' !== $cd_end_raw && ! preg_match( '/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/', $cd_end_raw ) ) {
+				$cd_end_raw = '';
+			}
+			$section['eyebrow']            = isset( $posted['eyebrow'] ) ? sanitize_text_field( (string) $posted['eyebrow'] ) : 'زمان محدود';
+			$section['title']              = isset( $posted['title'] ) ? sanitize_text_field( (string) $posted['title'] ) : 'پیشنهاد ویژه لحظه‌ای';
+			$section['description']        = isset( $posted['description'] ) ? sanitize_textarea_field( (string) $posted['description'] ) : '';
+			$section['end_at']             = $cd_end_raw;
+			$section['expire_behavior']    = in_array( $cd_expire, array( 'hide', 'message' ), true ) ? $cd_expire : 'hide';
+			$section['expire_message']     = isset( $posted['expire_message'] ) ? sanitize_text_field( (string) $posted['expire_message'] ) : 'مهلت این پیشنهاد به پایان رسیده است.';
+			$section['source']             = in_array( $cd_source, array( 'sale_strip', 'product' ), true ) ? $cd_source : 'sale_strip';
+			$section['category']           = $cd_cat && term_exists( $cd_cat, 'product_cat' ) ? $cd_cat : 0;
+			$section['product_id']         = $cd_pid && 'product' === get_post_type( $cd_pid ) ? $cd_pid : 0;
+			$section['count']              = max( 2, min( 6, absint( $posted['count'] ?? 4 ) ) );
+			$section['button_label']       = isset( $posted['button_label'] ) ? sanitize_text_field( (string) $posted['button_label'] ) : 'مشاهده پیشنهادها';
+			$section['button_link']        = isset( $posted['button_link'] ) ? esc_url_raw( trim( (string) $posted['button_link'] ) ) : '';
+			$section['tone']               = in_array( $cd_tone, array( 'brand', 'dark', 'soft' ), true ) ? $cd_tone : 'brand';
 			break;
 
 		case 'category_grid':

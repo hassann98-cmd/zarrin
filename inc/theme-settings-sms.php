@@ -449,7 +449,7 @@ function jluxe_verify_otp( WP_REST_Request $request, bool $link ) {
 					'user_email' => '',
 					'display_name' => 'مشتری',
 					'role' => get_role( 'customer' ) ? 'customer' : 'subscriber',
-					'meta_input' => array( 'jluxe_phone' => $phone, 'billing_phone' => '0' . $phone ),
+					'meta_input' => array( 'jluxe_phone' => $phone, 'billing_phone' => '0' . $phone, '_jluxe_otp_account' => '1' ),
 				) );
 				if ( is_wp_error( $user_id ) ) {
 					return new WP_Error( 'jluxe_sms_user_create_failed', 'ساخت حساب ناموفق بود.', array( 'status' => 500 ) );
@@ -466,12 +466,48 @@ function jluxe_verify_otp( WP_REST_Request $request, bool $link ) {
 		if ( (string) get_user_meta( $user_id, 'jluxe_phone', true ) !== $phone ) {
 			return new WP_Error( 'jluxe_sms_phone_changed', 'شمارهٔ حساب تغییر کرده است؛ دوباره وارد شوید.', array( 'status' => 409 ) );
 		}
+		jluxe_claim_guest_orders_for_verified_phone( (int) $user_id, $phone );
 		wp_set_current_user( $user_id );
 		wp_set_auth_cookie( $user_id, true, is_ssl() );
 		do_action( 'wp_login', $user->user_login, $user );
 		return array( 'success' => true );
 	} finally {
 		jluxe_security_unlock( $lock );
+	}
+}
+
+/** Attach recent guest orders whose verified billing phone matches this OTP-authenticated customer. */
+function jluxe_claim_guest_orders_for_verified_phone( int $user_id, string $phone ): void {
+	if ( $user_id < 1 || '' === $phone || ! function_exists( 'wc_get_orders' ) || ! function_exists( 'jluxe_normalize_phone' ) ) {
+		return;
+	}
+	$seen = array();
+	foreach ( array( '0' . $phone, $phone, '+98' . $phone ) as $candidate ) {
+		$orders = wc_get_orders( array(
+			'customer_id'   => 0,
+			'billing_phone' => $candidate,
+			'limit'         => 15,
+			'orderby'       => 'date',
+			'order'         => 'DESC',
+			'return'        => 'objects',
+		) );
+		if ( ! is_array( $orders ) ) {
+			continue;
+		}
+		foreach ( $orders as $order ) {
+			if ( ! $order instanceof WC_Order ) {
+				continue;
+			}
+			$oid = (int) $order->get_id();
+			if ( isset( $seen[ $oid ] ) || 0 !== (int) $order->get_customer_id() ) {
+				continue;
+			}
+			$seen[ $oid ] = true;
+			if ( jluxe_normalize_phone( (string) $order->get_billing_phone() ) === $phone ) {
+				$order->set_customer_id( $user_id );
+				$order->save();
+			}
+		}
 	}
 }
 

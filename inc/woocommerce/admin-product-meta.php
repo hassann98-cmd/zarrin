@@ -311,6 +311,15 @@ function jluxe_invalidate_catalog_stock_order_cache( $meta_id, $object_id, $meta
 	}
 }
 
+/** Flush product, parent, and homepage caches when WooCommerce stock or status APIs update directly. */
+function jluxe_invalidate_catalog_stock_from_wc_event( $product_or_id ): void {
+	$product_id = $product_or_id instanceof WC_Product ? (int) $product_or_id->get_id() : absint( $product_or_id );
+	if ( $product_id < 1 ) {
+		return;
+	}
+	jluxe_invalidate_catalog_stock_order_cache( 0, $product_id, '_stock_status' );
+}
+
 /**
  * The option-panel marker distinguishes an intentional checkbox save from
  * stock, REST, import, and bulk updates that do not submit this panel. An

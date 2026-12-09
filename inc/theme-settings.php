@@ -15,7 +15,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLUXE_SETTINGS_OPTION = 'jluxe_theme_settings';
-const JLUXE_SETTINGS_VERSION = 25;
+const JLUXE_SETTINGS_VERSION = 27;
 
 /**
  * مهاجرت سبک: گزینه‌های اختصاصی پوسته لازم نیست در alloptions لود شوند.
@@ -1080,7 +1080,7 @@ function jluxe_theme_settings_defaults(): array {
 			'base_url'         => '', // خالی = آدرس رسمی provider؛ برای providerهای سازگار با OpenAI (مثلاً پروکسی داخلی) قابل بازنویسیه.
 			'model'            => '',
 			'temperature'      => 0.4, // پاسخِ فروشگاهیِ دقیق‌تر و کم‌نوسان‌تر.
-			'max_tokens'       => 1200, // فضای کافی برای مشاوره/مقایسهٔ چند محصول.
+			'max_tokens'       => 1800, // فضای کافی برای مشاوره، مقایسه و صدور پیش‌فاکتور چندمحصولی.
 			'reasoning_effort' => 'low', // minimal | low | medium | high — فقط برای مدل‌های reasoning اعمال می‌شه.
 			'system_prompt'    => '', // خالی = پرامپت پیش‌فرض داخلی (jluxe_ai_default_system_prompt()).
 			// خلاصه‌ی هوشمندِ نظراتِ محصول — همون provider/کلید/مدلِ بالا رو
@@ -1109,13 +1109,16 @@ function jluxe_theme_settings_defaults(): array {
 				'get_order_status'     => true,
 				'search_products'      => true,
 				'get_product_info'     => true,
-				'create_cart_invoice' => false, // ایجاد سبد خرید اثر جانبی دارد؛ مدیر باید آگاهانه فعال کند.
 				'get_categories'       => true,
 				'recommend_products'   => true,
 				'get_product_reviews'  => true,
 				'get_customer_context' => false, // R86 — حریمِ خصوص: دادهٔ سفارشِ مشتری به سرویسِ بیرونی نرود مگر مدیر آگاهانه روشن کند.
 				'get_store_info'       => true,
 				'search_site_content'  => true, // R94 — جستجو در برگه‌ها/راهنماها/FAQ سایت.
+				'create_cart_invoice'         => false, // فقط پس از درخواست صریح مشتری و فعال‌سازی آگاهانه مدیر.
+				'get_payment_options'         => true, // دریافت روش‌های پرداخت فعال، شماره کارت‌به‌کارت و فیلدهای ارسال.
+				'create_order_from_quote'     => false, // ثبت سفارش از پیش‌فاکتور مجاز نیست.
+				'submit_card_to_card_tracking' => true, // ثبت شماره پیگیری / ۴ رقم آخر کارت واریزی مشتری روی سفارش.
 			),
 			// ویجت‌های تصویری‌ای که دستیار مجازه در جواب رندر کنه (کارت محصول،
 			// مقایسه، وضعیت سفارش و ...) — مستقل از ابزارهای دیتا، چون یک
@@ -1136,7 +1139,12 @@ function jluxe_theme_settings_defaults(): array {
 				'support_ticket'         => true,
 				'buying_advisor'         => true,
 			),
-			'quick_replies'    => array(), // هر آیتم یک پیشنهادِ آماده (چیپ) بالای ورودی چت.
+			'quick_replies'    => array(
+				'صدور فاکتور کالای مدنظرم',
+				'پیشنهاد پرفروش‌ترین محصولات',
+				'هزینه ارسال و زمان تحویل چطوره؟',
+				'پیگیری سفارش قبلی من',
+			), // هر آیتم یک پیشنهادِ آماده (چیپ) بالای ورودی چت.
 			'primary_color'    => '', // خالی یعنی از --primary سراسری استفاده کن.
 			'text_color'       => '',
 			'bg_user_color'    => '', // پس‌زمینه‌ی حباب پیام کاربر.
@@ -1209,11 +1217,15 @@ function jluxe_theme_settings_defaults(): array {
 			'stock_alert_message'  => '', // متن آزادِ اختیاری با متغیرهایِ مجازِ محصول/سایت.
 		),
 		'seo' => array(
-			'default_meta_title'       => '',
-			'default_meta_description' => '',
-			'og_image_id'              => 0,
+			'default_meta_title'        => '',
+			'default_meta_description'  => '',
+			'og_image_id'               => 0,
 			// Verification tags are stored as structured name/content pairs; only approved meta names are emitted.
-			'verification_meta_tags'   => array(),
+			'verification_meta_tags'    => array(),
+			'llms_txt_enabled'          => true,
+			'schema_currency_irr'       => false,
+			'auto_image_alt'            => true,
+			'rankmath_sync_custom_data' => true,
 		),
 		'faq' => array(
 			// ده پرسش نمونهٔ قابل‌ویرایش؛ مواردِ وابسته به شرایط فروشگاه
@@ -1447,10 +1459,11 @@ function jluxe_get_theme_settings( bool $refresh = false ): array {
 	}
 
 	$cached = jluxe_array_merge_deep( jluxe_theme_settings_defaults(), $stored );
-	// Existing installations can have the invoice tool checked while its newer
-	// product/stock source flags are absent or disabled. Normalize that dependency
-	// on reads as well as saves so the provider never exposes a broken quote tool.
-	if ( ! empty( $cached['ai_assistant']['tools']['create_cart_invoice'] ) ) {
+	// Keep quote creation opt-in, normalize its catalog dependencies, and never
+	// expose direct order creation from a quote.
+	$cached['ai_assistant']['tools']['create_order_from_quote'] = false;
+	$quote_tools_enabled = ! empty( $cached['ai_assistant']['tools']['create_cart_invoice'] );
+	if ( $quote_tools_enabled ) {
 		$cached['ai_assistant']['knowledge']['products'] = true;
 		$cached['ai_assistant']['knowledge']['stock']    = true;
 		$cached['ai_assistant']['tools']['search_products']  = true;
@@ -2655,6 +2668,59 @@ function jluxe_migrate_settings_v25( array $settings ): array {
 	return $settings;
 }
 
+function jluxe_migrate_settings_v26( array $settings ): array {
+	if ( isset( $settings['ai_assistant'] ) && is_array( $settings['ai_assistant'] ) ) {
+		if ( ! isset( $settings['ai_assistant']['tools'] ) || ! is_array( $settings['ai_assistant']['tools'] ) ) {
+			$settings['ai_assistant']['tools'] = array();
+		}
+		if ( ! array_key_exists( 'create_cart_invoice', $settings['ai_assistant']['tools'] ) ) {
+			$settings['ai_assistant']['tools']['create_cart_invoice'] = false;
+		}
+		if ( 1200 === (int) ( $settings['ai_assistant']['max_tokens'] ?? 0 ) ) {
+			$settings['ai_assistant']['max_tokens'] = 1800;
+		}
+	}
+	return $settings;
+}
+
+function jluxe_migrate_settings_v27( array $settings ): array {
+	if ( isset( $settings['ai_assistant'] ) && is_array( $settings['ai_assistant'] ) ) {
+		if ( ! isset( $settings['ai_assistant']['tools'] ) || ! is_array( $settings['ai_assistant']['tools'] ) ) {
+			$settings['ai_assistant']['tools'] = array();
+		}
+		foreach ( array( 'get_payment_options', 'submit_card_to_card_tracking' ) as $new_tool ) {
+			if ( ! array_key_exists( $new_tool, $settings['ai_assistant']['tools'] ) ) {
+				$settings['ai_assistant']['tools'][ $new_tool ] = true;
+			}
+		}
+		if ( ! array_key_exists( 'create_order_from_quote', $settings['ai_assistant']['tools'] ) ) {
+			$settings['ai_assistant']['tools']['create_order_from_quote'] = false;
+		}
+		$current_qr = is_array( $settings['ai_assistant']['quick_replies'] ?? null ) ? $settings['ai_assistant']['quick_replies'] : array();
+		$cleaned_qr = array();
+		$has_invoice_chip = false;
+		foreach ( $current_qr as $line ) {
+			$line = trim( (string) $line );
+			if ( '' === $line ) {
+				continue;
+			}
+			// Remove legacy payment method quick reply as requested.
+			if ( preg_match( '/روش(?:\s|‌)*پرداخت|چطور(?:\s|‌)*پرداخت|پرداخت(?:\s|‌)*چطور/u', $line ) ) {
+				continue;
+			}
+			if ( false !== mb_strpos( $line, 'فاکتور', 0, 'UTF-8' ) ) {
+				$has_invoice_chip = true;
+			}
+			$cleaned_qr[] = $line;
+		}
+		if ( ! $has_invoice_chip ) {
+			array_unshift( $cleaned_qr, 'صدور فاکتور کالای مدنظرم' );
+		}
+		$settings['ai_assistant']['quick_replies'] = $cleaned_qr;
+	}
+	return $settings;
+}
+
 function jluxe_migrate_settings_to_current_version( array $settings, int $stored_version ): array {
 	$migrations = array(
 		2 => 'jluxe_migrate_settings_v2',
@@ -2681,6 +2747,8 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
 		23 => 'jluxe_migrate_settings_v23',
 		24 => 'jluxe_migrate_settings_v24',
 		25 => 'jluxe_migrate_settings_v25',
+		26 => 'jluxe_migrate_settings_v26',
+		27 => 'jluxe_migrate_settings_v27',
 	);
 	foreach ( $migrations as $target_version => $migration ) {
 		if ( $stored_version < $target_version ) {
@@ -3809,18 +3877,25 @@ function jluxe_get_seo_post_field( string $field, int $post_id = 0 ): string {
 	return jluxe_seo_plain_text( (string) $value );
 }
 
-/** Add editable, page-specific search title and description fields in wp-admin. */
-function jluxe_add_seo_post_meta_box(): void {
+/** Add editable, page-specific search title and description fields when needed without duplicating Rank Math/Yoast UI. */
+function jluxe_add_seo_post_meta_box( string $post_type = '', $post = null ): void {
+	if ( jluxe_seo_plugin_is_active() ) {
+		$post_id     = $post instanceof WP_Post ? (int) $post->ID : 0;
+		$has_legacy  = $post_id > 0 && ( '' !== trim( (string) get_post_meta( $post_id, '_jluxe_seo_title', true ) ) || '' !== trim( (string) get_post_meta( $post_id, '_jluxe_seo_description', true ) ) );
+		if ( ! $has_legacy ) {
+			return;
+		}
+	}
 	add_meta_box(
 		'jluxe_seo_metadata',
-		'عنوان و توضیح سئو',
+		'عنوان و توضیح سئو (پشتیبان پوسته)',
 		'jluxe_render_seo_post_meta_box',
 		array( 'post', 'page', 'product' ),
 		'normal',
-		'default'
+		'low'
 	);
 }
-add_action( 'add_meta_boxes', 'jluxe_add_seo_post_meta_box' );
+add_action( 'add_meta_boxes', 'jluxe_add_seo_post_meta_box', 10, 2 );
 
 function jluxe_render_seo_post_meta_box( WP_Post $post ): void {
 	$title       = get_post_meta( $post->ID, '_jluxe_seo_title', true );
@@ -4078,17 +4153,13 @@ function jluxe_noindex_utility_pages(): void {
 	if ( is_admin() ) {
 		return;
 	}
-	$should_noindex = false;
-
-	if ( function_exists( 'is_cart' ) && is_cart() ) {
-		$should_noindex = true;
-	} elseif ( function_exists( 'is_checkout' ) && is_checkout() ) {
-		$should_noindex = true;
-	} elseif ( function_exists( 'is_account_page' ) && is_account_page() ) {
-		$should_noindex = true;
-	} elseif ( is_search() ) {
-		$should_noindex = true;
+	// Rank Math (rank_math/frontend/robots) and modern WordPress (wp_robots) emit the canonical robots meta tag.
+	if ( jluxe_seo_plugin_is_active() || function_exists( 'wp_robots_noindex' ) ) {
+		return;
 	}
+	$should_noindex = function_exists( 'jluxe_is_utility_noindex_page' )
+		? jluxe_is_utility_noindex_page()
+		: ( ( function_exists( 'is_cart' ) && is_cart() ) || ( function_exists( 'is_checkout' ) && is_checkout() ) || ( function_exists( 'is_account_page' ) && is_account_page() ) || is_search() );
 
 	if ( $should_noindex ) {
 		echo '<meta name="robots" content="noindex, follow">' . "\n";

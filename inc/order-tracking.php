@@ -499,30 +499,30 @@ function jluxe_render_order_tracking_admin_fields( $order ): void {
 	$carriers       = jluxe_tracking_carriers();
 	?>
 	<div class="order_data_column" style="clear:both;width:100%;padding-top:12px;">
-		<h4><?php esc_html_e( 'ارسال و پیگیری مشتری', 'zarrin' ); ?></h4>
+		<h4><?php esc_html_e( 'ارسال و پیگیری مشتری', 'jluxe' ); ?></h4>
 		<p class="form-field form-field-wide">
-			<label for="jluxe_shipping_company"><?php esc_html_e( 'شرکت حمل‌ونقل', 'zarrin' ); ?></label>
+			<label for="jluxe_shipping_company"><?php esc_html_e( 'شرکت حمل‌ونقل', 'jluxe' ); ?></label>
 			<select id="jluxe_shipping_company" name="jluxe_shipping_company" class="wc-enhanced-select" style="width:100%;">
-				<option value=""><?php esc_html_e( 'انتخاب روش ارسال', 'zarrin' ); ?></option>
+				<option value=""><?php esc_html_e( 'انتخاب روش ارسال', 'jluxe' ); ?></option>
 				<?php foreach ( $carriers as $key => $label ) : ?>
 					<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $carrier_key, $key ); ?>><?php echo esc_html( $label ); ?></option>
 				<?php endforeach; ?>
 			</select>
 		</p>
 		<p class="form-field form-field-wide">
-			<label for="jluxe_shipping_company_custom"><?php esc_html_e( 'نام شرکت دیگر (در صورت انتخاب «سایر»)', 'zarrin' ); ?></label>
+			<label for="jluxe_shipping_company_custom"><?php esc_html_e( 'نام شرکت دیگر (در صورت انتخاب «سایر»)', 'jluxe' ); ?></label>
 			<input type="text" id="jluxe_shipping_company_custom" name="jluxe_shipping_company_custom" value="<?php echo esc_attr( $custom_carrier ); ?>" maxlength="100" />
 		</p>
 		<p class="form-field form-field-wide">
-			<label for="jluxe_tracking_code"><?php esc_html_e( 'کد پیگیری مرسوله', 'zarrin' ); ?></label>
+			<label for="jluxe_tracking_code"><?php esc_html_e( 'کد پیگیری مرسوله', 'jluxe' ); ?></label>
 			<input type="text" id="jluxe_tracking_code" name="jluxe_tracking_code" value="<?php echo esc_attr( $tracking['tracking_code'] ?? '' ); ?>" maxlength="100" dir="ltr" inputmode="text" autocomplete="off" />
 		</p>
 		<p class="form-field form-field-wide">
-			<label for="jluxe_shipping_note"><?php esc_html_e( 'یادداشت ارسال برای مشتری', 'zarrin' ); ?></label>
+			<label for="jluxe_shipping_note"><?php esc_html_e( 'یادداشت ارسال برای مشتری', 'jluxe' ); ?></label>
 			<textarea id="jluxe_shipping_note" name="jluxe_shipping_note" rows="3" maxlength="1000"><?php echo esc_textarea( $tracking['shipping_note'] ?? '' ); ?></textarea>
 		</p>
 		<p class="form-field form-field-wide description" style="margin-top:0;">
-			<?php esc_html_e( 'روش ارسال و کد رهگیری در حساب کاربری و پیگیری سریع نمایش داده می‌شود؛ یادداشت آزاد فقط در حساب صاحب سفارش نمایش داده خواهد شد. لینک پست کد را در سامانه وارد می‌کند؛ اگر کپچا خواسته شد مشتری آن را تکمیل کند. در صورت خطای لینک مستقیم، مشتری می‌تواند از صفحهٔ اصلی پست کد را دستی وارد کند.', 'zarrin' ); ?>
+			<?php esc_html_e( 'روش ارسال و کد رهگیری در حساب کاربری و پیگیری سریع نمایش داده می‌شود؛ یادداشت آزاد فقط در حساب صاحب سفارش نمایش داده خواهد شد. لینک پست کد را در سامانه وارد می‌کند؛ اگر کپچا خواسته شد مشتری آن را تکمیل کند. در صورت خطای لینک مستقیم، مشتری می‌تواند از صفحهٔ اصلی پست کد را دستی وارد کند.', 'jluxe' ); ?>
 		</p>
 		<input type="hidden" name="jluxe_shipping_tracking_present" value="1" />
 		<?php wp_nonce_field( 'jluxe_save_order_tracking_' . $order->get_id(), 'jluxe_shipping_tracking_nonce' ); ?>

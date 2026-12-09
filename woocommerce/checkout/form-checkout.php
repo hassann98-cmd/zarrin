@@ -15,7 +15,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 do_action( 'woocommerce_before_checkout_form', $checkout );
 
 if ( ! $checkout->is_registration_enabled() && $checkout->is_registration_required() && ! is_user_logged_in() ) {
-	echo esc_html( apply_filters( 'woocommerce_checkout_must_be_logged_in_message', __( 'You must be logged in to checkout.', 'woocommerce' ) ) );
+	$jluxe_login_url = function_exists( 'wc_get_page_permalink' ) ? add_query_arg( 'redirect_to', wc_get_checkout_url(), wc_get_page_permalink( 'myaccount' ) ) : wp_login_url( wc_get_checkout_url() );
+	?>
+	<div class="mx-auto w-full max-w-[600px] px-4 py-12 text-center">
+		<div class="flex flex-col items-center gap-4 rounded-2xl border border-border bg-surface p-6 sm:p-8">
+			<h1 class="text-h3 font-bold text-foreground">برای تکمیل خرید وارد حساب کاربری شوید</h1>
+			<p class="text-body text-text-secondary">برای ثبت سفارش، لازم است ابتدا وارد حساب کاربری خود شوید تا سفارش در حساب شما ثبت شود.</p>
+			<div class="mt-2 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+				<a href="<?php echo esc_url( $jluxe_login_url ); ?>" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary">ورود و ادامه خرید</a>
+				<a href="<?php echo esc_url( wc_get_cart_url() ); ?>" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary">بازگشت به سبد خرید</a>
+			</div>
+		</div>
+	</div>
+	<?php
 	return;
 }
 

@@ -213,6 +213,14 @@ add_action( 'updated_post_meta', 'jluxe_invalidate_catalog_stock_order_cache', 1
 
 add_action( 'deleted_post_meta', 'jluxe_invalidate_catalog_stock_order_cache', 10, 4 );
 
+add_action( 'woocommerce_product_set_stock', 'jluxe_invalidate_catalog_stock_from_wc_event', 25, 1 );
+
+add_action( 'woocommerce_variation_set_stock', 'jluxe_invalidate_catalog_stock_from_wc_event', 25, 1 );
+
+add_action( 'woocommerce_product_set_stock_status', 'jluxe_invalidate_catalog_stock_from_wc_event', 25, 1 );
+
+add_action( 'woocommerce_variation_set_stock_status', 'jluxe_invalidate_catalog_stock_from_wc_event', 25, 1 );
+
 add_action( 'woocommerce_process_product_meta', 'jluxe_save_product_badge_fields', 20 );
 
 add_action( 'woocommerce_product_options_general_product_data', 'jluxe_render_suggested_modal_toggle_field' );

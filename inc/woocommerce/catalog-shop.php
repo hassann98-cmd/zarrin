@@ -1049,16 +1049,12 @@ function jluxe_meta_query_requires_in_stock( array $meta_query ): bool {
 }
 
 /**
- * R64/R337: stock-first ordering for product queries. The main shop and product-taxonomy
- * archives (category, brand and attribute) always use availability, then post_date DESC;
- * this is deliberately independent of the legacy toggle. Detect archives from the current
- * WP_Query's parsed flags: global WooCommerce conditional tags can still point at the old
- * query while posts_clauses is building the main brand/archive query.
- * The CASE reads WooCommerce's product-meta lookup stock status (with a postmeta fallback
- * for older/custom stores), so a restocked product moves into the in-stock group automatically.
- * Other product queries retain the prior optional stock grouping and their own order (for
- * example homepage/popular/random rows). If a query already requires in-stock products, its
- * stock CASE is constant and the extra join is skipped. Missing status remains in-stock.
+ * R64/R337: stock-first ordering for product queries across every storefront archive and view
+ * (shop, categories, brands, attributes, search, shortcodes, and filtered/sorted queries).
+ * Runs at high priority after WooCommerce WC_Query and third-party ordering filters so price,
+ * popularity, and rating sorts still keep out-of-stock products strictly after in-stock products,
+ * and checks child product_variation stock statuses so stale parent meta cannot leak unavailable
+ * variable items into the in-stock group.
  */
 function jluxe_out_of_stock_last_clauses( array $clauses, WP_Query $query ): array {
 	if ( is_admin() && ! wp_doing_ajax() ) {
@@ -1102,9 +1098,6 @@ function jluxe_out_of_stock_last_clauses( array $clauses, WP_Query $query ): arr
 		return $clauses;
 	}
 	if ( ! $is_catalog_archive && ! $is_wc_product_query && ! $tax_query_terms_product && ! jluxe_get_setting( 'shop.out_of_stock_last', true ) ) {
-		return $clauses;
-	}
-	if ( ! $is_catalog_archive && jluxe_meta_query_requires_in_stock( (array) $query->get( 'meta_query' ) ) ) {
 		return $clauses;
 	}
 

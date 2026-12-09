@@ -218,7 +218,7 @@ function jluxe_visual_builder_section_group( string $type ): string {
 	if ( in_array( $type, array( 'hero', 'stories', 'banner', 'banner_two', 'banner_three', 'banner_slider', 'banner_collage', 'brand_marquee', 'brand_video_campaigns' ), true ) ) {
 		return 'بنر و رسانه';
 	}
-	if ( in_array( $type, array( 'product_grid', 'category_grid', 'category_showcase', 'brick_products', 'special_products', 'recommended_panels', 'trust', 'blog' ), true ) ) {
+	if ( in_array( $type, array( 'product_grid', 'tabbed_products', 'countdown_deal', 'category_grid', 'category_showcase', 'brick_products', 'special_products', 'recommended_panels', 'trust', 'blog' ), true ) ) {
 		return 'محصول و دسته‌بندی';
 	}
 	return 'محتوای تکمیلی';
@@ -229,6 +229,8 @@ function jluxe_visual_builder_section_icon( string $type ): string {
 		'hero'               => 'format-image',
 		'stories'            => 'format-gallery',
 		'product_grid'       => 'grid-view',
+		'tabbed_products'    => 'table-row-after',
+		'countdown_deal'     => 'clock',
 		'category_grid'      => 'category',
 		'category_showcase'  => 'images-alt2',
 		'brand_marquee'      => 'slides',

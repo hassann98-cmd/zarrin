@@ -677,12 +677,12 @@ function jluxe_pws_location_city_map(): array {
 function jluxe_location_data_response() {
 	$path = JLUXE_THEME_DIR . '/inc/data/iran-cities.json';
 	if ( ! is_readable( $path ) ) {
-		return new WP_Error( 'jluxe_location_data_missing', __( 'Location data is unavailable.', 'zarrin' ), array( 'status' => 404 ) );
+		return new WP_Error( 'jluxe_location_data_missing', __( 'Location data is unavailable.', 'jluxe' ), array( 'status' => 404 ) );
 	}
 	$contents = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 	$data = is_string( $contents ) ? json_decode( $contents, true ) : null;
 	if ( ! is_array( $data ) ) {
-		return new WP_Error( 'jluxe_location_data_invalid', __( 'Location data is invalid.', 'zarrin' ), array( 'status' => 500 ) );
+		return new WP_Error( 'jluxe_location_data_invalid', __( 'Location data is invalid.', 'jluxe' ), array( 'status' => 500 ) );
 	}
 	$pws_states = jluxe_pws_location_city_map();
 	if ( ! empty( $pws_states ) ) {
@@ -1655,12 +1655,13 @@ function jluxe_remove_empty_cart_default_message(): void {
 }
 
 /** Preserve Woo's state/nonce/extension-filtered actions; never invent a pay URL. */
-function jluxe_render_customer_order_actions( $order ): void {
+function jluxe_render_customer_order_actions( $order, bool $inside_card = true ): void {
 	if ( ! $order instanceof WC_Order || get_current_user_id() < 1 ||
 		(int) $order->get_customer_id() !== get_current_user_id() ) { return; }
 	$actions = wc_get_account_orders_actions( $order );
 	if ( empty( $actions ) ) { return; }
-	echo '<div class="flex flex-wrap gap-2 px-4 pb-4" data-jluxe-order-actions>';
+	$wrapper_class = $inside_card ? 'flex flex-wrap gap-2 px-4 pb-4' : 'flex flex-wrap gap-2';
+	echo '<div class="' . esc_attr( $wrapper_class ) . '" data-jluxe-order-actions>';
 	foreach ( $actions as $key => $action ) {
 		if ( empty( $action['url'] ) || empty( $action['name'] ) ) { continue; }
 		$action_class = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $key );

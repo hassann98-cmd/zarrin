@@ -504,8 +504,9 @@ function jluxe_handle_order_labels_print(): void {
 	exit;
 }
 
-/** Add the action to legacy WooCommerce order bulk menus. */
+/** Add the action to both legacy and HPOS WooCommerce order bulk menus. */
 add_filter( 'bulk_actions-edit-shop_order', 'jluxe_order_label_add_bulk_action', 20 );
+add_filter( 'bulk_actions-woocommerce_page_wc-orders', 'jluxe_order_label_add_bulk_action', 20 );
 add_filter( 'handle_bulk_actions-edit-shop_order', 'jluxe_order_label_handle_bulk_action', 20, 3 );
 add_filter( 'handle_bulk_actions-woocommerce_page_wc-orders', 'jluxe_order_label_handle_bulk_action', 20, 3 );
 add_action( 'admin_post_jluxe_print_order_shipping_label', 'jluxe_handle_order_label_print' );

@@ -1072,7 +1072,7 @@ function jluxe_render_address_selector(): void {
 					<input type="text" id="jluxe-new-address-postcode" inputmode="numeric" maxlength="10" dir="ltr" data-jluxe-new-field="postcode" autocomplete="postal-code" placeholder="برای ارسال پستی کد پستی الزامی می‌باشد" />
 				</div>
 				<div class="jluxe-checkout-addresses__field">
-					<label for="jluxe-new-address-landline">تلفن</label>
+					<label for="jluxe-new-address-landline">تلفن ثابت <span class="jluxe-checkout-addresses__optional">(اختیاری)</span></label>
 					<input type="tel" id="jluxe-new-address-landline" dir="ltr" data-jluxe-new-field="landline" autocomplete="tel" />
 				</div>
 			</div>

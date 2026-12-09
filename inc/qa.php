@@ -28,7 +28,7 @@ function jluxe_register_qa_post_type() {
 			),
 			'public'          => false,
 			'show_ui'         => true,
-			'show_in_menu'    => true,
+			'show_in_menu'    => 'edit.php?post_type=product',
 			'menu_icon'       => 'dashicons-editor-help',
 			'menu_position'   => 26,
 			'supports'        => array( 'editor' ),
@@ -261,7 +261,7 @@ function jluxe_render_qa_section(): void {
 			<?php esc_html_e( 'پرسش و پاسخ', 'jluxe' ); ?>
 		</h2>
 
-		<form class="jluxe-qa-form mt-4 flex flex-col items-start gap-3 rounded-xl border border-border p-5" data-jluxe-qa-form>
+		<form class="jluxe-qa-form mt-4 flex flex-col items-start gap-3 rounded-xl border border-border bg-surface p-5" data-jluxe-qa-form>
 			<?php wp_nonce_field( 'jluxe_qa_submit', 'jluxe_qa_nonce' ); ?>
 			<input type="text" name="jluxe_qa_company" value="" tabindex="-1" aria-hidden="true" autocomplete="off" style="display:none" />
 			<input type="hidden" name="product_id" value="<?php echo esc_attr( (string) $product_id ); ?>" />
@@ -273,14 +273,14 @@ function jluxe_render_qa_section(): void {
 				minlength="5" maxlength="2000"
 				required
 				rows="3"
-				class="w-full rounded-lg border border-border p-3 text-small"
+				class="w-full rounded-lg border border-foreground/25 bg-surface p-3 text-small text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none"
 				placeholder="<?php esc_attr_e( 'سوال خود را بنویسید…', 'jluxe' ); ?>"
 			></textarea>
 			<input
 				type="text"
 				name="name"
 				aria-label="نام شما (اختیاری)" maxlength="80"
-				class="w-full max-w-xs rounded-lg border border-border p-2 text-small"
+				class="min-h-11 w-full max-w-xs rounded-lg border border-foreground/25 bg-surface px-3 py-2 text-small text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none"
 				placeholder="<?php esc_attr_e( 'نام شما (اختیاری)', 'jluxe' ); ?>"
 			/>
 			<button

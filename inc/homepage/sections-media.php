@@ -140,7 +140,8 @@ function jluxe_render_homepage_banner_collage( array $section ): void {
 	$mobile_grid        = jluxe_hb_collage_mobile_grid_css( $mobile_key, $slot_count );
 	$mobile_slot_aspect = 'grid_2' === $mobile_key ? '1/1' : '16/10';
 
-	$id            = 'jxc-' . preg_replace( '/[^a-z0-9]/', '', (string) ( $section['id'] ?? '' ) );
+	$collage_slug  = preg_replace( '/[^a-z0-9]/', '', strtolower( (string) ( $section['id'] ?? '' ) ) );
+	$id            = 'jxc-' . ( '' !== $collage_slug ? $collage_slug : wp_unique_id( 'c' ) );
 	$radius        = max( 0, min( 40, (int) ( $section['radius'] ?? 14 ) ) );
 	$radius_mobile = (int) round( $radius * 0.7 );
 
@@ -353,7 +354,8 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 		$primary_product = null;
 		if ( 'product' === $target_type ) {
 			$primary_product = $prefetched_products[ (int) ( $campaign['product_id'] ?? 0 ) ] ?? false;
-			if ( ! $primary_product || ! $primary_product->is_visible() || ! jluxe_homepage_product_is_in_stock( $primary_product ) ) { continue; }
+			$primary_ok = $primary_product && ( function_exists( 'jluxe_homepage_product_is_in_stock' ) ? jluxe_homepage_product_is_in_stock( $primary_product ) : ( $primary_product->is_visible() && $primary_product->is_in_stock() ) );
+			if ( ! $primary_ok ) { continue; }
 			$target_name = $primary_product->get_name();
 		} else {
 			$taxonomy = 'category' === $target_type ? 'product_cat' : 'product_brand';
@@ -368,28 +370,30 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 		if ( $primary_product ) { $products[] = $primary_product; }
 		if ( empty( $product_ids ) && $term && in_array( $target_type, array( 'brand', 'category' ), true ) ) {
 			$automatic_products = wc_get_products( array(
-				'status' => 'publish',
-				'limit'  => 24,
-				'return' => 'objects',
+				'status'       => 'publish',
+				'stock_status' => 'instock',
+				'limit'        => 24,
+				'return'       => 'objects',
 				'tax_query'    => array( array(
 					'taxonomy' => 'category' === $target_type ? 'product_cat' : 'product_brand',
 					'field'    => 'term_id',
 					'terms'    => array( (int) $term->term_id ),
 				) ),
 			) );
-			foreach ( array_slice( (array) $automatic_products, 0, 8 ) as $product ) {
-				if ( $product && $product->is_visible() ) { $products[] = $product; }
+			foreach ( (array) $automatic_products as $product ) {
+				$ok = $product && ( function_exists( 'jluxe_homepage_product_is_in_stock' ) ? jluxe_homepage_product_is_in_stock( $product ) : ( $product->is_visible() && $product->is_in_stock() ) );
+				if ( $ok ) {
+					$products[] = $product;
+					if ( count( $products ) >= 8 ) { break; }
+				}
 			}
 		} else {
 			foreach ( array_slice( $product_ids, 0, $primary_product ? 11 : 12 ) as $product_id ) {
 				if ( $primary_product && (int) $product_id === $primary_product->get_id() ) { continue; }
 				$product = $prefetched_products[ (int) $product_id ] ?? false;
-				if ( $product && $product->is_visible() ) { $products[] = $product; }
+				$ok = $product && ( function_exists( 'jluxe_homepage_product_is_in_stock' ) ? jluxe_homepage_product_is_in_stock( $product ) : ( $product->is_visible() && $product->is_in_stock() ) );
+				if ( $ok ) { $products[] = $product; }
 			}
-		}
-		$products = array_slice( array_values( array_filter( $products, 'jluxe_homepage_product_is_in_stock' ) ), 0, 8 );
-		if ( empty( $products ) ) {
-			continue;
 		}
 		$logo = ! empty( $campaign['logo_id'] ) ? wp_get_attachment_image_url( (int) $campaign['logo_id'], 'thumbnail' ) : '';
 		if ( ! $logo && $term ) {
@@ -716,6 +720,41 @@ function jluxe_homepage_image_aspect( array $image, string $fallback ): string {
 	return $width && $height ? $width . '/' . $height : $fallback;
 }
 
+/**
+ * WordPress can retain stale attachment metadata after an image is replaced.
+ * That can put square thumbnails into a wide banner's srcset, making the
+ * browser select a tiny/cropped candidate even though the original is 16:5.
+ * If any dimensioned candidate does not match the intended art direction,
+ * fall back to the original file instead of offering a misleading srcset.
+ */
+function jluxe_homepage_prepare_banner_image( array $image, int $attachment_id, string $aspect ): array {
+	if ( empty( $image['srcset'] ) || ! preg_match( '/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/', $aspect, $ratio_match ) ) {
+		return $image;
+	}
+
+	$expected_ratio = (float) $ratio_match[1] / max( 0.0001, (float) $ratio_match[2] );
+	foreach ( explode( ',', (string) $image['srcset'] ) as $candidate ) {
+		$parts = preg_split( '/\s+/', trim( $candidate ) );
+		$url   = (string) ( $parts[0] ?? '' );
+		$path  = $url ? (string) parse_url( $url, PHP_URL_PATH ) : '';
+		if ( ! preg_match( '/-(\d+)x(\d+)(?=\.[^\/.]+$)/', $path, $dimensions ) ) {
+			continue;
+		}
+		$candidate_ratio = (float) $dimensions[1] / max( 1, (int) $dimensions[2] );
+		if ( abs( $candidate_ratio - $expected_ratio ) > 0.02 ) {
+			$original = function_exists( 'wp_get_attachment_url' ) ? wp_get_attachment_url( $attachment_id ) : '';
+			if ( $original ) {
+				$image['src'] = (string) $original;
+			}
+			$image['srcset'] = '';
+			$image['sizes']  = '';
+			return $image;
+		}
+	}
+
+	return $image;
+}
+
 function jluxe_render_homepage_banners( array $section ): void {
 	$items = array_values( array_filter( $section['items'] ?? array(), fn( $i ) => ! empty( $i['image_id'] ) ) );
 	if ( empty( $items ) ) {
@@ -754,7 +793,11 @@ function jluxe_render_homepage_banners( array $section ): void {
 						$item_mobile_ratio = $has_mobile_image ? jluxe_homepage_image_aspect( $mobile_image, $item_desktop_ratio ) : $item_desktop_ratio;
 					}
 					$img_ratio_style = '--jluxe-home-banner-aspect:' . $item_desktop_ratio . ';--jluxe-home-banner-mobile-aspect:' . $item_mobile_ratio . ';';
-					$img_url = $desktop_image['src'];
+					$desktop_image   = jluxe_homepage_prepare_banner_image( $desktop_image, (int) $item['image_id'], $item_desktop_ratio );
+					$mobile_image    = $has_mobile_image
+						? jluxe_homepage_prepare_banner_image( $mobile_image, $mobile_id, $item_mobile_ratio )
+						: $desktop_image;
+					$img_url         = $desktop_image['src'];
 				$tag    = ! empty( $item['link'] ) ? 'a' : 'div';
 				$href   = ! empty( $item['link'] ) ? ' href="' . esc_url( jluxe_resolve_site_link( (string) $item['link'] ) ) . '"' : '';
 				$has_overlay = array_key_exists( 'overlay', $item ) ? ! empty( $item['overlay'] ) : true;

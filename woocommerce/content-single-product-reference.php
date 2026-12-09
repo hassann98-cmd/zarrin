@@ -207,14 +207,15 @@ foreach ( (array) $product->get_rating_counts() as $cp3_stars => $cp3_c ) {
 .jluxe-cp3 .cp3-short-toggle:hover{text-decoration:underline}
 .jluxe-cp3 .cp3-varlabel{font-weight:700;color:hsl(var(--foreground));margin-bottom:8px}
 .jluxe-cp3 .cp3-pills{display:flex;flex-wrap:wrap;gap:8px}
-.jluxe-cp3 .cp3-pill{position:relative;display:inline-flex;align-items:center;min-width:64px;justify-content:center;padding:6px 14px;border-radius:14px;border:1px solid hsl(var(--panel-border));background:transparent;color:hsl(var(--foreground));font-size:14px;font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit}
+.jluxe-cp3 .cp3-pill{position:relative;display:inline-flex;align-items:center;min-width:64px;justify-content:center;padding:6px 14px;border-radius:14px;border:1px solid hsl(var(--foreground)/.24);background:hsl(var(--surface));color:hsl(var(--foreground));font-size:14px;font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit}
 .jluxe-cp3 .cp3-pill--swatch{gap:8px}
 .jluxe-cp3 .cp3-swatch-color,.jluxe-cp3 .cp3-swatch-image{display:inline-block;width:18px;height:18px;flex:none;border-radius:999px}
 .jluxe-cp3 .cp3-swatch-color{border:1px solid rgba(15,23,42,.22);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 .jluxe-cp3 .cp3-swatch-image{object-fit:cover;border:1px solid rgba(15,23,42,.18)}
 .jluxe-cp3 .cp3-swatch-label{line-height:1.3}
-.jluxe-cp3 .cp3-pill:hover{border-color:hsl(var(--primary)/.5)}
-.jluxe-cp3 .cp3-pill.is-active{border-color:hsl(var(--primary));box-shadow:0 0 0 1px hsl(var(--primary)/.18),0 3px 9px hsl(var(--primary)/.13)}
+.jluxe-cp3 .cp3-pill:hover{border-color:hsl(var(--primary)/.55)}
+.jluxe-cp3 .cp3-pill.is-active{border-width:2px;border-color:hsl(var(--primary));background:hsl(var(--primary)/.09);color:hsl(var(--primary));font-weight:700;box-shadow:0 3px 10px hsl(var(--primary)/.14)}
+.jluxe-cp3 .cp3-pill--swatch.is-active .cp3-swatch-color{box-shadow:0 0 0 2px hsl(var(--surface)),0 0 0 4px hsl(var(--primary))}
 /* گزینه‌ای که ووکامرس در update_variation_values کارت می‌کند — مثل مرجع: کم‌رنگ + خط‌خورده */
 .jluxe-cp3 .cp3-pill.is-disabled,.jluxe-cp3 .cp3-pill[disabled],.jluxe-cp3 .cp3-pill[aria-disabled="true"]{opacity:.45;text-decoration:line-through;cursor:not-allowed}
 .jluxe-cp3 .cp3-pill.is-disabled:hover,.jluxe-cp3 .cp3-pill[disabled]:hover,.jluxe-cp3 .cp3-pill[aria-disabled="true"]:hover{border-color:hsl(var(--panel-border))}

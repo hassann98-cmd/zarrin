@@ -17,6 +17,21 @@ function jluxe_render_homepage_page(): void {
 		?>
 		<p class="description">چیدمان صفحهٔ اصلی از همین‌جا کنترل می‌شود؛ هر سکشن را باز کنید تا تنظیماتش را ببینید. ترتیب کارت‌ها، ترتیب نمایش در سایت است.</p>
 
+		<?php
+		$jvb_draft_meta = function_exists( 'jluxe_visual_builder_get_draft_metadata' ) ? jluxe_visual_builder_get_draft_metadata() : array();
+		if ( ! empty( $jvb_draft_meta['homepage']['sections'] ) ) :
+			?>
+			<div class="notice notice-warning inline" style="padding:10px 14px;margin:10px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+				<span>
+					<strong>پیش‌نویس صفحه‌ساز بصری فعال است</strong>
+					<?php if ( ! empty( $jvb_draft_meta['updated_at'] ) ) : ?>
+						— آخرین تغییر پیش‌نویس: <code><?php echo esc_html( (string) $jvb_draft_meta['updated_at'] ); ?></code>
+					<?php endif; ?>
+				</span>
+				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . JLUXE_VISUAL_BUILDER_PAGE ) ); ?>">بازکردن صفحه‌ساز بصری</a>
+			</div>
+		<?php endif; ?>
+
 		<?php jluxe_render_homepage_layout_backup_controls(); ?>
 
 		<form method="post" id="jluxe-homepage-form">
@@ -261,10 +276,93 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					jluxe_hb_field_select( $name, 'layout', 'چیدمان', $section['layout'] ?? 'grid', array( 'grid' => 'شبکه‌ای (ثابت)', 'carousel' => 'کاروسل (اسکرول افقی)' ) );
 					jluxe_hb_field_select( $name, 'category', 'فیلتر دسته (اختیاری)', $section['category'] ?? '', array( '' => 'همه دسته‌ها' ) + jluxe_hb_category_options() );
 					jluxe_hb_field_select( $name, 'style', 'استایل', $section['style'] ?? 'plain', array( 'plain' => 'ساده', 'highlight' => 'برجسته (پس‌زمینه‌ی رنگ اصلی، مثل «فروش ویژه»)' ) );
+					jluxe_hb_field_select( $name, 'hide_out_of_stock', 'وضعیت موجودی در صفحهٔ اصلی', '1', array( '1' => 'فقط کالاهای موجود (الزامی در صفحهٔ اصلی)' ) );
 					jluxe_hb_field_number( $name, 'count', 'تعداد محصول', $section['count'] ?? 8, 2, 16 );
 					jluxe_hb_field_number( $name, 'columns_desktop', 'ستون دسکتاپ', $section['columns_desktop'] ?? 4, 2, 6 );
 					jluxe_hb_field_number( $name, 'columns_tablet', 'ستون تبلت', $section['columns_tablet'] ?? 3, 2, 4 );
 					jluxe_hb_field_number( $name, 'columns_mobile', 'ستون موبایل', $section['columns_mobile'] ?? 2, 1, 3 );
+					break;
+
+				case 'tabbed_products':
+					jluxe_hb_field_text( $name, 'title', 'عنوان بخش', $section['title'] ?? 'ویترین دسته‌بندی‌ها' );
+					jluxe_hb_field_text( $name, 'subtitle', 'زیرعنوان (اختیاری)', $section['subtitle'] ?? '' );
+					jluxe_hb_field_select( $name, 'layout', 'چیدمان نمایش محصولات', $section['layout'] ?? 'carousel', array( 'carousel' => 'کاروسل افقی (پیشنهادی)', 'grid' => 'شبکه‌ای چندستونه' ) );
+					jluxe_hb_field_number( $name, 'count', 'تعداد محصول هر زبانه', $section['count'] ?? 8, 4, 16 );
+					jluxe_hb_field_number( $name, 'columns_desktop', 'ستون دسکتاپ (در حالت شبکه)', $section['columns_desktop'] ?? 4, 2, 6 );
+					jluxe_hb_field_number( $name, 'columns_tablet', 'ستون تبلت (در حالت شبکه)', $section['columns_tablet'] ?? 3, 2, 4 );
+					jluxe_hb_field_number( $name, 'columns_mobile', 'ستون موبایل (در حالت شبکه)', $section['columns_mobile'] ?? 2, 1, 3 );
+					jluxe_hb_field_select( $name, 'hide_out_of_stock', 'وضعیت موجودی در صفحهٔ اصلی', '1', array( '1' => 'فقط کالاهای موجود (الزامی در صفحهٔ اصلی)' ) );
+					?>
+					<p class="description">۲ تا ۶ زبانهٔ دسته‌بندی بسازید؛ مشتری بدون ترک صفحهٔ اصلی بین دسته‌ها جابه‌جا می‌شود و دکمهٔ «مشاهده همه» خودکار با زبانهٔ فعال هماهنگ می‌شود.</p>
+					<div class="jluxe-repeater" data-min="2" data-max="6">
+						<div class="jluxe-repeater-list" data-group="tabs">
+							<?php
+							$tp_cat_options = array( 0 => 'کل فروشگاه' ) + array_diff_key( jluxe_hb_category_options(), array( 0 => true ) );
+							$tp_tabs        = (array) ( $section['tabs'] ?? array() );
+							if ( count( $tp_tabs ) < 2 ) {
+								$tp_tabs = array_merge(
+									$tp_tabs,
+									array_slice(
+										array(
+											array( 'label' => 'جدیدترین‌ها', 'category' => 0, 'query' => 'newest', 'view_all_link' => '' ),
+											array( 'label' => 'پرفروش‌ترین‌ها', 'category' => 0, 'query' => 'bestseller', 'view_all_link' => '' ),
+										),
+										count( $tp_tabs )
+									)
+								);
+							}
+							foreach ( $tp_tabs as $ti => $tp_tab ) {
+								jluxe_render_tabbed_products_tab_fields( $name, (int) $ti, (array) $tp_tab, $tp_cat_options );
+							}
+							?>
+						</div>
+						<script type="text/template" class="jluxe-repeater-template"><?php jluxe_render_tabbed_products_tab_fields( $name, 0, array(), $tp_cat_options ); ?></script>
+						<button type="button" class="button jluxe-repeater-add">+ افزودن زبانه</button>
+					</div>
+					<?php
+					break;
+
+				case 'countdown_deal':
+					$cd_toggle_id = 'cd-src-' . sanitize_key( (string) ( $section['id'] ?? 'new' ) );
+					jluxe_hb_field_text( $name, 'eyebrow', 'برچسب کوچک بالا', $section['eyebrow'] ?? 'زمان محدود' );
+					jluxe_hb_field_text( $name, 'title', 'عنوان کمپین', $section['title'] ?? 'پیشنهاد ویژه لحظه‌ای' );
+					?>
+					<p><label>توضیح کوتاه<br />
+						<textarea name="<?php echo esc_attr( $name ); ?>[description]" rows="2" class="large-text"><?php echo esc_textarea( $section['description'] ?? '' ); ?></textarea>
+					</label></p>
+					<p><label>تاریخ و ساعت پایان (مثال: 2026-12-31 23:59؛ به وقت سایت)<br />
+						<input type="text" dir="ltr" name="<?php echo esc_attr( $name ); ?>[end_at]" value="<?php echo esc_attr( (string) ( $section['end_at'] ?? '' ) ); ?>" class="regular-text" placeholder="YYYY-MM-DD HH:MM" />
+					</label></p>
+					<?php
+					jluxe_hb_field_select( $name, 'expire_behavior', 'پس از پایان زمان چه شود؟', $section['expire_behavior'] ?? 'hide', array( 'hide' => 'بخش خودکار مخفی شود', 'message' => 'نمایش پیام پایان‌یافتن' ) );
+					jluxe_hb_field_text( $name, 'expire_message', 'پیام پس از اتمام زمان', $section['expire_message'] ?? 'مهلت این پیشنهاد به پایان رسیده است.' );
+					jluxe_hb_field_select( $name, 'tone', 'پالت ظاهری بخش', $section['tone'] ?? 'brand', array( 'brand' => 'گرادیان رنگ اصلی برند', 'dark' => 'مشکی لوکس', 'soft' => 'روشن با کادر ظریف' ) );
+					?>
+					<p><label>منبع کالاهای کنار شمارنده<br />
+						<select name="<?php echo esc_attr( $name ); ?>[source]" data-jluxe-toggle-id="<?php echo esc_attr( $cd_toggle_id ); ?>">
+							<option value="sale_strip" <?php selected( $section['source'] ?? 'sale_strip', 'sale_strip' ); ?>>محصولات تخفیف‌دار دسته‌بندی</option>
+							<option value="product" <?php selected( $section['source'] ?? 'sale_strip', 'product' ); ?>>اسپات‌لایت یک محصول خاص</option>
+						</select>
+					</label></p>
+					<div data-jluxe-show-if="<?php echo esc_attr( $cd_toggle_id ); ?>:sale_strip">
+						<?php jluxe_hb_field_select( $name, 'category', 'دسته‌بندی (خالی = کل تخفیف‌دارها)', (string) ( $section['category'] ?? 0 ), array( '0' => 'همهٔ محصولات تخفیف‌دار' ) + array_diff_key( jluxe_hb_category_options(), array( 0 => true ) ) ); ?>
+						<?php jluxe_hb_field_number( $name, 'count', 'تعداد کارت محصول', $section['count'] ?? 4, 2, 6 ); ?>
+					</div>
+					<div data-jluxe-show-if="<?php echo esc_attr( $cd_toggle_id ); ?>:product">
+						<p><label>انتخاب محصول ویژه<br />
+							<select name="<?php echo esc_attr( $name ); ?>[product_id]" class="wc-product-search" style="width:100%" data-placeholder="جستجوی محصول…" data-action="woocommerce_json_search_products">
+								<?php
+								$cd_product = function_exists( 'wc_get_product' ) && ! empty( $section['product_id'] ) ? wc_get_product( absint( $section['product_id'] ) ) : false;
+								if ( $cd_product ) {
+									printf( '<option value="%d" selected="selected">%s</option>', (int) $cd_product->get_id(), esc_html( $cd_product->get_name() ) );
+								}
+								?>
+							</select>
+						</label></p>
+					</div>
+					<?php
+					jluxe_hb_field_text( $name, 'button_label', 'متن دکمه اقدام', $section['button_label'] ?? 'مشاهده پیشنهادها' );
+					jluxe_hb_field_text( $name, 'button_link', 'لینک دکمه (خالی = صفحه تخفیف‌دارها)', $section['button_link'] ?? '' );
 					break;
 
 				case 'category_grid':
@@ -566,7 +664,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 						<p class="description">ترتیب انتخاب همون ترتیب نمایشه. اگه بیشتر از ظرفیت گرید (ستون × ردیف) انتخاب کنی، فقط همون تعداد اول نشون داده می‌شه.</p>
 					</div>
 
-					<?php jluxe_hb_field_select( $name, 'hide_out_of_stock', 'ناموجودها', ( $section['hide_out_of_stock'] ?? false ) ? '1' : '0', array( '0' => 'نمایش بده', '1' => 'مخفی کن' ) ); ?>
+					<?php jluxe_hb_field_select( $name, 'hide_out_of_stock', 'ناموجودها در صفحهٔ اصلی', '1', array( '1' => 'مخفی کن (الزامی در صفحهٔ اصلی)' ) ); ?>
 
 					<p class="description">تعداد محصولِ نمایش‌داده‌شده خودکار از «ستون دسکتاپ × تعداد ردیف» محاسبه می‌شه — همیشه دقیقاً با چیدمان واقعی گرید یکیه.</p>
 					<?php
@@ -580,7 +678,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				case 'special_products':
 					jluxe_hb_field_text( $name, 'title', 'عنوان', $section['title'] ?? 'فروش ویژه' );
 					jluxe_hb_field_number( $name, 'count', 'تعداد محصول', $section['count'] ?? 10, 4, 30 );
-					jluxe_hb_field_number( $name, 'category', 'شناسهٔ دستهٔ محصولات حراجی (خالی/صفر = همهٔ فروش‌های ویژه)', $section['category'] ?? 0, 0, 999999999 );
+					jluxe_hb_field_select( $name, 'category', 'دسته‌بندی محصولات حراجی', (string) ( $section['category'] ?? 0 ), array( '0' => 'همهٔ فروش‌های ویژه' ) + array_diff_key( jluxe_hb_category_options(), array( 0 => true ) ) );
 					jluxe_hb_field_select(
 						$name,
 						'sort',
@@ -598,7 +696,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 						)
 					);
 					jluxe_hb_field_text( $name, 'view_all_link', 'لینک دکمه‌ی «نمایش همه» (خالی = صفحه‌ی فروشگاه، فیلترشده روی تخفیف‌دارها)', $section['view_all_link'] ?? '' );
-					jluxe_hb_field_select( $name, 'hide_out_of_stock', 'ناموجودها', ( $section['hide_out_of_stock'] ?? true ) ? '1' : '0', array( '1' => 'مخفی کن', '0' => 'نمایش بده' ) );
+					jluxe_hb_field_select( $name, 'hide_out_of_stock', 'ناموجودها در صفحهٔ اصلی', '1', array( '1' => 'مخفی کن (الزامی در صفحهٔ اصلی)' ) );
 					echo '<p class="description">فقط محصولاتی که واقعاً تخفیف‌خورده‌ن (get_product_ids_on_sale واقعیِ ووکامرس) نشون داده می‌شن — این بخش خودش به‌صورت خودکار و پیوسته اسکرول می‌شه، با نگه‌داشتنِ ماوس/لمس روش موقتاً می‌ایسته.</p>';
 					break;
 
@@ -679,7 +777,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 
 							<div style="margin-top:10px;margin-bottom:6px;font-size:12px;font-weight:bold;">نوشته‌های روی این بنر</div>
 							<div class="jluxe-repeater" data-max="6">
-								<div class="jluxe-repeater-list" data-group="layers">
+								<div class="jluxe-repeater-list" data-group="layers" data-group-path="<?php echo esc_attr( "slots[{$bc}][layers]" ); ?>">
 									<?php
 									foreach ( $slot['layers'] ?? array() as $li => $layer ) {
 										jluxe_render_banner_collage_layer_fields( "{$name}[slots][{$bc}]", $li, $layer );
@@ -805,9 +903,9 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					jluxe_hb_field_number( $name . '[design]', $key, $title . ' (px)', $design[ $key ] ?? 0, 0, 240 );
 				}
 				jluxe_hb_field_select( $name . '[design]', 'surface_tone', 'نمایش سطح پس‌زمینه', $design['surface_tone'] ?? 'transparent', array( 'transparent' => 'شفاف', 'soft' => 'ملایم', 'card' => 'کارت برجسته', 'tinted' => 'رنگی لطیف' ) );
-				jluxe_hb_field_text( $name . '[design]', 'background', 'رنگ پس‌زمینه (#RRGGBB؛ خالی یعنی شفاف)', $design['background'] ?? '' );
-				jluxe_hb_field_text( $name . '[design]', 'text_color', 'رنگ متن (#RRGGBB)', $design['text_color'] ?? '' );
-				jluxe_hb_field_text( $name . '[design]', 'border_color', 'رنگ خط دور (#RRGGBB؛ خالی = بدون خط)', $design['border_color'] ?? '' );
+				jluxe_hb_field_text( $name . '[design]', 'background', 'رنگ پس‌زمینه (#RRGGBB؛ خالی یعنی شفاف)', $design['background'] ?? '', 'jluxe-color-field' );
+				jluxe_hb_field_text( $name . '[design]', 'text_color', 'رنگ متن (#RRGGBB)', $design['text_color'] ?? '', 'jluxe-color-field' );
+				jluxe_hb_field_text( $name . '[design]', 'border_color', 'رنگ خط دور (#RRGGBB؛ خالی = بدون خط)', $design['border_color'] ?? '', 'jluxe-color-field' );
 				jluxe_hb_field_text( $name . '[design]', 'background_image', 'نشانی تصویر پس‌زمینه (https)', $design['background_image'] ?? '' );
 				jluxe_hb_field_text( $name . '[design]', 'anchor', 'شناسه لنگر بدون # (در صفحه یکتا باشد)', $design['anchor'] ?? '' );
 				jluxe_hb_field_text( $name . '[design]', 'class_name', 'کلاس‌های CSS', $design['class_name'] ?? '' );
@@ -829,13 +927,15 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 	<?php
 }
 
-function jluxe_hb_field_text( string $prefix, string $key, string $label, string $value ): void {
+function jluxe_hb_field_text( string $prefix, string $key, string $label, string $value, string $extra_class = '' ): void {
+	$classes = trim( 'regular-text ' . $extra_class );
 	printf(
-		'<p><label>%s<br /><input type="text" name="%s[%s]" value="%s" class="regular-text" /></label></p>',
+		'<p><label>%s<br /><input type="text" name="%s[%s]" value="%s" class="%s" /></label></p>',
 		esc_html( $label ),
 		esc_attr( $prefix ),
 		esc_attr( $key ),
-		esc_attr( $value )
+		esc_attr( $value ),
+		esc_attr( $classes )
 	);
 }
 
@@ -952,6 +1052,37 @@ function jluxe_hb_brand_options(): array {
 		$options[ $term->term_id ] = $term->name . ' (' . $term->count . ' محصول)';
 	}
 	return $options;
+}
+
+function jluxe_render_tabbed_products_tab_fields( string $name, int $index, array $tab, array $cat_options ): void {
+	$prefix = "{$name}[tabs][{$index}]";
+	?>
+	<div class="jluxe-repeater-item">
+		<div class="jluxe-repeater-item-head">
+			<span class="jluxe-repeater-handle dashicons dashicons-menu"></span>
+			<span>زبانه <span class="jluxe-repeater-index"><?php echo esc_html( jluxe_fa_digits( $index + 1 ) ); ?></span></span>
+			<a href="#" class="jluxe-repeater-remove" title="حذف">✕</a>
+		</div>
+		<?php jluxe_hb_field_select( $prefix, 'category', 'دسته‌بندی محصول', (string) ( $tab['category'] ?? 0 ), $cat_options ); ?>
+		<?php jluxe_hb_field_text( $prefix, 'label', 'عنوان زبانه (خالی = نام دسته)', (string) ( $tab['label'] ?? '' ) ); ?>
+		<?php
+		jluxe_hb_field_select(
+			$prefix,
+			'query',
+			'مرتب‌سازی محصولات زبانه',
+			(string) ( $tab['query'] ?? 'newest' ),
+			array(
+				'newest'     => 'جدیدترین',
+				'bestseller' => 'پرفروش‌ترین',
+				'sale'       => 'تخفیف‌دار',
+				'featured'   => 'ویژه (ستاره‌دار)',
+				'rating'     => 'بیشترین امتیاز',
+			)
+		);
+		?>
+		<?php jluxe_hb_field_text( $prefix, 'view_all_link', 'لینک «مشاهده همه» (اختیاری)', (string) ( $tab['view_all_link'] ?? '' ) ); ?>
+	</div>
+	<?php
 }
 
 /**

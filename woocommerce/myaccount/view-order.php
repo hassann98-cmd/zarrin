@@ -52,7 +52,7 @@ $jluxe_address_parts  = array_filter(
 		</div>
 	</div>
 
-	<?php jluxe_render_customer_order_actions( $order ); ?>
+	<?php jluxe_render_customer_order_actions( $order, false ); ?>
 
 	<div class="rounded-2xl border border-border bg-surface p-4 sm:p-5">
 		<div class="mb-3 flex items-center justify-between gap-3">

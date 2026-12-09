@@ -10,7 +10,7 @@
  * جابه‌جایی دستی بعدی.
  *
  * @see woocommerce/templates/cart/cart.php (نسخه‌ی اصلی)
- * @version 11.2.0
+ * @version 11.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -133,8 +133,8 @@ jluxe_render_checkout_stepper( 'cart' );
 					<?php if ( wc_coupons_enabled() && jluxe_cart_checkout_option( 'show_cart_coupon', true ) ) : ?>
 						<div class="flex min-w-0 flex-1 items-center gap-2">
 							<label for="coupon_code" class="screen-reader-text"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_coupon_label', 'کد تخفیف' ) ); ?></label>
-							<input type="text" name="coupon_code" id="coupon_code" value="" placeholder="<?php echo esc_attr( jluxe_cart_checkout_copy( 'cart_coupon_placeholder', 'کد تخفیف' ) ); ?>" class="h-11 min-w-0 flex-1 rounded-lg border border-border px-3 text-small text-foreground placeholder:text-text-muted" />
-							<button type="submit" class="h-11 shrink-0 rounded-lg border border-border px-4 text-button text-foreground transition-colors hover:bg-muted" name="apply_coupon" value="<?php echo esc_attr( jluxe_cart_checkout_required_copy( 'cart_coupon_apply', 'اعمال تخفیف' ) ); ?>"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_coupon_apply', 'اعمال تخفیف' ) ); ?></button>
+							<input type="text" name="coupon_code" id="coupon_code" value="" placeholder="<?php echo esc_attr( jluxe_cart_checkout_copy( 'cart_coupon_placeholder', 'کد تخفیف' ) ); ?>" class="h-11 min-w-0 flex-1 rounded-lg border border-foreground/25 bg-surface px-3 text-small text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none" />
+							<button type="submit" class="h-11 shrink-0 rounded-lg border border-foreground/25 bg-surface px-4 text-button text-foreground transition-colors hover:border-primary/50 hover:bg-muted" name="apply_coupon" value="<?php echo esc_attr( jluxe_cart_checkout_required_copy( 'cart_coupon_apply', 'اعمال تخفیف' ) ); ?>"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_coupon_apply', 'اعمال تخفیف' ) ); ?></button>
 							<?php do_action( 'woocommerce_cart_coupon' ); ?>
 						</div>
 					<?php endif; ?>
