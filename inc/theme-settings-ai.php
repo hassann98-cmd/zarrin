@@ -55,10 +55,26 @@ function jluxe_render_ai_assistant_page(): void {
 	unset( $api_key );
 
 	jluxe_settings_page_shell( 'دستیار هوش مصنوعی', 'jluxe-ai-assistant', $status, function () use ( $ai, $has_key, $key_hint, $warnings ) {
+		$ai_tools = (array) ( $ai['tools'] ?? array() );
+		$ai_knowledge = (array) ( $ai['knowledge'] ?? array() );
+		$invoice_tool_enabled = ! empty( $ai_tools['create_cart_invoice'] );
+		$invoice_quick_reply = false;
+		foreach ( (array) ( $ai['quick_replies'] ?? array() ) as $quick_reply ) {
+			if ( preg_match( '/فاکتور/u', (string) $quick_reply ) ) {
+				$invoice_quick_reply = true;
+				break;
+			}
+		}
+		$products_state = ! empty( $ai_knowledge['products'] ) ? 'روشن' : 'خاموش';
+		$stock_state = ! empty( $ai_knowledge['stock'] ) ? 'روشن' : 'خاموش';
+		$invoice_state = $invoice_tool_enabled ? 'روشن' : 'خاموش';
 		?>
 		<?php jluxe_render_secret_warnings( $warnings ); ?>
 		<form method="post" autocomplete="off">
 			<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
+			<?php if ( $invoice_quick_reply && ! $invoice_tool_enabled ) : ?>
+				<div class="notice notice-error inline" role="alert"><p><strong>دکمهٔ صدور فاکتور در چت نمایش داده می‌شود اما ابزار create_cart_invoice خاموش است؛ برای کار کردن آن از بخش ابزارهای دیتا تیک صدور پیش‌فاکتور را بزنید.</strong></p></div>
+			<?php endif; ?>
 
 			<details class="jluxe-hb-section-details" id="jluxe-sec-ai-general" open>
 				<summary class="jluxe-hb-section-head">
@@ -254,6 +270,7 @@ function jluxe_render_ai_assistant_page(): void {
 				<summary class="jluxe-hb-section-head">
 					<span class="dashicons dashicons-book-alt"></span>
 					<strong class="jluxe-hb-type-label">منابع دانش (RAG فروشگاه)</strong>
+					<span class="description" style="margin-inline-start:8px">محصولات: <?php echo esc_html( $products_state ); ?> · موجودی: <?php echo esc_html( $stock_state ); ?></span>
 					<span class="dashicons dashicons-arrow-down-alt2 jluxe-hb-chevron" aria-hidden="true"></span>
 				</summary>
 				<div class="jluxe-hb-section-body">
@@ -291,6 +308,7 @@ function jluxe_render_ai_assistant_page(): void {
 				<summary class="jluxe-hb-section-head">
 					<span class="dashicons dashicons-admin-tools"></span>
 					<strong class="jluxe-hb-type-label">ابزارهای دیتا و دسترسی زنده</strong>
+					<span class="description" style="margin-inline-start:8px">صدور پیش‌فاکتور: <?php echo esc_html( $invoice_state ); ?></span>
 					<span class="dashicons dashicons-arrow-down-alt2 jluxe-hb-chevron" aria-hidden="true"></span>
 				</summary>
 				<div class="jluxe-hb-section-body">
@@ -884,6 +902,9 @@ function jluxe_ai_default_system_prompt( array $settings ): string {
 	} elseif ( $has( 'get_payment_options' ) ) {
 		$lines[] = "## روش‌های پرداخت و کارت‌به‌کارت\n- اگر مشتری درباره روش‌های پرداخت یا شماره کارت‌به‌کارت پرسید، اول `get_payment_options` را صدا بزن و فقط اطلاعات واقعی فروشگاه را اعلام کن.";
 	}
+	if ( ! $has( 'create_cart_invoice' ) ) {
+		$lines[] = "## درخواست فاکتور وقتی صدور خودکار غیرفعال است\n- اگر مشتری فاکتور یا پیش‌فاکتور خواست، صادقانه و روشن بگو «صدور پیش‌فاکتور خودکار در چت در حال حاضر غیرفعال است». وانمود نکن که فاکتور ساخته‌ای و ابزار غیرفعال را صدا نزن.\n- اگر محصول مشخص است، لینک واقعی صفحهٔ همان محصول را از صفحهٔ جاری یا داده/خروجی معتبر فروشگاه بده تا مشتری خودش آن را به سبد خرید اضافه کند؛ هرگز URL نساز. اگر محصول هنوز معلوم نیست، نامش را بپرس و فقط در صورت فعال‌بودن ابزار جستجو، از آن برای یافتن صفحهٔ واقعی محصول استفاده کن.";
+	}
 
 	$support = "## تماس و پشتیبانی\n"
 		. '- وقتی کاربر راهِ ارتباطی خواست، از تماسِ تلفنی پرسید یا مشکلی داشت که از عهده‌اش برنمی‌آیی، لینک‌های «راه‌های تماس» را دقیقاً با همان فرمتِ [نام](URL) و هر کدام در یک خطِ جدا بنویس؛ ساعتِ پاسخگوییِ تلفنی را هم بگو.';
@@ -1427,10 +1448,13 @@ function jluxe_ai_stock_snapshot( WC_Product $product, ?WC_Product $parent = nul
 	$raw_manage_db       = $pid > 0 ? jluxe_ai_latest_post_meta( $pid, '_manage_stock' ) : null;
 	$raw_manage          = null !== $raw_manage_db ? strtolower( trim( $raw_manage_db ) ) : strtolower( trim( (string) ( $pid > 0 ? get_post_meta( $pid, '_manage_stock', true ) : '' ) ) );
 	$wc_manage_available = method_exists( $product, 'get_manage_stock' );
-	$wc_manage           = $wc_manage_available ? $product->get_manage_stock( 'edit' ) : $product->managing_stock();
+	// The view context preserves WooCommerce's special `parent` value for variations;
+	// edit context normalizes it to false and would incorrectly classify the stock as unmanaged.
+	$wc_manage           = $wc_manage_available ? $product->get_manage_stock( 'view' ) : $product->managing_stock();
 	$stock_scope         = 'none';
 	$source              = $product;
 	$manage_stock        = false;
+	$stock_unlimited     = false;
 
 	if ( $product->is_type( 'variation' ) ) {
 		$parent_manages = $global_manage && $parent instanceof WC_Product && true === $parent->managing_stock();
@@ -1501,8 +1525,17 @@ function jluxe_ai_stock_snapshot( WC_Product $product, ?WC_Product $parent = nul
 	$wc_in_stock    = (bool) $product->is_in_stock();
 
 	if ( $manage_stock && null !== $qty ) {
-		$on_backorder = $backorders_allowed && $qty <= 0;
-		$in_stock     = ( $qty > 0 ) || $backorders_allowed;
+		if ( $qty <= 0 && $wc_in_stock && 'instock' === $wc_view_status ) {
+			// WooCommerce says the product is purchasable despite stale/contradictory
+			// zero metadata. Trust the live view and do not report a false numeric zero.
+			$in_stock       = true;
+			$on_backorder   = false;
+			$stock_unlimited = true;
+			$qty            = null;
+		} else {
+			$on_backorder = $backorders_allowed && $qty <= 0;
+			$in_stock     = ( $qty > 0 ) || $backorders_allowed;
+		}
 	} else {
 		if ( $manage_stock && null === $qty ) {
 			$manage_stock = false;
@@ -1521,6 +1554,7 @@ function jluxe_ai_stock_snapshot( WC_Product $product, ?WC_Product $parent = nul
 		'manage_stock'       => $manage_stock,
 		'stock_scope'        => $stock_scope,
 		'stock_quantity'     => $qty,
+		'stock_unlimited'    => $stock_unlimited,
 		'backorders_allowed' => $backorders_allowed,
 		'on_backorder'       => $on_backorder,
 		'raw_status'         => $raw_status ?: ( $in_stock ? 'instock' : 'outofstock' ),

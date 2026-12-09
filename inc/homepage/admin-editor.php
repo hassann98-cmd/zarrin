@@ -922,12 +922,30 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					break;
 			}
 			?>
+			<?php
+			$design = is_array( $section['design'] ?? null ) ? $section['design'] : array();
+			$shadow_options = array(
+				'default' => 'پیش‌فرض پوسته',
+				'none'    => 'بدون سایه',
+				'small'   => 'سایه کم',
+				'medium'  => 'سایه متوسط',
+				'large'   => 'سایه زیاد',
+			);
+			$section_shadow = 'default';
+			if ( array_key_exists( 'section_shadow', $section ) ) {
+				if ( is_string( $section['section_shadow'] ) && isset( $shadow_options[ $section['section_shadow'] ] ) ) {
+					$section_shadow = $section['section_shadow'];
+				}
+			} elseif ( ! empty( $section['design_enabled'] ) && is_string( $design['shadow'] ?? null ) && isset( $shadow_options[ $design['shadow'] ] ) && 'default' !== $design['shadow'] ) {
+				$section_shadow = $design['shadow'];
+			}
+			jluxe_hb_field_select( $name, 'section_shadow', 'سایهٔ این بخش', $section_shadow, $shadow_options );
+			?>
 			<details class="jvb-design-controls">
 				<summary>ظاهر و تنظیمات واکنش‌گرا</summary>
 				<?php
 				jluxe_hb_field_text( $name, 'editor_label', 'نام دلخواه در ساختار (در سایت نمایش داده نمی‌شود)', $section['editor_label'] ?? '' );
 				jluxe_hb_field_checkbox( $name, 'design_enabled', 'اعمال ظاهر سفارشی این بخش', ! empty( $section['design_enabled'] ) );
-				$design = is_array( $section['design'] ?? null ) ? $section['design'] : array();
 				foreach ( array( 'padding' => 'فاصله داخلی دسکتاپ', 'mobile_padding' => 'فاصله داخلی موبایل', 'margin_top' => 'فاصله بالا', 'margin_bottom' => 'فاصله پایین', 'radius' => 'گردی گوشه‌ها' ) as $key => $title ) {
 					jluxe_hb_field_number( $name . '[design]', $key, $title . ' (px)', $design[ $key ] ?? 0, 0, 240 );
 				}
@@ -938,7 +956,6 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				jluxe_hb_field_text( $name . '[design]', 'background_image', 'نشانی تصویر پس‌زمینه (https)', $design['background_image'] ?? '' );
 				jluxe_hb_field_text( $name . '[design]', 'anchor', 'شناسه لنگر بدون # (در صفحه یکتا باشد)', $design['anchor'] ?? '' );
 				jluxe_hb_field_text( $name . '[design]', 'class_name', 'کلاس‌های CSS', $design['class_name'] ?? '' );
-				jluxe_hb_field_select( $name . '[design]', 'shadow', 'سایه', $design['shadow'] ?? 'none', array( 'none' => 'بدون سایه', 'small' => 'کم', 'medium' => 'متوسط', 'large' => 'زیاد' ) );
 				jluxe_hb_field_select( $name . '[design]', 'width', 'عرض بخش', $design['width'] ?? 'default', array( 'default' => 'پیش‌فرض', 'boxed' => 'کادر', 'full' => 'تمام عرض' ) );
 				jluxe_hb_field_select( $name . '[design]', 'animation', 'حرکت هنگام دیده شدن', $design['animation'] ?? 'none', array( 'none' => 'بدون حرکت', 'fade' => 'محو', 'fade-up' => 'محو از پایین', 'fade-down' => 'محو از بالا', 'slide-right' => 'ورود از راست', 'slide-left' => 'ورود از چپ', 'zoom' => 'بزرگ‌نمایی' ) );
 				jluxe_hb_field_number( $name . '[design]', 'animation_duration', 'مدت حرکت (ms)', $design['animation_duration'] ?? 600, 200, 1500 );

@@ -1778,6 +1778,15 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 		'type'    => $type,
 		'enabled' => ! empty( $posted['enabled'] ),
 	);
+	$allowed_section_shadows = array( 'default', 'none', 'small', 'medium', 'large' );
+	$section_shadow_raw      = $posted['section_shadow'] ?? null;
+	if ( ! array_key_exists( 'section_shadow', $posted ) && ! empty( $posted['design_enabled'] ) && is_array( $posted['design'] ?? null ) ) {
+		$legacy_shadow = $posted['design']['shadow'] ?? null;
+		if ( is_string( $legacy_shadow ) && in_array( $legacy_shadow, $allowed_section_shadows, true ) ) {
+			$section_shadow_raw = $legacy_shadow;
+		}
+	}
+	$section['section_shadow'] = is_string( $section_shadow_raw ) && in_array( $section_shadow_raw, $allowed_section_shadows, true ) ? $section_shadow_raw : 'default';
 	if ( isset( $posted['design'] ) || isset( $posted['editor_label'] ) || isset( $posted['design_enabled'] ) ) {
 		$section = array_merge( $section, jluxe_sanitize_homepage_section_design( $posted ) );
 	}

@@ -298,7 +298,16 @@ function jluxe_ai_openai_stream_round( array $settings, string $api_key, string 
 			if ( ! is_array( $call_delta ) ) {
 				continue;
 			}
-			$index = isset( $call_delta['index'] ) ? max( 0, (int) $call_delta['index'] ) : count( $tool_calls );
+			if ( isset( $call_delta['index'] ) ) {
+				$index = max( 0, (int) $call_delta['index'] );
+			} elseif ( empty( $call_delta['id'] ) && ! empty( $call_delta['function']['arguments'] ) && ! empty( $tool_calls ) ) {
+				// Some OpenAI-compatible proxies omit index/id on continuation chunks.
+				// Continue the most recently started call instead of creating a new one.
+				$existing_indexes = array_keys( $tool_calls );
+				$index            = (int) max( $existing_indexes );
+			} else {
+				$index = count( $tool_calls );
+			}
 			if ( ! isset( $tool_calls[ $index ] ) ) {
 				$tool_calls[ $index ] = array( 'id' => '', 'type' => 'function', 'function' => array( 'name' => '', 'arguments' => '' ) );
 			}

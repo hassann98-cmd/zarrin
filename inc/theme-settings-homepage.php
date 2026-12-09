@@ -75,17 +75,34 @@ function jluxe_render_homepage_sections(): void {
 	@media(min-width:768px) and (max-width:1023.98px){.jluxe-stack-tablet{grid-template-columns:repeat(var(--jbc-mobile,1),minmax(0,1fr))}.jluxe-design-hide-tablet{display:none!important}}
 	.jluxe-design-width-boxed{max-width:var(--jluxe-container-max,1320px);margin-inline:auto}
 	.jluxe-design-width-full>.jluxe-home-section,.jluxe-design-width-full>.jluxe-builder-container{width:100%;max-width:none!important}
-	.jluxe-designed-section.jluxe-design-shadow-small{box-shadow:0 2px 8px #00000012}.jluxe-designed-section.jluxe-design-shadow-medium{box-shadow:0 8px 24px #0000001a}.jluxe-designed-section.jluxe-design-shadow-large{box-shadow:0 16px 48px #00000026}
-	.jluxe-designed-section.jluxe-design-shadow-none,.jluxe-designed-section.jluxe-design-shadow-none[data-surface-tone="card"],.jluxe-designed-section.jluxe-design-shadow-none>.jluxe-home-section{box-shadow:none!important}
-	.jluxe-designed-section.jluxe-design-shadow-small>.jluxe-home-section,.jluxe-designed-section.jluxe-design-shadow-medium>.jluxe-home-section,.jluxe-designed-section.jluxe-design-shadow-large>.jluxe-home-section{box-shadow:none!important}
+	body .jluxe-section-shadow-none,
+	body .jluxe-section-shadow-none > .jluxe-home-section,
+	body .jluxe-section-shadow-none .jluxe-home-section,
+	body .jluxe-section-shadow-none .jluxe-home-card,
+	body .jluxe-section-shadow-none .jluxe-home-card:hover,
+	body .jluxe-section-shadow-none .jluxe-home-banner,
+	body .jluxe-section-shadow-none .jluxe-home-banner:hover,
+	body .jluxe-section-shadow-none .jluxe-home-panel,
+	body .jluxe-section-shadow-none .jluxe-home-panel:hover,
+	body .jluxe-section-shadow-none .jluxe-home-blog-card,
+	body .jluxe-section-shadow-none .jluxe-home-blog-card:hover,
+	body .jluxe-section-shadow-none .jluxe-home-trust-card,
+	body .jluxe-section-shadow-none .jluxe-home-trust-card:hover{box-shadow:none!important}
+	body .jluxe-section-shadow-small{box-shadow:0 2px 8px rgba(15, 23, 42, .08)!important}
+	body .jluxe-section-shadow-medium{box-shadow:0 8px 24px rgba(15, 23, 42, .12)!important}
+	body .jluxe-section-shadow-large{box-shadow:0 16px 48px rgba(15, 23, 42, .18)!important}
+	body .jluxe-section-shadow-wrap.jluxe-section-shadow-small > .jluxe-home-section,
+	body .jluxe-section-shadow-wrap.jluxe-section-shadow-medium > .jluxe-home-section,
+	body .jluxe-section-shadow-wrap.jluxe-section-shadow-large > .jluxe-home-section{box-shadow:none!important}
+	body .jluxe-section-shadow-delegated{box-shadow:none!important}
 	.jluxe-designed-section[style*="--jvb-text"] :is(h1,h2,h3,h4,p){color:var(--jvb-text)}
 	@keyframes jvb-enter{from{opacity:0;transform:translate(var(--jvb-x,0),var(--jvb-y,0)) scale(var(--jvb-scale,1))}to{opacity:1;transform:none}}
 	.jvb-entering{animation:jvb-enter var(--jvb-duration,600ms) both;animation-delay:var(--jvb-delay,0ms)}
 	[data-jvb-animation="fade-up"]{--jvb-y:24px}[data-jvb-animation="fade-down"]{--jvb-y:-24px}[data-jvb-animation="slide-right"]{--jvb-x:24px}[data-jvb-animation="slide-left"]{--jvb-x:-24px}[data-jvb-animation="zoom"]{--jvb-scale:.95}
 	@media(prefers-reduced-motion:reduce){.jvb-entering{animation:none!important}}
-	.jluxe-designed-section{padding:var(--jvb-pad,0);box-sizing:border-box;}
-	.jluxe-designed-section>.jluxe-home-section{margin-top:0;margin-bottom:0;}
-	@media(max-width:767.98px){.jluxe-designed-section{padding:var(--jvb-mobile-pad,0)}.jluxe-design-hide-mobile{display:none!important}}
+	.jluxe-designed-section{box-sizing:border-box;}
+	.jluxe-designed-section.jluxe-design-custom-padding{padding:var(--jvb-pad,0)}
+	@media(max-width:767.98px){.jluxe-designed-section.jluxe-design-custom-padding{padding:var(--jvb-mobile-pad,0)}.jluxe-design-hide-mobile{display:none!important}}
 	@media(min-width:768px){.jluxe-design-hide-desktop{display:none!important}}
 	.jluxe-home-section h2:not(.text-white){color:hsl(var(--foreground));}
 	.jluxe-home-section .jluxe-home-card,.jluxe-home-section .jluxe-home-panel{transition:transform .24s cubic-bezier(.2,.7,.2,1),box-shadow .24s ease,border-color .24s ease;}
@@ -277,6 +294,40 @@ function jluxe_render_homepage_section_frontend( array $section ): void {
  echo '</div>';
 }
 
+/** Add an independent shadow class to a section root without changing its box model. */
+function jluxe_apply_homepage_section_shadow_class( string $html, string $shadow ): string {
+	if ( ! in_array( $shadow, array( 'none', 'small', 'medium', 'large' ), true ) ) {
+		return $html;
+	}
+	$shadow_class = 'jluxe-section-shadow-' . $shadow;
+	$updated      = preg_replace_callback(
+		'~<section\\b[^>]*>~i',
+		static function ( array $match ) use ( $shadow_class ): string {
+			$tag = $match[0];
+			if ( preg_match( "~\\bclass\\s*=\\s*(['\"])(.*?)\\1~is", $tag, $class_match, PREG_OFFSET_CAPTURE ) ) {
+				$class_value = trim( $class_match[2][0] );
+				$class_list  = preg_split( '/\\s+/', $class_value, -1, PREG_SPLIT_NO_EMPTY );
+				if ( ! in_array( $shadow_class, $class_list, true ) ) {
+					$class_value = trim( $class_value . ' ' . $shadow_class );
+				}
+				$quote       = $class_match[1][0];
+				$replacement = 'class=' . $quote . esc_attr( $class_value ) . $quote;
+				return substr_replace( $tag, $replacement, $class_match[0][1], strlen( $class_match[0][0] ) );
+			}
+			return substr( $tag, 0, -1 ) . ' class="' . esc_attr( $shadow_class ) . '">';
+		},
+		$html,
+		1
+	);
+	if ( null !== $updated && $updated !== $html ) {
+		return $updated;
+	}
+	if ( preg_match( '~<section\\b[^>]*>~i', $html ) ) {
+		return $html;
+	}
+	return '<div class="jluxe-section-shadow-wrap ' . esc_attr( $shadow_class ) . '">' . $html . '</div>';
+}
+
 function jluxe_render_homepage_section_styled( array $section ): void {
 	// Normalize at the output boundary; surface tones are useful independently
 	// of the optional layout/design controls and never accept arbitrary CSS.
@@ -284,19 +335,35 @@ function jluxe_render_homepage_section_styled( array $section ): void {
 	$d = $safe['design'];
 	$manual_tone_padding = $d['padding'];
 	$manual_tone_mobile_padding = $d['mobile_padding'];
+	$shadow_options = array( 'default', 'none', 'small', 'medium', 'large' );
+	$section_shadow = 'default';
+	if ( array_key_exists( 'section_shadow', $section ) ) {
+		if ( is_string( $section['section_shadow'] ) && in_array( $section['section_shadow'], $shadow_options, true ) ) {
+			$section_shadow = $section['section_shadow'];
+		}
+	} elseif ( ! empty( $section['design_enabled'] ) && is_array( $section['design'] ?? null ) ) {
+		$legacy_shadow = $section['design']['shadow'] ?? null;
+		if ( is_string( $legacy_shadow ) && in_array( $legacy_shadow, array( 'none', 'small', 'medium', 'large' ), true ) ) {
+			$section_shadow = $legacy_shadow;
+		}
+	}
 	ob_start();
 	jluxe_render_homepage_section_content( $section );
 	$content = (string) ob_get_clean();
+	if ( 'default' !== $section_shadow ) {
+		$content = jluxe_apply_homepage_section_shadow_class( $content, $section_shadow );
+	}
 	$visible_content = preg_replace( '#<(style|script)\b[^>]*>.*?</\1\s*>#is', '', $content );
 	$visible_content = preg_replace( '/<!--.*?-->/s', '', (string) $visible_content );
 	if ( '' === trim( (string) $visible_content ) ) {
 		return;
 	}
 	if ( empty( $section['design_enabled'] ) ) {
-		// The saved shadow choice is intentionally inert unless design_enabled is on;
-		// do not attach a shadow class here or override a tone's existing defaults.
+		// Non-default shadows were already attached to the native section above;
+		// keep the tone wrapper shadowless to avoid double elevation.
 		if ( 'transparent' === $d['surface_tone'] ) { echo $content; return; }
-		echo '<div class="jluxe-designed-section jluxe-home-tone-wrapper" data-surface-tone="' . esc_attr( $d['surface_tone'] ) . '">';
+		$delegated_shadow_class = 'default' !== $section_shadow ? ' jluxe-section-shadow-delegated' : '';
+		echo '<div class="jluxe-designed-section jluxe-home-tone-wrapper' . $delegated_shadow_class . '" data-surface-tone="' . esc_attr( $d['surface_tone'] ) . '">';
 		echo $content; // Native section output generated above.
 		echo '</div>';
 		return;
@@ -308,9 +375,21 @@ function jluxe_render_homepage_section_styled( array $section ): void {
 		if ( 0 === $d['mobile_padding'] ) { $d['mobile_padding'] = 16; }
 		if ( 0 === $d['radius'] ) { $d['radius'] = 22; }
 	}
-	$classes = 'jluxe-designed-section' . ( $d['hide_mobile'] ? ' jluxe-design-hide-mobile' : '' ) . ( $d['hide_desktop'] ? ' jluxe-design-hide-desktop' : '' );
-	$classes .= ' jluxe-design-width-' . $d['width'] . ' jluxe-design-shadow-' . $d['shadow'] . ( $d['hide_tablet'] ? ' jluxe-design-hide-tablet' : '' ) . ' ' . $d['class_name'];
-	$style = sprintf( '--jvb-pad:%dpx;--jvb-mobile-pad:%dpx;margin-top:%dpx;margin-bottom:%dpx;border-radius:%dpx;text-align:%s;', $d['padding'], $d['mobile_padding'], $d['margin_top'], $d['margin_bottom'], $d['radius'], $d['align'] );
+	$has_custom_padding  = $d['padding'] > 0 || $d['mobile_padding'] > 0;
+	$has_custom_spacing  = $d['margin_top'] > 0 || $d['margin_bottom'] > 0;
+	$has_custom_background = '' !== $d['background'] || '' !== $d['background_image'];
+	$collapse_inner_spacing = 'transparent' !== $d['surface_tone'] || $has_custom_padding || $has_custom_spacing || $has_custom_background;
+	$classes = 'jluxe-designed-section';
+	if ( $collapse_inner_spacing ) { $classes .= ' jluxe-design-collapse-inner-spacing'; }
+	if ( $has_custom_padding ) { $classes .= ' jluxe-design-custom-padding'; }
+	if ( 'default' !== $section_shadow ) { $classes .= ' jluxe-section-shadow-delegated'; }
+	$classes .= ( $d['hide_mobile'] ? ' jluxe-design-hide-mobile' : '' ) . ( $d['hide_desktop'] ? ' jluxe-design-hide-desktop' : '' );
+	$classes .= ' jluxe-design-width-' . $d['width'] . ( $d['hide_tablet'] ? ' jluxe-design-hide-tablet' : '' ) . ' ' . $d['class_name'];
+	$style = sprintf( '--jvb-pad:%dpx;--jvb-mobile-pad:%dpx;', $d['padding'], $d['mobile_padding'] );
+	if ( $d['margin_top'] > 0 ) { $style .= 'margin-top:' . $d['margin_top'] . 'px;'; }
+	if ( $d['margin_bottom'] > 0 ) { $style .= 'margin-bottom:' . $d['margin_bottom'] . 'px;'; }
+	if ( $d['radius'] > 0 ) { $style .= 'border-radius:' . $d['radius'] . 'px;'; }
+	if ( 'start' !== $d['align'] ) { $style .= 'text-align:' . $d['align'] . ';'; }
 	if ( $manual_tone_padding > 0 ) { $style .= '--jluxe-home-tone-padding:' . $manual_tone_padding . 'px;--jluxe-home-tone-padding-block:' . $manual_tone_padding . 'px;'; }
 	if ( $manual_tone_mobile_padding > 0 ) { $style .= '--jluxe-home-tone-mobile-padding:' . $manual_tone_mobile_padding . 'px;--jluxe-home-tone-mobile-padding-block:' . $manual_tone_mobile_padding . 'px;'; }
 	if ( $d['background'] ) { $style .= 'background-color:' . $d['background'] . ';'; }

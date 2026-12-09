@@ -55,7 +55,8 @@ test("R404 renders the supported soft surface wrapper without requiring design_e
   const homepage = read("inc/theme-settings-homepage.php");
   const css = read("src/styles/route-home.css");
   assert.match(homepage, /if \( empty\( \$section\['design_enabled'\] \) \)[\s\S]*'transparent' === \$d\['surface_tone'\][\s\S]*jluxe-home-tone-wrapper/);
-  assert.match(homepage, /class="jluxe-designed-section jluxe-home-tone-wrapper" data-surface-tone=/);
+  assert.match(homepage, /class="jluxe-designed-section jluxe-home-tone-wrapper' \. \$delegated_shadow_class/);
+  assert.match(homepage, /data-surface-tone="' \. esc_attr\( \$d\['surface_tone'\] \)/);
   assert.match(css, /\.jluxe-designed-section\[data-surface-tone="soft"\][\s\S]*background:\s*color-mix\(in srgb, hsl\(var\(--background\)\) 93%, hsl\(var\(--foreground\)\) 7%\)/);
 });
 

@@ -117,9 +117,9 @@ html body .jvb-preview-section .jluxe-home-section-heading {
 .jluxe-home-tone-wrapper[data-surface-tone="card"],
 .jluxe-home-tone-wrapper[data-surface-tone="tinted"],
 .jluxe-home-tone-wrapper[data-surface-tone="soft"] { overflow: clip; }
-body.home .jluxe-designed-section > .jluxe-home-section,
-body.front-page .jluxe-designed-section > .jluxe-home-section,
-html body .jvb-preview-section .jluxe-designed-section > .jluxe-home-section,
+body.home .jluxe-designed-section.jluxe-design-collapse-inner-spacing > .jluxe-home-section,
+body.front-page .jluxe-designed-section.jluxe-design-collapse-inner-spacing > .jluxe-home-section,
+html body .jvb-preview-section .jluxe-designed-section.jluxe-design-collapse-inner-spacing > .jluxe-home-section,
 body.home .jluxe-home-tone-wrapper > .jluxe-home-section,
 body.front-page .jluxe-home-tone-wrapper > .jluxe-home-section,
 html body .jvb-preview-section .jluxe-home-tone-wrapper > .jluxe-home-section {
