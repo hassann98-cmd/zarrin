@@ -75,7 +75,9 @@ function jluxe_render_homepage_sections(): void {
 	@media(min-width:768px) and (max-width:1023.98px){.jluxe-stack-tablet{grid-template-columns:repeat(var(--jbc-mobile,1),minmax(0,1fr))}.jluxe-design-hide-tablet{display:none!important}}
 	.jluxe-design-width-boxed{max-width:var(--jluxe-container-max,1320px);margin-inline:auto}
 	.jluxe-design-width-full>.jluxe-home-section,.jluxe-design-width-full>.jluxe-builder-container{width:100%;max-width:none!important}
-	.jluxe-design-shadow-small{box-shadow:0 2px 8px #00000012}.jluxe-design-shadow-medium{box-shadow:0 8px 24px #0000001a}.jluxe-design-shadow-large{box-shadow:0 16px 48px #00000026}
+	.jluxe-designed-section.jluxe-design-shadow-small{box-shadow:0 2px 8px #00000012}.jluxe-designed-section.jluxe-design-shadow-medium{box-shadow:0 8px 24px #0000001a}.jluxe-designed-section.jluxe-design-shadow-large{box-shadow:0 16px 48px #00000026}
+	.jluxe-designed-section.jluxe-design-shadow-none,.jluxe-designed-section.jluxe-design-shadow-none[data-surface-tone="card"],.jluxe-designed-section.jluxe-design-shadow-none>.jluxe-home-section{box-shadow:none!important}
+	.jluxe-designed-section.jluxe-design-shadow-small>.jluxe-home-section,.jluxe-designed-section.jluxe-design-shadow-medium>.jluxe-home-section,.jluxe-designed-section.jluxe-design-shadow-large>.jluxe-home-section{box-shadow:none!important}
 	.jluxe-designed-section[style*="--jvb-text"] :is(h1,h2,h3,h4,p){color:var(--jvb-text)}
 	@keyframes jvb-enter{from{opacity:0;transform:translate(var(--jvb-x,0),var(--jvb-y,0)) scale(var(--jvb-scale,1))}to{opacity:1;transform:none}}
 	.jvb-entering{animation:jvb-enter var(--jvb-duration,600ms) both;animation-delay:var(--jvb-delay,0ms)}
@@ -291,6 +293,8 @@ function jluxe_render_homepage_section_styled( array $section ): void {
 		return;
 	}
 	if ( empty( $section['design_enabled'] ) ) {
+		// The saved shadow choice is intentionally inert unless design_enabled is on;
+		// do not attach a shadow class here or override a tone's existing defaults.
 		if ( 'transparent' === $d['surface_tone'] ) { echo $content; return; }
 		echo '<div class="jluxe-designed-section jluxe-home-tone-wrapper" data-surface-tone="' . esc_attr( $d['surface_tone'] ) . '">';
 		echo $content; // Native section output generated above.
