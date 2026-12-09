@@ -700,6 +700,12 @@ function jluxe_home_banner_grid_image_sizes( int $column_count ): string {
 	);
 }
 
+/** Account for the extra source pixels needed when a wide image is cover-cropped into a taller mobile frame. */
+function jluxe_home_banner_mobile_cover_sizes( float $source_ratio, float $frame_ratio ): string {
+	$scale = max( 1, $source_ratio / max( 0.0001, $frame_ratio ) );
+	return sprintf( 'calc(%.4fvw - %.2fpx)', 100 * $scale, 24 * $scale );
+}
+
 /** Emit an art-directed mobile source before the responsive desktop img fallback. */
 function jluxe_homepage_mobile_picture_source( array $mobile_image, bool $has_mobile, string $mobile_sizes = 'calc(100vw - 24px)' ): void {
 	if ( ! $has_mobile || empty( $mobile_image['src'] ) ) {
@@ -762,8 +768,8 @@ function jluxe_homepage_banner_aspect_ratio( array $item, string $key, string $f
  * WordPress can retain stale attachment metadata after an image is replaced.
  * That can put square thumbnails into a wide banner's srcset, making the
  * browser select a tiny/cropped candidate even though the original is 16:5.
- * If any dimensioned candidate does not match the intended art direction,
- * fall back to the original file instead of offering a misleading srcset.
+ * If any candidate does not match or cannot be verified against the intended
+ * art direction, fall back to the original file instead of offering a risky srcset.
  */
 function jluxe_homepage_prepare_banner_image( array $image, int $attachment_id, string $aspect ): array {
 	if ( empty( $image['srcset'] ) || ! preg_match( '/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/', $aspect, $ratio_match ) ) {
@@ -771,14 +777,25 @@ function jluxe_homepage_prepare_banner_image( array $image, int $attachment_id, 
 	}
 
 	$expected_ratio = (float) $ratio_match[1] / max( 0.0001, (float) $ratio_match[2] );
+	$original_url   = function_exists( 'wp_get_attachment_url' ) ? (string) wp_get_attachment_url( $attachment_id ) : '';
+	$original_path  = $original_url ? (string) parse_url( $original_url, PHP_URL_PATH ) : '';
+	$metadata       = $attachment_id > 0 && function_exists( 'wp_get_attachment_metadata' ) ? wp_get_attachment_metadata( $attachment_id ) : array();
 	foreach ( explode( ',', (string) $image['srcset'] ) as $candidate ) {
 		$parts = preg_split( '/\s+/', trim( $candidate ) );
 		$url   = (string) ( $parts[0] ?? '' );
 		$path  = $url ? (string) parse_url( $url, PHP_URL_PATH ) : '';
-		if ( ! preg_match( '/-(\d+)x(\d+)(?=\.[^\/.]+$)/', $path, $dimensions ) ) {
-			continue;
+		if ( preg_match( '/-(\d+)x(\d+)(?=\.[^\/.]+$)/', $path, $dimensions ) ) {
+			$candidate_ratio = (float) $dimensions[1] / max( 1, (int) $dimensions[2] );
+		} elseif ( $original_path && $path === $original_path && ! empty( $metadata['width'] ) && ! empty( $metadata['height'] ) ) {
+			$candidate_ratio = (float) absint( $metadata['width'] ) / max( 1, absint( $metadata['height'] ) );
+		} else {
+			if ( $original_url ) {
+				$image['src'] = $original_url;
+			}
+			$image['srcset'] = '';
+			$image['sizes']  = '';
+			return $image;
 		}
-		$candidate_ratio = (float) $dimensions[1] / max( 1, (int) $dimensions[2] );
 		if ( abs( $candidate_ratio - $expected_ratio ) > 0.02 ) {
 			$original = function_exists( 'wp_get_attachment_url' ) ? wp_get_attachment_url( $attachment_id ) : '';
 			if ( $original ) {
@@ -826,25 +843,38 @@ function jluxe_render_homepage_banners( array $section ): void {
 						$mobile_image = $desktop_image;
 					}
 					$image_fit = jluxe_homepage_section_choice( $item, 'image_fit', array( 'cover', 'contain', 'original' ), 'cover' );
+					$mobile_display = jluxe_homepage_section_choice( $item, 'mobile_display', array( 'full', 'crop' ), 'full' );
 					$desktop_default = $default_desktop_ratio ?: jluxe_homepage_image_aspect( $desktop_image, '16/9' );
 					if ( ! isset( $item['desktop_aspect'] ) && 'original' === $image_fit ) {
 						$desktop_default = jluxe_homepage_attachment_aspect( $desktop_image, (int) $item['image_id'], $desktop_default );
 					}
 					$item_desktop_ratio = jluxe_homepage_banner_aspect_ratio( $item, 'desktop_aspect', $desktop_default, $desktop_image, (int) $item['image_id'] );
 					$mobile_attachment_id = $has_mobile_image ? $mobile_id : (int) $item['image_id'];
-					$item_mobile_ratio = jluxe_homepage_banner_aspect_ratio( $item, 'mobile_aspect', $item_desktop_ratio, $has_mobile_image ? $mobile_image : $desktop_image, $mobile_attachment_id );
+					$mobile_source_ratio = jluxe_homepage_attachment_aspect( $has_mobile_image ? $mobile_image : $desktop_image, $mobile_attachment_id, $item_desktop_ratio );
+					$item_mobile_ratio = 'crop' === $mobile_display
+						? '4/3'
+						: ( $has_mobile_image ? $mobile_source_ratio : $item_desktop_ratio );
+					$mobile_source_sizes = $mobile_sizes;
+					$mobile_source_ratio_parts = array_map( 'floatval', explode( '/', $mobile_source_ratio, 2 ) );
+					if ( 'crop' === $mobile_display && 2 === count( $mobile_source_ratio_parts ) && $mobile_source_ratio_parts[1] > 0 ) {
+						$source_ratio = $mobile_source_ratio_parts[0] / $mobile_source_ratio_parts[1];
+						$mobile_source_sizes = jluxe_home_banner_mobile_cover_sizes( $source_ratio, 4 / 3 );
+					}
 					$img_ratio_style = '--jluxe-home-banner-aspect:' . $item_desktop_ratio . ';--jluxe-home-banner-mobile-aspect:' . $item_mobile_ratio . ';';
 					$desktop_image   = jluxe_homepage_prepare_banner_image( $desktop_image, (int) $item['image_id'], $item_desktop_ratio );
 					$mobile_image    = $has_mobile_image
 						? jluxe_homepage_prepare_banner_image( $mobile_image, $mobile_id, $item_mobile_ratio )
 						: $desktop_image;
+					if ( 'crop' === $mobile_display && ! $has_mobile_image && ! empty( $desktop_image['srcset'] ) ) {
+						$desktop_image['sizes'] = preg_replace( '/^\\(max-width: 639px\\) [^,]+/', '(max-width: 639px) ' . $mobile_source_sizes, (string) ( $desktop_image['sizes'] ?? '' ) );
+					}
 					$img_url         = $desktop_image['src'];
 				$tag    = ! empty( $item['link'] ) ? 'a' : 'div';
 				$href   = ! empty( $item['link'] ) ? ' href="' . esc_url( jluxe_resolve_site_link( (string) $item['link'] ) ) . '"' : '';
 				$has_overlay = array_key_exists( 'overlay', $item ) ? ! empty( $item['overlay'] ) : true;
 				$zoom_enabled = array_key_exists( 'zoom_enabled', $item ) ? ! empty( $item['zoom_enabled'] ) : true;
 				$no_zoom_class = 'cover' !== $image_fit || ! $zoom_enabled ? ' jluxe-home-banner--no-zoom' : '';
-				$mobile_full_image_class = ! $has_mobile_image ? ' jluxe-home-banner--mobile-full-image' : '';
+				$mobile_display_class = 'crop' === $mobile_display ? ' jluxe-home-banner--mobile-crop-image' : ' jluxe-home-banner--mobile-full-image';
 				$shine_enabled = array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : true;
 				$pos_class   = jluxe_banner_position_classes( $item['content_position'] ?? 'bottom-start' );
 				$btn_style   = $item['button_style'] ?? 'solid';
@@ -854,9 +884,9 @@ function jluxe_render_homepage_banners( array $section ): void {
 				// عکسِ روشن ممکنه ناخوانا بشه — در اون حالت رنگ پیش‌فرض متن اصلی سایته.
 				$text_color_class = empty( $item['text_color'] ) ? ( $has_overlay ? 'text-white' : 'text-foreground' ) : '';
 				?>
-					<<?php echo esc_html( $tag ) . $href; ?> class="jluxe-home-card jluxe-home-banner group relative block overflow-hidden rounded-2xl<?php echo $shine_enabled ? ' jluxe-banner-shine' : ''; ?><?php echo esc_attr( $no_zoom_class . $mobile_full_image_class ); ?>" style="<?php echo esc_attr( $img_ratio_style ); ?>">
+					<<?php echo esc_html( $tag ) . $href; ?> class="jluxe-home-card jluxe-home-banner group relative block overflow-hidden rounded-2xl<?php echo $shine_enabled ? ' jluxe-banner-shine' : ''; ?><?php echo esc_attr( $no_zoom_class . $mobile_display_class ); ?>" style="<?php echo esc_attr( $img_ratio_style ); ?>">
 						<picture class="absolute inset-0 block size-full">
-							<?php jluxe_homepage_mobile_picture_source( $mobile_image, (bool) $has_mobile_image, $mobile_sizes ); ?>
+							<?php jluxe_homepage_mobile_picture_source( $mobile_image, (bool) $has_mobile_image, $mobile_source_sizes ); ?>
 							<img src="<?php echo esc_url( $img_url ); ?>"<?php echo jluxe_responsive_image_attributes( $desktop_image ); ?> alt="<?php echo esc_attr( $item['title'] ?? '' ); ?>" class="jluxe-home-media size-full <?php echo 'cover' === $image_fit ? 'object-cover' : 'object-contain'; ?> transition-transform duration-500<?php echo $zoom_enabled && 'cover' === $image_fit ? ' group-hover:scale-105' : ''; ?>" <?php echo jluxe_lazy_attr(); ?> />
 						</picture>
 					<?php if ( $has_overlay ) : ?>

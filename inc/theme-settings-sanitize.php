@@ -2272,19 +2272,17 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 				$position = isset( $item['content_position'] ) ? sanitize_key( $item['content_position'] ) : 'bottom-start';
 				$b_style  = isset( $item['button_style'] ) ? sanitize_key( $item['button_style'] ) : 'solid';
 				$image_fit = sanitize_key( $item['image_fit'] ?? 'cover' );
-				$aspect_modes = array( 'section', 'same', 'original', '16/5', '16/9', '9/5', '4/3', '3/2', '1/1', '9/16', 'custom' );
+				$aspect_modes = array( 'section', 'original', '16/5', '16/9', '9/5', '4/3', '3/2', '1/1', '9/16', 'custom' );
 				$desktop_aspect = isset( $item['desktop_aspect'] ) ? sanitize_text_field( (string) $item['desktop_aspect'] ) : ( 'original' === $image_fit ? 'original' : 'section' );
-				$mobile_aspect = isset( $item['mobile_aspect'] ) ? sanitize_text_field( (string) $item['mobile_aspect'] ) : ( ! empty( $item['mobile_image_id'] ) ? 'original' : 'same' );
+				$mobile_display = sanitize_key( $item['mobile_display'] ?? 'full' );
 				$section['items'][] = array(
 					'image_id'         => isset( $item['image_id'] ) ? absint( $item['image_id'] ) : 0,
 					'mobile_image_id'  => isset( $item['mobile_image_id'] ) ? absint( $item['mobile_image_id'] ) : 0,
-					'image_fit'        => in_array( $image_fit, array( 'cover', 'contain', 'original' ), true ) ? $image_fit : 'cover',
-					'desktop_aspect'   => in_array( $desktop_aspect, $aspect_modes, true ) && 'same' !== $desktop_aspect ? $desktop_aspect : ( 'original' === $image_fit && ! isset( $item['desktop_aspect'] ) ? 'original' : 'section' ),
+					'image_fit'        => 'contain' === $image_fit || 'original' === $image_fit ? 'contain' : 'cover',
+					'desktop_aspect'   => in_array( $desktop_aspect, $aspect_modes, true ) ? $desktop_aspect : 'section',
 					'desktop_aspect_width' => max( 1, min( 10000, absint( $item['desktop_aspect_width'] ?? 16 ) ) ),
 					'desktop_aspect_height' => max( 1, min( 10000, absint( $item['desktop_aspect_height'] ?? 5 ) ) ),
-					'mobile_aspect'   => in_array( $mobile_aspect, $aspect_modes, true ) && 'section' !== $mobile_aspect ? $mobile_aspect : 'same',
-					'mobile_aspect_width' => max( 1, min( 10000, absint( $item['mobile_aspect_width'] ?? 16 ) ) ),
-					'mobile_aspect_height' => max( 1, min( 10000, absint( $item['mobile_aspect_height'] ?? 5 ) ) ),
+					'mobile_display'   => in_array( $mobile_display, array( 'full', 'crop' ), true ) ? $mobile_display : 'full',
 					'title'            => isset( $item['title'] ) ? sanitize_text_field( $item['title'] ) : '',
 					'subtitle'         => isset( $item['subtitle'] ) ? sanitize_text_field( $item['subtitle'] ) : '',
 					'button'           => isset( $item['button'] ) ? sanitize_text_field( $item['button'] ) : '',

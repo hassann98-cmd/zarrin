@@ -445,6 +445,19 @@ jQuery(function ($) {
 	// ===================================================================
 	var $hbList = $("#jluxe-hb-sections");
 	if ($hbList.length) {
+		function syncBannerCustomAspectFields($root) {
+			$root.find("[data-jluxe-custom-aspect]").each(function () {
+				var $fields = $(this);
+				var $item = $fields.closest(".jluxe-hb-banner-item");
+				var mode = $item.find('select[name$="[desktop_aspect]"]').val();
+				$fields.prop("hidden", mode !== "custom");
+			});
+		}
+		syncBannerCustomAspectFields($hbList);
+		$(document).on("change", '#jluxe-hb-sections select[name$="[desktop_aspect]"]', function () {
+			syncBannerCustomAspectFields($(this).closest(".jluxe-hb-banner-item"));
+		});
+
 		$hbList.sortable({
 			handle: ".jluxe-hb-handle",
 			axis: "y",

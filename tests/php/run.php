@@ -7766,6 +7766,10 @@ $GLOBALS['attachment_image_sources'][953] = array( 'https://shop.test/store/two-
 $GLOBALS['attachment_image_urls'][954] = array( 'jluxe-uncropped-960' => 'https://shop.test/store/two-mobile-954.jpg' );
 $GLOBALS['attachment_srcsets'][954] = array( 'jluxe-uncropped-960' => 'https://shop.test/store/two-mobile-954.jpg 900w' );
 $GLOBALS['attachment_image_sources'][954] = array( 'https://shop.test/store/two-mobile-954.jpg', 900, 1200, true );
+$GLOBALS['attachment_metadata'][951] = array( 'width' => 900, 'height' => 500 );
+$GLOBALS['attachment_metadata'][952] = array( 'width' => 900, 'height' => 1200 );
+$GLOBALS['attachment_metadata'][953] = array( 'width' => 900, 'height' => 500 );
+$GLOBALS['attachment_metadata'][954] = array( 'width' => 900, 'height' => 1200 );
 ob_start();
 jluxe_render_homepage_banners(
 	array(
@@ -8138,9 +8142,9 @@ $r179_banner_default = jluxe_sanitize_homepage_section( array(
 	'items' => array( array( 'image_id' => 981 ), array( 'image_id' => 983 ) ),
 ) );
 check(
-	'original' === $r179_banner_saved['items'][0]['image_fit'] && 'contain' === $r179_banner_saved['items'][1]['image_fit'] &&
-	'cover' === $r179_banner_default['items'][0]['image_fit'],
-	'R179 banner-fit values are allow-listed while existing banners retain the cover default'
+	'contain' === $r179_banner_saved['items'][0]['image_fit'] && 'contain' === $r179_banner_saved['items'][1]['image_fit'] &&
+	'original' === $r179_banner_saved['items'][0]['desktop_aspect'] && 'cover' === $r179_banner_default['items'][0]['image_fit'],
+	'R179 original aspect is separated from fit mode; legacy original fit maps to contain while defaults remain cover'
 );
 $GLOBALS['attachment_image_urls'][981] = array( 'jluxe-uncropped-960' => 'https://shop.test/store/r179-two-original.jpg' );
 $GLOBALS['attachment_srcsets'][981] = array( 'jluxe-uncropped-960' => 'https://shop.test/store/r179-two-original.jpg 900w' );
@@ -8151,6 +8155,9 @@ $GLOBALS['attachment_image_sources'][982] = array( 'https://shop.test/store/r179
 $GLOBALS['attachment_image_urls'][983] = array( 'jluxe-uncropped-960' => 'https://shop.test/store/r179-two-contain.jpg' );
 $GLOBALS['attachment_srcsets'][983] = array( 'jluxe-uncropped-960' => 'https://shop.test/store/r179-two-contain.jpg 900w' );
 $GLOBALS['attachment_image_sources'][983] = array( 'https://shop.test/store/r179-two-contain.jpg', 900, 500, true );
+$GLOBALS['attachment_metadata'][981] = array( 'width' => 900, 'height' => 400 );
+$GLOBALS['attachment_metadata'][982] = array( 'width' => 900, 'height' => 1200 );
+$GLOBALS['attachment_metadata'][983] = array( 'width' => 900, 'height' => 500 );
 ob_start();
 jluxe_render_homepage_banners( $r179_banner_saved );
 $r179_two_banner_html = (string) ob_get_clean();
@@ -8167,6 +8174,7 @@ $r179_three_saved = jluxe_sanitize_homepage_section( array(
 $GLOBALS['attachment_image_urls'][984] = array( 'jluxe-uncropped-640' => 'https://shop.test/store/r179-three-original.jpg' );
 $GLOBALS['attachment_srcsets'][984] = array( 'jluxe-uncropped-640' => 'https://shop.test/store/r179-three-original.jpg 640w' );
 $GLOBALS['attachment_image_sources'][984] = array( 'https://shop.test/store/r179-three-original.jpg', 800, 400, true );
+$GLOBALS['attachment_metadata'][984] = array( 'width' => 800, 'height' => 400 );
 ob_start();
 jluxe_render_homepage_banners( $r179_three_saved );
 $r179_three_banner_html = (string) ob_get_clean();
