@@ -90,6 +90,7 @@ function jluxe_render_homepage_sections(): void {
 	.jluxe-home-section .jluxe-home-card:hover,.jluxe-home-section .jluxe-home-panel:hover{transform:translateY(-2px);}
 	.jluxe-home-section .jluxe-home-media{transition:transform .42s cubic-bezier(.2,.7,.2,1),filter .25s ease;}
 	.jluxe-home-section .jluxe-home-card:hover .jluxe-home-media{transform:scale(1.03);}
+	.jluxe-home-section .jluxe-home-banner--no-zoom:hover .jluxe-home-media{transform:none;}
 	@media(max-width:767.98px){.jluxe-home-scroll-arrow,.jluxe-banner-slider-arrow{box-sizing:border-box;width:40px;height:40px;min-width:40px;min-height:40px;flex:0 0 40px}.jluxe-category-grid-ref-arrow{width:40px;height:40px;min-width:40px;min-height:40px;border-radius:50%}[data-jluxe-bs-dot]{box-sizing:border-box;display:grid;place-items:center;width:24px;height:24px;min-width:24px;min-height:0;padding:0;background:transparent!important}[data-jluxe-bs-dot]::before{content:"";display:block;width:8px;height:8px;border-radius:999px;background:rgba(255,255,255,.6);transition:width .2s ease,background-color .2s ease}[data-jluxe-bs-dot][data-active="true"]::before{width:20px;background:#fff}}
 	@media(max-width:639px){.jluxe-home-section{margin-inline:auto;}}
 	@media(prefers-reduced-motion:reduce){.jluxe-home-section .jluxe-home-card,.jluxe-home-section .jluxe-home-panel,.jluxe-home-section .jluxe-home-media{transition:none!important;transform:none!important;}}

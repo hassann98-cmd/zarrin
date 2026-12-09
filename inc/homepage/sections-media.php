@@ -760,11 +760,15 @@ function jluxe_render_homepage_banners( array $section ): void {
 	if ( empty( $items ) ) {
 		return;
 	}
-	$cols = count( $items ) > 1 ? 'sm:grid-cols-' . count( $items ) : '';
-	$sizes = jluxe_home_banner_grid_image_sizes( count( $items ) );
-	$banner_type = $section['type'] ?? ( 1 === count( $items ) ? 'banner' : ( 2 === count( $items ) ? 'banner_two' : 'banner_three' ) );
-	$desktop_size = array( 'banner' => 'jluxe-uncropped-1280', 'banner_two' => 'jluxe-uncropped-960', 'banner_three' => 'jluxe-uncropped-640' )[ $banner_type ] ?? 'jluxe-uncropped-1280';
-	$default_desktop_ratio = array( 'banner' => '16/5', 'banner_two' => '9/5', 'banner_three' => '1/1' )[ $banner_type ] ?? '';
+	$item_count = count( $items );
+	$cols       = $item_count > 1 ? 'sm:grid-cols-' . $item_count : '';
+	$sizes      = jluxe_home_banner_grid_image_sizes( $item_count );
+	// The rendered grid follows the number of usable images, not a stale saved
+	// section type. A section configured for three banners but with one active
+	// image must render as a single wide banner, not force a square crop.
+	$banner_type = 1 === $item_count ? 'banner' : ( 2 === $item_count ? 'banner_two' : 'banner_three' );
+	$desktop_size = array( 'banner' => 'jluxe-uncropped-1280', 'banner_two' => 'jluxe-uncropped-960', 'banner_three' => 'jluxe-uncropped-640' )[ $banner_type ];
+	$default_desktop_ratio = array( 'banner' => '16/5', 'banner_two' => '9/5', 'banner_three' => '1/1' )[ $banner_type ];
 	$mobile_sizes = 'calc(100vw - 24px)';
 	?>
 	<section class="jluxe-home-section mx-auto max-w-[1320px] px-3 md:px-4 py-6">
@@ -802,6 +806,7 @@ function jluxe_render_homepage_banners( array $section ): void {
 				$href   = ! empty( $item['link'] ) ? ' href="' . esc_url( jluxe_resolve_site_link( (string) $item['link'] ) ) . '"' : '';
 				$has_overlay = array_key_exists( 'overlay', $item ) ? ! empty( $item['overlay'] ) : true;
 				$zoom_enabled = array_key_exists( 'zoom_enabled', $item ) ? ! empty( $item['zoom_enabled'] ) : true;
+				$no_zoom_class = 'cover' !== $image_fit || ! $zoom_enabled ? ' jluxe-home-banner--no-zoom' : '';
 				$shine_enabled = array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : true;
 				$pos_class   = jluxe_banner_position_classes( $item['content_position'] ?? 'bottom-start' );
 				$btn_style   = $item['button_style'] ?? 'solid';
@@ -811,10 +816,10 @@ function jluxe_render_homepage_banners( array $section ): void {
 				// عکسِ روشن ممکنه ناخوانا بشه — در اون حالت رنگ پیش‌فرض متن اصلی سایته.
 				$text_color_class = empty( $item['text_color'] ) ? ( $has_overlay ? 'text-white' : 'text-foreground' ) : '';
 				?>
-					<<?php echo esc_html( $tag ) . $href; ?> class="jluxe-home-card jluxe-home-banner group relative block overflow-hidden rounded-2xl<?php echo $shine_enabled ? ' jluxe-banner-shine' : ''; ?>" style="<?php echo esc_attr( $img_ratio_style ); ?>">
+					<<?php echo esc_html( $tag ) . $href; ?> class="jluxe-home-card jluxe-home-banner group relative block overflow-hidden rounded-2xl<?php echo $shine_enabled ? ' jluxe-banner-shine' : ''; ?><?php echo esc_attr( $no_zoom_class ); ?>" style="<?php echo esc_attr( $img_ratio_style ); ?>">
 						<picture class="absolute inset-0 block size-full">
 							<?php jluxe_homepage_mobile_picture_source( $mobile_image, (bool) $has_mobile_image, $mobile_sizes ); ?>
-							<img src="<?php echo esc_url( $img_url ); ?>"<?php echo jluxe_responsive_image_attributes( $desktop_image ); ?> alt="<?php echo esc_attr( $item['title'] ?? '' ); ?>" class="jluxe-home-media size-full <?php echo 'cover' === $image_fit ? 'object-cover' : 'object-contain'; ?> transition-transform duration-500<?php echo $zoom_enabled ? ' group-hover:scale-105' : ''; ?>" <?php echo jluxe_lazy_attr(); ?> />
+							<img src="<?php echo esc_url( $img_url ); ?>"<?php echo jluxe_responsive_image_attributes( $desktop_image ); ?> alt="<?php echo esc_attr( $item['title'] ?? '' ); ?>" class="jluxe-home-media size-full <?php echo 'cover' === $image_fit ? 'object-cover' : 'object-contain'; ?> transition-transform duration-500<?php echo $zoom_enabled && 'cover' === $image_fit ? ' group-hover:scale-105' : ''; ?>" <?php echo jluxe_lazy_attr(); ?> />
 						</picture>
 					<?php if ( $has_overlay ) : ?>
 						<div class="jluxe-home-banner__overlay pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent"></div>
