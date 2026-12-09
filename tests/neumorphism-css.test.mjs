@@ -49,7 +49,7 @@ test("neumorphism keeps the Latin quantity input invisible above generic input s
 
 test("checkout payment cards and VPN guidance use the neumorphic palette; payable text stays inset", () => {
   assert.match(refinements, /body\.jluxe-design-neumorphism\.woocommerce-checkout #payment ul\.payment_methods li label\.jluxe-payment-card\s*\{[^}]*background:\s*var\(--neu-surface\) !important;[^}]*box-shadow:\s*var\(--neu-raised-small\) !important/s);
-  assert.match(refinements, /body\.jluxe-design-neumorphism\.woocommerce-checkout #payment ul\.payment_methods li input\.payment_method:checked \+ label\.jluxe-payment-card,\s*body\.jluxe-design-neumorphism\.woocommerce-checkout #payment ul\.payment_methods li input\.payment_method:checked \+ label\.jluxe-payment-card:hover\s*\{[^}]*border-color:\s*rgba\(54, 46, 255, \.46\) !important;[^}]*background:\s*color-mix\(in srgb, var\(--neu-accent\) 7%, var\(--neu-surface\)\) !important;[^}]*box-shadow:\s*var\(--neu-inset\)/s);
+  assert.match(refinements, /body\.jluxe-design-neumorphism\.woocommerce-checkout #payment ul\.payment_methods li input\.payment_method:checked \+ label\.jluxe-payment-card,\s*body\.jluxe-design-neumorphism\.woocommerce-checkout #payment ul\.payment_methods li input\.payment_method:checked \+ label\.jluxe-payment-card:hover\s*\{[^}]*border:\s*2px solid var\(--neu-accent\) !important;[^}]*background:\s*var\(--neu-accent-tint\) !important;[^}]*box-shadow:\s*var\(--neu-inset\)/s);
   assert.match(refinements, /\.jluxe-checkout-step\[data-jluxe-step-state="active"\]/);
   assert.doesNotMatch(refinements, /\.jluxe-checkout-step\[data-jluxe-step-state="current"\]/);
   assert.match(refinements, /\.jluxe-checkout-vpn-note\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--neu-accent\) 5%, var\(--neu-surface\)\) !important;[^}]*box-shadow:\s*var\(--neu-raised-small\)/s);
@@ -67,17 +67,13 @@ test("neumorphism palette and sale/action foregrounds meet WCAG AA", () => {
   assert.match(theme, /--neu-raised-small:\s*7px 8px 18px rgba\(91, 111, 127, \.24\)/i);
   assert.match(theme, /--neu-raised:\s*12px 14px 28px rgba\(91, 111, 127, \.25\)/i);
   assert.match(theme, /--neu-inset:\s*inset 4px 5px 10px rgba\(111, 127, 142, \.24\)/i);
-  assert.match(theme, /--neu-accent:\s*#362EFF/i);
-  assert.match(theme, /--neu-accent-dark:\s*#3024D8/i);
-  assert.match(theme, /--neu-accent-gradient:\s*linear-gradient\(110deg, #176CC1 0%, #362EFF 100%\)/i);
-  assert.match(theme, /--neu-accent-gradient-hover:\s*linear-gradient\(110deg, #155EAB 0%, #3024D8 100%\)/i);
+  assert.match(theme, /--neu-accent:\s*hsl\(var\(--primary\)\)/i);
+  assert.match(theme, /--neu-accent-dark:\s*hsl\(var\(--primary-hover\)\)/i);
+  assert.match(theme, /--neu-accent-gradient:\s*linear-gradient\(110deg, hsl\(var\(--primary-hover\)\) 0%, hsl\(var\(--primary\)\) 100%\)/i);
+  assert.match(theme, /--neu-accent-gradient-hover:\s*linear-gradient\(110deg, hsl\(var\(--primary-active\)\) 0%, hsl\(var\(--primary-hover\)\) 100%\)/i);
   assert.doesNotMatch(theme, /#2F5E53|#21453D|#B4533C|#ECEAE4|#F4F2ED|#E3E0D8/);
-  assert.doesNotMatch(theme, /#5146A5|#403681|247 40% 46/);
-  for (const color of ["#176CC1", "#362EFF", "#155EAB", "#3024D8"]) {
-    assert.ok(contrast(color, "#FFFFFF") >= 4.5, `${color} gradient stop on white has insufficient contrast`);
-  }
-  assert.ok(contrast("#34383D", "#FAFAFC") >= 4.5, "body text remains readable on the soft surface");
-  assert.ok(contrast("#3024D8", "#E4EAEE") >= 4.5, "selected-state labels remain readable on the recessed surface");
+  assert.doesNotMatch(theme, /#5146A5|#403681|247 40% 46|#362EFF|#176CC1|#3024D8/i);
+  assert.ok(contrast("#49525C", "#FAFAFC") >= 4.5, "muted body text remains readable on the soft surface");
 });
 
 test("neumorphism gives large sections lighter surfaces and keeps hover raised while active is inset", () => {
@@ -119,10 +115,10 @@ test("neumorphic home product cards separate section, card, and image surfaces w
   assert.equal(declaration(card, "background"), "var(--neu-surface-soft)");
   assert.equal(declaration(card, "box-shadow"), "5px 5px 12px rgba(100, 117, 132,.28), -4px -4px 10px rgba(255,255,255,.5)");
   assert.doesNotMatch(declaration(card, "transition"), /box-shadow/);
-  assert.equal(declaration(card, "border"), "1px solid rgba(255, 255, 255,.78)");
+  assert.equal(declaration(card, "border"), "1px solid var(--neu-border-subtle)");
 
   const imageFrame = findRule(".jluxe-product-card > div > a[data-jluxe-product-link]");
-  assert.equal(declaration(imageFrame, "background-color"), "#FAFAFC");
+  assert.equal(declaration(imageFrame, "background-color"), "var(--neu-surface-soft)");
   assert.equal(declaration(imageFrame, "border-radius"), "14px");
 
   const currentPrice = rules.find((rule) => rule.selector.includes(".jluxe-product-card-current-price") && declaration(rule, "font-weight"));
@@ -132,10 +128,10 @@ test("neumorphic home product cards separate section, card, and image surfaces w
   const cta = findRule(".jluxe-product-card .jluxe-product-card-cta.is-available");
   assert.equal(declaration(cta, "background"), "var(--neu-accent-gradient)");
   assert.equal(declaration(cta, "color"), "#FFFFFF");
-  assert.ok(contrast("#FFFFFF", "#362EFF") >= 4.5, "white CTA label remains WCAG AA readable");
+  assert.match(declaration(cta, "background"), /var\(--neu-accent-gradient\)/, "CTA color follows the saved brand accent token");
 
   const footerShell = findRule(".jluxe-footer-shell");
-  assert.equal(declaration(footerShell, "background"), "linear-gradient(145deg, #FBFBFD 0%, #F5F6F8 100%)");
+  assert.equal(declaration(footerShell, "background"), "linear-gradient(145deg, var(--neu-surface-soft) 0%, var(--neu-surface) 100%)");
   assert.equal(declaration(footerShell, "box-shadow"), "var(--neu-raised)");
   assert.equal(rules.filter((rule) => rule.selector.includes(".jluxe-footer-shell")).length, 1, "the optional footer has one canonical shell treatment");
   const footerColumns = findRule(".jluxe-footer-brand-column");

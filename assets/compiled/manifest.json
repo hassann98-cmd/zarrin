@@ -62,7 +62,7 @@
     ]
   },
   "src/islands/AuthPage.jsx": {
-    "file": "assets/AuthPage-9vZLTHby.js",
+    "file": "assets/AuthPage-Bny6KGP7.js",
     "name": "AuthPage",
     "src": "src/islands/AuthPage.jsx",
     "isDynamicEntry": true,
@@ -71,7 +71,7 @@
       "_shared-shell-ui-CRmUoXOi.js"
     ],
     "css": [
-      "assets/AuthPage-CIz8i3HQ.css"
+      "assets/AuthPage-CBRZnyFV.css"
     ]
   },
   "src/islands/CategoriesBrowser.js": {
@@ -191,7 +191,7 @@
     ]
   },
   "src/main.js": {
-    "file": "assets/main-ChmoTVyq.js",
+    "file": "assets/main-CMTkcCF8.js",
     "name": "main",
     "src": "src/main.js",
     "isEntry": true,
@@ -243,7 +243,7 @@
     "isEntry": true
   },
   "src/styles/neumorphism-refinements.css": {
-    "file": "assets/neumorphism-refinements-yfI_PXal.css",
+    "file": "assets/neumorphism-refinements-DHt9C7LY.css",
     "name": "neumorphism-refinements",
     "names": [
       "neumorphism-refinements.css"
@@ -261,7 +261,7 @@
     "isEntry": true
   },
   "src/styles/route-cart-checkout.css": {
-    "file": "assets/route-cart-checkout-BYA1LId4.css",
+    "file": "assets/route-cart-checkout-BKHeMS4p.css",
     "name": "route-cart-checkout",
     "names": [
       "route-cart-checkout.css"
@@ -279,7 +279,7 @@
     "isEntry": true
   },
   "src/styles/route-product.css": {
-    "file": "assets/route-product-DNEgf2D7.css",
+    "file": "assets/route-product-DEG3mmll.css",
     "name": "route-product",
     "names": [
       "route-product.css"

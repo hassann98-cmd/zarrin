@@ -55,6 +55,7 @@ export default function AuthPage() {
   const [method, setMethod] = useState(smsEnabled ? "phone" : "username");
   const [mode, setMode] = useState("login");
   const [sent, setSent] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [login, setLogin] = useState("");
@@ -191,6 +192,14 @@ export default function AuthPage() {
   }, [cancelWebOtp]);
 
   useEffect(() => {
+    if (otpCooldown <= 0) return undefined;
+    const timer = window.setTimeout(() => {
+      setOtpCooldown((remaining) => Math.max(0, remaining - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [otpCooldown]);
+
+  useEffect(() => {
     if (method === "phone" && sent && !busy && !code) otpInput.current?.focus();
   }, [method, sent, busy, code]);
 
@@ -273,12 +282,13 @@ export default function AuthPage() {
         otpRequestReady.current = false;
         pendingWebOtp.current = "";
         startWebOtp();
-        await restRequest(
+        const otpResponse = await restRequest(
           "auth/otp-request",
           { phone: normalizedPhone },
           { authenticated: false },
         );
         otpRequestReady.current = true;
+        setOtpCooldown(Number(otpResponse?.expiresIn) > 0 ? Number(otpResponse.expiresIn) : 120);
         setSent(true);
         const pendingCode = pendingWebOtp.current;
         pendingWebOtp.current = "";
@@ -313,10 +323,46 @@ export default function AuthPage() {
     }
   }
 
+  async function resendOtp() {
+    const normalizedPhone = normalizePhone(phone);
+    if (!normalizedPhone || busy || otpCooldown > 0) return;
+    setBusy(true);
+    setError("");
+    setCode("");
+    otpRequestReady.current = false;
+    pendingWebOtp.current = "";
+    startWebOtp();
+    try {
+      const otpResponse = await restRequest(
+        "auth/otp-request",
+        { phone: normalizedPhone },
+        { authenticated: false },
+      );
+      otpRequestReady.current = true;
+      setOtpCooldown(Number(otpResponse?.expiresIn) > 0 ? Number(otpResponse.expiresIn) : 120);
+      const pendingCode = pendingWebOtp.current;
+      pendingWebOtp.current = "";
+      if (pendingCode) {
+        setCode(pendingCode);
+        void verifyOtp(pendingCode);
+      } else {
+        otpInput.current?.focus();
+      }
+    } catch (cause) {
+      otpRequestReady.current = false;
+      pendingWebOtp.current = "";
+      cancelWebOtp();
+      setError(cause instanceof Error ? cause.message : "ارسال مجدد ناموفق بود.");
+    } finally {
+      if (!verifyingOtp.current) setBusy(false);
+    }
+  }
+
   function changeMethod(next) {
     cancelWebOtp();
     setMethod(next);
     setSent(false);
+    setOtpCooldown(0);
     otpRequestReady.current = false;
     pendingWebOtp.current = "";
     setCode("");
@@ -458,21 +504,34 @@ export default function AuthPage() {
                     onAnimationStart={syncOtpFromDom}
                     placeholder="••••••"
                   />
-                  <button
-                    className="jluxe-auth-text-button"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      cancelWebOtp();
-                      setSent(false);
-                      otpRequestReady.current = false;
-                      pendingWebOtp.current = "";
-                      setCode("");
-                      setError("");
-                    }}
-                  >
-                    تغییر شماره یا درخواست کد جدید
-                  </button>
+                  <div className="jluxe-auth-otp-actions">
+                    <button
+                      className="jluxe-auth-text-button"
+                      type="button"
+                      disabled={busy || otpCooldown > 0}
+                      onClick={() => void resendOtp()}
+                    >
+                      {otpCooldown > 0
+                        ? `ارسال مجدد (${`${Math.floor(otpCooldown / 60)}:${String(otpCooldown % 60).padStart(2, "0")}`.replace(/[0-9]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[digit])})`
+                        : "ارسال مجدد کد"}
+                    </button>
+                    <button
+                      className="jluxe-auth-text-button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        cancelWebOtp();
+                        setSent(false);
+                        setOtpCooldown(0);
+                        otpRequestReady.current = false;
+                        pendingWebOtp.current = "";
+                        setCode("");
+                        setError("");
+                      }}
+                    >
+                      تغییر شماره موبایل
+                    </button>
+                  </div>
                 </>
               )}
             </>

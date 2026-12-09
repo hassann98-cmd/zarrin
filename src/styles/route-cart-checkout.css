@@ -59,7 +59,7 @@ body.woocommerce-cart .cart_totals .jluxe-cart-actions .jluxe-checkout-btn-wrap 
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
   font-weight: 700;
   line-height: 1.5;
   text-align: center;
@@ -253,9 +253,8 @@ body.woocommerce-checkout #payment ul.payment_methods li label.jluxe-payment-car
   padding-block: 0.875rem;
   padding-inline-start: 1.125rem;
   padding-inline-end: 3.5rem;
-  /* UI audit: --border is a near-invisible pink tint on white.
-     Use the same visible gray as the guided checkout. */
-  border: 1px solid #8a878d;
+  /* Match the shipping card with a clearly visible, theme-aware edge. */
+  border: 1px solid hsl(var(--foreground) / .22);
   background-color: var(--jluxe-payment-card-background, #fff);
   text-align: start;
 }
@@ -412,12 +411,9 @@ body.woocommerce-cart [data-jluxe-cart-pending] {
   }
 }
 body.woocommerce-checkout #payment input.payment_method:checked + label.jluxe-payment-card {
-  border-width: 2px;
-  /* UI audit: selected state was green — the customer asked for a
-     uniform gray palette, no colorful boxes. Dark gray border +
-     light gray fill, same as the guided checkout. */
-  border-color: #4a4750;
-  background-color: var(--jluxe-payment-card-selected-background, #f4f3f5);
+  /* Use the site primary color for a visible, consistent selected state. */
+  border: 2px solid hsl(var(--primary));
+  background-color: var(--jluxe-payment-card-selected-background, hsl(var(--primary) / .06));
 }
 body.woocommerce-checkout #payment ul.payment_methods li label.jluxe-payment-card:active, #shipping_method input.shipping_method + .jluxe-shipping-card:active {
   transform: scale(0.99);
@@ -440,6 +436,9 @@ body.woocommerce-checkout #payment input.payment_method:checked + label.jluxe-pa
 }
 body.woocommerce-checkout #payment input.payment_method:checked + label.jluxe-payment-card .jluxe-check-on {
   display: block;
+}
+body.woocommerce-checkout #payment input.payment_method:checked + label.jluxe-payment-card .jluxe-check-on {
+  color: hsl(var(--primary));
 }
 body.woocommerce-checkout #billing_postcode_field input::-webkit-input-placeholder, body.woocommerce-checkout #shipping_postcode_field input::-webkit-input-placeholder {
   color: #64748B;
@@ -1299,7 +1298,7 @@ body.woocommerce-order-pay #payment ul.payment_methods > li:not(.jluxe-payment-m
   min-width: 0;
   margin: 0 !important;
   padding: 13px 15px !important;
-  border: 1px solid #8a878d;
+  border: 1px solid hsl(var(--foreground) / .22);
   border-radius: 12px;
   background: hsl(var(--surface));
   float: none !important;
