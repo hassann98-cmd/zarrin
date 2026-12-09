@@ -549,15 +549,20 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 							<?php jluxe_render_media_field( "{$name}[items][{$b}][image_id]", (int) ( $item['image_id'] ?? 0 ), 'تصویری انتخاب نشده' ); ?>
 							<label>نسخهٔ موبایل (اختیاری)</label>
 							<?php jluxe_render_media_field( "{$name}[items][{$b}][mobile_image_id]", (int) ( $item['mobile_image_id'] ?? 0 ), 'تصویر موبایل انتخاب نشده' ); ?>
-							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'image_fit', 'نمایش دسکتاپ', 'original' === ( $item['image_fit'] ?? '' ) ? 'contain' : ( $item['image_fit'] ?? 'cover' ), array( 'cover' => 'پرکردن قاب', 'contain' => 'نمایش کامل، بدون برش' ) ); ?>
-							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'desktop_aspect', 'نسبت قاب دسکتاپ', $item['desktop_aspect'] ?? ( 'original' === ( $item['image_fit'] ?? '' ) ? 'original' : 'section' ), array( 'section' => 'پیش‌فرض سکشن', 'original' => 'نسبت اصلی عکس', '16/5' => '۱۶:۵ عریض', '9/5' => '۹:۵', '4/3' => '۴:۳', '1/1' => '۱:۱ مربع', 'custom' => 'دلخواه…' ) ); ?>
+							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'image_fit', 'نمایش دسکتاپ', 'original' === ( $item['image_fit'] ?? '' ) ? 'contain' : ( $item['image_fit'] ?? 'contain' ), array( 'cover' => 'پرکردن قاب', 'contain' => 'نمایش کامل، بدون برش' ) ); ?>
+							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'desktop_aspect', 'نسبت قاب دسکتاپ', $item['desktop_aspect'] ?? 'original', array( 'section' => 'پیش‌فرض سکشن', 'original' => 'نسبت اصلی عکس', '16/5' => '۱۶:۵', '16/9' => '۱۶:۹', '21/9' => '۲۱:۹', '3/1' => '۳:۱', '9/5' => '۹:۵', '4/3' => '۴:۳', '3/2' => '۳:۲', '1/1' => '۱:۱', '9/16' => '۹:۱۶', 'custom' => 'دلخواه…' ) ); ?>
 							<div class="jluxe-hb-custom-aspect-fields" data-jluxe-custom-aspect="desktop" <?php echo 'custom' === ( $item['desktop_aspect'] ?? '' ) ? '' : 'hidden'; ?>>
 								<span>نسبت دلخواه (عرض ÷ ارتفاع)</span>
 								<?php jluxe_hb_field_number( "{$name}[items][{$b}]", 'desktop_aspect_width', 'عرض', $item['desktop_aspect_width'] ?? 16, 1, 10000 ); ?>
 								<?php jluxe_hb_field_number( "{$name}[items][{$b}]", 'desktop_aspect_height', 'ارتفاع', $item['desktop_aspect_height'] ?? 5, 1, 10000 ); ?>
 							</div>
-							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'mobile_display', 'نمایش موبایل', $item['mobile_display'] ?? 'full', array( 'full' => 'کامل؛ همان نسبت عکس و بدون برش', 'crop' => 'پرکردن قاب ۴:۳؛ برش از دو طرف' ) ); ?>
+							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'mobile_display', 'نمایش موبایل', $item['mobile_display'] ?? 'full', array( 'full' => 'کامل؛ همان نسبت عکس و بدون برش', 'crop' => 'برش با نسبت دلخواه' ) ); ?>
 							<p class="description">تصویر موبایل اختیاری است. اگر انتخاب شود، همان تصویر در موبایل نمایش داده می‌شود؛ اگر انتخاب نشود، تصویر دسکتاپ استفاده می‌شود. حالت «کامل» کل تصویر را حفظ می‌کند؛ حالت «برش» قاب ۴:۳ را پر می‌کند.</p>
+							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'mobile_aspect', 'نسبت قاب برش موبایل', $item['mobile_aspect'] ?? '4/3', array( '16/9' => '۱۶:۹', '21/9' => '۲۱:۹', '3/1' => '۳:۱', '9/5' => '۹:۵', '4/3' => '۴:۳', '3/2' => '۳:۲', '1/1' => '۱:۱', '9/16' => '۹:۱۶', 'custom' => 'دلخواه…' ) ); ?>
+							<div class="jluxe-hb-custom-aspect-fields" data-jluxe-custom-aspect="mobile" <?php echo 'custom' === ( $item['mobile_aspect'] ?? '' ) ? '' : 'hidden'; ?>>
+								<?php jluxe_hb_field_number( "{$name}[items][{$b}]", 'mobile_aspect_width', 'عرض', $item['mobile_aspect_width'] ?? 4, 1, 10000 ); ?>
+								<?php jluxe_hb_field_number( "{$name}[items][{$b}]", 'mobile_aspect_height', 'ارتفاع', $item['mobile_aspect_height'] ?? 3, 1, 10000 ); ?>
+							</div>
 							<?php jluxe_hb_field_text( "{$name}[items][{$b}]", 'title', 'عنوان', $item['title'] ?? '' ); ?>
 							<?php jluxe_hb_field_text( "{$name}[items][{$b}]", 'subtitle', 'زیرعنوان', $item['subtitle'] ?? '' ); ?>
 							<?php jluxe_hb_field_text( "{$name}[items][{$b}]", 'button', 'متن دکمه', $item['button'] ?? '' ); ?>
@@ -591,11 +596,11 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 							);
 							jluxe_hb_field_color( "{$name}[items][{$b}]", 'text_color', 'رنگ متن', $item['text_color'] ?? '' );
 							jluxe_hb_field_color( "{$name}[items][{$b}]", 'button_color', 'رنگ دکمه', $item['button_color'] ?? '' );
-							$zoom_default = array_key_exists( 'zoom_enabled', $item ) ? ! empty( $item['zoom_enabled'] ) : true;
-							$shine_default = array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : true;
-							jluxe_hb_field_checkbox( "{$name}[items][{$b}]", 'overlay', 'هاله‌ی تیره روی تصویر (برای خوانا بودن متن سفید)', $overlay_default );
-							jluxe_hb_field_checkbox( "{$name}[items][{$b}]", 'zoom_enabled', 'فعال‌سازی افکت بزرگنمایی نرم تصویر', $zoom_default );
-							jluxe_hb_field_checkbox( "{$name}[items][{$b}]", 'shine_enabled', 'فعال‌سازی افکت براق (Shine) روی بنر', $shine_default );
+							$zoom_default = array_key_exists( 'zoom_enabled', $item ) ? ! empty( $item['zoom_enabled'] ) : false;
+							$shine_default = array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : false;
+							jluxe_hb_field_checkbox( "{$name}[items][{$b}]", 'overlay', 'هاله‌ی تیره روی تصویر (برای خوانا بودن متن سفید)', $overlay_default, true );
+							jluxe_hb_field_checkbox( "{$name}[items][{$b}]", 'zoom_enabled', 'فعال‌سازی افکت بزرگنمایی نرم تصویر', $zoom_default, true );
+							jluxe_hb_field_checkbox( "{$name}[items][{$b}]", 'shine_enabled', 'فعال‌سازی افکت براق (Shine) روی بنر', $shine_default, true );
 							?>
 						</div>
 						<?php
@@ -887,8 +892,25 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					break;
 				case 'image':
 					jluxe_render_media_field( $name . '[image_id]', (int) ( $section['image_id'] ?? 0 ), 'انتخاب تصویر از کتابخانهٔ رسانه' );
+					jluxe_render_media_field( $name . '[mobile_image_id]', (int) ( $section['mobile_image_id'] ?? 0 ), 'تصویر موبایل (اختیاری)' );
 					jluxe_hb_field_text( $name, 'alt', 'متن جایگزین تصویر', $section['alt'] ?? '' );
 					jluxe_hb_field_text( $name, 'url', 'پیوند اختیاری تصویر', $section['url'] ?? '' );
+					jluxe_hb_field_checkbox( $name, 'new_tab', 'بازکردن پیوند در زبانهٔ جدید', ! empty( $section['new_tab'] ), true );
+					jluxe_hb_field_select( $name, 'desktop_aspect', 'نسبت دسکتاپ', $section['desktop_aspect'] ?? 'original', array( 'original' => 'اصل تصویر', '16/5' => '۱۶:۵', '16/9' => '۱۶:۹', '21/9' => '۲۱:۹', '3/1' => '۳:۱', '9/5' => '۹:۵', '4/3' => '۴:۳', '3/2' => '۳:۲', '1/1' => '۱:۱', '9/16' => '۹:۱۶', 'custom' => 'دلخواه' ) );
+					echo '<div class="jluxe-hb-custom-aspect-fields" data-jluxe-custom-aspect="desktop"' . ( 'custom' === ( $section['desktop_aspect'] ?? '' ) ? '>' : ' hidden>' );
+					jluxe_hb_field_number( $name, 'desktop_aspect_width', 'عرض', $section['desktop_aspect_width'] ?? 16, 1, 10000 );
+					jluxe_hb_field_number( $name, 'desktop_aspect_height', 'ارتفاع', $section['desktop_aspect_height'] ?? 5, 1, 10000 );
+					echo '</div>';
+					jluxe_hb_field_select( $name, 'mobile_display', 'نمایش موبایل', $section['mobile_display'] ?? 'full', array( 'full' => 'کامل، بدون برش', 'crop' => 'برش با نسبت قاب' ) );
+					jluxe_hb_field_select( $name, 'mobile_aspect', 'نسبت قاب موبایل', $section['mobile_aspect'] ?? '4/3', array( '16/9' => '۱۶:۹', '21/9' => '۲۱:۹', '3/1' => '۳:۱', '9/5' => '۹:۵', '4/3' => '۴:۳', '3/2' => '۳:۲', '1/1' => '۱:۱', '9/16' => '۹:۱۶', 'custom' => 'دلخواه' ) );
+					echo '<div class="jluxe-hb-custom-aspect-fields" data-jluxe-custom-aspect="mobile"' . ( 'custom' === ( $section['mobile_aspect'] ?? '' ) ? '>' : ' hidden>' );
+					jluxe_hb_field_number( $name, 'mobile_aspect_width', 'عرض', $section['mobile_aspect_width'] ?? 4, 1, 10000 );
+					jluxe_hb_field_number( $name, 'mobile_aspect_height', 'ارتفاع', $section['mobile_aspect_height'] ?? 3, 1, 10000 );
+					echo '</div>';
+					jluxe_hb_field_select( $name, 'image_fit', 'جای‌گیری تصویر', $section['image_fit'] ?? 'contain', array( 'contain' => 'کامل و بدون برش', 'cover' => 'پرکردن قاب' ) );
+					jluxe_hb_field_number( $name, 'max_width', 'حداکثر عرض (px؛ صفر = خودکار)', $section['max_width'] ?? 0, 0, 2000 );
+					jluxe_hb_field_select( $name, 'align', 'تراز', $section['align'] ?? 'center', array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) );
+					jluxe_hb_field_number( $name, 'radius', 'گردی گوشه‌ها (px)', $section['radius'] ?? 0, 0, 100 );
 					break;
 				case 'button':
 					jluxe_hb_field_text( $name, 'title', 'متن دکمه', $section['title'] ?? '' );

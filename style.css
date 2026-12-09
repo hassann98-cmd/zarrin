@@ -1,9 +1,9 @@
 /*
 Theme Name: زرین
-Build: JLUXE 1.8.30 — RESPONSIVE HOMEPAGE BANNER FIT MODES
+Build: JLUXE 1.8.33 — AI PROFORMA INVOICE SAFETY
 Author: زرین
 Description: پوسته‌ی اختصاصی زرین — وردپرس/WooCommerce با جزیره‌های React.
-Version: 1.8.30
+Version: 1.8.33
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
@@ -457,4 +457,3 @@ body:not(.wp-admin):not(.jluxe-design-neumorphism) :is(input[type=text],input[ty
 body:not(.wp-admin):not(.jluxe-design-neumorphism) #masthead [data-jluxe-header-grid=search] input:focus {
   box-shadow: none;
 }
-

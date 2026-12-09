@@ -443,20 +443,23 @@ jQuery(function ($) {
 	// نمایش‌داده‌شده یکی بمونه (وگرنه بعد از جابه‌جایی، ترتیبِ ذخیره‌شده
 	// همون ترتیب قدیمی می‌مونه چون ایندکس در name عوض نشده).
 	// ===================================================================
+	function syncBannerCustomAspectFields($root) {
+		var $scope = $root && $root.length ? $root : $(document);
+		$scope.find("[data-jluxe-custom-aspect]").each(function () {
+			var $fields = $(this);
+			var modeKey = $fields.attr("data-jluxe-custom-aspect") === "mobile" ? "mobile_aspect" : "desktop_aspect";
+			var $item = $fields.closest(".jluxe-hb-banner-item, .jluxe-hb-section, .jvb-section, form");
+			var mode = $item.find('select[name$="[' + modeKey + ']"]').val();
+			$fields.prop("hidden", mode !== "custom");
+		});
+	}
+	$(document).on("change", 'select[name$="[desktop_aspect]"], select[name$="[mobile_aspect]"]', function () {
+		syncBannerCustomAspectFields($(this).closest(".jluxe-hb-banner-item, .jluxe-hb-section, .jvb-section, form"));
+	});
+	syncBannerCustomAspectFields($(document));
+
 	var $hbList = $("#jluxe-hb-sections");
 	if ($hbList.length) {
-		function syncBannerCustomAspectFields($root) {
-			$root.find("[data-jluxe-custom-aspect]").each(function () {
-				var $fields = $(this);
-				var $item = $fields.closest(".jluxe-hb-banner-item");
-				var mode = $item.find('select[name$="[desktop_aspect]"]').val();
-				$fields.prop("hidden", mode !== "custom");
-			});
-		}
-		syncBannerCustomAspectFields($hbList);
-		$(document).on("change", '#jluxe-hb-sections select[name$="[desktop_aspect]"]', function () {
-			syncBannerCustomAspectFields($(this).closest(".jluxe-hb-banner-item"));
-		});
 
 		$hbList.sortable({
 			handle: ".jluxe-hb-handle",
@@ -857,6 +860,7 @@ jQuery(function ($) {
 		initColorPickers($root);
 		initSelectWidgets($root);
 		applyConditionalFields();
+		syncBannerCustomAspectFields($root);
 		syncCategoryShowcaseFields($root);
 		syncBrandCampaignEditors($root);
 	}

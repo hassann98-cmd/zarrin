@@ -1,6 +1,6 @@
 # پوستهٔ زرین — Zarrin
 
-پوستهٔ کلاسیک وردپرس/WooCommerce با رابط فارسی RTL و جزیره‌های React. مبنای بستهٔ کاری **`zarrin-1.7.29.zip`** است؛ نسخهٔ این بستهٔ اصلاحی **1.8.11** است.
+پوستهٔ کلاسیک وردپرس/WooCommerce با رابط فارسی RTL و جزیره‌های React. مبنای بستهٔ کاری **`zarrin-1.7.29.zip`** است؛ نسخهٔ این بستهٔ اصلاحی **1.8.33** است؛ [دریافت ZIP از GitHub](https://github.com/hassann98-cmd/zarrin/releases/download/v1.8.33/zarrin-1.8.33.zip).
 
 [دانلود آخرین بستهٔ منتشرشدهٔ زرین](https://github.com/hassann98-cmd/zarrin/releases/latest)
 

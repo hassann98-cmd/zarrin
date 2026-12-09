@@ -739,11 +739,13 @@ function jluxe_homepage_attachment_aspect( array $image, int $attachment_id, str
 
 /** Resolve an administrator-selected banner frame ratio to a safe CSS aspect token. */
 function jluxe_homepage_banner_aspect_ratio( array $item, string $key, string $fallback, array $image, int $attachment_id = 0 ): string {
-	$default_mode = 'mobile_aspect' === $key ? ( ! empty( $item['mobile_image_id'] ) ? 'original' : 'same' ) : 'section';
+	$default_mode = 'mobile_aspect' === $key ? '4/3' : 'original';
 	$mode = (string) ( $item[ $key ] ?? $default_mode );
 	$fixed = array(
 		'16/5'  => '16/5',
 		'16/9'  => '16/9',
+		'21/9'  => '21/9',
+		'3/1'   => '3/1',
 		'9/5'   => '9/5',
 		'4/3'   => '4/3',
 		'3/2'   => '3/2',
@@ -764,49 +766,76 @@ function jluxe_homepage_banner_aspect_ratio( array $item, string $key, string $f
 	return $fallback;
 }
 
+/** Return the natural ratio for a known original or intermediate attachment URL. */
+function jluxe_homepage_image_candidate_ratio( string $url, array $metadata, string $original_path ): ?float {
+	$path = (string) parse_url( $url, PHP_URL_PATH );
+	if ( preg_match( '/-(\d+)x(\d+)(?=\.[^\/.]+$)/', $path, $dimensions ) ) {
+		return (float) $dimensions[1] / max( 1, (int) $dimensions[2] );
+	}
+	$basename = basename( $path );
+	foreach ( (array) ( $metadata['sizes'] ?? array() ) as $size ) {
+		if ( ! is_array( $size ) || empty( $size['file'] ) || basename( (string) $size['file'] ) !== $basename ) {
+			continue;
+		}
+		$width  = absint( $size['width'] ?? 0 );
+		$height = absint( $size['height'] ?? 0 );
+		if ( $width && $height ) {
+			return $width / $height;
+		}
+	}
+	if ( '' !== $original_path && $path === $original_path ) {
+		$width  = absint( $metadata['width'] ?? 0 );
+		$height = absint( $metadata['height'] ?? 0 );
+		if ( $width && $height ) {
+			return $width / $height;
+		}
+	}
+	return null;
+}
+
 /**
- * WordPress can retain stale attachment metadata after an image is replaced.
- * That can put square thumbnails into a wide banner's srcset, making the
- * browser select a tiny/cropped candidate even though the original is 16:5.
- * If any candidate does not match or cannot be verified against the intended
- * art direction, fall back to the original file instead of offering a risky srcset.
+ * Keep only responsive candidates whose natural ratio matches the original
+ * attachment. The frame ratio is deliberately irrelevant: CSS object-fit owns
+ * the crop, while srcset must never offer WordPress's square crop thumbnails.
  */
-function jluxe_homepage_prepare_banner_image( array $image, int $attachment_id, string $aspect ): array {
-	if ( empty( $image['srcset'] ) || ! preg_match( '/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/', $aspect, $ratio_match ) ) {
+function jluxe_homepage_prepare_banner_image( array $image, int $attachment_id, string $aspect = '' ): array {
+	if ( empty( $image['src'] ) || empty( $image['srcset'] ) || $attachment_id < 1 ) {
 		return $image;
 	}
-
-	$expected_ratio = (float) $ratio_match[1] / max( 0.0001, (float) $ratio_match[2] );
-	$original_url   = function_exists( 'wp_get_attachment_url' ) ? (string) wp_get_attachment_url( $attachment_id ) : '';
-	$original_path  = $original_url ? (string) parse_url( $original_url, PHP_URL_PATH ) : '';
-	$metadata       = $attachment_id > 0 && function_exists( 'wp_get_attachment_metadata' ) ? wp_get_attachment_metadata( $attachment_id ) : array();
+	$metadata = function_exists( 'wp_get_attachment_metadata' ) ? wp_get_attachment_metadata( $attachment_id ) : array();
+	$metadata = is_array( $metadata ) ? $metadata : array();
+	$real_width  = absint( $metadata['width'] ?? $image['width'] ?? 0 );
+	$real_height = absint( $metadata['height'] ?? $image['height'] ?? 0 );
+	if ( ! $real_width || ! $real_height ) {
+		return $image;
+	}
+	$original_url  = function_exists( 'wp_get_attachment_url' ) ? (string) wp_get_attachment_url( $attachment_id ) : '';
+	$original_path = $original_url ? (string) parse_url( $original_url, PHP_URL_PATH ) : '';
+	$real_ratio    = $real_width / $real_height;
+	$valid_sources = array();
 	foreach ( explode( ',', (string) $image['srcset'] ) as $candidate ) {
 		$parts = preg_split( '/\s+/', trim( $candidate ) );
 		$url   = (string) ( $parts[0] ?? '' );
-		$path  = $url ? (string) parse_url( $url, PHP_URL_PATH ) : '';
-		if ( preg_match( '/-(\d+)x(\d+)(?=\.[^\/.]+$)/', $path, $dimensions ) ) {
-			$candidate_ratio = (float) $dimensions[1] / max( 1, (int) $dimensions[2] );
-		} elseif ( $original_path && $path === $original_path && ! empty( $metadata['width'] ) && ! empty( $metadata['height'] ) ) {
-			$candidate_ratio = (float) absint( $metadata['width'] ) / max( 1, absint( $metadata['height'] ) );
-		} else {
-			if ( $original_url ) {
-				$image['src'] = $original_url;
-			}
-			$image['srcset'] = '';
-			$image['sizes']  = '';
-			return $image;
+		if ( '' === $url ) {
+			continue;
 		}
-		if ( abs( $candidate_ratio - $expected_ratio ) > 0.02 ) {
-			$original = function_exists( 'wp_get_attachment_url' ) ? wp_get_attachment_url( $attachment_id ) : '';
-			if ( $original ) {
-				$image['src'] = (string) $original;
-			}
-			$image['srcset'] = '';
-			$image['sizes']  = '';
-			return $image;
+		$candidate_ratio = jluxe_homepage_image_candidate_ratio( $url, $metadata, $original_path );
+		if ( null !== $candidate_ratio && abs( $candidate_ratio - $real_ratio ) <= 0.02 ) {
+			$valid_sources[] = trim( $candidate );
 		}
 	}
-
+	$image_ratio = jluxe_homepage_image_candidate_ratio( (string) $image['src'], $metadata, $original_path );
+	if ( null === $image_ratio || abs( $image_ratio - $real_ratio ) > 0.02 ) {
+		if ( $original_url ) {
+			$image['src'] = $original_url;
+			$image['width'] = $real_width;
+			$image['height'] = $real_height;
+		}
+	}
+	$image['srcset'] = implode( ', ', $valid_sources );
+	if ( empty( $image['srcset'] ) ) {
+		$image['sizes'] = '';
+	}
 	return $image;
 }
 
@@ -842,23 +871,22 @@ function jluxe_render_homepage_banners( array $section ): void {
 					if ( ! $has_mobile_image ) {
 						$mobile_image = $desktop_image;
 					}
-					$image_fit = jluxe_homepage_section_choice( $item, 'image_fit', array( 'cover', 'contain', 'original' ), 'cover' );
+					$image_fit = jluxe_homepage_section_choice( $item, 'image_fit', array( 'cover', 'contain', 'original' ), 'contain' );
 					$mobile_display = jluxe_homepage_section_choice( $item, 'mobile_display', array( 'full', 'crop' ), 'full' );
-					$desktop_default = $default_desktop_ratio ?: jluxe_homepage_image_aspect( $desktop_image, '16/9' );
-					if ( ! isset( $item['desktop_aspect'] ) && 'original' === $image_fit ) {
-						$desktop_default = jluxe_homepage_attachment_aspect( $desktop_image, (int) $item['image_id'], $desktop_default );
-					}
+					$desktop_default = $default_desktop_ratio ?: '16/9';
 					$item_desktop_ratio = jluxe_homepage_banner_aspect_ratio( $item, 'desktop_aspect', $desktop_default, $desktop_image, (int) $item['image_id'] );
 					$mobile_attachment_id = $has_mobile_image ? $mobile_id : (int) $item['image_id'];
 					$mobile_source_ratio = jluxe_homepage_attachment_aspect( $has_mobile_image ? $mobile_image : $desktop_image, $mobile_attachment_id, $item_desktop_ratio );
 					$item_mobile_ratio = 'crop' === $mobile_display
-						? '4/3'
+						? jluxe_homepage_banner_aspect_ratio( $item, 'mobile_aspect', '4/3', $mobile_image, $mobile_attachment_id )
 						: ( $has_mobile_image ? $mobile_source_ratio : $item_desktop_ratio );
 					$mobile_source_sizes = $mobile_sizes;
 					$mobile_source_ratio_parts = array_map( 'floatval', explode( '/', $mobile_source_ratio, 2 ) );
 					if ( 'crop' === $mobile_display && 2 === count( $mobile_source_ratio_parts ) && $mobile_source_ratio_parts[1] > 0 ) {
 						$source_ratio = $mobile_source_ratio_parts[0] / $mobile_source_ratio_parts[1];
-						$mobile_source_sizes = jluxe_home_banner_mobile_cover_sizes( $source_ratio, 4 / 3 );
+						$mobile_frame_parts = array_map( 'floatval', explode( '/', $item_mobile_ratio, 2 ) );
+						$mobile_frame_ratio = count( $mobile_frame_parts ) === 2 && $mobile_frame_parts[1] > 0 ? $mobile_frame_parts[0] / $mobile_frame_parts[1] : 4 / 3;
+						$mobile_source_sizes = jluxe_home_banner_mobile_cover_sizes( $source_ratio, $mobile_frame_ratio );
 					}
 					$img_ratio_style = '--jluxe-home-banner-aspect:' . $item_desktop_ratio . ';--jluxe-home-banner-mobile-aspect:' . $item_mobile_ratio . ';';
 					$desktop_image   = jluxe_homepage_prepare_banner_image( $desktop_image, (int) $item['image_id'], $item_desktop_ratio );
@@ -872,10 +900,10 @@ function jluxe_render_homepage_banners( array $section ): void {
 				$tag    = ! empty( $item['link'] ) ? 'a' : 'div';
 				$href   = ! empty( $item['link'] ) ? ' href="' . esc_url( jluxe_resolve_site_link( (string) $item['link'] ) ) . '"' : '';
 				$has_overlay = array_key_exists( 'overlay', $item ) ? ! empty( $item['overlay'] ) : true;
-				$zoom_enabled = array_key_exists( 'zoom_enabled', $item ) ? ! empty( $item['zoom_enabled'] ) : true;
+				$zoom_enabled = array_key_exists( 'zoom_enabled', $item ) ? ! empty( $item['zoom_enabled'] ) : false;
 				$no_zoom_class = 'cover' !== $image_fit || ! $zoom_enabled ? ' jluxe-home-banner--no-zoom' : '';
 				$mobile_display_class = 'crop' === $mobile_display ? ' jluxe-home-banner--mobile-crop-image' : ' jluxe-home-banner--mobile-full-image';
-				$shine_enabled = array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : true;
+				$shine_enabled = array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : false;
 				$pos_class   = jluxe_banner_position_classes( $item['content_position'] ?? 'bottom-start' );
 				$btn_style   = $item['button_style'] ?? 'solid';
 				$text_style  = ! empty( $item['text_color'] ) ? ' style="color:' . esc_attr( $item['text_color'] ) . '"' : '';

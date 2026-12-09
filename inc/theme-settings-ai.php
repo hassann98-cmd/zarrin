@@ -1165,31 +1165,44 @@ function jluxe_ai_tools_to_anthropic_schema( array $specs ): array {
 
 /** اجرای واقعی یک ابزار — فقط اگر در تنظیمات فعال باشه. */
 function jluxe_ai_has_explicit_quote_request( array $messages ): bool {
-	$quote_terms = '(?:پیش[\\s‌-]*فاکتور|فاکتور|صورتحساب)';
-	foreach ( array_reverse( $messages ) as $message ) {
+	$normalize = static function ( string $text ): string {
+		$text = function_exists( 'jluxe_ai_normalize_variation_text' ) ? jluxe_ai_normalize_variation_text( $text ) : $text;
+		return trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+	};
+	$quote_terms = '(?:پیش\s*فاکتور|فاکتور|صورتحساب)';
+	$user_texts  = array();
+	foreach ( $messages as $message ) {
 		if ( 'user' !== ( $message['role'] ?? '' ) ) {
 			continue;
 		}
 		$content = $message['content'] ?? '';
-		if ( ! is_string( $content ) || ! preg_match( '/' . $quote_terms . '/u', $content ) ) {
-			continue;
+		if ( is_string( $content ) && '' !== trim( $content ) ) {
+			$user_texts[] = $normalize( $content );
 		}
-		if ( preg_match( '/(?:' . $quote_terms . ').{0,32}(?:نزن|نمی\\s*خوام|نمی\\s*خواهم|لازم\\s*نیست|نمی\\s*زنم)|(?:بدون|بی\\s*فاکتور)/u', $content ) ) {
-			return false;
+	}
+	if ( empty( $user_texts ) ) {
+		return false;
+	}
+
+	// A clear cancellation in the latest user turn overrides any earlier request.
+	$latest = end( $user_texts );
+	$negative_request = '(?:نمی\s*(?:خواهم|خوام|زنم)|نزن|نمی\s*خواهمش|لازم\s*نیست|منصرف\s*شدم|لغو(?:ش)?\s*(?:کن(?:ید)?|شد|شده|کردم|کرد)?|کنسل(?:ش)?\s*(?:کن(?:ید)?|شد|شده|کردم|کرد)?)';
+	if ( preg_match( '/(?:' . $quote_terms . ').{0,48}' . $negative_request . '|' . $negative_request . '.{0,48}(?:' . $quote_terms . ')|(?:بدون|بی)\s*(?:پیش\s*)?فاکتور/u', $latest ) ) {
+		return false;
+	}
+
+	$positive_request = '/(?:' . $quote_terms . ').{0,64}(?:کن(?:ید|ی)?|بده|بدید|بدین|بدی|بگیر(?:ید)?|ثبت(?:ش)?|بنویس(?:ید)?|بشه|بشود|بزن|صادر|تهیه|درست|آماده|بساز|بفرست|حساب\s*کن|محاسبه\s*کن|می\s*خواستم|می\s*خوام|لازم\s*دارم|لطفا|ممنون|برام)|(?:کن(?:ید|ی)?|بده|بدید|بدین|بدی|بگیر(?:ید)?|ثبت(?:ش)?|بنویس(?:ید)?|بشه|بشود|بزن|صادر|تهیه|درست|آماده|بساز|بفرست|حساب\s*کن|محاسبه\s*کن|می\s*خواستم|می\s*خوام|لازم\s*دارم|لطفا|برام).{0,64}(?:' . $quote_terms . ')/u';
+	foreach ( $user_texts as $content ) {
+		if ( false !== strpos( $content, 'صدور فاکتور کالای مدنظرم' ) || preg_match( $positive_request, $content ) ) {
+			return true;
 		}
-		// Mentioning an invoice is not consent. Require an explicit request verb,
-		// a clear "please" attached to it, or the dedicated invoice-button label.
-		return (bool) preg_match(
-			'/(?:' . $quote_terms . ').{0,40}(?:بزن|صادر|تهیه|درست|آماده|بساز|بفرست|می\\s*خوام|می\\s*خواهم|لطفا|لطفاً|ممنون)|(?:بزن|صادر|تهیه|درست|آماده|بساز|صدور).{0,40}(?:' . $quote_terms . ')/u',
-			$content
-		);
 	}
 	return false;
 }
 
 function jluxe_ai_execute_tool( string $name, array $args, array $enabled_tools, bool $explicit_quote_request = false ): array {
 	if ( 'create_cart_invoice' === $name && ! $explicit_quote_request ) {
-		return array( 'error' => 'صدور پیش‌فاکتور فقط پس از درخواست صریح مشتری مجاز است.' );
+		return array( 'error' => 'صدور پیش‌فاکتور فقط پس از درخواست صریح مشتری مجاز است؛ لطفاً از مشتری تأیید کوتاه بگیرید: «آیا مایلید پیش‌فاکتور صادر شود؟»' );
 	}
 	if ( 'create_order_from_quote' === $name ) {
 		return array( 'error' => 'پیش‌فاکتور سفارش یا پرداخت ایجاد نمی‌کند.' );
@@ -1410,43 +1423,34 @@ function jluxe_ai_stock_snapshot( WC_Product $product, ?WC_Product $parent = nul
 		}
 	}
 
-	$global_manage = ! function_exists( 'get_option' ) || 'no' !== strtolower( trim( (string) get_option( 'woocommerce_manage_stock', 'yes' ) ) );
-	$raw_manage_db = $pid > 0 ? jluxe_ai_latest_post_meta( $pid, '_manage_stock' ) : null;
-	$raw_manage    = null !== $raw_manage_db ? strtolower( trim( $raw_manage_db ) ) : strtolower( trim( (string) ( $pid > 0 ? get_post_meta( $pid, '_manage_stock', true ) : '' ) ) );
-	$wc_manage     = method_exists( $product, 'get_manage_stock' ) ? $product->get_manage_stock( 'edit' ) : $product->managing_stock();
-	$stock_scope   = 'none';
-	$source        = $product;
-	$manage_stock  = false;
+	$global_manage       = ! function_exists( 'get_option' ) || 'no' !== strtolower( trim( (string) get_option( 'woocommerce_manage_stock', 'yes' ) ) );
+	$raw_manage_db       = $pid > 0 ? jluxe_ai_latest_post_meta( $pid, '_manage_stock' ) : null;
+	$raw_manage          = null !== $raw_manage_db ? strtolower( trim( $raw_manage_db ) ) : strtolower( trim( (string) ( $pid > 0 ? get_post_meta( $pid, '_manage_stock', true ) : '' ) ) );
+	$wc_manage_available = method_exists( $product, 'get_manage_stock' );
+	$wc_manage           = $wc_manage_available ? $product->get_manage_stock( 'edit' ) : $product->managing_stock();
+	$stock_scope         = 'none';
+	$source              = $product;
+	$manage_stock        = false;
 
 	if ( $product->is_type( 'variation' ) ) {
-		$parent_id         = $parent instanceof WC_Product ? (int) $parent->get_id() : 0;
-		$parent_raw_db     = $parent_id > 0 ? jluxe_ai_latest_post_meta( $parent_id, '_manage_stock' ) : null;
-		$parent_raw_manage = null !== $parent_raw_db ? strtolower( trim( $parent_raw_db ) ) : strtolower( trim( (string) ( $parent_id > 0 ? get_post_meta( $parent_id, '_manage_stock', true ) : '' ) ) );
-		$parent_wc_manage  = $parent instanceof WC_Product && method_exists( $parent, 'get_manage_stock' ) ? $parent->get_manage_stock( 'edit' ) : false;
-		$parent_manages    = $global_manage && $parent instanceof WC_Product && (
-			'yes' === $parent_raw_manage
-			|| ( 'no' !== $parent_raw_manage && ( true === $parent_wc_manage || 'yes' === (string) $parent_wc_manage || true === $parent->managing_stock() ) )
-			|| true === $parent->managing_stock()
-		);
+		$parent_manages = $global_manage && $parent instanceof WC_Product && true === $parent->managing_stock();
 
-		if ( $global_manage && ( 'yes' === $raw_manage || ( 'no' !== $raw_manage && ( true === $wc_manage || 'yes' === (string) $wc_manage ) ) ) ) {
+		// A WooCommerce "no" for this variation wins over any stale manage_stock meta.
+		$variation_manages = $wc_manage_available
+			? ( true === $wc_manage || 'yes' === (string) $wc_manage )
+			: ( 'yes' === $raw_manage || true === $product->managing_stock() );
+		if ( $global_manage && $variation_manages ) {
 			$manage_stock = true;
 			$stock_scope  = 'variation';
-		} elseif (
-			$global_manage
-			&& $parent instanceof WC_Product
-			&& ( 'parent' === (string) $wc_manage || 'parent' === $raw_manage || ( '' === $raw_manage && $parent_manages ) )
-		) {
+		} elseif ( $global_manage && $parent instanceof WC_Product && 'parent' === (string) $wc_manage && $parent_manages ) {
 			$source       = $parent;
 			$manage_stock = $parent_manages;
 			$stock_scope  = $parent_manages ? 'parent' : 'none';
 		}
 	} elseif ( $global_manage ) {
-		if ( 'no' === $raw_manage && ! $product->managing_stock() ) {
-			$manage_stock = false;
-		} else {
-			$manage_stock = ( true === $wc_manage || 'yes' === (string) $wc_manage || 'yes' === $raw_manage || true === $product->managing_stock() );
-		}
+		$manage_stock = $wc_manage_available
+			? ( true === $wc_manage || 'yes' === (string) $wc_manage )
+			: ( 'yes' === $raw_manage || true === $product->managing_stock() );
 		$stock_scope = $manage_stock ? 'product' : 'none';
 	}
 
@@ -1455,26 +1459,21 @@ function jluxe_ai_stock_snapshot( WC_Product $product, ?WC_Product $parent = nul
 	if ( $manage_stock ) {
 		$view_qty  = method_exists( $source, 'get_stock_quantity' ) ? $source->get_stock_quantity( 'view' ) : null;
 		$edit_qty  = method_exists( $source, 'get_stock_quantity' ) ? $source->get_stock_quantity( 'edit' ) : null;
+		$lookup    = jluxe_ai_lookup_product_stock( $source_id );
 		$db_qty    = $source_id > 0 ? jluxe_ai_latest_post_meta( $source_id, '_stock' ) : null;
 		$qty_float = null;
 
-		if (
-			null !== $view_qty && null !== $edit_qty
-			&& is_numeric( $view_qty ) && is_numeric( $edit_qty )
-			&& abs( (float) $view_qty - (float) $edit_qty ) > 0.0001
-		) {
+		// Use WooCommerce's filtered view quantity first, then its lookup-table
+		// quantity. Raw _stock is only a last resort because stale duplicate meta
+		// can contradict the live stock object and lookup table.
+		if ( null !== $view_qty && '' !== (string) $view_qty && is_numeric( $view_qty ) ) {
 			$qty_float = (float) wc_stock_amount( $view_qty );
+		} elseif ( is_array( $lookup ) && isset( $lookup['stock_quantity'] ) && null !== $lookup['stock_quantity'] && is_numeric( $lookup['stock_quantity'] ) ) {
+			$qty_float = (float) wc_stock_amount( $lookup['stock_quantity'] );
+		} elseif ( null !== $edit_qty && '' !== (string) $edit_qty && is_numeric( $edit_qty ) ) {
+			$qty_float = (float) wc_stock_amount( $edit_qty );
 		} elseif ( null !== $db_qty && '' !== trim( $db_qty ) && is_numeric( $db_qty ) ) {
 			$qty_float = (float) wc_stock_amount( $db_qty );
-		} elseif ( null !== $view_qty && is_numeric( $view_qty ) ) {
-			$qty_float = (float) wc_stock_amount( $view_qty );
-		} elseif ( null !== $edit_qty && is_numeric( $edit_qty ) ) {
-			$qty_float = (float) wc_stock_amount( $edit_qty );
-		} else {
-			$lookup = jluxe_ai_lookup_product_stock( $source_id );
-			if ( is_array( $lookup ) && isset( $lookup['stock_quantity'] ) && is_numeric( $lookup['stock_quantity'] ) ) {
-				$qty_float = (float) wc_stock_amount( $lookup['stock_quantity'] );
-			}
 		}
 
 		if ( null !== $qty_float ) {
@@ -1499,7 +1498,6 @@ function jluxe_ai_stock_snapshot( WC_Product $product, ?WC_Product $parent = nul
 		$raw_status = strtolower( trim( (string) $product->get_stock_status( 'edit' ) ) );
 	}
 	$wc_view_status = method_exists( $product, 'get_stock_status' ) ? strtolower( trim( (string) $product->get_stock_status() ) ) : $raw_status;
-	$wc_edit_status = method_exists( $product, 'get_stock_status' ) ? strtolower( trim( (string) $product->get_stock_status( 'edit' ) ) ) : $raw_status;
 	$wc_in_stock    = (bool) $product->is_in_stock();
 
 	if ( $manage_stock && null !== $qty ) {
@@ -1510,25 +1508,10 @@ function jluxe_ai_stock_snapshot( WC_Product $product, ?WC_Product $parent = nul
 			$manage_stock = false;
 			$stock_scope  = 'none';
 		}
-		if ( $wc_view_status !== $wc_edit_status ) {
-			$effective_status = $wc_view_status;
-			$in_stock         = $wc_in_stock || in_array( $wc_view_status, array( 'instock', 'onbackorder' ), true );
-		} elseif ( 'outofstock' === $raw_status ) {
-			$effective_status = 'outofstock';
-			$in_stock         = false;
-		} elseif ( in_array( $raw_status, array( 'instock', 'onbackorder' ), true ) ) {
-			$effective_status = $raw_status;
-			$in_stock         = true;
-		} else {
-			$lookup = jluxe_ai_lookup_product_stock( $pid );
-			if ( is_array( $lookup ) && ! empty( $lookup['stock_status'] ) ) {
-				$effective_status = strtolower( trim( (string) $lookup['stock_status'] ) );
-				$in_stock         = in_array( $effective_status, array( 'instock', 'onbackorder' ), true );
-			} else {
-				$effective_status = '' !== $wc_view_status ? $wc_view_status : ( $wc_in_stock ? 'instock' : 'outofstock' );
-				$in_stock         = $wc_in_stock;
-			}
-		}
+		// With stock management disabled, quantity metadata is deliberately ignored;
+		// WooCommerce's live status and is_in_stock() decide availability.
+		$effective_status = '' !== $wc_view_status ? $wc_view_status : ( $wc_in_stock ? 'instock' : 'outofstock' );
+		$in_stock         = $wc_in_stock || in_array( $effective_status, array( 'instock', 'onbackorder' ), true );
 		// Only mark on_backorder when the effective stock status itself is onbackorder, never from leftover _backorders meta while instock.
 		$on_backorder = $in_stock && 'onbackorder' === $effective_status;
 	}
@@ -2492,6 +2475,30 @@ function jluxe_ai_find_matching_variations( WC_Product $parent, string $hint ): 
 			$out_matches[] = $child;
 		}
 	}
+	if ( empty( $matches ) && '' !== trim( $hint ) && ! empty( $instock_all ) ) {
+		$hint_tokens = array_values( array_unique( array_filter( explode( ' ', jluxe_ai_normalize_variation_text( $hint ) ), static function ( string $token ): bool {
+			return jluxe_strlen( $token ) >= 2 && ! in_array( $token, array( 'سایز', 'اندازه', 'رنگ', 'مدل', 'طرح', 'جنس', 'عدد', 'دونه', 'تا', 'از', 'در', 'برای', 'هر' ), true );
+		} ) ) );
+		$scored = array();
+		foreach ( $instock_all as $candidate ) {
+			$hay = ' ' . jluxe_ai_normalize_variation_text( jluxe_ai_variation_label( $parent, $candidate ) . ' ' . implode( ' ', (array) $candidate->get_variation_attributes() ) . ' ' . (string) $candidate->get_sku() ) . ' ';
+			$score = 0;
+			foreach ( $hint_tokens as $token ) {
+				if ( false !== strpos( $hay, ' ' . $token . ' ' ) || false !== strpos( str_replace( ' ', '', $hay ), $token ) ) {
+					++$score;
+				}
+			}
+			if ( $score > 0 ) {
+				$scored[] = array( 'variation' => $candidate, 'score' => $score );
+			}
+		}
+		if ( ! empty( $scored ) ) {
+			usort( $scored, static fn( array $a, array $b ): int => $b['score'] <=> $a['score'] );
+			if ( 1 === count( $scored ) || $scored[0]['score'] > $scored[1]['score'] ) {
+				$matches[] = $scored[0]['variation'];
+			}
+		}
+	}
 	if ( empty( $matches ) && 1 === count( $instock_all ) && '' !== trim( $hint ) ) {
 		$wc_check = jluxe_ai_wildcard_attribute_choices( $parent, $instock_all[0], $hint );
 		if ( empty( $wc_check['ambiguous'] ) ) {
@@ -2562,6 +2569,17 @@ function jluxe_ai_free_shipping_note( float $subtotal, bool $include_prices ): s
 	return 'شرایط ارسال رایگان بسته به شهر مقصد متفاوت است (' . implode( '، ', $parts ) . ') و هزینه دقیق پس از انتخاب نشانی در صفحه تسویه محاسبه می‌شود.';
 }
 
+/** Explain why an in-stock item cannot currently be added to the cart. */
+function jluxe_ai_not_purchasable_reason( WC_Product $product ): string {
+	if ( function_exists( 'jluxe_store_closure_is_closed' ) && jluxe_store_closure_is_closed() ) {
+		return 'فروشگاه در حال حاضر تعطیل است';
+	}
+	if ( method_exists( $product, 'get_price' ) && '' === trim( (string) $product->get_price() ) ) {
+		return 'قیمت محصول ثبت نشده و امکان افزودن آن به سبد خرید وجود ندارد';
+	}
+	return 'ووکامرس محصول را در حال حاضر قابل خرید یا ثبت در سبد خرید نمی‌داند';
+}
+
 /** Build validated WooCommerce proforma invoice & signed-transient cart/checkout transfer links. */
 function jluxe_ai_tool_create_cart_invoice( array $args ): array {
 	if ( ! class_exists( 'WooCommerce' ) || ! function_exists( 'wc_get_product' ) ) {
@@ -2580,8 +2598,9 @@ function jluxe_ai_tool_create_cart_invoice( array $args ): array {
 	$show_stock   = ! empty( $ai_knowledge['stock'] );
 	$grouped      = array();
 	$unresolved   = array();
-	$out_of_stock = array();
-	$warnings     = array();
+	$out_of_stock     = array();
+	$not_purchasable = array();
+	$warnings         = array();
 
 	foreach ( $raw_items as $raw ) {
 		if ( ! is_array( $raw ) ) {
@@ -2594,7 +2613,34 @@ function jluxe_ai_tool_create_cart_invoice( array $args ): array {
 		$hint  = sanitize_text_field( (string) ( $raw['variation_hint'] ?? '' ) );
 		if ( $pid <= 0 && '' !== $pname ) {
 			$found_by_name = jluxe_ai_find_products( $pname, '', 1, true );
-			$pid           = ! empty( $found_by_name ) ? $found_by_name[0]->get_id() : 0;
+			if ( ! empty( $found_by_name ) ) {
+				$pid = $found_by_name[0]->get_id();
+			} else {
+				$loose_products = jluxe_ai_find_products( $pname, '', 8, false );
+				$clean_query    = jluxe_ai_normalize_variation_text( $pname );
+				$query_tokens   = array_values( array_unique( array_filter( explode( ' ', $clean_query ), static function ( string $token ): bool {
+					return jluxe_strlen( $token ) >= 2 && ! in_array( $token, array( 'این', 'اون', 'یک', 'عدد', 'تا', 'برای', 'از', 'به', 'در', 'با', 'لطفا', 'لطفاً', 'فاکتور', 'پیش', 'کن', 'کنید' ), true );
+				} ) ) );
+				$scored_products = array();
+				foreach ( $loose_products as $loose_product ) {
+					$name  = jluxe_ai_normalize_variation_text( $loose_product->get_name() );
+					$score = '' !== $clean_query && false !== strpos( $name, $clean_query ) ? 100 : 0;
+					foreach ( $query_tokens as $token ) {
+						if ( false !== strpos( ' ' . $name . ' ', ' ' . $token . ' ' ) || false !== strpos( str_replace( ' ', '', $name ), $token ) ) {
+							$score += 10;
+						}
+					}
+					if ( $score > 0 ) {
+						$scored_products[] = array( 'product' => $loose_product, 'score' => $score );
+					}
+				}
+				if ( ! empty( $scored_products ) ) {
+					usort( $scored_products, static fn( array $a, array $b ): int => $b['score'] <=> $a['score'] );
+					if ( 1 === count( $scored_products ) || $scored_products[0]['score'] > $scored_products[1]['score'] ) {
+						$pid = (int) $scored_products[0]['product']->get_id();
+					}
+				}
+			}
 		}
 		if ( $pid <= 0 && $vid <= 0 ) {
 			continue;
@@ -2673,7 +2719,17 @@ function jluxe_ai_tool_create_cart_invoice( array $args ): array {
 				if ( 1 === count( $instock_vars ) ) {
 					$variation = wc_get_product( (int) $instock_vars[0]['variation_id'] );
 				} elseif ( empty( $instock_vars ) ) {
-					$out_of_stock[] = $obj->get_name();
+					$blocked_instock = false;
+					foreach ( (array) $obj->get_children() as $child_id ) {
+						$child = wc_get_product( absint( $child_id ) );
+						if ( $child instanceof WC_Product_Variation && 'publish' === $child->get_status() && jluxe_ai_stock_snapshot( $child, $obj )['in_stock'] && ! $child->is_purchasable() ) {
+							$not_purchasable[] = $obj->get_name() . ' (' . jluxe_ai_variation_label( $obj, $child ) . '): ' . jluxe_ai_not_purchasable_reason( $child );
+							$blocked_instock = true;
+						}
+					}
+					if ( ! $blocked_instock ) {
+						$out_of_stock[] = $obj->get_name();
+					}
 					continue;
 				} else {
 					$unresolved[] = array(
@@ -2715,8 +2771,13 @@ function jluxe_ai_tool_create_cart_invoice( array $args ): array {
 		}
 
 		$target_snap = jluxe_ai_stock_snapshot( $target, $obj );
-		if ( ! $target->is_purchasable() || ! $target_snap['in_stock'] ) {
+		if ( ! $target_snap['in_stock'] ) {
 			$out_of_stock[] = $obj->get_name() . ( '' !== $variant_label ? ' (' . $variant_label . ')' : '' );
+			continue;
+		}
+		if ( ! $target->is_purchasable() ) {
+			$label = $obj->get_name() . ( '' !== $variant_label ? ' (' . $variant_label . ')' : '' );
+			$not_purchasable[] = $label . ': ' . jluxe_ai_not_purchasable_reason( $target );
 			continue;
 		}
 
@@ -2746,12 +2807,16 @@ function jluxe_ai_tool_create_cart_invoice( array $args ): array {
 		);
 	}
 	if ( empty( $grouped ) ) {
-		return array(
-			'created'      => false,
-			'out_of_stock' => $out_of_stock,
-			'message'      => ! empty( $out_of_stock )
+		$message = ! empty( $not_purchasable )
+			? ( 'این موارد موجود هستند، اما پیش‌فاکتور برایشان ثبت نشد: ' . implode( '؛ ', $not_purchasable ) )
+			: ( ! empty( $out_of_stock )
 				? ( 'متأسفانه این موارد در حال حاضر ناموجود هستند: ' . implode( '، ', $out_of_stock ) )
-				: 'محصول قابل خریدی برای ثبت در پیش‌فاکتور پیدا نشد.',
+				: 'محصول قابل خریدی برای ثبت در پیش‌فاکتور پیدا نشد.' );
+		return array(
+			'created'          => false,
+			'out_of_stock'     => $out_of_stock,
+			'not_purchasable' => $not_purchasable,
+			'message'          => $message,
 		);
 	}
 

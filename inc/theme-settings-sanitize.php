@@ -2271,26 +2271,30 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 				$item     = $posted['items'][ $i ] ?? array();
 				$position = isset( $item['content_position'] ) ? sanitize_key( $item['content_position'] ) : 'bottom-start';
 				$b_style  = isset( $item['button_style'] ) ? sanitize_key( $item['button_style'] ) : 'solid';
-				$image_fit = sanitize_key( $item['image_fit'] ?? 'cover' );
-				$aspect_modes = array( 'section', 'original', '16/5', '16/9', '9/5', '4/3', '3/2', '1/1', '9/16', 'custom' );
-				$desktop_aspect = isset( $item['desktop_aspect'] ) ? sanitize_text_field( (string) $item['desktop_aspect'] ) : ( 'original' === $image_fit ? 'original' : 'section' );
+				$image_fit = sanitize_key( $item['image_fit'] ?? 'contain' );
+				$aspect_modes = array( 'section', 'original', '16/5', '16/9', '21/9', '3/1', '9/5', '4/3', '3/2', '1/1', '9/16', 'custom' );
+				$desktop_aspect = isset( $item['desktop_aspect'] ) ? sanitize_text_field( (string) $item['desktop_aspect'] ) : 'original';
 				$mobile_display = sanitize_key( $item['mobile_display'] ?? 'full' );
+				$mobile_aspect = sanitize_text_field( (string) ( $item['mobile_aspect'] ?? '4/3' ) );
 				$section['items'][] = array(
 					'image_id'         => isset( $item['image_id'] ) ? absint( $item['image_id'] ) : 0,
 					'mobile_image_id'  => isset( $item['mobile_image_id'] ) ? absint( $item['mobile_image_id'] ) : 0,
 					'image_fit'        => 'contain' === $image_fit || 'original' === $image_fit ? 'contain' : 'cover',
-					'desktop_aspect'   => in_array( $desktop_aspect, $aspect_modes, true ) ? $desktop_aspect : 'section',
+					'desktop_aspect'   => in_array( $desktop_aspect, $aspect_modes, true ) ? $desktop_aspect : 'original',
 					'desktop_aspect_width' => max( 1, min( 10000, absint( $item['desktop_aspect_width'] ?? 16 ) ) ),
 					'desktop_aspect_height' => max( 1, min( 10000, absint( $item['desktop_aspect_height'] ?? 5 ) ) ),
 					'mobile_display'   => in_array( $mobile_display, array( 'full', 'crop' ), true ) ? $mobile_display : 'full',
+					'mobile_aspect'    => in_array( $mobile_aspect, array( '16/9', '21/9', '3/1', '9/5', '4/3', '3/2', '1/1', '9/16', 'custom' ), true ) ? $mobile_aspect : '4/3',
+					'mobile_aspect_width' => max( 1, min( 10000, absint( $item['mobile_aspect_width'] ?? 4 ) ) ),
+					'mobile_aspect_height' => max( 1, min( 10000, absint( $item['mobile_aspect_height'] ?? 3 ) ) ),
 					'title'            => isset( $item['title'] ) ? sanitize_text_field( $item['title'] ) : '',
 					'subtitle'         => isset( $item['subtitle'] ) ? sanitize_text_field( $item['subtitle'] ) : '',
 					'button'           => isset( $item['button'] ) ? sanitize_text_field( $item['button'] ) : '',
 					'link'             => isset( $item['link'] ) ? esc_url_raw( $item['link'] ) : '',
 					// پیش‌فرض overlay=روشن تا رفتار قبلیِ سایت‌های موجود عوض نشه.
 					'overlay'          => ! empty( $item['overlay'] ),
-					'zoom_enabled'     => array_key_exists( 'zoom_enabled', $item ) ? ! empty( $item['zoom_enabled'] ) : true,
-					'shine_enabled'    => array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : true,
+					'zoom_enabled'     => array_key_exists( 'zoom_enabled', $item ) ? ! empty( $item['zoom_enabled'] ) : false,
+					'shine_enabled'    => array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : false,
 					'content_position' => in_array( $position, $positions, true ) ? $position : 'bottom-start',
 					'button_style'     => in_array( $b_style, $button_styles, true ) ? $b_style : 'solid',
 					'text_color'       => isset( $item['text_color'] ) ? ( sanitize_hex_color( $item['text_color'] ) ?: '' ) : '',
@@ -2326,12 +2330,30 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 
 		case 'heading':
 		case 'button':
-		case 'image':
 			$section['title'] = is_scalar( $posted['title'] ?? null ) ? sanitize_text_field( (string) $posted['title'] ) : '';
 			$section['url'] = is_scalar( $posted['url'] ?? null ) ? esc_url_raw( (string) $posted['url'] ) : '';
 			$section['alt'] = is_scalar( $posted['alt'] ?? null ) ? sanitize_text_field( (string) $posted['alt'] ) : '';
 			$section['image_id'] = is_scalar( $posted['image_id'] ?? null ) ? absint( $posted['image_id'] ) : 0;
 			$section['tag'] = in_array( $posted['tag'] ?? '', array( 'h2', 'h3', 'h4' ), true ) ? $posted['tag'] : 'h2';
+			break;
+
+		case 'image':
+			$section['image_id'] = absint( $posted['image_id'] ?? 0 );
+			$section['mobile_image_id'] = absint( $posted['mobile_image_id'] ?? 0 );
+			$section['alt'] = sanitize_text_field( (string) ( $posted['alt'] ?? '' ) );
+			$section['url'] = esc_url_raw( (string) ( $posted['url'] ?? '' ) );
+			$section['new_tab'] = ! empty( $posted['new_tab'] );
+			$section['desktop_aspect'] = in_array( $posted['desktop_aspect'] ?? '', array( 'original', '16/5', '16/9', '21/9', '3/1', '9/5', '4/3', '3/2', '1/1', '9/16', 'custom' ), true ) ? $posted['desktop_aspect'] : 'original';
+			$section['desktop_aspect_width'] = max( 1, min( 10000, absint( $posted['desktop_aspect_width'] ?? 16 ) ) );
+			$section['desktop_aspect_height'] = max( 1, min( 10000, absint( $posted['desktop_aspect_height'] ?? 5 ) ) );
+			$section['mobile_display'] = in_array( $posted['mobile_display'] ?? '', array( 'full', 'crop' ), true ) ? $posted['mobile_display'] : 'full';
+			$section['mobile_aspect'] = in_array( $posted['mobile_aspect'] ?? '', array( '16/9', '21/9', '3/1', '9/5', '4/3', '3/2', '1/1', '9/16', 'custom' ), true ) ? $posted['mobile_aspect'] : '4/3';
+			$section['mobile_aspect_width'] = max( 1, min( 10000, absint( $posted['mobile_aspect_width'] ?? 4 ) ) );
+			$section['mobile_aspect_height'] = max( 1, min( 10000, absint( $posted['mobile_aspect_height'] ?? 3 ) ) );
+			$section['image_fit'] = in_array( $posted['image_fit'] ?? '', array( 'contain', 'cover' ), true ) ? $posted['image_fit'] : 'contain';
+			$section['max_width'] = max( 0, min( 2000, absint( $posted['max_width'] ?? 0 ) ) );
+			$section['align'] = in_array( $posted['align'] ?? '', array( 'start', 'center', 'end' ), true ) ? $posted['align'] : 'center';
+			$section['radius'] = max( 0, min( 100, absint( $posted['radius'] ?? 0 ) ) );
 			break;
 
 		case 'spacer':

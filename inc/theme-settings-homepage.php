@@ -429,13 +429,43 @@ function jluxe_render_homepage_section_content( array $section ): void {
 			if ( ! empty( $section['title'] ) ) { echo '<section class="jluxe-home-section"><' . $tag . '>' . esc_html( $section['title'] ) . '</' . $tag . '></section>'; }
 			break;
 		case 'image':
-			if ( empty( $section['image_id'] ) ) { break; }
-			echo '<section class="jluxe-home-section">';
+			$image_id = absint( $section['image_id'] ?? 0 );
+			if ( ! $image_id ) { break; }
+			$size = 'jluxe-uncropped-1280';
+			$sizes = 'calc(100vw - 24px)';
+			$image = jluxe_get_responsive_attachment_image( $image_id, $size, $sizes );
+			if ( empty( $image['src'] ) ) { break; }
+			$mobile_id = absint( $section['mobile_image_id'] ?? 0 );
+			$mobile = $mobile_id && $mobile_id !== $image_id ? jluxe_get_responsive_attachment_image( $mobile_id, 'jluxe-uncropped-960', $sizes ) : array();
+			$image = jluxe_homepage_prepare_banner_image( $image, $image_id );
+			$has_mobile = ! empty( $mobile['src'] );
+			if ( $has_mobile ) {
+				$mobile = jluxe_homepage_prepare_banner_image( $mobile, $mobile_id );
+			}
+			$display = in_array( $section['mobile_display'] ?? 'full', array( 'full', 'crop' ), true ) ? $section['mobile_display'] : 'full';
+			$fit = 'cover' === ( $section['image_fit'] ?? '' ) ? 'cover' : 'contain';
+			$aspect_item = array(
+				'desktop_aspect' => $section['desktop_aspect'] ?? 'original',
+				'desktop_aspect_width' => $section['desktop_aspect_width'] ?? 16,
+				'desktop_aspect_height' => $section['desktop_aspect_height'] ?? 5,
+				'mobile_aspect' => $section['mobile_aspect'] ?? '4/3',
+				'mobile_aspect_width' => $section['mobile_aspect_width'] ?? 4,
+				'mobile_aspect_height' => $section['mobile_aspect_height'] ?? 3,
+			);
+			$desktop_aspect = jluxe_homepage_banner_aspect_ratio( $aspect_item, 'desktop_aspect', '16/9', $image, $image_id );
+			$mobile_aspect = 'crop' === $display ? jluxe_homepage_banner_aspect_ratio( $aspect_item, 'mobile_aspect', '4/3', $has_mobile ? $mobile : $image, $has_mobile ? $mobile_id : $image_id ) : ( $has_mobile ? jluxe_homepage_attachment_aspect( $mobile, $mobile_id, $desktop_aspect ) : $desktop_aspect );
+			$max_width = max( 0, min( 2000, absint( $section['max_width'] ?? 0 ) ) );
+			$align = array( 'start' => 'flex-start', 'end' => 'flex-end', 'center' => 'center' )[ $section['align'] ?? 'center' ] ?? 'center';
+			$radius = max( 0, min( 100, absint( $section['radius'] ?? 0 ) ) );
+			$style = '--jluxe-standalone-image-aspect:' . $desktop_aspect . ';--jluxe-standalone-image-mobile-aspect:' . $mobile_aspect . ';--jluxe-standalone-image-max-width:' . ( $max_width ? $max_width . 'px' : '100%' ) . ';--jluxe-standalone-image-align:' . $align . ';--jluxe-standalone-image-radius:' . $radius . 'px;';
 			$url = esc_url( $section['url'] ?? '' );
-			if ( $url ) { echo '<a href="' . $url . '">'; }
-			echo wp_get_attachment_image( absint( $section['image_id'] ), 'large', false, array( 'alt' => $section['alt'] ?? '', 'style' => 'max-width:100%;height:auto;display:inline-block' ) );
+			echo '<section class="jluxe-home-section"><div class="jluxe-home-standalone-image" style="' . esc_attr( $style ) . '">';
+			if ( $url ) { echo '<a href="' . $url . '"' . ( ! empty( $section['new_tab'] ) ? ' target="_blank" rel="noopener noreferrer"' : '' ) . '>'; }
+			if ( $has_mobile ) { echo '<picture><source media="(max-width: 639px)"' . ( ! empty( $mobile['srcset'] ) ? jluxe_responsive_image_attributes( $mobile ) : ' srcset="' . esc_attr( $mobile['src'] ) . '"' ) . '>'; }
+			echo '<img src="' . esc_url( $image['src'] ) . '"' . jluxe_responsive_image_attributes( $image ) . ' alt="' . esc_attr( $section['alt'] ?? '' ) . '" class="jluxe-home-standalone-image__media jluxe-home-standalone-image--' . esc_attr( $fit ) . ' jluxe-home-standalone-image--mobile-' . esc_attr( $display ) . '" ' . jluxe_lazy_attr() . ' />';
+			if ( $has_mobile ) { echo '</picture>'; }
 			if ( $url ) { echo '</a>'; }
-			echo '</section>';
+			echo '</div></section>';
 			break;
 		case 'button':
 			$url = esc_url( $section['url'] ?? '' );

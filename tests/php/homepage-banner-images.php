@@ -13,6 +13,7 @@ function jluxe_banner_image_check( bool $condition, string $message ): void {
 }
 
 $GLOBALS['attachment_urls'][71001] = 'https://shop.test/uploads/banner-original.webp';
+$GLOBALS['attachment_metadata'][71001] = array( 'width' => 1920, 'height' => 600 );
 $square_candidates = array(
 	'src'    => 'https://shop.test/uploads/banner-original.webp',
 	'srcset' => 'https://shop.test/uploads/banner-original.webp 600w, https://shop.test/uploads/banner-300x300.webp 300w, https://shop.test/uploads/banner-150x150.webp 150w',
@@ -20,8 +21,8 @@ $square_candidates = array(
 );
 $wide_image = jluxe_homepage_prepare_banner_image( $square_candidates, 71001, '16/5' );
 jluxe_banner_image_check(
-	'https://shop.test/uploads/banner-original.webp' === $wide_image['src'] && '' === $wide_image['srcset'] && '' === $wide_image['sizes'],
-	'a 16:5 banner falls back to its original when WordPress offers square thumbnail candidates'
+	'https://shop.test/uploads/banner-original.webp' === $wide_image['src'] && 'https://shop.test/uploads/banner-original.webp 600w' === $wide_image['srcset'] && '100vw' === $wide_image['sizes'],
+	'a 16:5 banner keeps its uncropped original candidate while filtering square thumbnail candidates'
 );
 
 $valid_wide_candidates = array(
@@ -43,8 +44,8 @@ $undimensioned_original = array(
 );
 jluxe_banner_image_check(
 	$undimensioned_original === jluxe_homepage_prepare_banner_image( $undimensioned_original, 71006, '16/5' ) &&
-	'' === jluxe_homepage_prepare_banner_image( $undimensioned_original, 71006, '1/1' )['srcset'],
-	'an undimensioned original srcset entry is checked against the uploaded file metadata too'
+	'https://shop.test/uploads/original-1920x600.webp 1920w' === jluxe_homepage_prepare_banner_image( $undimensioned_original, 71006, '1/1' )['srcset'],
+	'an undimensioned original srcset entry is checked against uploaded dimensions, independently of the selected frame ratio'
 );
 $unknown_candidate = array( 'src' => 'https://shop.test/uploads/cdn-generated.webp', 'srcset' => 'https://cdn.test/image.webp 600w', 'sizes' => '100vw' );
 $unknown_fallback = jluxe_homepage_prepare_banner_image( $unknown_candidate, 71006, '16/5' );
@@ -54,6 +55,7 @@ jluxe_banner_image_check(
 );
 
 $GLOBALS['attachment_urls'][71002] = 'https://shop.test/uploads/banner-mobile.webp';
+$GLOBALS['attachment_metadata'][71002] = array( 'width' => 900, 'height' => 1200 );
 $mobile_candidates = array(
 	'src'    => 'https://shop.test/uploads/banner-mobile.webp',
 	'srcset' => 'https://shop.test/uploads/banner-mobile-300x300.webp 300w, https://shop.test/uploads/banner-mobile-150x150.webp 150w',
@@ -67,6 +69,7 @@ jluxe_banner_image_check(
 
 // A saved three-banner section with only one usable image is a single wide banner.
 $GLOBALS['attachment_urls'][71003] = 'https://shop.test/uploads/banner-original-1920x600.webp';
+$GLOBALS['attachment_metadata'][71003] = array( 'width' => 1920, 'height' => 600 );
 $GLOBALS['attachment_image_urls'][71003] = array( 'jluxe-uncropped-1280' => 'https://shop.test/uploads/banner-square-600x600.webp' );
 $GLOBALS['attachment_srcsets'][71003] = array( 'jluxe-uncropped-1280' => 'https://shop.test/uploads/banner-square-600x600.webp 600w, https://shop.test/uploads/banner-square-300x300.webp 300w' );
 $GLOBALS['attachment_image_sources'][71003] = array( 'https://shop.test/uploads/banner-square-600x600.webp', 600, 600, true );
@@ -80,7 +83,7 @@ jluxe_render_homepage_banners(
 );
 $single_banner_html = (string) ob_get_clean();
 jluxe_banner_image_check(
-	false !== strpos( $single_banner_html, '--jluxe-home-banner-aspect:16/5;--jluxe-home-banner-mobile-aspect:16/5' ) &&
+	false !== strpos( $single_banner_html, '--jluxe-home-banner-aspect:1920/600;--jluxe-home-banner-mobile-aspect:1920/600' ) &&
 	false !== strpos( $single_banner_html, 'src="https://shop.test/uploads/banner-original-1920x600.webp"' ) &&
 	false === strpos( $single_banner_html, 'srcset=' ) && false === strpos( $single_banner_html, 'group-hover:scale-105' ) &&
 	false !== strpos( $single_banner_html, 'jluxe-home-banner--no-zoom' ) &&
@@ -137,7 +140,7 @@ jluxe_render_homepage_banners(
 );
 $single_reflow_html = (string) ob_get_clean();
 jluxe_banner_image_check(
-	false !== strpos( $single_reflow_html, '--jluxe-home-banner-aspect:16/5;--jluxe-home-banner-mobile-aspect:16/5' ) &&
+	false !== strpos( $single_reflow_html, '--jluxe-home-banner-aspect:1920/600;--jluxe-home-banner-mobile-aspect:1920/600' ) &&
 	false === strpos( $single_reflow_html, 'sm:grid-cols-' ) &&
 	false !== strpos( $single_reflow_html, 'src="https://shop.test/uploads/one-wide-1920x600.webp"' ),
 	'one active banner renders as a full-width 16:5 item regardless of the saved three-banner section type'
@@ -154,7 +157,8 @@ jluxe_render_homepage_banners(
 $two_banner_html = (string) ob_get_clean();
 jluxe_banner_image_check(
 	false !== strpos( $two_banner_html, 'sm:grid-cols-2' ) &&
-	2 === substr_count( $two_banner_html, '--jluxe-home-banner-aspect:9/5;--jluxe-home-banner-mobile-aspect:9/5' ) &&
+	1 === substr_count( $two_banner_html, '--jluxe-home-banner-aspect:1920/600;--jluxe-home-banner-mobile-aspect:1920/600' ) &&
+	1 === substr_count( $two_banner_html, '--jluxe-home-banner-aspect:900/500;--jluxe-home-banner-mobile-aspect:900/500' ) &&
 	2 === substr_count( $two_banner_html, 'jluxe-home-banner--mobile-full-image' ),
 	'two banners use a two-column 9:5 desktop grid and retain full proportions when stacked on mobile'
 );
@@ -165,7 +169,8 @@ jluxe_render_homepage_banners(
 $two_reflow_html = (string) ob_get_clean();
 jluxe_banner_image_check(
 	false !== strpos( $two_reflow_html, 'sm:grid-cols-2' ) &&
-	false !== strpos( $two_reflow_html, '--jluxe-home-banner-aspect:9/5;--jluxe-home-banner-mobile-aspect:9/5' ),
+	false !== strpos( $two_reflow_html, '--jluxe-home-banner-aspect:1920/600;--jluxe-home-banner-mobile-aspect:1920/600' ) &&
+	false !== strpos( $two_reflow_html, '--jluxe-home-banner-aspect:900/500;--jluxe-home-banner-mobile-aspect:900/500' ),
 	'two remaining images in a three-banner section reflow to the two-banner ratio instead of staying square'
 );
 
@@ -180,7 +185,9 @@ jluxe_render_homepage_banners(
 $three_banner_html = (string) ob_get_clean();
 jluxe_banner_image_check(
 	false !== strpos( $three_banner_html, 'sm:grid-cols-3' ) &&
-	3 === substr_count( $three_banner_html, '--jluxe-home-banner-aspect:1/1;--jluxe-home-banner-mobile-aspect:1/1' ) &&
+	1 === substr_count( $three_banner_html, '--jluxe-home-banner-aspect:1920/600;--jluxe-home-banner-mobile-aspect:1920/600' ) &&
+	1 === substr_count( $three_banner_html, '--jluxe-home-banner-aspect:900/500;--jluxe-home-banner-mobile-aspect:900/500' ) &&
+	1 === substr_count( $three_banner_html, '--jluxe-home-banner-aspect:600/600;--jluxe-home-banner-mobile-aspect:600/600' ) &&
 	3 === substr_count( $three_banner_html, 'jluxe-home-banner--mobile-full-image' ),
 	'three banners use three square desktop cells and show each complete image on mobile by default'
 );
@@ -192,7 +199,7 @@ jluxe_render_homepage_banners(
 );
 $mobile_crop_html = (string) ob_get_clean();
 jluxe_banner_image_check(
-	false !== strpos( $mobile_crop_html, '--jluxe-home-banner-aspect:16/5;--jluxe-home-banner-mobile-aspect:4/3' ) &&
+	false !== strpos( $mobile_crop_html, '--jluxe-home-banner-aspect:1920/600;--jluxe-home-banner-mobile-aspect:4/3' ) &&
 	false !== strpos( $mobile_crop_html, 'calc(240.0000vw - 57.60px)' ) &&
 	false !== strpos( $mobile_crop_html, 'jluxe-home-banner--mobile-crop-image' ) &&
 	false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), '.jluxe-home-banner--mobile-crop-image .jluxe-home-media{object-fit:cover!important;transform:none!important}' ),
@@ -231,4 +238,43 @@ jluxe_banner_image_check(
 	false !== strpos( $banner_editor_source, 'نسبت قاب دسکتاپ' ) && false !== strpos( $banner_editor_source, 'نمایش موبایل' ) &&
 	false !== strpos( $banner_admin_script, 'syncBannerCustomAspectFields' ),
 	'banner controls stay simple: desktop aspect, optional custom dimensions, and a two-choice mobile mode'
+);
+
+// Standalone image sections use uncropped responsive media and their own desktop/mobile layout controls.
+$asset_fixture( 71030, 'jluxe-uncropped-1280', 'https://shop.test/uploads/standalone-1920x600.webp', 1920, 600 );
+$asset_fixture( 71031, 'jluxe-uncropped-960', 'https://shop.test/uploads/standalone-mobile-900x1200.webp', 900, 1200 );
+$standalone = jluxe_sanitize_homepage_section(
+	array(
+		'type' => 'image',
+		'image_id' => 71030,
+		'mobile_image_id' => 71031,
+		'alt' => 'Decorative banner',
+		'url' => 'https://example.test/collection',
+		'new_tab' => '1',
+		'desktop_aspect' => 'custom',
+		'desktop_aspect_width' => '1920',
+		'desktop_aspect_height' => '600',
+		'mobile_display' => 'crop',
+		'mobile_aspect' => 'custom',
+		'mobile_aspect_width' => '3',
+		'mobile_aspect_height' => '4',
+		'image_fit' => 'cover',
+		'max_width' => '1200',
+		'align' => 'end',
+		'radius' => '18',
+	)
+);
+ob_start();
+jluxe_render_homepage_section_content( $standalone );
+$standalone_html = (string) ob_get_clean();
+jluxe_banner_image_check(
+	'1920' === (string) $standalone['desktop_aspect_width'] && '3' === (string) $standalone['mobile_aspect_width'] &&
+	false !== strpos( $standalone_html, 'jluxe-home-standalone-image' ) &&
+	false !== strpos( $standalone_html, 'alt="Decorative banner"' ) &&
+	false !== strpos( $standalone_html, 'target="_blank" rel="noopener noreferrer"' ) &&
+	false !== strpos( $standalone_html, '--jluxe-standalone-image-aspect:1920/600' ) &&
+	false !== strpos( $standalone_html, '--jluxe-standalone-image-mobile-aspect:3/4' ) &&
+	false !== strpos( $standalone_html, 'jluxe-home-standalone-image--mobile-crop' ) &&
+	false !== strpos( $standalone_html, 'standalone-mobile-900x1200.webp' ),
+	'standalone image sanitizes responsive controls and renders uncropped responsive desktop/mobile sources, alt text, link, alignment and radius settings'
 );

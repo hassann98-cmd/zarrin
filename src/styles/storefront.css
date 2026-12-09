@@ -9392,3 +9392,34 @@ html.jluxe-lite .jluxe-product-card,html.jluxe-lite .jluxe-product-card:hover,ht
 }
 @keyframes jluxe-qspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .jluxe-product-card-cta.add_to_cart_button[aria-busy="true"]::after { animation-duration: 1.4s; } }
+
+.jluxe-home-standalone-image {
+  display: flex;
+  justify-content: var(--jluxe-standalone-image-align, center);
+  width: 100%;
+}
+.jluxe-home-standalone-image > a,
+.jluxe-home-standalone-image > picture,
+.jluxe-home-standalone-image > img { display: block; width: min(100%, var(--jluxe-standalone-image-max-width, 100%)); }
+.jluxe-home-standalone-image > a > picture { display: block; }
+.jluxe-home-standalone-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  aspect-ratio: var(--jluxe-standalone-image-aspect, auto);
+  object-fit: contain;
+  border-radius: var(--jluxe-standalone-image-radius, 0);
+}
+.jluxe-home-standalone-image img.jluxe-home-standalone-image--cover { height: auto; object-fit: cover; }
+@media (max-width: 639px) {
+  .jluxe-home-standalone-image img { aspect-ratio: var(--jluxe-standalone-image-mobile-aspect, var(--jluxe-standalone-image-aspect, auto)); }
+  .jluxe-home-standalone-image img.jluxe-home-standalone-image--mobile-full { height: auto; object-fit: contain; }
+  .jluxe-home-standalone-image img.jluxe-home-standalone-image--mobile-crop { height: auto; object-fit: cover; }
+}
+
+/* Keep mobile art direction in the shared stylesheet; route-home owns desktop zoom behavior. */
+@media (max-width: 639px) {
+  .jluxe-home-banner--mobile-full-image .jluxe-home-media { object-fit: contain !important; transform: none !important; }
+  .jluxe-home-banner--mobile-crop-image .jluxe-home-media { object-fit: cover !important; transform: none !important; }
+}
