@@ -269,6 +269,13 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 		<?php endif; ?>
 
 	<?php else : ?>
-		<p class="text-body text-text-secondary">سفارشی یافت نشد.</p>
+		<div class="flex flex-col items-center gap-4 rounded-2xl border border-border bg-surface px-6 py-12 text-center">
+			<h1 class="text-h3 font-bold text-foreground">اطلاعات سفارش در این لینک یافت نشد</h1>
+			<p class="max-w-md text-body text-text-secondary">احتمالاً لینک پیگیری ناقص است یا نشست خرید منقضی شده است. می‌توانید وضعیت سفارش خود را از بخش پیگیری سفارش یا حساب کاربری مشاهده کنید.</p>
+			<div class="mt-2 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+				<a href="<?php echo esc_url( jluxe_route_url( 'thankyou_orders' ) ); ?>" class="flex h-11 items-center justify-center rounded-xl bg-primary px-6 text-button text-primary-foreground transition-colors hover:bg-primary-hover">پیگیری سفارش</a>
+				<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="flex h-11 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">بازگشت به فروشگاه</a>
+			</div>
+		</div>
 	<?php endif; ?>
 </div>

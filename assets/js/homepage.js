@@ -857,6 +857,100 @@
 		});
 	}
 
+	function initTabbedProducts() {
+		document.querySelectorAll("[data-jluxe-tabbed-products]").forEach(function (root) {
+			var tabs = Array.prototype.slice.call(root.querySelectorAll("[data-jluxe-tp-tab]"));
+			var panels = Array.prototype.slice.call(root.querySelectorAll("[data-jluxe-tp-panel]"));
+			var viewAllLink = root.querySelector("[data-jluxe-tp-view-all]");
+			if (!tabs.length || !panels.length) return;
+
+			function activate(index, moveFocus) {
+				var activeIndex = Math.max(0, Math.min(tabs.length - 1, index));
+				tabs.forEach(function (tab, i) {
+					var isSelected = i === activeIndex;
+					tab.classList.toggle("is-active", isSelected);
+					tab.setAttribute("aria-selected", isSelected ? "true" : "false");
+					tab.setAttribute("tabindex", isSelected ? "0" : "-1");
+				});
+				panels.forEach(function (panel, i) {
+					var isActive = i === activeIndex;
+					panel.classList.toggle("is-active", isActive);
+					if (isActive) panel.removeAttribute("hidden");
+					else panel.setAttribute("hidden", "");
+				});
+				var activeTab = tabs[activeIndex];
+				if (viewAllLink && activeTab) {
+					var nextUrl = activeTab.getAttribute("data-view-all-url");
+					var nextLabel = activeTab.getAttribute("data-view-all-label");
+					if (nextUrl) viewAllLink.setAttribute("href", nextUrl);
+					if (nextLabel) viewAllLink.setAttribute("aria-label", nextLabel);
+				}
+				if (moveFocus && activeTab && activeTab.focus) activeTab.focus();
+				window.dispatchEvent(new Event("resize"));
+			}
+
+			tabs.forEach(function (tab, i) {
+				tab.addEventListener("click", function () { activate(i, false); });
+				tab.addEventListener("keydown", function (event) {
+					var next = null;
+					if (event.key === "ArrowLeft") next = (i + 1) % tabs.length;
+					else if (event.key === "ArrowRight") next = (i - 1 + tabs.length) % tabs.length;
+					else if (event.key === "Home") next = 0;
+					else if (event.key === "End") next = tabs.length - 1;
+					if (next !== null) {
+						event.preventDefault();
+						activate(next, true);
+					}
+				});
+			});
+		});
+	}
+
+	function initCountdownDeals() {
+		var faMap = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+		function toFaPad(num, minDigits) {
+			var str = String(Math.max(0, Math.floor(num)));
+			while (str.length < minDigits) str = "0" + str;
+			return str.replace(/\d/g, function (d) { return faMap[Number(d)]; });
+		}
+		document.querySelectorAll("[data-jluxe-countdown]").forEach(function (section) {
+			var endSec = parseInt(section.getAttribute("data-end-ts"), 10) || 0;
+			if (!endSec) return;
+			var timerEl = section.querySelector("[data-jluxe-cd-timer]");
+			var expiredEl = section.querySelector("[data-jluxe-cd-expired]");
+			var behavior = section.getAttribute("data-expire-behavior") || "hide";
+			var daysEl = section.querySelector("[data-cd-days]");
+			var hoursEl = section.querySelector("[data-cd-hours]");
+			var minsEl = section.querySelector("[data-cd-minutes]");
+			var secsEl = section.querySelector("[data-cd-seconds]");
+			var interval = 0;
+
+			function tick() {
+				var diff = Math.floor((endSec * 1000 - Date.now()) / 1000);
+				if (diff <= 0) {
+					if (interval) window.clearInterval(interval);
+					if (behavior === "hide") {
+						section.hidden = true;
+						return;
+					}
+					if (timerEl) timerEl.hidden = true;
+					if (expiredEl) expiredEl.hidden = false;
+					return;
+				}
+				var days = Math.floor(diff / 86400);
+				var hours = Math.floor((diff % 86400) / 3600);
+				var mins = Math.floor((diff % 3600) / 60);
+				var secs = diff % 60;
+				if (daysEl) daysEl.textContent = toFaPad(days, 1);
+				if (hoursEl) hoursEl.textContent = toFaPad(hours, 2);
+				if (minsEl) minsEl.textContent = toFaPad(mins, 2);
+				if (secsEl) secsEl.textContent = toFaPad(secs, 2);
+			}
+			tick();
+			interval = window.setInterval(tick, 1000);
+		});
+	}
+
 	function whenDocumentReady(callback) {
 		if ("loading" === document.readyState) {
 			document.addEventListener("DOMContentLoaded", callback, { once: true });
@@ -869,6 +963,8 @@
 		initHomeReveal();
 		initStories();
 		initBrandVideoCampaigns();
+		initTabbedProducts();
+		initCountdownDeals();
 		initSliders("[data-jluxe-banner-slider]");
 		// R89 — هیرو حالا assets/js/hero-slider.js است (افکت‌ها، حلقه، کشیدن).
 		initScrollArrows();

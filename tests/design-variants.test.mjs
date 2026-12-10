@@ -222,9 +222,11 @@ test("R367 neumorphism is an opt-in, fully scoped site skin with a saved one-ste
     assert.ok(neumorphismCss.includes(`body.jluxe-design-neumorphism ${selector}`), `neumorphism styling covers ${selector}`);
   }
   assert.match(neumorphismCss, /body\.jluxe-design-neumorphism :focus-visible/);
-  assert.match(neumorphismCss, /--neu-accent:\s*#362EFF/i);
+  assert.match(neumorphismCss, /--neu-accent:\s*hsl\(var\(--primary\)\)/i);
   assert.match(neumorphismCss, /--neu-bg:\s*#DDE5E8/i);
-  assert.match(neumorphismCss, /--neu-accent-gradient:\s*linear-gradient\(110deg, #176CC1 0%, #362EFF 100%\)/i);
+  assert.match(neumorphismCss, /--neu-accent-gradient:\s*linear-gradient\(110deg, hsl\(var\(--primary-hover\)\) 0%, hsl\(var\(--primary\)\) 100%\)/i);
+  assert.match(neumorphismCss, /--neu-muted-ink:\s*#49525c/i);
+  assert.doesNotMatch(neumorphismCss, /#362EFF|#176CC1|#3024D8/i);
   assert.match(neumorphismCss, /@media \(prefers-reduced-motion: reduce\)/);
   assert.doesNotMatch(neumorphismCss, /ul\.products li\.product/);
   assert.match(canvaCss, /\.jluxe-design-canva-home/);

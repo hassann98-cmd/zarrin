@@ -112,3 +112,13 @@ html.jluxe-lite .jluxe-auth-screen > .jluxe-auth-card { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .jluxe-auth-success, .jluxe-auth-success-progress > span { animation: none; }
 }
+
+.jluxe-auth-otp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+  margin-top: .1rem;
+}
+.jluxe-auth-text-button:disabled { opacity: .55; cursor: default; }

@@ -5,7 +5,7 @@
  * از WC()->cart واقعی.
  *
  * @see woocommerce/templates/checkout/review-order.php (نسخه‌ی اصلی)
- * @version 11.2.0
+ * @version 11.2.2
  */
 
 defined( 'ABSPATH' ) || exit;

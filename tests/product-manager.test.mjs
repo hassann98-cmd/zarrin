@@ -304,7 +304,7 @@ test("product table exposes featured, regular/sale price, stock toggle, quantity
   assert.equal(row.children.length, 7, "product cells align with the seven table headings");
   const actionControls = row.querySelector(".jluxe-pm-actions-controls");
   assert.ok(actionControls, "product actions are grouped in a layout wrapper");
-  assert.equal(actionControls.querySelectorAll("button").length, 1, "simple products expose one consistently aligned action");
+  assert.equal(actionControls.querySelectorAll("button").length, 2, "simple products expose organization and AI-content actions in one aligned group");
   assert.ok(row.querySelector("[data-pm-inline-field='regularPrice']"));
   assert.ok(row.querySelector("[data-pm-inline-field='salePrice']"));
   assert.ok(row.querySelector("[data-pm-inline-field='featured']"));
@@ -442,8 +442,8 @@ test("product stripes alternate by product and expanded variations inherit their
   assert.equal(rows[2].classList.contains("is-alt"), false, "the third product returns to the base surface");
   assert.equal(
     rows[1].querySelectorAll(".jluxe-pm-actions-controls > button").length,
-    2,
-    "variable products group both available actions together",
+    3,
+    "variable products group the variation, organization, and AI-content actions together",
   );
 
   rows[1].querySelector("[data-pm-variations-toggle='202']").click();

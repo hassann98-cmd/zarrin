@@ -21,6 +21,9 @@ if ( ! function_exists( 'get_edit_post_link' ) ) {
 if ( ! function_exists( 'add_menu_page' ) ) {
 	function add_menu_page( ...$args ) { $GLOBALS['product_manager_menu_page'] = $args; return 'toplevel_page_' . $args[3]; }
 }
+if ( ! function_exists( 'add_submenu_page' ) ) {
+	function add_submenu_page( ...$args ) { $GLOBALS['product_manager_menu_page'] = $args; return 'product_page_' . $args[4]; }
+}
 if ( ! function_exists( 'wp_set_object_terms' ) ) {
 	function wp_set_object_terms( $object_id, $terms, $taxonomy, $append = false ) {
 		$GLOBALS['product_manager_object_terms'][ (int) $object_id ][ $taxonomy ] = array_map( 'absint', (array) $terms );
@@ -260,8 +263,8 @@ $GLOBALS['inline_styles'] = array();
 $GLOBALS['product_manager_menu_page'] = array();
 jluxe_product_manager_register_page();
 product_manager_check(
-	isset( $GLOBALS['product_manager_menu_page'][3] ) && JLUXE_PRODUCT_MANAGER_PAGE === $GLOBALS['product_manager_menu_page'][3] && 'edit_products' === $GLOBALS['product_manager_menu_page'][2],
-	'product manager is registered as its own top-level admin page with product-edit permission'
+	isset( $GLOBALS['product_manager_menu_page'][4] ) && 'edit.php?post_type=product' === $GLOBALS['product_manager_menu_page'][0] && JLUXE_PRODUCT_MANAGER_PAGE === $GLOBALS['product_manager_menu_page'][4] && 'edit_products' === $GLOBALS['product_manager_menu_page'][3],
+	'product manager is registered under the WooCommerce products menu with product-edit permission'
 );
 ob_start();
 jluxe_product_manager_render_page();

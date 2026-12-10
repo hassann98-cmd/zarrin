@@ -360,7 +360,7 @@ $jluxe_contact_page_schema = array(
 	'name'      => '' !== trim( $jluxe_page_title ) ? $jluxe_page_title : 'تماس با ما',
 	'mainEntity' => $jluxe_organization_schema,
 );
-if ( function_exists( 'jluxe_jsonld_encode' ) ) {
+if ( function_exists( 'jluxe_jsonld_encode' ) && ( ! function_exists( 'jluxe_seo_plugin_is_active' ) || ! jluxe_seo_plugin_is_active() ) ) {
 	echo '<script type="application/ld+json">' . jluxe_jsonld_encode( $jluxe_contact_page_schema ) . '</script>' . "\n";
 }
 

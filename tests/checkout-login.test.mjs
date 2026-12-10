@@ -164,9 +164,9 @@ test("province and city are the real WooCommerce fields inside the accordion", (
 
 test("accordion collects landline (not email) and billing section is hidden for logged-in users", () => {
   const php = read("inc/checkout-login.php");
-  // 1.7.359: برچسب فیلد «تلفن» است (نه «تلفن ثابت») ولی نام فیلد landline می‌ماند.
-  assert.match(php, /<label for="jluxe-new-address-landline">تلفن<\/label>/);
-  assert.doesNotMatch(php, /<label for="jluxe-new-address-landline">تلفن ثابت<\/label>/);
+  // The landline field stays explicitly identified as optional fixed-line telephone.
+  assert.match(php, /<label for="jluxe-new-address-landline">تلفن ثابت <span class="jluxe-checkout-addresses__optional">\(اختیاری\)<\/span><\/label>/);
+  assert.doesNotMatch(php, /<label for="jluxe-new-address-landline">تلفن<\/label>/);
   assert.match(php, /data-jluxe-new-field="landline"/);
   assert.match(php, /billing_landline/);
   assert.doesNotMatch(php, /jluxe-new-address-email/);

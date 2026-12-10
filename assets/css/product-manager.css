@@ -2213,3 +2213,151 @@ body.jluxe-pm-modal-open {
 		scroll-behavior: auto !important;
 	}
 }
+
+.jluxe-pm-results-meta,
+.jluxe-pm-batch-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+
+.jluxe-pm-select-all-label,
+.jluxe-pm-batch-mode {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--pm-ink);
+}
+
+.jluxe-pm-selected-count {
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var(--pm-soft);
+	border: 1px solid var(--pm-border-strong);
+	color: var(--pm-primary-dark);
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.jluxe-pm-row-select {
+	flex: 0 0 auto;
+	margin: 0 !important;
+}
+
+.jluxe-pm-seo-pill {
+	display: inline-flex;
+	align-items: center;
+	padding: 1px 7px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 650;
+	border: 1px solid transparent;
+}
+
+.jluxe-pm-seo-pill.is-good {
+	background: #ecfdf5;
+	border-color: #a7f3d0;
+	color: #065f46;
+}
+
+.jluxe-pm-seo-pill.is-mid {
+	background: #fffbeb;
+	border-color: #fde68a;
+	color: #92400e;
+}
+
+.jluxe-pm-seo-pill.is-low {
+	background: #fef2f2;
+	border-color: #fecaca;
+	color: #991b1b;
+}
+
+.jluxe-pm-editor-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 10px 18px 0;
+	border-bottom: 1px solid var(--pm-border);
+	background: #fafbfc;
+}
+
+.jluxe-pm-editor-tab {
+	padding: 8px 14px;
+	border: 1px solid transparent;
+	border-bottom: 0;
+	border-radius: 8px 8px 0 0;
+	background: transparent;
+	color: var(--pm-muted);
+	font-size: 12.5px;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+.jluxe-pm-editor-tab.is-active {
+	background: #fff;
+	border-color: var(--pm-border);
+	color: var(--pm-primary);
+	box-shadow: 0 1px 0 #fff;
+	margin-bottom: -1px;
+}
+
+.jluxe-pm-form-grid {
+	display: grid;
+	gap: 12px;
+}
+
+.jluxe-pm-field-group {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.jluxe-pm-field-group label {
+	font-size: 12px;
+	font-weight: 650;
+	color: var(--pm-ink);
+}
+
+.jluxe-pm-field-group input[type="text"],
+.jluxe-pm-field-group textarea,
+.jluxe-pm-field-group select {
+	width: 100%;
+	padding: 7px 10px;
+	border: 1px solid var(--pm-border-strong);
+	border-radius: 7px;
+	background: #fff;
+	font-size: 12.5px;
+}
+
+.jluxe-pm-faq-list {
+	display: grid;
+	gap: 8px;
+}
+
+.jluxe-pm-faq-row {
+	display: grid;
+	gap: 6px;
+	padding: 10px;
+	border: 1px solid var(--pm-border);
+	border-radius: 8px;
+	background: #fcfcfe;
+}
+
+.jluxe-pm-faq-row-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+}
+
+.jluxe-pm-ai-preview-box {
+	padding: 12px;
+	border: 1px solid var(--pm-border-strong);
+	border-radius: 9px;
+	background: #fdfaff;
+	display: grid;
+	gap: 10px;
+}

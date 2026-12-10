@@ -6,7 +6,7 @@
  * (با jluxe/assets/js/woocommerce.js) و استایل دورش اضافه شده.
  *
  * @see woocommerce/templates/global/quantity-input.php (نسخه‌ی اصلی)
- * @version 10.1.0
+ * @version 11.4.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -61,6 +61,13 @@ if ( ! $jluxe_bare ) :
 	 * در قدِ ردیفِ «تعداد» ایجاد می‌کرد — باگِ واقعیِ گزارش‌شده.
 	 */
 	$jluxe_qty_needs_fa_overlay = 'hidden' !== $type;
+	$jluxe_qty_extra_classes    = array_diff(
+		array_filter( array_map( 'strval', isset( $classes ) ? (array) $classes : array() ) ),
+		array( 'input-text', 'qty', 'text' )
+	);
+	$jluxe_qty_class = 'qty h-11 w-10 shrink-0 border-0 bg-transparent text-center text-small font-medium text-foreground focus:outline-none'
+		. ( $jluxe_qty_needs_fa_overlay ? ' jluxe-qty-fa-input' : '' )
+		. ( ! empty( $jluxe_qty_extra_classes ) ? ' ' . implode( ' ', $jluxe_qty_extra_classes ) : '' );
 	if ( $jluxe_qty_needs_fa_overlay ) :
 		?>
 		<span class="relative inline-flex shrink-0 items-center justify-center" data-jluxe-qty-fa-wrap>
@@ -70,10 +77,13 @@ if ( ! $jluxe_bare ) :
 		type="<?php echo esc_attr( $type ); ?>"
 		<?php echo $readonly ? 'readonly="readonly"' : ''; ?>
 		id="<?php echo esc_attr( $input_id ); ?>"
-		class="qty h-11 w-10 shrink-0 border-0 bg-transparent text-center text-small font-medium text-foreground focus:outline-none<?php echo $jluxe_qty_needs_fa_overlay ? ' jluxe-qty-fa-input' : ''; ?>"
+		class="<?php echo esc_attr( $jluxe_qty_class ); ?>"
 		name="<?php echo esc_attr( $input_name ); ?>"
 		value="<?php echo esc_attr( $input_value ); ?>"
 		aria-label="<?php esc_attr_e( 'Product quantity', 'woocommerce' ); ?>"
+		<?php if ( in_array( $type, array( 'text', 'search', 'tel', 'url', 'email', 'password' ), true ) ) : ?>
+			size="4"
+		<?php endif; ?>
 		min="<?php echo esc_attr( $min_value ); ?>"
 		<?php if ( 0 < $max_value ) : ?>
 			max="<?php echo esc_attr( $max_value ); ?>"
@@ -82,6 +92,7 @@ if ( ! $jluxe_bare ) :
 			step="<?php echo esc_attr( $step ); ?>"
 			placeholder="<?php echo esc_attr( $placeholder ); ?>"
 			inputmode="<?php echo esc_attr( $inputmode ); ?>"
+			autocomplete="<?php echo esc_attr( isset( $autocomplete ) ? $autocomplete : 'on' ); ?>"
 		<?php endif; ?>
 	/>
 	<?php if ( $jluxe_qty_needs_fa_overlay ) : ?>

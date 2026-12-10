@@ -13,6 +13,8 @@ function jluxe_homepage_section_types(): array {
 		'hero'                => 'اسلایدر هیرو',
 		'stories'             => 'نوار استوری',
 		'product_grid'        => 'گرید محصولات (جدید/تخفیف‌دار/پرفروش/ویژه)',
+		'tabbed_products'     => 'ویترین تب‌دار دسته‌بندی‌ها',
+		'countdown_deal'      => 'پیشنهاد لحظه‌ای تایمردار',
 		'category_grid'       => 'دسته‌بندی‌های محصول',
 		'category_showcase'  => 'دسته‌بندی‌های ویژه (جدید)',
 		'brand_marquee'      => 'نوار متحرک برندها',
@@ -73,21 +75,41 @@ function jluxe_render_homepage_sections(): void {
 	@media(min-width:768px) and (max-width:1023.98px){.jluxe-stack-tablet{grid-template-columns:repeat(var(--jbc-mobile,1),minmax(0,1fr))}.jluxe-design-hide-tablet{display:none!important}}
 	.jluxe-design-width-boxed{max-width:var(--jluxe-container-max,1320px);margin-inline:auto}
 	.jluxe-design-width-full>.jluxe-home-section,.jluxe-design-width-full>.jluxe-builder-container{width:100%;max-width:none!important}
-	.jluxe-design-shadow-small{box-shadow:0 2px 8px #00000012}.jluxe-design-shadow-medium{box-shadow:0 8px 24px #0000001a}.jluxe-design-shadow-large{box-shadow:0 16px 48px #00000026}
+	body .jluxe-section-shadow-none,
+	body .jluxe-section-shadow-none > .jluxe-home-section,
+	body .jluxe-section-shadow-none .jluxe-home-section,
+	body .jluxe-section-shadow-none .jluxe-home-card,
+	body .jluxe-section-shadow-none .jluxe-home-card:hover,
+	body .jluxe-section-shadow-none .jluxe-home-banner,
+	body .jluxe-section-shadow-none .jluxe-home-banner:hover,
+	body .jluxe-section-shadow-none .jluxe-home-panel,
+	body .jluxe-section-shadow-none .jluxe-home-panel:hover,
+	body .jluxe-section-shadow-none .jluxe-home-blog-card,
+	body .jluxe-section-shadow-none .jluxe-home-blog-card:hover,
+	body .jluxe-section-shadow-none .jluxe-home-trust-card,
+	body .jluxe-section-shadow-none .jluxe-home-trust-card:hover{box-shadow:none!important}
+	body .jluxe-section-shadow-small{box-shadow:0 2px 8px rgba(15, 23, 42, .08)!important}
+	body .jluxe-section-shadow-medium{box-shadow:0 8px 24px rgba(15, 23, 42, .12)!important}
+	body .jluxe-section-shadow-large{box-shadow:0 16px 48px rgba(15, 23, 42, .18)!important}
+	body .jluxe-section-shadow-wrap.jluxe-section-shadow-small > .jluxe-home-section,
+	body .jluxe-section-shadow-wrap.jluxe-section-shadow-medium > .jluxe-home-section,
+	body .jluxe-section-shadow-wrap.jluxe-section-shadow-large > .jluxe-home-section{box-shadow:none!important}
+	body .jluxe-section-shadow-delegated{box-shadow:none!important}
 	.jluxe-designed-section[style*="--jvb-text"] :is(h1,h2,h3,h4,p){color:var(--jvb-text)}
 	@keyframes jvb-enter{from{opacity:0;transform:translate(var(--jvb-x,0),var(--jvb-y,0)) scale(var(--jvb-scale,1))}to{opacity:1;transform:none}}
 	.jvb-entering{animation:jvb-enter var(--jvb-duration,600ms) both;animation-delay:var(--jvb-delay,0ms)}
 	[data-jvb-animation="fade-up"]{--jvb-y:24px}[data-jvb-animation="fade-down"]{--jvb-y:-24px}[data-jvb-animation="slide-right"]{--jvb-x:24px}[data-jvb-animation="slide-left"]{--jvb-x:-24px}[data-jvb-animation="zoom"]{--jvb-scale:.95}
 	@media(prefers-reduced-motion:reduce){.jvb-entering{animation:none!important}}
-	.jluxe-designed-section{padding:var(--jvb-pad,0);box-sizing:border-box;}
-	.jluxe-designed-section>.jluxe-home-section{margin-top:0;margin-bottom:0;}
-	@media(max-width:767.98px){.jluxe-designed-section{padding:var(--jvb-mobile-pad,0)}.jluxe-design-hide-mobile{display:none!important}}
+	.jluxe-designed-section{box-sizing:border-box;}
+	.jluxe-designed-section.jluxe-design-custom-padding{padding:var(--jvb-pad,0)}
+	@media(max-width:767.98px){.jluxe-designed-section.jluxe-design-custom-padding{padding:var(--jvb-mobile-pad,0)}.jluxe-design-hide-mobile{display:none!important}}
 	@media(min-width:768px){.jluxe-design-hide-desktop{display:none!important}}
 	.jluxe-home-section h2:not(.text-white){color:hsl(var(--foreground));}
 	.jluxe-home-section .jluxe-home-card,.jluxe-home-section .jluxe-home-panel{transition:transform .24s cubic-bezier(.2,.7,.2,1),box-shadow .24s ease,border-color .24s ease;}
 	.jluxe-home-section .jluxe-home-card:hover,.jluxe-home-section .jluxe-home-panel:hover{transform:translateY(-2px);}
 	.jluxe-home-section .jluxe-home-media{transition:transform .42s cubic-bezier(.2,.7,.2,1),filter .25s ease;}
 	.jluxe-home-section .jluxe-home-card:hover .jluxe-home-media{transform:scale(1.03);}
+	.jluxe-home-section .jluxe-home-banner--no-zoom:hover .jluxe-home-media{transform:none;}
 	@media(max-width:767.98px){.jluxe-home-scroll-arrow,.jluxe-banner-slider-arrow{box-sizing:border-box;width:40px;height:40px;min-width:40px;min-height:40px;flex:0 0 40px}.jluxe-category-grid-ref-arrow{width:40px;height:40px;min-width:40px;min-height:40px;border-radius:50%}[data-jluxe-bs-dot]{box-sizing:border-box;display:grid;place-items:center;width:24px;height:24px;min-width:24px;min-height:0;padding:0;background:transparent!important}[data-jluxe-bs-dot]::before{content:"";display:block;width:8px;height:8px;border-radius:999px;background:rgba(255,255,255,.6);transition:width .2s ease,background-color .2s ease}[data-jluxe-bs-dot][data-active="true"]::before{width:20px;background:#fff}}
 	@media(max-width:639px){.jluxe-home-section{margin-inline:auto;}}
 	@media(prefers-reduced-motion:reduce){.jluxe-home-section .jluxe-home-card,.jluxe-home-section .jluxe-home-panel,.jluxe-home-section .jluxe-home-media{transition:none!important;transform:none!important;}}
@@ -110,7 +132,9 @@ function jluxe_render_homepage_sections(): void {
 		$section_type = isset( $section['type'] ) ? sanitize_key( (string) $section['type'] ) : '';
 		echo '<div class="jvb-preview-section" data-jvb-preview-index="' . esc_attr( (string) $index ) . '" data-jvb-preview-enabled="' . ( $enabled ? 'true' : 'false' ) . '" data-jvb-preview-type="' . esc_attr( $section_type ) . '" style="display:contents">';
 		if ( ! $enabled ) {
+			echo '<div class="jvb-node-preview" data-jvb-node="' . esc_attr( (string) ( $section['id'] ?? '' ) ) . '">';
 			jluxe_visual_builder_render_preview_placeholder( $section, 'disabled' );
+			echo '</div>';
 		} else {
 			ob_start();
 			jluxe_render_homepage_section_frontend( $section );
@@ -190,6 +214,14 @@ function jluxe_enqueue_homepage_assets(): void {
 				$needs_homepage_script = 'carousel' === ( $section['layout'] ?? 'grid' );
 				break;
 
+			case 'tabbed_products':
+				$needs_homepage_script = ! empty( $section['tabs'] );
+				break;
+
+			case 'countdown_deal':
+				$needs_homepage_script = ! empty( $section['end_at'] );
+				break;
+
 			case 'special_products':
 				$needs_homepage_script = true;
 				break;
@@ -262,6 +294,40 @@ function jluxe_render_homepage_section_frontend( array $section ): void {
  echo '</div>';
 }
 
+/** Add an independent shadow class to a section root without changing its box model. */
+function jluxe_apply_homepage_section_shadow_class( string $html, string $shadow ): string {
+	if ( ! in_array( $shadow, array( 'none', 'small', 'medium', 'large' ), true ) ) {
+		return $html;
+	}
+	$shadow_class = 'jluxe-section-shadow-' . $shadow;
+	$updated      = preg_replace_callback(
+		'~<section\\b[^>]*>~i',
+		static function ( array $match ) use ( $shadow_class ): string {
+			$tag = $match[0];
+			if ( preg_match( "~\\bclass\\s*=\\s*(['\"])(.*?)\\1~is", $tag, $class_match, PREG_OFFSET_CAPTURE ) ) {
+				$class_value = trim( $class_match[2][0] );
+				$class_list  = preg_split( '/\\s+/', $class_value, -1, PREG_SPLIT_NO_EMPTY );
+				if ( ! in_array( $shadow_class, $class_list, true ) ) {
+					$class_value = trim( $class_value . ' ' . $shadow_class );
+				}
+				$quote       = $class_match[1][0];
+				$replacement = 'class=' . $quote . esc_attr( $class_value ) . $quote;
+				return substr_replace( $tag, $replacement, $class_match[0][1], strlen( $class_match[0][0] ) );
+			}
+			return substr( $tag, 0, -1 ) . ' class="' . esc_attr( $shadow_class ) . '">';
+		},
+		$html,
+		1
+	);
+	if ( null !== $updated && $updated !== $html ) {
+		return $updated;
+	}
+	if ( preg_match( '~<section\\b[^>]*>~i', $html ) ) {
+		return $html;
+	}
+	return '<div class="jluxe-section-shadow-wrap ' . esc_attr( $shadow_class ) . '">' . $html . '</div>';
+}
+
 function jluxe_render_homepage_section_styled( array $section ): void {
 	// Normalize at the output boundary; surface tones are useful independently
 	// of the optional layout/design controls and never accept arbitrary CSS.
@@ -269,17 +335,35 @@ function jluxe_render_homepage_section_styled( array $section ): void {
 	$d = $safe['design'];
 	$manual_tone_padding = $d['padding'];
 	$manual_tone_mobile_padding = $d['mobile_padding'];
+	$shadow_options = array( 'default', 'none', 'small', 'medium', 'large' );
+	$section_shadow = 'default';
+	if ( array_key_exists( 'section_shadow', $section ) ) {
+		if ( is_string( $section['section_shadow'] ) && in_array( $section['section_shadow'], $shadow_options, true ) ) {
+			$section_shadow = $section['section_shadow'];
+		}
+	} elseif ( ! empty( $section['design_enabled'] ) && is_array( $section['design'] ?? null ) ) {
+		$legacy_shadow = $section['design']['shadow'] ?? null;
+		if ( is_string( $legacy_shadow ) && in_array( $legacy_shadow, array( 'none', 'small', 'medium', 'large' ), true ) ) {
+			$section_shadow = $legacy_shadow;
+		}
+	}
 	ob_start();
 	jluxe_render_homepage_section_content( $section );
 	$content = (string) ob_get_clean();
+	if ( 'default' !== $section_shadow ) {
+		$content = jluxe_apply_homepage_section_shadow_class( $content, $section_shadow );
+	}
 	$visible_content = preg_replace( '#<(style|script)\b[^>]*>.*?</\1\s*>#is', '', $content );
 	$visible_content = preg_replace( '/<!--.*?-->/s', '', (string) $visible_content );
 	if ( '' === trim( (string) $visible_content ) ) {
 		return;
 	}
 	if ( empty( $section['design_enabled'] ) ) {
+		// Non-default shadows were already attached to the native section above;
+		// keep the tone wrapper shadowless to avoid double elevation.
 		if ( 'transparent' === $d['surface_tone'] ) { echo $content; return; }
-		echo '<div class="jluxe-designed-section jluxe-home-tone-wrapper" data-surface-tone="' . esc_attr( $d['surface_tone'] ) . '">';
+		$delegated_shadow_class = 'default' !== $section_shadow ? ' jluxe-section-shadow-delegated' : '';
+		echo '<div class="jluxe-designed-section jluxe-home-tone-wrapper' . $delegated_shadow_class . '" data-surface-tone="' . esc_attr( $d['surface_tone'] ) . '">';
 		echo $content; // Native section output generated above.
 		echo '</div>';
 		return;
@@ -291,9 +375,21 @@ function jluxe_render_homepage_section_styled( array $section ): void {
 		if ( 0 === $d['mobile_padding'] ) { $d['mobile_padding'] = 16; }
 		if ( 0 === $d['radius'] ) { $d['radius'] = 22; }
 	}
-	$classes = 'jluxe-designed-section' . ( $d['hide_mobile'] ? ' jluxe-design-hide-mobile' : '' ) . ( $d['hide_desktop'] ? ' jluxe-design-hide-desktop' : '' );
-	$classes .= ' jluxe-design-width-' . $d['width'] . ' jluxe-design-shadow-' . $d['shadow'] . ( $d['hide_tablet'] ? ' jluxe-design-hide-tablet' : '' ) . ' ' . $d['class_name'];
-	$style = sprintf( '--jvb-pad:%dpx;--jvb-mobile-pad:%dpx;margin-top:%dpx;margin-bottom:%dpx;border-radius:%dpx;text-align:%s;', $d['padding'], $d['mobile_padding'], $d['margin_top'], $d['margin_bottom'], $d['radius'], $d['align'] );
+	$has_custom_padding  = $d['padding'] > 0 || $d['mobile_padding'] > 0;
+	$has_custom_spacing  = $d['margin_top'] > 0 || $d['margin_bottom'] > 0;
+	$has_custom_background = '' !== $d['background'] || '' !== $d['background_image'];
+	$collapse_inner_spacing = 'transparent' !== $d['surface_tone'] || $has_custom_padding || $has_custom_spacing || $has_custom_background;
+	$classes = 'jluxe-designed-section';
+	if ( $collapse_inner_spacing ) { $classes .= ' jluxe-design-collapse-inner-spacing'; }
+	if ( $has_custom_padding ) { $classes .= ' jluxe-design-custom-padding'; }
+	if ( 'default' !== $section_shadow ) { $classes .= ' jluxe-section-shadow-delegated'; }
+	$classes .= ( $d['hide_mobile'] ? ' jluxe-design-hide-mobile' : '' ) . ( $d['hide_desktop'] ? ' jluxe-design-hide-desktop' : '' );
+	$classes .= ' jluxe-design-width-' . $d['width'] . ( $d['hide_tablet'] ? ' jluxe-design-hide-tablet' : '' ) . ' ' . $d['class_name'];
+	$style = sprintf( '--jvb-pad:%dpx;--jvb-mobile-pad:%dpx;', $d['padding'], $d['mobile_padding'] );
+	if ( $d['margin_top'] > 0 ) { $style .= 'margin-top:' . $d['margin_top'] . 'px;'; }
+	if ( $d['margin_bottom'] > 0 ) { $style .= 'margin-bottom:' . $d['margin_bottom'] . 'px;'; }
+	if ( $d['radius'] > 0 ) { $style .= 'border-radius:' . $d['radius'] . 'px;'; }
+	if ( 'start' !== $d['align'] ) { $style .= 'text-align:' . $d['align'] . ';'; }
 	if ( $manual_tone_padding > 0 ) { $style .= '--jluxe-home-tone-padding:' . $manual_tone_padding . 'px;--jluxe-home-tone-padding-block:' . $manual_tone_padding . 'px;'; }
 	if ( $manual_tone_mobile_padding > 0 ) { $style .= '--jluxe-home-tone-mobile-padding:' . $manual_tone_mobile_padding . 'px;--jluxe-home-tone-mobile-padding-block:' . $manual_tone_mobile_padding . 'px;'; }
 	if ( $d['background'] ) { $style .= 'background-color:' . $d['background'] . ';'; }
@@ -327,6 +423,14 @@ function jluxe_render_homepage_section_content( array $section ): void {
 
 		case 'product_grid':
 			jluxe_render_homepage_product_grid( $section );
+			break;
+
+		case 'tabbed_products':
+			jluxe_render_homepage_tabbed_products( $section );
+			break;
+
+		case 'countdown_deal':
+			jluxe_render_homepage_countdown_deal( $section );
 			break;
 
 		case 'category_grid':
@@ -408,13 +512,43 @@ function jluxe_render_homepage_section_content( array $section ): void {
 			if ( ! empty( $section['title'] ) ) { echo '<section class="jluxe-home-section"><' . $tag . '>' . esc_html( $section['title'] ) . '</' . $tag . '></section>'; }
 			break;
 		case 'image':
-			if ( empty( $section['image_id'] ) ) { break; }
-			echo '<section class="jluxe-home-section">';
+			$image_id = absint( $section['image_id'] ?? 0 );
+			if ( ! $image_id ) { break; }
+			$size = 'jluxe-uncropped-1280';
+			$sizes = 'calc(100vw - 24px)';
+			$image = jluxe_get_responsive_attachment_image( $image_id, $size, $sizes );
+			if ( empty( $image['src'] ) ) { break; }
+			$mobile_id = absint( $section['mobile_image_id'] ?? 0 );
+			$mobile = $mobile_id && $mobile_id !== $image_id ? jluxe_get_responsive_attachment_image( $mobile_id, 'jluxe-uncropped-960', $sizes ) : array();
+			$image = jluxe_homepage_prepare_banner_image( $image, $image_id );
+			$has_mobile = ! empty( $mobile['src'] );
+			if ( $has_mobile ) {
+				$mobile = jluxe_homepage_prepare_banner_image( $mobile, $mobile_id );
+			}
+			$display = in_array( $section['mobile_display'] ?? 'full', array( 'full', 'crop' ), true ) ? $section['mobile_display'] : 'full';
+			$fit = 'cover' === ( $section['image_fit'] ?? '' ) ? 'cover' : 'contain';
+			$aspect_item = array(
+				'desktop_aspect' => $section['desktop_aspect'] ?? 'original',
+				'desktop_aspect_width' => $section['desktop_aspect_width'] ?? 16,
+				'desktop_aspect_height' => $section['desktop_aspect_height'] ?? 5,
+				'mobile_aspect' => $section['mobile_aspect'] ?? '4/3',
+				'mobile_aspect_width' => $section['mobile_aspect_width'] ?? 4,
+				'mobile_aspect_height' => $section['mobile_aspect_height'] ?? 3,
+			);
+			$desktop_aspect = jluxe_homepage_banner_aspect_ratio( $aspect_item, 'desktop_aspect', '16/9', $image, $image_id );
+			$mobile_aspect = 'crop' === $display ? jluxe_homepage_banner_aspect_ratio( $aspect_item, 'mobile_aspect', '4/3', $has_mobile ? $mobile : $image, $has_mobile ? $mobile_id : $image_id ) : ( $has_mobile ? jluxe_homepage_attachment_aspect( $mobile, $mobile_id, $desktop_aspect ) : $desktop_aspect );
+			$max_width = max( 0, min( 2000, absint( $section['max_width'] ?? 0 ) ) );
+			$align = array( 'start' => 'flex-start', 'end' => 'flex-end', 'center' => 'center' )[ $section['align'] ?? 'center' ] ?? 'center';
+			$radius = max( 0, min( 100, absint( $section['radius'] ?? 0 ) ) );
+			$style = '--jluxe-standalone-image-aspect:' . $desktop_aspect . ';--jluxe-standalone-image-mobile-aspect:' . $mobile_aspect . ';--jluxe-standalone-image-max-width:' . ( $max_width ? $max_width . 'px' : '100%' ) . ';--jluxe-standalone-image-align:' . $align . ';--jluxe-standalone-image-radius:' . $radius . 'px;';
 			$url = esc_url( $section['url'] ?? '' );
-			if ( $url ) { echo '<a href="' . $url . '">'; }
-			echo wp_get_attachment_image( absint( $section['image_id'] ), 'large', false, array( 'alt' => $section['alt'] ?? '', 'style' => 'max-width:100%;height:auto;display:inline-block' ) );
+			echo '<section class="jluxe-home-section"><div class="jluxe-home-standalone-image" style="' . esc_attr( $style ) . '">';
+			if ( $url ) { echo '<a href="' . $url . '"' . ( ! empty( $section['new_tab'] ) ? ' target="_blank" rel="noopener noreferrer"' : '' ) . '>'; }
+			if ( $has_mobile ) { echo '<picture><source media="(max-width: 639px)"' . ( ! empty( $mobile['srcset'] ) ? jluxe_responsive_image_attributes( $mobile ) : ' srcset="' . esc_attr( $mobile['src'] ) . '"' ) . '>'; }
+			echo '<img src="' . esc_url( $image['src'] ) . '"' . jluxe_responsive_image_attributes( $image ) . ' alt="' . esc_attr( $section['alt'] ?? '' ) . '" class="jluxe-home-standalone-image__media jluxe-home-standalone-image--' . esc_attr( $fit ) . ' jluxe-home-standalone-image--mobile-' . esc_attr( $display ) . '" ' . jluxe_lazy_attr() . ' />';
+			if ( $has_mobile ) { echo '</picture>'; }
 			if ( $url ) { echo '</a>'; }
-			echo '</section>';
+			echo '</div></section>';
 			break;
 		case 'button':
 			$url = esc_url( $section['url'] ?? '' );

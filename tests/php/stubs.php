@@ -317,6 +317,7 @@ function wc_lostpassword_url(){return wc_get_account_endpoint_url('lost-password
 function get_woocommerce_currency(){return $GLOBALS['currency']??'IRT';}
 function get_woocommerce_currency_symbol($currency=''){if(''===$currency)$currency=get_woocommerce_currency();return ['USD'=>'$','IRR'=>'ریال','IRT'=>'تومان'][$currency]??$currency;}
 function wc_get_price_decimals(){return 0;}
+function wc_get_price_to_display($product,$args=array()){return (float)(array_key_exists('price',$args)?$args['price']:$product->get_price());}
 function wc_get_price_decimal_separator(){return '.';}
 function wc_get_price_thousand_separator(){return ',';}
 function wc_price($amount,$args=array()){return '<span>'.(isset($args['currency'])?esc_html($args['currency']).' ':'').$amount.'</span>';}
@@ -479,6 +480,7 @@ class WC_Product {
  function save(){++$this->save_count;$GLOBALS['product_attributes'][$this->id]=$this->attributes?:($GLOBALS['product_attributes'][$this->id]??[]);foreach($this->meta as $key=>$value)$GLOBALS['post_meta'][$this->id][$key]=$value;return $this->id;}
  function set_attributes($attributes){$this->attributes=(array)$attributes;$GLOBALS['product_attributes'][$this->id]=$this->attributes;}
  function is_type($type){return is_array($type)?in_array($this->type,$type):$this->type===$type;}
+ function get_type(){return $this->type;}
  function get_status(){return $this->status;}
  function get_catalog_visibility(){return $this->visibility;}
  function get_featured(){return $this->featured;}
@@ -488,7 +490,7 @@ class WC_Product {
  function is_purchasable(){return $this->status==='publish';}
  function is_in_stock(){return $this->stock>0;}
  function managing_stock(){return $this->manage_stock;}
- function get_manage_stock($context='view'){return $this->manage_stock;}
+ function get_manage_stock($context='view'){return 'variation'===$this->type&&!$this->manage_stock&&$this->parent>0&&'view'===$context?'parent':$this->manage_stock;}
  function get_stock_quantity($context='view'){return $this->stock;}
  function backorders_allowed(){return false;}
  function get_max_purchase_quantity(){return $this->sold?1:$this->stock;}
@@ -500,6 +502,7 @@ class WC_Product {
  function get_image($size='woocommerce_thumbnail',$attr=array()){return '<img src="'.esc_url(home_url('/product-image-'.$this->id.'.jpg')).'" width="300" height="300" alt="" />';}
  function get_variation_prices($for_display=false){return $GLOBALS['variation_prices'][$this->id]??array('regular_price'=>array(),'sale_price'=>array(),'price'=>array());}
  function get_name(){return 'Public product';}
+ function get_sku(){return (string)($GLOBALS['product_skus'][$this->id]??'');}
  function get_attributes(){return $GLOBALS['product_attributes'][$this->id]??[];}
  function get_price_html(){return $GLOBALS['product_price_html'][$this->id]??'100';}
  function is_on_sale(){return true;}
@@ -524,6 +527,9 @@ class WC_Product {
  function get_average_rating(){return (float)($GLOBALS['product_avg_ratings'][$this->id]??0.0);}
  function get_gallery_image_ids(){return (array)($GLOBALS['product_gallery_ids'][$this->id]??[]);}
  function add_to_cart_url(){return home_url('/?add-to-cart='.$this->id);}
+}
+class WC_Product_Variation extends WC_Product {
+ function __construct($id){parent::__construct($id);$this->type='variation';}
 }
 class WooCommerce {}
 class FakeSession { public $data=[]; public $sessionExists=false; public $customerCookieCalls=[];
@@ -567,6 +573,10 @@ class FakeWpdb {
    return null;
   }
   if(strpos($sql,'SELECT COUNT(*) FROM wp_jluxe_stock_alerts')===0){return count($GLOBALS['stock_alert_rows']??[]);}
+  if(strpos($sql,'SELECT meta_value FROM wp_postmeta')===0){
+   $post_id=(int)($args[0]??0);$meta_key=(string)($args[1]??'');
+   return array_key_exists($meta_key,$GLOBALS['post_meta'][$post_id]??array())?maybe_serialize($GLOBALS['post_meta'][$post_id][$meta_key]):null;
+  }
   throw new RuntimeException('Unexpected SQL read: '.$sql);
  }
  function query($prepared){

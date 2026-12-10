@@ -40,26 +40,28 @@ if (buildMatch?.[1] !== current || versionMatch?.[1] !== current) {
 }
 const readme = await read("README.md");
 const fixes = await read("docs/FIXES.fa.md");
-const nextReadme = replaceExact(
-  readme,
-  `نسخهٔ این بستهٔ اصلاحی **${current}** است.`,
-  `نسخهٔ این بستهٔ اصلاحی **${next}** است.`,
-  "README current version",
-);
-const currentReleaseDownload = `/releases/download/v${current}/zarrin-${current}.zip`;
-const nextReadmeWithReleaseLink = nextReadme.includes(currentReleaseDownload)
-  ? replaceExact(nextReadme, currentReleaseDownload, `/releases/download/v${next}/zarrin-${next}.zip`, "README direct release URL")
-  : nextReadme;
-const currentZipPath = `artifacts/zarrin-${current}.zip`;
-const nextReadmeWithZip = nextReadmeWithReleaseLink.includes(currentZipPath)
-  ? replaceExact(nextReadmeWithReleaseLink, currentZipPath, `artifacts/zarrin-${next}.zip`, "README release ZIP path")
-  : nextReadmeWithReleaseLink;
-const nextFixes = replaceExact(
-  fixes,
-  `**نسخهٔ اصلاحی:** \`${current}\``,
-  `**نسخهٔ اصلاحی:** \`${next}\``,
-  "FIXES current version",
-);
+const readmeVersionMarker = `نسخهٔ این بستهٔ اصلاحی **${current}**`;
+if (!readme.includes(readmeVersionMarker)) {
+  throw new Error("README current version marker is missing.");
+}
+let nextReadme = readme.replace(readmeVersionMarker, `نسخهٔ این بستهٔ اصلاحی **${next}**`);
+nextReadme = nextReadme.replace(`انتشار GitHub v${current}`, `انتشار GitHub v${next}`);
+for (const [before, after, label] of [
+  [`/releases/download/v${current}/zarrin-${current}.zip`, `/releases/download/v${next}/zarrin-${next}.zip`, "README release ZIP URL"],
+  [`/releases/tag/v${current}`, `/releases/tag/v${next}`, "README release page URL"],
+  [`/${current}/downloads/zarrin-${current}.zip`, `/${next}/downloads/zarrin-${next}.zip`, "README raw ZIP URL"],
+  [`/v${current}/downloads/zarrin-${current}.zip`, `/v${next}/downloads/zarrin-${next}.zip`, "README raw ZIP URL"],
+  [`artifacts/zarrin-${current}.zip`, `artifacts/zarrin-${next}.zip`, "README artifact path"],
+]) {
+  if (nextReadme.includes(before)) nextReadme = replaceExact(nextReadme, before, after, label);
+}
+const fixesHeadEnd = fixes.indexOf("\n\n## ", fixes.indexOf("\n## ") + 1);
+const fixesHead = fixesHeadEnd >= 0 ? fixes.slice(0, fixesHeadEnd) : fixes;
+const fixesTail = fixesHeadEnd >= 0 ? fixes.slice(fixesHeadEnd) : "";
+if (!fixesHead.includes(`نسخهٔ ${current}`)) {
+  throw new Error("FIXES latest release section does not match package.json.");
+}
+const nextFixes = fixesHead.replaceAll(current, next) + fixesTail;
 
 pkg.version = next;
 lock.version = next;
@@ -71,7 +73,7 @@ const nextStylesheet = stylesheet
 await write("package.json", `${JSON.stringify(pkg, null, 2)}\n`);
 await write("package-lock.json", `${JSON.stringify(lock, null, 2)}\n`);
 await write("style.css", nextStylesheet);
-await write("README.md", nextReadmeWithZip);
+await write("README.md", nextReadme);
 await write("docs/FIXES.fa.md", nextFixes);
 
 const run = (args) => execFileSync("npm", args, { cwd: root, stdio: "inherit" });

@@ -10,20 +10,20 @@ defined( 'ABSPATH' ) || exit;
 const JLUXE_PRODUCT_MANAGER_PAGE = 'jluxe-product-manager';
 
 function jluxe_product_manager_register_page(): void {
-	add_menu_page(
+	add_submenu_page(
+		'edit.php?post_type=product',
 		'مدیریت آسان محصولات — زرین',
 		'مدیریت آسان محصولات',
 		'edit_products',
 		JLUXE_PRODUCT_MANAGER_PAGE,
 		'jluxe_product_manager_render_page',
-		'dashicons-products',
-		57
+		12
 	);
 }
 add_action( 'admin_menu', 'jluxe_product_manager_register_page', 60 );
 
 function jluxe_product_manager_enqueue_assets( string $hook ): void {
-	if ( 'toplevel_page_' . JLUXE_PRODUCT_MANAGER_PAGE !== $hook ) {
+	if ( 'toplevel_page_' . JLUXE_PRODUCT_MANAGER_PAGE !== $hook && 'product_page_' . JLUXE_PRODUCT_MANAGER_PAGE !== $hook ) {
 		return;
 	}
 	$can_upload = current_user_can( 'upload_files' );
@@ -44,17 +44,22 @@ function jluxe_product_manager_enqueue_assets( string $hook ): void {
 	foreach ( jluxe_product_manager_registered_attributes() as $taxonomy => $attribute ) {
 		$attribute_filters[] = array( 'taxonomy' => $taxonomy, 'label' => $attribute['label'] );
 	}
+	$ai_settings   = function_exists( 'jluxe_get_theme_settings' ) ? (array) ( jluxe_get_theme_settings()['ai_assistant'] ?? array() ) : array();
+	$ai_configured = ! empty( $ai_settings['provider'] ) && function_exists( 'jluxe_get_ai_api_key' ) && '' !== jluxe_get_ai_api_key();
 	wp_localize_script(
 		'jluxe-product-manager',
 		'jluxeProductManager',
 		array(
-			'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
-			'nonce'        => wp_create_nonce( 'jluxe_product_manager' ),
-			'priceDecimals'=> function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 0,
-			'currency'     => function_exists( 'get_woocommerce_currency_symbol' ) ? get_woocommerce_currency_symbol() : '',
-			'brandTaxonomy'=> jluxe_product_manager_brand_taxonomy(),
-			'canUpload'    => $can_upload,
-			'attributes'   => $attribute_filters,
+			'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
+			'nonce'         => wp_create_nonce( 'jluxe_product_manager' ),
+			'aiWriterNonce' => defined( 'JLUXE_AI_WRITER_NONCE' ) ? wp_create_nonce( JLUXE_AI_WRITER_NONCE ) : wp_create_nonce( 'jluxe_ai_product_writer' ),
+			'aiConfigured'  => $ai_configured,
+			'aiSettingsUrl' => admin_url( 'admin.php?page=jluxe-ai-assistant#jluxe-sec-ai-model' ),
+			'priceDecimals' => function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 0,
+			'currency'      => function_exists( 'get_woocommerce_currency_symbol' ) ? get_woocommerce_currency_symbol() : '',
+			'brandTaxonomy' => jluxe_product_manager_brand_taxonomy(),
+			'canUpload'     => $can_upload,
+			'attributes'    => $attribute_filters,
 		)
 	);
 }
@@ -114,7 +119,24 @@ function jluxe_product_manager_render_page(): void {
 				</div>
 			</details>
 		</section>
-		<div class="jluxe-pm-results-heading"><span id="jluxe-pm-summary" aria-live="polite"></span><button class="button" id="jluxe-pm-refresh" type="button">تازه‌سازی</button></div>
+		<div class="jluxe-pm-results-heading">
+			<div class="jluxe-pm-results-meta">
+				<label class="jluxe-pm-select-all-label"><input type="checkbox" id="jluxe-pm-select-all" /> انتخاب همهٔ صفحه</label>
+				<span id="jluxe-pm-summary" aria-live="polite"></span>
+			</div>
+			<div class="jluxe-pm-batch-controls">
+				<span id="jluxe-pm-selected-count" class="jluxe-pm-selected-count" hidden>۰ انتخاب</span>
+				<select id="jluxe-pm-batch-tone" aria-label="لحن تکمیل هوشمند">
+					<option value="luxury_trust">لحن لوکس و اعتمادساز</option>
+					<option value="technical">لحن تخصصی و فنی</option>
+					<option value="friendly">لحن صمیمی</option>
+					<option value="concise">لحن کوتاه و سریع</option>
+				</select>
+				<label class="jluxe-pm-batch-mode"><input type="checkbox" id="jluxe-pm-batch-empty-only" checked /> فقط تکمیل بخش‌های خالی</label>
+				<button class="button button-primary" id="jluxe-pm-batch-ai" type="button" disabled>تکمیل سئو و محتوا با AI ✨</button>
+				<button class="button" id="jluxe-pm-refresh" type="button">تازه‌سازی</button>
+			</div>
+		</div>
 		<div class="jluxe-pm-table-wrap">
 			<table class="widefat striped jluxe-pm-table">
 				<thead><tr><th>محصول</th><th>قیمت عادی</th><th>قیمت ویژه</th><th>ویژه</th><th>موجودی</th><th>دسته‌بندی</th><th>مدیریت</th></tr></thead>
@@ -125,9 +147,14 @@ function jluxe_product_manager_render_page(): void {
 		<section class="jluxe-pm-editor" id="jluxe-pm-editor" role="dialog" aria-modal="true" aria-labelledby="jluxe-pm-editor-title" hidden>
 			<div class="jluxe-pm-editor-backdrop" data-pm-close-editor></div>
 			<div class="jluxe-pm-editor-card" tabindex="-1">
-				<header class="jluxe-pm-editor-header"><div><span class="jluxe-pm-editor-kicker">ویرایش سریع محصول</span><h2 id="jluxe-pm-editor-title">محصول</h2><p id="jluxe-pm-editor-subtitle"></p></div><button class="jluxe-pm-icon-button" type="button" data-pm-close-editor aria-label="بستن پنجره">×</button></header>
+				<header class="jluxe-pm-editor-header"><div><span class="jluxe-pm-editor-kicker">ویرایش سریع، سئو و هوش مصنوعی</span><h2 id="jluxe-pm-editor-title">محصول</h2><p id="jluxe-pm-editor-subtitle"></p></div><button class="jluxe-pm-icon-button" type="button" data-pm-close-editor aria-label="بستن پنجره">×</button></header>
+				<div class="jluxe-pm-editor-tabs" id="jluxe-pm-editor-tabs" role="tablist" aria-label="بخش‌های ویرایش محصول">
+					<button type="button" class="jluxe-pm-editor-tab is-active" data-pm-tab="org" role="tab" aria-selected="true">دسته و برند</button>
+					<button type="button" class="jluxe-pm-editor-tab" data-pm-tab="content" role="tab" aria-selected="false">توضیحات، سئو و FAQ</button>
+					<button type="button" class="jluxe-pm-editor-tab" data-pm-tab="ai" role="tab" aria-selected="false">تکمیل با AI ✨</button>
+				</div>
 				<div class="jluxe-pm-editor-body" id="jluxe-pm-editor-body"><p class="jluxe-pm-loading">در حال دریافت اطلاعات محصول…</p></div>
-				<footer class="jluxe-pm-editor-footer"><a class="button" id="jluxe-pm-native-edit" href="#" target="_blank" rel="noopener">ویرایش در ووکامرس</a><span class="jluxe-pm-save-state" id="jluxe-pm-save-state" aria-live="polite"></span><button class="button" type="button" data-pm-close-editor>بستن</button><button class="button button-primary" id="jluxe-pm-save" type="button" disabled>ذخیرهٔ دسته و برند</button></footer>
+				<footer class="jluxe-pm-editor-footer"><a class="button" id="jluxe-pm-native-edit" href="#" target="_blank" rel="noopener">ویرایش در ووکامرس</a><span class="jluxe-pm-save-state" id="jluxe-pm-save-state" aria-live="polite"></span><button class="button" type="button" data-pm-close-editor>بستن</button><button class="button button-primary" id="jluxe-pm-save" type="button" disabled>ذخیرهٔ تغییرات</button></footer>
 			</div>
 		</section>
 	</div>
@@ -449,6 +476,7 @@ function jluxe_product_manager_product_summary( WC_Product $product ): array {
 		'defaultAttributes' => jluxe_product_manager_default_attribute_summary( $product ),
 		'variationCount'  => count( $children ),
 		'categories'      => implode( '، ', $category_names ),
+		'seoScore'        => function_exists( 'jluxe_ai_writer_seo_health' ) ? (int) ( jluxe_ai_writer_seo_health( $product )['score'] ?? 0 ) : 0,
 		'image'         => $image,
 		'editUrl'       => esc_url_raw( get_edit_post_link( $product->get_id(), 'raw' ) ),
 		'productUrl'    => esc_url_raw( get_permalink( $product->get_id() ) ),
@@ -913,9 +941,10 @@ function jluxe_product_manager_product_payload( WC_Product $product, int $variat
 		'brandTaxonomy'    => $brand_taxonomy,
 		'attributes'       => $global_attrs,
 		'localAttributes'  => $local_attrs,
-		'image'            => array( 'id' => $image_id, 'url' => $image_url ? (string) $image_url : '' ),
+		'image'            => array( 'id' => $image_id, 'url' => $image_url ? (string) $image_url : '', 'alt' => $image_id ? (string) get_post_meta( $image_id, '_wp_attachment_image_alt', true ) : '' ),
 		'gallery'          => $gallery_data,
 		'faq'              => $faq,
+		'specs'            => function_exists( 'jluxe_get_product_advanced_attribute_groups' ) ? jluxe_get_product_advanced_attribute_groups( $product_id ) : array(),
 		'badges'           => array( 'authenticity' => 'yes' === $badge_authenticity, 'warranty' => 'yes' === $badge_warranty ),
 		'suggestedModal'   => in_array( $modal_raw, array( 'yes', 'no' ), true ) ? $modal_raw : 'default',
 		'seo'              => $seo,

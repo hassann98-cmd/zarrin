@@ -4969,9 +4969,12 @@ function jluxeEnhanceShopSort(root) {
 			'<button type="button" class="jluxe-variant-modal-close" aria-label="بستن">' +
 			'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>' +
 			"</button>" +
-			'<div class="jluxe-variant-modal-head"></div>' +
 			'<div class="jluxe-variant-modal-body"><div class="jluxe-variant-modal-loading">در حال بارگذاری...</div></div>' +
 			"</div>";
+		var modalHeader = document.createElement("div");
+		modalHeader.className = "jluxe-variant-modal-head";
+		var modalBody = modalRoot.querySelector(".jluxe-variant-modal-body");
+		if (modalBody && modalBody.parentNode) { modalBody.parentNode.insertBefore(modalHeader, modalBody); }
 		document.body.appendChild(modalRoot);
 		releaseDialogFocus = JLuxeStorefrontUtils.activateDialog(modalRoot.querySelector("[role=dialog]"), closeModal);
 		pickerPreviousOverflow = document.body.style.overflow;
@@ -4996,9 +4999,20 @@ function jluxeEnhanceShopSort(root) {
 					return;
 				}
 				var data = response.data;
-				modalRoot.querySelector(".jluxe-variant-modal-head").innerHTML =
-					'<img src="' + data.image + '" alt="" class="jluxe-variant-modal-img" />' +
-					'<a href="' + data.url + '" class="jluxe-variant-modal-title">' + data.name + "</a>";
+				var modalHead = modalRoot.querySelector(".jluxe-variant-modal-head");
+				if (modalHead) {
+					while (modalHead.firstChild) { modalHead.removeChild(modalHead.firstChild); }
+					var productImage = document.createElement("img");
+					productImage.className = "jluxe-variant-modal-img";
+					productImage.alt = "";
+					productImage.src = String(data.image || "");
+					var productTitle = document.createElement("a");
+					productTitle.className = "jluxe-variant-modal-title";
+					productTitle.href = String(data.url || "#");
+					productTitle.textContent = String(data.name || "");
+					modalHead.appendChild(productImage);
+					modalHead.appendChild(productTitle);
+				}
 				var pickerBody = modalRoot.querySelector(".jluxe-variant-modal-body");
 				pickerBody.innerHTML = data.html;
 				if (pickerUncertaintyMessage) {

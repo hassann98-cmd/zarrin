@@ -117,9 +117,16 @@ $jluxe_delivery_time_visible = jluxe_is_product_delivery_time_enabled( $product 
 $jluxe_is_variable = $product->is_type( 'variable' );
 $jluxe_variation_attributes = array();
 $jluxe_available_variations = array();
+$jluxe_default_variation_price = '';
+$jluxe_has_initial_variation = false;
 if ( $jluxe_is_variable ) {
 	$jluxe_variation_attributes = $product->get_variation_attributes();
 	$jluxe_available_variations = jluxe_available_variations_for_form( $product );
+	$jluxe_default_pick_attrs   = function_exists( 'jluxe_default_variation_pick' ) ? jluxe_default_variation_pick( $product ) : array();
+	$jluxe_default_variation_price = ( ! empty( $jluxe_default_pick_attrs ) && function_exists( 'jluxe_default_variable_variation_price_html' ) )
+		? jluxe_default_variable_variation_price_html( $product, $jluxe_default_pick_attrs )
+		: '';
+	$jluxe_has_initial_variation = '' !== trim( $jluxe_default_variation_price );
 	// چون دیگه woocommerce_template_single_add_to_cart() (که خودش تویِ
 	// woocommerce_variable_add_to_cart() این اسکریپت رو enqueue می‌کرد)
 	// صدا زده نمی‌شه، باید دستی enqueue بشه — وگرنه با انتخاب سواچ هیچ
@@ -488,6 +495,8 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 					>
 						<?php if ( ! $jluxe_is_variable ) : ?>
 							<?php echo wp_kses_post( $product->get_price_html() ); ?>
+						<?php elseif ( $jluxe_has_initial_variation ) : ?>
+							<?php echo $jluxe_default_variation_price; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized variation price markup. ?>
 						<?php endif; ?>
 					</span>
 					<?php if ( 'in-stock' !== $jluxe_mobile_stock_status['state'] ) : ?>
@@ -506,12 +515,12 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 				<button
 					type="button"
 					data-jluxe-mobile-bar-add
-					data-jluxe-mobile-bar-mode="<?php echo esc_attr( $jluxe_is_variable ? 'scroll' : 'add' ); ?>"
-					aria-label="<?php echo esc_attr( $jluxe_is_variable ? 'رفتن به انتخاب تنوع' : 'افزودن به سبد خرید' ); ?>"
+					data-jluxe-mobile-bar-mode="<?php echo esc_attr( ( $jluxe_is_variable && ! $jluxe_has_initial_variation ) ? 'scroll' : 'add' ); ?>"
+					aria-label="<?php echo esc_attr( ( $jluxe_is_variable && ! $jluxe_has_initial_variation ) ? 'رفتن به انتخاب تنوع' : 'افزودن به سبد خرید' ); ?>"
 					class="flex h-11 shrink-0 items-center justify-center gap-1 rounded-xl bg-primary px-3 text-[12px] font-bold text-primary-foreground shadow-[0_6px_16px_-6px_hsl(var(--primary))] transition-transform active:scale-95"
 				>
 					<svg class="size-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path></svg>
-					<span data-jluxe-mobile-bar-add-label><?php echo esc_html( $jluxe_is_variable ? 'انتخاب گزینه‌ها' : 'افزودن به سبد' ); ?></span>
+					<span data-jluxe-mobile-bar-add-label><?php echo esc_html( ( $jluxe_is_variable && ! $jluxe_has_initial_variation ) ? 'انتخاب گزینه‌ها' : 'افزودن به سبد' ); ?></span>
 				</button>
 			</div>
 		</div>

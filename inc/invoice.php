@@ -141,20 +141,20 @@ function jluxe_invoice_page_url( string $tab = 'seller', array $extra = array() 
 }
 
 function jluxe_invoice_register_menu(): void {
-	add_menu_page(
+	add_submenu_page(
+		'woocommerce',
 		'فاکتورساز — زرین',
 		'فاکتورساز',
 		'manage_woocommerce',
 		JLUXE_INVOICE_PAGE,
 		'jluxe_invoice_render_admin_page',
-		'dashicons-media-spreadsheet',
-		59
+		58
 	);
 }
 add_action( 'admin_menu', 'jluxe_invoice_register_menu', 60 );
 
 function jluxe_invoice_enqueue_admin_assets( string $hook ): void {
-	if ( 'toplevel_page_' . JLUXE_INVOICE_PAGE !== $hook ) {
+	if ( 'toplevel_page_' . JLUXE_INVOICE_PAGE !== $hook && 'woocommerce_page_' . JLUXE_INVOICE_PAGE !== $hook ) {
 		return;
 	}
 	if ( function_exists( 'wp_enqueue_media' ) ) {
@@ -241,7 +241,7 @@ function jluxe_invoice_render_admin_page(): void {
 				<span class="jib-mark" aria-hidden="true"><span class="dashicons dashicons-media-spreadsheet"></span></span>
 				<div><h1>فاکتورساز</h1><p>اطلاعات فروشنده، اندازهٔ چاپ و پیش‌نمایش فاکتور سفارش‌ها</p></div>
 			</div>
-			<a class="button" href="<?php echo esc_url( admin_url( 'edit.php?post_type=shop_order' ) ); ?>"><span class="dashicons dashicons-clipboard" aria-hidden="true"></span>مدیریت سفارش‌ها</a>
+			<a class="button" href="<?php echo esc_url( function_exists( 'jluxe_wc_orders_admin_url' ) ? jluxe_wc_orders_admin_url() : admin_url( 'edit.php?post_type=shop_order' ) ); ?>"><span class="dashicons dashicons-clipboard" aria-hidden="true"></span>مدیریت سفارش‌ها</a>
 		</header>
 		<?php if ( $saved ) : ?><div class="jib-notice" role="status">تنظیمات فاکتور ذخیره شد.</div><?php endif; ?>
 		<nav class="jib-tabs" aria-label="بخش‌های فاکتورساز">

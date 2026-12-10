@@ -115,15 +115,22 @@ $jluxe_to_note = $jluxe_to_guide['form_note'] ?? '';
 		}
 
 		.jto-field-box {
-			transition: box-shadow 0.2s;
+			border: 1px solid hsl(var(--foreground) / 0.16);
+			transition: border-color 0.2s, box-shadow 0.2s;
 		}
 
 		.jto-field-box:focus-within {
-			box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.14);
+			border-color: hsl(var(--primary));
+			box-shadow: 0 0 0 3px hsl(var(--primary) / 0.15);
+		}
+
+		.dark .jto-field-box {
+			border-color: rgba(255, 255, 255, 0.18);
 		}
 
 		.dark .jto-field-box:focus-within {
-			box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18);
+			border-color: hsl(var(--primary));
+			box-shadow: 0 0 0 3px hsl(var(--primary) / 0.28);
 		}
 
 		.jto-field-label {

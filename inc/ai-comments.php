@@ -24,10 +24,13 @@ function jluxe_ai_comments_settings(): array {
 
 /** این بخش فقط با کلید و سرویسِ پیکربندی‌شدهٔ دستیار کار می‌کند. */
 function jluxe_ai_comments_ready(): bool {
-	$settings = jluxe_ai_comments_settings();
-	return ! empty( $settings['enabled'] )
+	$settings  = jluxe_ai_comments_settings();
+	$assistant = jluxe_get_theme_settings()['ai_assistant'] ?? array();
+	// Automatic review summaries are configured independently from automatic
+	// replies. Either feature should keep the shared background queue alive.
+	return ( ! empty( $settings['enabled'] ) || ! empty( $assistant['review_summary_enabled'] ) )
 		&& '' !== (string) jluxe_get_ai_api_key()
-		&& '' !== (string) ( jluxe_get_theme_settings()['ai_assistant']['provider'] ?? '' );
+		&& '' !== (string) ( $assistant['provider'] ?? '' );
 }
 
 /* -------------------------------------------------------------------------
@@ -85,15 +88,23 @@ function jluxe_ai_comments_process_queue(): array {
 		return array( 'replies' => 0, 'summaries' => 0 );
 	}
 	try {
-		$settings = jluxe_ai_comments_settings();
-		$replies   = ! empty( $settings['auto_reply_enabled'] ) ? jluxe_ai_process_comment_replies( max( 1, (int) $settings['max_replies_per_run'] ) ) : 0;
-		$summaries = jluxe_ai_fill_missing_summaries( max( 1, (int) $settings['max_summaries_per_run'] ) );
+		$settings   = jluxe_ai_comments_settings();
+		$assistant  = jluxe_get_theme_settings()['ai_assistant'] ?? array();
+		$replies    = ! empty( $settings['enabled'] ) && ! empty( $settings['auto_reply_enabled'] )
+			? jluxe_ai_process_comment_replies( max( 1, (int) $settings['max_replies_per_run'] ) )
+			: 0;
+		$summaries  = ! empty( $assistant['review_summary_enabled'] )
+			? jluxe_ai_fill_missing_summaries( max( 1, (int) $settings['max_summaries_per_run'] ) )
+			: 0;
 		return array( 'replies' => $replies, 'summaries' => $summaries );
 	} finally {
 		jluxe_security_unlock( $lock );
 	}
 }
 add_action( JLUXE_AI_CRON_HOOK, 'jluxe_ai_comments_process_queue' );
+// Self-heal the recurring queue after either summary or comment-AI settings
+// are changed; do not rely on visiting the separate AI-comments admin screen.
+add_action( 'init', 'jluxe_ai_comments_schedule', 20 );
 
 /** دیدگاه‌های تأییدشدهٔ بی‌پاسخ (بدون متای پاسخ/خطای دائم). */
 function jluxe_ai_pending_comment_ids( string $type, int $limit ): array {
@@ -306,21 +317,31 @@ function jluxe_ai_fill_missing_summaries( int $max ): int {
 				if ( '' !== trim( (string) get_post_meta( $product_id, JLUXE_AI_SUMMARY_META, true ) ) ) {
 					continue; // متنِ دستیِ مدیر ملاک است؛ پولِ API هدر نرود.
 				}
-				$has_review = false;
-				foreach ( array( 'review', 'comment' ) as $type ) {
-					foreach ( get_comments( array( 'status' => 'approve', 'type' => $type, 'post_id' => $product_id, 'number' => 1 ) ) as $comment ) {
-						if ( $comment instanceof WP_Comment ) {
-							$has_review = true;
-							break 2;
-						}
-					}
-				}
-				if ( ! $has_review ) {
+				$min_reviews = max( 1, min( 50, (int) ( jluxe_get_theme_settings()['ai_assistant']['review_summary_min_count'] ?? 3 ) ) );
+				$review_count = (int) get_comments(
+					array(
+						'status'  => 'approve',
+						'type'    => 'review',
+						'post_id' => $product_id,
+						'count'   => true,
+					)
+				);
+				if ( $review_count < $min_reviews ) {
 					continue;
 				}
-				if ( '' === jluxe_get_ai_review_summary( $product_id ) ) {
+				// Check transient directly without scheduling a duplicate single cron event.
+				$ctx = function_exists( 'jluxe_ai_review_context' ) ? jluxe_ai_review_context( $product_id ) : null;
+				if ( ! $ctx ) {
+					continue;
+				}
+				$cached = get_transient( 'jluxe_ai_review_summary_' . $product_id );
+				$already_cached = is_array( $cached ) && isset( $cached['signature'], $cached['text'] )
+					&& hash_equals( $ctx['signature'], (string) $cached['signature'] )
+					&& '' !== trim( (string) $cached['text'] );
+				if ( ! $already_cached ) {
 					jluxe_generate_ai_review_summary( $product_id );
-					if ( '' !== jluxe_get_ai_review_summary( $product_id ) ) {
+					$fresh = get_transient( 'jluxe_ai_review_summary_' . $product_id );
+					if ( is_array( $fresh ) && '' !== trim( (string) ( $fresh['text'] ?? '' ) ) ) {
 						++$filled;
 					}
 				}

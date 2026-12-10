@@ -46,6 +46,10 @@ test("brand video campaign section is registered, editable, sanitized, and rende
   assert.match(homepage, /discount_cache/);
   assert.match(homepage, /\.jluxe-bvc-picture\[data-media-fit="contain"\] \.jluxe-bvc-poster\{object-fit:contain;background:#fff\}/);
   assert.match(homepage, /\.jluxe-bvc-header h2\{display:block;max-width:68vw;font-size:13px\}/);
+  const campaignRenderer = homepage.slice(
+    homepage.indexOf("function jluxe_render_homepage_brand_video_campaigns"),
+    homepage.indexOf("function jluxe_render_homepage_brand_marquee"),
+  );
   assert.match(homepage, /<picture class="jluxe-bvc-picture" data-media-fit=/);
   assert.match(homepage, /wp_get_attachment_image_srcset\( \$media_id, 'large' \)/);
   assert.match(homepage, /wp_get_attachment_image_srcset\( \$mobile_media_id, 'large' \)/);
@@ -71,18 +75,15 @@ test("brand video campaign section is registered, editable, sanitized, and rende
   assert.match(homepage, /width="32" height="32" loading="lazy"/);
   assert.match(homepage, /data-jluxe-product-link/);
   assert.match(homepage, /get_variation_prices\( true \)/);
-  assert.doesNotMatch(homepage, /'stock_status'\s*=>\s*'instock'/);
+  assert.doesNotMatch(campaignRenderer, /'stock_status'\s*=>\s*'instock'/);
   assert.match(homepage, /'limit'\s*=>\s*24/);
-  assert.match(homepage, /array_filter\( \$products, 'jluxe_homepage_product_is_in_stock' \)/);
+  assert.match(campaignRenderer, /jluxe_homepage_product_is_in_stock\( \$product \)/);
+  assert.match(campaignRenderer, /if \( count\( \$products \) >= 8 \) \{ break; \}/);
   assert.match(homepage, /data-jluxe-bvc-bg-picker/);
   assert.match(homepage, /\[campaigns\].*\[bg_color\]/);
   assert.match(homepage, /static \$printed = false/);
   assert.match(homepage, /class="jluxe-bvc-item jluxe-bvc-media-item"/);
   assert.match(homepage, /class="jluxe-bvc-see-all"/);
-  const campaignRenderer = homepage.slice(
-    homepage.indexOf("function jluxe_render_homepage_brand_video_campaigns"),
-    homepage.indexOf("function jluxe_render_homepage_brand_marquee"),
-  );
   assert.match(campaignRenderer, /poster=\"' \. esc_url\( \$campaign\['poster'\] \) \. '\" data-desktop-poster=/);
   assert.doesNotMatch(campaignRenderer, /jluxe_toman_display_icon_svg/);
   assert.match(sanitize, /case 'brand_video_campaigns'/);
@@ -92,7 +93,7 @@ test("brand video campaign section is registered, editable, sanitized, and rende
   assert.match(adminSource, /\$card\.find\('\[data-jluxe-bvc-media-poster=/);
   assert.match(adminSource, /syncBrandCampaignEditors\(\$clone\)/);
   assert.match(adminSource, /syncBrandCampaignEditors\(\$newSection\)/);
-  assert.equal((adminSource.match(/trigger\("wc-enhanced-select-init"\)/g) || []).length, 2);
+  assert.equal((adminSource.match(/trigger\("wc-enhanced-select-init"\)/g) || []).length, 3);
 });
 
 test("brand campaign styles implement per-campaign contrast, responsive Digikala surface, capsule tabs, and unified rail", () => {

@@ -27,6 +27,11 @@
 		lastSearchSubmittedAt: 0,
 		saving: false,
 		dirty: false,
+		selectedIds: Object.create(null),
+		batchRunning: false,
+		batchAbort: false,
+		editorTab: "org",
+		editorDraft: null,
 	};
 
 	var $ = function (selector, scope) { return (scope || root).querySelector(selector); };
@@ -125,10 +130,10 @@
 		return status === "outofstock" ? "is-out" : (status === "onbackorder" ? "is-backorder" : "is-in");
 	}
 
-	function request(action, data) {
+	function request(action, data, customNonce) {
 		var body = new URLSearchParams();
 		body.set("action", action);
-		body.set("nonce", config.nonce);
+		body.set("nonce", customNonce || config.nonce);
 		Object.keys(data || {}).forEach(function (key) {
 			var value = data[key];
 			if (Array.isArray(value)) {
@@ -270,6 +275,31 @@
 		$("#jluxe-pm-page-label").textContent = "صفحهٔ " + faNumber(state.page) + " از " + faNumber(state.pages);
 		$("#jluxe-pm-prev").disabled = state.page <= 1;
 		$("#jluxe-pm-next").disabled = state.page >= state.pages;
+		syncBatchToolbar();
+	}
+
+	function syncBatchToolbar() {
+		var allIds = Object.keys(state.selectedIds).filter(function (id) { return !!state.selectedIds[id]; });
+		var countEl = $("#jluxe-pm-selected-count");
+		var batchBtn = $("#jluxe-pm-batch-ai");
+		var selectAll = $("#jluxe-pm-select-all");
+		if (countEl) {
+			countEl.hidden = allIds.length === 0;
+			countEl.textContent = faNumber(allIds.length) + " انتخاب";
+		}
+		if (batchBtn) {
+			if (state.batchRunning) {
+				batchBtn.disabled = false;
+				batchBtn.textContent = state.batchAbort ? "در حال توقف…" : "توقف پردازش AI";
+			} else {
+				batchBtn.disabled = allIds.length === 0;
+				batchBtn.textContent = "تکمیل سئو و محتوا با AI ✨";
+			}
+		}
+		if (selectAll) {
+			var visibleChecked = state.products.length > 0 && state.products.every(function (p) { return !!state.selectedIds[String(p.id)]; });
+			selectAll.checked = visibleChecked;
+		}
 	}
 
 	function defaultSummary(product) {
@@ -297,6 +327,12 @@
 		tr.dataset.productId = id;
 
 		var productCell = node("td", "jluxe-pm-product-cell");
+		var selectCb = node("input", "jluxe-pm-row-select");
+		selectCb.type = "checkbox";
+		selectCb.dataset.pmSelectRow = id;
+		selectCb.checked = !!state.selectedIds[id];
+		selectCb.setAttribute("aria-label", "انتخاب " + (product.name || "محصول"));
+		productCell.appendChild(selectCb);
 		var image = node("span", "jluxe-pm-thumb");
 		if (product.image) {
 			var img = node("img");
@@ -316,6 +352,10 @@
 		var subline = node("div", "jluxe-pm-subline");
 		subline.appendChild(node("span", "jluxe-pm-type-pill is-" + product.type, product.typeLabel || (product.type === "variable" ? "متغیر" : "ساده")));
 		if (product.sku) subline.appendChild(node("span", "jluxe-pm-sku", "SKU: " + product.sku));
+		if (typeof product.seoScore === "number") {
+			var seoLevel = product.seoScore >= 75 ? "is-good" : (product.seoScore >= 40 ? "is-mid" : "is-low");
+			subline.appendChild(node("span", "jluxe-pm-seo-pill " + seoLevel, "سئو " + faNumber(product.seoScore) + "٪"));
+		}
 		identity.appendChild(subline);
 		if (product.type === "variable") {
 			var defaults = node("small", "jluxe-pm-default-summary", defaultSummary(product));
@@ -351,7 +391,13 @@
 		var organization = node("button", "button button-small jluxe-pm-organization-button", "دسته و برند");
 		organization.type = "button";
 		organization.dataset.pmEdit = id;
+		organization.dataset.pmTab = "org";
 		actionControls.appendChild(organization);
+		var seoAiBtn = node("button", "button button-small jluxe-pm-organization-button", "سئو و AI ✨");
+		seoAiBtn.type = "button";
+		seoAiBtn.dataset.pmEdit = id;
+		seoAiBtn.dataset.pmTab = "ai";
+		actionControls.appendChild(seoAiBtn);
 		actions.appendChild(actionControls);
 		var status = node("span", "jluxe-pm-row-status");
 		status.dataset.pmRowStatus = id;
@@ -1274,10 +1320,114 @@
 		loadVariations(parentId, page);
 	}
 
-	function openEditor(productId) {
+	function createEditorDraft(product) {
+		var seo = product.seo || {};
+		var tagNames = Array.isArray(product.tags) ? product.tags.map(function (t) { return t.name; }).filter(Boolean) : [];
+		return {
+			categories: Array.isArray(product.categories) ? product.categories.slice() : [],
+			brands: Array.isArray(product.brands) ? product.brands.slice() : [],
+			short_description: product.shortDescription || "",
+			description_html: product.description || "",
+			seo: {
+				focus_keyword: seo.focusKeyword || "",
+				title: seo.title || "",
+				description: seo.description || "",
+			},
+			faq: Array.isArray(product.faq) ? product.faq.map(function (item) {
+				return { question: item.question || "", answer: item.answer || "" };
+			}) : [],
+			specs: Array.isArray(product.specs) ? product.specs : [],
+			tagsText: tagNames.join("، "),
+			image_alt: (product.image && product.image.alt) || "",
+			applySpecs: false,
+			aiNotes: "",
+			aiTone: "luxury_trust",
+			aiPreview: null,
+			dirtyOrg: false,
+			dirtyContent: false,
+		};
+	}
+
+	function captureCurrentTabIntoDraft() {
+		var d = state.editorDraft;
+		if (!d) return;
+		if (state.editorTab === "org") {
+			if ($$(".jluxe-pm-term-picker", editorBody).length) {
+				d.categories = selectedPickerTerms("product_cat");
+				if (state.currentProduct && state.currentProduct.brandTaxonomy) {
+					d.brands = selectedPickerTerms(state.currentProduct.brandTaxonomy);
+				}
+			}
+		} else if (state.editorTab === "content") {
+			var elShort = $("#jluxe-pm-edit-short");
+			if (elShort) d.short_description = elShort.value;
+			var elDesc = $("#jluxe-pm-edit-desc");
+			if (elDesc) d.description_html = elDesc.value;
+			var elKw = $("#jluxe-pm-edit-kw");
+			if (elKw) d.seo.focus_keyword = elKw.value.trim();
+			var elSeoTitle = $("#jluxe-pm-edit-seotitle");
+			if (elSeoTitle) d.seo.title = elSeoTitle.value.trim();
+			var elSeoDesc = $("#jluxe-pm-edit-seodesc");
+			if (elSeoDesc) d.seo.description = elSeoDesc.value.trim();
+			var elAlt = $("#jluxe-pm-edit-alt");
+			if (elAlt) d.image_alt = elAlt.value.trim();
+			var elTags = $("#jluxe-pm-edit-tags");
+			if (elTags) d.tagsText = elTags.value;
+			var faqRows = $$(".jluxe-pm-faq-row", editorBody);
+			if (faqRows.length || $(".jluxe-pm-faq-list", editorBody)) {
+				d.faq = faqRows.map(function (row) {
+					var qInput = $("[data-pm-faq-q]", row);
+					var aInput = $("[data-pm-faq-a]", row);
+					return { question: qInput ? qInput.value.trim() : "", answer: aInput ? aInput.value.trim() : "" };
+				}).filter(function (row) { return row.question || row.answer; });
+			}
+		} else if (state.editorTab === "ai") {
+			var notesEl = $("#jluxe-pm-ai-notes");
+			if (notesEl) d.aiNotes = notesEl.value;
+			var toneEl = $("#jluxe-pm-ai-tone");
+			if (toneEl) d.aiTone = toneEl.value;
+		}
+	}
+
+	function syncEditorFooterForTab() {
+		var saveBtn = $("#jluxe-pm-save");
+		var tabs = $$("#jluxe-pm-editor-tabs .jluxe-pm-editor-tab", editor);
+		tabs.forEach(function (tabBtn) {
+			var isActive = tabBtn.dataset.pmTab === state.editorTab;
+			tabBtn.classList.toggle("is-active", isActive);
+			tabBtn.setAttribute("aria-selected", isActive ? "true" : "false");
+		});
+		if (!saveBtn) return;
+		if (state.editorTab === "org") {
+			saveBtn.hidden = false;
+			saveBtn.textContent = "ذخیرهٔ دسته و برند";
+			saveBtn.disabled = !(state.editorDraft && state.editorDraft.dirtyOrg);
+		} else if (state.editorTab === "content") {
+			saveBtn.hidden = false;
+			saveBtn.textContent = "ذخیرهٔ توضیحات و سئو";
+			saveBtn.disabled = !(state.editorDraft && state.editorDraft.dirtyContent);
+		} else {
+			saveBtn.hidden = true;
+		}
+	}
+
+	function switchEditorTab(tabName) {
+		if (!state.currentProduct || state.saving) return;
+		if (["org", "content", "ai"].indexOf(tabName) === -1) tabName = "org";
+		captureCurrentTabIntoDraft();
+		state.editorTab = tabName;
+		if (tabName === "org") renderOrganization();
+		else if (tabName === "content") renderContentTab();
+		else renderAiTab();
+		syncEditorFooterForTab();
+	}
+
+	function openEditor(productId, initialTab) {
 		if (!productId || state.saving) return;
 		state.lastFocus = document.activeElement;
 		state.currentProduct = null;
+		state.editorDraft = null;
+		state.editorTab = ["org", "content", "ai"].indexOf(initialTab) !== -1 ? initialTab : "org";
 		var requestId = ++state.editorRequest;
 		state.dirty = false;
 		editor.hidden = false;
@@ -1286,15 +1436,20 @@
 		$("#jluxe-pm-editor-subtitle").textContent = "";
 		$("#jluxe-pm-save").disabled = true;
 		$("#jluxe-pm-save-state").textContent = "";
-		editorBody.replaceChildren(node("p", "jluxe-pm-loading", "در حال دریافت دسته‌بندی و برند…"));
+		editorBody.replaceChildren(node("p", "jluxe-pm-loading", "در حال دریافت اطلاعات محصول…"));
+		syncEditorFooterForTab();
 		if (editorCard) editorCard.focus();
 		request("jluxe_product_manager_get_product", { product_id: productId }).then(function (product) {
 			if (requestId !== state.editorRequest) return;
 			state.currentProduct = product;
+			state.editorDraft = createEditorDraft(product);
 			$("#jluxe-pm-editor-title").textContent = product.name || "محصول بدون نام";
 			$("#jluxe-pm-editor-subtitle").textContent = (product.type === "variable" ? "محصول متغیر" : "محصول ساده") + (product.sku ? " · SKU: " + product.sku : "");
 			$("#jluxe-pm-native-edit").href = product.editUrl || "#";
-			renderOrganization();
+			if (state.editorTab === "content") renderContentTab();
+			else if (state.editorTab === "ai") renderAiTab();
+			else renderOrganization();
+			syncEditorFooterForTab();
 		}).catch(function (error) {
 			if (requestId !== state.editorRequest) return;
 			editorBody.replaceChildren(node("p", "jluxe-pm-error", error.message));
@@ -1303,18 +1458,448 @@
 
 	function renderOrganization() {
 		var product = state.currentProduct;
-		if (!product) return;
+		var d = state.editorDraft;
+		if (!product || !d) return;
 		editorBody.replaceChildren();
 		var block = node("section", "jluxe-pm-section");
 		block.appendChild(node("h3", "jluxe-pm-section-title", "دسته‌بندی و برند"));
 		block.appendChild(node("p", "jluxe-pm-section-description", "برای پیدا کردن هر مورد جست‌وجو کنید و سپس ذخیره را بزنید."));
-		block.appendChild(makeTermPicker("product_cat", "دسته‌بندی‌ها", product.categories || []));
-		if (product.brandTaxonomy) block.appendChild(makeTermPicker(product.brandTaxonomy, "برند", product.brands || []));
+		block.appendChild(makeTermPicker("product_cat", "دسته‌بندی‌ها", d.categories || []));
+		if (product.brandTaxonomy) block.appendChild(makeTermPicker(product.brandTaxonomy, "برند", d.brands || []));
 		else block.appendChild(node("p", "jluxe-pm-muted", "واژه‌نامهٔ برند روی این فروشگاه فعال نیست."));
 		editorBody.appendChild(block);
-		state.dirty = false;
-		$("#jluxe-pm-save").disabled = true;
-		$("#jluxe-pm-save-state").textContent = "";
+		syncEditorFooterForTab();
+	}
+
+	function renderContentTab() {
+		var product = state.currentProduct;
+		var d = state.editorDraft;
+		if (!product || !d) return;
+		editorBody.replaceChildren();
+		var block = node("section", "jluxe-pm-section jluxe-pm-form-grid");
+		block.appendChild(node("h3", "jluxe-pm-section-title", "محتوا، سئو (Rank Math PRO)، FAQ و برچسب‌ها"));
+
+		function addField(id, label, el) {
+			var g = node("div", "jluxe-pm-field-group");
+			var l = node("label", "", label);
+			l.setAttribute("for", id);
+			el.id = id;
+			el.dataset.pmContentField = "1";
+			g.appendChild(l);
+			g.appendChild(el);
+			block.appendChild(g);
+		}
+
+		var kw = node("input");
+		kw.type = "text";
+		kw.value = d.seo.focus_keyword || "";
+		addField("jluxe-pm-edit-kw", "کلیدواژه کانونی (Focus Keyword)", kw);
+
+		var seoTitle = node("input");
+		seoTitle.type = "text";
+		seoTitle.value = d.seo.title || "";
+		addField("jluxe-pm-edit-seotitle", "عنوان سئو (۵۰ تا ۶۰ کاراکتر پیشنهادی)", seoTitle);
+
+		var seoDesc = node("textarea");
+		seoDesc.rows = 2;
+		seoDesc.value = d.seo.description || "";
+		addField("jluxe-pm-edit-seodesc", "توضیح متا (۱۳۵ تا ۱۵۵ کاراکتر پیشنهادی)", seoDesc);
+
+		var imgAlt = node("input");
+		imgAlt.type = "text";
+		imgAlt.value = d.image_alt || "";
+		addField("jluxe-pm-edit-alt", "متن جایگزین تصویر شاخص (Alt)", imgAlt);
+
+		var shortEl = node("textarea");
+		shortEl.rows = 3;
+		shortEl.value = d.short_description || "";
+		addField("jluxe-pm-edit-short", "توضیح کوتاه محصول", shortEl);
+
+		var descEl = node("textarea");
+		descEl.rows = 6;
+		descEl.value = d.description_html || "";
+		addField("jluxe-pm-edit-desc", "نقد و بررسی کامل (HTML تمیز)", descEl);
+
+		var tagsEl = node("input");
+		tagsEl.type = "text";
+		tagsEl.value = d.tagsText || "";
+		tagsEl.placeholder = "مثلاً: سرویس قابلمه، جهیزیه عروس، چدن نچسب";
+		addField("jluxe-pm-edit-tags", "برچسب‌ها (با کاما یا «،» جدا کنید)", tagsEl);
+
+		var faqWrap = node("div", "jluxe-pm-field-group");
+		var faqHeader = node("div", "jluxe-pm-faq-row-head");
+		faqHeader.appendChild(node("label", "", "سوالات متداول اختصاصی محصول (FAQ Schema)"));
+		var addFaqBtn = node("button", "button button-small", "+ افزودن پرسش");
+		addFaqBtn.type = "button";
+		addFaqBtn.setAttribute("data-pm-add-faq-row", "1");
+		faqHeader.appendChild(addFaqBtn);
+		faqWrap.appendChild(faqHeader);
+		var faqList = node("div", "jluxe-pm-faq-list");
+		(d.faq || []).forEach(function (pair, idx) { faqList.appendChild(makeFaqRowNode(pair, idx)); });
+		faqWrap.appendChild(faqList);
+		block.appendChild(faqWrap);
+
+		if (d.specs && d.specs.length) {
+			var specsInfo = node("p", "jluxe-pm-muted", "مشخصات فنی فعلی: " + d.specs.map(function (g) { return g.title + " (" + (g.items ? g.items.length : 0) + " مورد)"; }).join(" · ") + (d.applySpecs ? " — با ذخیره جایگزین/به‌روزرسانی می‌شوند." : ""));
+			block.appendChild(specsInfo);
+		}
+
+		editorBody.appendChild(block);
+		syncEditorFooterForTab();
+	}
+
+	function makeFaqRowNode(pair, index) {
+		var row = node("div", "jluxe-pm-faq-row");
+		var head = node("div", "jluxe-pm-faq-row-head");
+		head.appendChild(node("span", "jluxe-pm-muted", "پرسش " + faNumber(index + 1)));
+		var rem = node("button", "button-link jluxe-pm-muted", "حذف");
+		rem.type = "button";
+		rem.dataset.pmRemoveFaqRow = String(index);
+		head.appendChild(rem);
+		row.appendChild(head);
+
+		var q = node("input");
+		q.type = "text";
+		q.placeholder = "سوال خریدار…";
+		q.value = (pair && pair.question) || "";
+		q.setAttribute("data-pm-faq-q", "1");
+		q.dataset.pmContentField = "1";
+		row.appendChild(q);
+
+		var a = node("textarea");
+		a.rows = 2;
+		a.placeholder = "پاسخ دقیق…";
+		a.value = (pair && pair.answer) || "";
+		a.setAttribute("data-pm-faq-a", "1");
+		a.dataset.pmContentField = "1";
+		row.appendChild(a);
+		return row;
+	}
+
+	function renderAiTab() {
+		var product = state.currentProduct;
+		var d = state.editorDraft;
+		if (!product || !d) return;
+		editorBody.replaceChildren();
+		var block = node("section", "jluxe-pm-section jluxe-pm-form-grid");
+		block.appendChild(node("h3", "jluxe-pm-section-title", "تولید هوشمند محتوا، سئو و مشخصات با AI ✨"));
+		if (!config.aiConfigured) {
+			var warn = node("p", "jluxe-pm-error", "مدل یا کلید API هنوز تنظیم نشده است. لطفاً ابتدا در «زرین ← دستیار هوش مصنوعی» تنظیم را انجام دهید.");
+			block.appendChild(warn);
+			if (config.aiSettingsUrl) {
+				var link = node("a", "button", "رفتن به تنظیمات هوش مصنوعی");
+				link.href = config.aiSettingsUrl;
+				link.target = "_blank";
+				block.appendChild(link);
+			}
+			editorBody.appendChild(block);
+			syncEditorFooterForTab();
+			return;
+		}
+		block.appendChild(node("p", "jluxe-pm-section-description", "محتوا بر پایهٔ نام، دسته، برند، ویژگی‌های ووکامرس و نکاتی که پایین می‌نویسید تولید می‌شود (بدون ساختن عدد یا ادعای غیرواقعی)."));
+
+		var toneGroup = node("div", "jluxe-pm-field-group");
+		toneGroup.appendChild(node("label", "", "لحن نگارش"));
+		var toneSelect = node("select");
+		toneSelect.id = "jluxe-pm-ai-tone";
+		[
+			["luxury_trust", "لوکس، حرفه‌ای و اعتمادساز (پیشنهادی)"],
+			["technical", "تخصصی و فنی"],
+			["friendly", "صمیمی و راهنما"],
+			["concise", "کوتاه و سریع"],
+		].forEach(function (pair) {
+			var opt = node("option", "", pair[1]);
+			opt.value = pair[0];
+			if (d.aiTone === pair[0]) opt.selected = true;
+			toneSelect.appendChild(opt);
+		});
+		toneGroup.appendChild(toneSelect);
+		block.appendChild(toneGroup);
+
+		var notesGroup = node("div", "jluxe-pm-field-group");
+		notesGroup.appendChild(node("label", "", "نکات واقعی و ویژگی‌های کلیدی این کالا (اختیاری)"));
+		var notesEl = node("textarea");
+		notesEl.id = "jluxe-pm-ai-notes";
+		notesEl.rows = 3;
+		notesEl.value = d.aiNotes || "";
+		notesEl.placeholder = "مثلاً: جنس چدن آلومینیوم، درب پیرکس سوپاپ‌دار، مناسب شعله‌پخش‌کن، ساخت ایران…";
+		notesGroup.appendChild(notesEl);
+		block.appendChild(notesGroup);
+
+		var secWrap = node("div", "jluxe-pm-field-group");
+		secWrap.appendChild(node("label", "", "بخش‌های تولیدی:"));
+		var secRow = node("div", "");
+		secRow.style.display = "flex";
+		secRow.style.flexWrap = "wrap";
+		secRow.style.gap = "8px 14px";
+		[
+			["short_description", "توضیح کوتاه"],
+			["description", "نقد و بررسی"],
+			["seo", "سئو Rank Math"],
+			["specs", "مشخصات فنی"],
+			["faq", "FAQ محصول"],
+			["tags", "برچسب‌ها"],
+			["image_alt", "Alt تصویر"],
+		].forEach(function (pair) {
+			var lbl = node("label", "");
+			lbl.style.fontWeight = "500";
+			var cb = node("input");
+			cb.type = "checkbox";
+			cb.value = pair[0];
+			cb.checked = true;
+			cb.setAttribute("data-pm-ai-sec", "1");
+			lbl.appendChild(cb);
+			lbl.appendChild(document.createTextNode(" " + pair[1]));
+			secRow.appendChild(lbl);
+		});
+		secWrap.appendChild(secRow);
+		block.appendChild(secWrap);
+
+		var actionRow = node("div", "");
+		actionRow.style.display = "flex";
+		actionRow.style.flexWrap = "wrap";
+		actionRow.style.alignItems = "center";
+		actionRow.style.gap = "10px";
+		var genBtn = node("button", "button button-primary", "تولید پیش‌نمایش هوشمند ✨");
+		genBtn.type = "button";
+		genBtn.id = "jluxe-pm-ai-gen";
+		actionRow.appendChild(genBtn);
+		var aiStatus = node("span", "jluxe-pm-save-state", "");
+		aiStatus.id = "jluxe-pm-ai-status";
+		actionRow.appendChild(aiStatus);
+		block.appendChild(actionRow);
+
+		if (d.aiPreview) {
+			block.appendChild(renderAiPreviewBox(d.aiPreview));
+		}
+
+		editorBody.appendChild(block);
+		syncEditorFooterForTab();
+	}
+
+	function renderAiPreviewBox(ai) {
+		var box = node("div", "jluxe-pm-ai-preview-box");
+		box.appendChild(node("strong", "", "پیش‌نمایش خروجی AI:"));
+		if (ai.seo) {
+			box.appendChild(node("div", "", "کلیدواژه: " + (ai.seo.focus_keyword || "—") + " | عنوان سئو: " + (ai.seo.title || "—")));
+			box.appendChild(node("div", "jluxe-pm-muted", "متا: " + (ai.seo.description || "—")));
+		}
+		if (ai.short_description) box.appendChild(node("div", "", "توضیح کوتاه: " + ai.short_description));
+		if (ai.image_alt) box.appendChild(node("div", "jluxe-pm-muted", "Alt تصویر: " + ai.image_alt));
+		if (Array.isArray(ai.tags) && ai.tags.length) box.appendChild(node("div", "jluxe-pm-muted", "برچسب‌ها: " + ai.tags.join("، ")));
+		if (Array.isArray(ai.specs) && ai.specs.length) box.appendChild(node("div", "jluxe-pm-muted", "مشخصات: " + ai.specs.map(function (g) { return g.title + " (" + (g.items ? g.items.length : 0) + ")"; }).join(" · ")));
+		if (Array.isArray(ai.faq) && ai.faq.length) box.appendChild(node("div", "jluxe-pm-muted", "تعداد FAQ پیشنهادی: " + faNumber(ai.faq.length)));
+
+		var btnRow = node("div", "");
+		btnRow.style.display = "flex";
+		btnRow.style.flexWrap = "wrap";
+		btnRow.style.gap = "8px";
+		var copyBtn = node("button", "button", "انتقال به تب «توضیحات، سئو و FAQ» برای ویرایش");
+		copyBtn.type = "button";
+		copyBtn.setAttribute("data-pm-ai-copy", "1");
+		btnRow.appendChild(copyBtn);
+
+		var saveDirectBtn = node("button", "button button-primary", "ذخیرهٔ مستقیم روی محصول ✨");
+		saveDirectBtn.type = "button";
+		saveDirectBtn.setAttribute("data-pm-ai-apply-direct", "1");
+		btnRow.appendChild(saveDirectBtn);
+		box.appendChild(btnRow);
+		return box;
+	}
+
+	function mergeAiPreviewIntoDraft(ai) {
+		var d = state.editorDraft;
+		if (!d || !ai) return;
+		if (ai.short_description) d.short_description = ai.short_description;
+		if (ai.description_html) d.description_html = ai.description_html;
+		if (ai.seo) {
+			if (ai.seo.focus_keyword) d.seo.focus_keyword = ai.seo.focus_keyword;
+			if (ai.seo.title) d.seo.title = ai.seo.title;
+			if (ai.seo.description) d.seo.description = ai.seo.description;
+		}
+		if (Array.isArray(ai.faq) && ai.faq.length) d.faq = ai.faq.slice();
+		if (Array.isArray(ai.specs) && ai.specs.length) {
+			d.specs = ai.specs;
+			d.applySpecs = true;
+		}
+		if (Array.isArray(ai.tags) && ai.tags.length) d.tagsText = ai.tags.join("، ");
+		if (ai.image_alt) d.image_alt = ai.image_alt;
+		d.dirtyContent = true;
+		state.dirty = true;
+	}
+
+	function generateSingleProductAi() {
+		if (!state.currentProduct || state.saving) return;
+		captureCurrentTabIntoDraft();
+		var d = state.editorDraft;
+		var sections = $$("[data-pm-ai-sec]:checked", editorBody).map(function (cb) { return cb.value; });
+		if (!sections.length) return;
+		var genBtn = $("#jluxe-pm-ai-gen");
+		var aiStatus = $("#jluxe-pm-ai-status");
+		if (genBtn) genBtn.disabled = true;
+		if (aiStatus) { aiStatus.className = "jluxe-pm-save-state is-saving"; aiStatus.textContent = "⏳ در حال تولید محتوا با AI…"; }
+		request("jluxe_ai_generate_product_content", {
+			product_id: state.currentProduct.id,
+			title: state.currentProduct.name || "",
+			notes: d.aiNotes || "",
+			tone: d.aiTone || "luxury_trust",
+			sections: sections,
+		}, config.aiWriterNonce).then(function (result) {
+			d.aiPreview = result.generated || {};
+			renderAiTab();
+			var st = $("#jluxe-pm-ai-status");
+			if (st) { st.className = "jluxe-pm-save-state is-saved"; st.textContent = "✅ پیش‌نمایش آماده شد."; }
+		}).catch(function (error) {
+			var st = $("#jluxe-pm-ai-status");
+			if (st) { st.className = "jluxe-pm-save-state is-error"; st.textContent = error.message; }
+		}).finally(function () {
+			var b = $("#jluxe-pm-ai-gen");
+			if (b) b.disabled = false;
+		});
+	}
+
+	function applyDirectAiToProduct(dataObj, applySpecsFlag, onlyGenerated) {
+		if (!state.currentProduct || state.saving) return;
+		var saveState = $("#jluxe-pm-save-state");
+		state.saving = true;
+		if (saveState) { saveState.className = "jluxe-pm-save-state is-saving"; saveState.textContent = "⏳ در حال ذخیره محتوا و سئو…"; }
+		var tags = String(dataObj.tagsText !== undefined ? dataObj.tagsText : (Array.isArray(dataObj.tags) ? dataObj.tags.join("،") : ""))
+			.split(/[\n,،]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+		var seoObj = dataObj.seo || {};
+		var hasSeo = !!((seoObj.focus_keyword || "").trim() || (seoObj.title || "").trim() || (seoObj.description || "").trim());
+		request("jluxe_ai_apply_product_content", {
+			payload: {
+				product_id: state.currentProduct.id,
+				apply: {
+					short_description: !onlyGenerated || !!(dataObj.short_description && String(dataObj.short_description).trim()),
+					description: !onlyGenerated || !!(dataObj.description_html && String(dataObj.description_html).trim()),
+					seo: !onlyGenerated || hasSeo,
+					faq: !onlyGenerated || (Array.isArray(dataObj.faq) && dataObj.faq.length > 0),
+					specs: !!applySpecsFlag && Array.isArray(dataObj.specs) && dataObj.specs.length > 0,
+					tags: !onlyGenerated || tags.length > 0,
+					image_alt: !!(dataObj.image_alt && String(dataObj.image_alt).trim()),
+				},
+				data: {
+					short_description: dataObj.short_description || "",
+					description_html: dataObj.description_html || "",
+					seo: dataObj.seo || {},
+					faq: dataObj.faq || [],
+					specs: dataObj.specs || [],
+					tags: tags,
+					image_alt: dataObj.image_alt || "",
+				},
+			},
+		}, config.aiWriterNonce).then(function (result) {
+			if (result.product) state.currentProduct = result.product;
+			state.editorDraft = createEditorDraft(state.currentProduct);
+			state.dirty = !!(state.editorDraft.dirtyOrg || state.editorDraft.dirtyContent);
+			if (state.editorTab === "content") renderContentTab();
+			else if (state.editorTab === "ai") renderAiTab();
+			if (saveState) { saveState.className = "jluxe-pm-save-state is-saved"; saveState.textContent = "✅ " + (result.message || "ذخیره شد."); }
+			loadProducts(false);
+		}).catch(function (error) {
+			if (saveState) { saveState.className = "jluxe-pm-save-state is-error"; saveState.textContent = "❌ " + error.message; }
+		}).finally(function () {
+			state.saving = false;
+			syncEditorFooterForTab();
+		});
+	}
+
+	function runBatchAi() {
+		if (state.batchRunning) {
+			state.batchAbort = true;
+			syncBatchToolbar();
+			return;
+		}
+		if (!config.aiConfigured) {
+			showNotice("ابتدا ارائه‌دهنده و کلید API هوش مصنوعی را در «زرین ← دستیار هوش مصنوعی» تنظیم کنید.", "error");
+			return;
+		}
+		var ids = Object.keys(state.selectedIds).filter(function (id) { return !!state.selectedIds[id]; });
+		if (!ids.length) return;
+		var emptyOnly = $("#jluxe-pm-batch-empty-only") ? !!$("#jluxe-pm-batch-empty-only").checked : true;
+		var tone = $("#jluxe-pm-batch-tone") ? $("#jluxe-pm-batch-tone").value : "luxury_trust";
+		if (!window.confirm("تکمیل هوشمند برای " + faNumber(ids.length) + " محصول اجرا شود؟\n" + (emptyOnly ? "حالت امن: فقط بخش‌های خالی تکمیل می‌شوند و متن‌های فعلی دست‌نخورده می‌مانند." : "تمام بخش‌های محتوا و سئو بازنویسی و ذخیره می‌شوند."))) {
+			return;
+		}
+		state.batchRunning = true;
+		state.batchAbort = false;
+		syncBatchToolbar();
+		var done = 0;
+		var skipped = 0;
+		var failed = 0;
+
+		(async function () {
+			for (var i = 0; i < ids.length; i++) {
+				if (state.batchAbort) break;
+				var pid = Number(ids[i]);
+				showNotice("⏳ در حال تکمیل با AI: محصول " + faNumber(i + 1) + " از " + faNumber(ids.length) + "…", "info");
+				setProductStatus(pid, "تکمیل با AI…", "is-saving");
+				try {
+					var product = await request("jluxe_product_manager_get_product", { product_id: pid });
+					var needed = [];
+					var seo = product.seo || {};
+					var seoMissingFocus = !(seo.focusKeyword || "").trim();
+					var seoMissingTitle = !(seo.title || "").trim();
+					var seoMissingDesc = !(seo.description || "").trim();
+					var cleanShortText = (product.shortDescription || "").replace(/<[^>]+>/g, "").replace(/&nbsp;|\u00a0/gi, " ").trim();
+					var rawDescHtml = product.description || "";
+					var cleanDescText = rawDescHtml.replace(/<[^>]+>/g, "").replace(/&nbsp;|\u00a0/gi, " ").trim();
+					if (!emptyOnly || (!cleanShortText && !/<img\b/i.test(product.shortDescription || ""))) needed.push("short_description");
+					if (!emptyOnly || (!cleanDescText && !/<(?:img|video|iframe)\b/i.test(rawDescHtml))) needed.push("description");
+					if (!emptyOnly || seoMissingFocus || seoMissingTitle || seoMissingDesc) needed.push("seo");
+					if (!emptyOnly || !Array.isArray(product.specs) || !product.specs.length) needed.push("specs");
+					if (!emptyOnly || !Array.isArray(product.faq) || !product.faq.length) needed.push("faq");
+					if (!emptyOnly || !Array.isArray(product.tags) || !product.tags.length) needed.push("tags");
+					if (product.image && product.image.id && (!emptyOnly || !(product.image.alt || "").trim())) needed.push("image_alt");
+
+					if (!needed.length) {
+						skipped++;
+						setProductStatus(pid, "کامل بود ✓", "is-saved");
+						continue;
+					}
+					var genRes = await request("jluxe_ai_generate_product_content", {
+						product_id: pid,
+						title: product.name || "",
+						tone: tone,
+						sections: needed,
+					}, config.aiWriterNonce);
+					var g = genRes.generated || {};
+					var applyFlags = {};
+					needed.forEach(function (sec) { applyFlags[sec] = true; });
+					if (emptyOnly) {
+						applyFlags.preserve_existing = true;
+						if (applyFlags.seo) {
+							applyFlags.preserve_existing_seo = true;
+							if (g.seo && typeof g.seo === "object") {
+								g.seo = Object.assign({}, g.seo);
+								if (!seoMissingFocus) delete g.seo.focus_keyword;
+								if (!seoMissingTitle) delete g.seo.title;
+								if (!seoMissingDesc) delete g.seo.description;
+								if (!(g.seo.focus_keyword || "").trim() && !(g.seo.title || "").trim() && !(g.seo.description || "").trim()) {
+									applyFlags.seo = false;
+								}
+							} else {
+								applyFlags.seo = false;
+							}
+						}
+					}
+					await request("jluxe_ai_apply_product_content", {
+						payload: { product_id: pid, apply: applyFlags, data: g },
+					}, config.aiWriterNonce);
+					done++;
+					setProductStatus(pid, "تکمیل AI ✓", "is-saved");
+				} catch (err) {
+					failed++;
+					setProductStatus(pid, err.message || "خطا", "is-error");
+				}
+			}
+			state.batchRunning = false;
+			state.batchAbort = false;
+			syncBatchToolbar();
+			showNotice("✅ پردازش دسته‌ای AI پایان یافت: " + faNumber(done) + " تکمیل، " + faNumber(skipped) + " کامل از قبل" + (failed ? "، " + faNumber(failed) + " خطا" : "") + ".", failed ? "warning" : "saved");
+			loadProducts(false);
+		})();
 	}
 
 	function makeTermPicker(taxonomy, labelText, selectedTerms) {
@@ -1402,9 +1987,16 @@
 		setDirty();
 	}
 
-	function setDirty() {
-		state.dirty = true;
-		$("#jluxe-pm-save").disabled = false;
+	function setDirty(kind) {
+		var d = state.editorDraft;
+		if (d) {
+			if (kind === "content") d.dirtyContent = true;
+			else d.dirtyOrg = true;
+			state.dirty = !!(d.dirtyOrg || d.dirtyContent);
+		} else {
+			state.dirty = true;
+		}
+		syncEditorFooterForTab();
 		$("#jluxe-pm-save-state").className = "jluxe-pm-save-state is-pending";
 		$("#jluxe-pm-save-state").textContent = "تغییر ذخیره‌نشده";
 	}
@@ -1418,11 +2010,22 @@
 		return selectedPickerTerms(taxonomy).map(function (term) { return Number(term.id); });
 	}
 
+	function saveActiveTab() {
+		if (state.editorTab === "content") {
+			captureCurrentTabIntoDraft();
+			if (state.editorDraft) applyDirectAiToProduct(state.editorDraft, state.editorDraft.applySpecs);
+			return;
+		}
+		saveOrganization();
+	}
+
 	function saveOrganization() {
-		if (!state.currentProduct || !state.dirty || state.saving) return;
+		var d = state.editorDraft;
+		if (!state.currentProduct || !d || !d.dirtyOrg || state.saving) return;
 		var product = state.currentProduct;
 		var button = $("#jluxe-pm-save");
 		var saveState = $("#jluxe-pm-save-state");
+		captureCurrentTabIntoDraft();
 		state.saving = true;
 		button.disabled = true;
 		button.textContent = "در حال ذخیره…";
@@ -1435,8 +2038,13 @@
 			brand_ids: product.brandTaxonomy ? pickerTermIds(product.brandTaxonomy) : [],
 		}).then(function (result) {
 			product.categories = selectedPickerTerms("product_cat");
-			if (product.brandTaxonomy) product.brands = selectedPickerTerms(product.brandTaxonomy);
-			state.dirty = false;
+			d.categories = product.categories.slice();
+			if (product.brandTaxonomy) {
+				product.brands = selectedPickerTerms(product.brandTaxonomy);
+				d.brands = product.brands.slice();
+			}
+			d.dirtyOrg = false;
+			state.dirty = !!d.dirtyContent;
 			saveState.className = "jluxe-pm-save-state is-saved";
 			saveState.textContent = result.message || "ذخیره شد.";
 			loadProducts(false);
@@ -1445,8 +2053,7 @@
 			saveState.textContent = error.message;
 		}).finally(function () {
 			state.saving = false;
-			button.textContent = "ذخیرهٔ دسته و برند";
-			button.disabled = !state.dirty;
+			syncEditorFooterForTab();
 		});
 	}
 
@@ -1460,7 +2067,33 @@
 		if (button.dataset.pmVariationPage) { loadVariationPage(button.dataset.parentId, Number(button.dataset.pmVariationPage)); return; }
 		if (button.dataset.pmVariationImage) { openVariationMedia(button); return; }
 		if (button.dataset.pmClearVariationImage) { clearVariationImage(button); return; }
-		if (button.dataset.pmEdit) { openEditor(Number(button.dataset.pmEdit)); return; }
+		if (button.dataset.pmTab) { switchEditorTab(button.dataset.pmTab); return; }
+		if (button.dataset.pmEdit) { openEditor(Number(button.dataset.pmEdit), button.dataset.pmTab || "org"); return; }
+		if (button.id === "jluxe-pm-ai-gen") { generateSingleProductAi(); return; }
+		if (button.hasAttribute("data-pm-ai-copy") && state.editorDraft && state.editorDraft.aiPreview) {
+			mergeAiPreviewIntoDraft(state.editorDraft.aiPreview);
+			switchEditorTab("content");
+			return;
+		}
+		if (button.hasAttribute("data-pm-ai-apply-direct") && state.editorDraft && state.editorDraft.aiPreview) {
+			applyDirectAiToProduct(state.editorDraft.aiPreview, !!(state.editorDraft.aiPreview.specs && state.editorDraft.aiPreview.specs.length), true);
+			return;
+		}
+		if (button.hasAttribute("data-pm-add-faq-row") && state.editorDraft) {
+			captureCurrentTabIntoDraft();
+			state.editorDraft.faq.push({ question: "", answer: "" });
+			renderContentTab();
+			setDirty("content");
+			return;
+		}
+		if (button.dataset.pmRemoveFaqRow !== undefined && state.editorDraft) {
+			captureCurrentTabIntoDraft();
+			var idx = Number(button.dataset.pmRemoveFaqRow);
+			state.editorDraft.faq.splice(idx, 1);
+			renderContentTab();
+			setDirty("content");
+			return;
+		}
 		if (button.dataset.pmFilterSelect) {
 			var filter = button.closest(".jluxe-pm-filter-term");
 			selectFilterTerm(filter, { id: button.dataset.pmFilterSelect, name: button.dataset.name, slug: button.dataset.slug });
@@ -1484,6 +2117,21 @@
 
 	function handleChange(event) {
 		var target = event.target;
+		if (target.id === "jluxe-pm-select-all") {
+			state.products.forEach(function (p) {
+				if (target.checked) state.selectedIds[String(p.id)] = true;
+				else delete state.selectedIds[String(p.id)];
+			});
+			$$("[data-pm-select-row]", rows).forEach(function (cb) { cb.checked = !!target.checked; });
+			syncBatchToolbar();
+			return;
+		}
+		if (target.dataset.pmSelectRow) {
+			if (target.checked) state.selectedIds[String(target.dataset.pmSelectRow)] = true;
+			else delete state.selectedIds[String(target.dataset.pmSelectRow)];
+			syncBatchToolbar();
+			return;
+		}
 		if (target.id === "jluxe-pm-attribute-taxonomy") {
 			var filter = $("#jluxe-pm-filter-attribute-term");
 			filter.dataset.taxonomy = target.value;
@@ -1554,6 +2202,10 @@
 
 	function handleInput(event) {
 		var target = event.target;
+		if (target.dataset.pmContentField) {
+			setDirty("content");
+			return;
+		}
 		if (target.matches("#jluxe-pm-search")) {
 			window.clearTimeout(target._pmTimer);
 			target._pmTimer = window.setTimeout(submitProductSearch, 250);
@@ -1640,7 +2292,9 @@
 	$("#jluxe-pm-refresh").addEventListener("click", function () { loadProducts(false); });
 	$("#jluxe-pm-prev").addEventListener("click", function () { if (state.page > 1) { state.page--; loadProducts(false); } });
 	$("#jluxe-pm-next").addEventListener("click", function () { if (state.page < state.pages) { state.page++; loadProducts(false); } });
-	$("#jluxe-pm-save").addEventListener("click", saveOrganization);
+	$("#jluxe-pm-save").addEventListener("click", saveActiveTab);
+	var batchAiBtn = $("#jluxe-pm-batch-ai");
+	if (batchAiBtn) batchAiBtn.addEventListener("click", runBatchAi);
 	document.addEventListener("keydown", function (event) {
 		if (!editor.hidden && event.key === "Escape") closeEditor(false);
 	});

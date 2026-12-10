@@ -2564,3 +2564,18 @@ html[data-jluxe-mobile-drawer] body .jluxe-mobile-bar-toggle{visibility:hidden;p
 .jluxe-review-photo-lightbox [data-photo-count]{position:absolute;bottom:-30px;left:50%;transform:translateX(-50%);color:#fff;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.jluxe-product-video-modal,.jluxe-review-photo-lightbox{padding:10px}.jluxe-review-photo-lightbox__dialog{gap:4px}.jluxe-review-photo-lightbox figure{max-width:calc(100% - 96px)}.jluxe-review-photo-lightbox [data-photo-prev],.jluxe-review-photo-lightbox [data-photo-next]{min-width:44px;min-height:44px}}
 @media(prefers-reduced-motion:reduce){.jluxe-product-video-modal,.jluxe-review-photo-lightbox{scroll-behavior:auto}}
+
+/* Neumorphism: keep the sticky purchase dock in the same palette as product surfaces. */
+body.jluxe-design-neumorphism .jluxe-sticky-cta {
+  background: var(--neu-surface);
+  border-top: 1px solid var(--neu-border);
+  box-shadow: var(--neu-shadow);
+}
+body.jluxe-design-neumorphism .jluxe-sticky-cta :is(.jluxe-btn, [data-jluxe-sticky-add]) {
+  border: 1px solid var(--neu-accent-border);
+  background: var(--neu-accent-gradient);
+  color: #fff;
+}
+body.jluxe-design-neumorphism .jluxe-sticky-cta :is(.jluxe-btn, [data-jluxe-sticky-add]):hover {
+  background: var(--neu-accent-gradient-hover);
+}

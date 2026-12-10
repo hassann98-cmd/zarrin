@@ -217,6 +217,12 @@ function jluxe_ai_knowledge_documents( array $knowledge ): array {
 	foreach ( $guides as $key => $meta ) {
 		$data = $settings['guide_pages'][ $key ] ?? null;
 		$url  = jluxe_ai_page_url_by_slug( $meta[0] );
+		if ( '' === $url && 'returns_exchanges' === $key ) {
+			$wc_refund_id = (int) get_option( 'woocommerce_refund_returns_page_id', 0 );
+			if ( $wc_refund_id > 0 && 'publish' === get_post_status( $wc_refund_id ) ) {
+				$url = (string) get_permalink( $wc_refund_id );
+			}
+		}
 		if ( ! is_array( $data ) || '' === $url || ( empty( $knowledge[ $meta[2] ] ) && empty( $knowledge['pages'] ) ) ) {
 			continue;
 		}
@@ -645,8 +651,19 @@ function jluxe_ai_shipping_summary(): string {
 	if ( ! class_exists( 'WC_Shipping_Zones' ) ) {
 		return '';
 	}
+	$zones = (array) WC_Shipping_Zones::get_zones();
+	if ( class_exists( 'WC_Shipping_Zone' ) ) {
+		$world = new WC_Shipping_Zone( 0 );
+		$world_methods = $world->get_shipping_methods( true );
+		if ( ! empty( $world_methods ) ) {
+			$zones['rest_of_world'] = array(
+				'zone_name'        => $world->get_zone_name() ?: 'سایر مناطق / ارسال سراسری',
+				'shipping_methods' => $world_methods,
+			);
+		}
+	}
 	$lines = array();
-	foreach ( (array) WC_Shipping_Zones::get_zones() as $zone ) {
+	foreach ( $zones as $zone ) {
 		$methods = array();
 		foreach ( (array) ( $zone['shipping_methods'] ?? array() ) as $method ) {
 			if ( ! is_object( $method ) || ( isset( $method->enabled ) && 'yes' !== $method->enabled ) ) {
@@ -665,7 +682,7 @@ function jluxe_ai_shipping_summary(): string {
 		if ( ! empty( $methods ) ) {
 			$lines[] = '- ' . ( $zone['zone_name'] ?? '' ) . ': ' . implode( '، ', $methods );
 		}
-		if ( count( $lines ) >= 8 ) {
+		if ( count( $lines ) >= 9 ) {
 			break;
 		}
 	}
@@ -691,6 +708,12 @@ function jluxe_ai_key_links(): array {
 	}
 	foreach ( array( 'contact-us' => 'تماس با ما', 'about-us' => 'درباره ما', 'faq' => 'سوالات متداول', 'shipping-and-order-tracking' => 'ارسال و پیگیری', 'returns-and-exchanges' => 'بازگشت و تعویض' ) as $slug => $label ) {
 		$url = jluxe_ai_page_url_by_slug( $slug );
+		if ( '' === $url && 'returns-and-exchanges' === $slug ) {
+			$wc_refund_id = (int) get_option( 'woocommerce_refund_returns_page_id', 0 );
+			if ( $wc_refund_id > 0 && 'publish' === get_post_status( $wc_refund_id ) ) {
+				$url = (string) get_permalink( $wc_refund_id );
+			}
+		}
 		if ( '' !== $url ) {
 			$links[ $label ] = $url;
 		}
@@ -867,24 +890,15 @@ function jluxe_ai_page_context( $page ): string {
 	if ( ! is_array( $page ) ) {
 		return '';
 	}
-	$product_id = absint( $page['productId'] ?? 0 );
-	$knowledge  = (array) ( jluxe_get_theme_settings()['ai_assistant']['knowledge'] ?? array() );
-	if ( $product_id && ! empty( $knowledge['products'] ) && function_exists( 'wc_get_product' ) ) {
-		$product = wc_get_product( $product_id );
-		if ( $product && jluxe_product_is_public( $product ) && function_exists( 'jluxe_ai_product_summary' ) ) {
-			$summary = jluxe_ai_product_summary( $product );
-			if ( ! empty( $summary ) ) {
-				jluxe_ai_remember_products( array( $summary ) );
-				return '## صفحهٔ فعلیِ کاربر' . "\nکاربر همین الان در صفحهٔ این محصول است؛ اگر گفت «این محصول/این/همین»، منظورش همین است (برای جزئیاتِ بیشتر get_product_info با product_id=" . $summary['id'] . "):\n" . wp_json_encode( array_intersect_key( $summary, array_flip( array( 'id', 'name', 'product_type', 'is_variable', 'has_selectable_variations', 'price', 'in_stock', 'stock_status', 'stock_quantity', 'stock_unlimited', 'stock_note', 'stock_mode', 'shared_stock_quantity', 'total_stock_quantity', 'instock_variations_count', 'variations', 'variations_total_count', 'available_options', 'permalink', 'short_description' ) ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
-			}
-		}
-	}
-	$url        = esc_url_raw( (string) ( $page['url'] ?? '' ) );
-	$page_parts = '' !== $url ? wp_parse_url( $url ) : false;
+	$raw_url    = esc_url_raw( (string) ( $page['url'] ?? '' ) );
+	$page_parts = '' !== $raw_url ? wp_parse_url( $raw_url ) : false;
 	$home_parts = wp_parse_url( home_url( '/' ) );
 	$home_host  = is_array( $home_parts ) ? strtolower( (string) ( $home_parts['host'] ?? '' ) ) : '';
 	$page_host  = is_array( $page_parts ) ? strtolower( (string) ( $page_parts['host'] ?? '' ) ) : '';
-	if ( '' !== $url && '' !== $home_host && $page_host === $home_host ) {
+	$clean_url  = '';
+	$page_path  = '';
+
+	if ( '' !== $raw_url && '' !== $home_host && $page_host === $home_host ) {
 		// Treat the client URL as untrusted: credentials, query tokens, and
 		// fragments are not useful for grounding and must not reach the provider.
 		$home_scheme = strtolower( (string) ( $home_parts['scheme'] ?? '' ) );
@@ -893,13 +907,59 @@ function jluxe_ai_page_context( $page ): string {
 		if ( false !== strpos( $host, ':' ) ) {
 			$host = '[' . $host . ']';
 		}
-		$port       = isset( $home_parts['port'] ) ? ':' . (int) $home_parts['port'] : '';
-		$page_path  = is_array( $page_parts ) && is_string( $page_parts['path'] ?? null ) ? $page_parts['path'] : '';
-		$path       = '' !== $page_path ? $page_path : '/';
-		$url        = $scheme . '://' . $host . $port . $path;
+		$port      = isset( $home_parts['port'] ) ? ':' . (int) $home_parts['port'] : '';
+		$raw_path  = is_array( $page_parts ) && is_string( $page_parts['path'] ?? null ) ? $page_parts['path'] : '';
+		$page_path = '' !== $raw_path ? $raw_path : '/';
+		$clean_url = $scheme . '://' . $host . $port . $page_path;
+	}
+
+	$product_id = absint( $page['productId'] ?? 0 );
+	$knowledge  = (array) ( jluxe_get_theme_settings()['ai_assistant']['knowledge'] ?? array() );
+	if ( ! empty( $knowledge['products'] ) && function_exists( 'wc_get_product' ) ) {
+		if ( '' !== $clean_url && function_exists( 'url_to_postid' ) ) {
+			$url_post_id = absint( url_to_postid( $clean_url ) );
+			if ( $url_post_id > 0 && 'product' === get_post_type( $url_post_id ) ) {
+				$product_id = $url_post_id;
+			} elseif ( $product_id > 0 ) {
+				// Prevent stray [data-product-id] buttons on home/shop/archive pages from masquerading as the current product.
+				$norm_page_path = trim( strtolower( rawurldecode( $page_path ) ), '/' );
+				$product_perm   = (string) get_permalink( $product_id );
+				$norm_prod_path = trim( strtolower( rawurldecode( (string) wp_parse_url( $product_perm, PHP_URL_PATH ) ) ), '/' );
+				$home_path      = trim( strtolower( rawurldecode( (string) ( $home_parts['path'] ?? '' ) ) ), '/' );
+				if ( '' === $norm_page_path || $norm_page_path === $home_path || ( '' !== $norm_prod_path && $norm_page_path !== $norm_prod_path ) ) {
+					$product_id = 0;
+				}
+			}
+		}
+
+		if ( $product_id > 0 ) {
+			$product = wc_get_product( $product_id );
+			if ( $product && jluxe_product_is_public( $product ) && function_exists( 'jluxe_ai_product_summary' ) ) {
+				$summary = jluxe_ai_product_summary( $product );
+				if ( ! empty( $summary ) ) {
+					jluxe_ai_remember_products( array( $summary ) );
+					$needs_choice = ! empty( $summary['requires_variation_selection'] );
+					$context_keys = array(
+						'id', 'name', 'product_type', 'price', 'price_before_discount', 'discount_percent',
+						'stock_status', 'in_stock', 'manage_stock', 'stock_quantity', 'stock_unlimited',
+						'stock_note', 'stock_summary', 'stock_mode', 'shared_stock_quantity', 'total_stock_quantity',
+						'instock_variations_count', 'is_variable', 'has_selectable_variations',
+						'requires_variation_selection', 'single_variation_id', 'attributes_note',
+						'available_options', 'variations', 'variations_total_count', 'permalink', 'short_description',
+					);
+					$heading = $needs_choice
+						? "کاربر همین الان در صفحهٔ این محصول متغیر است؛ اگر گفت «این محصول/این/همین»، منظورش همین است (برای موجودی دقیقِ تک‌تک تنوع‌ها و جزئیات کامل‌تر، get_product_info با product_id=" . $summary['id'] . " را صدا بزنید):\n"
+						: "کاربر همین الان در صفحهٔ این محصول تک‌مدل (ساده) است؛ اگر گفت «این محصول/این/همین»، منظورش همین است. این کالا هیچ تنوع رنگ، سایز یا مدلی ندارد — هرگز دربارهٔ رنگ، سایز یا مدل سؤال نپرسید (اگر مشخصات فنی بیشتر لازم بود get_product_info با product_id=" . $summary['id'] . "):\n";
+
+					return "## صفحهٔ فعلیِ کاربر\n" . $heading . wp_json_encode( array_intersect_key( $summary, array_flip( $context_keys ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+				}
+			}
+		}
+	}
+	if ( '' !== $clean_url ) {
 		$page_title = sanitize_text_field( (string) ( $page['title'] ?? '' ) );
 		$title      = jluxe_ai_clip( jluxe_redact_public_contact_details( $page_title ), 120 );
-		return "## صفحهٔ فعلیِ کاربر\n" . $url . ( '' !== $title ? ' — ' . $title : '' );
+		return "## صفحهٔ فعلیِ کاربر\n" . $clean_url . ( '' !== $title ? ' — ' . $title : '' );
 	}
 	return '';
 }

@@ -22,10 +22,31 @@ if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
 /**
  * Theme supports.
  */
+if ( ! function_exists( 'jluxe_wc_orders_admin_url' ) ) {
+	/**
+	 * آدرس صحیح لیست سفارش‌های ووکامرس در پیشخوان (هماهنگ با HPOS و حالت کلاسیک).
+	 */
+	function jluxe_wc_orders_admin_url(): string {
+		if (
+			class_exists( '\Automattic\WooCommerce\Utilities\OrderUtil' )
+			&& method_exists( '\Automattic\WooCommerce\Utilities\OrderUtil', 'custom_orders_table_usage_is_enabled' )
+			&& \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled()
+		) {
+			return admin_url( 'admin.php?page=wc-orders' );
+		}
+		return admin_url( 'edit.php?post_type=shop_order' );
+	}
+}
+
 function jluxe_setup() {
+	if ( is_dir( get_template_directory() . '/languages' ) ) {
+		load_theme_textdomain( 'jluxe', get_template_directory() . '/languages' );
+	}
 	add_theme_support( 'title-tag' );
 	add_theme_support( 'post-thumbnails' );
 	add_theme_support( 'html5', array( 'search-form', 'gallery', 'caption', 'style', 'script' ) );
+	add_theme_support( 'responsive-embeds' );
+	add_theme_support( 'align-wide' );
 	add_theme_support( 'woocommerce' );
 	// چیدمانِ پیش‌فرض از گالریِ رسمیِ ووکامرس استفاده می‌کند؛ این قابلیت‌ها
 	// لایت‌باکسِ تمام‌صفحه، اسلاید/سوایپ و زومِ لمسی/دابل‌تپ/drag را فعال می‌کنند.
@@ -802,6 +823,7 @@ require_once JLUXE_THEME_DIR . '/inc/product-faq.php';
 require_once JLUXE_THEME_DIR . '/inc/ai-tickets.php';
 require_once JLUXE_THEME_DIR . '/inc/attribute-swatches.php';
 require_once JLUXE_THEME_DIR . '/inc/theme-settings.php';
+require_once JLUXE_THEME_DIR . '/inc/seo-geo.php';
 require_once JLUXE_THEME_DIR . '/inc/checkout-login.php';
 require_once JLUXE_THEME_DIR . '/inc/dsn-address-flow/dsn-address-flow.php';
 require_once JLUXE_THEME_DIR . '/inc/store-closure.php';
@@ -815,6 +837,7 @@ require_once JLUXE_THEME_DIR . '/inc/invoice.php';
 if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
 	// These modules register only wp-admin screens and admin-post/wp_ajax handlers.
 	require_once JLUXE_THEME_DIR . '/inc/product-manager.php';
+	require_once JLUXE_THEME_DIR . '/inc/ai-product-writer.php';
 	require_once JLUXE_THEME_DIR . '/inc/site-diagnosis.php';
 }
 require_once JLUXE_THEME_DIR . '/inc/required-pages.php';

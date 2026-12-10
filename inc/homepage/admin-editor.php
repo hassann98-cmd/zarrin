@@ -17,6 +17,21 @@ function jluxe_render_homepage_page(): void {
 		?>
 		<p class="description">چیدمان صفحهٔ اصلی از همین‌جا کنترل می‌شود؛ هر سکشن را باز کنید تا تنظیماتش را ببینید. ترتیب کارت‌ها، ترتیب نمایش در سایت است.</p>
 
+		<?php
+		$jvb_draft_meta = function_exists( 'jluxe_visual_builder_get_draft_metadata' ) ? jluxe_visual_builder_get_draft_metadata() : array();
+		if ( ! empty( $jvb_draft_meta['homepage']['sections'] ) ) :
+			?>
+			<div class="notice notice-warning inline" style="padding:10px 14px;margin:10px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+				<span>
+					<strong>پیش‌نویس صفحه‌ساز بصری فعال است</strong>
+					<?php if ( ! empty( $jvb_draft_meta['updated_at'] ) ) : ?>
+						— آخرین تغییر پیش‌نویس: <code><?php echo esc_html( (string) $jvb_draft_meta['updated_at'] ); ?></code>
+					<?php endif; ?>
+				</span>
+				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . JLUXE_VISUAL_BUILDER_PAGE ) ); ?>">بازکردن صفحه‌ساز بصری</a>
+			</div>
+		<?php endif; ?>
+
 		<?php jluxe_render_homepage_layout_backup_controls(); ?>
 
 		<form method="post" id="jluxe-homepage-form">
@@ -261,10 +276,93 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					jluxe_hb_field_select( $name, 'layout', 'چیدمان', $section['layout'] ?? 'grid', array( 'grid' => 'شبکه‌ای (ثابت)', 'carousel' => 'کاروسل (اسکرول افقی)' ) );
 					jluxe_hb_field_select( $name, 'category', 'فیلتر دسته (اختیاری)', $section['category'] ?? '', array( '' => 'همه دسته‌ها' ) + jluxe_hb_category_options() );
 					jluxe_hb_field_select( $name, 'style', 'استایل', $section['style'] ?? 'plain', array( 'plain' => 'ساده', 'highlight' => 'برجسته (پس‌زمینه‌ی رنگ اصلی، مثل «فروش ویژه»)' ) );
+					jluxe_hb_field_select( $name, 'hide_out_of_stock', 'وضعیت موجودی در صفحهٔ اصلی', '1', array( '1' => 'فقط کالاهای موجود (الزامی در صفحهٔ اصلی)' ) );
 					jluxe_hb_field_number( $name, 'count', 'تعداد محصول', $section['count'] ?? 8, 2, 16 );
 					jluxe_hb_field_number( $name, 'columns_desktop', 'ستون دسکتاپ', $section['columns_desktop'] ?? 4, 2, 6 );
 					jluxe_hb_field_number( $name, 'columns_tablet', 'ستون تبلت', $section['columns_tablet'] ?? 3, 2, 4 );
 					jluxe_hb_field_number( $name, 'columns_mobile', 'ستون موبایل', $section['columns_mobile'] ?? 2, 1, 3 );
+					break;
+
+				case 'tabbed_products':
+					jluxe_hb_field_text( $name, 'title', 'عنوان بخش', $section['title'] ?? 'ویترین دسته‌بندی‌ها' );
+					jluxe_hb_field_text( $name, 'subtitle', 'زیرعنوان (اختیاری)', $section['subtitle'] ?? '' );
+					jluxe_hb_field_select( $name, 'layout', 'چیدمان نمایش محصولات', $section['layout'] ?? 'carousel', array( 'carousel' => 'کاروسل افقی (پیشنهادی)', 'grid' => 'شبکه‌ای چندستونه' ) );
+					jluxe_hb_field_number( $name, 'count', 'تعداد محصول هر زبانه', $section['count'] ?? 8, 4, 16 );
+					jluxe_hb_field_number( $name, 'columns_desktop', 'ستون دسکتاپ (در حالت شبکه)', $section['columns_desktop'] ?? 4, 2, 6 );
+					jluxe_hb_field_number( $name, 'columns_tablet', 'ستون تبلت (در حالت شبکه)', $section['columns_tablet'] ?? 3, 2, 4 );
+					jluxe_hb_field_number( $name, 'columns_mobile', 'ستون موبایل (در حالت شبکه)', $section['columns_mobile'] ?? 2, 1, 3 );
+					jluxe_hb_field_select( $name, 'hide_out_of_stock', 'وضعیت موجودی در صفحهٔ اصلی', '1', array( '1' => 'فقط کالاهای موجود (الزامی در صفحهٔ اصلی)' ) );
+					?>
+					<p class="description">۲ تا ۶ زبانهٔ دسته‌بندی بسازید؛ مشتری بدون ترک صفحهٔ اصلی بین دسته‌ها جابه‌جا می‌شود و دکمهٔ «مشاهده همه» خودکار با زبانهٔ فعال هماهنگ می‌شود.</p>
+					<div class="jluxe-repeater" data-min="2" data-max="6">
+						<div class="jluxe-repeater-list" data-group="tabs">
+							<?php
+							$tp_cat_options = array( 0 => 'کل فروشگاه' ) + array_diff_key( jluxe_hb_category_options(), array( 0 => true ) );
+							$tp_tabs        = (array) ( $section['tabs'] ?? array() );
+							if ( count( $tp_tabs ) < 2 ) {
+								$tp_tabs = array_merge(
+									$tp_tabs,
+									array_slice(
+										array(
+											array( 'label' => 'جدیدترین‌ها', 'category' => 0, 'query' => 'newest', 'view_all_link' => '' ),
+											array( 'label' => 'پرفروش‌ترین‌ها', 'category' => 0, 'query' => 'bestseller', 'view_all_link' => '' ),
+										),
+										count( $tp_tabs )
+									)
+								);
+							}
+							foreach ( $tp_tabs as $ti => $tp_tab ) {
+								jluxe_render_tabbed_products_tab_fields( $name, (int) $ti, (array) $tp_tab, $tp_cat_options );
+							}
+							?>
+						</div>
+						<script type="text/template" class="jluxe-repeater-template"><?php jluxe_render_tabbed_products_tab_fields( $name, 0, array(), $tp_cat_options ); ?></script>
+						<button type="button" class="button jluxe-repeater-add">+ افزودن زبانه</button>
+					</div>
+					<?php
+					break;
+
+				case 'countdown_deal':
+					$cd_toggle_id = 'cd-src-' . sanitize_key( (string) ( $section['id'] ?? 'new' ) );
+					jluxe_hb_field_text( $name, 'eyebrow', 'برچسب کوچک بالا', $section['eyebrow'] ?? 'زمان محدود' );
+					jluxe_hb_field_text( $name, 'title', 'عنوان کمپین', $section['title'] ?? 'پیشنهاد ویژه لحظه‌ای' );
+					?>
+					<p><label>توضیح کوتاه<br />
+						<textarea name="<?php echo esc_attr( $name ); ?>[description]" rows="2" class="large-text"><?php echo esc_textarea( $section['description'] ?? '' ); ?></textarea>
+					</label></p>
+					<p><label>تاریخ و ساعت پایان (مثال: 2026-12-31 23:59؛ به وقت سایت)<br />
+						<input type="text" dir="ltr" name="<?php echo esc_attr( $name ); ?>[end_at]" value="<?php echo esc_attr( (string) ( $section['end_at'] ?? '' ) ); ?>" class="regular-text" placeholder="YYYY-MM-DD HH:MM" />
+					</label></p>
+					<?php
+					jluxe_hb_field_select( $name, 'expire_behavior', 'پس از پایان زمان چه شود؟', $section['expire_behavior'] ?? 'hide', array( 'hide' => 'بخش خودکار مخفی شود', 'message' => 'نمایش پیام پایان‌یافتن' ) );
+					jluxe_hb_field_text( $name, 'expire_message', 'پیام پس از اتمام زمان', $section['expire_message'] ?? 'مهلت این پیشنهاد به پایان رسیده است.' );
+					jluxe_hb_field_select( $name, 'tone', 'پالت ظاهری بخش', $section['tone'] ?? 'brand', array( 'brand' => 'گرادیان رنگ اصلی برند', 'dark' => 'مشکی لوکس', 'soft' => 'روشن با کادر ظریف' ) );
+					?>
+					<p><label>منبع کالاهای کنار شمارنده<br />
+						<select name="<?php echo esc_attr( $name ); ?>[source]" data-jluxe-toggle-id="<?php echo esc_attr( $cd_toggle_id ); ?>">
+							<option value="sale_strip" <?php selected( $section['source'] ?? 'sale_strip', 'sale_strip' ); ?>>محصولات تخفیف‌دار دسته‌بندی</option>
+							<option value="product" <?php selected( $section['source'] ?? 'sale_strip', 'product' ); ?>>اسپات‌لایت یک محصول خاص</option>
+						</select>
+					</label></p>
+					<div data-jluxe-show-if="<?php echo esc_attr( $cd_toggle_id ); ?>:sale_strip">
+						<?php jluxe_hb_field_select( $name, 'category', 'دسته‌بندی (خالی = کل تخفیف‌دارها)', (string) ( $section['category'] ?? 0 ), array( '0' => 'همهٔ محصولات تخفیف‌دار' ) + array_diff_key( jluxe_hb_category_options(), array( 0 => true ) ) ); ?>
+						<?php jluxe_hb_field_number( $name, 'count', 'تعداد کارت محصول', $section['count'] ?? 4, 2, 6 ); ?>
+					</div>
+					<div data-jluxe-show-if="<?php echo esc_attr( $cd_toggle_id ); ?>:product">
+						<p><label>انتخاب محصول ویژه<br />
+							<select name="<?php echo esc_attr( $name ); ?>[product_id]" class="wc-product-search" style="width:100%" data-placeholder="جستجوی محصول…" data-action="woocommerce_json_search_products">
+								<?php
+								$cd_product = function_exists( 'wc_get_product' ) && ! empty( $section['product_id'] ) ? wc_get_product( absint( $section['product_id'] ) ) : false;
+								if ( $cd_product ) {
+									printf( '<option value="%d" selected="selected">%s</option>', (int) $cd_product->get_id(), esc_html( $cd_product->get_name() ) );
+								}
+								?>
+							</select>
+						</label></p>
+					</div>
+					<?php
+					jluxe_hb_field_text( $name, 'button_label', 'متن دکمه اقدام', $section['button_label'] ?? 'مشاهده پیشنهادها' );
+					jluxe_hb_field_text( $name, 'button_link', 'لینک دکمه (خالی = صفحه تخفیف‌دارها)', $section['button_link'] ?? '' );
 					break;
 
 				case 'category_grid':
@@ -435,8 +533,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					?>
 					<p class="description">
 						<strong>اندازهٔ پیشنهادی فایل‌ها:</strong> دسکتاپ <?php echo esc_html( $desktop_dimensions ); ?>؛ موبایل <?php echo esc_html( $mobile_dimensions ); ?>.
-						نسخهٔ موبایل اختیاری است؛ با ثبت آن، مرورگر در موبایل فقط فایل/مشتقات موبایل را می‌گیرد. بدونِ آن، srcset نسخهٔ کم‌عرضِ تصویر دسکتاپ را انتخاب می‌کند.
-						برای بنرهای ۲ و ۳تایی، حالت «نسبت اصلی» اندازهٔ طبیعی هر تصویر را حفظ می‌کند و برش نمی‌دهد.
+						نسبت دسکتاپ را انتخاب کنید؛ اگر «دلخواه» را بزنید، عرض و ارتفاع را وارد کنید. برای موبایل فقط حالت نمایش را انتخاب کنید: نمایش کامل، یا پرکردن قاب و برش دو طرف. تصویر جداگانهٔ موبایل هم اختیاری است.
 					</p>
 					<?php
 					for ( $b = 0; $b < $count; $b++ ) :
@@ -452,7 +549,20 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 							<?php jluxe_render_media_field( "{$name}[items][{$b}][image_id]", (int) ( $item['image_id'] ?? 0 ), 'تصویری انتخاب نشده' ); ?>
 							<label>نسخهٔ موبایل (اختیاری)</label>
 							<?php jluxe_render_media_field( "{$name}[items][{$b}][mobile_image_id]", (int) ( $item['mobile_image_id'] ?? 0 ), 'تصویر موبایل انتخاب نشده' ); ?>
-							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'image_fit', 'ابعاد و برش تصویر', $item['image_fit'] ?? 'cover', array( 'cover' => 'پرکردن قاب (برش برای حفظ ظاهر فعلی)', 'contain' => 'نمایش کامل داخل قاب، بدون برش', 'original' => 'نسبت اصلی فایل ارسالی، بدون برش' ) ); ?>
+							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'image_fit', 'نمایش دسکتاپ', 'original' === ( $item['image_fit'] ?? '' ) ? 'contain' : ( $item['image_fit'] ?? 'contain' ), array( 'cover' => 'پرکردن قاب', 'contain' => 'نمایش کامل، بدون برش' ) ); ?>
+							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'desktop_aspect', 'نسبت قاب دسکتاپ', $item['desktop_aspect'] ?? 'original', array( 'section' => 'پیش‌فرض سکشن', 'original' => 'نسبت اصلی عکس', '16/5' => '۱۶:۵', '16/9' => '۱۶:۹', '21/9' => '۲۱:۹', '3/1' => '۳:۱', '9/5' => '۹:۵', '4/3' => '۴:۳', '3/2' => '۳:۲', '1/1' => '۱:۱', '9/16' => '۹:۱۶', 'custom' => 'دلخواه…' ) ); ?>
+							<div class="jluxe-hb-custom-aspect-fields" data-jluxe-custom-aspect="desktop" <?php echo 'custom' === ( $item['desktop_aspect'] ?? '' ) ? '' : 'hidden'; ?>>
+								<span>نسبت دلخواه (عرض ÷ ارتفاع)</span>
+								<?php jluxe_hb_field_number( "{$name}[items][{$b}]", 'desktop_aspect_width', 'عرض', $item['desktop_aspect_width'] ?? 16, 1, 10000 ); ?>
+								<?php jluxe_hb_field_number( "{$name}[items][{$b}]", 'desktop_aspect_height', 'ارتفاع', $item['desktop_aspect_height'] ?? 5, 1, 10000 ); ?>
+							</div>
+							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'mobile_display', 'نمایش موبایل', $item['mobile_display'] ?? 'full', array( 'full' => 'کامل؛ همان نسبت عکس و بدون برش', 'crop' => 'برش با نسبت دلخواه' ) ); ?>
+							<p class="description">تصویر موبایل اختیاری است. اگر انتخاب شود، همان تصویر در موبایل نمایش داده می‌شود؛ اگر انتخاب نشود، تصویر دسکتاپ استفاده می‌شود. حالت «کامل» کل تصویر را حفظ می‌کند؛ حالت «برش» قاب ۴:۳ را پر می‌کند.</p>
+							<?php jluxe_hb_field_select( "{$name}[items][{$b}]", 'mobile_aspect', 'نسبت قاب برش موبایل', $item['mobile_aspect'] ?? '4/3', array( '16/9' => '۱۶:۹', '21/9' => '۲۱:۹', '3/1' => '۳:۱', '9/5' => '۹:۵', '4/3' => '۴:۳', '3/2' => '۳:۲', '1/1' => '۱:۱', '9/16' => '۹:۱۶', 'custom' => 'دلخواه…' ) ); ?>
+							<div class="jluxe-hb-custom-aspect-fields" data-jluxe-custom-aspect="mobile" <?php echo 'custom' === ( $item['mobile_aspect'] ?? '' ) ? '' : 'hidden'; ?>>
+								<?php jluxe_hb_field_number( "{$name}[items][{$b}]", 'mobile_aspect_width', 'عرض', $item['mobile_aspect_width'] ?? 4, 1, 10000 ); ?>
+								<?php jluxe_hb_field_number( "{$name}[items][{$b}]", 'mobile_aspect_height', 'ارتفاع', $item['mobile_aspect_height'] ?? 3, 1, 10000 ); ?>
+							</div>
 							<?php jluxe_hb_field_text( "{$name}[items][{$b}]", 'title', 'عنوان', $item['title'] ?? '' ); ?>
 							<?php jluxe_hb_field_text( "{$name}[items][{$b}]", 'subtitle', 'زیرعنوان', $item['subtitle'] ?? '' ); ?>
 							<?php jluxe_hb_field_text( "{$name}[items][{$b}]", 'button', 'متن دکمه', $item['button'] ?? '' ); ?>
@@ -486,11 +596,11 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 							);
 							jluxe_hb_field_color( "{$name}[items][{$b}]", 'text_color', 'رنگ متن', $item['text_color'] ?? '' );
 							jluxe_hb_field_color( "{$name}[items][{$b}]", 'button_color', 'رنگ دکمه', $item['button_color'] ?? '' );
-							$zoom_default = array_key_exists( 'zoom_enabled', $item ) ? ! empty( $item['zoom_enabled'] ) : true;
-							$shine_default = array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : true;
-							jluxe_hb_field_checkbox( "{$name}[items][{$b}]", 'overlay', 'هاله‌ی تیره روی تصویر (برای خوانا بودن متن سفید)', $overlay_default );
-							jluxe_hb_field_checkbox( "{$name}[items][{$b}]", 'zoom_enabled', 'فعال‌سازی افکت بزرگنمایی نرم تصویر', $zoom_default );
-							jluxe_hb_field_checkbox( "{$name}[items][{$b}]", 'shine_enabled', 'فعال‌سازی افکت براق (Shine) روی بنر', $shine_default );
+							$zoom_default = array_key_exists( 'zoom_enabled', $item ) ? ! empty( $item['zoom_enabled'] ) : false;
+							$shine_default = array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : false;
+							jluxe_hb_field_checkbox( "{$name}[items][{$b}]", 'overlay', 'هاله‌ی تیره روی تصویر (برای خوانا بودن متن سفید)', $overlay_default, true );
+							jluxe_hb_field_checkbox( "{$name}[items][{$b}]", 'zoom_enabled', 'فعال‌سازی افکت بزرگنمایی نرم تصویر', $zoom_default, true );
+							jluxe_hb_field_checkbox( "{$name}[items][{$b}]", 'shine_enabled', 'فعال‌سازی افکت براق (Shine) روی بنر', $shine_default, true );
 							?>
 						</div>
 						<?php
@@ -566,7 +676,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 						<p class="description">ترتیب انتخاب همون ترتیب نمایشه. اگه بیشتر از ظرفیت گرید (ستون × ردیف) انتخاب کنی، فقط همون تعداد اول نشون داده می‌شه.</p>
 					</div>
 
-					<?php jluxe_hb_field_select( $name, 'hide_out_of_stock', 'ناموجودها', ( $section['hide_out_of_stock'] ?? false ) ? '1' : '0', array( '0' => 'نمایش بده', '1' => 'مخفی کن' ) ); ?>
+					<?php jluxe_hb_field_select( $name, 'hide_out_of_stock', 'ناموجودها در صفحهٔ اصلی', '1', array( '1' => 'مخفی کن (الزامی در صفحهٔ اصلی)' ) ); ?>
 
 					<p class="description">تعداد محصولِ نمایش‌داده‌شده خودکار از «ستون دسکتاپ × تعداد ردیف» محاسبه می‌شه — همیشه دقیقاً با چیدمان واقعی گرید یکیه.</p>
 					<?php
@@ -580,7 +690,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				case 'special_products':
 					jluxe_hb_field_text( $name, 'title', 'عنوان', $section['title'] ?? 'فروش ویژه' );
 					jluxe_hb_field_number( $name, 'count', 'تعداد محصول', $section['count'] ?? 10, 4, 30 );
-					jluxe_hb_field_number( $name, 'category', 'شناسهٔ دستهٔ محصولات حراجی (خالی/صفر = همهٔ فروش‌های ویژه)', $section['category'] ?? 0, 0, 999999999 );
+					jluxe_hb_field_select( $name, 'category', 'دسته‌بندی محصولات حراجی', (string) ( $section['category'] ?? 0 ), array( '0' => 'همهٔ فروش‌های ویژه' ) + array_diff_key( jluxe_hb_category_options(), array( 0 => true ) ) );
 					jluxe_hb_field_select(
 						$name,
 						'sort',
@@ -598,7 +708,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 						)
 					);
 					jluxe_hb_field_text( $name, 'view_all_link', 'لینک دکمه‌ی «نمایش همه» (خالی = صفحه‌ی فروشگاه، فیلترشده روی تخفیف‌دارها)', $section['view_all_link'] ?? '' );
-					jluxe_hb_field_select( $name, 'hide_out_of_stock', 'ناموجودها', ( $section['hide_out_of_stock'] ?? true ) ? '1' : '0', array( '1' => 'مخفی کن', '0' => 'نمایش بده' ) );
+					jluxe_hb_field_select( $name, 'hide_out_of_stock', 'ناموجودها در صفحهٔ اصلی', '1', array( '1' => 'مخفی کن (الزامی در صفحهٔ اصلی)' ) );
 					echo '<p class="description">فقط محصولاتی که واقعاً تخفیف‌خورده‌ن (get_product_ids_on_sale واقعیِ ووکامرس) نشون داده می‌شن — این بخش خودش به‌صورت خودکار و پیوسته اسکرول می‌شه، با نگه‌داشتنِ ماوس/لمس روش موقتاً می‌ایسته.</p>';
 					break;
 
@@ -679,7 +789,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 
 							<div style="margin-top:10px;margin-bottom:6px;font-size:12px;font-weight:bold;">نوشته‌های روی این بنر</div>
 							<div class="jluxe-repeater" data-max="6">
-								<div class="jluxe-repeater-list" data-group="layers">
+								<div class="jluxe-repeater-list" data-group="layers" data-group-path="<?php echo esc_attr( "slots[{$bc}][layers]" ); ?>">
 									<?php
 									foreach ( $slot['layers'] ?? array() as $li => $layer ) {
 										jluxe_render_banner_collage_layer_fields( "{$name}[slots][{$bc}]", $li, $layer );
@@ -782,8 +892,25 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					break;
 				case 'image':
 					jluxe_render_media_field( $name . '[image_id]', (int) ( $section['image_id'] ?? 0 ), 'انتخاب تصویر از کتابخانهٔ رسانه' );
+					jluxe_render_media_field( $name . '[mobile_image_id]', (int) ( $section['mobile_image_id'] ?? 0 ), 'تصویر موبایل (اختیاری)' );
 					jluxe_hb_field_text( $name, 'alt', 'متن جایگزین تصویر', $section['alt'] ?? '' );
 					jluxe_hb_field_text( $name, 'url', 'پیوند اختیاری تصویر', $section['url'] ?? '' );
+					jluxe_hb_field_checkbox( $name, 'new_tab', 'بازکردن پیوند در زبانهٔ جدید', ! empty( $section['new_tab'] ), true );
+					jluxe_hb_field_select( $name, 'desktop_aspect', 'نسبت دسکتاپ', $section['desktop_aspect'] ?? 'original', array( 'original' => 'اصل تصویر', '16/5' => '۱۶:۵', '16/9' => '۱۶:۹', '21/9' => '۲۱:۹', '3/1' => '۳:۱', '9/5' => '۹:۵', '4/3' => '۴:۳', '3/2' => '۳:۲', '1/1' => '۱:۱', '9/16' => '۹:۱۶', 'custom' => 'دلخواه' ) );
+					echo '<div class="jluxe-hb-custom-aspect-fields" data-jluxe-custom-aspect="desktop"' . ( 'custom' === ( $section['desktop_aspect'] ?? '' ) ? '>' : ' hidden>' );
+					jluxe_hb_field_number( $name, 'desktop_aspect_width', 'عرض', $section['desktop_aspect_width'] ?? 16, 1, 10000 );
+					jluxe_hb_field_number( $name, 'desktop_aspect_height', 'ارتفاع', $section['desktop_aspect_height'] ?? 5, 1, 10000 );
+					echo '</div>';
+					jluxe_hb_field_select( $name, 'mobile_display', 'نمایش موبایل', $section['mobile_display'] ?? 'full', array( 'full' => 'کامل، بدون برش', 'crop' => 'برش با نسبت قاب' ) );
+					jluxe_hb_field_select( $name, 'mobile_aspect', 'نسبت قاب موبایل', $section['mobile_aspect'] ?? '4/3', array( '16/9' => '۱۶:۹', '21/9' => '۲۱:۹', '3/1' => '۳:۱', '9/5' => '۹:۵', '4/3' => '۴:۳', '3/2' => '۳:۲', '1/1' => '۱:۱', '9/16' => '۹:۱۶', 'custom' => 'دلخواه' ) );
+					echo '<div class="jluxe-hb-custom-aspect-fields" data-jluxe-custom-aspect="mobile"' . ( 'custom' === ( $section['mobile_aspect'] ?? '' ) ? '>' : ' hidden>' );
+					jluxe_hb_field_number( $name, 'mobile_aspect_width', 'عرض', $section['mobile_aspect_width'] ?? 4, 1, 10000 );
+					jluxe_hb_field_number( $name, 'mobile_aspect_height', 'ارتفاع', $section['mobile_aspect_height'] ?? 3, 1, 10000 );
+					echo '</div>';
+					jluxe_hb_field_select( $name, 'image_fit', 'جای‌گیری تصویر', $section['image_fit'] ?? 'contain', array( 'contain' => 'کامل و بدون برش', 'cover' => 'پرکردن قاب' ) );
+					jluxe_hb_field_number( $name, 'max_width', 'حداکثر عرض (px؛ صفر = خودکار)', $section['max_width'] ?? 0, 0, 2000 );
+					jluxe_hb_field_select( $name, 'align', 'تراز', $section['align'] ?? 'center', array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) );
+					jluxe_hb_field_number( $name, 'radius', 'گردی گوشه‌ها (px)', $section['radius'] ?? 0, 0, 100 );
 					break;
 				case 'button':
 					jluxe_hb_field_text( $name, 'title', 'متن دکمه', $section['title'] ?? '' );
@@ -795,23 +922,40 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					break;
 			}
 			?>
+			<?php
+			$design = is_array( $section['design'] ?? null ) ? $section['design'] : array();
+			$shadow_options = array(
+				'default' => 'پیش‌فرض پوسته',
+				'none'    => 'بدون سایه',
+				'small'   => 'سایه کم',
+				'medium'  => 'سایه متوسط',
+				'large'   => 'سایه زیاد',
+			);
+			$section_shadow = 'default';
+			if ( array_key_exists( 'section_shadow', $section ) ) {
+				if ( is_string( $section['section_shadow'] ) && isset( $shadow_options[ $section['section_shadow'] ] ) ) {
+					$section_shadow = $section['section_shadow'];
+				}
+			} elseif ( ! empty( $section['design_enabled'] ) && is_string( $design['shadow'] ?? null ) && isset( $shadow_options[ $design['shadow'] ] ) && 'default' !== $design['shadow'] ) {
+				$section_shadow = $design['shadow'];
+			}
+			jluxe_hb_field_select( $name, 'section_shadow', 'سایهٔ این بخش', $section_shadow, $shadow_options );
+			?>
 			<details class="jvb-design-controls">
 				<summary>ظاهر و تنظیمات واکنش‌گرا</summary>
 				<?php
 				jluxe_hb_field_text( $name, 'editor_label', 'نام دلخواه در ساختار (در سایت نمایش داده نمی‌شود)', $section['editor_label'] ?? '' );
 				jluxe_hb_field_checkbox( $name, 'design_enabled', 'اعمال ظاهر سفارشی این بخش', ! empty( $section['design_enabled'] ) );
-				$design = is_array( $section['design'] ?? null ) ? $section['design'] : array();
 				foreach ( array( 'padding' => 'فاصله داخلی دسکتاپ', 'mobile_padding' => 'فاصله داخلی موبایل', 'margin_top' => 'فاصله بالا', 'margin_bottom' => 'فاصله پایین', 'radius' => 'گردی گوشه‌ها' ) as $key => $title ) {
 					jluxe_hb_field_number( $name . '[design]', $key, $title . ' (px)', $design[ $key ] ?? 0, 0, 240 );
 				}
 				jluxe_hb_field_select( $name . '[design]', 'surface_tone', 'نمایش سطح پس‌زمینه', $design['surface_tone'] ?? 'transparent', array( 'transparent' => 'شفاف', 'soft' => 'ملایم', 'card' => 'کارت برجسته', 'tinted' => 'رنگی لطیف' ) );
-				jluxe_hb_field_text( $name . '[design]', 'background', 'رنگ پس‌زمینه (#RRGGBB؛ خالی یعنی شفاف)', $design['background'] ?? '' );
-				jluxe_hb_field_text( $name . '[design]', 'text_color', 'رنگ متن (#RRGGBB)', $design['text_color'] ?? '' );
-				jluxe_hb_field_text( $name . '[design]', 'border_color', 'رنگ خط دور (#RRGGBB؛ خالی = بدون خط)', $design['border_color'] ?? '' );
+				jluxe_hb_field_text( $name . '[design]', 'background', 'رنگ پس‌زمینه (#RRGGBB؛ خالی یعنی شفاف)', $design['background'] ?? '', 'jluxe-color-field' );
+				jluxe_hb_field_text( $name . '[design]', 'text_color', 'رنگ متن (#RRGGBB)', $design['text_color'] ?? '', 'jluxe-color-field' );
+				jluxe_hb_field_text( $name . '[design]', 'border_color', 'رنگ خط دور (#RRGGBB؛ خالی = بدون خط)', $design['border_color'] ?? '', 'jluxe-color-field' );
 				jluxe_hb_field_text( $name . '[design]', 'background_image', 'نشانی تصویر پس‌زمینه (https)', $design['background_image'] ?? '' );
 				jluxe_hb_field_text( $name . '[design]', 'anchor', 'شناسه لنگر بدون # (در صفحه یکتا باشد)', $design['anchor'] ?? '' );
 				jluxe_hb_field_text( $name . '[design]', 'class_name', 'کلاس‌های CSS', $design['class_name'] ?? '' );
-				jluxe_hb_field_select( $name . '[design]', 'shadow', 'سایه', $design['shadow'] ?? 'none', array( 'none' => 'بدون سایه', 'small' => 'کم', 'medium' => 'متوسط', 'large' => 'زیاد' ) );
 				jluxe_hb_field_select( $name . '[design]', 'width', 'عرض بخش', $design['width'] ?? 'default', array( 'default' => 'پیش‌فرض', 'boxed' => 'کادر', 'full' => 'تمام عرض' ) );
 				jluxe_hb_field_select( $name . '[design]', 'animation', 'حرکت هنگام دیده شدن', $design['animation'] ?? 'none', array( 'none' => 'بدون حرکت', 'fade' => 'محو', 'fade-up' => 'محو از پایین', 'fade-down' => 'محو از بالا', 'slide-right' => 'ورود از راست', 'slide-left' => 'ورود از چپ', 'zoom' => 'بزرگ‌نمایی' ) );
 				jluxe_hb_field_number( $name . '[design]', 'animation_duration', 'مدت حرکت (ms)', $design['animation_duration'] ?? 600, 200, 1500 );
@@ -829,13 +973,15 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 	<?php
 }
 
-function jluxe_hb_field_text( string $prefix, string $key, string $label, string $value ): void {
+function jluxe_hb_field_text( string $prefix, string $key, string $label, string $value, string $extra_class = '' ): void {
+	$classes = trim( 'regular-text ' . $extra_class );
 	printf(
-		'<p><label>%s<br /><input type="text" name="%s[%s]" value="%s" class="regular-text" /></label></p>',
+		'<p><label>%s<br /><input type="text" name="%s[%s]" value="%s" class="%s" /></label></p>',
 		esc_html( $label ),
 		esc_attr( $prefix ),
 		esc_attr( $key ),
-		esc_attr( $value )
+		esc_attr( $value ),
+		esc_attr( $classes )
 	);
 }
 
@@ -952,6 +1098,37 @@ function jluxe_hb_brand_options(): array {
 		$options[ $term->term_id ] = $term->name . ' (' . $term->count . ' محصول)';
 	}
 	return $options;
+}
+
+function jluxe_render_tabbed_products_tab_fields( string $name, int $index, array $tab, array $cat_options ): void {
+	$prefix = "{$name}[tabs][{$index}]";
+	?>
+	<div class="jluxe-repeater-item">
+		<div class="jluxe-repeater-item-head">
+			<span class="jluxe-repeater-handle dashicons dashicons-menu"></span>
+			<span>زبانه <span class="jluxe-repeater-index"><?php echo esc_html( jluxe_fa_digits( $index + 1 ) ); ?></span></span>
+			<a href="#" class="jluxe-repeater-remove" title="حذف">✕</a>
+		</div>
+		<?php jluxe_hb_field_select( $prefix, 'category', 'دسته‌بندی محصول', (string) ( $tab['category'] ?? 0 ), $cat_options ); ?>
+		<?php jluxe_hb_field_text( $prefix, 'label', 'عنوان زبانه (خالی = نام دسته)', (string) ( $tab['label'] ?? '' ) ); ?>
+		<?php
+		jluxe_hb_field_select(
+			$prefix,
+			'query',
+			'مرتب‌سازی محصولات زبانه',
+			(string) ( $tab['query'] ?? 'newest' ),
+			array(
+				'newest'     => 'جدیدترین',
+				'bestseller' => 'پرفروش‌ترین',
+				'sale'       => 'تخفیف‌دار',
+				'featured'   => 'ویژه (ستاره‌دار)',
+				'rating'     => 'بیشترین امتیاز',
+			)
+		);
+		?>
+		<?php jluxe_hb_field_text( $prefix, 'view_all_link', 'لینک «مشاهده همه» (اختیاری)', (string) ( $tab['view_all_link'] ?? '' ) ); ?>
+	</div>
+	<?php
 }
 
 /**

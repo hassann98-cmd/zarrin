@@ -62,13 +62,13 @@ do_action( 'woocommerce_before_account_orders', $has_orders );
 	<?php if ( 1 < $customer_orders->max_num_pages ) : ?>
 		<div class="mt-4 flex items-center justify-between gap-3">
 			<?php if ( 1 !== $current_page ) : ?>
-				<a class="flex h-11 items-center justify-center rounded-xl border border-border px-5 text-button font-medium text-foreground transition-colors hover:bg-muted" href="<?php echo esc_url( wc_get_endpoint_url( 'orders', $current_page - 1 ) ); ?>"><?php esc_html_e( 'Previous', 'woocommerce' ); ?></a>
+				<a class="flex h-11 items-center justify-center rounded-xl border border-border px-5 text-button font-medium text-foreground transition-colors hover:bg-muted" href="<?php echo esc_url( wc_get_endpoint_url( 'orders', $current_page - 1 ) ); ?>">صفحه قبل</a>
 			<?php else : ?>
 				<span></span>
 			<?php endif; ?>
 
 			<?php if ( intval( $customer_orders->max_num_pages ) !== $current_page ) : ?>
-				<a class="flex h-11 items-center justify-center rounded-xl border border-border px-5 text-button font-medium text-foreground transition-colors hover:bg-muted" href="<?php echo esc_url( wc_get_endpoint_url( 'orders', $current_page + 1 ) ); ?>"><?php esc_html_e( 'Next', 'woocommerce' ); ?></a>
+				<a class="flex h-11 items-center justify-center rounded-xl border border-border px-5 text-button font-medium text-foreground transition-colors hover:bg-muted" href="<?php echo esc_url( wc_get_endpoint_url( 'orders', $current_page + 1 ) ); ?>">صفحه بعد</a>
 			<?php endif; ?>
 		</div>
 	<?php endif; ?>

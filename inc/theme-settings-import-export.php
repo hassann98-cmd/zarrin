@@ -122,6 +122,6 @@ function jluxe_handle_full_reset(): ?string {
  * (همون الگویِ jluxe_render_header_nav_page).
  */
 function jluxe_render_import_export_page(): void {
-	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-advanced' ) );
+	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-advanced#jluxe-sec-import-export' ) );
 	exit;
 }

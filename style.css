@@ -1,11 +1,14 @@
 /*
 Theme Name: زرین
-Build: JLUXE 1.8.26 — STOREFRONT OPTIMIZATION
+Build: JLUXE 1.8.38 — STOREFRONT REFINEMENTS
 Author: زرین
 Description: پوسته‌ی اختصاصی زرین — وردپرس/WooCommerce با جزیره‌های React.
-Version: 1.8.26
-Requires at least: 6.0
+Version: 1.8.38
+Requires at least: 6.4
+Tested up to: 7.2
 Requires PHP: 8.0
+WC requires at least: 9.0
+WC tested up to: 11.4
 Text Domain: jluxe
 */
 
@@ -81,9 +84,10 @@ Text Domain: jluxe
   [data-jluxe-mobile-price-bar] .jluxe-mobile-price-card {
     pointer-events: auto;
     min-height: 62px;
-    border: 1px solid hsl(var(--foreground) / .08);
+    border: 1px solid hsl(var(--foreground) / .12);
     border-radius: 20px;
-    background: rgba(255,255,255,.96);
+    background: hsl(var(--surface) / .96);
+    color: hsl(var(--foreground));
     box-shadow: 0 12px 34px -14px rgba(31, 41, 55, .34);
     /* R88 — blur(16px) پشتِ پس‌زمینهٔ ۹۶٪ مات دیده نمی‌شد و فقط هزینهٔ GPU داشت؛ حذف شد. */
   }
@@ -394,7 +398,7 @@ html.jluxe-lite #bottom-navigation #tabs {
 /* Homepage banners: responsive desktop/mobile art direction, zoom + restrained light sweep. */
 .jluxe-home-banner{isolation:isolate;aspect-ratio:var(--jluxe-home-banner-aspect,auto)}
 .jluxe-home-banner picture{display:block;width:100%;height:100%}
-@media(max-width:639px){.jluxe-home-banner{aspect-ratio:var(--jluxe-home-banner-mobile-aspect,var(--jluxe-home-banner-aspect,auto))}}
+@media(max-width:639px){.jluxe-home-banner{aspect-ratio:var(--jluxe-home-banner-mobile-aspect,var(--jluxe-home-banner-aspect,auto))}.jluxe-home-banner--mobile-full-image .jluxe-home-media{object-fit:contain!important;transform:none!important}.jluxe-home-banner--mobile-crop-image .jluxe-home-media{object-fit:cover!important;transform:none!important}}
 .jluxe-home-banner-slider-frame{aspect-ratio:var(--jluxe-banner-slider-aspect-desktop,16/5)}
 @media(max-width:639px){.jluxe-home-banner-slider-frame{aspect-ratio:var(--jluxe-banner-slider-aspect-mobile,var(--jluxe-banner-slider-aspect-desktop,16/5))}}
 .jluxe-banner-shine::after{content:"";position:absolute;top:-25%;bottom:-25%;left:-40%;width:24%;pointer-events:none;z-index:3;transform:skewX(-18deg) translateX(-180%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.06) 25%,rgba(255,255,255,.46) 50%,rgba(255,255,255,.06) 75%,transparent);filter:blur(1px);opacity:0}
@@ -415,3 +419,41 @@ html.jluxe-lite #bottom-navigation #tabs {
 
 /* text-boom-sale (Tailwind) هیچ‌وقت واقعاً کامپایل نشده بود — jluxe_render_product_stock_line() توی inc/woocommerce.php ازش استفاده می‌کرد ولی بی‌اثر بود (متنِ «فقط N عدد باقی مانده» رنگِ هشدار نمی‌گرفت). این کلاسِ سراسری با همون متغیرِ رنگِ خودِ تم، تضمین‌شده کار می‌کنه. */
 .jluxe-text-danger{color:var(--boom-sale)}
+
+/* JLUXE 1.8.15 — Dark-mode base semantic tokens (for default & non-neu skins) */
+html.dark:not(:has(> body.jluxe-design-neumorphism)),
+.dark:not(.jluxe-design-neumorphism) {
+  --background: 222 24% 10%;
+  --foreground: 210 40% 96%;
+  --surface: 222 22% 14%;
+  --surface-foreground: 210 40% 96%;
+  --surface-elevated: 222 20% 18%;
+  --text-secondary: 214 32% 82%;
+  --text-muted: 214 32% 82%;
+  --muted: 222 22% 17%;
+  --muted-foreground: 214 32% 82%;
+  --border: 217 24% 28%;
+  --panel: 222 22% 15%;
+  --panel-border: 217 24% 29%;
+  color-scheme: dark;
+}
+
+/* JLUXE 1.8.15 — Accessible front-end form control borders & focus highlight */
+body:not(.wp-admin):not(.jluxe-design-neumorphism) :is(input[type=text],input[type=email],input[type=tel],input[type=password],input[type=number],input[type=search],input[type=url],textarea,select).border-border,
+body:not(.wp-admin):not(.jluxe-design-neumorphism) #jluxe-stock-alert-dialog :is(input[type=tel],input[type=text],input[type=email]),
+body:not(.wp-admin):not(.jluxe-design-neumorphism) #review_form :is(input[type=text],input[type=email],textarea) {
+  border-color: hsl(var(--foreground) / .24);
+  background-color: hsl(var(--surface));
+  color: hsl(var(--foreground));
+}
+body:not(.wp-admin):not(.jluxe-design-neumorphism) :is(input[type=text],input[type=email],input[type=tel],input[type=password],input[type=number],input[type=search],input[type=url],textarea,select):not(.jto-input):not(.jluxe-qty-fa-input):not(.jluxe-search-field):not(.qty):hover {
+  border-color: hsl(var(--foreground) / .42);
+}
+body:not(.wp-admin):not(.jluxe-design-neumorphism) :is(input[type=text],input[type=email],input[type=tel],input[type=password],input[type=number],input[type=search],input[type=url],textarea,select):not(.jto-input):not(.jluxe-qty-fa-input):not(.jluxe-search-field):not(.qty):focus {
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 3px hsl(var(--primary) / .14);
+  outline: none;
+}
+body:not(.wp-admin):not(.jluxe-design-neumorphism) #masthead [data-jluxe-header-grid=search] input:focus {
+  box-shadow: none;
+}

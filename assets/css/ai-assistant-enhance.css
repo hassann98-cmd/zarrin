@@ -1,0 +1,113 @@
+/* Zarrin AI Assistant Enhancements — highlighted invoice quick-reply, payment CTAs & card copy pill */
+.jluxe-ai-quick-reply--invoice {
+	grid-column: 1 / -1;
+	border: 1.5px solid #059669 !important;
+	background: linear-gradient(135deg, rgba(5, 150, 105, 0.14), rgba(16, 185, 129, 0.06) 65%, rgba(245, 158, 11, 0.08)) !important;
+	color: #065f46 !important;
+	box-shadow: 0 6px 16px -6px rgba(5, 150, 105, 0.28);
+	align-items: center !important;
+	font-weight: 800 !important;
+}
+
+.jluxe-ai-quick-reply--invoice .jluxe-ai-quick-reply-icon {
+	width: 28px !important;
+	height: 28px !important;
+	flex: 0 0 28px !important;
+	padding: 5px;
+	border-radius: 9px;
+	background: #059669;
+	color: #ffffff !important;
+	margin-block-start: 0 !important;
+	box-shadow: 0 3px 8px rgba(5, 150, 105, 0.28);
+}
+
+.jluxe-ai-quick-reply--invoice .jluxe-ai-quick-reply-text {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.jluxe-ai-qr-badge {
+	flex: none;
+	font-size: 0.66rem;
+	font-weight: 800;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: #059669;
+	color: #ffffff;
+	line-height: 1.5;
+	letter-spacing: 0.1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.jluxe-ai-quick-reply--invoice:hover {
+		border-color: #047857 !important;
+		background: linear-gradient(135deg, rgba(5, 150, 105, 0.22), rgba(16, 185, 129, 0.12)) !important;
+		color: #064e3b !important;
+		box-shadow: 0 9px 20px -6px rgba(5, 150, 105, 0.34);
+		transform: translateY(-1px);
+	}
+}
+
+.jluxe-ai-link-btn.jluxe-ai-cta-primary {
+	background: linear-gradient(135deg, #059669, #047857) !important;
+	border-color: #047857 !important;
+	color: #ffffff !important;
+	padding: 0.56rem 0.95rem !important;
+	min-height: 40px;
+	font-size: 0.82rem !important;
+	font-weight: 800 !important;
+	box-shadow: 0 7px 16px -4px rgba(5, 150, 105, 0.34);
+}
+
+.jluxe-ai-link-btn.jluxe-ai-cta-secondary {
+	background: color-mix(in srgb, var(--aia-primary, hsl(var(--primary))) 10%, hsl(var(--surface))) !important;
+	border-color: color-mix(in srgb, var(--aia-primary, hsl(var(--primary))) 42%, hsl(var(--border))) !important;
+	color: var(--aia-primary, hsl(var(--primary))) !important;
+	padding: 0.48rem 0.85rem !important;
+	min-height: 38px;
+}
+
+.jluxe-ai-link-btn.jluxe-ai-cta-primary:hover {
+	filter: brightness(1.06);
+	color: #ffffff !important;
+	box-shadow: 0 9px 20px -4px rgba(5, 150, 105, 0.44);
+}
+
+.jluxe-ai-card-copy-wrap {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.jluxe-ai-copy-card-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 36px;
+	padding: 4px 11px;
+	border-radius: 10px;
+	border: 1px solid #0284c7;
+	background: rgba(2, 132, 199, 0.1);
+	color: #0369a1;
+	font: inherit;
+	font-size: 0.76rem;
+	font-weight: 800;
+	cursor: pointer;
+	transition: background-color 0.16s, color 0.16s, transform 0.16s;
+}
+
+.jluxe-ai-copy-card-btn:hover {
+	background: #0284c7;
+	color: #ffffff;
+	transform: translateY(-1px);
+}
+
+.jluxe-ai-copy-card-btn.is-copied {
+	border-color: #059669;
+	background: #059669;
+	color: #ffffff;
+}
