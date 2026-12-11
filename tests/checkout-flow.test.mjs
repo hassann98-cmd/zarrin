@@ -398,8 +398,8 @@ function bootCheckout({
   };
   const shippingMarkup = shippingSection
     ? `<section id="jluxe-shipping-section">
+        <p data-jluxe-shipping-error hidden role="alert" class="jluxe-checkout-shipping-error">روش ارسال را انتخاب کنید.</p>
         ${shippingRates.map((rate, index) => `<input class="shipping_method" type="radio" data-jluxe-shipping-kind="${shippingKinds[index] || "other"}" name="shipping_method[${index}]" value="${rate}" ${shippingChecked && index === 0 ? "checked" : ""}><label class="jluxe-shipping-card" for="shipping-${index}">روش ارسال ${index + 1}</label><p class="jluxe-shipping-method-desc jluxe-shipping-method-desc--${shippingKinds[index] || "other"}">کرایه پس‌کرایه است.</p>`).join("")}
-        <p data-jluxe-shipping-error hidden role="alert">روش ارسال را انتخاب کنید.</p>
       </section>`
     : "";
   const paymentMarkup = paymentMethods
@@ -953,7 +953,7 @@ test("shipping cards are responsive and customizable without changing real WooCo
   assert.doesNotMatch(source, /jluxe-shipping-method-accordion/, "the cart/checkout JavaScript has no accordion dependency");
   assert.doesNotMatch(shippingTemplate, /jluxe_guided_shipping/);
   assert.match(shippingTemplate, /do_action\( 'woocommerce_after_shipping_rate', \$method, \$index \)/);
-  assert.doesNotMatch(shippingTemplate, /jluxe-shipping-card__check|jluxe-shipping-check/);
+  assert.match(shippingTemplate, /class="jluxe-shipping-card__indicator" aria-hidden="true"[\s\S]*?<svg[\s\S]*?stroke="currentColor"[\s\S]*?<\/span>\s*<\/label>/);
   const shippingRadio = shippingTemplate.match(/<input type="radio"[\s\S]*?\/>/)?.[0] || "";
   assert.ok(shippingRadio, "the shipping method is still a real WooCommerce radio");
   assert.doesNotMatch(shippingRadio, /checked=/i, "the markup inserts only the WooCommerce session's selected method, never a hardcoded default");
@@ -1023,6 +1023,16 @@ test("shipping cards are responsive and customizable without changing real WooCo
   assert.match(shippingDescriptionRule, /background:\s*var\(--jluxe-shipping-details-bg, hsl\(var\(--muted\)\)\)/);
   assert.match(shippingDescriptionRule, /color:\s*var\(--jluxe-shipping-details-color, hsl\(var\(--text-secondary\)\)\)/);
   assert.doesNotMatch(storefrontStyles, /jluxe-shipping-method-accordion/, "obsolete accordion CSS and reduced-motion rules are removed");
+  const routeStyles = fs.readFileSync(new URL("../src/styles/route-cart-checkout.css", import.meta.url), "utf8");
+  const compiledShippingCard = routeStyles.slice(routeStyles.indexOf("/* 1.8.52: four-step checkout polish and carrier-specific shipping cards. */"));
+  assert.match(compiledShippingCard, /\.jluxe-shipping-card \{[^}]*padding: 0\.95rem 1rem;[^}]*border: 1\.5px solid var\(--jluxe-shipping-card-border, hsl\(var\(--border\)\)\)/s);
+  assert.match(compiledShippingCard, /body\.woocommerce-checkout input\.shipping_method:checked \+ \.jluxe-shipping-card \{[^}]*border: 2px solid var\(--jluxe-shipping-card-selected-border, #2563EB\);[^}]*background-color: var\(--jluxe-shipping-card-selected-bg, #EFF6FF\);[^}]*box-shadow: 0 6px 18px -12px var\(--jluxe-shipping-card-selected-border, #2563EB\)/s);
+  assert.match(compiledShippingCard, /\.jluxe-shipping-card__icon \{[^}]*flex: none;[^}]*width: 2\.75rem;[^}]*min-width: 2\.75rem;[^}]*height: 2\.75rem;[^}]*max-height: none;/s);
+  assert.match(compiledShippingCard, /color: var\(--jluxe-shipping-icon-color, #2563EB\)/);
+  assert.match(compiledShippingCard, /input\.shipping_method:checked \+ \.jluxe-shipping-card \.jluxe-shipping-card__indicator \{[^}]*background: var\(--jluxe-shipping-card-selected-border, #2563EB\)/s);
+  assert.doesNotMatch(routeStyles, /body\.woocommerce-checkout:not\(\.jluxe-design-neumorphism\) input\.shipping_method:checked \+ \.jluxe-shipping-card[^}]*!important/s, "neutral selected-state overrides apply only to payment cards");
+  assert.match(compiledShippingCard, /body\.woocommerce-checkout \[data-jluxe-shipping-error\]::before\s*\{[^}]*content: "!"/s);
+  assert.match(compiledShippingCard, /#jluxe-shipping-section\.is-shipping-invalid\s*\{[^}]*border: 1\.5px solid hsl\(var\(--error\) \/ 0\.45\)/s);
 
   assert.match(paymentSource, /function jluxe_shipping_method_presentation\( \$method \): array/);
   assert.doesNotMatch(reviewOrderTemplate, /jluxe-shipping-freight-note|data-jluxe-shipping-note/);
@@ -1041,9 +1051,9 @@ test("all carrier explanations are editable and state postpaid delivery without 
     chapar: "مناسب مرسوله‌های حجیم",
   };
   const expectedHexValues = {
-    post: { card_border_color: '#E2E8F0', selected_card_background_color: '#F0FDF4', selected_card_border_color: '#16A34A', note_background_color: '#1E293B', details_background_color: '#FEFCE8', details_text_color: '#713F12', icon_background_color: '#FACC15', icon_text_color: '#1E293B' },
-    tipax: { card_border_color: '#E2E8F0', selected_card_background_color: '#ECFDF5', selected_card_border_color: '#059669', note_background_color: '#D1FAE5', details_background_color: '#ECFDF5', details_text_color: '#064E3B', icon_background_color: '#059669', icon_text_color: '#FFFFFF' },
-    chapar: { card_border_color: '#E2E8F0', selected_card_background_color: '#FEF2F2', selected_card_border_color: '#DC2626', note_background_color: '#FEE2E2', details_background_color: '#FFF1F2', details_text_color: '#881337', icon_background_color: '#DC2626', icon_text_color: '#FFFFFF' },
+    post: { card_border_color: '#FDE68A', selected_card_background_color: '#FFFBEB', selected_card_border_color: '#D97706', note_background_color: '#FEF3C7', note_text_color: '#92400E', details_background_color: '#FFFBEB', details_text_color: '#92400E', icon_background_color: '#FACC15', icon_text_color: '#1E293B' },
+    tipax: { card_border_color: '#A7F3D0', selected_card_background_color: '#ECFDF5', selected_card_border_color: '#059669', note_background_color: '#D1FAE5', note_text_color: '#065F46', details_background_color: '#ECFDF5', details_text_color: '#064E3B', icon_background_color: '#059669', icon_text_color: '#FFFFFF' },
+    chapar: { card_border_color: '#FECACA', selected_card_background_color: '#FEF2F2', selected_card_border_color: '#DC2626', note_background_color: '#FEE2E2', note_text_color: '#991B1B', details_background_color: '#FEF2F2', details_text_color: '#991B1B', icon_background_color: '#DC2626', icon_text_color: '#FFFFFF' },
   };
   for (const carrier of ["post", "tipax", "chapar"]) {
     const blockStart = shippingDefaults.indexOf(`'${carrier}' => array(`);
@@ -1467,7 +1477,7 @@ test("an explicit shipping choice survives Woo fragments without preselecting a 
   };
   runInNewContext(`var explicitlyChosenShippingMethod = new Map(); ${source.slice(restoreStart, restoreEnd)} ${source.slice(listenerStart, listenerEnd)}`, context);
   const chosen = { name: "shipping_method[0]", value: "flat_rate:1", checked: false };
-  section = { querySelectorAll: () => [chosen] };
+  section = { querySelectorAll: () => [chosen], classList: { remove() {} } };
   const target = {
     name: chosen.name,
     value: chosen.value,

@@ -7193,12 +7193,44 @@ check(
 	'ما در کنار شما هستیم: تماس تلفنی در روزهای کاری از ساعت ۹ صبح تا ۸ شب' === $r305_migrated_settings['footer']['support_hours'] &&
 	'09120902336' === $r305_migrated_settings['contact']['phone'] && '09362420232' === $r305_migrated_settings['contact']['phone_secondary'] &&
 	10 === $r305_migrated_settings['cart_checkout']['shipping_card_radius'] &&
-	'#F0FDF4' === $r305_migrated_settings['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
-	'#16A34A' === $r305_migrated_settings['cart_checkout']['shipping_methods']['post']['selected_card_border_color'] &&
+		'#FFFBEB' === $r305_migrated_settings['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
+		'#D97706' === $r305_migrated_settings['cart_checkout']['shipping_methods']['post']['selected_card_border_color'] &&
 	'#ECFDF5' === $r305_migrated_settings['cart_checkout']['shipping_methods']['tipax']['selected_card_background_color'] &&
 	'#DC2626' === $r305_migrated_settings['cart_checkout']['shipping_methods']['chapar']['selected_card_border_color'] &&
 	'#fae8fd' === $r305_migrated_settings['cart_checkout']['payment_card_selected_background'],
 	'R305/R326 migrations move recognized legacy shipping and payment defaults to Royal Orchid while preserving unrelated settings'
+);
+$r528_palette_migrated = jluxe_migrate_settings_to_current_version(
+	array(
+		'cart_checkout' => array(
+			'shipping_methods' => array(
+				'post' => array(
+					'card_border_color' => '#E2E8F0',
+					'selected_card_background_color' => '#F0FDF4',
+					'selected_card_border_color' => '#16A34A',
+					'note_background_color' => '#1E293B',
+					'note_text_color' => '#FFFFFF',
+					'details_background_color' => '#FEFCE8',
+					'details_text_color' => '#713F12',
+				),
+				'tipax' => array( 'card_border_color' => '#E2E8F0', 'selected_card_border_color' => '#123456' ),
+				'chapar' => array( 'card_border_color' => '#E2E8F0', 'details_background_color' => '#FFF1F2', 'details_text_color' => '#881337' ),
+			),
+		),
+	),
+	27
+);
+check(
+	28 === $r528_palette_migrated['version'] &&
+	'#FFFBEB' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
+	'#D97706' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_border_color'] &&
+	'#FEF3C7' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['note_background_color'] &&
+	'#A7F3D0' === $r528_palette_migrated['cart_checkout']['shipping_methods']['tipax']['card_border_color'] &&
+	'#123456' === $r528_palette_migrated['cart_checkout']['shipping_methods']['tipax']['selected_card_border_color'] &&
+	'#FECACA' === $r528_palette_migrated['cart_checkout']['shipping_methods']['chapar']['card_border_color'] &&
+	'#FEF2F2' === $r528_palette_migrated['cart_checkout']['shipping_methods']['chapar']['details_background_color'] &&
+	'#991B1B' === $r528_palette_migrated['cart_checkout']['shipping_methods']['chapar']['details_text_color'],
+	'R528 updates only recognized carrier palette defaults for v27 stores and preserves custom merchant colors'
 );
 $r305_custom_settings = array(
 	'footer' => array( 'brand_description' => 'متن برند سفارشی', 'support_hours' => 'ساعات اختصاصی فروشگاه' ),
@@ -10959,7 +10991,7 @@ check(
 	'#059669' === $r279_clean_checkout['shipping_methods']['tipax']['selected_card_border_color'] &&
 	'ارسال فوری' === $r279_clean_checkout['shipping_methods']['post']['note'] &&
 	'#123ABC' === $r279_clean_checkout['shipping_methods']['post']['note_background_color'] &&
-	'#FFFFFF' === $r279_clean_checkout['shipping_methods']['post']['note_text_color'] &&
+	'#92400E' === $r279_clean_checkout['shipping_methods']['post']['note_text_color'] &&
 	'#abcdef' === $r279_clean_checkout['shipping_methods']['post']['details_background_color'] &&
 	'#123' === $r279_clean_checkout['shipping_methods']['post']['details_text_color'] &&
 	'#334455' === $r279_clean_checkout['checkout_payment_warning_background'] &&
@@ -10978,14 +11010,14 @@ check(
 );
 check(
 	10 === $r279_settings_defaults['cart_checkout']['shipping_card_radius'] &&
-	'#F0FDF4' === $r279_settings_defaults['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
-	'#16A34A' === $r279_settings_defaults['cart_checkout']['shipping_methods']['post']['selected_card_border_color'] &&
+	'#FFFBEB' === $r279_settings_defaults['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
+	'#D97706' === $r279_settings_defaults['cart_checkout']['shipping_methods']['post']['selected_card_border_color'] &&
 	'#ECFDF5' === $r279_settings_defaults['cart_checkout']['shipping_methods']['tipax']['selected_card_background_color'] &&
 	'#059669' === $r279_settings_defaults['cart_checkout']['shipping_methods']['tipax']['selected_card_border_color'] &&
 	'#FEF2F2' === $r279_settings_defaults['cart_checkout']['shipping_methods']['chapar']['selected_card_background_color'] &&
 	'#DC2626' === $r279_settings_defaults['cart_checkout']['shipping_methods']['chapar']['selected_card_border_color'] &&
 	'اقتصادی' === $r279_settings_defaults['cart_checkout']['shipping_methods']['post']['note'] &&
-	'#1E293B' === $r279_settings_defaults['cart_checkout']['shipping_methods']['post']['note_background_color'] &&
+	'#FEF3C7' === $r279_settings_defaults['cart_checkout']['shipping_methods']['post']['note_background_color'] &&
 	'#D1FAE5' === $r279_settings_defaults['cart_checkout']['shipping_methods']['tipax']['note_background_color'] &&
 	'#FEE2E2' === $r279_settings_defaults['cart_checkout']['shipping_methods']['chapar']['note_background_color'] &&
 	'#FFF7ED' === $r279_settings_defaults['cart_checkout']['checkout_payment_warning_background'] &&
@@ -11003,7 +11035,7 @@ check(
 	true === $r279_merged_section['cart_checkout']['require_address'] &&
 	false === $r279_merged_section['cart_checkout']['require_postcode_for_post'] &&
 	10 === $r279_merged_section['cart_checkout']['shipping_card_radius'] &&
-	'#F0FDF4' === $r279_merged_section['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
+	'#FFFBEB' === $r279_merged_section['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
 	'سبد خرید' === $r279_merged_section['cart_checkout']['copy']['cart_page_title'] &&
 	'اقتصادی' === $r279_merged_section['cart_checkout']['shipping_methods']['post']['note'] &&
 	'#D1FAE5' === $r279_merged_section['cart_checkout']['shipping_methods']['tipax']['note_background_color'] &&
@@ -12654,7 +12686,7 @@ $r422_featured_eligibility =
 	! jluxe_homepage_featured_product_is_available( $r422_backorder ) &&
 	! jluxe_homepage_featured_product_is_available( $r422_variable_without_available_option );
 check(
-	27 === JLUXE_SETTINGS_VERSION &&
+	28 === JLUXE_SETTINGS_VERSION &&
 	'product_grid' === ( $r422_default_featured['type'] ?? '' ) &&
 	'featured' === ( $r422_default_featured['query'] ?? '' ) &&
 	'grid' === ( $r422_default_featured['layout'] ?? '' ) &&

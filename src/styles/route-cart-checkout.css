@@ -1418,14 +1418,7 @@ body.woocommerce-checkout:not(.jluxe-design-neumorphism) #payment input.payment_
   background: hsl(var(--foreground) / .035) !important;
   box-shadow: none !important;
 }
-body.woocommerce-checkout:not(.jluxe-design-neumorphism) input.shipping_method:checked + .jluxe-shipping-card,
-body.woocommerce-checkout:not(.jluxe-design-neumorphism) .jluxe-shipping-card--selected {
-  border: 1.5px solid hsl(var(--foreground)) !important;
-  background: hsl(var(--foreground) / .035) !important;
-  box-shadow: none !important;
-}
-body.woocommerce-checkout:not(.jluxe-design-neumorphism) #payment input.payment_method:checked + label.jluxe-payment-card .jluxe-check-on,
-body.woocommerce-checkout:not(.jluxe-design-neumorphism) input.shipping_method:checked + .jluxe-shipping-card :is(.jluxe-check-on, svg) {
+body.woocommerce-checkout:not(.jluxe-design-neumorphism) #payment input.payment_method:checked + label.jluxe-payment-card .jluxe-check-on {
   color: hsl(var(--foreground)) !important;
 }
 
@@ -1481,6 +1474,9 @@ body.woocommerce-checkout .jluxe-mobile-order-total {
   display: none;
 }
 @media (min-width: 768px) {
+  body.woocommerce-checkout .jluxe-checkout-step-actions > .jluxe-checkout-action-button--primary {
+    order: -1;
+  }
   body.woocommerce-checkout .jluxe-checkout-summary {
     position: sticky;
     top: 6rem;
@@ -1618,4 +1614,285 @@ body.woocommerce-checkout .jluxe-checkout-step-summary button {
   }
   body.woocommerce-checkout #jluxe-payment-submit .jluxe-mobile-order-total { grid-column: 1 / -1; }
   body.woocommerce-checkout #jluxe-payment-submit .jluxe-checkout-place-order-slot { display: block; }
+}
+
+
+/* 1.8.52: four-step checkout polish and carrier-specific shipping cards. */
+body.woocommerce-checkout [data-jluxe-checkout-root] .jluxe-checkout-step-title {
+  margin-block-end: 0.875rem;
+}
+body.woocommerce-checkout [data-jluxe-checkout-root] #jluxe-shipping-section > .jluxe-checkout-shipping-heading,
+body.woocommerce-checkout [data-jluxe-checkout-root] #payment > h3,
+body.woocommerce-checkout [data-jluxe-checkout-root] #payment > #jluxe-payment-heading,
+body.woocommerce-checkout [data-jluxe-checkout-root] #customer_details .woocommerce-billing-fields > h2 {
+  display: none !important;
+}
+body.woocommerce-checkout .jluxe-checkout-step-actions > .jluxe-checkout-action-button--primary {
+  order: initial;
+}
+@media (min-width: 768px) {
+  body.woocommerce-checkout .jluxe-checkout-step-actions > .jluxe-checkout-action-button--primary {
+    order: -1;
+  }
+}
+body.woocommerce-checkout :is(.jluxe-checkout-panel, .jluxe-checkout-summary) {
+  border-radius: 1rem;
+}
+body.woocommerce-checkout .jluxe-checkout-step-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  border-radius: 1rem;
+}
+body.woocommerce-checkout .jluxe-checkout-step-summary > :nth-child(n + 3) {
+  padding-block-start: 0.625rem;
+  border-top: 1px dashed hsl(var(--border));
+}
+body.woocommerce-checkout .jluxe-checkout-step-summary button {
+  justify-self: end;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  background: hsl(var(--surface));
+  font-size: 0.75rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+body.woocommerce-checkout .jluxe-checkout-step-summary > :nth-child(n + 3):is(span, button) {
+  border-top: 1px dashed hsl(var(--border));
+}
+body.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total-value],
+body.woocommerce-checkout .jluxe-checkout-cart-item__prices,
+body.woocommerce-checkout .jluxe-checkout-cart-item__prices .woocommerce-Price-amount {
+  font-variant-numeric: tabular-nums;
+}
+body.woocommerce-checkout .jluxe-checkout-layout #order_review {
+  border-radius: 1rem;
+}
+
+body.woocommerce-checkout .jluxe-shipping-card {
+  gap: 0.75rem;
+  padding: 0.95rem 1rem;
+  border: 1.5px solid var(--jluxe-shipping-card-border, hsl(var(--border)));
+  border-inline-start: 3px solid var(--jluxe-shipping-icon-background, #2563EB);
+  border-radius: var(--jluxe-shipping-card-radius, 0.875rem);
+  background-color: #FFFFFF;
+  box-shadow: 0 2px 8px hsl(var(--foreground) / 0.045);
+}
+body.woocommerce-checkout input.shipping_method:checked + .jluxe-shipping-card {
+  border: 2px solid var(--jluxe-shipping-card-selected-border, #2563EB);
+  background-color: var(--jluxe-shipping-card-selected-bg, #EFF6FF);
+  box-shadow: 0 6px 18px -12px var(--jluxe-shipping-card-selected-border, #2563EB);
+}
+body.woocommerce-checkout .jluxe-shipping-card__details {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+}
+body.woocommerce-checkout .jluxe-shipping-card__icon {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  max-height: none;
+  overflow: visible;
+  border-radius: 0.75rem;
+  background: var(--jluxe-shipping-icon-background, #2563EB);
+  color: var(--jluxe-shipping-icon-color, #2563EB);
+}
+body.woocommerce-checkout .jluxe-shipping-card__icon svg {
+  display: block;
+  width: 1.35rem;
+  height: 1.35rem;
+  color: var(--jluxe-shipping-icon-color, #2563EB);
+}
+body.woocommerce-checkout .jluxe-shipping-card__text {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  gap: 0.2rem;
+}
+body.woocommerce-checkout .jluxe-shipping-note,
+body.woocommerce-checkout .jluxe-shipping-card__postcode-tag {
+  box-sizing: border-box;
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.45;
+  white-space: normal;
+}
+body.woocommerce-checkout .jluxe-shipping-note {
+  background: var(--jluxe-shipping-note-bg, hsl(var(--muted)));
+  color: var(--jluxe-shipping-note-color, hsl(var(--text-secondary)));
+}
+body.woocommerce-checkout .jluxe-shipping-card--post .jluxe-shipping-card__postcode-tag {
+  border-color: #FDE68A;
+  background: #FEF3C7;
+  color: #92400E;
+}
+body.woocommerce-checkout .jluxe-shipping-method-desc {
+  width: auto;
+  margin: -0.15rem 0 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid hsl(var(--border));
+  border-inline-start: 3px solid var(--jluxe-shipping-card-selected-border, #2563EB);
+  border-radius: 0.75rem;
+  background: var(--jluxe-shipping-details-bg, hsl(var(--muted) / 0.35));
+  color: var(--jluxe-shipping-details-color, hsl(var(--text-secondary)));
+  font-size: 0.8rem;
+  line-height: 1.75;
+}
+body.woocommerce-checkout #shipping_method .jluxe-shipping-card__indicator {
+  box-sizing: border-box;
+  display: grid;
+  flex: 0 0 22px;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-inline-start: auto;
+  border: 2px solid hsl(var(--foreground) / 0.24);
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: #FFFFFF;
+}
+body.woocommerce-checkout .jluxe-shipping-card__indicator svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0;
+  transform: scale(0.55);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+body.woocommerce-checkout input.shipping_method:checked + .jluxe-shipping-card .jluxe-shipping-card__indicator {
+  border-color: var(--jluxe-shipping-card-selected-border, #2563EB);
+  background: var(--jluxe-shipping-card-selected-border, #2563EB);
+}
+body.woocommerce-checkout input.shipping_method:checked + .jluxe-shipping-card .jluxe-shipping-card__indicator svg {
+  opacity: 1;
+  transform: scale(1);
+}
+body.woocommerce-checkout .jluxe-shipping-card--post {
+  --jluxe-shipping-icon-background: #FACC15;
+  --jluxe-shipping-icon-color: #1E293B;
+  --jluxe-shipping-card-selected-border: #D97706;
+  --jluxe-shipping-card-selected-bg: #FFFBEB;
+}
+body.woocommerce-checkout .jluxe-shipping-card--tipax {
+  --jluxe-shipping-icon-background: #059669;
+  --jluxe-shipping-icon-color: #FFFFFF;
+  --jluxe-shipping-card-selected-border: #059669;
+  --jluxe-shipping-card-selected-bg: #ECFDF5;
+}
+body.woocommerce-checkout .jluxe-shipping-card--chapar {
+  --jluxe-shipping-icon-background: #DC2626;
+  --jluxe-shipping-icon-color: #FFFFFF;
+  --jluxe-shipping-card-selected-border: #DC2626;
+  --jluxe-shipping-card-selected-bg: #FEF2F2;
+}
+body.woocommerce-checkout .jluxe-shipping-card--other {
+  --jluxe-shipping-icon-background: #2563EB;
+  --jluxe-shipping-icon-color: #FFFFFF;
+  --jluxe-shipping-card-selected-border: #2563EB;
+  --jluxe-shipping-card-selected-bg: #EFF6FF;
+}
+
+body.woocommerce-checkout [data-jluxe-shipping-error] {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0 0 0.875rem;
+  padding: 0.85rem 1rem;
+  border: 1.5px solid hsl(var(--error) / 0.45);
+  border-inline-start: 4px solid hsl(var(--error));
+  border-radius: 0.875rem;
+  background: hsl(var(--error) / 0.085);
+  color: hsl(var(--error));
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+body.woocommerce-checkout [data-jluxe-shipping-error]::before {
+  content: "!";
+  display: grid;
+  flex: 0 0 1.35rem;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: hsl(var(--error));
+  color: hsl(var(--error-foreground, 0 0% 100%));
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+body.woocommerce-checkout [data-jluxe-shipping-error][hidden] {
+  display: none !important;
+}
+body.woocommerce-checkout #jluxe-shipping-section.is-shipping-invalid {
+  padding: 0.875rem;
+  border: 1.5px solid hsl(var(--error) / 0.45);
+  border-radius: 1rem;
+  background: hsl(var(--error) / 0.025);
+}
+.jluxe-checkout-cart-item__controls {
+  justify-content: flex-start;
+  gap: 0.75rem;
+}
+.jluxe-step-qty-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.2rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.7rem;
+  background: hsl(var(--muted) / 0.45);
+}
+.jluxe-step-qty-group button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  font-weight: 700;
+}
+.jluxe-step-qty-group [data-jluxe-step-qty-value] {
+  min-width: 1.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.jluxe-checkout-cart-item__controls [data-jluxe-cart-remove] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-inline-start: auto;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--error));
+  font-size: 0.78rem;
+}
+.jluxe-checkout-cart-item__controls [data-jluxe-cart-remove] svg {
+  width: 1rem;
+  height: 1rem;
+}
+.jluxe-checkout-step-coupon input {
+  min-height: 2.5rem;
+}
+.jluxe-checkout-step-coupon ul:empty {
+  display: none;
 }

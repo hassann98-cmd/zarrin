@@ -7103,11 +7103,32 @@ function jluxeEnhanceShopSort(root) {
 		return true;
 	}
 
+	function showCheckoutShippingError() {
+		var section = document.getElementById("jluxe-shipping-section");
+		if (!section) return null;
+		var error = section.querySelector("[data-jluxe-shipping-error]");
+		if (!error) {
+			error = document.createElement("p");
+			error.setAttribute("data-jluxe-shipping-error", "");
+			error.setAttribute("role", "alert");
+			error.className = "jluxe-checkout-shipping-error";
+			section.insertBefore(error, section.firstChild);
+		}
+		var available = !!section.querySelector("input.shipping_method:not(:disabled)");
+		error.textContent = available
+			? getCheckoutCopy("checkout_shipping_error", "روش ارسال را انتخاب کنید.")
+			: getCheckoutCopy("checkout_no_shipping_options", "برای این نشانی روش ارسالی در دسترس نیست؛ نشانی را بررسی کنید یا با پشتیبانی فروشگاه تماس بگیرید.");
+		error.hidden = false;
+		error.setAttribute("role", "alert");
+		section.classList.add("is-shipping-invalid");
+		error.scrollIntoView({ behavior: "smooth", block: "center" });
+		return error;
+	}
+
 	function validateCheckoutShippingStep() {
 		var section = document.getElementById("jluxe-shipping-section");
 		if (!hasShippingMethodSelected()) {
-			var error = document.querySelector("[data-jluxe-shipping-error]");
-			if (error) { error.hidden = false; error.setAttribute("role", "alert"); error.scrollIntoView({ behavior: "smooth", block: "center" }); }
+			showCheckoutShippingError();
 			var radio = section && section.querySelector("input.shipping_method:not(:disabled)");
 			if (radio) radio.focus();
 			return false;
@@ -7257,6 +7278,8 @@ function jluxeEnhanceShopSort(root) {
 			if (gatewayChoice) gatewayChoice.value = "1";
 		}
 		if (event.target && event.target.classList && event.target.classList.contains("shipping_method")) {
+			var shippingSection = document.getElementById("jluxe-shipping-section");
+			if (shippingSection) shippingSection.classList.remove("is-shipping-invalid");
 			toggleError('[data-jluxe-shipping-error]', false);
 		}
 		if (event.target && event.target.classList && event.target.classList.contains("payment_method")) {
@@ -7326,23 +7349,7 @@ function jluxeEnhanceShopSort(root) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
 				if (checkoutRoot && currentCheckoutStep === "payment") setCheckoutStep("shipping", false, false);
-				var shippingSection = document.getElementById("jluxe-shipping-section");
-				var shippingError = document.querySelector("[data-jluxe-shipping-error]");
-				if (!shippingError && shippingSection) {
-					shippingError = document.createElement("p");
-					shippingError.setAttribute("data-jluxe-shipping-error", "");
-					shippingError.className = "mt-2 text-caption text-error";
-					shippingSection.appendChild(shippingError);
-				}
-				if (shippingError) {
-					var hasAvailableShippingRadio = !!document.querySelector("#jluxe-shipping-section input.shipping_method:not(:disabled)");
-					shippingError.textContent = hasAvailableShippingRadio
-						? getCheckoutCopy("checkout_shipping_error", "روش ارسال را انتخاب کنید.")
-						: "برای این نشانی روش ارسالی در دسترس نیست؛ نشانی را بررسی کنید یا با پشتیبانی فروشگاه تماس بگیرید.";
-					shippingError.hidden = false;
-					shippingError.setAttribute("role", "alert");
-					shippingError.scrollIntoView({ behavior: "smooth", block: "center" });
-				}
+				showCheckoutShippingError();
 				var firstShippingMethod = document.querySelector("#jluxe-shipping-section input.shipping_method:not(:disabled)");
 				if (firstShippingMethod && typeof firstShippingMethod.focus === "function") firstShippingMethod.focus();
 				return;

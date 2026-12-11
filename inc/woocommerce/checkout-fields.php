@@ -361,16 +361,16 @@ function jluxe_cart_checkout_shipping_method_settings( string $kind ): array {
 			'summary' => '',
 			'description' => '',
 			'note' => '',
-			'icon_background_color' => '#F1F5F9',
-			'icon_text_color' => '#475569',
+			'icon_background_color' => '#2563EB',
+			'icon_text_color' => '#FFFFFF',
 			'card_background_color' => '#FFFFFF',
-			'card_border_color' => '#F5D1FA',
-			'selected_card_background_color' => '#FAE8FD',
-			'selected_card_border_color' => '#A313B9',
-			'note_background_color' => '#FFFFFF',
-			'note_text_color' => '#1F2937',
-			'details_background_color' => '#FFFFFF',
-			'details_text_color' => '#475569',
+			'card_border_color' => '#BFDBFE',
+			'selected_card_background_color' => '#EFF6FF',
+			'selected_card_border_color' => '#2563EB',
+			'note_background_color' => '#DBEAFE',
+			'note_text_color' => '#1E3A8A',
+			'details_background_color' => '#EFF6FF',
+			'details_text_color' => '#1E3A8A',
 		);
 	}
 
@@ -487,18 +487,18 @@ function jluxe_render_checkout_shipping_fragment(): void {
 		if ( jluxe_cart_checkout_option( 'checkout_shipping_heading_enabled', true ) ) {
 			$shipping_heading = jluxe_cart_checkout_copy( 'checkout_shipping_heading', 'روش ارسال' );
 			if ( '' !== trim( $shipping_heading ) ) {
-				echo '<p class="mb-3 text-small font-medium text-foreground">' . esc_html( $shipping_heading ) . '</p>';
+				echo '<p class="jluxe-checkout-shipping-heading mb-3 text-small font-medium text-foreground">' . esc_html( $shipping_heading ) . '</p>';
+			}
+		}
+		if ( jluxe_cart_checkout_option( 'checkout_shipping_error_enabled', true ) ) {
+			$shipping_error = jluxe_cart_checkout_copy( 'checkout_shipping_error', 'روش ارسال را انتخاب کنید.' );
+			if ( '' !== trim( $shipping_error ) ) {
+				echo '<p data-jluxe-shipping-error hidden role="alert" class="jluxe-checkout-shipping-error">' . esc_html( $shipping_error ) . '</p>';
 			}
 		}
 		do_action( 'woocommerce_review_order_before_shipping' );
 		wc_cart_totals_shipping_html();
 		do_action( 'woocommerce_review_order_after_shipping' );
-		if ( jluxe_cart_checkout_option( 'checkout_shipping_error_enabled', true ) ) {
-			$shipping_error = jluxe_cart_checkout_copy( 'checkout_shipping_error', 'روش ارسال را انتخاب کنید.' );
-			if ( '' !== trim( $shipping_error ) ) {
-				echo '<p data-jluxe-shipping-error hidden role="alert" class="mt-2 text-caption text-error">' . esc_html( $shipping_error ) . '</p>';
-			}
-		}
 		echo '</div>';
 	}
 	echo '</div>';
@@ -579,10 +579,12 @@ function jluxe_render_checkout_cart_stage(): void {
 						<?php echo wc_get_formatted_cart_item_data( $item ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 						<div class="jluxe-checkout-cart-item__prices"><span>هر عدد: <?php echo wp_kses_post( wc_price( wc_get_price_to_display( $product ) ) ); ?></span><strong><?php echo wp_kses_post( $cart->get_product_subtotal( $product, $item['quantity'] ) ); ?></strong></div>
 						<div class="jluxe-checkout-cart-item__controls">
-							<button type="button" data-jluxe-step-qty="minus" data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>" data-jluxe-cart-qty="<?php echo esc_attr( $item['quantity'] ); ?>" aria-label="کاهش تعداد">−</button>
-							<span data-jluxe-step-qty-value><?php echo esc_html( jluxe_fa_digits( (string) $item['quantity'] ) ); ?></span>
-							<button type="button" data-jluxe-step-qty="plus" data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>" data-jluxe-cart-qty="<?php echo esc_attr( $item['quantity'] ); ?>" aria-label="افزایش تعداد">+</button>
-							<button type="button" data-jluxe-cart-remove data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>">حذف</button>
+							<div class="jluxe-step-qty-group">
+								<button type="button" data-jluxe-step-qty="minus" data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>" data-jluxe-cart-qty="<?php echo esc_attr( $item['quantity'] ); ?>" aria-label="کاهش تعداد">−</button>
+								<span data-jluxe-step-qty-value><?php echo esc_html( jluxe_fa_digits( (string) $item['quantity'] ) ); ?></span>
+								<button type="button" data-jluxe-step-qty="plus" data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>" data-jluxe-cart-qty="<?php echo esc_attr( $item['quantity'] ); ?>" aria-label="افزایش تعداد">+</button>
+							</div>
+							<button type="button" data-jluxe-cart-remove data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>" aria-label="حذف کالا"><?php if ( function_exists( 'jluxe_icon_svg_markup' ) ) { echo jluxe_icon_svg_markup( 'trash', 'size-4' ); } ?><span>حذف</span></button>
 						</div>
 					</div>
 				</article>

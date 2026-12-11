@@ -15,7 +15,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLUXE_SETTINGS_OPTION = 'jluxe_theme_settings';
-const JLUXE_SETTINGS_VERSION = 27;
+const JLUXE_SETTINGS_VERSION = 28;
 
 /**
  * مهاجرت سبک: گزینه‌های اختصاصی پوسته لازم نیست در alloptions لود شوند.
@@ -451,13 +451,13 @@ function jluxe_theme_settings_defaults(): array {
 					'icon_background_color'     => '#FACC15',
 					'icon_text_color'           => '#1E293B',
 					'card_background_color'     => '#FFFFFF',
-					'card_border_color'         => '#E2E8F0',
-					'selected_card_background_color' => '#F0FDF4',
-					'selected_card_border_color' => '#16A34A',
-					'note_background_color'     => '#1E293B',
-					'note_text_color'           => '#FFFFFF',
-					'details_background_color'  => '#FEFCE8',
-					'details_text_color'        => '#713F12',
+					'card_border_color'         => '#FDE68A',
+					'selected_card_background_color' => '#FFFBEB',
+					'selected_card_border_color' => '#D97706',
+					'note_background_color'     => '#FEF3C7',
+					'note_text_color'           => '#92400E',
+					'details_background_color'  => '#FFFBEB',
+					'details_text_color'        => '#92400E',
 				),
 				'tipax' => array(
 					'enabled'                   => true,
@@ -467,7 +467,7 @@ function jluxe_theme_settings_defaults(): array {
 					'icon_background_color'     => '#059669',
 					'icon_text_color'           => '#FFFFFF',
 					'card_background_color'     => '#FFFFFF',
-					'card_border_color'         => '#E2E8F0',
+					'card_border_color'         => '#A7F3D0',
 					'selected_card_background_color' => '#ECFDF5',
 					'selected_card_border_color' => '#059669',
 					'note_background_color'     => '#D1FAE5',
@@ -483,13 +483,13 @@ function jluxe_theme_settings_defaults(): array {
 					'icon_background_color'     => '#DC2626',
 					'icon_text_color'           => '#FFFFFF',
 					'card_background_color'     => '#FFFFFF',
-					'card_border_color'         => '#E2E8F0',
+					'card_border_color'         => '#FECACA',
 					'selected_card_background_color' => '#FEF2F2',
 					'selected_card_border_color' => '#DC2626',
 					'note_background_color'     => '#FEE2E2',
 					'note_text_color'           => '#991B1B',
-					'details_background_color'  => '#FFF1F2',
-					'details_text_color'        => '#881337',
+					'details_background_color'  => '#FEF2F2',
+					'details_text_color'        => '#991B1B',
 				),
 			),
 		),
@@ -2721,6 +2721,46 @@ function jluxe_migrate_settings_v27( array $settings ): array {
 	return $settings;
 }
 
+/**
+ * v27→v28: refresh only the released default carrier-card palette. Values
+ * changed by a store owner are retained; known pre-v28 defaults are replaced.
+ */
+function jluxe_migrate_settings_v28( array $settings ): array {
+	$defaults = jluxe_theme_settings_defaults();
+	if ( ! isset( $settings['cart_checkout']['shipping_methods'] ) || ! is_array( $settings['cart_checkout']['shipping_methods'] ) ) {
+		return $settings;
+	}
+	$known_defaults = array(
+		'post' => array(
+			'card_border_color' => array( '#E2E8F0', '#FDE68A' ),
+			'selected_card_background_color' => array( '#F0FDF4', '#FFFBEB' ),
+			'selected_card_border_color' => array( '#16A34A', '#D97706' ),
+			'note_background_color' => array( '#1E293B', '#FEF3C7' ),
+			'note_text_color' => array( '#FFFFFF', '#92400E' ),
+			'details_background_color' => array( '#FEFCE8', '#FFFBEB' ),
+			'details_text_color' => array( '#713F12', '#92400E' ),
+		),
+		'tipax' => array( 'card_border_color' => array( '#E2E8F0', '#A7F3D0' ) ),
+		'chapar' => array(
+			'card_border_color' => array( '#E2E8F0', '#FECACA' ),
+			'details_background_color' => array( '#FFF1F2', '#FEF2F2' ),
+			'details_text_color' => array( '#881337', '#991B1B' ),
+		),
+	);
+	foreach ( $known_defaults as $method => $fields ) {
+		if ( ! isset( $settings['cart_checkout']['shipping_methods'][ $method ] ) || ! is_array( $settings['cart_checkout']['shipping_methods'][ $method ] ) ) {
+			continue;
+		}
+		foreach ( $fields as $field => $colors ) {
+			$current = $settings['cart_checkout']['shipping_methods'][ $method ][ $field ] ?? null;
+			if ( is_string( $current ) && strtoupper( $current ) === $colors[0] ) {
+				$settings['cart_checkout']['shipping_methods'][ $method ][ $field ] = $defaults['cart_checkout']['shipping_methods'][ $method ][ $field ];
+			}
+		}
+	}
+	return $settings;
+}
+
 function jluxe_migrate_settings_to_current_version( array $settings, int $stored_version ): array {
 	$migrations = array(
 		2 => 'jluxe_migrate_settings_v2',
@@ -2749,6 +2789,7 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
 		25 => 'jluxe_migrate_settings_v25',
 		26 => 'jluxe_migrate_settings_v26',
 		27 => 'jluxe_migrate_settings_v27',
+		28 => 'jluxe_migrate_settings_v28',
 	);
 	foreach ( $migrations as $target_version => $migration ) {
 		if ( $stored_version < $target_version ) {
