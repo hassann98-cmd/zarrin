@@ -1617,14 +1617,14 @@ body.woocommerce-checkout .jluxe-checkout-step-summary button {
 }
 
 
-/* 1.8.52: four-step checkout polish and carrier-specific shipping cards. */
+/* 1.8.53: checkout indicator specificity, duplicate headings, and summary rows. */
 body.woocommerce-checkout [data-jluxe-checkout-root] .jluxe-checkout-step-title {
   margin-block-end: 0.875rem;
 }
 body.woocommerce-checkout [data-jluxe-checkout-root] #jluxe-shipping-section > .jluxe-checkout-shipping-heading,
-body.woocommerce-checkout [data-jluxe-checkout-root] #payment > h3,
-body.woocommerce-checkout [data-jluxe-checkout-root] #payment > #jluxe-payment-heading,
-body.woocommerce-checkout [data-jluxe-checkout-root] #customer_details .woocommerce-billing-fields > h2 {
+body.woocommerce-checkout [data-jluxe-checkout-root] #payment > .jluxe-checkout-payment-heading,
+body.woocommerce-checkout [data-jluxe-checkout-root] #customer_details .woocommerce-billing-fields > h3,
+body.woocommerce-checkout [data-jluxe-checkout-root] [data-jluxe-address-selector] > .jluxe-checkout-addresses__heading {
   display: none !important;
 }
 body.woocommerce-checkout .jluxe-checkout-step-actions > .jluxe-checkout-action-button--primary {
@@ -1645,7 +1645,14 @@ body.woocommerce-checkout .jluxe-checkout-step-summary {
   gap: 0.5rem 0.75rem;
   border-radius: 1rem;
 }
-body.woocommerce-checkout .jluxe-checkout-step-summary > :nth-child(n + 3) {
+body.woocommerce-checkout .jluxe-checkout-step-summary__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+body.woocommerce-checkout .jluxe-checkout-step-summary__row + .jluxe-checkout-step-summary__row {
   padding-block-start: 0.625rem;
   border-top: 1px dashed hsl(var(--border));
 }
@@ -1658,9 +1665,6 @@ body.woocommerce-checkout .jluxe-checkout-step-summary button {
   font-size: 0.75rem;
   text-decoration: none;
   white-space: nowrap;
-}
-body.woocommerce-checkout .jluxe-checkout-step-summary > :nth-child(n + 3):is(span, button) {
-  border-top: 1px dashed hsl(var(--border));
 }
 body.woocommerce-checkout .jluxe-checkout-summary [data-jluxe-order-total-value],
 body.woocommerce-checkout .jluxe-checkout-cart-item__prices,
@@ -1775,11 +1779,11 @@ body.woocommerce-checkout .jluxe-shipping-card__indicator svg {
   transform: scale(0.55);
   transition: opacity 0.14s ease, transform 0.14s ease;
 }
-body.woocommerce-checkout input.shipping_method:checked + .jluxe-shipping-card .jluxe-shipping-card__indicator {
+body.woocommerce-checkout #shipping_method input.shipping_method:checked + .jluxe-shipping-card .jluxe-shipping-card__indicator {
   border-color: var(--jluxe-shipping-card-selected-border, #2563EB);
   background: var(--jluxe-shipping-card-selected-border, #2563EB);
 }
-body.woocommerce-checkout input.shipping_method:checked + .jluxe-shipping-card .jluxe-shipping-card__indicator svg {
+body.woocommerce-checkout #shipping_method input.shipping_method:checked + .jluxe-shipping-card .jluxe-shipping-card__indicator svg {
   opacity: 1;
   transform: scale(1);
 }

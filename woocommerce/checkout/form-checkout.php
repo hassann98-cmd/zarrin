@@ -53,7 +53,7 @@ jluxe_render_checkout_stepper( $jluxe_initial_step );
 
 				<section class="jluxe-checkout-step-panel" data-jluxe-step-panel="payment" aria-labelledby="jluxe-step-title-payment" hidden>
 					<h1 id="jluxe-step-title-payment" class="jluxe-checkout-step-title" tabindex="-1">نحوه پرداخت</h1>
-					<div class="jluxe-checkout-step-summary"><span data-jluxe-address-summary-text>نشانی تحویل</span><button type="button" data-jluxe-step-go="address">ویرایش آدرس</button><span data-jluxe-shipping-summary-text>روش ارسال</span><button type="button" data-jluxe-step-go="shipping">ویرایش ارسال</button></div>
+					<div class="jluxe-checkout-step-summary"><div class="jluxe-checkout-step-summary__row"><span data-jluxe-address-summary-text>نشانی تحویل</span><button type="button" data-jluxe-step-go="address">ویرایش آدرس</button></div><div class="jluxe-checkout-step-summary__row"><span data-jluxe-shipping-summary-text>روش ارسال</span><button type="button" data-jluxe-step-go="shipping">ویرایش ارسال</button></div></div>
 					<div id="jluxe-payment-column"><?php woocommerce_checkout_payment(); ?></div>
 				</section>
 			</div>

@@ -71,7 +71,7 @@ if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) 
 							<span class="jluxe-shipping-card__indicator" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></span>
 						</label>
 						<?php if ( $show_method_description ) : ?>
-							<p class="jluxe-shipping-method-desc jluxe-shipping-method-desc--<?php echo esc_attr( $kind ); ?>" style="--jluxe-shipping-details-bg: <?php echo esc_attr( $method_copy['details_background_color'] ); ?>; --jluxe-shipping-details-color: <?php echo esc_attr( $method_copy['details_text_color'] ); ?>;"><?php echo nl2br( esc_html( $method_copy['description'] ) ); ?></p>
+							<p class="jluxe-shipping-method-desc jluxe-shipping-method-desc--<?php echo esc_attr( $kind ); ?>" style="--jluxe-shipping-details-bg: <?php echo esc_attr( $method_copy['details_background_color'] ); ?>; --jluxe-shipping-details-color: <?php echo esc_attr( $method_copy['details_text_color'] ); ?>; --jluxe-shipping-card-selected-border: <?php echo esc_attr( $method_copy['selected_card_border_color'] ); ?>;"><?php echo nl2br( esc_html( $method_copy['description'] ) ); ?></p>
 						<?php endif; ?>
 					<?php do_action( 'woocommerce_after_shipping_rate', $method, $index ); ?>
 				</li>

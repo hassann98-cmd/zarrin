@@ -56,7 +56,7 @@ if ( ! wp_doing_ajax() ) {
 
 		<?php $payment_heading = jluxe_cart_checkout_copy( 'checkout_payment_heading', 'روش پرداخت' ); ?>
 		<?php if ( '' !== trim( $payment_heading ) ) : ?>
-			<p class="mb-3 text-small font-medium text-foreground"><?php echo esc_html( $payment_heading ); ?></p>
+			<p class="jluxe-checkout-payment-heading mb-3 text-small font-medium text-foreground"><?php echo esc_html( $payment_heading ); ?></p>
 		<?php endif; ?>
 		<?php
 		/*
