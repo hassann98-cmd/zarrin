@@ -599,7 +599,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 						$cp3_main_image  = jluxe_get_responsive_attachment_image( (int) $jluxe_gallery_ids[0], $cp3_main_size, $cp3_main_sizes );
 						$cp3_main_url    = $cp3_main_image['src'];
 						?>
-						<img src="<?php echo esc_url( $cp3_main_url ?: wc_placeholder_img_src( $cp3_main_size ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_main_image ); ?><?php if ( ! empty( $cp3_main_image['width'] ) && ! empty( $cp3_main_image['height'] ) ) : ?> width="<?php echo absint( $cp3_main_image['width'] ); ?>" height="<?php echo absint( $cp3_main_image['height'] ); ?>"<?php endif; ?> alt="<?php echo esc_attr( $product->get_name() ); ?>" data-cp3-zoom-img data-no-lazy="1" loading="eager" fetchpriority="high" />
+						<img src="<?php echo esc_url( $cp3_main_url ?: wc_placeholder_img_src( $cp3_main_size ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_main_image ); ?><?php if ( ! empty( $cp3_main_image['width'] ) && ! empty( $cp3_main_image['height'] ) ) : ?> width="<?php echo absint( $cp3_main_image['width'] ); ?>" height="<?php echo absint( $cp3_main_image['height'] ); ?>"<?php endif; ?> alt="<?php echo esc_attr( jluxe_attachment_alt_text( (int) $jluxe_gallery_ids[0], $product->get_name() ) ); ?>" data-cp3-zoom-img data-no-lazy="1" loading="eager" fetchpriority="high" />
 					</button>
 					<?php if ( $cp3_product_video ) : ?>
 						<button type="button" class="jluxe-product-video-pill" data-jluxe-product-video-trigger data-video-src="<?php echo esc_url( $cp3_product_video['video_url'] ); ?>" data-video-type="<?php echo esc_attr( $cp3_product_video['mime'] ); ?>" data-video-poster="<?php echo esc_url( $cp3_product_video['poster_url'] ); ?>" data-video-title="<?php echo esc_attr( $product->get_name() ); ?>"><span aria-hidden="true">▶</span> ویدیو</button>
@@ -661,7 +661,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 								<?php
 								$cp3_modal_image = $cp3_modal_att ? jluxe_get_responsive_attachment_image( (int) $cp3_modal_att, 'full', '90vw' ) : array( 'src' => '', 'srcset' => '', 'sizes' => '90vw' );
 								$cp3_modal_full  = $cp3_modal_image['src'];
-								$cp3_modal_alt   = $cp3_modal_att ? get_post_meta( $cp3_modal_att, '_wp_attachment_image_alt', true ) : '';
+								$cp3_modal_alt   = jluxe_attachment_alt_text( (int) $cp3_modal_att, $product->get_name() );
 								?>
 								<img data-jluxe-gallery-modal-image data-src="<?php echo esc_url( $cp3_modal_full ?: wc_placeholder_img_src( 'full' ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_modal_image, 'data-' ); ?> alt="<?php echo esc_attr( $cp3_modal_alt ?: $product->get_name() ); ?>" aria-hidden="true" draggable="false" />
 							<?php endforeach; ?>
@@ -994,6 +994,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 					<button type="button" class="cp3-tab" data-cp3-tab="sec-specs">مشخصات</button>
 				<?php endif; ?>
 				<button type="button" class="cp3-tab" data-cp3-tab="sec-reviews">دیدگاه‌ها</button>
+				<a class="cp3-tab" href="#qa">پرسش‌وپاسخ</a>
 				<?php if ( ! empty( $cp3_faq_items ) ) : ?>
 					<button type="button" class="cp3-tab" data-cp3-tab="faq">سوالات متداول</button>
 				<?php endif; ?>
@@ -1013,7 +1014,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<section id="sec-desc" class="cp3-sec" data-cp3-section="توضیحات">
 				<div class="cp3-sechead">
 					<span class="cp3-num" dir="ltr">1</span>
-					<h3>توضیحات</h3>
+					<h2>توضیحات</h2>
 					<span class="line" aria-hidden="true"></span>
 				</div>
 				<div class="cp3-panelcard">
@@ -1078,7 +1079,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<section id="sec-reviews" class="cp3-sec" data-cp3-section="دیدگاه‌ها">
 				<div class="cp3-sechead">
 					<span class="cp3-num" dir="ltr">3</span>
-					<h3>دیدگاه‌ها</h3>
+					<h2>دیدگاه‌ها</h2>
 					<span class="line" aria-hidden="true"></span>
 				</div>
 				<div class="jluxe-reviews jluxe-panel mt-6">
@@ -1191,7 +1192,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 				<span class="ic" aria-hidden="true">
 					<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M2.5 7.5v6c0 3.771 0 5.657 1.172 6.828S6.729 21.5 10.5 21.5h3c3.771 0 5.657 0 6.828-1.172S21.5 17.271 21.5 13.5v-6M3.87 5.315L2.5 7.5h19l-1.252-2.087c-.854-1.423-1.28-2.134-1.969-2.524c-.687-.389-1.517-.389-3.176-.389h-6.15c-1.623 0-2.435 0-3.113.375c-.678.376-1.109 1.064-1.97 2.44M12 7.5v-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
 				</span>
-				<h3>محصولات مرتبط</h3>
+				<h2>محصولات مرتبط</h2>
 				<div class="cp3-relnav" data-cp3-rel-nav hidden>
 					<button type="button" class="cp3-relbtn" data-cp3-rel-prev aria-label="محصول قبلی">
 						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>

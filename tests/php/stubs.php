@@ -321,7 +321,7 @@ function wc_get_price_to_display($product,$args=array()){return (float)(array_ke
 function wc_get_price_decimal_separator(){return '.';}
 function wc_get_price_thousand_separator(){return ',';}
 function wc_price($amount,$args=array()){return '<span>'.(isset($args['currency'])?esc_html($args['currency']).' ':'').$amount.'</span>';}
-function get_permalink($id=0){return home_url('/product/'.$id.'/');}
+function get_permalink($id=0){if($id instanceof WP_Post){$id=$id->ID;}return home_url('/product/'.$id.'/');}
 function get_attachment_link($id){return $GLOBALS['attachment_links'][$id]??home_url('/attachment/'.$id.'/');}
 function wp_get_attachment_image_url(...$args){$id=(int)($args[0]??0);$size=$args[1]??'thumbnail';$images=$GLOBALS['attachment_image_urls']??[];if(array_key_exists($id,$images)){$value=$images[$id];if(is_array($value)){if(array_key_exists($size,$value))return $value[$size];if(array_key_exists('default',$value))return $value['default'];return false;}return $value;}return home_url('/image.jpg');}
 function attachment_url_to_postid($url){return $GLOBALS['attachment_id_by_url'][$url] ?? 0;}

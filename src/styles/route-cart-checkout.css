@@ -1900,3 +1900,7 @@ body.woocommerce-checkout #jluxe-shipping-section.is-shipping-invalid {
 .jluxe-checkout-step-coupon ul:empty {
   display: none;
 }
+
+/* Checkout 1.8.54: token-based shipping surface, preserving existing responsive flow. */
+body.woocommerce-checkout .jluxe-shipping-card{background:var(--jluxe-shipping-card-bg,hsl(var(--surface)))}
+@media (min-width:768px){body.woocommerce-checkout #jluxe-payment-submit .jluxe-checkout-place-order-row{display:grid;grid-template-columns:1fr;gap:.75rem}body.woocommerce-checkout #jluxe-payment-submit .jluxe-checkout-place-order-slot{order:-1}body.woocommerce-checkout #jluxe-payment-submit .jluxe-checkout-place-order-row>*{grid-column:1}}

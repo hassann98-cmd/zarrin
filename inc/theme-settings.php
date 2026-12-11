@@ -15,7 +15,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLUXE_SETTINGS_OPTION = 'jluxe_theme_settings';
-const JLUXE_SETTINGS_VERSION = 28;
+const JLUXE_SETTINGS_VERSION = 29;
 
 /**
  * مهاجرت سبک: گزینه‌های اختصاصی پوسته لازم نیست در alloptions لود شوند.
@@ -326,6 +326,9 @@ function jluxe_theme_settings_defaults(): array {
 		),
 		'shop' => array(
 			'products_per_page'          => 12,
+			'archive_description_enabled' => true,
+			'archive_description_mode' => 'bottom_collapsed',
+			'allow_logged_in_non_buyer_reviews' => true,
 			'columns_desktop'            => 4,
 			'columns_tablet'             => 3,
 			'columns_mobile'             => 2,
@@ -2761,6 +2764,14 @@ function jluxe_migrate_settings_v28( array $settings ): array {
 	return $settings;
 }
 
+function jluxe_migrate_settings_v29( array $settings ): array {
+	$settings['shop']['archive_description_enabled'] = $settings['shop']['archive_description_enabled'] ?? true;
+	$settings['shop']['archive_description_mode'] = $settings['shop']['archive_description_mode'] ?? 'bottom_collapsed';
+	$settings['shop']['allow_logged_in_non_buyer_reviews'] = $settings['shop']['allow_logged_in_non_buyer_reviews'] ?? true;
+	return $settings;
+}
+
+
 function jluxe_migrate_settings_to_current_version( array $settings, int $stored_version ): array {
 	$migrations = array(
 		2 => 'jluxe_migrate_settings_v2',
@@ -2790,6 +2801,7 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
 		26 => 'jluxe_migrate_settings_v26',
 		27 => 'jluxe_migrate_settings_v27',
 		28 => 'jluxe_migrate_settings_v28',
+		29 => 'jluxe_migrate_settings_v29',
 	);
 	foreach ( $migrations as $target_version => $migration ) {
 		if ( $stored_version < $target_version ) {

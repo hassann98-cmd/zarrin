@@ -369,6 +369,7 @@ $jluxe_to_note = $jluxe_to_guide['form_note'] ?? '';
 		@media (prefers-reduced-motion: reduce) { .jto-animate-in { animation: none; } }
 	</style>
 
+	<h1 class="jluxe-track-order-title"><?php echo esc_html( $jluxe_to_title ); ?></h1>
 	<div id="jluxe-track-order-app" class="jto-app" dir="rtl">
 		<noscript>
 			<p style="text-align:center;padding:40px 16px;font-family:tahoma,sans-serif;">

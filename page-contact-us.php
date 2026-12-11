@@ -30,23 +30,23 @@ $jluxe_phones            = array_values(
 $jluxe_social_definitions = array(
 	'instagram' => array(
 		'label' => 'اینستاگرام',
-		'icon'  => 'https://jluxe.ir/wp-content/uploads/2026/04/d7056bb8f71bee53dbf501f314ed2ac7.svg',
+		'icon'  => 'instagram',
 	),
 	'telegram' => array(
 		'label' => 'تلگرام',
-		'icon'  => 'https://jluxe.ir/wp-content/uploads/2026/04/telegram.svg',
+		'icon'  => 'telegram',
 	),
 	'whatsapp' => array(
 		'label' => 'واتس‌اپ',
-		'icon'  => 'https://jluxe.ir/wp-content/uploads/2026/04/WhatsApp.svg',
+		'icon'  => 'whatsapp',
 	),
 	'rubika' => array(
 		'label' => 'روبیکا',
-		'icon'  => 'https://jluxe.ir/wp-content/uploads/2026/04/rubika.svg',
+		'icon'  => 'rubika',
 	),
 	'bale' => array(
 		'label' => 'پیام‌رسان بله',
-		'icon'  => 'https://jluxe.ir/wp-content/uploads/2026/04/bale.svg',
+		'icon'  => 'bale',
 	),
 );
 $jluxe_contact_social_links = array();
@@ -298,7 +298,7 @@ $jluxe_has_social_card  = '' !== trim( (string) ( $jluxe_page_info['social_text'
 							<?php foreach ( $jluxe_contact_social_links as $jluxe_social_link ) : ?>
 								<li>
 									<a class="jluxe-contact-social-link" href="<?php echo esc_url( $jluxe_social_link['url'] ); ?>" title="<?php echo esc_attr( $jluxe_social_link['label'] ); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php echo esc_attr( $jluxe_social_link['label'] . '، بازشدن در زبانهٔ جدید' ); ?>">
-										<img src="<?php echo esc_url( $jluxe_social_link['icon'] ); ?>" alt="" width="22" height="22" loading="lazy" decoding="async" />
+										<?php echo function_exists( 'jluxe_social_icon_svg' ) ? jluxe_social_icon_svg( $jluxe_social_link['icon'], 'size-5' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 									</a>
 								</li>
 							<?php endforeach; ?>
@@ -364,4 +364,5 @@ if ( function_exists( 'jluxe_jsonld_encode' ) && ( ! function_exists( 'jluxe_seo
 	echo '<script type="application/ld+json">' . jluxe_jsonld_encode( $jluxe_contact_page_schema ) . '</script>' . "\n";
 }
 
+if ( function_exists( 'jluxe_render_info_page_editor_content' ) ) { jluxe_render_info_page_editor_content(); }
 get_footer();

@@ -232,3 +232,9 @@ function jluxe_disable_animated_gif_srcset( $sources, $size_array, $image_src, $
 	return $sources;
 }
 add_filter( 'wp_calculate_image_srcset', 'jluxe_disable_animated_gif_srcset', 100, 5 );
+
+/** Resolve meaningful alt text from media metadata with a contextual product fallback. */
+function jluxe_attachment_alt_text( int $attachment_id, string $fallback = '' ): string {
+	$alt = $attachment_id ? trim( (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ) ) : '';
+	return '' !== $alt ? $alt : trim( $fallback );
+}

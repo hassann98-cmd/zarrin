@@ -9426,3 +9426,7 @@ html.jluxe-lite .jluxe-product-card,html.jluxe-lite .jluxe-product-card:hover,ht
   .jluxe-home-banner--mobile-full-image .jluxe-home-media { object-fit: contain !important; transform: none !important; }
   .jluxe-home-banner--mobile-crop-image .jluxe-home-media { object-fit: cover !important; transform: none !important; }
 }
+
+html,body{font-synthesis:none}
+
+.jluxe-product-card-heading{margin:0;font:inherit;line-height:inherit}

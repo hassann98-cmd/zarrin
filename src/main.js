@@ -6,6 +6,17 @@ import {
 } from "./lib/islands.js";
 import { setupAuthNavigation } from "./lib/auth-navigation.js";
 markLiteDevice(window);
+document.addEventListener("click", (event) => {
+  const button = event.target.closest(".jluxe-archive-description__toggle");
+  if (!button) return;
+  const box = button.closest(".jluxe-archive-description");
+  const expanded = button.getAttribute("aria-expanded") === "true";
+  box.classList.toggle("is-collapsed", expanded);
+  box.classList.toggle("is-open", !expanded);
+  button.setAttribute("aria-expanded", String(!expanded));
+  button.textContent = expanded ? "نمایش بیشتر" : "نمایش کمتر";
+});
+
 setupAuthNavigation(window);
 import "./styles/storefront.css";
 // Bundle the WordPress theme stylesheet here too, so it shares the compiled

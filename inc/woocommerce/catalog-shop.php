@@ -152,6 +152,7 @@ function jluxe_clear_mega_menu_cache( $term_id = 0, $taxonomy = '' ): void {
  * این تاکسونومی در فیلتر محصول و بخش‌های صفحهٔ اصلی هم استفاده می‌شود.
  */
 function jluxe_register_product_brand_taxonomy(): void {
+	if ( taxonomy_exists( 'product_brand' ) ) { return; }
 	register_taxonomy(
 		'product_brand',
 		'product',
@@ -1254,6 +1255,9 @@ function jluxe_filter_stock_query( WP_Query $query ): void {
 		'value' => 'instock',
 	);
 	$query->set( 'meta_query', $meta_query );
+	$tax_query = (array) $query->get( 'tax_query' );
+	$tax_query[] = array( 'taxonomy' => 'product_visibility', 'field' => 'slug', 'terms' => array( 'outofstock' ), 'operator' => 'NOT IN' );
+	$query->set( 'tax_query', $tax_query );
 }
 
 function jluxe_render_shop_toolbar(): void {
@@ -1296,10 +1300,17 @@ function jluxe_render_shop_toolbar(): void {
 
 	$current_in_stock  = isset( $_GET['filter_stock'] ) && 'instock' === $_GET['filter_stock']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-	$cat_terms   = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => true ) );
-	$cat_terms   = is_wp_error( $cat_terms ) ? array() : $cat_terms;
-	$brand_terms = taxonomy_exists( 'product_brand' ) ? get_terms( array( 'taxonomy' => 'product_brand', 'hide_empty' => true ) ) : array();
-	$brand_terms = is_wp_error( $brand_terms ) ? array() : $brand_terms;
+	$term_change = function_exists( 'wp_cache_get_last_changed' ) ? wp_cache_get_last_changed( 'terms' ) : '';
+	$terms_cache_key = 'jluxe_toolbar_terms_' . md5( (string) $term_change );
+	$toolbar_terms = get_transient( $terms_cache_key );
+	if ( ! is_array( $toolbar_terms ) || ! isset( $toolbar_terms['categories'], $toolbar_terms['brands'] ) ) {
+		$cat_terms = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => true ) );
+		$brand_terms = taxonomy_exists( 'product_brand' ) ? get_terms( array( 'taxonomy' => 'product_brand', 'hide_empty' => true ) ) : array();
+		$toolbar_terms = array( 'categories' => is_wp_error( $cat_terms ) ? array() : $cat_terms, 'brands' => is_wp_error( $brand_terms ) ? array() : $brand_terms );
+		set_transient( $terms_cache_key, $toolbar_terms, HOUR_IN_SECONDS );
+	}
+	$cat_terms = $toolbar_terms['categories'];
+	$brand_terms = $toolbar_terms['brands'];
 	$has_min_price = '' !== $current_min_price;
 	$has_max_price = '' !== $current_max_price;
 	$price_currency_label = function_exists( 'jluxe_currency_label' ) ? jluxe_currency_label( get_woocommerce_currency() ) : get_woocommerce_currency_symbol();
@@ -1498,3 +1509,32 @@ function jluxe_filter_sale_query( $query ): void {
 	$ids = $existing ? array_values( array_intersect( (array) $existing, $sale_ids ) ) : $sale_ids;
 	$query->set( 'post__in', $ids ?: array( 0 ) );
 }
+
+
+/** Render archive/shop editorial copy beneath products and pagination on page one only. */
+function jluxe_render_archive_description_bottom(): void {
+	if ( is_paged() || ! jluxe_get_setting( 'shop.archive_description_enabled', true ) ) { return; }
+	$content = '';
+	if ( is_shop() ) {
+		$shop_id = wc_get_page_id( 'shop' );
+		$content = $shop_id > 0 ? (string) get_post_field( 'post_content', $shop_id ) : '';
+	} elseif ( is_product_taxonomy() ) {
+		$term = get_queried_object();
+		$content = $term instanceof WP_Term ? (string) $term->description : '';
+	}
+	$content = trim( $content );
+	if ( '' === wp_strip_all_tags( $content ) ) { return; }
+	$mode = (string) jluxe_get_setting( 'shop.archive_description_mode', 'bottom_collapsed' );
+	$body = apply_filters( 'the_content', $content );
+	if ( 'bottom_accordion' === $mode ) {
+		echo '<details class="jluxe-archive-description jluxe-archive-description--accordion"><summary>دربارهٔ این مجموعه</summary><div class="jluxe-archive-description__content">' . $body . '</div></details>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		return;
+	}
+	$open = 'bottom_open' === $mode;
+	echo '<section class="jluxe-archive-description' . ( $open ? ' is-open' : ' is-collapsed' ) . '" aria-label="توضیحات آرشیو"><div class="jluxe-archive-description__content">' . $body . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	if ( ! $open ) { echo '<button class="jluxe-archive-description__toggle" type="button" aria-expanded="false">نمایش بیشتر</button>'; }
+	echo '</section>';
+}
+remove_action( 'woocommerce_archive_description', 'woocommerce_taxonomy_archive_description', 10 );
+remove_action( 'woocommerce_archive_description', 'woocommerce_product_archive_description', 10 );
+add_action( 'woocommerce_after_shop_loop', 'jluxe_render_archive_description_bottom', 20 );

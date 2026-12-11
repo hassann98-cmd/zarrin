@@ -54,7 +54,9 @@ $image_id      = $product->get_image_id();
  * به انتخابِ فایلِ ۶۰۰px نشود؛ همهٔ کاندیدها نسبتِ ذاتی را حفظ می‌کنند و
  * نسبتِ قابِ کارت همچنان از تنظیمِ square / classic / portrait می‌آید.
  */
-$image_data = $image_id ? wp_get_attachment_image_src( $image_id, 'large' ) : false;
+$image_data = $image_id ? wp_get_attachment_image_src( $image_id, 'jluxe-uncropped-480' ) : false;
+if ( $image_id && ! $image_data ) { $image_data = wp_get_attachment_image_src( $image_id, 'medium_large' ); }
+if ( $image_id && ! $image_data ) { $image_data = wp_get_attachment_image_src( $image_id, 'large' ); }
 if ( $image_id && ! $image_data ) {
 	$image_data = wp_get_attachment_image_src( $image_id, 'full' );
 }
@@ -228,7 +230,7 @@ $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounde
 					src="<?php echo esc_url( $image_url ); ?>"
 					<?php if ( $image_width > 0 && $image_height > 0 ) : ?>width="<?php echo esc_attr( (string) $image_width ); ?>" height="<?php echo esc_attr( (string) $image_height ); ?>"<?php endif; ?>
 					<?php if ( $image_srcset ) : ?>srcset="<?php echo esc_attr( $image_srcset ); ?>" sizes="<?php echo esc_attr( $image_sizes ); ?>"<?php endif; ?>
-					alt="<?php echo esc_attr( $product->get_name() ); ?>"
+					alt="<?php echo esc_attr( function_exists( 'jluxe_attachment_alt_text' ) ? jluxe_attachment_alt_text( (int) $image_id, $product->get_name() ) : $product->get_name() ); ?>"
 					<?php echo jluxe_lazy_attr( $jluxe_card_is_eager ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 					<?php // اولویت بالا فقط برای کارت اولِ آرشیو کاتالوگ است؛ صفحه اصلی/محصول تصویر LCP جداگانه دارد. ?>
 					<?php echo $jluxe_card_is_lcp_candidate ? ' fetchpriority="high"' : ''; ?>
@@ -290,9 +292,12 @@ $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounde
 	</div>
 
 	<div class="flex flex-1 flex-col px-3 pb-3 md:px-4 md:pb-4">
-		<a href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="jluxe-product-card-title min-h-[40px] text-[13px] leading-5 line-clamp-2 break-words text-text-secondary hover:text-foreground">
+		<?php $jluxe_card_heading = ( function_exists( 'is_front_page' ) && is_front_page() ) || ! $jluxe_is_catalog_context ? 'h3' : 'h2'; ?>
+		<<?php echo esc_html( $jluxe_card_heading ); ?> class="jluxe-product-card-heading min-h-[40px]">
+		<a href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="jluxe-product-card-title text-[13px] leading-5 line-clamp-2 break-words text-text-secondary hover:text-foreground">
 			<?php echo esc_html( $product->get_name() ); ?>
 		</a>
+		</<?php echo esc_html( $jluxe_card_heading ); ?>>
 
 		<?php
 		// عنوان پیش از امتیاز می‌آید تا کارت در اسکن سریع، اول خود محصول را

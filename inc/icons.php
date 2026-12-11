@@ -189,3 +189,17 @@ function jluxe_icon_paths(): array {
 		'sparkles'      => '<path d="M12 3.5 13.8 9l5.5 1.8-5.5 1.8L12 18.1l-1.8-5.5-5.5-1.8L10.2 9Z"/><path d="M19 15.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z"/>',
 	);
 }
+
+/** Five compact, first-party social-brand SVGs for no-network contact rendering. */
+function jluxe_social_icon_svg( string $network, string $class = 'size-5' ): string {
+	$common = 'viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+	$paths = array(
+		'instagram' => '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>',
+		'telegram' => '<path d="m21 3-7.2 18-3.9-7.2L3 10.2 21 3Z"/><path d="m9.9 13.8 4.4-4.4"/>',
+		'whatsapp' => '<path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5Z"/><path d="M9 9c.7 2.7 2.3 4.3 5 5"/>',
+		'rubika' => '<path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m8 12 2.5 2.5L16 9"/>',
+		'bale' => '<path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="M8 10h8M8 13h5"/>',
+	);
+	if ( ! isset( $paths[ $network ] ) ) { return ''; }
+	return '<svg class="' . esc_attr( $class ) . '" ' . $common . '>' . $paths[ $network ] . '</svg>';
+}

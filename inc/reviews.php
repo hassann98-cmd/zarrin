@@ -43,7 +43,7 @@ add_filter( 'comments_open', 'jluxe_product_reviews_keep_published_product_open'
  * @return mixed
  */
 function jluxe_product_review_verification_requirement( $pre_option, string $option, $default ) {
-	if ( 'woocommerce_review_rating_verification_required' !== $option || ! is_user_logged_in() ) {
+	if ( 'woocommerce_review_rating_verification_required' !== $option || ! is_user_logged_in() || ! jluxe_get_setting( 'shop.allow_logged_in_non_buyer_reviews', true ) ) {
 		return $pre_option;
 	}
 

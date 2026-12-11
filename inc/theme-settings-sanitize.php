@@ -1056,7 +1056,12 @@ function jluxe_sanitize_ai_comments( array $posted, array $defaults ): array {
 }
 
 function jluxe_sanitize_shop( array $posted, array $defaults ): array {
+	$archive_mode = sanitize_key( (string) ( $posted['archive_description_mode'] ?? $defaults['archive_description_mode'] ?? 'bottom_collapsed' ) );
+	if ( ! in_array( $archive_mode, array( 'bottom_collapsed', 'bottom_open', 'bottom_accordion' ), true ) ) { $archive_mode = 'bottom_collapsed'; }
 	return array(
+		'archive_description_enabled' => ! isset( $posted['archive_description_enabled'] ) ? false : ! empty( $posted['archive_description_enabled'] ),
+		'archive_description_mode' => $archive_mode,
+		'allow_logged_in_non_buyer_reviews' => ! isset( $posted['allow_logged_in_non_buyer_reviews'] ) ? false : ! empty( $posted['allow_logged_in_non_buyer_reviews'] ),
 		'products_per_page'          => max( 4, min( 48, absint( $posted['products_per_page'] ?? $defaults['products_per_page'] ) ) ),
 		'columns_desktop'            => max( 2, min( 6, absint( $posted['columns_desktop'] ?? $defaults['columns_desktop'] ) ) ),
 		'columns_tablet'             => max( 2, min( 4, absint( $posted['columns_tablet'] ?? $defaults['columns_tablet'] ) ) ),

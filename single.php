@@ -51,6 +51,8 @@ $jluxe_reading_mins = max( 1, (int) ceil( $jluxe_word_count / 150 ) );
 .jluxe-related-card:hover{box-shadow:0 10px 30px -12px rgba(0,0,0,.18);transform:translateY(-2px)}
 .jluxe-related-thumb{aspect-ratio:4/3;background:hsl(var(--muted) / .4)}
 @media(max-width:639px){.jluxe-article-hero{max-height:280px;border-radius:14px}}
+
+.jluxe-post-tags,.jluxe-post-navigation{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 1.5rem;color:hsl(var(--text-muted));font-size:.875rem}.jluxe-post-tags a,.jluxe-post-navigation a{display:inline-flex;padding:.35rem .75rem;border:1px solid hsl(var(--border));border-radius:999px;color:hsl(var(--foreground));text-decoration:none}.jluxe-post-navigation{justify-content:space-between}
 </style>
 
 <main id="primary" class="site-main">
@@ -85,7 +87,7 @@ $jluxe_reading_mins = max( 1, (int) ceil( $jluxe_word_count / 150 ) );
 							'large',
 							array(
 								'class'   => 'size-full object-cover',
-								'alt'     => get_the_title(),
+								'alt'     => function_exists( 'jluxe_attachment_alt_text' ) ? jluxe_attachment_alt_text( (int) get_post_thumbnail_id(), get_the_title() ) : get_the_title(),
 								'loading' => 'eager',
 								'fetchpriority' => 'high',
 							)
@@ -108,7 +110,7 @@ $jluxe_reading_mins = max( 1, (int) ceil( $jluxe_word_count / 150 ) );
 								<?php the_author(); ?>
 							</span>
 							<span><?php echo esc_html( get_the_date() ); ?></span>
-							<span><?php echo (int) $jluxe_reading_mins; ?> دقیقه مطالعه</span>
+							<span><?php echo esc_html( jluxe_fa_digits( (string) $jluxe_reading_mins ) ); ?> دقیقه مطالعه</span>
 						</div>
 					</div>
 
@@ -117,6 +119,9 @@ $jluxe_reading_mins = max( 1, (int) ceil( $jluxe_word_count / 150 ) );
 					</div>
 				</div>
 			</article>
+			<?php if ( has_tag() ) : ?><div class="jluxe-post-tags" aria-label="برچسب‌های نوشته"><?php the_tags( '<span>برچسب‌ها:</span> ', ' ', '' ); ?></div><?php endif; ?>
+			<nav class="jluxe-post-navigation" aria-label="پیمایش نوشته‌ها"><?php previous_post_link( '<span class="prev">%link</span>', 'نوشتهٔ قبلی: %title' ); ?><?php next_post_link( '<span class="next">%link</span>', 'نوشتهٔ بعدی: %title' ); ?></nav>
+			<?php comments_template(); ?>
 
 			<?php
 			/*
@@ -146,7 +151,7 @@ $jluxe_reading_mins = max( 1, (int) ceil( $jluxe_word_count / 150 ) );
 								<a href="<?php the_permalink(); ?>" class="jluxe-related-card block overflow-hidden rounded-2xl border border-border bg-surface/70">
 									<div class="jluxe-related-thumb w-full overflow-hidden">
 										<?php if ( has_post_thumbnail() ) : ?>
-											<?php the_post_thumbnail( 'medium', array( 'class' => 'size-full object-cover', 'alt' => get_the_title(), 'loading' => 'lazy' ) ); ?>
+											<?php the_post_thumbnail( 'medium', array( 'class' => 'size-full object-cover', 'alt' => function_exists( 'jluxe_attachment_alt_text' ) ? jluxe_attachment_alt_text( (int) get_post_thumbnail_id(), get_the_title() ) : get_the_title(), 'loading' => 'lazy' ) ); ?>
 										<?php endif; ?>
 									</div>
 									<div class="p-3">

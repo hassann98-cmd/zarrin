@@ -311,6 +311,7 @@ function jluxe_preload_body_fonts(): void {
 	$weights = array(
 		'src/assets/fonts/IRANYekanMobileRegular.woff2',
 		'src/assets/fonts/IRANYekanMobileMedium.woff2',
+		'src/assets/fonts/IRANYekanMobileBold.woff2',
 	);
 	foreach ( $weights as $src_path ) {
 		if ( empty( $manifest[ $src_path ]['file'] ) ) {
@@ -380,6 +381,7 @@ function jluxe_output_critical_css(): void {
 	foreach ( array(
 		'400' => 'src/assets/fonts/IRANYekanMobileRegular.woff2',
 		'500' => 'src/assets/fonts/IRANYekanMobileMedium.woff2',
+		'src/assets/fonts/IRANYekanMobileBold.woff2',
 	) as $weight => $src_path ) {
 		if ( empty( $manifest[ $src_path ]['file'] ) ) {
 			continue;
@@ -928,3 +930,11 @@ function jluxe_enqueue_storefront_utils(): void {
 	);
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_storefront_utils', 5 );
+
+/** Print optional editor-authored copy beneath custom informational templates. */
+function jluxe_render_info_page_editor_content(): void {
+	global $post;
+	if ( ! $post instanceof WP_Post || '' === trim( wp_strip_all_tags( (string) $post->post_content ) ) ) { return; }
+	$content = apply_filters( 'the_content', (string) $post->post_content );
+	echo '<section class="jluxe-info-page-editor-content mx-auto my-8 w-full max-w-[1000px] px-4" aria-label="محتوای تکمیلی صفحه"><div class="jluxe-panel rounded-2xl border border-border bg-surface p-5 md:p-8">' . $content . '</div></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+}

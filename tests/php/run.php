@@ -2707,7 +2707,7 @@ ob_start(); jluxe_render_sticky_add_to_cart($bc_product); $sticky_out=(string) o
 check(strpos($sticky_out,'ناموجود')!==false && strpos($sticky_out,'data-jluxe-sticky-add')===false, 'R38 an out-of-stock product shows no fake add-to-cart control');
 $GLOBALS['products'][1]->stock=20;
 
-// R39: keep only the two critical, build-manifest-backed font hints.
+// R39: keep the regular, medium, and requested bold build-manifest-backed font hints.
 $font_manifest = jluxe_vite_manifest();
 $regular_font_url = jluxe_vite_font_url( 'src/assets/fonts/IRANYekanMobileRegular.woff2' );
 $medium_font_url  = jluxe_vite_font_url( 'src/assets/fonts/IRANYekanMobileMedium.woff2' );
@@ -2721,13 +2721,13 @@ check(
 ob_start(); jluxe_preload_body_fonts(); $font_heads=(string) ob_get_clean();
 $font_hooks = array_values( array_filter( $GLOBALS['actions'], static fn( $action ) => 'wp_head' === ( $action[0] ?? '' ) && in_array( $action[1] ?? '', array( 'jluxe_preload_body_fonts', 'jluxe_preload_storefront_fonts' ), true ) ) );
 check(
-	substr_count( $font_heads, 'rel="preload"' ) === 2 &&
+	substr_count( $font_heads, 'rel="preload"' ) === 3 &&
 	strpos( $font_heads, $font_manifest['src/assets/fonts/IRANYekanMobileRegular.woff2']['file'] ?? '' ) !== false &&
 	strpos( $font_heads, $font_manifest['src/assets/fonts/IRANYekanMobileMedium.woff2']['file'] ?? '' ) !== false &&
-	strpos( $font_heads, 'IRANYekanMobileBold' ) === false &&
+	strpos( $font_heads, $font_manifest['src/assets/fonts/IRANYekanMobileBold.woff2']['file'] ?? '' ) !== false &&
 	strpos( $font_heads, 'crossorigin' ) !== false &&
 	1 === count( $font_hooks ) && 'jluxe_preload_body_fonts' === $font_hooks[0][1],
-	'R39 only the regular and medium manifest fonts are preloaded once; no duplicate storefront font hints'
+	'R39 the regular, medium, and bold manifest fonts are preloaded once; no duplicate storefront font hints'
 );
 
 // R41: app-like browser chrome via theme-color, filterable, escaped.
@@ -7221,7 +7221,7 @@ $r528_palette_migrated = jluxe_migrate_settings_to_current_version(
 	27
 );
 check(
-	28 === $r528_palette_migrated['version'] &&
+	29 === $r528_palette_migrated['version'] &&
 	'#FFFBEB' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
 	'#D97706' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_border_color'] &&
 	'#FEF3C7' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['note_background_color'] &&
@@ -7481,16 +7481,13 @@ check(
 		false !== strpos( $r233_contact_html, 'href="mailto:info@jahiziyeluxe.ir"' ) &&
 		false !== strpos( $r233_contact_html, 'برای چت آنلاین با کارشناسان ما، روی آیکون شبکهٔ اجتماعی موردنظر خود کلیک کنید.' ) &&
 		5 === substr_count( $r233_contact_html, 'class="jluxe-contact-social-link"' ) &&
+		5 === substr_count( $r233_contact_html, '<svg class="size-5"' ) &&
+		false === strpos( $r233_contact_html, 'jluxe.ir/wp-content/uploads/2026/04/' ) &&
 		false !== strpos( $r233_contact_html, 'href="https://instagram.com/jluxeir"' ) &&
 		false !== strpos( $r233_contact_html, 'href="https://t.me/jluxeir"' ) &&
 		false !== strpos( $r233_contact_html, 'href="https://wa.me/989120902336"' ) &&
 		false !== strpos( $r233_contact_html, 'href="https://rubika.ir/jluxeir"' ) &&
 		false !== strpos( $r233_contact_html, 'href="https://ble.ir/jluxeir"' ) &&
-		false !== strpos( $r233_contact_html, 'src="https://jluxe.ir/wp-content/uploads/2026/04/d7056bb8f71bee53dbf501f314ed2ac7.svg"' ) &&
-		false !== strpos( $r233_contact_html, 'src="https://jluxe.ir/wp-content/uploads/2026/04/telegram.svg"' ) &&
-		false !== strpos( $r233_contact_html, 'src="https://jluxe.ir/wp-content/uploads/2026/04/WhatsApp.svg"' ) &&
-		false !== strpos( $r233_contact_html, 'src="https://jluxe.ir/wp-content/uploads/2026/04/rubika.svg"' ) &&
-		false !== strpos( $r233_contact_html, 'src="https://jluxe.ir/wp-content/uploads/2026/04/bale.svg"' ) &&
 		false !== strpos( $r233_contact_html, 'aria-label="تلگرام، بازشدن در زبانهٔ جدید"' ) &&
 		false !== strpos( $r233_contact_html, 'width: 48px' ) &&
 		false !== strpos( $r233_contact_html, '#jluxe-contact-page .jhh-hero' ) &&
@@ -12686,7 +12683,7 @@ $r422_featured_eligibility =
 	! jluxe_homepage_featured_product_is_available( $r422_backorder ) &&
 	! jluxe_homepage_featured_product_is_available( $r422_variable_without_available_option );
 check(
-	28 === JLUXE_SETTINGS_VERSION &&
+	29 === JLUXE_SETTINGS_VERSION &&
 	'product_grid' === ( $r422_default_featured['type'] ?? '' ) &&
 	'featured' === ( $r422_default_featured['query'] ?? '' ) &&
 	'grid' === ( $r422_default_featured['layout'] ?? '' ) &&

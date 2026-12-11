@@ -63,11 +63,15 @@
 	 * جستجو فضای باقی‌مانده را می‌گیرد؛ اندازهٔ لوگو و کنترل‌ها ثابت می‌ماند.
 	 */
 	?>
-	<div class="<?php echo $jluxe_header_sticky ? 'fixed inset-x-0 z-40 jluxe-header-bar-sticky' : 'relative'; ?> jluxe-header-bar border-b border-white/10 bg-surface/60 shadow-sm backdrop-blur-xl">
+	<div class="<?php echo $jluxe_header_sticky ? 'fixed inset-x-0 z-40 jluxe-header-bar-sticky' : 'relative'; ?> jluxe-header-bar border-b border-border bg-surface/60 shadow-sm backdrop-blur-xl">
 		<div class="jluxe-header-row mx-auto grid h-[72px] max-w-[1320px] items-center px-4 md:h-[90px]<?php echo $jluxe_header_has_mobile_search ? ' jluxe-header-row--has-mobile-search' : ''; ?>">
 			<?php /* The logo island owns its home link; this wrapper remains non-interactive for valid nested markup. */ ?>
-			<span class="site-title shrink-0" data-jluxe-island="header-logo" data-jluxe-header-grid="logo">
-				<?php bloginfo( 'name' ); ?>
+			<span class="site-title shrink-0" data-jluxe-island="header-logo" data-jluxe-header-grid="logo" data-jluxe-keep-ssr>
+				<a class="jluxe-header-logo-link" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?> — صفحهٔ اصلی">
+				<?php $jluxe_header_logo = function_exists( 'jluxe_get_logo_image_data' ) ? jluxe_get_logo_image_data() : array(); if ( ! empty( $jluxe_header_logo['src'] ) ) : ?>
+				<img src="<?php echo esc_url( $jluxe_header_logo['src'] ); ?>"<?php echo function_exists( 'jluxe_responsive_image_attributes' ) ? jluxe_responsive_image_attributes( $jluxe_header_logo ) : ''; ?> width="<?php echo absint( $jluxe_header_logo['width'] ?? 0 ); ?>" height="<?php echo absint( $jluxe_header_logo['height'] ?? 0 ); ?>" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" />
+				<?php else : echo esc_html( get_bloginfo( 'name' ) ); endif; ?>
+				</a>
 			</span>
 			<?php if ( $jluxe_header_has_mobile_search ) : ?>
 				<div class="md:hidden" data-jluxe-island="header-mobile-search" data-jluxe-header-grid="search"></div>

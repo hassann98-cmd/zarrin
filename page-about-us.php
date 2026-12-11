@@ -80,4 +80,5 @@ $jluxe_about_cta_button_style = ! empty( $jluxe_about_info['cta_button_color'] )
 <?php endif; ?>
 
 <?php
+if ( function_exists( 'jluxe_render_info_page_editor_content' ) ) { jluxe_render_info_page_editor_content(); }
 get_footer();

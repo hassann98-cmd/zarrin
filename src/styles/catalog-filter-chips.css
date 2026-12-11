@@ -64,3 +64,11 @@
   .jluxe-active-filters::-webkit-scrollbar { display: none; }
   .jluxe-filter-chip { min-height: 44px; }
 }
+
+/* Editorial descriptions belong below the archive grid and pagination. */
+.jluxe-archive-description{position:relative;max-width:76rem;margin:2rem auto 1rem;padding:1.25rem 1.5rem;border:1px solid hsl(var(--border));border-radius:1rem;background:hsl(var(--surface));color:hsl(var(--foreground));line-height:1.9}
+.jluxe-archive-description__content{overflow:hidden}
+.jluxe-archive-description.is-collapsed .jluxe-archive-description__content{max-height:4.8em;mask-image:linear-gradient(to bottom,#000 68%,transparent);-webkit-mask-image:linear-gradient(to bottom,#000 68%,transparent)}
+.jluxe-archive-description__toggle{margin-top:.65rem;color:hsl(var(--primary));font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.jluxe-archive-description--accordion summary{cursor:pointer;font-weight:700}
+.jluxe-archive-description--accordion .jluxe-archive-description__content{margin-top:.75rem}
