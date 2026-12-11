@@ -651,8 +651,8 @@ test("postcode guidance remains optional with the same label and placeholder for
         <input id="post-rate" class="shipping_method" type="radio" data-jluxe-shipping-kind="post">
         <input id="courier-rate" class="shipping_method" type="radio" data-jluxe-shipping-kind="tipax">
       </section>
-      <p class="form-row validate-required" id="billing_postcode_field"><label for="billing_postcode">کد پستی (اختیاری — برای ارسال پستی کد پستی الزامی می‌باشد) <abbr class="required">*</abbr></label><input id="billing_postcode" name="billing_postcode" required aria-required="true"></p>
-      <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی (اختیاری — برای ارسال پستی کد پستی الزامی می‌باشد) <abbr class="required">*</abbr></label><input id="shipping_postcode" name="shipping_postcode" required aria-required="true"></p>
+      <p class="form-row validate-required" id="billing_postcode_field"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode" placeholder="کد پستی" required aria-required="true"></p>
+      <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی (اختیاری)</label><input id="shipping_postcode" name="shipping_postcode" placeholder="کد پستی (اختیاری)" required aria-required="true"></p>
     </form></body></html>`,
     { url: "https://shop.test/checkout/", runScripts: "outside-only" },
   );
@@ -663,27 +663,30 @@ test("postcode guidance remains optional with the same label and placeholder for
   const shippingPostcode = window.document.getElementById("shipping_postcode");
   const postRate = window.document.getElementById("post-rate");
   const courierRate = window.document.getElementById("courier-rate");
-  const guidance = "برای ارسال پستی کد پستی الزامی می‌باشد";
+  const originalCopy = new Map([
+    [billingPostcode, { placeholder: "کد پستی", label: "کد پستی" }],
+    [shippingPostcode, { placeholder: "کد پستی (اختیاری)", label: "کد پستی (اختیاری)" }],
+  ]);
 
   for (const postcode of [billingPostcode, shippingPostcode]) {
     assert.equal(postcode.required, false, "postcode is never a browser-required field");
     assert.equal(postcode.hasAttribute("required"), false);
     assert.equal(postcode.hasAttribute("aria-required"), false);
     assert.ok(postcode.closest(".form-row").classList.contains("validate-optional"));
-    assert.equal(postcode.placeholder, guidance);
-    assert.ok(postcode.closest(".form-row").querySelector("label").textContent.includes(guidance));
+    assert.equal(postcode.placeholder, originalCopy.get(postcode).placeholder, "the server-authored concise placeholder is preserved");
+    assert.equal(postcode.closest(".form-row").querySelector("label").textContent, originalCopy.get(postcode).label, "the server-authored label is preserved");
   }
 
   postRate.checked = true;
   postRate.dispatchEvent(new window.Event("change", { bubbles: true }));
   assert.equal(billingPostcode.required, false);
-  assert.equal(billingPostcode.placeholder, guidance);
-  assert.ok(billingPostcode.closest(".form-row").querySelector("label").textContent.includes(guidance));
+  assert.equal(billingPostcode.placeholder, "کد پستی");
+  assert.equal(billingPostcode.closest(".form-row").querySelector("label").textContent, "کد پستی");
 
   postRate.checked = false;
   courierRate.checked = true;
   courierRate.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(billingPostcode.placeholder, guidance, "non-post methods use the same clear guidance");
+  assert.equal(billingPostcode.placeholder, "کد پستی", "postal selection toggles optionality without rewriting field copy");
   dom.window.close();
 });
 
@@ -1151,6 +1154,82 @@ test("checkout tells the customer exactly which required field is empty", (t) =>
   assert.equal(activeStep(document), "checkout", "a missing field blocks advancement");
 });
 
+test("single-word checkout names are rejected and visible inline fields validate for logged-in customers without saved addresses", (t) => {
+  const { window } = bootCheckout({ shippingChecked: true });
+  t.after(() => window.close());
+  const { document } = window;
+  document.body.classList.add("logged-in", "jluxe-checkout-no-saved-addresses");
+  const inline = document.createElement("div");
+  inline.setAttribute("data-jluxe-inline-address-fields", "");
+  inline.innerHTML = `
+    <p class="form-row"><label for="checkout-full-name">نام و نام خانوادگی</label><input id="checkout-full-name" data-jluxe-full-name="checkout" required value="سارا"></p>
+    <p class="form-row"><label for="checkout-phone">موبایل</label><input id="checkout-phone" name="billing_phone" required value=""></p>
+    <p class="form-row"><label for="checkout-address">نشانی</label><textarea id="checkout-address" name="billing_address_1" required></textarea></p>`;
+  document.querySelector("form.checkout").appendChild(inline);
+  const name = document.getElementById("checkout-full-name");
+  const phone = document.getElementById("checkout-phone");
+  const address = document.getElementById("checkout-address");
+  document.querySelectorAll("form.checkout .validate-required").forEach((row) => {
+    row.querySelectorAll("input, select, textarea").forEach((field) => {
+      if (field.type === "checkbox") field.checked = true;
+      else if (field.tagName === "SELECT") field.value = Array.from(field.options).find((option) => option.value)?.value || "";
+      else if (field.name === "billing_phone") field.value = "09123456789";
+      else if (!field.value) field.value = "مقدار آزمایشی";
+    });
+  });
+
+  let attempt = dispatchSubmit(window);
+  assert.equal(attempt.event.defaultPrevented, true, "a single-token name blocks order submission");
+  assert.equal(inline.querySelector("[data-jluxe-required-error]").textContent, "لطفاً نام و نام خانوادگی کامل را وارد کنید.");
+  assert.equal(name.getAttribute("aria-invalid"), "true");
+
+  name.value = "سارا محمدی";
+  phone.value = "09123456789";
+  attempt = dispatchSubmit(window);
+  assert.equal(attempt.event.defaultPrevented, true, "the visible inline address textarea participates in required-field validation");
+  assert.ok(address.closest(".form-row").nextElementSibling.matches("[data-jluxe-required-error]"));
+  address.value = "خیابان نمونه، پلاک ۱";
+  dispatchSubmit(window);
+  assert.notEqual(address.getAttribute("aria-invalid"), "true", "a populated inline textarea passes required-field validation");
+  assert.equal(address.closest(".form-row").nextElementSibling?.matches("[data-jluxe-required-error]") ?? false, false, "no required-field error remains attached to the populated textarea");
+});
+
+test("missing inline province or city targets its own row and focuses that field's location picker", (t) => {
+  for (const missing of ["state", "city"]) {
+    const { window } = bootCheckout({ requiredCity: true, shippingChecked: true });
+    t.after(() => window.close());
+    const { document } = window;
+    document.body.classList.add("logged-in", "jluxe-checkout-no-saved-addresses");
+    const selector = document.createElement("section");
+    selector.setAttribute("data-jluxe-address-selector", "");
+    selector.innerHTML = '<p data-jluxe-address-selection-status hidden></p><div data-jluxe-inline-address-fields><input data-jluxe-full-name="checkout" value="سارا محمدی"></div>';
+    document.getElementById("customer_details").prepend(selector);
+    const stateRow = document.createElement("p");
+    stateRow.className = "form-row";
+    stateRow.id = "billing_state_field";
+    stateRow.innerHTML = '<label for="billing_state">استان</label><select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR">تهران</option></select><button type="button" data-jluxe-location-trigger="state">انتخاب استان</button>';
+    selector.querySelector("[data-jluxe-inline-address-fields]").appendChild(stateRow);
+    const cityRow = document.getElementById("billing_city").closest(".form-row");
+    cityRow.classList.remove("validate-required");
+    cityRow.insertAdjacentHTML("beforeend", '<button type="button" data-jluxe-location-trigger="city">انتخاب شهر</button>');
+    document.querySelectorAll("form.checkout .validate-required").forEach((row) => {
+      row.querySelectorAll("input, select, textarea").forEach((field) => {
+        if (field.type === "checkbox") field.checked = true;
+        else if (field.tagName === "SELECT") field.value = Array.from(field.options).find((option) => option.value)?.value || "";
+        else if (field.name === "billing_phone") field.value = "09123456789";
+        else if (!field.value) field.value = "مقدار آزمایشی";
+      });
+    });
+    if (missing === "city") document.getElementById("billing_state").value = "THR";
+    let attempt = dispatchSubmit(window);
+    assert.equal(attempt.event.defaultPrevented, true, `${missing} is required when entering the first address inline`);
+    const targetRow = missing === "state" ? stateRow : cityRow;
+    assert.ok(targetRow.nextElementSibling.matches("[data-jluxe-required-error]"), "the error belongs directly after the missing location row");
+    assert.equal(document.activeElement, targetRow.querySelector(`[data-jluxe-location-trigger="${missing}"]`), "focus lands on the dedicated province/city picker");
+    assert.equal(selector.querySelector('[data-jluxe-full-name="checkout"]').getAttribute("aria-invalid"), null, "location validation never redirects to the full-name control");
+  }
+});
+
 test("checkout province and city remain intact on ordinary pageshow and BFCache restoration", (t) => {
   const { window, state, city } = bootCity({ checkout: true });
   t.after(() => window.close());
@@ -1213,7 +1292,7 @@ test("identity validation opens an existing card editor but keeps first-address 
   const addressForm = document.querySelector("[data-jluxe-address-form]");
   // Mirror the address editor's modal state transition while retaining the real
   // checkout-login.js click handlers and real checkout validation code.
-  edit.addEventListener("click", () => { modal.hidden = false; addressForm.hidden = false; });
+  edit.addEventListener("click", () => { modal.hidden = false; if (addressForm) addressForm.hidden = false; });
   const firstName = document.getElementById("identity-first");
   document.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(document), "checkout");

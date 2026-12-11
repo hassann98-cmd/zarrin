@@ -581,7 +581,7 @@ body.woocommerce-checkout .jluxe-checkout-postcode-toggle {
   padding: 0.25rem 0;
   border: 0;
   background: transparent;
-  color: hsl(var(--primary));
+  color: hsl(var(--text-secondary));
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -604,9 +604,9 @@ body.woocommerce-checkout #billing_state_field,
 body.woocommerce-checkout #billing_city_field { flex: 1 1 calc(50% - 0.375rem); min-width: 0; }
 body.woocommerce-checkout #billing_postcode_field.is-postal-required {
   padding: 0.75rem;
-  border: 1px solid hsl(var(--primary) / 0.45);
+  border: 1px solid hsl(var(--foreground) / .35);
   border-radius: 0.75rem;
-  background: hsl(var(--primary) / 0.035);
+  background: hsl(var(--muted) / .5);
 }
 body.woocommerce-checkout #billing_full_name_field input,
 body.woocommerce-checkout #billing_address_1_field textarea { border: 1px solid hsl(var(--border)); }

@@ -256,10 +256,10 @@
     // Coalesce text-entry changes only. Province/city select changes must
     // bubble immediately so shipping plugins can observe province→city.
     var inputSelector = [
-      'form.checkout input[name="billing_postcode"]',
-      'form.checkout input[name="shipping_postcode"]',
-      'form.checkout input[name="billing_address_1"]',
-      'form.checkout input[name="shipping_address_1"]',
+      'form.checkout :is(input, textarea)[name="billing_postcode"]',
+      'form.checkout :is(input, textarea)[name="shipping_postcode"]',
+      'form.checkout :is(input, textarea)[name="billing_address_1"]',
+      'form.checkout :is(input, textarea)[name="shipping_address_1"]',
     ].join(", ");
     var delay = 250;
     var pending = new Map();

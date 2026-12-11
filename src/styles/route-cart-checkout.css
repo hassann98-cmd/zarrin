@@ -1435,10 +1435,11 @@ body.woocommerce-checkout .jluxe-billing-grid > #billing_city_field { flex: 1 1 
 body.woocommerce-checkout .woocommerce-additional-fields .jluxe-checkout-optional-group[hidden],
 body.woocommerce-checkout .jluxe-billing-grid > #billing_postcode_field[hidden] { display: none !important; }
 body.woocommerce-checkout .jluxe-checkout-optional-toggle,
-body.woocommerce-checkout .jluxe-checkout-postcode-toggle { display: inline-flex; min-height: 2.25rem; align-items: center; padding: 0.25rem 0; border: 0; background: transparent; color: hsl(var(--primary)); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
+body.woocommerce-checkout .jluxe-checkout-optional-toggle,
+body.woocommerce-checkout .jluxe-checkout-postcode-toggle { display: inline-flex; min-height: 2.25rem; align-items: center; padding: 0.25rem 0; border: 0; background: transparent; color: hsl(var(--text-secondary)); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
 body.woocommerce-checkout .jluxe-checkout-optional-toggle:hover,
 body.woocommerce-checkout .jluxe-checkout-postcode-toggle:hover { color: hsl(var(--foreground)); text-decoration: underline; }
-body.woocommerce-checkout #billing_postcode_field.is-postal-required { padding: 0.75rem; border: 1px solid hsl(var(--primary) / 0.45); border-radius: 0.75rem; background: hsl(var(--primary) / 0.035); }
+body.woocommerce-checkout #billing_postcode_field.is-postal-required { padding: 0.75rem; border: 1px solid hsl(var(--foreground) / .35); border-radius: 0.75rem; background: hsl(var(--muted) / .5); }
 @media (max-width: 767px) {
   body.woocommerce-checkout :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea),
   body.woocommerce-checkout .select2-container--default .select2-selection--single .select2-selection__rendered,

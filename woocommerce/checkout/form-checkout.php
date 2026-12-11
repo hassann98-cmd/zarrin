@@ -37,7 +37,7 @@ jluxe_render_checkout_stepper( 'checkout' );
 	<noscript><p class="woocommerce-info" role="status"><?php echo esc_html( jluxe_cart_checkout_copy( 'checkout_no_js_notice', 'جاوااسکریپت فعال نیست؛ فرم کامل به‌صورت یک‌صفحه‌ای نمایش داده شده است. پیش از ثبت سفارش، مبلغ را با دکمهٔ «به‌روزرسانی مبلغ» بررسی کنید.' ) ); ?></p></noscript>
 	<form name="checkout" method="post" class="checkout woocommerce-checkout" action="<?php echo esc_url( wc_get_checkout_url() ); ?>" enctype="multipart/form-data" aria-label="<?php echo esc_attr__( 'Checkout', 'woocommerce' ); ?>">
 		<div class="jluxe-checkout-layout grid gap-6 lg:grid-cols-[1fr_320px]">
-			<main class="jluxe-checkout-panel">
+			<div class="jluxe-checkout-panel">
 				<?php if ( $checkout->get_checkout_fields() ) : ?>
 					<?php do_action( 'woocommerce_checkout_before_customer_details' ); ?>
 					<?php if ( function_exists( 'jluxe_render_address_selector' ) ) { jluxe_render_address_selector(); } ?>
@@ -55,7 +55,7 @@ jluxe_render_checkout_stepper( 'checkout' );
 				<div id="jluxe-payment-column">
 					<?php woocommerce_checkout_payment(); ?>
 				</div>
-			</main>
+			</div>
 
 			<aside class="jluxe-checkout-summary flex h-fit flex-col lg:sticky lg:top-24">
 				<?php do_action( 'woocommerce_checkout_before_order_review_heading' ); ?>

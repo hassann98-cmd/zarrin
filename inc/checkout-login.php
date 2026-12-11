@@ -1124,8 +1124,8 @@ function jluxe_render_address_selector(): void {
 					<label for="jluxe-new-address-postcode">کد پستی</label>
 					<input type="text" id="jluxe-new-address-postcode" inputmode="numeric" maxlength="10" dir="ltr" data-jluxe-new-field="postcode" autocomplete="postal-code" placeholder="کد پستی (اختیاری)" />
 				</div>
-				<button type="button" class="jluxe-checkout-optional-toggle" data-jluxe-optional-toggle aria-expanded="false" aria-controls="jluxe-modal-optional-fields">+ افزودن تلفن ثابت یا توضیحات سفارش</button>
-				<div id="jluxe-modal-optional-fields" class="jluxe-checkout-optional-group" data-jluxe-optional-group>
+				<button type="button" class="jluxe-checkout-optional-toggle" data-jluxe-optional-toggle aria-expanded="false" aria-controls="jluxe-modal-optional-fields">+ افزودن تلفن ثابت</button>
+				<div id="jluxe-modal-optional-fields" class="jluxe-checkout-optional-group" data-jluxe-optional-group hidden>
 					<div class="jluxe-checkout-addresses__field jluxe-checkout-addresses__field--wide">
 						<label for="jluxe-new-address-landline">تلفن ثابت</label>
 						<input type="tel" id="jluxe-new-address-landline" dir="ltr" data-jluxe-new-field="landline" autocomplete="tel" />

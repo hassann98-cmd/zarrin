@@ -6049,50 +6049,32 @@ function jluxeEnhanceShopSort(root) {
 /* @jluxe-bundle:product:end */
 /* @jluxe-bundle:cart-checkout:start */
 
-/** Keep postcode optional in every checkout state and expose the postal-shipping guidance. */
+/** Keep postcode optional in every checkout state without replacing field copy. */
 (function () {
 	var form = document.querySelector("form.checkout");
 	if (!form) return;
 
-	function keepPostcodeGuidance(input) {
+	function keepPostcodeOptional(input) {
 		if (!input) return;
 		input.required = false;
-		input.removeAttribute("required");
 		input.removeAttribute("aria-required");
-		input.setAttribute("placeholder", "برای ارسال پستی کد پستی الزامی می‌باشد");
 		var row = input.closest(".form-row");
 		if (!row) return;
 		row.classList.remove("validate-required", "woocommerce-invalid", "woocommerce-invalid-required-field");
 		row.classList.add("validate-optional");
-		var label = row.querySelector("label");
-		if (!label) return;
-		var requiredMarker = label.querySelector(".required");
-		if (requiredMarker) requiredMarker.remove();
-		var optionalMarker = label.querySelector(".optional");
-		var guidance = "برای ارسال پستی کد پستی الزامی می‌باشد";
-		if (label.textContent.indexOf(guidance) !== -1) {
-			if (optionalMarker) optionalMarker.remove();
-		} else {
-			if (!optionalMarker) {
-				optionalMarker = document.createElement("span");
-				optionalMarker.className = "optional";
-				label.appendChild(optionalMarker);
-			}
-			optionalMarker.textContent = " (اختیاری — " + guidance + ")";
-		}
 	}
 
-	function updatePostcodeGuidance() {
-		keepPostcodeGuidance(form.querySelector('input[name="billing_postcode"]'));
-		keepPostcodeGuidance(form.querySelector('input[name="shipping_postcode"]'));
+	function updatePostcodeOptionality() {
+		keepPostcodeOptional(form.querySelector('input[name="billing_postcode"]'));
+		keepPostcodeOptional(form.querySelector('input[name="shipping_postcode"]'));
 	}
 
-	document.addEventListener("change", updatePostcodeGuidance, true);
+	document.addEventListener("change", updatePostcodeOptionality, true);
 	if (window.jQuery) {
-		window.jQuery(document.body).on("updated_checkout", updatePostcodeGuidance);
-		window.jQuery(document.body).on("jluxe:shipping-restored", updatePostcodeGuidance);
+		window.jQuery(document.body).on("updated_checkout", updatePostcodeOptionality);
+		window.jQuery(document.body).on("jluxe:shipping-restored", updatePostcodeOptionality);
 	}
-	updatePostcodeGuidance();
+	updatePostcodeOptionality();
 })();
 
 /**
@@ -6719,11 +6701,26 @@ function jluxeEnhanceShopSort(root) {
 	}
 
 	function findFirstInvalidRequiredField() {
-		if (!customerDetails || !window.jQuery) {
+		if (!form || !window.jQuery) {
 			return null;
 		}
 		var $ = window.jQuery;
-		var $nativeFields = $(customerDetails).find("input, select, textarea").filter(":visible");
+		// The address editor moves billing fields out of #customer_details into
+		// this visible inline container for logged-in customers without saved
+		// addresses. Validate all visible checkout fields except the closed modal.
+		var $nativeFields = $(form).find("input, select, textarea").filter(":visible").filter(function () {
+			return !this.closest("[data-jluxe-address-modal]");
+		});
+		var fullNameField = form.querySelector('[data-jluxe-full-name="checkout"]');
+		if (fullNameField && !fullNameField.closest("[data-jluxe-address-modal]") && $(fullNameField).is(":visible")) {
+			var fullNameValue = String(fullNameField.value || "").trim();
+			if (fullNameValue && !/\s/.test(fullNameValue)) {
+				fullNameField.setAttribute("data-jluxe-full-name-invalid", "1");
+				fullNameField.setAttribute("aria-invalid", "true");
+				return fullNameField;
+			}
+			fullNameField.removeAttribute("data-jluxe-full-name-invalid");
+		}
 		var billingPhone = document.getElementById("billing_phone");
 		if (billingPhone && String(billingPhone.value || "").trim()) {
 			var canonicalPhone = normalizeIranianMobile(billingPhone.value);
@@ -6763,7 +6760,9 @@ function jluxeEnhanceShopSort(root) {
 		if ($firstNativeInvalid) {
 			return $firstNativeInvalid;
 		}
-		var $rows = $(customerDetails).find(".validate-required:visible");
+		var $rows = $(form).find(".validate-required:visible").filter(function () {
+			return !this.closest("[data-jluxe-address-modal]");
+		});
 		var $firstInvalid = null;
 		$rows.each(function () {
 			var $row = $(this);
@@ -6861,9 +6860,8 @@ function jluxeEnhanceShopSort(root) {
 				return field.closest(".form-row") || field;
 			}
 			if (!hasSavedCards) {
-				var inlineIdentityField = document.querySelector('[data-jluxe-full-name="checkout"]') ||
-					document.querySelector("#billing_phone, #billing_state, #billing_city, #billing_address_1");
-				if (inlineIdentityField && !inlineIdentityField.closest("[hidden]")) return inlineIdentityField;
+				// Missing location must point at its own visible row, never the full-name field.
+				return field.closest(".form-row") || field;
 			}
 			return field.closest(".form-row") || field;
 		}
@@ -6883,6 +6881,10 @@ function jluxeEnhanceShopSort(root) {
 		});
 		form.querySelectorAll("[data-jluxe-required-error-field]").forEach(function (field) {
 			field.removeAttribute("data-jluxe-required-error-field");
+			field.removeAttribute("aria-invalid");
+		});
+		form.querySelectorAll("[data-jluxe-full-name-invalid]").forEach(function (field) {
+			field.removeAttribute("data-jluxe-full-name-invalid");
 			field.removeAttribute("aria-invalid");
 		});
 		form.querySelectorAll("[data-jluxe-format-invalid]").forEach(function (field) {
@@ -6909,6 +6911,16 @@ function jluxeEnhanceShopSort(root) {
 			: target.querySelector && target.querySelector("input, select, textarea");
 		if (!field) return;
 		var row = field.closest(".form-row");
+		if (field.getAttribute("data-jluxe-full-name-invalid") === "1") {
+			var fullNameError = document.createElement("div");
+			fullNameError.className = "jluxe-checkout-required-error";
+			fullNameError.setAttribute("role", "alert");
+			fullNameError.setAttribute("data-jluxe-required-error", "");
+			fullNameError.textContent = "لطفاً نام و نام خانوادگی کامل را وارد کنید.";
+			var fullNameRow = field.closest(".form-row") || field.closest(".jluxe-checkout-addresses__field") || field.parentElement;
+			if (fullNameRow) fullNameRow.appendChild(fullNameError);
+			return;
+		}
 		if (field.name === "billing_phone" && field.getAttribute("data-jluxe-format-invalid") === "phone") {
 			updateMobileFieldFeedback(field, "submit");
 			return;
@@ -6994,7 +7006,12 @@ function jluxeEnhanceShopSort(root) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
 				showCheckoutFieldError(invalidField);
-				var firstControl = invalidField.matches && invalidField.matches("input, select, textarea") ? invalidField : invalidField.querySelector && invalidField.querySelector("input, select, textarea");
+				var locationTrigger = invalidField.matches && invalidField.matches("[data-jluxe-location-trigger]")
+					? invalidField
+					: invalidField.querySelector && invalidField.querySelector("[data-jluxe-location-trigger]");
+				var firstControl = locationTrigger || (invalidField.matches && invalidField.matches("input, select, textarea")
+					? invalidField
+					: invalidField.querySelector && invalidField.querySelector("input, select, textarea"));
 				if (invalidField.scrollIntoView) invalidField.scrollIntoView({ behavior: "smooth", block: "center" });
 				if (firstControl && typeof firstControl.focus === "function") firstControl.focus();
 				return;

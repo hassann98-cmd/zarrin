@@ -166,7 +166,8 @@ test("accordion collects landline (not email) and billing section is hidden for 
   const php = read("inc/checkout-login.php");
   // The landline field stays explicitly identified as optional fixed-line telephone.
   assert.match(php, /<label for="jluxe-new-address-landline">تلفن ثابت<\/label>/);
-  assert.match(php, /\+ افزودن تلفن ثابت یا توضیحات سفارش/);
+  assert.match(php, /\+ افزودن تلفن ثابت/);
+  assert.match(php, /data-jluxe-optional-group[^>]*hidden/);
   assert.doesNotMatch(php, /<label for="jluxe-new-address-landline">تلفن<\/label>/);
   assert.match(php, /data-jluxe-new-field="landline"/);
   assert.match(php, /billing_landline/);
@@ -341,7 +342,10 @@ test("address list container always renders so a newly saved address is added an
 
 test("checkout login CSS matches theme tokens and keeps province/city SelectWoo dropdowns above the modal", () => {
   const css = read("assets/css/checkout-login.css");
-  assert.match(css, /hsl\(var\(--primary\)\)/);
+  assert.match(css, /\.jluxe-checkout-optional-toggle,[\s\S]*?\.jluxe-checkout-postcode-toggle\s*\{[\s\S]*?color: hsl\(var\(--text-secondary\)\)/);
+  assert.match(css, /\.jluxe-checkout-postcode-toggle:hover\s*\{\s*color: hsl\(var\(--foreground\)\)/);
+  assert.match(css, /border: 1px solid hsl\(var\(--foreground\) \/ \.35\)/);
+  assert.match(css, /background: hsl\(var\(--muted\) \/ \.5\)/);
   assert.match(css, /border-radius: 1\.375rem/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /jluxe-checkout-addresses__card/);
@@ -627,7 +631,7 @@ test("first-address login checkout stays inline, splits the visible full name, n
     <ul><li><input type="radio" name="shipping_method[0]" value="post:1" id="rate-post" checked><label for="rate-post">پست پیشتاز</label></li>
     <li><input type="radio" name="shipping_method[0]" value="tipax:1" id="rate-tipax"><label for="rate-tipax">تیپاکس</label></li></ul>
     <div class="woocommerce-additional-fields"><button type="button" data-jluxe-optional-toggle aria-expanded="false" aria-controls="optional-fields">+ افزودن تلفن ثابت یا توضیحات سفارش</button>
-      <div id="optional-fields" data-jluxe-optional-group><p id="billing_landline_field"><input name="billing_landline"></p><p id="order_comments_field"><textarea name="order_comments"></textarea></p></div>
+      <div id="optional-fields" data-jluxe-optional-group hidden><p id="billing_landline_field"><input name="billing_landline"></p><p id="order_comments_field"><textarea name="order_comments"></textarea></p></div>
     </div>
   </form></body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only" });
   t.after(() => dom.window.close());
@@ -768,8 +772,8 @@ test("checkout address changes are replayed once after the user pauses, includin
   assert.deepEqual(localAddressChanges, ["خیابان دوم", "نشانی تازه پس از تغییر استان"], "client-side address listeners continue receiving text changes");
 });
 
-test("address and postcode text changes never bubble to WooCommerce order-review handlers", async (t) => {
-  const dom = new JSDOM('<form class="checkout"><input name="billing_address_1"><input name="shipping_address_1"><input name="billing_postcode"><input name="shipping_postcode"></form>', {
+test("input and textarea address/postcode changes never reach checkout update handlers", async (t) => {
+  const dom = new JSDOM('<form class="checkout"><textarea name="billing_address_1"></textarea><input name="shipping_address_1"><input name="billing_postcode"><input name="shipping_postcode"></form>', {
     url: "https://shop.test/checkout/", runScripts: "outside-only",
   });
   t.after(() => dom.window.close());
@@ -780,14 +784,19 @@ test("address and postcode text changes never bubble to WooCommerce order-review
   let bodyChanges = 0;
   let localChanges = 0;
   document.body.addEventListener("change", () => { bodyChanges += 1; });
-  document.querySelectorAll('form.checkout input').forEach((input) => {
+  document.querySelectorAll('form.checkout input, form.checkout textarea').forEach((input) => {
     input.addEventListener("change", () => { localChanges += 1; });
     input.value = "test";
     input.dispatchEvent(new window.Event("input", { bubbles: true }));
   });
+  const billingAddress = document.querySelector('textarea[name="billing_address_1"]');
+  billingAddress.dispatchEvent(new window.Event("blur"));
+  // Browsers emit change when a modified text field loses focus; emulate it explicitly in JSDOM.
+  billingAddress.dispatchEvent(new window.Event("change", { bubbles: true }));
   await new Promise((resolve) => window.setTimeout(resolve, 300));
-  assert.equal(localChanges, 4, "client-side field listeners still receive one settled change per text field");
-  assert.equal(bodyChanges, 0, "no address or postcode change reaches the delegated update_order_review handler");
+  assert.equal(localChanges, 5, "each field retains its local change event, including textarea blur and its settled input");
+  assert.equal(bodyChanges, 0, "no input or textarea address/postcode change reaches the delegated update_order_review handler");
+  assert.match(read("assets/js/checkout-login.js"), /form\.checkout :is\(input, textarea\)\[name="billing_address_1"\]/, "the capture selector includes textarea address fields");
 });
 
 test("postcode opt-out UI is removed and legacy sentinel addresses load as blank", async (t) => {
