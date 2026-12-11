@@ -10472,6 +10472,26 @@ check(
 	'لطفاً نام و نام خانوادگی کامل را وارد کنید.' === ( $r610_full_name_errors->items[0][1] ?? '' ),
 	'R610 a single full-name field maps the first word and remaining family name to Woo fields and rejects a one-word name with friendly copy'
 );
+$_POST = array(
+	'jluxe_saved_address' => 'address-two',
+	'billing_first_name' => 'نام کارت دوم',
+	'billing_last_name' => 'خانواده دوم',
+	'jluxe_billing_full_name' => 'پروفایل قدیمی',
+);
+$r610_saved_address_data = jluxe_merge_checkout_full_name( array( 'billing_first_name' => '', 'billing_last_name' => '' ) );
+$r610_saved_address_errors = new class() {
+	public $items = array();
+	public function add( $code, $message, $data = array() ): void { $this->items[] = array( $code, $message, $data ); }
+};
+jluxe_validate_checkout_full_name( array(), $r610_saved_address_errors );
+check(
+	'نام کارت دوم' === ( $r610_saved_address_data['billing_first_name'] ?? '' ) &&
+	'خانواده دوم' === ( $r610_saved_address_data['billing_last_name'] ?? '' ) &&
+	'نام کارت دوم' === ( $_POST['billing_first_name'] ?? '' ) &&
+	'خانواده دوم' === ( $_POST['billing_last_name'] ?? '' ) &&
+	array() === $r610_saved_address_errors->items,
+	'R610 a selected saved address preserves its posted first/last name over a stale single-word full-name value'
+);
 $_POST = array();
 
 // R610 — a logged-in first-address checkout is stored as a reusable address after successful customer-meta processing.

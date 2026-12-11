@@ -54,6 +54,12 @@
     if (input) input.value = [firstName, lastName].map(function (part) { return String(part || "").trim(); }).filter(Boolean).join(" ");
   }
 
+  function setCheckoutFullName(firstName, lastName) {
+    var input = field("jluxe_billing_full_name") || document.querySelector('[data-jluxe-full-name="checkout"]');
+    if (!input) return;
+    input.value = [firstName, lastName].map(function (part) { return String(part || "").trim(); }).filter(Boolean).join(" ");
+  }
+
   function revealOptionalGroupFor(input) {
     var group = input && input.closest("[data-jluxe-optional-group]");
     if (!group) return;
@@ -231,6 +237,7 @@
     }
     setField(prefix + "_first_name", address.first_name);
     setField(prefix + "_last_name", address.last_name);
+    if (prefix === "billing") setCheckoutFullName(address.first_name, address.last_name);
     setField(prefix + "_company", address.company);
     setField(prefix + "_address_1", address.address_1);
     setField(prefix + "_address_2", address.address_2);
@@ -362,7 +369,13 @@
     document.addEventListener("submit", function (event) {
       var formElement = event.target;
       if (!formElement || !formElement.matches || !formElement.matches("form.checkout")) return;
-      formElement.querySelectorAll('[data-jluxe-full-name="checkout"]').forEach(syncFullNameControl);
+      if (formElement.querySelector('[data-jluxe-address-option]:checked')) return;
+      formElement.querySelectorAll('[data-jluxe-full-name="checkout"]').forEach(function (input) {
+        if (input.hidden || input.closest("[hidden]")) return;
+        var style = window.getComputedStyle ? window.getComputedStyle(input) : null;
+        if (style && (style.display === "none" || style.visibility === "hidden")) return;
+        syncFullNameControl(input);
+      });
     }, true);
   }
 
@@ -395,13 +408,31 @@
     if (!row || row.dataset.jluxePostcodeBound === "1") return;
     row.dataset.jluxePostcodeBound = "1";
     var input = row.querySelector("input");
+    var toggleRow = document.createElement("p");
+    toggleRow.className = "form-row form-row-wide jluxe-checkout-postcode-toggle-row";
+    toggleRow.setAttribute("data-priority", "39");
     var button = document.createElement("button");
     button.type = "button";
     button.className = "jluxe-checkout-postcode-toggle";
     button.textContent = "+ افزودن کد پستی (اختیاری)";
     button.setAttribute("aria-expanded", "false");
-    row.parentNode.insertBefore(button, row);
+    toggleRow.appendChild(button);
     var manuallyOpened = false;
+
+    function currentPostcodeRow() {
+      var current = document.getElementById("billing_postcode_field");
+      if (current && current !== row) {
+        row = current;
+        input = row.querySelector("input");
+      }
+      return row;
+    }
+    function placeToggleRow() {
+      var postcodeRow = currentPostcodeRow();
+      if (postcodeRow && postcodeRow.parentNode && (toggleRow.parentNode !== postcodeRow.parentNode || toggleRow.nextElementSibling !== postcodeRow)) {
+        postcodeRow.parentNode.insertBefore(toggleRow, postcodeRow);
+      }
+    }
     function selectedMethodIsPostal() {
       var selected = document.querySelector('input[name^="shipping_method"]:checked');
       if (!selected) return false;
@@ -411,11 +442,14 @@
       return /(?:\bpost(?:al)?\b|پست(?:ی)?)/i.test(text);
     }
     function refresh() {
+      var postcodeRow = currentPostcodeRow();
+      placeToggleRow();
       var postal = selectedMethodIsPostal();
       var hasValue = !!(input && String(input.value || "").trim());
       var expanded = postal || manuallyOpened || hasValue;
-      row.hidden = !expanded;
-      row.classList.toggle("is-postal-required", postal);
+      postcodeRow.hidden = !expanded;
+      postcodeRow.classList.toggle("is-postal-required", postal);
+      toggleRow.hidden = postal;
       button.hidden = postal;
       button.setAttribute("aria-expanded", expanded ? "true" : "false");
       if (postal) manuallyOpened = false;
@@ -431,7 +465,14 @@
         refresh();
       }
     });
-    if (window.jQuery) window.jQuery(document.body).on("updated_checkout.jluxePostcodeDisclosure", refresh);
+    if (window.jQuery) {
+      var $body = window.jQuery(document.body);
+      $body.on("country_to_state_changing.jluxePostcodeDisclosure", function () {
+        placeToggleRow();
+        window.setTimeout(placeToggleRow, 0);
+      });
+      $body.on("updated_checkout.jluxePostcodeDisclosure", refresh);
+    }
     refresh();
   }
 
@@ -897,6 +938,7 @@
         setField(entry.target, value);
       });
       setCombinedName(selector, selected.first_name, selected.last_name);
+      setCheckoutFullName(selected.first_name, selected.last_name);
       return selected;
     }
 

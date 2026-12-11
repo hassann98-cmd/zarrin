@@ -180,6 +180,46 @@ test("accordion collects landline (not email) and billing section is hidden for 
   assert.match(css, /logged-in/);
 });
 
+test("postcode disclosure keeps its priority-39 form row before postcode across country changes", async (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body><form class="checkout">
+    <p class="form-row" id="billing_address_1_field" data-priority="30"><label>آدرس دقیق تحویل</label><textarea id="billing_address_1" name="billing_address_1"></textarea></p>
+    <p class="form-row" id="billing_postcode_field" data-priority="40"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode"></p>
+    <input id="post-rate" name="shipping_method[0]" type="radio" value="post" data-jluxe-shipping-kind="post">
+  </form></body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  window.jQuery = jqueryFactory(window);
+  window.eval(read("assets/js/checkout-login.js"));
+  if (document.readyState === "loading") {
+    await new Promise((resolve) => document.addEventListener("DOMContentLoaded", resolve, { once: true }));
+  }
+  const toggleRow = document.querySelector(".jluxe-checkout-postcode-toggle-row");
+  const postcodeRow = document.getElementById("billing_postcode_field");
+  assert.equal(toggleRow.tagName, "P");
+  assert.equal(toggleRow.className, "form-row form-row-wide jluxe-checkout-postcode-toggle-row");
+  assert.equal(toggleRow.getAttribute("data-priority"), "39");
+  assert.equal(toggleRow.nextElementSibling, postcodeRow);
+  assert.equal(toggleRow.previousElementSibling, document.getElementById("billing_address_1_field"));
+
+  document.querySelector("form.checkout").prepend(toggleRow);
+  window.jQuery(document.body).trigger("country_to_state_changing");
+  assert.equal(toggleRow.nextElementSibling, postcodeRow, "the country-to-state event restores the toggle directly before postcode");
+  document.getElementById("post-rate").checked = true;
+  document.getElementById("post-rate").dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(toggleRow.hidden, true, "postal service hides the containing priority row, not just its button");
+});
+
+test("checkout payment CTA falls back to the long default and the checkout stylesheet has no duplicate toggle selector", () => {
+  const hooks = read("inc/woocommerce/hooks.php");
+  assert.match(hooks, /'پرداخت' === \$button_text \? 'پرداخت و ثبت سفارش' : \$button_text/);
+  assert.match(hooks, /jluxe_cart_checkout_required_copy\( 'checkout_place_order_button', 'پرداخت' \)/);
+  const css = read("src/styles/route-cart-checkout.css");
+  assert.match(css, /body\.woocommerce-checkout \.jluxe-checkout-optional-toggle,\s*body\.woocommerce-checkout \.jluxe-checkout-postcode-toggle/);
+  assert.doesNotMatch(css, /\.jluxe-checkout-optional-toggle,\s*body\.woocommerce-checkout \.jluxe-checkout-optional-toggle/);
+  assert.match(css, /\.jluxe-checkout-postcode-toggle-row\[hidden\]\s*\{\s*display: none !important;/);
+});
+
 test("address selector renders saved addresses and identity from OTP", () => {
   const php = read("inc/checkout-login.php");
   assert.match(php, /jluxe_render_address_selector/);
@@ -852,7 +892,7 @@ test("postcode opt-out UI is removed and legacy sentinel addresses load as blank
 
 test("saved-address radios have unique values and checked state wins over stale selected-card classes", async (t) => {
   const dom = new JSDOM(
-    '<form class="checkout"><input id="billing_address_1"><input id="billing_address_2"><input id="billing_postcode"><input id="billing_first_name"><input id="billing_last_name"><input id="billing_phone"><input id="billing_landline"><input id="billing_country">' +
+    '<form class="checkout"><input id="jluxe_billing_full_name" name="jluxe_billing_full_name" data-jluxe-full-name="checkout"><input id="billing_address_1"><input id="billing_address_2"><input id="billing_postcode"><input id="billing_first_name"><input id="billing_last_name"><input id="billing_phone"><input id="billing_landline"><input id="billing_country">' +
       '<select id="billing_state"><option value="">استان</option><option value="THR">تهران</option><option value="FAR">فارس</option></select>' +
       '<select id="billing_city"><option value="">شهر</option><option value="تهران">تهران</option><option value="شیراز">شیراز</option></select>' +
       '<section data-jluxe-address-selector><div data-jluxe-address-list>' +
@@ -865,8 +905,8 @@ test("saved-address radios have unique values and checked state wins over stale 
   const { window } = dom;
   const { document } = window;
   const cards = Array.from(document.querySelectorAll("[data-jluxe-address-card]"));
-  cards[0].querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({ id: "one", address_1: "آدرس اول", state: "THR", city: "تهران", country: "IR" });
-  cards[1].querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({ id: "two", address_1: "آدرس دوم", state: "FAR", city: "شیراز", country: "IR" });
+  cards[0].querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({ id: "one", first_name: "نام اول", last_name: "خانواده اول", address_1: "آدرس اول", state: "THR", city: "تهران", country: "IR" });
+  cards[1].querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({ id: "two", first_name: "نام دوم", last_name: "خانواده دوم", address_1: "آدرس دوم", state: "FAR", city: "شیراز", country: "IR" });
   assert.notEqual(cards[0].querySelector("input").value, cards[1].querySelector("input").value);
 
   window.eval(read("assets/js/checkout-login.js"));
@@ -882,6 +922,12 @@ test("saved-address radios have unique values and checked state wins over stale 
   assert.equal(cards[0].classList.contains("is-selected"), false);
   assert.equal(cards[1].classList.contains("is-selected"), true);
   assert.equal(document.getElementById("billing_address_1").value, "آدرس دوم", "the second address is applied based on its explicit billing type, not its unique value");
+  const fullName = document.getElementById("jluxe_billing_full_name");
+  assert.equal(fullName.value, "نام دوم خانواده دوم", "selecting a saved card synchronizes its recipient name into the checkout full-name control");
+  fullName.value = "پروفایل قدیمی";
+  document.querySelector("form.checkout").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+  assert.equal(document.getElementById("billing_first_name").value, "نام دوم", "submit never overwrites a selected card's recipient first name with the stale hidden full-name control");
+  assert.equal(document.getElementById("billing_last_name").value, "خانواده دوم");
 });
 
 test("editing a non-selected saved address loads and saves that record's own province and city", async (t) => {

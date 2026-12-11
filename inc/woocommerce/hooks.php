@@ -135,7 +135,8 @@ add_filter( 'woocommerce_ship_to_different_address_checkbox_enabled', '__return_
 add_filter(
 	'woocommerce_order_button_text',
 	static function ( $button_text ): string {
-		return jluxe_cart_checkout_required_copy( 'checkout_place_order_button', 'پرداخت' );
+		$button_text = jluxe_cart_checkout_required_copy( 'checkout_place_order_button', 'پرداخت' );
+		return 'پرداخت' === $button_text ? 'پرداخت و ثبت سفارش' : $button_text;
 	},
 	9999
 );

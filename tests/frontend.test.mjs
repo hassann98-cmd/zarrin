@@ -179,7 +179,11 @@ test("the production postal-rate helper accepts blank codes and flags only enter
     };
     const addressSelector = {
       querySelector(selector) {
-        return selector === "[data-jluxe-address-selection-status]" ? addressStatus : null;
+        if (selector === "[data-jluxe-address-selection-status]") return addressStatus;
+        if (selector === "[data-jluxe-address-option]:checked") {
+          return { closest(cardSelector) { return cardSelector === "[data-jluxe-address-card]" ? {} : null; } };
+        }
+        return null;
       },
     };
     const postcode = { value, id: "billing_postcode" };

@@ -69,7 +69,7 @@ const cityMap = {
   KHZ: ["اهواز", "آبادان"],
 };
 
-function bootCity({ state = "THR", initialCity = "", map = cityMap, copy = {}, checkout = false, checkoutUpdateApi = null } = {}) {
+function bootCity({ state = "THR", initialCity = "", map = cityMap, copy = {}, checkout = false } = {}) {
   const cityOption = initialCity
     ? `<option value="${initialCity}" selected>${initialCity}</option>`
     : "";
@@ -95,7 +95,6 @@ function bootCity({ state = "THR", initialCity = "", map = cityMap, copy = {}, c
   );
   const { window } = dom;
   window.JLuxeThemeSettings = { iranCities: map, cartCheckout: { copy } };
-  if (checkoutUpdateApi) window.wc_checkout_form = checkoutUpdateApi;
   window.jQuery = jqueryFactory(window);
   let cityChangeCount = 0;
   window.document.getElementById("billing_city").addEventListener("change", () => {
@@ -145,27 +144,35 @@ test("checkout location triggers keep native selects authoritative and never foc
   assert.ok(cityChanges() > 0, "the chosen city also emits the native change event");
 });
 
-test("a province-only selection waits for the city before invoking WooCommerce checkout refresh once", (t) => {
+test("a province-only selection gates WooCommerce update_checkout until one city is chosen", (t) => {
   let updates = 0;
-  const { window, state, city } = bootCity({
-    state: "THR",
-    checkout: true,
-    checkoutUpdateApi: { update_checkout() { updates += 1; } },
-  });
+  let orderReviewRequests = 0;
+  const { window, state, city } = bootCity({ state: "THR", checkout: true });
   t.after(() => window.close());
-  // Simulate WooCommerce's delegated field updater; the production gate must
-  // hold province changes and pass the completed city selection exactly once.
+  const body = window.document.body;
+  // wc-checkout binds its event after the theme bundle; the theme's earlier
+  // jQuery gate must prevent its handler from starting order-review AJAX.
+  window.jQuery(body).on("update_checkout", () => {
+    updates += 1;
+    window.jQuery(window.document).trigger("ajaxSend", [{}, { url: "https://shop.test/?wc-ajax=update_order_review" }]);
+  });
+  window.jQuery(window.document).on("ajaxSend", (_event, _xhr, settings) => {
+    if (/(?:[?&])wc-ajax=update_order_review(?:&|$)/.test(settings.url)) orderReviewRequests += 1;
+  });
+  assert.doesNotMatch(cityScript, /window\.wc_checkout_form/, "the gate does not depend on a private, nonexistent WooCommerce global");
   state.form.addEventListener("change", (event) => {
-    if (event.target === state || event.target === city) window.wc_checkout_form.update_checkout();
+    if (event.target === state || event.target === city) window.jQuery(body).trigger("update_checkout");
   });
   const panel = window.document.querySelector("[data-jluxe-location-picker-panel]");
   window.document.querySelector('[data-jluxe-location-trigger="state"]').click();
   panel.querySelectorAll('[role="option"]')[1].click();
   assert.equal(state.value, "KHZ");
   assert.equal(updates, 0, "the province change does not update order review before a city is chosen");
+  assert.equal(orderReviewRequests, 0, "no wc-ajax=update_order_review request starts for the province-only change");
   window.document.querySelector('[data-jluxe-location-trigger="city"]').click();
   panel.querySelector('[role="option"]').click();
   assert.equal(updates, 1, "the final city choice causes one update_checkout call");
+  assert.equal(orderReviewRequests, 1, "the city selection starts exactly one order-review request");
 });
 
 test("a standard-province city picker shows live map loading and renders cities when fetch resolves", async (t) => {
@@ -1321,7 +1328,8 @@ test("identity validation opens an existing card editor but keeps first-address 
   addAddress.addEventListener("click", () => { addModal.hidden = false; addForm.hidden = false; });
   noCardDocument.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(addModal.hidden, true, "with no saved card, validation never opens the new-address modal");
-  assert.equal(noCardDocument.querySelector("[data-jluxe-address-selection-status]").hidden, false, "the inline status explains the missing recipient details");
+  assert.equal(noCardDocument.querySelector("[data-jluxe-address-selection-status]").hidden, true, "without saved cards the hidden modal identity fields do not emit a saved-address status");
+  assert.equal(noCardDocument.getElementById("new-identity-first").getAttribute("aria-invalid"), null, "hidden modal identity controls are ignored for inline first-address checkout");
   assert.notEqual(noCardDocument.activeElement, noCardDocument.getElementById("new-identity-first"), "focus does not move into the hidden modal form");
 });
 
@@ -2212,6 +2220,37 @@ test("first address validation stays inline and does not open an address modal",
   assert.equal(inlineStatus.hidden, true, "first-address validation does not present a modal-only status message");
 });
 
+test("after the last saved card is removed, a completed inline checkout ignores empty hidden modal identity fields", (t) => {
+  const { window } = bootCheckout({ shippingChecked: true });
+  t.after(() => window.close());
+  const { document } = window;
+  document.body.classList.add("logged-in", "jluxe-checkout-no-saved-addresses");
+  document.getElementById("customer_details").insertAdjacentHTML("afterbegin", `
+    <section data-jluxe-address-selector>
+      <p data-jluxe-address-selection-status hidden></p>
+      <div data-jluxe-inline-address-fields>
+        <p class="form-row"><label for="inline-recipient">نام گیرنده</label><input id="inline-recipient" data-jluxe-full-name="checkout" value="سارا محمدی"></p>
+      </div>
+      <div data-jluxe-address-modal hidden><div data-jluxe-address-form hidden>
+        <input data-jluxe-identity-field="first_name" data-jluxe-identity-required="1" value="">
+        <input data-jluxe-identity-field="last_name" data-jluxe-identity-required="1" value="">
+        <input data-jluxe-identity-field="phone" data-jluxe-identity-required="1" value="">
+      </div></div>
+    </section>
+    <p class="form-row validate-required" id="billing_phone_field"><label for="billing_phone">موبایل</label><input id="billing_phone" name="billing_phone" value="09123456789"></p>
+    <p class="form-row validate-required" id="billing_address_1_field"><label for="billing_address_1">آدرس</label><textarea id="billing_address_1" name="billing_address_1">خیابان نمونه</textarea></p>
+    <p class="form-row validate-required" id="billing_state_field"><label for="billing_state">استان</label><select id="billing_state" name="billing_state"><option value="THR" selected>تهران</option></select></p>
+    <p class="form-row validate-required" id="billing_city_field"><label for="billing_city">شهر</label><select id="billing_city" name="billing_city"><option value="tehran" selected>تهران</option></select></p>
+  `);
+  document.getElementById("terms").checked = true;
+  document.querySelector("input.payment_method").checked = true;
+  const attempt = dispatchSubmit(window);
+  assert.equal(attempt.event.defaultPrevented, false, "valid inline identity and address fields allow submission after the final card is gone");
+  assert.equal(attempt.reachedForm, true, "WooCommerce receives the completed order submit");
+  assert.equal(document.querySelectorAll("[data-jluxe-required-error]").length, 0, "empty identity controls inside the hidden modal do not create checkout errors");
+  assert.equal(document.querySelector('[data-jluxe-identity-field="first_name"]').getAttribute("aria-invalid"), null);
+});
+
 test("postal shipping allows an empty or legacy postcode and blocks only a non-empty invalid value", (t) => {
   for (const scenario of [
     { postcode: "", shouldBlock: false },
@@ -2220,6 +2259,7 @@ test("postal shipping allows an empty or legacy postcode and blocks only a non-e
     { postcode: "۱۲۳۴۵۶۷۸۹۰", shouldBlock: false },
     { postcode: "12345", shouldBlock: true },
     { postcode: "12345", shouldBlock: true, method: "tipax" },
+    { postcode: "12345", shouldBlock: true, savedCard: true },
   ]) {
     const { window } = bootCheckout({ shippingKinds: [scenario.method || "post"], shippingChecked: true });
     t.after(() => window.close());
@@ -2228,16 +2268,23 @@ test("postal shipping allows an empty or legacy postcode and blocks only a non-e
       <label><input id="ship-to-different-address-checkbox" type="checkbox" name="ship_to_different_address" checked> ارسال به آدرس دیگر</label>
       <p class="form-row validate-optional" id="billing_postcode_field"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode" value=""></p>
       <p class="form-row validate-optional" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی</label><input id="shipping_postcode" name="shipping_postcode" value="${scenario.postcode}"></p>
-      <section data-jluxe-address-selector><p data-jluxe-address-selection-status hidden></p></section>
+      <section data-jluxe-address-selector><p data-jluxe-address-selection-status hidden></p>${scenario.savedCard ? '<article data-jluxe-address-card><input type="radio" data-jluxe-address-option checked></article>' : ""}</section>
     `);
 
     document.querySelector("[data-jluxe-checkout-next]").click();
     const status = document.querySelector("[data-jluxe-address-selection-status]");
     if (scenario.shouldBlock) {
       assert.equal(activeStep(document), "checkout", "a typed non-ten-digit postcode keeps checkout on shipping");
-      assert.equal(status.hidden, false);
-      assert.equal(status.textContent, "کدپستی باید ۱۰ رقم باشد.");
       assert.equal(document.getElementById("jluxe-payment-column").hidden, false, "other checkout sections remain visible during validation");
+      if (scenario.savedCard) {
+        assert.equal(status.hidden, false, "a selected saved card shows the postcode warning in the address status");
+        assert.equal(status.textContent, "کدپستی باید ۱۰ رقم باشد.");
+      } else {
+        const invalidPostcode = document.getElementById("shipping_postcode");
+        assert.equal(status.hidden, true, "without a selected card the warning stays beside the editable postcode");
+        assert.equal(invalidPostcode.closest(".form-row").nextElementSibling.matches("[data-jluxe-required-error]"), true);
+        assert.equal(document.activeElement, invalidPostcode, "the invalid postcode field receives focus for guest/inline entry");
+      }
     } else {
       assert.equal(activeStep(document), "checkout", "empty, legacy, and valid codes all allow progression to payment");
       assert.equal(status.hidden, true);
@@ -2259,8 +2306,11 @@ test("separate shipping validates its entered postcode but permits it to be empt
 
   document.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(document), "checkout");
-  assert.equal(document.querySelector("[data-jluxe-address-selection-status]").hidden, false);
-  assert.equal(document.querySelector("[data-jluxe-address-selection-status]").textContent, "کدپستی باید ۱۰ رقم باشد.", "validation uses the separate shipping postcode rather than valid billing postcode");
+  const status = document.querySelector("[data-jluxe-address-selection-status]");
+  const invalidShippingPostcode = document.getElementById("shipping_postcode");
+  assert.equal(status.hidden, true, "without a selected saved card the message stays beside the shipping postcode");
+  assert.equal(invalidShippingPostcode.closest(".form-row").nextElementSibling.matches("[data-jluxe-required-error]"), true);
+  assert.equal(document.activeElement, invalidShippingPostcode, "focus lands on the invalid shipping postcode");
 });
 
 test("native format errors such as an invalid email are caught before entering the payment step", (t) => {
@@ -2293,6 +2343,7 @@ test("logged-in identity validation follows WooCommerce required flags instead o
   document.getElementById("customer_details").insertAdjacentHTML("afterbegin", `
     <section data-jluxe-address-selector>
       <p data-jluxe-address-selection-status hidden></p>
+      <article data-jluxe-address-card><input type="radio" data-jluxe-address-option checked></article>
       <div class="jluxe-checkout-addresses__field"><label for="identity-first">نام</label><input id="identity-first" data-jluxe-identity-field="first_name" data-jluxe-identity-required="0" value=""></div>
       <div class="jluxe-checkout-addresses__field"><label for="identity-last">نام خانوادگی</label><input id="identity-last" data-jluxe-identity-field="last_name" data-jluxe-identity-required="0" value=""></div>
       <div class="jluxe-checkout-addresses__field"><label for="identity-phone">موبایل</label><input id="identity-phone" data-jluxe-identity-field="phone" data-jluxe-identity-required="0" value=""></div>
@@ -2310,6 +2361,7 @@ test("logged-in identity validation follows WooCommerce required flags instead o
   requiredDocument.getElementById("customer_details").insertAdjacentHTML("afterbegin", `
     <section data-jluxe-address-selector>
       <p data-jluxe-address-selection-status hidden></p>
+      <article data-jluxe-address-card><input type="radio" data-jluxe-address-option checked></article>
       <div class="jluxe-checkout-addresses__field"><label for="required-first">نام</label><input id="required-first" data-jluxe-identity-field="first_name" data-jluxe-identity-required="1" value=""></div>
       <input data-jluxe-identity-field="last_name" data-jluxe-identity-required="0" value="">
       <input data-jluxe-identity-field="phone" data-jluxe-identity-required="0" value="">
@@ -2369,6 +2421,7 @@ test("invalid Iranian mobile numbers are reported before leaving shipping for gu
   loggedInDocument.getElementById("customer_details").insertAdjacentHTML("afterbegin", `
     <section data-jluxe-address-selector>
       <p data-jluxe-address-selection-status hidden></p>
+      <article data-jluxe-address-card><input type="radio" data-jluxe-address-option checked></article>
       <div class="jluxe-checkout-addresses__field"><label for="identity-phone">موبایل</label><input id="identity-phone" data-jluxe-identity-field="phone" data-jluxe-identity-required="1" value="123"></div>
       <input data-jluxe-identity-field="first_name" data-jluxe-identity-required="1" value="نام"><input data-jluxe-identity-field="last_name" data-jluxe-identity-required="1" value="نام خانوادگی">
     </section>

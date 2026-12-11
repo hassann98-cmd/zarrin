@@ -1394,8 +1394,28 @@ function jluxe_split_checkout_full_name( string $full_name ): array {
 	return array( (string) ( $parts[0] ?? '' ), trim( (string) ( $parts[1] ?? '' ) ) );
 }
 
+/** Return true when a selected saved address already supplied both WooCommerce name fields. */
+function jluxe_has_complete_saved_checkout_name(): bool {
+	if ( empty( $_POST['jluxe_saved_address'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read-only checkout radio; WooCommerce validates the request nonce.
+		return false;
+	}
+	foreach ( array( 'billing_first_name', 'billing_last_name' ) as $key ) {
+		if ( ! isset( $_POST[ $key ] ) || ! is_scalar( $_POST[ $key ] ) || '' === trim( sanitize_text_field( wp_unslash( (string) $_POST[ $key ] ) ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			return false;
+		}
+	}
+	return true;
+}
+
 /** Populate canonical WooCommerce fields before validation and order creation. */
 function jluxe_merge_checkout_full_name( array $data ): array {
+	if ( jluxe_has_complete_saved_checkout_name() ) {
+		$data['billing_first_name'] = sanitize_text_field( wp_unslash( (string) $_POST['billing_first_name'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$data['billing_last_name']  = sanitize_text_field( wp_unslash( (string) $_POST['billing_last_name'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$_POST['billing_first_name'] = $data['billing_first_name'];
+		$_POST['billing_last_name']  = $data['billing_last_name'];
+		return $data;
+	}
 	if ( ! isset( $_POST['jluxe_billing_full_name'] ) || ! is_scalar( $_POST['jluxe_billing_full_name'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read only checkout form value; WooCommerce validates the request nonce.
 		return $data;
 	}
@@ -1413,6 +1433,9 @@ function jluxe_merge_checkout_full_name( array $data ): array {
 
 /** Give a clear error for a one-word name before WooCommerce can create an order. */
 function jluxe_validate_checkout_full_name( array $data, $errors ): void {
+	if ( jluxe_has_complete_saved_checkout_name() ) {
+		return;
+	}
 	if ( ! isset( $_POST['jluxe_billing_full_name'] ) || ! is_scalar( $_POST['jluxe_billing_full_name'] ) || ! is_object( $errors ) || ! method_exists( $errors, 'add' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read only checkout form value; WooCommerce validates the request nonce.
 		return;
 	}

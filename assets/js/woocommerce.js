@@ -2254,14 +2254,16 @@ function jluxeEnhanceShopSort(root) {
 		var stateAwaitingCitySelection = false;
 		var applyingSavedLocation = false;
 		function installCheckoutUpdateGate() {
-			var checkoutApi = window.wc_checkout_form;
-			if (!checkoutForm || !checkoutApi || typeof checkoutApi.update_checkout !== "function" || checkoutApi._jluxeProvinceCityGate) return;
-			var originalUpdateCheckout = checkoutApi.update_checkout;
-			checkoutApi.update_checkout = function () {
-				if (applyingSavedLocation || (stateAwaitingCitySelection && !captureCity())) return;
-				return originalUpdateCheckout.apply(this, arguments);
-			};
-			checkoutApi._jluxeProvinceCityGate = true;
+			if (!checkoutForm || !window.jQuery || checkoutForm._jluxeProvinceCityGate) return;
+			checkoutForm._jluxeProvinceCityGate = true;
+			// WooCommerce keeps its checkout form object private. Gate the public
+			// event before wc-checkout's ready handler can start update_order_review.
+			window.jQuery(document.body).on("update_checkout.jluxeProvinceCityGate", function (event) {
+				if (!applyingSavedLocation && stateAwaitingCitySelection) {
+					event.stopImmediatePropagation();
+					event.stopPropagation();
+				}
+			});
 		}
 		stateSelect.addEventListener("change", function () {
 			var nextProvince = province();
@@ -2270,8 +2272,8 @@ function jluxeEnhanceShopSort(root) {
 				stateAwaitingCitySelection = !!nextProvince;
 			}
 		}, true);
-		citySelect.addEventListener("change", function () {
-			if (stateAwaitingCitySelection && captureCity()) stateAwaitingCitySelection = false;
+		citySelect.addEventListener("change", function (event) {
+			if (stateAwaitingCitySelection && event.isTrusted && captureCity()) stateAwaitingCitySelection = false;
 		}, true);
 		installCheckoutUpdateGate();
 		if (window.jQuery) {
@@ -3133,6 +3135,7 @@ function jluxeEnhanceShopSort(root) {
 					setDisabled(false);
 					lastKnownCity = captureCity();
 					observedCityValue = String(citySelect.value || "");
+					stateAwaitingCitySelection = false;
 				}
 				refreshSelect(select);
 				if (kind === "city") dispatchCityChange();
@@ -6535,7 +6538,9 @@ function jluxeEnhanceShopSort(root) {
 
 	function showPostcodeIssue(issue) {
 		var addressSelector = form.querySelector("[data-jluxe-address-selector]");
-		if (addressSelector) {
+		var selectedAddressInput = addressSelector && addressSelector.querySelector("[data-jluxe-address-option]:checked");
+		var selectedAddressCard = selectedAddressInput && selectedAddressInput.closest("[data-jluxe-address-card]");
+		if (selectedAddressCard) {
 			var status = addressSelector.querySelector("[data-jluxe-address-selection-status]");
 			if (status) {
 				status.textContent = "کدپستی باید ۱۰ رقم باشد.";
@@ -6786,34 +6791,38 @@ function jluxeEnhanceShopSort(root) {
 		// فیلدهای هویت (نام/نام خانوادگی/تلفن) در بخش «آدرس تحویل» هستند و
 		// form-row نیستند؛ اگر خالی باشند، ثبت سفارش در فیلد مخفی ووکامرس
 		// می‌خورد. پس این‌جا هم بررسی می‌شوند.
-		var identityFields = form.querySelectorAll("[data-jluxe-identity-field]");
-		for (var i = 0; i < identityFields.length; i++) {
-			var field = identityFields[i];
-			if (
-				field.getAttribute("data-jluxe-identity-required") === "1" &&
-				String(field.value || "").trim() === ""
-			) {
-				field.setAttribute("aria-invalid", "true");
-				field.classList.add("jluxe-identity-invalid");
-				return revealIdentityValidationField(field);
-			}
-			if (field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim() && !isValidIranianMobile(field.value)) {
-				field.setAttribute("aria-invalid", "true");
-				field.setAttribute("data-jluxe-format-invalid", "phone");
-				field.classList.add("jluxe-identity-invalid");
-				return revealIdentityValidationField(field);
-			}
-			if (field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim()) {
-				var canonicalIdentityPhone = normalizeIranianMobile(field.value);
-				if (canonicalIdentityPhone) {
-					field.value = canonicalIdentityPhone;
-					var billingPhoneTarget = document.getElementById("billing_phone");
-					if (billingPhoneTarget) billingPhoneTarget.value = canonicalIdentityPhone;
+		var addressSelector = form.querySelector("[data-jluxe-address-selector]");
+		var hasSavedAddressCard = !!(addressSelector && addressSelector.querySelector("[data-jluxe-address-card]"));
+		if (hasSavedAddressCard) {
+			var identityFields = addressSelector.querySelectorAll("[data-jluxe-identity-field]");
+			for (var i = 0; i < identityFields.length; i++) {
+				var field = identityFields[i];
+				if (
+					field.getAttribute("data-jluxe-identity-required") === "1" &&
+					String(field.value || "").trim() === ""
+				) {
+					field.setAttribute("aria-invalid", "true");
+					field.classList.add("jluxe-identity-invalid");
+					return revealIdentityValidationField(field);
 				}
+				if (field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim() && !isValidIranianMobile(field.value)) {
+					field.setAttribute("aria-invalid", "true");
+					field.setAttribute("data-jluxe-format-invalid", "phone");
+					field.classList.add("jluxe-identity-invalid");
+					return revealIdentityValidationField(field);
+				}
+				if (field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim()) {
+					var canonicalIdentityPhone = normalizeIranianMobile(field.value);
+					if (canonicalIdentityPhone) {
+						field.value = canonicalIdentityPhone;
+						var billingPhoneTarget = document.getElementById("billing_phone");
+						if (billingPhoneTarget) billingPhoneTarget.value = canonicalIdentityPhone;
+					}
+				}
+				field.removeAttribute("aria-invalid");
+				field.removeAttribute("data-jluxe-format-invalid");
+				field.classList.remove("jluxe-identity-invalid");
 			}
-			field.removeAttribute("aria-invalid");
-			field.removeAttribute("data-jluxe-format-invalid");
-			field.classList.remove("jluxe-identity-invalid");
 		}
 		// استان/شهر (billing_state/billing_city) در آکاردئونِ آدرس‌اند و ممکن
 		// است مخفی باشند؛ اگر خالی باشند، ثبت سفارش می‌خورد. پس صراحتاً
