@@ -10,6 +10,22 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/** Detect a guest that must authenticate before starting checkout without locking them out of /cart/. */
+function jluxe_cart_checkout_login_is_required(): bool {
+	if ( is_user_logged_in() || ! function_exists( 'WC' ) || ! WC() || ! isset( WC()->checkout ) || ! WC()->checkout ) { return false; }
+	return WC()->checkout->is_registration_required() && function_exists( 'jluxe_otp_available' ) && jluxe_otp_available();
+}
+
+/** Cart page now enters stage one of the checkout flow, except forced-login guests must first review /cart/. */
+function jluxe_cart_redirect_to_checkout_flow(): void {
+	if ( ! function_exists( 'is_cart' ) || ! is_cart() || ! function_exists( 'WC' ) || ! WC()->cart || WC()->cart->is_empty() ) { return; }
+	if ( jluxe_cart_checkout_login_is_required() ) { return; }
+	if ( function_exists( 'jluxe_checkout_login_redirect_needed' ) && jluxe_checkout_login_redirect_needed() ) { return; }
+	wp_safe_redirect( add_query_arg( 'step', 'cart', wc_get_checkout_url() ) );
+	exit;
+}
+add_action( 'template_redirect', 'jluxe_cart_redirect_to_checkout_flow', 10 );
+
 /**
  * مودال انتخاب سریع تنوع — دقیقاً همون سواچ‌ها + جعبه‌ی خرید صفحه‌ی محصول
  * (jluxe_render_variation_swatches، مشترک با content-single-product.php)
@@ -167,8 +183,8 @@ function jluxe_cart_snapshot(): array {
 		'coupons'       => $coupons,
 		'discountHtml'  => $cart->get_discount_total() > 0 ? wc_price( $cart->get_discount_total() ) : null,
 		'freeShipping'  => jluxe_get_free_shipping_progress(),
-		'cartUrl'       => wc_get_cart_url(),
-		'checkoutUrl'   => wc_get_checkout_url(),
+		'cartUrl'       => jluxe_cart_checkout_login_is_required() ? wc_get_cart_url() : add_query_arg( 'step', 'cart', wc_get_checkout_url() ),
+		'checkoutUrl'   => jluxe_cart_checkout_login_is_required() ? wc_get_checkout_url() : add_query_arg( 'step', 'address', wc_get_checkout_url() ),
 	);
 }
 
@@ -586,6 +602,12 @@ function jluxe_ajax_cart(): void {
 	}
 	$include_suggested = '1' === jluxe_cart_post_string( 'include_suggested' );
 	$pa_context_id = absint( jluxe_cart_post_string( 'pa_context_id' ) );
+	if ( '1' === jluxe_cart_post_string( 'checkout_step', '0' ) && function_exists( 'jluxe_render_checkout_cart_stage' ) ) {
+		ob_start();
+		jluxe_render_checkout_cart_stage();
+		$snapshot['checkoutCartHtml'] = (string) ob_get_clean();
+		$snapshot['checkoutCartEmptyHtml'] = $cart->is_empty() && function_exists( 'jluxe_checkout_cart_empty_html' ) ? jluxe_checkout_cart_empty_html() : '';
+	}
 	if ( in_array( $op, array( 'add', 'get' ), true ) && ( $include_suggested || $pa_context_id > 0 ) ) {
 		/* Build suggestion markup only for an explicitly approved product-page
 		 * flow or a suggestion-modal request carrying its originating context.

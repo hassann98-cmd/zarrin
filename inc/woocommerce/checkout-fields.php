@@ -465,6 +465,7 @@ function jluxe_render_payment_submit(): void {
 				<span><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_total_label', 'مبلغ قابل پرداخت' ) ); ?></span>
 				<span class="jluxe-mobile-order-total-value" data-jluxe-mobile-order-total-value><?php wc_cart_totals_order_total_html(); ?></span>
 			</div>
+			<button type="button" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary" data-jluxe-checkout-back data-jluxe-step-back-to="shipping">بازگشت به مرحله قبل</button>
 			<div class="jluxe-checkout-place-order-slot">
 				<?php echo apply_filters( 'woocommerce_order_button_html', '<button type="submit" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary" name="woocommerce_checkout_place_order" id="place_order" value="' . esc_attr( $order_button_text ) . '" data-value="' . esc_attr( $order_button_text ) . '">' . esc_html( $order_button_text ) . '</button>' ); // @codingStandardsIgnoreLine ?>
 			</div>
@@ -559,74 +560,78 @@ function jluxe_shipping_method_presentation( $method ): array {
 	return array( 'kind' => 'other' );
 }
 
+/** Render the cart stage without nested forms or checkout POST field names. */
+function jluxe_render_checkout_cart_stage(): void {
+	$cart = function_exists( 'WC' ) ? WC()->cart : null;
+	if ( ! $cart || $cart->is_empty() ) {
+		echo '<div class="jluxe-checkout-cart-empty" data-jluxe-checkout-cart-empty><p>سبد خرید شما خالی است</p><a class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary" href="' . esc_url( jluxe_shop_url() ) . '">بازگشت به فروشگاه</a></div>';
+		return;
+	}
+	?>
+	<div class="jluxe-checkout-cart-stage" data-jluxe-checkout-cart-stage>
+		<div class="jluxe-checkout-cart-items" data-jluxe-step-cart-items>
+			<?php foreach ( $cart->get_cart() as $key => $item ) : ?>
+				<?php $product = $item['data'] ?? null; if ( ! $product instanceof WC_Product || ! $product->exists() ) { continue; } ?>
+				<article class="jluxe-checkout-cart-item" data-jluxe-step-cart-item data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>">
+					<a class="jluxe-checkout-cart-item__image" href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>"><?php echo wp_kses_post( $product->get_image( 'thumbnail' ) ); ?></a>
+					<div class="jluxe-checkout-cart-item__body">
+						<a class="jluxe-checkout-cart-item__name" href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>"><?php echo esc_html( $product->get_name() ); ?></a>
+						<?php echo wc_get_formatted_cart_item_data( $item ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+						<div class="jluxe-checkout-cart-item__prices"><span>هر عدد: <?php echo wp_kses_post( wc_price( wc_get_price_to_display( $product ) ) ); ?></span><strong><?php echo wp_kses_post( $cart->get_product_subtotal( $product, $item['quantity'] ) ); ?></strong></div>
+						<div class="jluxe-checkout-cart-item__controls">
+							<button type="button" data-jluxe-step-qty="minus" data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>" data-jluxe-cart-qty="<?php echo esc_attr( $item['quantity'] ); ?>" aria-label="کاهش تعداد">−</button>
+							<span data-jluxe-step-qty-value><?php echo esc_html( jluxe_fa_digits( (string) $item['quantity'] ) ); ?></span>
+							<button type="button" data-jluxe-step-qty="plus" data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>" data-jluxe-cart-qty="<?php echo esc_attr( $item['quantity'] ); ?>" aria-label="افزایش تعداد">+</button>
+							<button type="button" data-jluxe-cart-remove data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>">حذف</button>
+						</div>
+					</div>
+				</article>
+			<?php endforeach; ?>
+		</div>
+		<?php if ( wc_coupons_enabled() ) : ?>
+			<div class="jluxe-checkout-step-coupon">
+				<label for="jluxe-step-coupon">کد تخفیف</label>
+				<div><input id="jluxe-step-coupon" type="text" data-jluxe-step-coupon autocomplete="off" /><button type="button" data-jluxe-step-apply-coupon>اعمال کد</button></div>
+				<ul data-jluxe-step-coupons><?php foreach ( $cart->get_applied_coupons() as $code ) : ?><li><span><?php echo esc_html( wc_format_coupon_code( $code ) ); ?></span><button type="button" data-jluxe-step-remove-coupon="<?php echo esc_attr( $code ); ?>" aria-label="حذف کد تخفیف">حذف</button></li><?php endforeach; ?></ul>
+			</div>
+		<?php endif; ?>
+	</div>
+	<?php
+}
+
+/** Build the same empty-cart view used by the classic cart template for AJAX. */
+function jluxe_checkout_cart_empty_html(): string {
+	ob_start();
+	wc_get_template( 'cart/cart-empty.php' );
+	return (string) ob_get_clean();
+}
+
 /**
  * نمایش استپر بالای صفحه‌ی سبد/تسویه‌حساب — نشانگر بصریِ مرحله‌ی جاری.
- *
- * The checkout is one continuous page; the compact progress indicator has
- * cart, checkout (address/shipping/payment), and confirmation stages.
  */
 
 function jluxe_render_checkout_stepper( string $active_id, string $result_status = 'success' ): void {
-	if ( ! jluxe_cart_checkout_option( 'show_stepper', true ) ) {
-		return;
-	}
-	$cart_label = jluxe_cart_checkout_copy( 'checkout_step_cart', 'سبد خرید' );
-	$checkout_label = jluxe_cart_checkout_copy( 'checkout_step_shipping', 'تکمیل اطلاعات و پرداخت' );
-	$done_label = jluxe_cart_checkout_copy( 'checkout_step_done', 'تأیید سفارش' );
-	if ( 'بررسی سبد خرید' === $cart_label ) {
-		$cart_label = 'سبد خرید';
-	}
-	if ( 'اطلاعات ارسال' === $checkout_label ) {
-		$checkout_label = 'تکمیل اطلاعات و پرداخت';
-	}
-	if ( 'پایان خرید' === $done_label ) {
-		$done_label = 'تأیید سفارش';
-	}
+	if ( ! jluxe_cart_checkout_option( 'show_stepper', true ) ) { return; }
 	$steps = array(
-		'cart'     => $cart_label,
-		'checkout' => $checkout_label,
-		'done'     => $done_label,
+		'cart' => 'سبد خرید',
+		'address' => 'اطلاعات و آدرس',
+		'shipping' => 'روش ارسال',
+		'payment' => 'نحوه پرداخت',
 	);
-	if ( in_array( $active_id, array( 'shipping', 'payment' ), true ) ) {
-		$active_id = 'checkout';
-	}
-	$ids   = array_keys( $steps );
-	$active_index = array_search( $active_id, $ids, true );
-	if ( false === $active_index ) {
-		$active_index = 0;
-	}
+	$is_done_page = 'done' === $active_id;
+	$active_index = $is_done_page ? 4 : array_search( $active_id, array_keys( $steps ), true );
+	if ( false === $active_index ) { $active_index = 0; }
 	$result_status = in_array( $result_status, array( 'failed', 'cancelled' ), true ) ? $result_status : 'success';
 	?>
-	<nav aria-label="مراحل خرید" class="jluxe-checkout-stepper"<?php echo 'success' !== $result_status ? ' data-jluxe-checkout-result="' . esc_attr( $result_status ) . '"' : ''; ?>>
+	<nav aria-label="مراحل خرید" class="jluxe-checkout-stepper" data-jluxe-checkout-stepper<?php echo 'success' !== $result_status ? ' data-jluxe-checkout-result="' . esc_attr( $result_status ) . '"' : ''; ?>>
 		<ol class="jluxe-checkout-stepper__list">
-			<?php foreach ( $ids as $i => $id ) : ?>
-				<?php
-				// آخرین مرحله («پایان خرید») فقط از صفحه‌ی thankyou.php صدا زده
-				// می‌شه، یعنی همیشه با یک سفارشِ واقعاً ثبت‌شده — پس وقتی این
-				// مرحله «فعال»ه، در واقع کامل‌شده‌ست، نه در حال انجام؛ باید مثل
-				// بقیه‌ی مراحلِ done دایره‌ی سبز/تیک بگیره، نه استایلِ «فعلی».
-				$is_last    = $i === count( $ids ) - 1;
-				$is_active  = $i === $active_index;
-				$is_done    = $i < $active_index || ( $is_active && $is_last );
-				$is_result_error = $is_done && $is_last && in_array( $result_status, array( 'failed', 'cancelled' ), true );
-				$is_active  = $is_active && ! $is_done;
-				$step_state = $is_result_error ? 'error' : ( $is_done ? 'done' : ( $is_active ? 'active' : 'pending' ) );
-				?>
-				<li class="jluxe-checkout-step" data-jluxe-step="<?php echo esc_attr( $id ); ?>" data-jluxe-step-state="<?php echo esc_attr( $step_state ); ?>"<?php echo $is_active ? ' aria-current="step"' : ''; ?>>
-					<span data-jluxe-step-circle data-jluxe-step-number="<?php echo esc_attr( jluxe_fa_digits( (string) ( $i + 1 ) ) ); ?>" class="jluxe-checkout-step__circle border-2 <?php echo $is_result_error ? 'border-error bg-error text-white' : ( $is_done ? 'border-success bg-success text-white' : ( $is_active ? 'border-primary text-primary' : 'border-border text-text-muted' ) ); ?>" aria-hidden="true">
-						<?php if ( $is_result_error ) : ?>
-							<svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v5M12 17h.01"></path><circle cx="12" cy="12" r="10"></circle></svg>
-						<?php elseif ( $is_done ) : ?>
-							<svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-						<?php else : ?>
-							<span class="text-caption font-bold"><?php echo esc_html( jluxe_fa_digits( $i + 1 ) ); ?></span>
-						<?php endif; ?>
-					</span>
-					<?php if ( '' !== trim( $steps[ $id ] ) ) : ?>
-						<span data-jluxe-step-label class="jluxe-checkout-step__label <?php echo $is_result_error ? 'font-bold text-error' : ( $is_active ? 'font-medium text-foreground' : 'text-text-muted' ); ?>">
-							<?php echo esc_html( $steps[ $id ] ); ?>
-						</span>
-					<?php endif; ?>
+			<?php foreach ( $steps as $id => $label ) : ?>
+				<?php $index = array_search( $id, array_keys( $steps ), true ); $done = $index < $active_index || $is_done_page; $error = $is_done_page && 3 === $index && in_array( $result_status, array( 'failed', 'cancelled' ), true ); $current = ! $done && $index === $active_index; $state = $error ? 'error' : ( $done ? 'done' : ( $current ? 'active' : 'pending' ) ); ?>
+				<li class="jluxe-checkout-step" data-jluxe-step="<?php echo esc_attr( $id ); ?>" data-jluxe-step-index="<?php echo esc_attr( $index ); ?>" data-jluxe-step-state="<?php echo esc_attr( $state ); ?>"<?php echo $current ? ' aria-current="step"' : ''; ?>>
+					<button type="button" class="jluxe-checkout-step__circle border-2 <?php echo $error ? 'border-error bg-error text-white' : ( $done ? 'border-success bg-success text-white' : ( $current ? 'border-primary text-primary' : 'border-border text-text-muted' ) ); ?>" data-jluxe-step-back="<?php echo esc_attr( $id ); ?>" aria-label="رفتن به مرحلهٔ <?php echo esc_attr( $label ); ?>" <?php disabled( ! $done || $is_done_page ); ?> aria-disabled="<?php echo $done && ! $is_done_page ? 'false' : 'true'; ?>">
+						<?php if ( $error ) : ?><span aria-hidden="true">!</span><?php elseif ( $done ) : ?><span aria-hidden="true">✓</span><?php else : ?><span><?php echo esc_html( jluxe_fa_digits( (string) ( $index + 1 ) ) ); ?></span><?php endif; ?>
+					</button>
+					<span data-jluxe-step-label class="jluxe-checkout-step__label"><?php echo esc_html( $label ); ?></span>
 				</li>
 			<?php endforeach; ?>
 		</ol>

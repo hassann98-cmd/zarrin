@@ -31,7 +31,7 @@ add_action( 'woocommerce_cart_calculate_fees', 'jluxe_apply_checkout_payment_adj
 add_action( 'woocommerce_cart_emptied', 'jluxe_clear_gift_wrap_session', 20 );
 add_action( 'woocommerce_thankyou', 'jluxe_clear_gift_wrap_session', 30 );
 add_action( 'woocommerce_after_cart_table', 'jluxe_render_gift_wrap_box', 20 );
-add_action( 'woocommerce_checkout_after_customer_details', 'jluxe_render_gift_wrap_box', 20 );
+// Gift wrap renders in the dedicated shipping step of form-checkout.php, not in the address step.
 add_action( 'woocommerce_admin_order_data_after_shipping_address', 'jluxe_admin_order_gift_wrap_details', 20, 1 );
 add_action( 'woocommerce_order_details_after_order_table', 'jluxe_render_order_gift_wrap_details', 20, 1 );
 add_action( 'woocommerce_email_after_order_table', 'jluxe_email_order_gift_wrap_details', 20, 4 );

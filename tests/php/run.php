@@ -10141,16 +10141,17 @@ ob_start();
 jluxe_render_checkout_stepper( 'shipping' );
 $r267_stepper_html = (string) ob_get_clean();
 check(
-	3 === substr_count( $r267_stepper_html, 'data-jluxe-step="' ) &&
-	3 === substr_count( $r267_stepper_html, 'class="jluxe-checkout-step"' ) &&
+	4 === substr_count( $r267_stepper_html, 'data-jluxe-step="' ) &&
+	4 === substr_count( $r267_stepper_html, 'class="jluxe-checkout-step"' ) &&
 	false !== strpos( $r267_stepper_html, 'class="jluxe-checkout-stepper"' ) &&
 	false !== strpos( $r267_stepper_html, 'class="jluxe-checkout-stepper__list"' ) &&
 	false !== strpos( $r267_stepper_html, 'data-jluxe-step-state="active"' ) &&
 	false !== strpos( $r267_stepper_html, 'aria-current="step"' ) &&
-	false !== strpos( $r267_stepper_html, 'data-jluxe-step="checkout"' ) &&
-	false !== strpos( $r267_stepper_html, 'تکمیل اطلاعات و پرداخت' ) &&
-	false !== strpos( $r267_stepper_html, 'تأیید سفارش' ),
-	'R275 the rendered three-stage checkout progress is an accessible ordered list with an explicit current step'
+	false !== strpos( $r267_stepper_html, 'data-jluxe-step="shipping"' ) &&
+	false !== strpos( $r267_stepper_html, 'data-jluxe-step-back="address"' ) &&
+	false !== strpos( $r267_stepper_html, 'اطلاعات و آدرس' ) &&
+	false !== strpos( $r267_stepper_html, 'نحوه پرداخت' ),
+	'R275 the rendered four-stage checkout progress is an accessible ordered list with a current step and clickable completed steps'
 );
 check(
 	false !== strpos( $r267_js_source, 'function hasShippingMethodSelected()' ) &&
@@ -10366,7 +10367,8 @@ check(
 	strpos( $r276_cart_totals, 'jluxe-checkout-action-button--secondary' ) < strpos( $r276_cart_totals, "do_action( 'woocommerce_proceed_to_checkout' )" ) &&
 	false !== strpos( $r276_proceed_template, 'jluxe-checkout-action-button--primary' ) &&
 	false !== strpos( $r276_checkout_submit, 'jluxe-checkout-place-order-row jluxe-checkout-action-row' ) &&
-	false === strpos( $r276_checkout_submit, 'data-jluxe-checkout-back' ) &&
+	false !== strpos( $r276_checkout_submit, 'data-jluxe-checkout-back' ) &&
+	false !== strpos( $r276_checkout_submit, 'data-jluxe-step-back-to="shipping"' ) &&
 	false !== strpos( $r276_checkout_submit, 'name="woocommerce_checkout_place_order" id="place_order"' ) &&
 	false !== strpos( $r276_checkout_form, 'class="jluxe-checkout-layout grid' ) &&
 	false !== strpos( $r276_checkout_form, 'jluxe_render_checkout_shipping_fragment()' ) &&
@@ -13155,8 +13157,9 @@ $checkout_source = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/f
 check(
 	! is_file( $guided_checkout ) && false === strpos( $checkout_source, 'form-checkout-guided.php' ) &&
 	false === strpos( $checkout_source, 'jluxe-guided-checkout' ) &&
-	false !== strpos( $checkout_source, "jluxe_render_checkout_stepper( 'checkout' )" ) && ! function_exists( 'jluxe_checkout_layout' ),
-	'The incomplete mobile-guided checkout is removed and only the supported classic checkout is rendered'
+	false !== strpos( $checkout_source, 'jluxe_render_checkout_stepper( $jluxe_initial_step )' ) &&
+	4 === substr_count( $checkout_source, 'data-jluxe-step-panel=' ) && ! function_exists( 'jluxe_checkout_layout' ),
+	'The incomplete mobile-guided checkout is removed and the supported classic checkout renders four zero-refresh panels'
 );
 
 // R531: pending plugin/theme upload ZIP attachments must survive overwrite prompts until Replace or Cancel.

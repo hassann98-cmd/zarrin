@@ -1560,14 +1560,81 @@ test("cart and checkout retain their stacked-mobile and two-column desktop layou
   assert.match(storefrontStyles, /@media \(max-width: 767\.98px\)[\s\S]*body\.woocommerce-cart \.jluxe-cart-actions\s*\{[^}]*position:\s*fixed/s);
 });
 
-test("the three checkout stages stay evenly spaced in RTL on mobile and desktop", () => {
+test("the four checkout stages are centered evenly in RTL and completed stages are keyboard-accessible buttons", () => {
   const listRule = storefrontStyles.match(/\.jluxe-checkout-stepper__list\s*\{([^}]+)\}/)?.[1] || "";
-  assert.match(listRule, /grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(listRule, /grid-auto-flow:\s*column/);
+  assert.match(listRule, /grid-auto-columns:\s*minmax\(0,\s*1fr\)/);
+  assert.match(listRule, /width:\s*min\(100%,\s*720px\)/);
   assert.match(listRule, /direction:\s*rtl/);
   assert.match(storefrontStyles, /\.jluxe-checkout-step:not\(:last-child\)::after\s*\{[^}]*top:\s*calc\(var\(--jluxe-step-circle-size\)\s*\/\s*2\)/s);
   assert.match(storefrontStyles, /\.jluxe-checkout-step\[data-jluxe-step-state="done"\]:not\(:last-child\)::after/);
-  const stepperStyles = storefrontStyles.slice(storefrontStyles.indexOf("/* Four checkout stages"));
-  assert.match(stepperStyles, /@media \(min-width: 640px\)[\s\S]*?\.jluxe-checkout-step__label\s*\{[^}]*white-space:\s*nowrap;/);
+  const stepperStyles = storefrontStyles.slice(storefrontStyles.indexOf("/* Four-stage zero-navigation checkout. */"));
+  assert.match(stepperStyles, /@media \(max-width: 400px\)[\s\S]*?\.jluxe-checkout-step__label/);
+  const stepperPhp = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
+  assert.match(stepperPhp, /'cart' => 'سبد خرید'[\s\S]*?'address' => 'اطلاعات و آدرس'[\s\S]*?'shipping' => 'روش ارسال'[\s\S]*?'payment' => 'نحوه پرداخت'/);
+  assert.match(stepperPhp, /<button type="button"[^\n]*data-jluxe-step-back=/);
+});
+
+test("checkout renders four isolated panels, keeps cart controls out of POST fields and handles step history without navigation", async (t) => {
+  const php = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
+  const cartUx = fs.readFileSync(new URL("../inc/cart-ux.php", import.meta.url), "utf8");
+  assert.match(checkoutTemplate, /data-jluxe-initial-step=/);
+  for (const step of ["cart", "address", "shipping", "payment"]) assert.match(checkoutTemplate, new RegExp('data-jluxe-step-panel="' + step + '"'));
+  assert.match(checkoutTemplate, /data-jluxe-checkout-root/);
+  assert.doesNotMatch(checkoutTemplate.match(/data-jluxe-step-panel="cart"[\s\S]*?<\/section>/)?.[0] || "", /<form\b|\bname=/i);
+  assert.match(checkoutTemplate, /data-jluxe-step-postcode|data-jluxe-postcode-mirror/);
+  assert.match(cartUx, /add_action\( 'template_redirect', 'jluxe_cart_redirect_to_checkout_flow', 10 \)/);
+  assert.match(cartUx, /add_query_arg\( 'step', 'cart', wc_get_checkout_url\(\) \)/);
+  assert.match(cartUx, /checkoutCartHtml/);
+  assert.match(source, /history\.pushState\(\{ jluxeCheckoutStep: step \}/);
+  assert.match(source, /window\.addEventListener\("popstate"/);
+  assert.match(source, /window\.jQuery\(document\.body\)\.trigger\("update_checkout"\)/);
+  assert.match(source, /data-jluxe-step-qty/);
+});
+
+test("four-stage checkout switches panels synchronously, updates the URL and honors browser Back without a reload", async (t) => {
+  const stepButton = (name) => `<li data-jluxe-step="${name}" data-jluxe-step-state="pending"><button type="button" data-jluxe-step-back="${name}" disabled aria-disabled="true">${name}</button><span>${name}</span></li>`;
+  const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout">
+    <nav class="jluxe-checkout-stepper"><ol>${["cart", "address", "shipping", "payment"].map(stepButton).join("")}</ol></nav>
+    <form class="checkout" name="checkout"><div data-jluxe-checkout-root data-jluxe-initial-step="cart">
+      <section data-jluxe-step-panel="cart"><h1 class="jluxe-checkout-step-title">سبد خرید</h1><article data-jluxe-step-cart-item></article><input data-jluxe-step-coupon></section>
+      <section data-jluxe-step-panel="address" hidden><h1 class="jluxe-checkout-step-title">اطلاعات و آدرس</h1></section>
+      <section data-jluxe-step-panel="shipping" hidden><h1 class="jluxe-checkout-step-title">روش ارسال</h1><div id="jluxe-shipping-section"><input class="shipping_method" type="radio" name="shipping_method[0]" value="flat_rate:1" checked><label>پست پیشتاز</label><p data-jluxe-shipping-error hidden>روش ارسال را انتخاب کنید</p></div></section>
+      <section data-jluxe-step-panel="payment" hidden><h1 class="jluxe-checkout-step-title">نحوه پرداخت</h1><div id="payment"><input class="payment_method" type="radio" name="payment_method" value="cod"><p data-jluxe-payment-error hidden></p></div></section>
+      <aside><div id="order_review"><div data-jluxe-order-total-value>۱۰۰ تومان</div></div><div data-jluxe-mobile-step-total><strong data-jluxe-step-total></strong></div>
+        <div data-jluxe-step-actions="cart"><button type="button" data-jluxe-step-next="address">ادامه</button></div>
+        <div data-jluxe-step-actions="address" hidden><button type="button" data-jluxe-step-next="shipping">ادامه</button><button type="button" data-jluxe-step-back-to="cart">بازگشت</button></div>
+        <div data-jluxe-step-actions="shipping" hidden><button type="button" data-jluxe-step-next="payment">ادامه</button><button type="button" data-jluxe-step-back-to="address">بازگشت</button></div>
+        <div id="jluxe-payment-submit" data-jluxe-step-actions="payment" hidden><button type="button" data-jluxe-checkout-back data-jluxe-step-back-to="shipping">بازگشت</button><button id="place_order" type="submit">پرداخت</button></div>
+      </aside>
+    </div></form>
+  </body></html>`, { url: "https://shop.test/checkout/?step=cart", runScripts: "outside-only", pretendToBeVisual: true });
+  const { window } = dom;
+  t.after(() => window.close());
+  window.jQuery = jqueryFactory(window);
+  window.jQuery.expr.pseudos.visible = (el) => { for (let node = el; node && node.nodeType === 1; node = node.parentElement) if (node.hidden || node.style.display === "none") return false; return true; };
+  window.JLuxeThemeSettings = { cartCheckout: { copy: {} }, cart: { ajaxUrl: "/wp-admin/admin-ajax.php", nonce: "test" } };
+  window.scrollTo = () => {};
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+  window.eval(checkoutScript);
+  const { document } = window;
+  const panel = (id) => document.querySelector(`[data-jluxe-step-panel="${id}"]`);
+  assert.equal(panel("cart").hidden, false);
+  assert.equal(panel("address").hidden, true);
+  document.querySelector('[data-jluxe-step-next="address"]').click();
+  assert.equal(panel("address").hidden, false);
+  assert.equal(panel("cart").hidden, true);
+  assert.equal(new URL(window.location.href).searchParams.get("step"), "address");
+  document.querySelector('[data-jluxe-step-next="shipping"]').click();
+  assert.equal(panel("shipping").hidden, false);
+  document.querySelector('[data-jluxe-step-next="payment"]').click();
+  assert.equal(panel("payment").hidden, false);
+  document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]").click();
+  assert.equal(panel("shipping").hidden, false, "the payment back control returns to shipping instantly");
+  assert.equal(window.location.pathname, "/checkout/", "step changes do not navigate/reload the document");
+  window.history.replaceState({ jluxeCheckoutStep: "address" }, "", "/checkout/?step=address");
+  window.dispatchEvent(new window.PopStateEvent("popstate", { state: { jluxeCheckoutStep: "address" } }));
+  assert.equal(panel("address").hidden, false, "popstate returns to the previous checkout stage");
 });
 
 test("the historical province-keyed selector populates cities and clears stale choices on a Select2 province change", (t) => {

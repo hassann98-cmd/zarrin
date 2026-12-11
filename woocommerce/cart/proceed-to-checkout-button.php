@@ -24,4 +24,4 @@
 
 defined( 'ABSPATH' ) || exit;
 ?>
-<a href="<?php echo esc_url( wc_get_checkout_url() ); ?>" data-jluxe-checkout-navigation-target="checkout" class="checkout-button button alt wc-forward jluxe-checkout-action-button jluxe-checkout-action-button--primary"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_checkout_button', 'ثبت سفارش' ) ); ?></a>
+<a href="<?php echo esc_url( function_exists( 'jluxe_cart_checkout_login_is_required' ) && jluxe_cart_checkout_login_is_required() ? wc_get_checkout_url() : add_query_arg( 'step', 'address', wc_get_checkout_url() ) ); ?>" data-jluxe-checkout-navigation-target="checkout" class="checkout-button button alt wc-forward jluxe-checkout-action-button jluxe-checkout-action-button--primary"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_checkout_button', 'ثبت سفارش' ) ); ?></a>
