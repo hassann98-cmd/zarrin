@@ -340,7 +340,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 .jluxe-cp3 .cp3-specgroup:last-child{margin-bottom:0}
 .jluxe-cp3 .cp3-specgroup-head{display:flex;align-items:center;gap:10px;background:linear-gradient(to left,hsl(var(--primary)/.1),transparent);padding:12px 20px}
 .jluxe-cp3 .cp3-specgroup-head .dot{width:6px;height:16px;border-radius:99px;background:hsl(var(--primary))}
-.jluxe-cp3 .cp3-specgroup-head h4{font-size:15px;font-weight:800;color:hsl(var(--foreground));margin:0}
+.jluxe-cp3 .cp3-specgroup-head :is(h3, h4){font-size:15px;font-weight:800;color:hsl(var(--foreground));margin:0}
 .jluxe-cp3 .cp3-specrow{display:flex;align-items:baseline;justify-content:space-between;gap:24px;padding:13px 20px;border-top:1px solid hsl(var(--panel-border));font-size:14px;transition:background .15s}
 .jluxe-cp3 .cp3-specrow:first-of-type{border-top:none}
 .jluxe-cp3 .cp3-specrow:hover{background:hsl(var(--panel)/.6)}
@@ -461,6 +461,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 .jluxe-product-reference .reference-key-feature{flex:0 0 calc(50% - 4px);min-width:0;border:1px solid hsl(var(--panel-border));border-radius:12px;background:hsl(var(--panel));padding:9px 11px}
 .jluxe-product-reference .reference-key-feature span{display:block;margin-bottom:4px;color:hsl(var(--text-muted));font-size:10px;line-height:1.5}
 .jluxe-product-reference .reference-key-feature strong{display:block;color:hsl(var(--foreground));font-size:12px;font-weight:700;line-height:1.7;overflow-wrap:anywhere}
+.jluxe-product-reference .jluxe-key-feature-link{color:inherit;text-decoration:none;text-underline-offset:3px}.jluxe-product-reference .jluxe-key-feature-link:hover{color:hsl(var(--primary));text-decoration:underline}
 
 .jluxe-product-reference .reference-mobile-variation-option{margin-top:16px}
 
@@ -884,7 +885,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 									<?php foreach ( $reference_key_features as $reference_feature ) : ?>
 										<div class="reference-key-feature" data-jluxe-key-feature="<?php echo esc_attr( $reference_feature['name'] ); ?>">
 											<span><?php echo esc_html( $reference_feature['label'] ); ?></span>
-											<strong><?php echo esc_html( $reference_feature['value'] ); ?></strong>
+											<strong><?php if ( ! empty( $reference_feature['url'] ) ) : ?><a href="<?php echo esc_url( $reference_feature['url'] ); ?>" class="jluxe-key-feature-link" rel="tag"><?php echo esc_html( $reference_feature['value'] ); ?></a><?php else : ?><?php echo esc_html( $reference_feature['value'] ); ?><?php endif; ?></strong>
 										</div>
 									<?php endforeach; ?>
 								</div>

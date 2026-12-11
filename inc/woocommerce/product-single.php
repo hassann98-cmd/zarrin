@@ -1731,10 +1731,16 @@ function jluxe_product_key_feature_brand_card( $product ): ?array {
 		return null;
 	}
 
+	$brand_url = '';
+	$brand_link = get_term_link( $brand_terms[0] );
+	if ( ! is_wp_error( $brand_link ) ) {
+		$brand_url = esc_url_raw( (string) $brand_link );
+	}
 	return array(
 		'name'  => 'product_brand',
 		'label' => 'برند',
 		'value' => implode( '، ', $brand_names ),
+		'url'   => $brand_url,
 	);
 }
 

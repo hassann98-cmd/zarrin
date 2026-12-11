@@ -15,7 +15,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLUXE_SETTINGS_OPTION = 'jluxe_theme_settings';
-const JLUXE_SETTINGS_VERSION = 29;
+const JLUXE_SETTINGS_VERSION = 30;
 
 /**
  * مهاجرت سبک: گزینه‌های اختصاصی پوسته لازم نیست در alloptions لود شوند.
@@ -1226,7 +1226,10 @@ function jluxe_theme_settings_defaults(): array {
 			// Verification tags are stored as structured name/content pairs; only approved meta names are emitted.
 			'verification_meta_tags'    => array(),
 			'llms_txt_enabled'          => true,
-			'schema_currency_irr'       => false,
+			'schema_currency_irr'       => true,
+			'schema_currency_irr_explicit' => false,
+			'return_policy_days'        => 7,
+			'torob_emalls_meta_enabled' => true,
 			'auto_image_alt'            => true,
 			'rankmath_sync_custom_data' => true,
 		),
@@ -2772,6 +2775,20 @@ function jluxe_migrate_settings_v29( array $settings ): array {
 }
 
 
+function jluxe_migrate_settings_v30( array $settings ): array {
+	if ( ! isset( $settings['seo'] ) || ! is_array( $settings['seo'] ) ) {
+		$settings['seo'] = array();
+	}
+	$seo = &$settings['seo'];
+	// A previously explicit value is retained. Legacy unset/old-default values move to the safer IRR default.
+	if ( empty( $seo['schema_currency_irr_explicit'] ) && ( ! array_key_exists( 'schema_currency_irr', $seo ) || empty( $seo['schema_currency_irr'] ) ) ) {
+		$seo['schema_currency_irr'] = true;
+	}
+	$seo['return_policy_days'] = array_key_exists( 'return_policy_days', $seo ) ? max( 0, min( 90, absint( $seo['return_policy_days'] ) ) ) : 7;
+	$seo['torob_emalls_meta_enabled'] = array_key_exists( 'torob_emalls_meta_enabled', $seo ) ? (bool) $seo['torob_emalls_meta_enabled'] : true;
+	return $settings;
+}
+
 function jluxe_migrate_settings_to_current_version( array $settings, int $stored_version ): array {
 	$migrations = array(
 		2 => 'jluxe_migrate_settings_v2',
@@ -2802,6 +2819,7 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
 		27 => 'jluxe_migrate_settings_v27',
 		28 => 'jluxe_migrate_settings_v28',
 		29 => 'jluxe_migrate_settings_v29',
+		30 => 'jluxe_migrate_settings_v30',
 	);
 	foreach ( $migrations as $target_version => $migration ) {
 		if ( $stored_version < $target_version ) {
@@ -3843,6 +3861,10 @@ function jluxe_paginated_canonical_url( string $base ): string {
 }
 
 function jluxe_current_canonical_url(): string {
+	if ( function_exists( 'jluxe_is_filtered_catalog_request' ) && jluxe_is_filtered_catalog_request() ) {
+		$clean_catalog_url = function_exists( 'jluxe_seo_clean_catalog_canonical' ) ? jluxe_seo_clean_catalog_canonical() : '';
+		return '' !== $clean_catalog_url ? $clean_catalog_url : '';
+	}
 	if ( is_search() || is_404() ) {
 		return '';
 	}
@@ -4415,7 +4437,7 @@ function jluxe_output_organization_schema(): void {
 
 	$markup = array(
 		'@context' => 'https://schema.org',
-		'@type'    => 'Organization',
+		'@type'    => array( 'Organization', 'OnlineStore' ),
 		'@id'      => $site_url . '#organization',
 		'name'     => $site_name,
 		'url'      => $site_url,
@@ -4452,6 +4474,9 @@ function jluxe_output_organization_schema(): void {
 		$contact['email'] = $email;
 	}
 	if ( count( $contact ) > 2 ) {
+		$contact['availableLanguage'] = array( 'Persian', 'fa' );
+		$support_hours = jluxe_seo_plain_text( (string) ( $settings['footer']['support_hours'] ?? '' ) );
+		if ( '' !== $support_hours ) { $contact['description'] = $support_hours; }
 		$markup['contactPoint'] = $contact;
 	}
 
@@ -4459,10 +4484,12 @@ function jluxe_output_organization_schema(): void {
 	if ( '' !== $address ) {
 		// Only the entered public address is emitted; no city, region or country is inferred.
 		$markup['address'] = array(
-			'@type'        => 'PostalAddress',
+			'@type'         => 'PostalAddress',
 			'streetAddress' => $address,
+			'addressCountry' => 'IR',
 		);
 	}
+	$markup['areaServed'] = array( '@type' => 'Country', 'name' => 'IR' );
 
 	$same_as = array();
 	foreach ( (array) ( $settings['social'] ?? array() ) as $row ) {

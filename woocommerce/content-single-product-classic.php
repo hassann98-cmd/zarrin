@@ -307,7 +307,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 .jluxe-cp3 .cp3-specgroup:last-child{margin-bottom:0}
 .jluxe-cp3 .cp3-specgroup-head{display:flex;align-items:center;gap:10px;background:linear-gradient(to left,hsl(var(--primary)/.1),transparent);padding:12px 20px}
 .jluxe-cp3 .cp3-specgroup-head .dot{width:6px;height:16px;border-radius:99px;background:hsl(var(--primary))}
-.jluxe-cp3 .cp3-specgroup-head h4{font-size:15px;font-weight:800;color:hsl(var(--foreground));margin:0}
+.jluxe-cp3 .cp3-specgroup-head :is(h3, h4){font-size:15px;font-weight:800;color:hsl(var(--foreground));margin:0}
 .jluxe-cp3 .cp3-specrow{display:flex;align-items:baseline;justify-content:space-between;gap:24px;padding:13px 20px;border-top:1px solid hsl(var(--panel-border));font-size:14px;transition:background .15s}
 .jluxe-cp3 .cp3-specrow:first-of-type{border-top:none}
 .jluxe-cp3 .cp3-specrow:hover{background:hsl(var(--panel)/.6)}
@@ -645,7 +645,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 								<?php foreach ( $cp3_chip_specs as $cp3_chip ) : ?>
 									<div class="cp3-chip">
 										<small><?php echo esc_html( $cp3_chip['label'] ); ?> :</small>
-										<strong><?php if ( ! empty( $cp3_chip['swatches'] ) ) : ?><?php echo jluxe_render_attribute_swatches_html( $cp3_chip['swatches'], $cp3_chip['label'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Helper emits escaped swatch markup. ?><?php else : ?><?php echo esc_html( wp_trim_words( $cp3_chip['value'], 8, '…' ) ); ?><?php endif; ?></strong>
+										<strong><?php if ( ! empty( $cp3_chip['swatches'] ) ) : ?><?php echo jluxe_render_attribute_swatches_html( $cp3_chip['swatches'], $cp3_chip['label'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Helper emits escaped swatch markup. ?><?php else : ?><?php if ( ! empty( $cp3_chip['url'] ) ) : ?><a href="<?php echo esc_url( $cp3_chip['url'] ); ?>" class="jluxe-key-feature-link" rel="tag"><?php echo esc_html( wp_trim_words( $cp3_chip['value'], 8, '…' ) ); ?></a><?php else : ?><?php echo esc_html( wp_trim_words( $cp3_chip['value'], 8, '…' ) ); ?><?php endif; ?><?php endif; ?></strong>
 									</div>
 								<?php endforeach; ?>
 							</div>

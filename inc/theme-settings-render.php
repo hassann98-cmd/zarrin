@@ -3090,10 +3090,19 @@ function jluxe_render_advanced_page(): void {
 							<th scope="row">استانداردسازی واحد پول در اسکیما</th>
 							<td>
 								<input type="hidden" name="seo[schema_currency_irr]" value="0" />
+								<input type="hidden" name="seo[schema_currency_irr_explicit]" value="1" />
 								<label><input type="checkbox" name="seo[schema_currency_irr]" value="1" <?php checked( $seo['schema_currency_irr'] ?? false ); ?> /> تبدیل خودکار <code>IRT</code> به <code>IRR</code> (×۱۰) فقط داخل کد JSON-LD (پیشنهادی برای Rich Results گوگل)</label>
 								<p class="description">قیمت نمایشی سایت برای مشتری همچنان تومان باقی می‌ماند؛ فقط کد ساختاریافته گوگل معادل استاندارد ISO-4217 ریال می‌گیرد.</p>
 							</td>
 						</tr>
+						<tr>
+							<th scope="row">مهلت مرجوعی در اسکیما</th>
+								<td><label for="jluxe-return-policy-days">تعداد روزهای مجاز مرجوعی (۰ تا ۹۰؛ صفر یعنی مرجوعی مجاز نیست)</label> <input id="jluxe-return-policy-days" type="number" min="0" max="90" step="1" name="seo[return_policy_days]" value="<?php echo esc_attr( (string) ( $seo['return_policy_days'] ?? 7 ) ); ?>" class="small-text" /></td>
+							</tr>
+							<tr>
+								<th scope="row">متاتگ‌های ترب و ایمالز</th>
+								<td><input type="hidden" name="seo[torob_emalls_meta_enabled]" value="0" /><label><input type="checkbox" name="seo[torob_emalls_meta_enabled]" value="1" <?php checked( $seo['torob_emalls_meta_enabled'] ?? true ); ?> /> انتشار متادیتای محصول در صفحهٔ محصول</label></td>
+							</tr>
 						<tr>
 							<th scope="row">تکمیل خودکار Alt تصویر محصول</th>
 							<td>

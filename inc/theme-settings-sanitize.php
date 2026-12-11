@@ -1484,6 +1484,9 @@ function jluxe_sanitize_seo( array $posted, array $defaults ): array {
 		'verification_meta_tags'    => jluxe_sanitize_verification_meta_tags( $posted['verification_meta_tags'] ?? array() ),
 		'llms_txt_enabled'          => array_key_exists( 'llms_txt_enabled', $posted ) ? ! empty( $posted['llms_txt_enabled'] ) : ! empty( $defaults['llms_txt_enabled'] ),
 		'schema_currency_irr'       => array_key_exists( 'schema_currency_irr', $posted ) ? ! empty( $posted['schema_currency_irr'] ) : ! empty( $defaults['schema_currency_irr'] ),
+		'schema_currency_irr_explicit' => array_key_exists( 'schema_currency_irr_explicit', $posted ) ? ! empty( $posted['schema_currency_irr_explicit'] ) : ! empty( $defaults['schema_currency_irr_explicit'] ),
+		'return_policy_days'        => max( 0, min( 90, isset( $posted['return_policy_days'] ) && is_scalar( $posted['return_policy_days'] ) ? absint( $posted['return_policy_days'] ) : absint( $defaults['return_policy_days'] ?? 7 ) ) ),
+		'torob_emalls_meta_enabled' => array_key_exists( 'torob_emalls_meta_enabled', $posted ) ? ! empty( $posted['torob_emalls_meta_enabled'] ) : ! empty( $defaults['torob_emalls_meta_enabled'] ),
 		'auto_image_alt'            => array_key_exists( 'auto_image_alt', $posted ) ? ! empty( $posted['auto_image_alt'] ) : ! empty( $defaults['auto_image_alt'] ),
 		'rankmath_sync_custom_data' => array_key_exists( 'rankmath_sync_custom_data', $posted ) ? ! empty( $posted['rankmath_sync_custom_data'] ) : ! empty( $defaults['rankmath_sync_custom_data'] ),
 	);

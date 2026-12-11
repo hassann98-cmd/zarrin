@@ -1223,6 +1223,65 @@ function jluxe_shop_orderby_labels( array $labels ): array {
 	return $labels;
 }
 
+/** Render a concise archive breadcrumb and cached child-term links above catalog controls. */
+function jluxe_render_archive_breadcrumb_and_subcats(): void {
+	if ( ! ( ( function_exists( 'is_shop' ) && is_shop() ) || ( function_exists( 'is_product_taxonomy' ) && is_product_taxonomy() ) ) ) { return; }
+	$shop_url = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'shop' ) : '';
+	if ( '' === $shop_url && function_exists( 'jluxe_shop_url' ) ) { $shop_url = (string) jluxe_shop_url(); }
+	$shop_id = function_exists( 'wc_get_page_id' ) ? absint( wc_get_page_id( 'shop' ) ) : 0;
+	$shop_name = $shop_id ? get_the_title( $shop_id ) : 'فروشگاه';
+	$crumbs = array( array( 'label' => 'خانه', 'url' => home_url( '/' ) ) );
+	$term = get_queried_object();
+	if ( $term instanceof WP_Term ) {
+		if ( '' !== $shop_url ) { $crumbs[] = array( 'label' => $shop_name ?: 'فروشگاه', 'url' => $shop_url ); }
+		$ancestors = is_taxonomy_hierarchical( $term->taxonomy ) ? array_reverse( get_ancestors( (int) $term->term_id, $term->taxonomy, 'taxonomy' ) ) : array();
+		foreach ( $ancestors as $ancestor_id ) {
+			$ancestor = get_term( $ancestor_id, $term->taxonomy );
+			if ( ! $ancestor instanceof WP_Term ) { continue; }
+			$ancestor_url = get_term_link( $ancestor );
+			if ( ! is_wp_error( $ancestor_url ) ) { $crumbs[] = array( 'label' => $ancestor->name, 'url' => $ancestor_url ); }
+		}
+		$crumbs[] = array( 'label' => $term->name, 'current' => true );
+	} elseif ( '' !== $shop_url ) {
+		$crumbs[] = array( 'label' => $shop_name ?: 'فروشگاه', 'current' => true );
+	}
+	if ( count( $crumbs ) > 1 ) {
+		echo '<nav class="jluxe-archive-breadcrumb" aria-label="مسیر صفحه"><ol>';
+		foreach ( $crumbs as $index => $crumb ) {
+			if ( $index > 0 ) { echo '<li class="jluxe-archive-breadcrumb__separator" aria-hidden="true">/</li>'; }
+			echo '<li>';
+			if ( ! empty( $crumb['current'] ) ) { echo '<span aria-current="page">' . esc_html( $crumb['label'] ) . '</span>'; }
+			else { echo '<a href="' . esc_url( $crumb['url'] ) . '">' . esc_html( $crumb['label'] ) . '</a>'; }
+			echo '</li>';
+		}
+		echo '</ol></nav>';
+	}
+
+	if ( ! $term instanceof WP_Term || ! is_taxonomy_hierarchical( $term->taxonomy ) ) { return; }
+	$is_child_taxonomy = 'product_cat' === $term->taxonomy || in_array( $term->taxonomy, jluxe_seo_brand_taxonomies(), true );
+	if ( ! $is_child_taxonomy ) { return; }
+	$last_changed = function_exists( 'wp_cache_get_last_changed' ) ? wp_cache_get_last_changed( 'terms' ) : '0';
+	$cache_key = 'jluxe_archive_subterms_' . md5( $term->taxonomy . ':' . (int) $term->term_id . ':' . $last_changed );
+	$children = wp_cache_get( $cache_key, 'jluxe-seo' );
+	if ( false === $children ) {
+		$children = get_terms( array( 'taxonomy' => $term->taxonomy, 'parent' => (int) $term->term_id, 'hide_empty' => true, 'orderby' => 'name', 'order' => 'ASC', 'number' => 100 ) );
+		if ( is_wp_error( $children ) ) { $children = array(); }
+		wp_cache_set( $cache_key, $children, 'jluxe-seo', HOUR_IN_SECONDS );
+	}
+	if ( ! is_array( $children ) || ! $children ) { return; }
+	echo '<nav class="jluxe-archive-subterms" aria-label="زیردسته‌ها"><span class="jluxe-archive-subterms__label">';
+	echo 'product_cat' === $term->taxonomy ? 'زیردسته‌ها:' : 'برندهای زیرمجموعه:';
+	echo '</span><div class="jluxe-archive-subterms__list">';
+	foreach ( $children as $child ) {
+		if ( ! $child instanceof WP_Term ) { continue; }
+		$link = get_term_link( $child );
+		if ( is_wp_error( $link ) ) { continue; }
+		$count = function_exists( 'jluxe_fa_digits' ) ? jluxe_fa_digits( (string) $child->count ) : (string) $child->count;
+		echo '<a class="jluxe-archive-subterms__chip" href="' . esc_url( $link ) . '"><span>' . esc_html( $child->name ) . '</span><small>' . esc_html( $count ) . '</small></a>';
+	}
+	echo '</div></nav>';
+}
+
 /**
  * نوار بالای گرید محصولات («نمایش X از Y نتیجه» + مرتب‌سازی). پیش‌فرضِ
  * ووکامرس این دو هوک رو جدا و تمام‌عرض زیر هم چاپ می‌کنه (فاصله‌ی خالی
@@ -1235,6 +1294,7 @@ function jluxe_shop_toolbar_hooks(): void {
 	remove_action( 'woocommerce_archive_description', 'woocommerce_product_archive_description', 10 );
 	remove_action( 'woocommerce_before_shop_loop', 'woocommerce_result_count', 20 );
 	remove_action( 'woocommerce_before_shop_loop', 'woocommerce_catalog_ordering', 30 );
+	add_action( 'woocommerce_before_shop_loop', 'jluxe_render_archive_breadcrumb_and_subcats', 5 );
 	add_action( 'woocommerce_before_shop_loop', 'jluxe_render_shop_toolbar', 25 );
 }
 
@@ -1384,12 +1444,12 @@ function jluxe_render_shop_toolbar(): void {
 	<?php if ( ! empty( $active_filter_chips ) ) : ?>
 		<div class="jluxe-active-filters" role="region" aria-label="فیلترهای فعال">
 			<?php foreach ( $active_filter_chips as $chip ) : ?>
-				<a class="jluxe-filter-chip" href="<?php echo esc_url( $chip['url'] ); ?>" data-jluxe-catalog-filter-chip aria-label="<?php echo esc_attr( 'حذف فیلتر ' . $chip['remove_label'] ); ?>">
+				<a class="jluxe-filter-chip" href="<?php echo esc_url( $chip['url'] ); ?>" rel="nofollow" data-jluxe-catalog-filter-chip aria-label="<?php echo esc_attr( 'حذف فیلتر ' . $chip['remove_label'] ); ?>">
 					<span><?php echo esc_html( $chip['label'] ); ?></span><span class="jluxe-filter-chip__remove" aria-hidden="true">×</span>
 				</a>
 			<?php endforeach; ?>
 			<?php if ( count( $active_filter_chips ) > 1 ) : ?>
-				<a class="jluxe-filter-chip jluxe-filter-chip__clear" href="<?php echo esc_url( $clear_filter_url ); ?>" data-jluxe-catalog-clear aria-label="پاک کردن همهٔ فیلترها">پاک کردن همه</a>
+				<a class="jluxe-filter-chip jluxe-filter-chip__clear" href="<?php echo esc_url( $clear_filter_url ); ?>" rel="nofollow" data-jluxe-catalog-clear aria-label="پاک کردن همهٔ فیلترها">پاک کردن همه</a>
 			<?php endif; ?>
 		</div>
 	<?php endif; ?>
@@ -1523,7 +1583,11 @@ function jluxe_render_archive_description_bottom(): void {
 	$mode = (string) jluxe_get_setting( 'shop.archive_description_mode', 'bottom_collapsed' );
 	$body = apply_filters( 'the_content', $content );
 	if ( 'bottom_accordion' === $mode ) {
-		echo '<details class="jluxe-archive-description jluxe-archive-description--accordion"><summary>دربارهٔ این مجموعه</summary><div class="jluxe-archive-description__content">' . $body . '</div></details>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$summary = 'دربارهٔ فروشگاه';
+		if ( is_product_taxonomy() && ( $archive_term = get_queried_object() ) instanceof WP_Term ) {
+			$summary = in_array( $archive_term->taxonomy, jluxe_seo_brand_taxonomies(), true ) ? 'دربارهٔ برند ' . $archive_term->name : 'دربارهٔ ' . $archive_term->name;
+		}
+		echo '<details class="jluxe-archive-description jluxe-archive-description--accordion"><summary>' . esc_html( $summary ) . '</summary><div class="jluxe-archive-description__content">' . $body . '</div></details>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		return;
 	}
 	$open = 'bottom_open' === $mode;

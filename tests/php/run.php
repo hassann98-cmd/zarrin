@@ -1402,7 +1402,8 @@ foreach(array('low'=>array(3,1),'high'=>array(2,3)) as $direction=>$expected) {
  $rows = $database->query("SELECT ID FROM wp_posts WHERE post_type='product' ORDER BY $order LIMIT 2")->fetchAll(PDO::FETCH_COLUMN);
  check(array_map('intval',$rows)===$expected, 'R19 SQL '.$direction.' price ordering uses the Woo lookup values');
 }
-check(!array_filter($GLOBALS['filters'],fn($filter)=>$filter[0]==='rank_math/frontend/canonical'), 'R18 theme no longer overrides SEO-plugin canonical ownership');
+$r18_rankmath_canonical_filters = array_values( array_filter( $GLOBALS['filters'], static fn( $filter ) => $filter[0] === 'rank_math/frontend/canonical' ) );
+check( count( $r18_rankmath_canonical_filters ) === 1 && $r18_rankmath_canonical_filters[0][1] === 'jluxe_rankmath_filtered_catalog_canonical', 'R18 only filtered catalog URLs use the Rank Math canonical integration; ordinary canonical ownership stays with Rank Math' );
 
 reset_security();update_option('woocommerce_enable_myaccount_registration','yes');
 $result=jluxe_handle_auth_register(new WP_REST_Request(array('username'=>'newuser','email'=>'new@example.invalid','password'=>'سلامسلام')));
@@ -2595,6 +2596,26 @@ check(
 	'R429 address, map, payment, summary, and edit icons resolve to inline currentColor SVGs'
 );
 
+// R185.56: validate version-30 SEO defaults/migration and critical SEO-GEO integrations.
+$r30_defaults = jluxe_theme_settings_defaults();
+$r30_legacy_default = jluxe_migrate_settings_v30( array( 'seo' => array( 'schema_currency_irr' => false, 'schema_currency_irr_explicit' => false ) ) );
+$r30_explicit_off = jluxe_migrate_settings_v30( array( 'seo' => array( 'schema_currency_irr' => false, 'schema_currency_irr_explicit' => true ) ) );
+$r30_sanitized_seo = jluxe_sanitize_seo( array( 'return_policy_days' => 120, 'torob_emalls_meta_enabled' => '1' ), $r30_defaults['seo'] );
+check( 30 === JLUXE_SETTINGS_VERSION && true === $r30_defaults['seo']['schema_currency_irr'] && 7 === $r30_defaults['seo']['return_policy_days'] && true === $r30_defaults['seo']['torob_emalls_meta_enabled'], 'R185.56 SEO defaults enable IRR, seven-day return policy and Iranian marketplace metadata under settings v30' );
+check( true === $r30_legacy_default['seo']['schema_currency_irr'] && false === $r30_explicit_off['seo']['schema_currency_irr'] && 90 === $r30_sanitized_seo['return_policy_days'] && true === $r30_sanitized_seo['torob_emalls_meta_enabled'], 'R185.56 v30 migration upgrades legacy defaults but retains an explicitly saved IRR opt-out and clamps policy days' );
+$r18556_seo_source = (string) file_get_contents( ABSPATH . 'inc/seo-geo.php' );
+$r18556_catalog_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/catalog-shop.php' );
+$r18556_product_source = (string) file_get_contents( ABSPATH . 'woocommerce/content-single-product-reference.php' ) . (string) file_get_contents( ABSPATH . 'woocommerce/content-single-product-classic.php' );
+check( strpos( $r18556_seo_source, 'MerchantReturnFiniteReturnWindow' ) !== false && strpos( $r18556_seo_source, 'OfferShippingDetails' ) !== false && strpos( $r18556_seo_source, 'priceValidUntil' ) !== false && strpos( $r18556_seo_source, 'jluxe_rankmath_enrich_json_ld' ) !== false, 'R185.56 Product offers receive return policy, Iran shipping and validity data through the shared structured-data enrichment path' );
+$r18556_offer_product = new WC_Product( 18556 );
+$r18556_offer_node = jluxe_seo_enrich_product_node( array( '@type' => 'Product', 'offers' => array( '@type' => 'Offer', 'price' => '125000', 'priceCurrency' => 'IRT' ) ), $r18556_offer_product, array( 'return_policy_days' => 7 ) );
+$r18556_offer = $r18556_offer_node['offers'];
+check( 'https://schema.org/MerchantReturnFiniteReturnWindow' === ( $r18556_offer['hasMerchantReturnPolicy']['returnPolicyCategory'] ?? '' ) && 7 === ( $r18556_offer['hasMerchantReturnPolicy']['merchantReturnDays'] ?? 0 ) && 'IR' === ( $r18556_offer['shippingDetails']['shippingDestination']['addressCountry'] ?? '' ) && ! isset( $r18556_offer['shippingDetails']['shippingRate'] ) && preg_match( '/^\\d{4}-\\d{2}-\\d{2}$/', (string) ( $r18556_offer['priceValidUntil'] ?? '' ) ), 'R185.56 runtime Offer enrichment emits finite returns, destination IR, no invented shipping charge, and a valid price date' );
+$r18556_no_return_node = jluxe_seo_enrich_product_node( array( '@type' => 'Product', 'offers' => array( '@type' => 'Offer', 'price' => '1' ) ), $r18556_offer_product, array( 'return_policy_days' => 0 ) );
+check( 'https://schema.org/MerchantReturnNotPermitted' === ( $r18556_no_return_node['offers']['hasMerchantReturnPolicy']['returnPolicyCategory'] ?? '' ) && ! isset( $r18556_no_return_node['offers']['hasMerchantReturnPolicy']['merchantReturnDays'] ), 'R185.56 zero-day return settings emit the Schema.org non-returnable policy without a false finite window' );
+check( strpos( $r18556_seo_source, '## Brands' ) !== false && strpos( $r18556_seo_source, '## Buying Guides & Blog' ) !== false && strpos( $r18556_seo_source, "'stock_status' => 'instock'" ) !== false && strpos( $r18556_seo_source, 'woocommerce_variation_set_stock_status' ) !== false, 'R185.56 LLM guides include brands/blog, prefer in-stock products and invalidate on inventory changes' );
+check( strpos( $r18556_seo_source, 'jluxe_is_filtered_catalog_request' ) !== false && strpos( $r18556_seo_source, 'rank_math/frontend/canonical' ) !== false && strpos( $r18556_seo_source, 'jluxe_output_product_marketplace_meta' ) !== false && strpos( $r18556_seo_source, 'robots_txt' ) !== false, 'R185.56 crawl controls, clean Rank Math canonicals, robots guidance and marketplace metadata are registered' );
+check( strpos( $r18556_catalog_source, 'مسیر صفحه' ) !== false && strpos( $r18556_catalog_source, 'jluxe_archive_subterms_' ) !== false && strpos( $r18556_catalog_source, 'nofollow' ) !== false && strpos( $r18556_product_source, 'jluxe-key-feature-link' ) !== false, 'R185.56 archives add internal breadcrumb/subcategory links and filter nofollow; product brand cards link to their term' );
 // R185: SEO/GEO entity links, safe JSON-LD, archive canonicals and truthful metadata.
 $r185_plain = jluxe_seo_plain_text('راهنما [vc_row]<strong>واقعی</strong>[/vc_row]');
 check($r185_plain==='راهنما واقعی' && jluxe_seo_plugin_is_active()===false, 'R185 SEO descriptions strip builder shortcodes and supported-plugin detection stays explicit');
@@ -7221,7 +7242,7 @@ $r528_palette_migrated = jluxe_migrate_settings_to_current_version(
 	27
 );
 check(
-	29 === $r528_palette_migrated['version'] &&
+	30 === $r528_palette_migrated['version'] &&
 	'#FFFBEB' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
 	'#D97706' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_border_color'] &&
 	'#FEF3C7' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['note_background_color'] &&
@@ -12683,7 +12704,7 @@ $r422_featured_eligibility =
 	! jluxe_homepage_featured_product_is_available( $r422_backorder ) &&
 	! jluxe_homepage_featured_product_is_available( $r422_variable_without_available_option );
 check(
-	29 === JLUXE_SETTINGS_VERSION &&
+	30 === JLUXE_SETTINGS_VERSION &&
 	'product_grid' === ( $r422_default_featured['type'] ?? '' ) &&
 	'featured' === ( $r422_default_featured['query'] ?? '' ) &&
 	'grid' === ( $r422_default_featured['layout'] ?? '' ) &&

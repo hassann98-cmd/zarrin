@@ -69,7 +69,7 @@
 			<span class="site-title shrink-0" data-jluxe-island="header-logo" data-jluxe-header-grid="logo" data-jluxe-keep-ssr>
 				<a class="jluxe-header-logo-link" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?> — صفحهٔ اصلی">
 				<?php $jluxe_header_logo = function_exists( 'jluxe_get_logo_image_data' ) ? jluxe_get_logo_image_data() : array(); if ( ! empty( $jluxe_header_logo['src'] ) ) : ?>
-				<img src="<?php echo esc_url( $jluxe_header_logo['src'] ); ?>"<?php echo function_exists( 'jluxe_responsive_image_attributes' ) ? jluxe_responsive_image_attributes( $jluxe_header_logo ) : ''; ?> <?php if ( ! empty( $jluxe_header_logo['width'] ) && (int) $jluxe_header_logo['width'] > 0 ) : ?>width="<?php echo absint( $jluxe_header_logo['width'] ); ?>"<?php endif; ?><?php if ( ! empty( $jluxe_header_logo['height'] ) && (int) $jluxe_header_logo['height'] > 0 ) : ?>height="<?php echo absint( $jluxe_header_logo['height'] ); ?>"<?php endif; ?> alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" />
+				<img src="<?php echo esc_url( $jluxe_header_logo['src'] ); ?>"<?php echo function_exists( 'jluxe_responsive_image_attributes' ) ? jluxe_responsive_image_attributes( $jluxe_header_logo ) : ''; ?> <?php if ( ! empty( $jluxe_header_logo['width'] ) && (int) $jluxe_header_logo['width'] > 0 ) : ?>width="<?php echo absint( $jluxe_header_logo['width'] ); ?>"<?php endif; ?> <?php if ( ! empty( $jluxe_header_logo['height'] ) && (int) $jluxe_header_logo['height'] > 0 ) : ?>height="<?php echo absint( $jluxe_header_logo['height'] ); ?>"<?php endif; ?> alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" />
 				<?php else : echo esc_html( get_bloginfo( 'name' ) ); endif; ?>
 				</a>
 			</span>
