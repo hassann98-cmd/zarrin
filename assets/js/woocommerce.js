@@ -6873,13 +6873,24 @@ function jluxeEnhanceShopSort(root) {
 			: "نام، نام خانوادگی و شمارهٔ موبایل گیرنده باید کامل باشد؛ برای اصلاح، فرم نشانی را باز کنید.";
 		var editButton = selectedCard && selectedCard.querySelector("[data-jluxe-address-edit]");
 		var toggle = addressSelector.querySelector("[data-jluxe-address-toggle]");
+		var hasSavedCards = addressSelector.querySelector("[data-jluxe-address-card]");
 		if (editButton) editButton.click();
-		else if (toggle) toggle.click();
+		else if (toggle && hasSavedCards) toggle.click();
+		else {
+			var firstAddressField = document.querySelector('[data-jluxe-full-name="checkout"]') ||
+				document.querySelector("#billing_phone, #billing_state, #billing_city, #billing_address_1");
+			if (firstAddressField && !firstAddressField.closest("[hidden]") && typeof firstAddressField.focus === "function") firstAddressField.focus();
+		}
 		if (selectionStatus) {
 			selectionStatus.textContent = message;
 			selectionStatus.hidden = false;
 			selectionStatus.classList.add("is-error");
 			selectionStatus.setAttribute("role", "alert");
+		}
+		if (!hasSavedCards) {
+			if (firstAddressField && !firstAddressField.closest("[hidden]")) return firstAddressField;
+			if (selectionStatus) { selectionStatus.tabIndex = -1; return selectionStatus; }
+			return addressSelector;
 		}
 		return field;
 	}
@@ -7015,7 +7026,8 @@ function jluxeEnhanceShopSort(root) {
 			}
 			var modal = addressSelector.querySelector("[data-jluxe-address-modal]");
 			var toggle = addressSelector.querySelector("[data-jluxe-address-toggle]");
-			if (modal && modal.hidden && toggle) {
+			var hasSavedCards = addressSelector.querySelector("[data-jluxe-address-card]");
+			if (modal && modal.hidden && toggle && hasSavedCards) {
 				var modalStatus = addressSelector.querySelector("[data-jluxe-address-status]");
 				toggle.click();
 				if (modalStatus) {
@@ -7024,6 +7036,11 @@ function jluxeEnhanceShopSort(root) {
 					modalStatus.classList.add("is-error");
 				}
 				return field.closest(".form-row") || field;
+			}
+			if (!hasSavedCards) {
+				var inlineIdentityField = document.querySelector('[data-jluxe-full-name="checkout"]') ||
+					document.querySelector("#billing_phone, #billing_state, #billing_city, #billing_address_1");
+				if (inlineIdentityField && !inlineIdentityField.closest("[hidden]")) return inlineIdentityField;
 			}
 			return field.closest(".form-row") || field;
 		}
@@ -7100,6 +7117,15 @@ function jluxeEnhanceShopSort(root) {
 	nextBtn.addEventListener("click", function () {
 		clearCheckoutFieldErrors();
 		var invalid = findFirstInvalidRequiredField();
+		if (invalid && invalid.closest && invalid.closest("[hidden]")) {
+			var addressSelector = document.querySelector("[data-jluxe-address-selector]");
+			var savedCard = addressSelector && addressSelector.querySelector("[data-jluxe-address-card]");
+			if (!savedCard && addressSelector) {
+				var inlineTarget = document.querySelector('[data-jluxe-full-name="checkout"]') || document.querySelector("#billing_phone, #billing_state, #billing_city, #billing_address_1");
+				var inlineStatus = addressSelector.querySelector("[data-jluxe-address-selection-status]");
+				invalid = inlineTarget && !inlineTarget.closest("[hidden]") ? inlineTarget : inlineStatus || addressSelector;
+			}
+		}
 		if (invalid) {
 			if (!(invalid.matches && invalid.matches("[data-jluxe-address-status], [data-jluxe-address-selection-status]"))) {
 				showCheckoutFieldError(invalid);

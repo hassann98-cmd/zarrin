@@ -1,27 +1,37 @@
 <?php
 /**
- * فرم اطلاعات ارسال. برخلاف تلاش اولیه (nest کردن فیلدها داخل divهای
- * گرید جدا)، این‌جا فیلدها flat می‌مونن و فقط با priority مرتب می‌شن؛
- * چیدمانِ ردیفی (استان|شهر|کدپستی، موبایل|تلفن‌ثابت) با flex-basis روی
- * خودِ هر .form-row (بر اساس id، در globals.css) پیاده می‌شه.
+ * Checkout billing fields stay flat at the form-row level so WooCommerce,
+ * WooCommerce Farsi, PWS, and address-i18n can keep managing their native controls.
+ * The one visible full-name input is mapped back to WooCommerce's canonical
+ * billing_first_name and billing_last_name POST keys before validation.
  *
- * دلیل: assets/js/frontend/address-i18n.js خودِ ووکامرس روی هر
- * بارگذاری/تغییر کشور تمام .form-row های داخل این wrapper رو
- * detach().appendTo(wrapper) می‌کنه — یعنی هر تودرتوییِ دستی رو از بین
- * می‌بره. پس چیدمان باید روی سطح خودِ فیلدهای flat پیاده بشه، نه با
- * <div> اضافه دور گروه‌هایی از فیلدها.
- *
- * برای هر فیلد همچنان از woocommerce_form_field() استفاده می‌شه (نه HTML
- * دستی) — چون افزونه‌ی «ووکامرس فارسی» با id های واقعی این فیلدها
- * (billing_state/billing_city) کار می‌کنه.
- *
- * @see woocommerce/templates/checkout/form-billing.php (نسخه‌ی اصلی)
- * @version 3.6.0
+ * @see woocommerce/templates/checkout/form-billing.php
+ * @version 3.7.0
  */
 
 defined( 'ABSPATH' ) || exit;
 
 $fields = $checkout->get_checkout_fields( 'billing' );
+$has_saved_addresses = function_exists( 'jluxe_checkout_has_saved_addresses' ) && jluxe_checkout_has_saved_addresses();
+$first_name = (string) $checkout->get_value( 'billing_first_name' );
+$last_name  = (string) $checkout->get_value( 'billing_last_name' );
+$full_name  = trim( $first_name . ' ' . $last_name );
+$full_name_required = ! empty( $fields['billing_first_name']['required'] ) || ! empty( $fields['billing_last_name']['required'] );
+if ( isset( $_POST['jluxe_billing_full_name'] ) && is_scalar( $_POST['jluxe_billing_full_name'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Refill checkout after WooCommerce validation.
+	$full_name = sanitize_text_field( wp_unslash( (string) $_POST['jluxe_billing_full_name'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+}
+if ( '' !== trim( $full_name ) && function_exists( 'jluxe_split_checkout_full_name' ) ) {
+	list( $posted_first_name, $posted_last_name ) = jluxe_split_checkout_full_name( $full_name );
+	$first_name = $posted_first_name;
+	$last_name  = $posted_last_name;
+}
+$billing_phone_value = (string) $checkout->get_value( 'billing_phone' );
+if ( '' === $billing_phone_value && is_user_logged_in() && function_exists( 'jluxe_checkout_identity_phone_from_meta' ) ) {
+	$billing_phone_value = jluxe_checkout_identity_phone_from_meta(
+		get_user_meta( get_current_user_id(), 'jluxe_phone', true ),
+		get_user_meta( get_current_user_id(), 'billing_phone', true )
+	);
+}
 uasort(
 	$fields,
 	function ( $a, $b ) {
@@ -31,7 +41,7 @@ uasort(
 ?>
 <div class="woocommerce-billing-fields">
 	<?php $billing_heading = jluxe_cart_checkout_copy( 'checkout_billing_heading', 'اطلاعات ارسال' ); ?>
-	<?php if ( '' !== trim( $billing_heading ) ) : ?>
+	<?php if ( ! is_user_logged_in() && '' !== trim( $billing_heading ) ) : ?>
 		<h3 class="mb-4 text-h3 text-foreground"><?php echo esc_html( $billing_heading ); ?></h3>
 	<?php endif; ?>
 
@@ -40,15 +50,28 @@ uasort(
 	<div class="woocommerce-billing-fields__field-wrapper jluxe-billing-grid">
 		<?php
 		foreach ( $fields as $key => $field ) {
-			// استان/شهر برای کاربر واردشده در بخش «آدرس تحویل» (آکاردئون آدرس
-			// جدید) رندر می‌شوند تا همان فیلدهای واقعی ووکامرس باشند؛ این‌جا
-			// تکرار نمی‌شوند. مهمان آن بخش را نمی‌بیند، پس فیلدها باید این‌جا
-			// رندر شوند — وگرنه چک‌اوت مهمان هیچ استان/شهری ندارد و همیشه
-			// در اعتبارسنجی ووکامرس می‌خورد.
-			if ( is_user_logged_in() && in_array( $key, array( 'billing_state', 'billing_city' ), true ) ) {
+			if ( 'billing_first_name' === $key ) {
+				?>
+				<p class="form-row form-row-wide validate-required jluxe-checkout-full-name-row" id="billing_full_name_field" data-priority="5">
+					<label for="jluxe_billing_full_name">نام و نام خانوادگی <abbr class="required" title="الزامی">*</abbr></label>
+					<span class="woocommerce-input-wrapper"><input type="text" class="input-text" name="jluxe_billing_full_name" id="jluxe_billing_full_name" value="<?php echo esc_attr( $full_name ); ?>" placeholder="مثلاً سارا محمدی" autocomplete="name" <?php echo $full_name_required ? 'required aria-required="true"' : 'aria-required="false"'; ?> data-jluxe-full-name="checkout" /></span>
+				</p>
+				<input type="hidden" class="input-hidden" name="billing_first_name" id="billing_first_name" value="<?php echo esc_attr( $first_name ); ?>" autocomplete="given-name" />
+				<input type="hidden" class="input-hidden" name="billing_last_name" id="billing_last_name" value="<?php echo esc_attr( $last_name ); ?>" autocomplete="family-name" />
+				<?php
 				continue;
 			}
-			woocommerce_form_field( $key, $field, $checkout->get_value( $key ) );
+			if ( in_array( $key, array( 'billing_last_name', 'billing_landline' ), true ) ) {
+				continue;
+			}
+			// With saved cards, native state/city controls are rendered once inside
+			// the address editor. First-address customers use the actual checkout
+			// fields here; JS moves their wrapper into the inline delivery section.
+			if ( $has_saved_addresses && in_array( $key, array( 'billing_state', 'billing_city' ), true ) ) {
+				continue;
+			}
+			$value = 'billing_phone' === $key ? $billing_phone_value : $checkout->get_value( $key );
+			woocommerce_form_field( $key, $field, $value );
 		}
 		?>
 	</div>

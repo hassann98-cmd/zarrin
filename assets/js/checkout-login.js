@@ -27,6 +27,42 @@
     return "";
   }
 
+  function splitFullName(value) {
+    var normalized = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+    var splitAt = normalized.indexOf(" ");
+    return splitAt < 0 ? [normalized, ""] : [normalized.slice(0, splitAt), normalized.slice(splitAt + 1).trim()];
+  }
+
+  function syncFullNameControl(input) {
+    if (!input) return;
+    var parts = splitFullName(input.value);
+    var modal = input.getAttribute("data-jluxe-full-name") === "modal";
+    var scope = modal ? input.closest("[data-jluxe-identity-wrapper]") : document;
+    var first = modal && scope ? scope.querySelector('[data-jluxe-identity-field="first_name"]') : field("billing_first_name");
+    var last = modal && scope ? scope.querySelector('[data-jluxe-identity-field="last_name"]') : field("billing_last_name");
+    if (first) first.value = parts[0];
+    if (last) last.value = parts[1];
+    var billingFirst = field("billing_first_name");
+    var billingLast = field("billing_last_name");
+    if (billingFirst && billingFirst !== first) billingFirst.value = parts[0];
+    if (billingLast && billingLast !== last) billingLast.value = parts[1];
+  }
+
+  function setCombinedName(scope, firstName, lastName) {
+    if (!scope) return;
+    var input = scope.querySelector('[data-jluxe-full-name="modal"], [data-jluxe-full-name="checkout"]');
+    if (input) input.value = [firstName, lastName].map(function (part) { return String(part || "").trim(); }).filter(Boolean).join(" ");
+  }
+
+  function revealOptionalGroupFor(input) {
+    var group = input && input.closest("[data-jluxe-optional-group]");
+    if (!group) return;
+    var button = document.querySelector('[data-jluxe-optional-toggle][aria-controls="' + group.id + '"]');
+    if (!button) return;
+    group.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+  }
+
   function mobileInputHasImmediateError(value) {
     var compact = asciiPhoneDigits(value).replace(/[\s()\-]+/g, "");
     return /[^0-9+]/.test(compact) || compact.length > 13 || compact.indexOf("+") > 0 || (compact.match(/\+/g) || []).length > 1;
@@ -303,8 +339,107 @@
     if (window.jQuery) window.jQuery(document.body).on("updated_checkout.jluxeAddressNoRefresh", bindTextFieldStops);
   }
 
+  function normalizeCheckoutMobileInput(input) {
+    if (!input) return;
+    var asciiValue = asciiPhoneDigits(input.value);
+    var normalized = normalizeMobile(asciiValue);
+    input.value = normalized || asciiValue;
+  }
+
+  function installCheckoutNameAndPhoneInputs() {
+    document.querySelectorAll('[data-jluxe-full-name]').forEach(syncFullNameControl);
+    document.querySelectorAll("form.checkout #billing_phone").forEach(normalizeCheckoutMobileInput);
+    document.addEventListener("input", function (event) {
+      var target = event.target;
+      if (target && target.matches && target.matches("[data-jluxe-full-name]")) syncFullNameControl(target);
+      if (target && target.id === "billing_phone") normalizeCheckoutMobileInput(target);
+    });
+    document.addEventListener("change", function (event) {
+      var target = event.target;
+      if (target && target.matches && target.matches("[data-jluxe-full-name]")) syncFullNameControl(target);
+      if (target && target.id === "billing_phone") normalizeCheckoutMobileInput(target);
+    });
+    document.addEventListener("submit", function (event) {
+      var formElement = event.target;
+      if (!formElement || !formElement.matches || !formElement.matches("form.checkout")) return;
+      formElement.querySelectorAll('[data-jluxe-full-name="checkout"]').forEach(syncFullNameControl);
+    }, true);
+  }
+
+  function installOptionalCheckoutFields() {
+    document.querySelectorAll("[data-jluxe-optional-group]").forEach(function (group) {
+      var button = document.querySelector('[data-jluxe-optional-toggle][aria-controls="' + group.id + '"]');
+      if (!button || button.dataset.jluxeOptionalBound === "1") return;
+      var hasValue = Array.prototype.some.call(group.querySelectorAll("input, textarea, select"), function (input) {
+        return String(input.value || "").trim() !== "";
+      });
+      var expanded = button.getAttribute("aria-expanded") === "true" || hasValue;
+      group.hidden = !expanded;
+      button.setAttribute("aria-expanded", expanded ? "true" : "false");
+      button.dataset.jluxeOptionalBound = "1";
+      button.addEventListener("click", function () {
+        var open = group.hidden;
+        group.hidden = !open;
+        button.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      group.addEventListener("input", function (event) {
+        if (!String((event.target || {}).value || "").trim()) return;
+        group.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+      });
+    });
+  }
+
+  function installCheckoutPostcodeDisclosure() {
+    var row = document.getElementById("billing_postcode_field");
+    if (!row || row.dataset.jluxePostcodeBound === "1") return;
+    row.dataset.jluxePostcodeBound = "1";
+    var input = row.querySelector("input");
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "jluxe-checkout-postcode-toggle";
+    button.textContent = "+ افزودن کد پستی (اختیاری)";
+    button.setAttribute("aria-expanded", "false");
+    row.parentNode.insertBefore(button, row);
+    var manuallyOpened = false;
+    function selectedMethodIsPostal() {
+      var selected = document.querySelector('input[name^="shipping_method"]:checked');
+      if (!selected) return false;
+      var rowText = selected.closest("li") ? selected.closest("li").textContent : "";
+      var label = selected.labels && selected.labels.length ? selected.labels[0] : null;
+      var text = [selected.value, rowText, label ? label.textContent : ""].join(" ").toLowerCase();
+      return /(?:\bpost(?:al)?\b|پست(?:ی)?)/i.test(text);
+    }
+    function refresh() {
+      var postal = selectedMethodIsPostal();
+      var hasValue = !!(input && String(input.value || "").trim());
+      var expanded = postal || manuallyOpened || hasValue;
+      row.hidden = !expanded;
+      row.classList.toggle("is-postal-required", postal);
+      button.hidden = postal;
+      button.setAttribute("aria-expanded", expanded ? "true" : "false");
+      if (postal) manuallyOpened = false;
+    }
+    button.addEventListener("click", function () {
+      manuallyOpened = row.hidden;
+      refresh();
+      if (!row.hidden && input) input.focus();
+    });
+    document.addEventListener("change", function (event) {
+      if (event.target && event.target.matches && event.target.matches('input[name^="shipping_method"]')) {
+        manuallyOpened = false;
+        refresh();
+      }
+    });
+    if (window.jQuery) window.jQuery(document.body).on("updated_checkout.jluxePostcodeDisclosure", refresh);
+    refresh();
+  }
+
   function init() {
     installCheckoutAddressThrottle();
+    installCheckoutNameAndPhoneInputs();
+    installOptionalCheckoutFields();
+    installCheckoutPostcodeDisclosure();
     var selector = document.querySelector("[data-jluxe-address-selector]");
     if (!selector) return;
 
@@ -317,6 +452,14 @@
     var formTitle = selector.querySelector("[data-jluxe-address-form-title]");
     var saveBtn = selector.querySelector("[data-jluxe-address-save]");
     var status = selector.querySelector("[data-jluxe-address-status]");
+    var inlineFields = selector.querySelector("[data-jluxe-inline-address-fields]");
+    var hasSavedCardsAtLoad = selector.querySelectorAll("[data-jluxe-address-card]").length > 0;
+    if (!hasSavedCardsAtLoad && inlineFields) {
+      var billingFieldWrapper = document.querySelector("#customer_details .woocommerce-billing-fields__field-wrapper");
+      if (billingFieldWrapper) inlineFields.appendChild(billingFieldWrapper);
+      selector.classList.add("is-inline-address-entry");
+      if (toggle) toggle.hidden = true;
+    }
     var config = window.JLUXE_CHECKOUT_ADDRESS || {};
 
     /* ---------- همگام‌سازی هویت (نام/نام خانوادگی/تلفن) با فرم تسویه‌حساب ---------- */
@@ -444,6 +587,7 @@
       var ph = identityField("phone");
       var fallbackPhone = String((field("billing_phone") || {}).value || (ph && ph.value) || "");
       if (ph) ph.value = String(address.phone || "").trim() || fallbackPhone;
+      setCombinedName(selector, fn ? fn.value : address.first_name, ln ? ln.value : address.last_name);
       var a1 = newField("address_1");
       if (a1) a1.value = address.address_1 || "";
       var pc = newField("postcode");
@@ -451,7 +595,10 @@
         pc.value = address.postcode || "";
       }
       var ll = newField("landline");
-      if (ll) ll.value = address.landline || "";
+      if (ll) {
+        ll.value = address.landline || "";
+        if (String(ll.value || "").trim()) revealOptionalGroupFor(ll);
+      }
       // Editing any saved address must load that record's own location, even
       // when a different card is currently selected. The province cascade runs
       // synchronously before the saved city is resolved against its options.
@@ -538,8 +685,7 @@
         : /شهر/.test(text) ? field("billing_city")
         : /کدپستی/.test(text) ? newField("postcode")
         : /تلفن|موبایل/.test(text) ? identityField("phone")
-        : /نام خانوادگی/.test(text) ? identityField("last_name")
-        : /نام/.test(text) ? identityField("first_name")
+        : /نام/.test(text) ? selector.querySelector('[data-jluxe-full-name="modal"]')
         : /آدرس/.test(text) ? newField("address_1") : null;
       if (target && target.focus) target.focus();
     }
@@ -554,6 +700,9 @@
         var current = field(entry.target);
         if (input && current && String(current.value || "").trim()) input.value = current.value;
       });
+      var first = identityField("first_name");
+      var last = identityField("last_name");
+      setCombinedName(selector, first && first.value, last && last.value);
     }
 
     function clearNewForm(keepLocation) {
@@ -588,17 +737,42 @@
       if (document.body) document.body.classList.toggle("jluxe-address-dialog-open", open);
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
       if (open) {
-        var stateField = field("billing_state");
-        if (stateField) stateField.focus();
-        else {
-          var firstFocusable = form.querySelector('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]');
-          if (firstFocusable) firstFocusable.focus();
-        }
+        var fullNameInput = form.querySelector('[data-jluxe-full-name="modal"]');
+        var modalPhone = identityField("phone");
+        var stateTrigger = selector.querySelector('[data-jluxe-location-trigger="state"]');
+        var emptyVisibleField = Array.prototype.slice.call(form.querySelectorAll('input:not([disabled]):not([type="hidden"]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled])')).find(function (input) {
+          return !input.hidden && !input.closest('[hidden]') && !input.closest('[aria-hidden="true"]') && !String(input.value || "").trim();
+        });
+        var focusTarget = fullNameInput && !String(fullNameInput.value || "").trim() ? fullNameInput
+          : modalPhone && !String(modalPhone.value || "").trim() ? modalPhone
+          : stateTrigger || emptyVisibleField || form.querySelector('button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]), a[href]');
+        if (focusTarget && typeof focusTarget.focus === "function") focusTarget.focus();
       } else {
         var returnFocus = modalOpener && modalOpener.isConnected ? modalOpener : toggle;
         modalOpener = null;
         if (returnFocus && typeof returnFocus.focus === "function") returnFocus.focus();
       }
+    }
+
+    function activateInlineAddressEditor() {
+      if (!inlineFields) return;
+      var billingWrapper = document.querySelector("#customer_details .woocommerce-billing-fields__field-wrapper");
+      var stateRow = form && form.querySelector("#billing_state_field");
+      var cityRow = form && form.querySelector("#billing_city_field");
+      if (billingWrapper) {
+        if (stateRow) billingWrapper.insertBefore(stateRow, billingWrapper.querySelector("#billing_address_1_field") || null);
+        if (cityRow) billingWrapper.insertBefore(cityRow, billingWrapper.querySelector("#billing_address_1_field") || null);
+        inlineFields.appendChild(billingWrapper);
+      }
+      inlineFields.hidden = false;
+      if (form) form.hidden = true;
+      if (modal) modal.hidden = true;
+      if (toggle) toggle.hidden = true;
+      if (document.body) {
+        document.body.classList.remove("jluxe-address-dialog-open");
+        document.body.classList.add("jluxe-checkout-no-saved-addresses");
+      }
+      selector.classList.add("is-inline-address-entry");
     }
 
     function closeAddressModal() {
@@ -676,7 +850,7 @@
         var activeSelect2 = document.activeElement && document.activeElement.closest && document.activeElement.closest(".select2-container--open");
         if (activeSelect2) return;
         var focusable = Array.prototype.slice.call(form.querySelectorAll(
-          'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
         )).filter(function (element) {
           return !element.closest("[hidden]") && element.getAttribute("aria-hidden") !== "true";
         });
@@ -722,6 +896,7 @@
         selected[entry.key] = value;
         setField(entry.target, value);
       });
+      setCombinedName(selector, selected.first_name, selected.last_name);
       return selected;
     }
 
@@ -756,6 +931,9 @@
 
     function collectNewAddress() {
       var data = {};
+      var fullNameInput = selector.querySelector('[data-jluxe-full-name="modal"]');
+      if (fullNameInput) syncFullNameControl(fullNameInput);
+      data.full_name = fullNameInput ? fullNameInput.value.trim() : "";
       // استان/شهر همان فیلدهای واقعی ووکامرس‌اند.
       var stateEl = field("billing_state");
       data.state = stateEl ? stateEl.value.trim() : "";
@@ -1036,7 +1214,7 @@
           }
           if (json.data.addresses.length === 0) {
             clearNewForm(false);
-            setFormOpen(true);
+            activateInlineAddressEditor();
           }
           showStatus("آدرس حذف شد.", false);
         } else if (json && json.data && json.data.message) {
@@ -1060,9 +1238,9 @@
         var data = collectNewAddress();
         // اعتبارسنجی سمت کلاینت: نام، نام خانوادگی، استان، شهر، موبایل و آدرس دقیق الزامی‌اند.
         if (!data.first_name || !data.last_name) {
-          showStatus("وارد کردن نام و نام خانوادگی الزامی است.", true);
-          var missingName = !data.first_name ? identityField("first_name") : identityField("last_name");
-          if (missingName) missingName.focus();
+          showStatus("لطفاً نام و نام خانوادگی کامل را وارد کنید.", true);
+          var fullNameInput = selector.querySelector('[data-jluxe-full-name="modal"]');
+          if (fullNameInput) fullNameInput.focus();
           return;
         }
         if (!data.state || !data.city) {
@@ -1124,6 +1302,8 @@
             json.data.addresses.forEach(function (entry, idx) {
               appendAddress(entry, idx === savedIdx);
             });
+            if (document.body) document.body.classList.remove("jluxe-checkout-no-saved-addresses");
+            if (inlineFields) inlineFields.hidden = true;
             clearNewForm(true);
             setFormOpen(false);
             locationBeforeModal = null;
@@ -1203,8 +1383,7 @@
         }
       }
     } else if (cards().length === 0) {
-      // مشتریِ بدون آدرس ذخیره‌شده می‌تواند همان ابتدا نشانی تازه وارد کند.
-      setFormOpen(true);
+      // The first-address checkout fields are rendered inline and never open a modal.
     }
   }
 

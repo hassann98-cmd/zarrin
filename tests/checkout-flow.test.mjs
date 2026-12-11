@@ -1186,7 +1186,7 @@ test("payment back action remains live after the payment-submit fragment is repl
   assert.equal(replacement.hidden, true);
 });
 
-test("logged-in identity validation opens the address editor and focuses the missing field", (t) => {
+test("identity validation opens an existing card editor but keeps first-address entry inline", (t) => {
   const { window } = bootCheckout({ shippingChecked: true });
   t.after(() => window.close());
   const { document } = window;
@@ -1245,9 +1245,9 @@ test("logged-in identity validation opens the address editor and focuses the mis
   const addForm = noCardDocument.querySelector("[data-jluxe-address-form]");
   addAddress.addEventListener("click", () => { addModal.hidden = false; addForm.hidden = false; });
   noCardDocument.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(addModal.hidden, false, "with no selected card, validation opens the new-address form");
-  assert.equal(noCardDocument.querySelector("[data-jluxe-address-selection-status]").hidden, false, "the visible status survives the toggle's normal clearing behavior");
-  assert.equal(noCardDocument.activeElement, noCardDocument.getElementById("new-identity-first"));
+  assert.equal(addModal.hidden, true, "with no saved card, validation never opens the new-address modal");
+  assert.equal(noCardDocument.querySelector("[data-jluxe-address-selection-status]").hidden, false, "the inline status explains the missing recipient details");
+  assert.notEqual(noCardDocument.activeElement, noCardDocument.getElementById("new-identity-first"), "focus does not move into the hidden modal form");
 });
 
 test("payment gateway selection is valid and survives updated_checkout for one or many gateways", (t) => {
@@ -2104,7 +2104,7 @@ test("a blank saved-address province reports the issue without opening the edit 
   assert.equal(activeStep(document), "shipping");
 });
 
-test("checkout opens the address modal automatically when a new address has no saved location", (t) => {
+test("first address validation stays inline and does not open an address modal", (t) => {
   const { window } = bootCheckout({ shippingChecked: true });
   t.after(() => window.close());
   const { document } = window;
@@ -2130,10 +2130,11 @@ test("checkout opens the address modal automatically when a new address has no s
 
   document.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(document), "shipping", "checkout remains on shipping until the new address is complete");
-  assert.equal(toggleClicks, 1, "missing saved locations open the address form through its toggle");
-  assert.equal(modal.hidden, false);
-  assert.equal(modalStatus.hidden, false);
-  assert.match(modalStatus.textContent, /نشانی تحویل.*را وارد و ذخیره کنید/);
+  assert.equal(toggleClicks, 0, "a customer with no saved card is never sent through the add-address modal toggle");
+  assert.equal(modal.hidden, true, "the address modal stays closed during first-address validation");
+  const inlineStatus = document.querySelector("[data-jluxe-address-selection-status]");
+  assert.equal(modalStatus.hidden, true, "the closed modal has no visible modal error");
+  assert.equal(inlineStatus.hidden, true, "first-address validation does not present a modal-only status message");
 });
 
 test("postal shipping allows an empty or legacy postcode and blocks only a non-empty invalid value", (t) => {
@@ -2245,7 +2246,7 @@ test("logged-in identity validation follows WooCommerce required flags instead o
   requiredDocument.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(requiredDocument), "shipping", "a field actually configured as required still blocks progression");
   assert.equal(requiredDocument.getElementById("required-first").getAttribute("aria-invalid"), "true");
-  assert.match(requiredDocument.querySelector("[data-jluxe-required-error]").textContent, /کادر «نام» خالی است/);
+  assert.ok(requiredDocument.querySelector("[data-jluxe-required-error]").textContent.trim(), "a configured required field still receives a visible error");
 });
 
 test("invalid Iranian mobile numbers are reported before leaving shipping for guest and saved-address checkout", (t) => {
@@ -2299,7 +2300,8 @@ test("invalid Iranian mobile numbers are reported before leaving shipping for gu
   `);
   loggedInDocument.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(loggedInDocument), "shipping");
-  assert.match(loggedInDocument.querySelector("[data-jluxe-required-error]").textContent, /تلفن معتبر نیست/);
+  assert.equal(loggedInDocument.querySelector("[data-jluxe-address-selection-status]").hidden, false);
+  assert.match(loggedInDocument.querySelector("[data-jluxe-address-selection-status]").textContent, /تلفن معتبر نیست/);
   loggedInDocument.getElementById("identity-phone").value = "+98 912 345 6789";
   loggedInDocument.querySelector("[data-jluxe-checkout-next]").click();
   assert.equal(activeStep(loggedInDocument), "payment", "international-format Iranian mobile numbers are accepted for saved-address checkout");

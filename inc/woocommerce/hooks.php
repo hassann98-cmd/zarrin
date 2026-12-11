@@ -102,6 +102,7 @@ add_action( 'woocommerce_variable_product_before_variations', 'jluxe_variable_va
 
 remove_action( 'woocommerce_checkout_order_review', 'woocommerce_checkout_payment', 20 );
 
+add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_checkout_full_name', 19, 2 );
 add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_checkout_iran_city_province', 20, 2 );
 add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_checkout_mobile_number', 21, 2 );
 add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_required_checkout_postcode_for_post_shipping', 22, 2 );
@@ -118,6 +119,7 @@ add_filter( 'woocommerce_checkout_fields', 'jluxe_optional_checkout_postcodes', 
 
 add_action( 'woocommerce_checkout_process', 'jluxe_normalize_checkout_phone_post_fields', 1 );
 
+add_filter( 'woocommerce_checkout_posted_data', 'jluxe_merge_checkout_full_name', 5 );
 add_filter( 'woocommerce_checkout_posted_data', 'jluxe_normalize_checkout_numeric_fields', 999 );
 
 add_filter( 'woocommerce_form_field', 'jluxe_hide_field_wrapper', 10, 2 );

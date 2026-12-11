@@ -931,24 +931,20 @@ function jluxe_billing_fields( array $fields ): array {
 
 	if ( isset( $fields['billing']['billing_first_name'] ) ) {
 		$fields['billing']['billing_first_name']['priority'] = 5;
+		$fields['billing']['billing_first_name']['required'] = true;
 	}
 	if ( isset( $fields['billing']['billing_last_name'] ) ) {
 		$fields['billing']['billing_last_name']['priority'] = 6;
+		$fields['billing']['billing_last_name']['required'] = true;
 	}
 
 	// ایمیل از checkout حذف شده (درخواست کاربر) — کد پستی جای آن قرار می‌گیرد.
 	unset( $fields['billing']['billing_email'] );
 
-	// استان/شهر/کدپستی — یک ردیفِ ۳ستونه در دسکتاپ (طبق طراحی تأییدشده).
-	// چون assets/js/frontend/address-i18n.js ووکامرس همه‌ی .form-row رو
-	// روی هر بارگذاری/تغییر کشور به‌صورت flat و بر اساس priority دوباره
-	// می‌چینه (rows.detach().appendTo(wrapper)) — نمی‌شه این‌ها رو داخل یک
-	// <div> جدا nest کرد، چون همون اسکریپت اون تو در تو بودن رو از بین
-	// می‌بره. راه‌حل: فیلدها flat می‌مونن، priority پشت‌سرهم می‌گیرن، و
-	// چیدمانِ سه‌ستونه/دوستونه با flex-basis روی خودِ .form-row (بر اساس id)
-	// در globals.css پیاده می‌شه، نه با تودرتو کردن DOM.
+	// The real WooCommerce province and city controls stay flat so address-i18n,
+	// WooCommerce Farsi, and PWS can continue to discover and rebuild them.
 	if ( isset( $fields['billing']['billing_state'] ) ) {
-		$fields['billing']['billing_state']['priority']    = 25;
+		$fields['billing']['billing_state']['priority']    = 20;
 		$fields['billing']['billing_state']['required']    = true;
 		$fields['billing']['billing_state']['autocomplete'] = 'new-password';
 	}
@@ -959,7 +955,7 @@ function jluxe_billing_fields( array $fields ): array {
 		$current_city = isset( $_POST['billing_city'] ) && is_scalar( $_POST['billing_city'] )
 			? sanitize_text_field( wp_unslash( (string) $_POST['billing_city'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read only to refill the checkout after WooCommerce validation.
 			: '';
-		$fields['billing']['billing_city']['priority']     = 26;
+		$fields['billing']['billing_city']['priority']     = 25;
 		$fields['billing']['billing_city']['required']     = true;
 		$fields['billing']['billing_city']['autocomplete'] = 'new-password';
 		$fields['billing']['billing_city']['type']         = 'select';
@@ -995,18 +991,20 @@ function jluxe_billing_fields( array $fields ): array {
 		}
 	}
 	if ( isset( $fields['billing']['billing_postcode'] ) ) {
-		// کد پستی جای ایمیل (priority 16) و تمام‌عرض قرار می‌گیرد.
-		$fields['billing']['billing_postcode']['priority']    = 16;
+		// Optional postcode follows the address; JS expands it for postal carriers.
+		$fields['billing']['billing_postcode']['priority']    = 40;
 		$fields['billing']['billing_postcode']['required']    = false;
-		$fields['billing']['billing_postcode']['placeholder'] = '';
-		$fields['billing']['billing_postcode']['class']       = array( 'form-row-wide' );
+		$fields['billing']['billing_postcode']['label']       = 'کد پستی';
+		$fields['billing']['billing_postcode']['placeholder'] = 'کد پستی';
+		$fields['billing']['billing_postcode']['class']       = array( 'form-row-wide', 'jluxe-checkout-postcode-row' );
 	}
 
 	if ( isset( $fields['billing']['billing_phone'] ) ) {
 		// موبایل در تنظیمات پیش‌فرض الزامی است؛ فیلترِ نهاییِ checkout در
 		// priority 999 همین وضعیت را طبقِ checkbox مدیر قابل خاموش‌کردن می‌کند.
-		$fields['billing']['billing_phone']['label']    = jluxe_cart_checkout_required_copy( 'checkout_phone_label', 'موبایل' );
-		$fields['billing']['billing_phone']['priority'] = 15;
+		$fields['billing']['billing_phone']['label']    = 'شماره موبایل';
+		$fields['billing']['billing_phone']['priority'] = 10;
+		$fields['billing']['billing_phone']['autocomplete'] = 'tel';
 		$fields['billing']['billing_phone']['required'] = true;
 		$phone_attributes = isset( $fields['billing']['billing_phone']['custom_attributes'] ) && is_array( $fields['billing']['billing_phone']['custom_attributes'] )
 			? $fields['billing']['billing_phone']['custom_attributes']
@@ -1027,9 +1025,10 @@ function jluxe_billing_fields( array $fields ): array {
 	$fields['billing']['billing_landline'] = array(
 		'label'        => jluxe_cart_checkout_required_copy( 'checkout_landline_label', 'تلفن ثابت' ),
 		'required'     => false,
-		'priority'     => 55,
+		'priority'     => 50,
 		'type'              => 'tel',
 		'autocomplete'      => 'tel',
+		'class'            => array( 'form-row-wide', 'jluxe-checkout-optional-field' ),
 		'custom_attributes' => array(
 			'inputmode' => 'tel',
 			'dir'       => 'ltr',
@@ -1046,8 +1045,12 @@ function jluxe_billing_fields( array $fields ): array {
 	}
 
 	if ( isset( $fields['billing']['billing_address_1'] ) ) {
-		$fields['billing']['billing_address_1']['priority'] = 50;
-		$fields['billing']['billing_address_1']['class']    = array( 'form-row-wide' );
+		$fields['billing']['billing_address_1']['priority']    = 30;
+		$fields['billing']['billing_address_1']['type']        = 'textarea';
+		$fields['billing']['billing_address_1']['rows']        = 2;
+		$fields['billing']['billing_address_1']['label']       = 'آدرس دقیق تحویل';
+		$fields['billing']['billing_address_1']['placeholder'] = 'خیابان، کوچه، پلاک، واحد';
+		$fields['billing']['billing_address_1']['class']       = array( 'form-row-wide' );
 	}
 	// «آدرس» طبق طراحی تأییدشده یک فیلد تکه؛ خط دومِ آدرس (اختیاری) حذف می‌شه.
 	if ( isset( $fields['billing']['billing_address_2'] ) ) {
@@ -1219,7 +1222,7 @@ function jluxe_account_edit_address_country_value( $value, string $key, string $
  * پیش از ذخیره بررسی می‌شود تا مقدار ناقص وارد سفارش نشود.
  */
 function jluxe_optional_checkout_postcodes( array $fields ): array {
-	$postcode_placeholder = 'برای ارسال پستی کد پستی الزامی می‌باشد';
+	$postcode_placeholder = 'کد پستی (اختیاری)';
 	$field_requirements = array(
 		'first_name' => 'require_first_name',
 		'last_name'  => 'require_last_name',
@@ -1261,7 +1264,7 @@ function jluxe_optional_checkout_postcodes( array $fields ): array {
 		$fields[ $address_type ][ $key ]['autocomplete'] = 'postal-code';
 		$fields[ $address_type ][ $key ]['required']    = false;
 		$fields[ $address_type ][ $key ]['placeholder'] = $postcode_placeholder;
-		$fields[ $address_type ][ $key ]['label']       = 'کد پستی (اختیاری — برای ارسال پستی کد پستی الزامی می‌باشد)';
+		$fields[ $address_type ][ $key ]['label']       = 'کد پستی';
 		$custom_attributes = isset( $fields[ $address_type ][ $key ]['custom_attributes'] ) && is_array( $fields[ $address_type ][ $key ]['custom_attributes'] )
 			? $fields[ $address_type ][ $key ]['custom_attributes']
 			: array();
@@ -1338,6 +1341,45 @@ function jluxe_normalize_checkout_phone_post_fields(): void {
 	}
 }
 
+/** Split the single visible checkout name into WooCommerce's stable first/last fields. */
+function jluxe_split_checkout_full_name( string $full_name ): array {
+	$full_name = trim( preg_replace( '/\s+/u', ' ', sanitize_text_field( $full_name ) ) );
+	if ( '' === $full_name ) {
+		return array( '', '' );
+	}
+	$parts = preg_split( '/\s/u', $full_name, 2 );
+	return array( (string) ( $parts[0] ?? '' ), trim( (string) ( $parts[1] ?? '' ) ) );
+}
+
+/** Populate canonical WooCommerce fields before validation and order creation. */
+function jluxe_merge_checkout_full_name( array $data ): array {
+	if ( ! isset( $_POST['jluxe_billing_full_name'] ) || ! is_scalar( $_POST['jluxe_billing_full_name'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read only checkout form value; WooCommerce validates the request nonce.
+		return $data;
+	}
+	$raw_name = sanitize_text_field( wp_unslash( (string) $_POST['jluxe_billing_full_name'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	if ( '' === trim( $raw_name ) ) {
+		return $data;
+	}
+	list( $first_name, $last_name ) = jluxe_split_checkout_full_name( $raw_name );
+	$data['billing_first_name'] = $first_name;
+	$data['billing_last_name']  = $last_name;
+	$_POST['billing_first_name'] = $first_name;
+	$_POST['billing_last_name']  = $last_name;
+	return $data;
+}
+
+/** Give a clear error for a one-word name before WooCommerce can create an order. */
+function jluxe_validate_checkout_full_name( array $data, $errors ): void {
+	if ( ! isset( $_POST['jluxe_billing_full_name'] ) || ! is_scalar( $_POST['jluxe_billing_full_name'] ) || ! is_object( $errors ) || ! method_exists( $errors, 'add' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read only checkout form value; WooCommerce validates the request nonce.
+		return;
+	}
+	$raw_name = sanitize_text_field( wp_unslash( (string) $_POST['jluxe_billing_full_name'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	list( $first_name, $last_name ) = jluxe_split_checkout_full_name( $raw_name );
+	if ( '' !== trim( $raw_name ) && ( '' === $first_name || '' === $last_name ) ) {
+		$errors->add( 'jluxe_full_name_required', 'لطفاً نام و نام خانوادگی کامل را وارد کنید.', array( 'id' => 'jluxe_billing_full_name' ) );
+	}
+}
+
 /** Normalize checkout postal/contact digits before WooCommerce validation and order/customer persistence. */
 function jluxe_normalize_checkout_numeric_fields( array $data ): array {
 	foreach ( array( 'billing_postcode', 'shipping_postcode', 'billing_phone', 'shipping_phone', 'billing_landline' ) as $key ) {
@@ -1392,7 +1434,7 @@ function jluxe_order_notes_field( array $fields ): array {
 	if ( isset( $fields['order']['order_comments'] ) ) {
 		$fields['order']['order_comments']['label']       = jluxe_cart_checkout_required_copy( 'checkout_order_notes_label', 'توضیحات سفارش' );
 		$fields['order']['order_comments']['placeholder']  = jluxe_cart_checkout_copy( 'checkout_order_notes_placeholder', 'توضیحی که نیاز است در رابطه با سفارش بیان کنید' );
-		$fields['order']['order_comments']['class']        = array( 'form-row-wide' );
+		$fields['order']['order_comments']['class']        = array( 'form-row-wide', 'jluxe-checkout-optional-field' );
 	}
 	return $fields;
 }

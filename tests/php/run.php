@@ -10197,7 +10197,7 @@ check(
 );
 
 // R276/R309 — optional postal codes, native placeholder guidance, shared responsive actions, and tidy shipping-rate cards.
-$r276_postcode_placeholder = 'برای ارسال پستی کد پستی الزامی می‌باشد';
+$r276_postcode_placeholder = 'کد پستی (اختیاری)';
 $r276_postcode_fields = jluxe_optional_checkout_postcodes(
 	array(
 		'billing' => array(
@@ -10445,6 +10445,46 @@ check(
 	'R564 deleting the billing address clears address data but retains the billing contact phone'
 );
 $GLOBALS['authenticated_user'] = $r564_previous_user;
+$_POST = array();
+
+// R610 — one visible full-name input is split into the canonical WooCommerce fields before validation.
+$_POST = array( 'jluxe_billing_full_name' => 'سارا محمدی رضایی' );
+$r610_full_name_data = jluxe_merge_checkout_full_name( array( 'billing_first_name' => '', 'billing_last_name' => '' ) );
+$r610_full_name_errors = new class() {
+	public $items = array();
+	public function add( $code, $message, $data = array() ): void { $this->items[] = array( $code, $message, $data ); }
+};
+$_POST['jluxe_billing_full_name'] = 'سارا';
+jluxe_validate_checkout_full_name( array(), $r610_full_name_errors );
+check(
+	'سارا' === ( $r610_full_name_data['billing_first_name'] ?? '' ) &&
+	'محمدی رضایی' === ( $r610_full_name_data['billing_last_name'] ?? '' ) &&
+	'سارا' === ( $_POST['billing_first_name'] ?? '' ) &&
+	'محمدی رضایی' === ( $_POST['billing_last_name'] ?? '' ) &&
+	'لطفاً نام و نام خانوادگی کامل را وارد کنید.' === ( $r610_full_name_errors->items[0][1] ?? '' ),
+	'R610 a single full-name field maps the first word and remaining family name to Woo fields and rejects a one-word name with friendly copy'
+);
+$_POST = array();
+
+// R610 — a logged-in first-address checkout is stored as a reusable address after successful customer-meta processing.
+$r610_previous_user = $GLOBALS['authenticated_user'] ?? 0;
+$r610_user_id = 456789;
+$GLOBALS['authenticated_user'] = $r610_user_id;
+$_POST = array( 'jluxe_inline_address' => '1' );
+jluxe_save_inline_checkout_address( $r610_user_id, array(
+	'billing_first_name' => 'سارا', 'billing_last_name' => 'محمدی', 'billing_phone' => '09123456789',
+	'billing_state' => 'THR', 'billing_city' => 'تهران', 'billing_address_1' => 'خیابان نمونه، پلاک ۱',
+	'billing_postcode' => '', 'billing_landline' => '',
+) );
+$r610_saved_inline_addresses = get_user_meta( $r610_user_id, 'jluxe_saved_addresses', true );
+check(
+	is_array( $r610_saved_inline_addresses ) && count( $r610_saved_inline_addresses ) === 1 &&
+	'سارا' === ( $r610_saved_inline_addresses[0]['first_name'] ?? '' ) &&
+	'محمدی' === ( $r610_saved_inline_addresses[0]['last_name'] ?? '' ) &&
+	'خیابان نمونه، پلاک ۱' === ( $r610_saved_inline_addresses[0]['address_1'] ?? '' ),
+	'R610 authenticated inline checkout persists the completed recipient/address in jluxe_saved_addresses for the next purchase'
+);
+$GLOBALS['authenticated_user'] = $r610_previous_user;
 $_POST = array();
 
 // R562 — checkout address edits preserve unrelated account defaults and migrate DSN records in place.
@@ -10712,8 +10752,8 @@ check(
 	'' === ( $r307_loaded_addresses[0]['address']['postcode'] ?? null ) &&
 	false === $r307_postcode_fields['billing']['billing_postcode']['required'] &&
 	false === $r307_postcode_fields['shipping']['shipping_postcode']['required'] &&
-	'برای ارسال پستی کد پستی الزامی می‌باشد' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
-	'کد پستی (اختیاری — برای ارسال پستی کد پستی الزامی می‌باشد)' === $r307_postcode_fields['billing']['billing_postcode']['label'] &&
+	'کد پستی (اختیاری)' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
+	'کد پستی' === $r307_postcode_fields['billing']['billing_postcode']['label'] &&
 	! function_exists( 'jluxe_render_unknown_postcode_checkbox' ) &&
 	false === strpos( (string) $r307_form_checkout, 'jluxe-unknown-postcode' ) &&
 	false === strpos( (string) $r307_checkout_login, 'jluxe-unknown-postcode-checkbox' ),
@@ -10766,9 +10806,9 @@ check(
 	true === $r308_optional_fields['shipping']['shipping_city']['required'] &&
 	false === $r308_optional_fields['billing']['billing_postcode']['required'] &&
 	false === $r308_optional_fields['shipping']['shipping_postcode']['required'] &&
-	'برای ارسال پستی کد پستی الزامی می‌باشد' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
-	'برای ارسال پستی کد پستی الزامی می‌باشد' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
-	'کد پستی (اختیاری — برای ارسال پستی کد پستی الزامی می‌باشد)' === $r308_optional_fields['billing']['billing_postcode']['label'] &&
+	'کد پستی (اختیاری)' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
+	'کد پستی (اختیاری)' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
+	'کد پستی' === $r308_optional_fields['billing']['billing_postcode']['label'] &&
 	! isset( $r308_optional_fields['billing']['billing_postcode']['description'] ) &&
 	! isset( $r308_optional_fields['shipping']['shipping_postcode']['description'] ) &&
 	16 === $r308_optional_fields['billing']['billing_phone']['custom_attributes']['maxlength'] &&
