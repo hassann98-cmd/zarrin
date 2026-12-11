@@ -599,7 +599,9 @@ body.woocommerce-checkout .jluxe-checkout-optional-group {
 body.woocommerce-checkout #billing_full_name_field,
 body.woocommerce-checkout #billing_phone_field,
 body.woocommerce-checkout #billing_address_1_field,
-body.woocommerce-checkout #billing_postcode_field { flex: 1 1 100%; min-width: 0; }
+body.woocommerce-checkout #billing_postcode_field,
+body.woocommerce-checkout .jluxe-billing-grid > .jluxe-checkout-postcode-toggle-row { flex: 1 1 100%; min-width: 0; }
+body.woocommerce-checkout .jluxe-checkout-postcode-toggle-row { margin: 0; }
 body.woocommerce-checkout #billing_state_field,
 body.woocommerce-checkout #billing_city_field { flex: 1 1 calc(50% - 0.375rem); min-width: 0; }
 body.woocommerce-checkout #billing_postcode_field.is-postal-required {

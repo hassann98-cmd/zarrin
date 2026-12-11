@@ -1429,7 +1429,9 @@ body.woocommerce-checkout:not(.jluxe-design-neumorphism) input.shipping_method:c
 body.woocommerce-checkout .jluxe-billing-grid > #billing_full_name_field,
 body.woocommerce-checkout .jluxe-billing-grid > #billing_phone_field,
 body.woocommerce-checkout .jluxe-billing-grid > #billing_address_1_field,
-body.woocommerce-checkout .jluxe-billing-grid > #billing_postcode_field { flex: 1 1 100%; min-width: 0; }
+body.woocommerce-checkout .jluxe-billing-grid > #billing_postcode_field,
+body.woocommerce-checkout .jluxe-billing-grid > .jluxe-checkout-postcode-toggle-row { flex: 1 1 100%; min-width: 0; }
+body.woocommerce-checkout .jluxe-billing-grid > .jluxe-checkout-postcode-toggle-row { margin: 0; }
 body.woocommerce-checkout .jluxe-billing-grid > #billing_state_field,
 body.woocommerce-checkout .jluxe-billing-grid > #billing_city_field { flex: 1 1 calc(50% - 0.375rem); min-width: 0; }
 body.woocommerce-checkout .woocommerce-additional-fields .jluxe-checkout-optional-group[hidden],

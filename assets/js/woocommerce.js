@@ -2259,7 +2259,7 @@ function jluxeEnhanceShopSort(root) {
 			// WooCommerce keeps its checkout form object private. Gate the public
 			// event before wc-checkout's ready handler can start update_order_review.
 			window.jQuery(document.body).on("update_checkout.jluxeProvinceCityGate", function (event) {
-				if (!applyingSavedLocation && stateAwaitingCitySelection) {
+				if (applyingSavedLocation || (stateAwaitingCitySelection && !captureCity())) {
 					event.stopImmediatePropagation();
 					event.stopPropagation();
 				}

@@ -394,6 +394,11 @@ test("checkout login CSS matches theme tokens and keeps province/city SelectWoo 
   assert.match(css, /z-index: 100002 !important/);
   assert.match(css, /body\.woocommerce-checkout form\.checkout :is\(input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="hidden"\]\), select, textarea\)[\s\S]*?font-size: 16px !important/);
   assert.match(css, /body\.woocommerce-checkout \.select2-container--open \.select2-search__field\s*\{\s*font-size: 16px !important/);
+  const routeCss = read("src/styles/route-cart-checkout.css");
+  for (const stylesheet of [css, routeCss]) {
+    assert.match(stylesheet, /#billing_postcode_field,\s*(?:body\.woocommerce-checkout \.jluxe-billing-grid > )?\.jluxe-checkout-postcode-toggle-row\s*\{\s*flex: 1 1 100%;\s*min-width: 0;/);
+    assert.match(stylesheet, /\.jluxe-checkout-postcode-toggle-row\s*\{\s*margin: 0;/);
+  }
 });
 
 test("save AJAX handler forwards address_id so edits update in place instead of duplicating", () => {

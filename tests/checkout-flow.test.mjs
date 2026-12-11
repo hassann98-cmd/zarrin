@@ -224,6 +224,12 @@ test("saved location picker retains numeric transport IDs, readable names, and e
   let refreshCount = 0;
   let stateChanges = 0;
   let cityChanges = 0;
+  const checkoutForm = window.document.querySelector("form.checkout");
+  checkoutForm.addEventListener("change", (event) => {
+    if (event.target.id === "billing_state" || event.target.id === "billing_city") {
+      window.jQuery(window.document.body).trigger("update_checkout");
+    }
+  });
   window.jQuery(window.document.body).on("update_checkout", () => { refreshCount += 1; });
   window.document.getElementById("billing_state").addEventListener("change", () => { stateChanges += 1; });
   window.document.getElementById("billing_city").addEventListener("change", () => { cityChanges += 1; });
