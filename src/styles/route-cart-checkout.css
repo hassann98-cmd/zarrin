@@ -306,7 +306,7 @@ body.woocommerce-cart [data-jluxe-cart-pending] {
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   width: min(100%, 720px);
-  margin-inline: auto;
+  margin: 0 auto;
   align-items: start;
   direction: rtl;
   list-style: none;
@@ -949,6 +949,9 @@ body.woocommerce-checkout .jluxe-checkout-action-row :is(.jluxe-checkout-action-
   min-height: 48px;
 }
 .jluxe-checkout-step-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
   margin-block-start: 1rem;
 }
 .jluxe-checkout-step-actions[hidden], .jluxe-checkout-place-order-row [hidden] {
@@ -1566,8 +1569,15 @@ body.woocommerce-checkout .jluxe-checkout-step-summary button {
 }
 .jluxe-checkout-step__circle { padding: 0; font: inherit; cursor: pointer; }
 .jluxe-checkout-step__circle:disabled { cursor: default; }
-.jluxe-checkout-step[data-jluxe-step-state="done"] .jluxe-checkout-step__circle { background: hsl(var(--success)); color: white; }
-.jluxe-checkout-step[data-jluxe-step-state="active"] .jluxe-checkout-step__circle { background: hsl(var(--surface)); color: hsl(var(--primary)); }
+.jluxe-checkout-step[data-jluxe-step-state="done"] .jluxe-checkout-step__circle { border: 2px solid hsl(var(--success)); background: hsl(var(--success)); color: hsl(var(--success-foreground, 0 0% 100%)); }
+.jluxe-checkout-step[data-jluxe-step-state="active"] .jluxe-checkout-step__circle { border: 2px solid hsl(var(--primary)); background: hsl(var(--surface)); color: hsl(var(--primary)); }
+.jluxe-checkout-step[data-jluxe-step-state="pending"] .jluxe-checkout-step__circle { border: 2px solid hsl(var(--border)); background: hsl(var(--surface)); color: hsl(var(--text-muted)); }
+.jluxe-checkout-step[data-jluxe-step-state="error"] .jluxe-checkout-step__circle { border: 2px solid hsl(var(--error)); background: hsl(var(--error)); color: hsl(var(--error-foreground, 0 0% 100%)); }
+.jluxe-checkout-step[data-jluxe-step-state="done"] .jluxe-checkout-step__label { color: hsl(var(--success)); }
+.jluxe-checkout-step[data-jluxe-step-state="active"] .jluxe-checkout-step__label { color: hsl(var(--primary)); font-weight: 700; }
+.jluxe-checkout-step[data-jluxe-step-state="pending"] .jluxe-checkout-step__label { color: hsl(var(--text-muted)); }
+.jluxe-checkout-step[data-jluxe-step-state="error"] .jluxe-checkout-step__label { color: hsl(var(--error)); }
+.jluxe-checkout-step[data-jluxe-step-state] .jluxe-checkout-step__circle { border-style: solid; border-width: 2px; }
 .jluxe-checkout-cart-stage { display: grid; gap: 1rem; }
 .jluxe-checkout-cart-items { display: grid; gap: 0.75rem; }
 .jluxe-checkout-cart-item { display: flex; gap: 0.875rem; padding: 0.875rem; border: 1px solid hsl(var(--border)); border-radius: 1rem; background: hsl(var(--surface)); }
@@ -1589,13 +1599,10 @@ body.woocommerce-checkout .jluxe-checkout-step-summary button {
 .jluxe-mobile-step-total { display: none; }
 @media (max-width: 767.98px) {
   body.woocommerce-checkout .jluxe-checkout-layout { padding-block-end: calc(13rem + env(safe-area-inset-bottom, 0px)); }
-  body.woocommerce-checkout .jluxe-checkout-step-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   body.woocommerce-checkout .jluxe-checkout-step-actions > .jluxe-mobile-step-total { grid-column: 1 / -1; }
   body.woocommerce-checkout .jluxe-mobile-step-total { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; padding: 0.25rem 0.1rem 0.35rem; color: hsl(var(--text-secondary)); font-size: 0.8rem; }
   body.woocommerce-checkout .jluxe-mobile-step-total strong { color: hsl(var(--foreground)); font-size: 1rem; }
   body.woocommerce-checkout .jluxe-checkout-step-actions > .jluxe-checkout-action-button { min-height: 2.9rem; }
-  body.woocommerce-checkout #jluxe-payment-submit .jluxe-checkout-place-order-slot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; }
-  body.woocommerce-checkout #jluxe-payment-submit .jluxe-checkout-place-order-slot > * { min-width: 0; padding-inline: 0.4rem; white-space: normal; }
 }
 @media (max-width: 400px) {
   .jluxe-checkout-step__label { font-size: 0.56rem; }

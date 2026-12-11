@@ -6367,7 +6367,7 @@ function jluxeEnhanceShopSort(root) {
 	var checkoutStepNames = ["cart", "address", "shipping", "payment"];
 	var currentCheckoutStep = checkoutRoot && checkoutRoot.getAttribute("data-jluxe-initial-step") === "cart" ? "cart" : "address";
 	var checkoutCartMutationPending = false;
-	var checkoutHistoryBackTarget = null;
+	var postcodeMirrorActive = false;
 
 	function getCheckoutCopy(key, fallback) {
 		var value = checkoutCopy[key];
@@ -6474,6 +6474,8 @@ function jluxeEnhanceShopSort(root) {
 			if (checkoutRefreshPending) placeOrderButton.setAttribute("aria-busy", "true");
 			else placeOrderButton.removeAttribute("aria-busy");
 		}
+		var paymentSubmit = document.getElementById("jluxe-payment-submit");
+		if (paymentSubmit) paymentSubmit.hidden = currentCheckoutStep !== "payment";
 		var backButton = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
 		if (backButton) backButton.hidden = currentCheckoutStep !== "payment";
 		var paymentError = document.querySelector("[data-jluxe-payment-error]");
@@ -7028,7 +7030,8 @@ function jluxeEnhanceShopSort(root) {
 		var selectedLabel = shippingLabel ? shippingLabel.textContent : "";
 		var selectedValue = shipping ? String(shipping.value || "") : "";
 		var isPost = /پست|پیشتاز|post|pishtaz/i.test(selectedLabel + " " + selectedValue);
-		if (wrap) wrap.hidden = !(isPost && postcode && !String(postcode.value || "").trim());
+		postcodeMirrorActive = currentCheckoutStep === "shipping" && isPost;
+		if (wrap) wrap.hidden = !(isPost && postcode && (postcodeMirrorActive || !String(postcode.value || "").trim()));
 		if (mirror && postcode && mirror.value !== postcode.value) mirror.value = postcode.value;
 	}
 
@@ -7057,18 +7060,8 @@ function jluxeEnhanceShopSort(root) {
 	}
 
 	function navigateBackToCheckoutStep(step) {
-		var currentIndex = checkoutStepNames.indexOf(currentCheckoutStep);
 		var targetIndex = checkoutStepNames.indexOf(step);
 		if (targetIndex < 0) return;
-		if (window.history && window.history.back && currentIndex > targetIndex && window.history.state && window.history.state.jluxeCheckoutStep === currentCheckoutStep) {
-			checkoutHistoryBackTarget = step;
-			setCheckoutStep(step, false);
-			var backUrl = new URL(window.location.href);
-			backUrl.searchParams.set("step", step);
-			window.history.replaceState({ jluxeCheckoutStep: step }, "", backUrl.toString());
-			window.history.back();
-			return;
-		}
 		setCheckoutStep(step, true);
 	}
 
@@ -7089,6 +7082,27 @@ function jluxeEnhanceShopSort(root) {
 		return true;
 	}
 
+	function showCheckoutPostcodeMirrorIssue() {
+		var mirrorWrap = document.querySelector("[data-jluxe-postcode-mirror-wrap]");
+		var mirror = document.querySelector("[data-jluxe-postcode-mirror]");
+		var mirrorInput = document.getElementById("jluxe-step-postcode");
+		var mirrorContainer = mirrorInput && mirrorInput.closest(".jluxe-checkout-step-postcode");
+		if (!postcodeMirrorActive || !mirrorWrap || mirrorWrap.hidden || !mirror || !mirrorContainer) return false;
+		var mirrorError = mirrorContainer.querySelector("[data-jluxe-postcode-error]");
+		if (!mirrorError) {
+			mirrorError = document.createElement("p");
+			mirrorError.setAttribute("data-jluxe-postcode-error", "");
+			mirrorError.setAttribute("role", "alert");
+			mirrorError.className = "jluxe-checkout-required-error";
+			mirrorContainer.appendChild(mirrorError);
+		}
+		mirrorError.textContent = "کدپستی باید ۱۰ رقم باشد.";
+		mirror.setAttribute("aria-invalid", "true");
+		mirrorContainer.scrollIntoView({ behavior: "smooth", block: "center" });
+		mirror.focus();
+		return true;
+	}
+
 	function validateCheckoutShippingStep() {
 		var section = document.getElementById("jluxe-shipping-section");
 		if (!hasShippingMethodSelected()) {
@@ -7099,7 +7113,10 @@ function jluxeEnhanceShopSort(root) {
 			return false;
 		}
 		var issue = selectedPostcodeIssue();
-		if (issue) { showPostcodeIssue(issue); return false; }
+		if (issue) {
+			if (!showCheckoutPostcodeMirrorIssue()) showPostcodeIssue(issue);
+			return false;
+		}
 		return true;
 	}
 
@@ -7143,6 +7160,7 @@ function jluxeEnhanceShopSort(root) {
 				var empty = checkoutRoot.querySelector("[data-jluxe-cart-page-content]");
 				if (!empty) checkoutRoot.insertAdjacentHTML("afterbegin", data.checkoutCartEmptyHtml);
 				checkoutRoot.querySelector("[data-jluxe-cart-page-content]")?.scrollIntoView({ behavior: "smooth", block: "start" });
+				return;
 			} else if (data.checkoutCartHtml) {
 				var currentStage = checkoutRoot.querySelector('[data-jluxe-step-panel="cart"] [data-jluxe-checkout-cart-stage]');
 				if (currentStage) currentStage.outerHTML = data.checkoutCartHtml;
@@ -7164,6 +7182,11 @@ function jluxeEnhanceShopSort(root) {
 			status.setAttribute("data-jluxe-step-cart-status", "");
 			panel.appendChild(status);
 		});
+		if (window.history && window.history.replaceState) {
+			var initialUrl = new URL(window.location.href);
+			initialUrl.searchParams.set("step", currentCheckoutStep);
+			window.history.replaceState({ jluxeCheckoutStep: currentCheckoutStep }, "", initialUrl.toString());
+		}
 		setCheckoutStep(currentCheckoutStep, false, false);
 		document.addEventListener("click", function (event) {
 			var next = event.target.closest("[data-jluxe-step-next]");
@@ -7194,6 +7217,9 @@ function jluxeEnhanceShopSort(root) {
 		if (postcodeMirror) postcodeMirror.addEventListener("input", function () {
 			var original = document.getElementById("billing_postcode");
 			if (original) original.value = postcodeMirror.value;
+			var postcodeError = document.querySelector("[data-jluxe-postcode-error]");
+			if (postcodeError) postcodeError.remove();
+			postcodeMirror.removeAttribute("aria-invalid");
 		});
 		checkoutRoot.addEventListener("input", function (event) {
 			if (event.target.matches("#billing_postcode, #billing_state, #billing_city, #billing_address_1, #jluxe_billing_full_name")) updateCheckoutStepSummaries();
@@ -7208,13 +7234,8 @@ function jluxeEnhanceShopSort(root) {
 		});
 		window.addEventListener("popstate", function (event) {
 			var urlStep = new URL(window.location.href).searchParams.get("step");
-			var restored = event.state && event.state.jluxeCheckoutStep ? event.state.jluxeCheckoutStep : (urlStep || checkoutRoot.getAttribute("data-jluxe-initial-step"));
-			if (checkoutHistoryBackTarget && checkoutStepNames.indexOf(restored) > checkoutStepNames.indexOf(checkoutHistoryBackTarget)) {
-				window.history.back();
-				return;
-			}
-			checkoutHistoryBackTarget = null;
-			if (checkoutStepNames.indexOf(restored) >= 0) setCheckoutStep(restored, false);
+			var nextStep = event.state && event.state.jluxeCheckoutStep ? event.state.jluxeCheckoutStep : urlStep;
+			if (checkoutStepNames.indexOf(nextStep) >= 0) setCheckoutStep(nextStep, false);
 		});
 		if (window.jQuery) window.jQuery(document.body).on("updated_checkout jluxe:shipping-restored", updateCheckoutStepSummaries);
 	}
@@ -7281,6 +7302,7 @@ function jluxeEnhanceShopSort(root) {
 			if (invalidField) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
+				if (checkoutRoot && currentCheckoutStep === "payment") setCheckoutStep("address", false, false);
 				showCheckoutFieldError(invalidField);
 				var locationTrigger = invalidField.matches && invalidField.matches("[data-jluxe-location-trigger]")
 					? invalidField
@@ -7296,12 +7318,14 @@ function jluxeEnhanceShopSort(root) {
 			if (postcodeIssue) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
-				showPostcodeIssue(postcodeIssue);
+				if (checkoutRoot && currentCheckoutStep === "payment") setCheckoutStep("shipping", false, false);
+				if (!showCheckoutPostcodeMirrorIssue()) showPostcodeIssue(postcodeIssue);
 				return;
 			}
 			if (!hasShippingMethodSelected()) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
+				if (checkoutRoot && currentCheckoutStep === "payment") setCheckoutStep("shipping", false, false);
 				var shippingSection = document.getElementById("jluxe-shipping-section");
 				var shippingError = document.querySelector("[data-jluxe-shipping-error]");
 				if (!shippingError && shippingSection) {

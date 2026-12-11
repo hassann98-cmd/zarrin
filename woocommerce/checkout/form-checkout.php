@@ -69,7 +69,7 @@ jluxe_render_checkout_stepper( $jluxe_initial_step );
 				<div class="jluxe-checkout-step-actions" data-jluxe-step-actions="cart"<?php echo 'cart' === $jluxe_initial_step ? '' : ' hidden'; ?>><button type="button" data-jluxe-step-next="address" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary">ادامه — ورود اطلاعات</button><a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary">بازگشت به فروشگاه</a></div>
 				<div class="jluxe-checkout-step-actions" data-jluxe-step-actions="address"<?php echo 'address' === $jluxe_initial_step ? '' : ' hidden'; ?>><button type="button" data-jluxe-step-next="shipping" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary">ادامه — انتخاب روش ارسال</button><button type="button" data-jluxe-step-back-to="cart" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary">بازگشت به سبد خرید</button></div>
 				<div class="jluxe-checkout-step-actions" data-jluxe-step-actions="shipping" hidden><button type="button" data-jluxe-step-next="payment" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary">ادامه — نحوه پرداخت</button><button type="button" data-jluxe-step-back-to="address" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary">بازگشت به مرحله قبل</button></div>
-				<div id="jluxe-payment-submit" class="jluxe-checkout-step-actions" data-jluxe-step-actions="payment" hidden><?php jluxe_render_payment_submit(); ?></div>
+				<div id="jluxe-payment-submit" data-jluxe-step-actions="payment" hidden><?php jluxe_render_payment_submit(); ?></div>
 			</aside>
 		</div>
 	</form>

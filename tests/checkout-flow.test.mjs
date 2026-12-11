@@ -1586,10 +1586,23 @@ test("checkout renders four isolated panels, keeps cart controls out of POST fie
   assert.match(cartUx, /add_action\( 'template_redirect', 'jluxe_cart_redirect_to_checkout_flow', 10 \)/);
   assert.match(cartUx, /add_query_arg\( 'step', 'cart', wc_get_checkout_url\(\) \)/);
   assert.match(cartUx, /checkoutCartHtml/);
+  assert.match(php, /<div id="jluxe-payment-submit" data-jluxe-step-actions="payment" hidden>/);
+  assert.doesNotMatch(checkoutTemplate, /id="jluxe-payment-submit" class="jluxe-checkout-step-actions"/);
+  assert.match(source, /history\.replaceState\(\{ jluxeCheckoutStep: currentCheckoutStep \}/);
   assert.match(source, /history\.pushState\(\{ jluxeCheckoutStep: step \}/);
   assert.match(source, /window\.addEventListener\("popstate"/);
+  assert.doesNotMatch(source, /checkoutHistoryBackTarget|window\.history\.back\(/);
+  assert.match(source, /postcodeMirrorActive = currentCheckoutStep === "shipping" && isPost/);
+  assert.match(source, /data-jluxe-postcode-error/);
   assert.match(source, /window\.jQuery\(document\.body\)\.trigger\("update_checkout"\)/);
   assert.match(source, /data-jluxe-step-qty/);
+  const checkoutStyles = fs.readFileSync(new URL("../src/styles/route-cart-checkout.css", import.meta.url), "utf8");
+  assert.match(checkoutStyles, /\.jluxe-checkout-step-actions\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);[^}]*gap:\s*0\.625rem;/s);
+  assert.doesNotMatch(checkoutStyles, /#jluxe-payment-submit \.jluxe-checkout-place-order-slot \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\)/);
+  for (const state of ["done", "active", "pending", "error"]) {
+    assert.match(checkoutStyles, new RegExp('data-jluxe-step-state="' + state + '"[^}]*\\.jluxe-checkout-step__circle'));
+    assert.match(checkoutStyles, new RegExp('data-jluxe-step-state="' + state + '"[^}]*\\.jluxe-checkout-step__label'));
+  }
 });
 
 test("four-stage checkout switches panels synchronously, updates the URL and honors browser Back without a reload", async (t) => {
@@ -1599,7 +1612,7 @@ test("four-stage checkout switches panels synchronously, updates the URL and hon
     <form class="checkout" name="checkout"><div data-jluxe-checkout-root data-jluxe-initial-step="cart">
       <section data-jluxe-step-panel="cart"><h1 class="jluxe-checkout-step-title">سبد خرید</h1><article data-jluxe-step-cart-item></article><input data-jluxe-step-coupon></section>
       <section data-jluxe-step-panel="address" hidden><h1 class="jluxe-checkout-step-title">اطلاعات و آدرس</h1></section>
-      <section data-jluxe-step-panel="shipping" hidden><h1 class="jluxe-checkout-step-title">روش ارسال</h1><div id="jluxe-shipping-section"><input class="shipping_method" type="radio" name="shipping_method[0]" value="flat_rate:1" checked><label>پست پیشتاز</label><p data-jluxe-shipping-error hidden>روش ارسال را انتخاب کنید</p></div></section>
+      <section data-jluxe-step-panel="shipping" hidden><h1 class="jluxe-checkout-step-title">روش ارسال</h1><div id="jluxe-shipping-section"><input class="shipping_method" type="radio" name="shipping_method[0]" value="flat_rate:1" checked><label>پست پیشتاز</label><p data-jluxe-shipping-error hidden>روش ارسال را انتخاب کنید</p></div><div class="jluxe-checkout-step-postcode" data-jluxe-postcode-mirror-wrap hidden><label for="jluxe-step-postcode">کدپستی</label><input id="jluxe-step-postcode" data-jluxe-postcode-mirror></div></section><input id="billing_postcode" name="billing_postcode" value="">
       <section data-jluxe-step-panel="payment" hidden><h1 class="jluxe-checkout-step-title">نحوه پرداخت</h1><div id="payment"><input class="payment_method" type="radio" name="payment_method" value="cod"><p data-jluxe-payment-error hidden></p></div></section>
       <aside><div id="order_review"><div data-jluxe-order-total-value>۱۰۰ تومان</div></div><div data-jluxe-mobile-step-total><strong data-jluxe-step-total></strong></div>
         <div data-jluxe-step-actions="cart"><button type="button" data-jluxe-step-next="address">ادامه</button></div>
@@ -1616,21 +1629,44 @@ test("four-stage checkout switches panels synchronously, updates the URL and hon
   window.JLuxeThemeSettings = { cartCheckout: { copy: {} }, cart: { ajaxUrl: "/wp-admin/admin-ajax.php", nonce: "test" } };
   window.scrollTo = () => {};
   window.HTMLElement.prototype.scrollIntoView = () => {};
+  let historyBackCalls = 0;
+  window.history.back = () => { historyBackCalls += 1; };
   window.eval(checkoutScript);
   const { document } = window;
   const panel = (id) => document.querySelector(`[data-jluxe-step-panel="${id}"]`);
   assert.equal(panel("cart").hidden, false);
   assert.equal(panel("address").hidden, true);
+  const paymentSubmit = document.getElementById("jluxe-payment-submit");
+  assert.equal(paymentSubmit.hidden, true);
+  window.jQuery(document.body).trigger("updated_checkout");
+  assert.equal(paymentSubmit.hidden, true, "updated_checkout does not expose payment actions during cart stage");
   document.querySelector('[data-jluxe-step-next="address"]').click();
   assert.equal(panel("address").hidden, false);
   assert.equal(panel("cart").hidden, true);
   assert.equal(new URL(window.location.href).searchParams.get("step"), "address");
+  window.jQuery(document.body).trigger("updated_checkout");
+  assert.equal(paymentSubmit.hidden, true, "updated_checkout keeps payment actions hidden during address stage");
   document.querySelector('[data-jluxe-step-next="shipping"]').click();
   assert.equal(panel("shipping").hidden, false);
+  window.jQuery(document.body).trigger("updated_checkout");
+  assert.equal(paymentSubmit.hidden, true, "updated_checkout keeps payment actions hidden during shipping stage");
+  const postcode = document.getElementById("billing_postcode");
+  const mirror = document.querySelector("[data-jluxe-postcode-mirror]");
+  postcode.value = "123";
+  document.querySelector('[data-jluxe-step-next="payment"]').click();
+  assert.equal(panel("payment").hidden, true, "an invalid postcode keeps the customer in shipping");
+  assert.equal(document.querySelector("[data-jluxe-postcode-mirror-wrap]").hidden, false, "the postal-code mirror stays visible during shipping validation");
+  assert.match(document.querySelector("[data-jluxe-postcode-error]").textContent, /۱۰ رقم/);
+  assert.equal(window.document.activeElement, mirror, "the visible postcode mirror receives focus");
+  mirror.value = "1234567890";
+  mirror.dispatchEvent(new window.Event("input", { bubbles: true }));
   document.querySelector('[data-jluxe-step-next="payment"]').click();
   assert.equal(panel("payment").hidden, false);
+  window.jQuery(document.body).trigger("updated_checkout");
+  assert.equal(paymentSubmit.hidden, false, "payment actions become visible only at the payment stage after updated_checkout");
   document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]").click();
   assert.equal(panel("shipping").hidden, false, "the payment back control returns to shipping instantly");
+  assert.equal(historyBackCalls, 0, "stepper/back controls never call history.back");
   assert.equal(window.location.pathname, "/checkout/", "step changes do not navigate/reload the document");
   window.history.replaceState({ jluxeCheckoutStep: "address" }, "", "/checkout/?step=address");
   window.dispatchEvent(new window.PopStateEvent("popstate", { state: { jluxeCheckoutStep: "address" } }));

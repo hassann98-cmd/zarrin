@@ -514,7 +514,7 @@ function jluxe_payment_submit_order_review_fragment( array $fragments ): array {
 		$fragments['#jluxe-shipping-fragment'] = (string) ob_get_clean();
 		ob_start();
 		?>
-		<div id="jluxe-payment-submit"><?php jluxe_render_payment_submit(); ?></div>
+		<div id="jluxe-payment-submit" data-jluxe-step-actions="payment" hidden><?php jluxe_render_payment_submit(); ?></div>
 		<?php
 		$fragments['#jluxe-payment-submit'] = (string) ob_get_clean();
 	}
@@ -628,7 +628,7 @@ function jluxe_render_checkout_stepper( string $active_id, string $result_status
 			<?php foreach ( $steps as $id => $label ) : ?>
 				<?php $index = array_search( $id, array_keys( $steps ), true ); $done = $index < $active_index || $is_done_page; $error = $is_done_page && 3 === $index && in_array( $result_status, array( 'failed', 'cancelled' ), true ); $current = ! $done && $index === $active_index; $state = $error ? 'error' : ( $done ? 'done' : ( $current ? 'active' : 'pending' ) ); ?>
 				<li class="jluxe-checkout-step" data-jluxe-step="<?php echo esc_attr( $id ); ?>" data-jluxe-step-index="<?php echo esc_attr( $index ); ?>" data-jluxe-step-state="<?php echo esc_attr( $state ); ?>"<?php echo $current ? ' aria-current="step"' : ''; ?>>
-					<button type="button" class="jluxe-checkout-step__circle border-2 <?php echo $error ? 'border-error bg-error text-white' : ( $done ? 'border-success bg-success text-white' : ( $current ? 'border-primary text-primary' : 'border-border text-text-muted' ) ); ?>" data-jluxe-step-back="<?php echo esc_attr( $id ); ?>" aria-label="رفتن به مرحلهٔ <?php echo esc_attr( $label ); ?>" <?php disabled( ! $done || $is_done_page ); ?> aria-disabled="<?php echo $done && ! $is_done_page ? 'false' : 'true'; ?>">
+					<button type="button" class="jluxe-checkout-step__circle" data-jluxe-step-back="<?php echo esc_attr( $id ); ?>" aria-label="رفتن به مرحلهٔ <?php echo esc_attr( $label ); ?>" <?php disabled( ! $done || $is_done_page ); ?> aria-disabled="<?php echo $done && ! $is_done_page ? 'false' : 'true'; ?>">
 						<?php if ( $error ) : ?><span aria-hidden="true">!</span><?php elseif ( $done ) : ?><span aria-hidden="true">✓</span><?php else : ?><span><?php echo esc_html( jluxe_fa_digits( (string) ( $index + 1 ) ) ); ?></span><?php endif; ?>
 					</button>
 					<span data-jluxe-step-label class="jluxe-checkout-step__label"><?php echo esc_html( $label ); ?></span>
