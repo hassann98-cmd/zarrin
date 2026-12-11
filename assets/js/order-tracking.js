@@ -70,7 +70,6 @@
     container.innerHTML =
       '<div id="jto-search-wrap">' +
       '  <div class="jto-outer-card jto-animate-in w-full bg-white dark:bg-gray-900 shadow-lg dark:shadow-gray-900/50 rounded-lg p-6">' +
-      '    <h2 class="font-bold text-xl mb-3">پیگیری سفارش</h2>' +
       '    <p class="text-sm text-gray-600 dark:text-gray-300 mb-3">شماره سفارش و شماره موبایل ثبت‌شده در سفارش را وارد کنید</p>' +
       '    <form id="jto-search-form" novalidate>' +
       '      <div class="mb-3 bg-[#f7f8fa] dark:bg-gray-800 p-3 rounded-xl jto-field-box">' +

@@ -178,64 +178,66 @@
 		});
 	}
 
+	function syncEditorFields(data, flags) {
+		if (flags.description && data.description_html) {
+			setEditorContent("content", data.description_html, "textarea#content");
+		}
+		if (flags.short_description && data.short_description) {
+			setEditorContent("excerpt", data.short_description, "textarea#excerpt");
+		}
+		if (flags.seo) {
+			var themeSeoTitle = document.getElementById("jluxe-seo-title");
+			var themeSeoDesc = document.getElementById("jluxe-seo-description");
+			if (themeSeoTitle && data.seo.title) setNativeInputValue(themeSeoTitle, data.seo.title);
+			if (themeSeoDesc && data.seo.description) setNativeInputValue(themeSeoDesc, data.seo.description);
+
+			var rmTitle = document.querySelector("#rank-math-editor-title, input[name='rank_math_title']");
+			var rmDesc = document.querySelector("#rank-math-editor-description, textarea[name='rank_math_description']");
+			var rmKw = document.querySelector("input[name='rank_math_focus_keyword'], .rank-math-focus-keyword input.tagify__input, .rank-math-focus-keyword input");
+			if (rmTitle && data.seo.title) setNativeInputValue(rmTitle, data.seo.title);
+			if (rmDesc && data.seo.description) setNativeInputValue(rmDesc, data.seo.description);
+			if (rmKw && data.seo.focus_keyword) setNativeInputValue(rmKw, data.seo.focus_keyword);
+
+			var yTitle = document.querySelector("#yoast_wpseo_title, input[name='yoast_wpseo_title']");
+			var yDesc = document.querySelector("#yoast_wpseo_metadesc, textarea[name='yoast_wpseo_metadesc']");
+			var yKw = document.querySelector("#focus-keyword-input-metabox, input[name='yoast_wpseo_focuskw']");
+			if (yTitle && data.seo.title) setNativeInputValue(yTitle, data.seo.title);
+			if (yDesc && data.seo.description) setNativeInputValue(yDesc, data.seo.description);
+			if (yKw && data.seo.focus_keyword) setNativeInputValue(yKw, data.seo.focus_keyword);
+
+			if (window.wp && window.wp.data && window.wp.data.dispatch) {
+				try {
+					var rmDispatch = window.wp.data.dispatch("rank-math");
+					if (rmDispatch) {
+						if (data.seo.title) {
+							if (typeof rmDispatch.updateSerpTitle === "function") rmDispatch.updateSerpTitle(data.seo.title);
+							if (typeof rmDispatch.updateTitle === "function") rmDispatch.updateTitle(data.seo.title);
+						}
+						if (data.seo.description) {
+							if (typeof rmDispatch.updateSerpDescription === "function") rmDispatch.updateSerpDescription(data.seo.description);
+							if (typeof rmDispatch.updateDescription === "function") rmDispatch.updateDescription(data.seo.description);
+						}
+						if (data.seo.focus_keyword && typeof rmDispatch.updateKeywords === "function") {
+							rmDispatch.updateKeywords(data.seo.focus_keyword);
+						}
+					}
+				} catch (_) {}
+			}
+		}
+		if (flags.tags && data.tags.length) {
+			var newTagInput = document.getElementById("new-tag-product_tag");
+			var addTagBtn = document.querySelector("#product_tag .tagadd");
+			if (newTagInput) {
+				setNativeInputValue(newTagInput, data.tags.join(", "));
+				if (addTagBtn) addTagBtn.click();
+			}
+		}
+	}
+
 	if (fillBtn) {
 		fillBtn.addEventListener("click", function () {
-			var data = readEditedData();
-			var flags = collectApplyFlags();
-			if (flags.description && data.description_html) {
-				setEditorContent("content", data.description_html, "textarea#content");
-			}
-			if (flags.short_description && data.short_description) {
-				setEditorContent("excerpt", data.short_description, "textarea#excerpt");
-			}
-			if (flags.seo) {
-				var themeSeoTitle = document.getElementById("jluxe-seo-title");
-				var themeSeoDesc = document.getElementById("jluxe-seo-description");
-				if (themeSeoTitle && data.seo.title) setNativeInputValue(themeSeoTitle, data.seo.title);
-				if (themeSeoDesc && data.seo.description) setNativeInputValue(themeSeoDesc, data.seo.description);
-
-				var rmTitle = document.querySelector("#rank-math-editor-title, input[name='rank_math_title']");
-				var rmDesc = document.querySelector("#rank-math-editor-description, textarea[name='rank_math_description']");
-				var rmKw = document.querySelector("input[name='rank_math_focus_keyword'], .rank-math-focus-keyword input.tagify__input, .rank-math-focus-keyword input");
-				if (rmTitle && data.seo.title) setNativeInputValue(rmTitle, data.seo.title);
-				if (rmDesc && data.seo.description) setNativeInputValue(rmDesc, data.seo.description);
-				if (rmKw && data.seo.focus_keyword) setNativeInputValue(rmKw, data.seo.focus_keyword);
-
-				var yTitle = document.querySelector("#yoast_wpseo_title, input[name='yoast_wpseo_title']");
-				var yDesc = document.querySelector("#yoast_wpseo_metadesc, textarea[name='yoast_wpseo_metadesc']");
-				var yKw = document.querySelector("#focus-keyword-input-metabox, input[name='yoast_wpseo_focuskw']");
-				if (yTitle && data.seo.title) setNativeInputValue(yTitle, data.seo.title);
-				if (yDesc && data.seo.description) setNativeInputValue(yDesc, data.seo.description);
-				if (yKw && data.seo.focus_keyword) setNativeInputValue(yKw, data.seo.focus_keyword);
-
-				if (window.wp && window.wp.data && window.wp.data.dispatch) {
-					try {
-						var rmDispatch = window.wp.data.dispatch("rank-math");
-						if (rmDispatch) {
-							if (data.seo.title) {
-								if (typeof rmDispatch.updateSerpTitle === "function") rmDispatch.updateSerpTitle(data.seo.title);
-								if (typeof rmDispatch.updateTitle === "function") rmDispatch.updateTitle(data.seo.title);
-							}
-							if (data.seo.description) {
-								if (typeof rmDispatch.updateSerpDescription === "function") rmDispatch.updateSerpDescription(data.seo.description);
-								if (typeof rmDispatch.updateDescription === "function") rmDispatch.updateDescription(data.seo.description);
-							}
-							if (data.seo.focus_keyword && typeof rmDispatch.updateKeywords === "function") {
-								rmDispatch.updateKeywords(data.seo.focus_keyword);
-							}
-						}
-					} catch (_) {}
-				}
-			}
-			if (flags.tags && data.tags.length) {
-				var newTagInput = document.getElementById("new-tag-product_tag");
-				var addTagBtn = document.querySelector("#product_tag .tagadd");
-				if (newTagInput) {
-					setNativeInputValue(newTagInput, data.tags.join(", "));
-					if (addTagBtn) addTagBtn.click();
-				}
-			}
-			setStatus("✅ فیلدهای ویرایشگر پر شدند. توجه: برای ذخیره مشخصات فنی، FAQ و Alt تصویر از دکمه «ذخیرهٔ مستقیم روی محصول (AJAX)» یا دکمه بروزرسانی استفاده کنید.", "#067d3a");
+			syncEditorFields(readEditedData(), collectApplyFlags());
+			setStatus("✅ فیلدهای ویرایشگر پر شدند. برای ذخیره روی محصول، از دکمهٔ به‌روزرسانی وردپرس استفاده کنید.", "#067d3a");
 		});
 	}
 
@@ -255,7 +257,10 @@
 				},
 			}).then(function (res) {
 				if (res.health) refreshHealthBadges(res.health);
-				setStatus("✅ " + (res.message || "ذخیره شد."), "#067d3a");
+				// Keep the editor's pending form state aligned with the saved values,
+				// so a later native WordPress Update cannot overwrite them with stale data.
+				syncEditorFields(readEditedData(), collectApplyFlags());
+				setStatus("✅ " + (res.message || "ذخیره شد.") + " برای دیدن مشخصات فنی و FAQ تازه‌ذخیره‌شده در متاباکس‌های پایین صفحه، صفحه را یک‌بار تازه کنید.", "#067d3a");
 			}).catch(function (err) {
 				setStatus("❌ " + err.message, "#b32d2e");
 			}).finally(function () {

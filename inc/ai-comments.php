@@ -457,7 +457,11 @@ function jluxe_ai_admin_regenerate_summary(): void {
 add_action( 'wp_ajax_jluxe_ai_regenerate_summary', 'jluxe_ai_admin_regenerate_summary' );
 
 /* متاباکس ویرایش محصول: خلاصهٔ دستی که همیشه بر خلاصهٔ خودکار مقدم است. */
-add_action( 'add_meta_boxes', function (): void {
+function jluxe_ai_register_review_summary_metabox( WP_Post $post ): void {
+	$assistant = jluxe_get_theme_settings()['ai_assistant'] ?? array();
+	$enabled = is_array( $assistant ) && ! empty( $assistant['review_summary_enabled'] );
+	$manual = trim( (string) get_post_meta( $post->ID, JLUXE_AI_SUMMARY_META, true ) );
+	if ( ! $enabled && '' === $manual ) { return; }
 	add_meta_box(
 		'jluxe-ai-review-summary',
 		'خلاصه دیدگاه‌ها (هوش مصنوعی)',
@@ -466,7 +470,8 @@ add_action( 'add_meta_boxes', function (): void {
 		'normal',
 		'default'
 	);
-} );
+}
+add_action( 'add_meta_boxes_product', 'jluxe_ai_register_review_summary_metabox' );
 
 function jluxe_ai_render_review_metabox( WP_Post $post ): void {
 	wp_nonce_field( 'jluxe_ai_review_metabox', '_jluxe_ai_meta_nonce' );

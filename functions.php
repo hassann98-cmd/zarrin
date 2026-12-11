@@ -381,7 +381,7 @@ function jluxe_output_critical_css(): void {
 	foreach ( array(
 		'400' => 'src/assets/fonts/IRANYekanMobileRegular.woff2',
 		'500' => 'src/assets/fonts/IRANYekanMobileMedium.woff2',
-		'src/assets/fonts/IRANYekanMobileBold.woff2',
+		'700' => 'src/assets/fonts/IRANYekanMobileBold.woff2',
 	) as $weight => $src_path ) {
 		if ( empty( $manifest[ $src_path ]['file'] ) ) {
 			continue;

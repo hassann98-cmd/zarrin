@@ -288,7 +288,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 .jluxe-cp3 .cp3-faq.cp3-sec{margin-top:0}
 .jluxe-cp3 .cp3-sechead{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .jluxe-cp3 .cp3-num{display:inline-flex;align-items:center;color:hsl(var(--primary));font-size:15px;font-weight:800;line-height:1}
-.jluxe-cp3 .cp3-sechead h3{font-size:18px;font-weight:800;color:hsl(var(--foreground));margin:0}
+.jluxe-cp3 .cp3-sechead :is(h2, h3){font-size:18px;font-weight:800;color:hsl(var(--foreground));margin:0}
 .jluxe-cp3 .cp3-sechead .line{height:1px;flex:1;background:linear-gradient(to left,hsl(var(--panel-border)),transparent)}
 .jluxe-cp3 .cp3-panelcard{border:1px solid hsl(var(--panel-border));background:hsl(var(--surface));border-radius:22px;box-shadow:0 2px 14px rgba(0,0,0,.04);padding:20px}
 @media(min-width:768px){.jluxe-cp3 .cp3-panelcard{padding:28px}}
@@ -359,7 +359,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 .jluxe-cp3 .cp3-faq-head .cp3-faq-title-row{display:flex;align-items:center;gap:12px;direction:rtl}
 .jluxe-cp3 .cp3-faq-head .ic{width:44px;height:44px;flex:none;border:1px solid hsl(var(--primary)/.15);border-radius:15px;background:linear-gradient(145deg,hsl(var(--primary)/.14),hsl(var(--primary)/.05));color:hsl(var(--primary));display:inline-flex;align-items:center;justify-content:center;box-shadow:0 5px 14px hsl(var(--primary)/.08)}
 .jluxe-cp3 .cp3-faq-head .ic svg{width:25px;height:25px}
-.jluxe-cp3 .cp3-faq-head h3{font-size:20px;font-weight:800;color:hsl(var(--foreground));margin:0}
+.jluxe-cp3 .cp3-faq-head :is(h2, h3){font-size:20px;font-weight:800;color:hsl(var(--foreground));margin:0}
 .jluxe-cp3 .cp3-faq-head .cp3-faq-subtitle{display:block;padding-inline-start:56px;margin-top:5px;font-size:13px;color:hsl(var(--text-muted))}
 .jluxe-cp3 .cp3-faq-list{background:hsl(var(--panel));border-radius:20px;padding:4px 18px}
 .jluxe-cp3 .cp3-faq-item{border-bottom:1px solid hsl(var(--panel-border))}
@@ -373,7 +373,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 /* محصولات مرتبط */
 .jluxe-cp3 .cp3-relhead{display:flex;align-items:center;gap:14px;margin:32px 0 8px}
 .jluxe-cp3 .cp3-relhead .ic{width:48px;height:48px;border-radius:12px;background:hsl(var(--surface));border:1px solid hsl(var(--panel-border));color:hsl(var(--primary));display:inline-flex;align-items:center;justify-content:center}
-.jluxe-cp3 .cp3-relhead h3{font-size:22px;font-weight:800;color:hsl(var(--foreground));margin:0}
+.jluxe-cp3 .cp3-relhead :is(h2, h3){font-size:22px;font-weight:800;color:hsl(var(--foreground));margin:0}
 /* R85 — یک ردیفِ افقیِ اسلایدی (بدونِ شکستن به خطِ بعد) با فلشِ قبلی/بعدی.
    ۴ کارت در دسکتاپ، ۳ در تبلت، ۲ در موبایل؛ بقیه با اسکرول/فلش دیده می‌شوند. */
 .jluxe-cp3 .cp3-relhead{flex-wrap:wrap}
@@ -754,7 +754,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 					<button type="button" class="cp3-tab" data-cp3-tab="sec-specs">مشخصات</button>
 				<?php endif; ?>
 				<button type="button" class="cp3-tab" data-cp3-tab="sec-reviews">دیدگاه‌ها</button>
-				<a class="cp3-tab" href="#qa">پرسش‌وپاسخ</a>
+				<button type="button" class="cp3-tab" data-cp3-tab="qa">پرسش‌وپاسخ</button>
 				<?php if ( ! empty( $cp3_faq_items ) ) : ?>
 					<button type="button" class="cp3-tab" data-cp3-tab="faq">سوالات متداول</button>
 				<?php endif; ?>
@@ -795,7 +795,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<section id="sec-specs" class="cp3-sec" data-cp3-section="مشخصات">
 				<div class="cp3-sechead">
 					<span class="cp3-num" dir="ltr">2</span>
-					<h3>مشخصات</h3>
+					<h2>مشخصات</h2>
 					<span class="line" aria-hidden="true"></span>
 				</div>
 				<div class="cp3-panelcard">
@@ -806,7 +806,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 							<div class="cp3-specgroup">
 								<div class="cp3-specgroup-head">
 									<span class="dot" aria-hidden="true"></span>
-									<h4>مشخصات فنی</h4>
+									<h3>مشخصات فنی</h3>
 								</div>
 								<?php foreach ( $cp3_specs as $cp3_spec ) : ?>
 									<div class="cp3-specrow">
@@ -820,7 +820,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 							<div class="cp3-specgroup">
 								<div class="cp3-specgroup-head">
 									<span class="dot" aria-hidden="true"></span>
-									<h4>سایر مشخصات</h4>
+									<h3>سایر مشخصات</h3>
 								</div>
 								<?php foreach ( $cp3_variation_specs as $cp3_spec ) : ?>
 									<div class="cp3-specrow">
@@ -900,6 +900,8 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 				</div>
 			</section>
 
+			<?php if ( function_exists( 'jluxe_render_qa_section' ) ) { jluxe_render_qa_section(); } ?>
+
 			<!-- سوالات متداول -->
 			<?php if ( ! empty( $cp3_faq_items ) ) : ?>
 				<section id="faq" class="cp3-faq cp3-sec" data-cp3-section="سوالات متداول" aria-labelledby="cp3-faq-title" dir="rtl">
@@ -909,7 +911,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 								<span class="ic" aria-hidden="true">
 									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.6 1.4c-.8 1-2.2 1.2-2.2 2.6"/><path d="M12 16.5h.01"/></svg>
 								</span>
-								<h3 id="cp3-faq-title">سوالات متداول</h3>
+								<h2 id="cp3-faq-title">سوالات متداول</h2>
 							</div>
 							<span class="cp3-faq-subtitle">شاید سوال تو هم باشه</span>
 						</div>

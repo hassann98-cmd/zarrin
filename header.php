@@ -69,7 +69,7 @@
 			<span class="site-title shrink-0" data-jluxe-island="header-logo" data-jluxe-header-grid="logo" data-jluxe-keep-ssr>
 				<a class="jluxe-header-logo-link" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?> — صفحهٔ اصلی">
 				<?php $jluxe_header_logo = function_exists( 'jluxe_get_logo_image_data' ) ? jluxe_get_logo_image_data() : array(); if ( ! empty( $jluxe_header_logo['src'] ) ) : ?>
-				<img src="<?php echo esc_url( $jluxe_header_logo['src'] ); ?>"<?php echo function_exists( 'jluxe_responsive_image_attributes' ) ? jluxe_responsive_image_attributes( $jluxe_header_logo ) : ''; ?> width="<?php echo absint( $jluxe_header_logo['width'] ?? 0 ); ?>" height="<?php echo absint( $jluxe_header_logo['height'] ?? 0 ); ?>" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" />
+				<img src="<?php echo esc_url( $jluxe_header_logo['src'] ); ?>"<?php echo function_exists( 'jluxe_responsive_image_attributes' ) ? jluxe_responsive_image_attributes( $jluxe_header_logo ) : ''; ?> <?php if ( ! empty( $jluxe_header_logo['width'] ) && (int) $jluxe_header_logo['width'] > 0 ) : ?>width="<?php echo absint( $jluxe_header_logo['width'] ); ?>"<?php endif; ?><?php if ( ! empty( $jluxe_header_logo['height'] ) && (int) $jluxe_header_logo['height'] > 0 ) : ?>height="<?php echo absint( $jluxe_header_logo['height'] ); ?>"<?php endif; ?> alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" />
 				<?php else : echo esc_html( get_bloginfo( 'name' ) ); endif; ?>
 				</a>
 			</span>
@@ -139,7 +139,7 @@
 							<?php echo esc_html( $jluxe_item['label'] ); ?>
 							<?php echo $jluxe_chevron; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 						</a>
-						<div class="invisible absolute start-0 top-full z-40 min-w-[240px] rounded-xl border border-white/10 bg-surface/95 py-2 opacity-0 shadow-lg backdrop-blur-xl transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+						<div class="invisible absolute start-0 top-full z-40 min-w-[240px] rounded-xl border border-border bg-surface/95 py-2 opacity-0 shadow-lg backdrop-blur-xl transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
 							<?php foreach ( $jluxe_item['children'] as $jluxe_child ) :
 								$jluxe_child_icon = ! empty( $jluxe_child['svg'] )
 									? '<span class="inline-flex size-4 shrink-0 [&>svg]:size-full">' . $jluxe_child['svg'] . '</span>'

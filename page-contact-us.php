@@ -308,6 +308,7 @@ $jluxe_has_social_card  = '' !== trim( (string) ( $jluxe_page_info['social_text'
 			<?php endif; ?>
 		</div>
 	</div>
+	<?php if ( function_exists( 'jluxe_render_info_page_editor_content' ) ) { jluxe_render_info_page_editor_content(); } ?>
 </main>
 
 <?php
@@ -364,5 +365,4 @@ if ( function_exists( 'jluxe_jsonld_encode' ) && ( ! function_exists( 'jluxe_seo
 	echo '<script type="application/ld+json">' . jluxe_jsonld_encode( $jluxe_contact_page_schema ) . '</script>' . "\n";
 }
 
-if ( function_exists( 'jluxe_render_info_page_editor_content' ) ) { jluxe_render_info_page_editor_content(); }
 get_footer();

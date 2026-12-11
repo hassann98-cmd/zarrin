@@ -35,7 +35,7 @@ $jluxe_is_blog_listing = is_home() || is_category() || is_tag() || is_date() || 
 						<article <?php post_class( 'jluxe-blog-card' ); ?> id="post-<?php the_ID(); ?>">
 							<a class="jluxe-blog-card__media" href="<?php the_permalink(); ?>" aria-label="<?php echo esc_attr( 'مطالعهٔ مطلب: ' . get_the_title() ); ?>">
 								<?php if ( has_post_thumbnail() ) : ?>
-									<?php the_post_thumbnail( 'medium_large', array( 'class' => 'jluxe-blog-card__image', 'alt' => '', 'loading' => 'lazy', 'decoding' => 'async' ) ); ?>
+									<?php the_post_thumbnail( 'medium_large', array( 'class' => 'jluxe-blog-card__image', 'alt' => function_exists( 'jluxe_attachment_alt_text' ) ? jluxe_attachment_alt_text( (int) get_post_thumbnail_id(), get_the_title() ) : get_the_title(), 'loading' => 'lazy', 'decoding' => 'async' ) ); ?>
 								<?php else : ?>
 									<span class="jluxe-blog-card__placeholder">
 										<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="9" y="7" width="30" height="34" rx="5" stroke="currentColor" stroke-width="2"/><path d="M16 17h16M16 24h16M16 31h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>

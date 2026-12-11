@@ -381,8 +381,8 @@ $jluxe_st_body = str_replace(
 		<div class="jluxe-guide-body"><?php echo wp_kses_post( $jluxe_st_body ); ?></div>
 		<?php if ( $jluxe_st_btn_text ) : ?><div class="jst-footer-cta"><a href="<?php echo esc_url( jluxe_resolve_site_link( (string) $jluxe_st_btn_url ) ); ?>" class="jst-track-order-btn"<?php echo $jluxe_st_btn_style; ?>><?php echo esc_html( $jluxe_st_btn_text ); ?></a></div><?php endif; ?>
 
+	<?php if ( function_exists( 'jluxe_render_info_page_editor_content' ) ) { jluxe_render_info_page_editor_content(); } ?>
 </main>
 
 <?php
-if ( function_exists( 'jluxe_render_info_page_editor_content' ) ) { jluxe_render_info_page_editor_content(); }
 get_footer();

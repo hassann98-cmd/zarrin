@@ -1231,6 +1231,8 @@ function jluxe_shop_orderby_labels( array $labels ): array {
  * ووکامرس فقط متن رو ترجمه می‌کنه، رقم‌ها رو نه (طبق jluxe_fa_digits بالا).
  */
 function jluxe_shop_toolbar_hooks(): void {
+	remove_action( 'woocommerce_archive_description', 'woocommerce_taxonomy_archive_description', 10 );
+	remove_action( 'woocommerce_archive_description', 'woocommerce_product_archive_description', 10 );
 	remove_action( 'woocommerce_before_shop_loop', 'woocommerce_result_count', 20 );
 	remove_action( 'woocommerce_before_shop_loop', 'woocommerce_catalog_ordering', 30 );
 	add_action( 'woocommerce_before_shop_loop', 'jluxe_render_shop_toolbar', 25 );
@@ -1249,12 +1251,6 @@ function jluxe_filter_stock_query( WP_Query $query ): void {
 	if ( ! isset( $_GET['filter_stock'] ) || 'instock' !== $_GET['filter_stock'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		return;
 	}
-	$meta_query   = $query->get( 'meta_query' ) ?: array();
-	$meta_query[] = array(
-		'key'   => '_stock_status',
-		'value' => 'instock',
-	);
-	$query->set( 'meta_query', $meta_query );
 	$tax_query = (array) $query->get( 'tax_query' );
 	$tax_query[] = array( 'taxonomy' => 'product_visibility', 'field' => 'slug', 'terms' => array( 'outofstock' ), 'operator' => 'NOT IN' );
 	$query->set( 'tax_query', $tax_query );
@@ -1535,6 +1531,4 @@ function jluxe_render_archive_description_bottom(): void {
 	if ( ! $open ) { echo '<button class="jluxe-archive-description__toggle" type="button" aria-expanded="false">نمایش بیشتر</button>'; }
 	echo '</section>';
 }
-remove_action( 'woocommerce_archive_description', 'woocommerce_taxonomy_archive_description', 10 );
-remove_action( 'woocommerce_archive_description', 'woocommerce_product_archive_description', 10 );
 add_action( 'woocommerce_after_shop_loop', 'jluxe_render_archive_description_bottom', 20 );

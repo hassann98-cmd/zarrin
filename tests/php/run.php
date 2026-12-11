@@ -4033,7 +4033,7 @@ $product_faq_title=strpos($product_faq_tpl,'<span>سوالات متداول</spa
 $product_faq_js=(string) file_get_contents(ABSPATH.'assets/js/woocommerce.js');
 $cp3_faq_row=strpos($cp3,'class="cp3-faq-title-row"');
 $cp3_faq_icon=strpos($cp3,'class="ic" aria-hidden="true">',$cp3_faq_row===false?0:$cp3_faq_row);
-$cp3_faq_title=strpos($cp3,'<h3 id="cp3-faq-title">',$cp3_faq_row===false?0:$cp3_faq_row);
+$cp3_faq_title=strpos($cp3,'<h2 id="cp3-faq-title">',$cp3_faq_row===false?0:$cp3_faq_row);
 check(strpos($index_tpl,'class="jluxe-blog-grid"')!==false && strpos($index_tpl,'the_posts_pagination')!==false && strpos($index_tpl,"! in_array( 'product', \$jluxe_search_types, true )")!==false && strpos($css,'grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px;')!==false, 'R141 blog and post archives use a paginated responsive three-column card grid without replacing WooCommerce product searches');
 check(strpos($single,'direction:rtl;text-align:right')!==false && strpos($single,'text-align:right!important')!==false && strpos($single,'max-height:420px')!==false && strpos($single,"\n\t\t\t\t\t\t\t'large',")!==false, 'R141 blog single content is consistently right-aligned and its featured image is bounded and smaller');
 check($product_faq_icon!==false && $product_faq_title!==false && $product_faq_icon<$product_faq_title && strpos($product_faq_tpl,'aria-controls=')!==false && strpos($product_faq_tpl,'class="jluxe-product-faq-list')!==false && strpos($product_css,'.jluxe-product-faq-heading__icon {')!==false, 'R141 product-editor FAQs render in a styled accordion with an accessible question icon before the heading');

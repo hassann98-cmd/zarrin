@@ -26,6 +26,8 @@ $jluxe_to_note = $jluxe_to_guide['form_note'] ?? '';
 
 <main id="primary" class="site-main">
 	<style>
+		.jluxe-track-order-title{max-width:560px;margin:24px auto 0;padding:0 16px;font-size:1.35rem;font-weight:700;text-align:center;color:hsl(var(--foreground))}
+
 		#jluxe-track-order-app {
 			direction: rtl;
 			max-width: 560px;

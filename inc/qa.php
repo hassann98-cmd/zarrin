@@ -246,16 +246,19 @@ function jluxe_get_product_questions( int $product_id ): array {
  * رندر بخش پرسش‌وپاسخ زیر خلاصه‌ی صفحه‌ی محصول ووکامرس.
  */
 function jluxe_render_qa_section(): void {
+	static $rendered = false;
+	if ( $rendered ) { return; }
 	global $product;
 
 	if ( ! $product instanceof WC_Product ) {
 		return;
 	}
+	$rendered = true;
 
 	$product_id = $product->get_id();
 	$questions  = jluxe_get_product_questions( $product_id );
 	?>
-	<div id="qa" class="jluxe-qa jluxe-product-section-anchor mx-auto mt-10 max-w-[1320px] scroll-mt-24 px-3 md:px-4">
+	<div id="qa" class="jluxe-qa jluxe-product-section-anchor mx-auto mt-10 max-w-[1320px] scroll-mt-24 px-3 md:px-4" data-cp3-section="پرسش‌وپاسخ">
 		<h2 class="flex items-center gap-2 text-h2 text-foreground">
 			<span class="h-5 w-1 rounded-full bg-primary" aria-hidden="true"></span>
 			<?php esc_html_e( 'پرسش و پاسخ', 'jluxe' ); ?>
