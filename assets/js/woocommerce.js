@@ -6979,6 +6979,8 @@ function jluxeEnhanceShopSort(root) {
 		checkoutRoot.querySelectorAll("[data-jluxe-step-actions]").forEach(function (actions) {
 			actions.hidden = actions.getAttribute("data-jluxe-step-actions") !== currentCheckoutStep;
 		});
+		var backBtn = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
+		if (backBtn) { backBtn.hidden = currentCheckoutStep !== "payment"; }
 		var mobileTotal = checkoutRoot.querySelector("[data-jluxe-mobile-step-total]");
 		var activeActions = checkoutRoot.querySelector('[data-jluxe-step-actions="' + currentCheckoutStep + '"]');
 		if (mobileTotal && currentCheckoutStep !== "payment" && activeActions) {
@@ -7025,15 +7027,31 @@ function jluxeEnhanceShopSort(root) {
 		var addressText = parts.join("، ") || "نشانی تحویل";
 		document.querySelectorAll("[data-jluxe-address-summary-text]").forEach(function (node) { node.textContent = addressText; });
 		var shipping = document.querySelector("#jluxe-shipping-section input.shipping_method:checked");
-		var shippingLabel = shipping && (shipping.closest("label") || shipping.parentElement);
-		var shippingText = shippingLabel ? shippingLabel.textContent.replace(/\s+/g, " ").trim() : "روش ارسال انتخاب نشده";
+		var shippingCard = shipping && (shipping.closest(".jluxe-shipping-card") || shipping.parentElement);
+		var shippingLabel = shippingCard && (shippingCard.matches(".jluxe-shipping-card__label") ? shippingCard : shippingCard.querySelector(".jluxe-shipping-card__label"));
+		var shippingTitle = shipping && shipping.getAttribute("data-jluxe-shipping-title");
+		var directShippingLabelText = shippingLabel
+			? Array.prototype.filter.call(shippingLabel.childNodes, function (child) { return child.nodeType === 3; }).map(function (child) { return child.textContent; }).join(" ").replace(/\s+/g, " ").trim()
+			: "";
+		var shippingText = !shipping
+			? "روش ارسال انتخاب نشده"
+			: shippingTitle !== null
+				? shippingTitle.replace(/\s+/g, " ").trim()
+				: directShippingLabelText;
 		document.querySelectorAll("[data-jluxe-shipping-summary-text]").forEach(function (node) { node.textContent = shippingText; });
 		var postcode = document.getElementById("billing_postcode");
 		var mirror = document.querySelector("[data-jluxe-postcode-mirror]");
 		var wrap = document.querySelector("[data-jluxe-postcode-mirror-wrap]");
-		var selectedLabel = shippingLabel ? shippingLabel.textContent : "";
 		var selectedValue = shipping ? String(shipping.value || "") : "";
-		var isPost = /پست|پیشتاز|post|pishtaz/i.test(selectedLabel + " " + selectedValue);
+		var selectedKind = shipping ? String(shipping.getAttribute("data-jluxe-shipping-kind") || "") : "";
+		var selectedTitle = shippingTitle !== null ? shippingTitle : directShippingLabelText;
+		if (!selectedTitle && shipping) {
+			var fallbackShippingLabel = shipping.closest("label") || (shipping.parentElement && shipping.parentElement.querySelector("label"));
+			if (fallbackShippingLabel) {
+				selectedTitle = Array.prototype.filter.call(fallbackShippingLabel.childNodes, function (child) { return child.nodeType === 3; }).map(function (child) { return child.textContent; }).join(" ").replace(/\s+/g, " ").trim();
+			}
+		}
+		var isPost = selectedKind.toLowerCase() === "post" || /پست|پیشتاز|post|pishtaz/i.test(selectedTitle + " " + selectedValue);
 		postcodeMirrorActive = currentCheckoutStep === "shipping" && isPost;
 		if (wrap) wrap.hidden = !(isPost && postcode && (postcodeMirrorActive || !String(postcode.value || "").trim()));
 		if (mirror && postcode && mirror.value !== postcode.value) mirror.value = postcode.value;

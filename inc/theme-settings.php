@@ -440,7 +440,7 @@ function jluxe_theme_settings_defaults(): array {
 				'checkout_next_button'           => 'نهایی‌سازی سفارش',
 				'checkout_back_to_cart_button'  => 'بازگشت به سبد خرید',
 				'checkout_back_button'          => 'بازگشت',
-				'checkout_place_order_button'   => 'پرداخت و ثبت سفارش',
+				'checkout_place_order_button'   => 'پرداخت مبلغ',
 				'checkout_order_notes_label'    => 'توضیحات سفارش',
 				'checkout_order_notes_placeholder' => 'توضیحی که نیاز است در رابطه با سفارش بیان کنید',
 				'checkout_no_shipping_options'  => 'برای این نشانی، روش ارسالی در دسترس نیست. آدرس را بررسی کنید یا با پشتیبانی تماس بگیرید.',

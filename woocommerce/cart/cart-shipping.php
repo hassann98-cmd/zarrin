@@ -49,11 +49,12 @@ if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) 
 						&& ! empty( $method_copy['enabled'] )
 						&& '' !== trim( (string) $method_copy['description'] );
 					printf(
-						'<input type="radio" name="shipping_method[%1$d]" data-index="%1$d" id="%2$s" value="%3$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4$s" />',
+						'<input type="radio" name="shipping_method[%1$d]" data-index="%1$d" id="%2$s" value="%3$s" class="shipping_method sr-only" data-jluxe-shipping-kind="%4$s" data-jluxe-shipping-title="%5$s" />',
 						$index,
 						esc_attr( $input_id ),
 						esc_attr( $method->id ),
-						esc_attr( $presentation['kind'] )
+						esc_attr( $presentation['kind'] ),
+						esc_attr( trim( wp_strip_all_tags( (string) $method->get_label() ) ) )
 					);
 					?>
 						<label for="<?php echo esc_attr( $input_id ); ?>" class="jluxe-shipping-card jluxe-shipping-card--<?php echo esc_attr( $kind ); ?><?php echo $has_method_note ? '' : ' jluxe-shipping-card--no-note'; ?>" style="--jluxe-shipping-card-radius: <?php echo esc_attr( (string) $shipping_card_radius ); ?>px; --jluxe-shipping-card-bg: <?php echo esc_attr( $method_copy['card_background_color'] ?? '#FFFFFF' ); ?>; --jluxe-shipping-card-border: <?php echo esc_attr( $method_copy['card_border_color'] ?? '#E2E8F0' ); ?>; --jluxe-shipping-card-selected-bg: <?php echo esc_attr( $method_copy['selected_card_background_color'] ?? '#EFF6FF' ); ?>; --jluxe-shipping-card-selected-border: <?php echo esc_attr( $method_copy['selected_card_border_color'] ?? '#2563EB' ); ?>; --jluxe-shipping-icon-background: <?php echo esc_attr( $method_copy['icon_background_color'] ?? '#F1F5F9' ); ?>; --jluxe-shipping-icon-color: <?php echo esc_attr( $method_copy['icon_text_color'] ?? '#475569' ); ?>">

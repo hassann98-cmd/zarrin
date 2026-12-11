@@ -434,9 +434,9 @@ function jluxe_render_payment_submit(): void {
 	if ( ! WC()->cart ) {
 		return;
 	}
-	$order_button_text = jluxe_cart_checkout_required_copy( 'checkout_place_order_button', 'پرداخت و ثبت سفارش' );
-	if ( 'پرداخت' === $order_button_text ) {
-		$order_button_text = 'پرداخت و ثبت سفارش'; // Upgrade the previous shipped default; preserve store-authored custom copy.
+	$order_button_text = jluxe_cart_checkout_required_copy( 'checkout_place_order_button', 'پرداخت مبلغ' );
+	if ( in_array( $order_button_text, array( 'پرداخت', 'پرداخت و ثبت سفارش' ), true ) ) {
+		$order_button_text = 'پرداخت مبلغ'; // Upgrade shipped defaults while preserving store-authored custom copy.
 	}
 	$order_button_text = apply_filters( 'woocommerce_order_button_text', $order_button_text );
 	?>
