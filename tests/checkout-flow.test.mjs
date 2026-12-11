@@ -1964,6 +1964,7 @@ test("checkout gives guidance when saved-address cards exist but none is selecte
     <section data-jluxe-address-selector>
       <div data-jluxe-address-list><label data-jluxe-address-card><input type="radio" data-jluxe-address-option></label></div>
       <p data-jluxe-address-selection-status hidden></p>
+      <button type="button" data-jluxe-address-toggle aria-expanded="false">افزودن آدرس</button>
       <div data-jluxe-address-modal hidden><div data-jluxe-address-form hidden>
         <p class="form-row validate-required" id="billing_state_field"><label for="billing_state">استان</label><select id="billing_state" name="billing_state"><option value="">انتخاب استان</option><option value="THR">تهران</option></select></p>
         <p class="form-row validate-required" id="billing_city_field"><label for="billing_city">شهر</label><select id="billing_city" name="billing_city"><option value="">ابتدا استان را انتخاب کنید</option></select></p>
@@ -2051,6 +2052,38 @@ test("a blank saved-address province reports the issue without opening the edit 
   assert.equal(document.querySelector("[data-jluxe-address-status]").hidden, true, "the hidden modal status is not used");
   assert.equal(editClicks, 0, "validation never simulates an edit-button click");
   assert.equal(activeStep(document), "shipping");
+});
+
+test("checkout opens the address modal automatically when a new address has no saved location", (t) => {
+  const { window } = bootCheckout({ shippingChecked: true });
+  t.after(() => window.close());
+  const { document } = window;
+  document.getElementById("customer_details").insertAdjacentHTML("afterbegin", `
+    <section data-jluxe-address-selector>
+      <p data-jluxe-address-selection-status hidden></p>
+      <button type="button" data-jluxe-address-toggle aria-expanded="false">افزودن آدرس</button>
+      <div data-jluxe-address-modal hidden>
+        <p data-jluxe-address-status hidden role="status"></p>
+        <div data-jluxe-address-form hidden role="dialog" aria-modal="true">
+          <p class="form-row validate-required"><label for="billing_state">استان</label><select id="billing_state" name="billing_state"><option value="">انتخاب استان</option><option value="THR">تهران</option></select></p>
+          <p class="form-row validate-required"><label for="billing_city">شهر</label><select id="billing_city" name="billing_city"><option value="">انتخاب شهر</option></select></p>
+        </div>
+      </div>
+    </section>`);
+  const modal = document.querySelector("[data-jluxe-address-modal]");
+  const modalStatus = document.querySelector("[data-jluxe-address-status]");
+  let toggleClicks = 0;
+  document.querySelector("[data-jluxe-address-toggle]").addEventListener("click", () => {
+    toggleClicks += 1;
+    modal.hidden = false;
+  });
+
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  assert.equal(activeStep(document), "shipping", "checkout remains on shipping until the new address is complete");
+  assert.equal(toggleClicks, 1, "missing saved locations open the address form through its toggle");
+  assert.equal(modal.hidden, false);
+  assert.equal(modalStatus.hidden, false);
+  assert.match(modalStatus.textContent, /نشانی تحویل.*را وارد و ذخیره کنید/);
 });
 
 test("postal shipping allows an empty or legacy postcode and blocks only a non-empty invalid value", (t) => {

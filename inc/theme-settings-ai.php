@@ -2746,7 +2746,7 @@ function jluxe_ai_tool_create_cart_invoice( array $args ): array {
 			}
 			return false;
 		};
-		if ( $pid > 0 && ( $invalid_vid || ! $pid_product instanceof WC_Product || ( '' !== $pname && ! $name_overlaps( (string) $pid_product->get_name(), $pname ) ) ) ) {
+		if ( $pid > 0 && ( ! $pid_product instanceof WC_Product || ( '' !== $pname && ! $name_overlaps( (string) $pid_product->get_name(), $pname ) ) ) ) {
 			$pid         = 0;
 			$pid_product = null;
 		}

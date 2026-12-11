@@ -1406,3 +1406,20 @@ body.woocommerce-checkout .jluxe-shipping-card__postcode-tag {
   border: 1px solid hsl(var(--warning, 38 92% 50%) / 0.35);
   white-space: nowrap;
 }
+
+/* Default/current checkout selection is indicated by a crisp neutral outline, not the brand color. */
+body.woocommerce-checkout:not(.jluxe-design-neumorphism) #payment input.payment_method:checked + label.jluxe-payment-card {
+  border: 1.5px solid hsl(var(--foreground)) !important;
+  background: hsl(var(--foreground) / .035) !important;
+  box-shadow: none !important;
+}
+body.woocommerce-checkout:not(.jluxe-design-neumorphism) input.shipping_method:checked + .jluxe-shipping-card,
+body.woocommerce-checkout:not(.jluxe-design-neumorphism) .jluxe-shipping-card--selected {
+  border: 1.5px solid hsl(var(--foreground)) !important;
+  background: hsl(var(--foreground) / .035) !important;
+  box-shadow: none !important;
+}
+body.woocommerce-checkout:not(.jluxe-design-neumorphism) #payment input.payment_method:checked + label.jluxe-payment-card .jluxe-check-on,
+body.woocommerce-checkout:not(.jluxe-design-neumorphism) input.shipping_method:checked + .jluxe-shipping-card :is(.jluxe-check-on, svg) {
+  color: hsl(var(--foreground)) !important;
+}

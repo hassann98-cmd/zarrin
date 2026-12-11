@@ -3384,30 +3384,9 @@ function jluxeEnhanceShopSort(root) {
 		card.removeAttribute("data-thumbs-active");
 	});
 
-	// لمس طولانی (موبایل، بدون :hover) برای باز کردن ردیف تامبنیل.
-	var jluxePressTimer = null;
-	document.addEventListener(
-		"touchstart",
-		function (event) {
-			var card = getCard(event.target);
-			if (!card || !card.querySelector("[data-jluxe-card-thumbs]")) {
-				return;
-			}
-			jluxePressTimer = setTimeout(function () {
-				card.setAttribute("data-thumbs-active", "");
-			}, 450);
-		},
-		{ passive: true }
-	);
-	["touchend", "touchmove", "touchcancel"].forEach(function (evt) {
-		document.addEventListener(
-			evt,
-			function () {
-				clearTimeout(jluxePressTimer);
-			},
-			{ passive: true }
-		);
-	});
+	// Preview thumbnails are deliberately desktop-hover only. On touch devices the
+	// row is hidden by CSS, so no touch timer can steal the first product-card tap.
+
 })();
 
 /**
@@ -6933,10 +6912,6 @@ function jluxeEnhanceShopSort(root) {
 				return selectionStatus || addressSelector;
 			}
 			if (selectedCard) {
-				// Validation must not synthesize a click on the card's edit button:
-				// doing so unexpectedly opens the address dialog when customers only
-				// press “next”. Keep the error in the visible selector and let them
-				// choose whether to open the editor.
 				var selectionStatus = addressSelector.querySelector("[data-jluxe-address-selection-status]");
 				if (selectionStatus) {
 					selectionStatus.textContent = field.id === "billing_state"
@@ -6946,6 +6921,18 @@ function jluxeEnhanceShopSort(root) {
 					selectionStatus.classList.add("is-error");
 					return selectionStatus;
 				}
+			}
+			var modal = addressSelector.querySelector("[data-jluxe-address-modal]");
+			var toggle = addressSelector.querySelector("[data-jluxe-address-toggle]");
+			if (modal && modal.hidden && toggle) {
+				var modalStatus = addressSelector.querySelector("[data-jluxe-address-status]");
+				toggle.click();
+				if (modalStatus) {
+					modalStatus.textContent = "لطفاً نشانی تحویل (استان و شهر) را وارد و ذخیره کنید.";
+					modalStatus.hidden = false;
+					modalStatus.classList.add("is-error");
+				}
+				return field.closest(".form-row") || field;
 			}
 			return field.closest(".form-row") || field;
 		}

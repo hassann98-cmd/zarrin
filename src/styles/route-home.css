@@ -282,3 +282,84 @@ html.jluxe-lite .jluxe-home-trust-card:hover .jluxe-home-trust-icon { transform:
   .jluxe-home-banner--mobile-full-image .jluxe-home-media { width: 100%; height: 100%; object-fit: contain !important; transform: none !important; }
   .jluxe-home-banner--mobile-crop-image .jluxe-home-media { width: 100%; height: 100%; object-fit: cover !important; transform: none !important; }
 }
+
+/* 1.8.40 default/current skin: restrained neutral surfaces and no decorative glow. */
+body:not(.jluxe-design-neumorphism) .jluxe-home-section-heading h2::before,
+body:not(.jluxe-design-neumorphism) .jluxe-home-section > h2::before {
+  width: 3px;
+  background: hsl(var(--foreground) / .75);
+  box-shadow: none;
+}
+body:not(.jluxe-design-neumorphism) .jluxe-home-section-view-all,
+body:not(.jluxe-design-neumorphism) .jluxe-home-section-heading .jluxe-home-section-view-all--inverse {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--surface));
+  color: hsl(var(--foreground));
+  box-shadow: none;
+}
+body:not(.jluxe-design-neumorphism) .jluxe-home-section-view-all:hover,
+body:not(.jluxe-design-neumorphism) .jluxe-home-section-heading .jluxe-home-section-view-all--inverse:hover {
+  border-color: hsl(var(--foreground));
+  background: hsl(var(--foreground));
+  color: hsl(var(--surface));
+  box-shadow: none;
+}
+body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-card,.jluxe-home-panel,.jluxe-home-blog-card,.jluxe-home-trust-card) {
+  border: 1px solid hsl(var(--border));
+  box-shadow: none;
+}
+body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-scroll-arrow,.jluxe-banner-slider-arrow) {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--surface) / .9);
+  color: hsl(var(--foreground));
+  box-shadow: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-scroll-arrow,.jluxe-banner-slider-arrow):hover {
+  border-color: hsl(var(--border));
+  background: hsl(var(--surface));
+  color: hsl(var(--foreground));
+}
+body:not(.jluxe-design-neumorphism) .jluxe-home-special-band {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / .55);
+  box-shadow: none;
+}
+body:not(.jluxe-design-neumorphism) .jluxe-home-special-band::before,
+body:not(.jluxe-design-neumorphism) .jluxe-home-special-band .jluxe-home-section-heading h2::after {
+  display: none !important;
+  content: none !important;
+  animation: none !important;
+}
+body:not(.jluxe-design-neumorphism) .jluxe-home-panel::before {
+  background: hsl(var(--border));
+}
+body:not(.jluxe-design-neumorphism) .jluxe-home-panel__category-arrow {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--muted)) !important;
+  color: hsl(var(--foreground)) !important;
+  box-shadow: none !important;
+}
+body:not(.jluxe-design-neumorphism) .jluxe-category-showcase-image {
+  border: 1px solid hsl(var(--border));
+  box-shadow: none;
+}
+@media (hover: hover) {
+  body:not(.jluxe-design-neumorphism) .jluxe-category-showcase-card:hover .jluxe-category-showcase-image {
+    border-color: hsl(var(--foreground) / .22);
+    background: hsl(var(--surface));
+    box-shadow: none;
+    transform: none;
+  }
+  body:not(.jluxe-design-neumorphism) .jluxe-category-showcase-card:hover .jluxe-category-showcase-name {
+    color: hsl(var(--foreground)) !important;
+  }
+  body:not(.jluxe-design-neumorphism) .jluxe-home-banner:hover {
+    box-shadow: none;
+  }
+}
+body:not(.jluxe-design-neumorphism) .jluxe-home-trust-icon {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}

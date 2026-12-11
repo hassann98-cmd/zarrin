@@ -1059,10 +1059,10 @@ function jluxe_scroll_arrows(): void {
 	 * وضعیتِ درست رو تشخیص بده، بدونِ یک لحظه «فلاش» نمایشِ اشتباه).
 	 */
 	?>
-	<button type="button" data-jluxe-scroll-prev aria-label="قبلی" class="jluxe-home-scroll-arrow absolute end-1 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-surface/40 text-foreground opacity-0 shadow-lg backdrop-blur-md transition-opacity duration-300 pointer-events-none hover:bg-surface/60">
+	<button type="button" data-jluxe-scroll-prev aria-label="قبلی" class="jluxe-home-scroll-arrow absolute end-1 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface/90 text-foreground opacity-0 backdrop-blur-sm transition-opacity duration-300 pointer-events-none hover:bg-surface">
 		<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
 	</button>
-	<button type="button" data-jluxe-scroll-next aria-label="بعدی" class="jluxe-home-scroll-arrow absolute start-1 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-surface/40 text-foreground opacity-0 shadow-lg backdrop-blur-md transition-opacity duration-300 pointer-events-none hover:bg-surface/60">
+	<button type="button" data-jluxe-scroll-next aria-label="بعدی" class="jluxe-home-scroll-arrow absolute start-1 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface/90 text-foreground opacity-0 backdrop-blur-sm transition-opacity duration-300 pointer-events-none hover:bg-surface">
 		<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
 	</button>
 	<?php
@@ -1473,10 +1473,10 @@ function jluxe_render_homepage_banner_slider( array $section ): void {
 				<?php endforeach; ?>
 			</div>
 			<?php if ( count( $slides ) > 1 ) : ?>
-				<button type="button" data-jluxe-bs-prev aria-label="قبلی" class="jluxe-banner-slider-arrow absolute end-3 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-foreground shadow">
+				<button type="button" data-jluxe-bs-prev aria-label="قبلی" class="jluxe-banner-slider-arrow absolute end-3 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full border border-border bg-surface/90 text-foreground">
 					<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
 				</button>
-				<button type="button" data-jluxe-bs-next aria-label="بعدی" class="jluxe-banner-slider-arrow absolute start-3 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-foreground shadow">
+				<button type="button" data-jluxe-bs-next aria-label="بعدی" class="jluxe-banner-slider-arrow absolute start-3 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full border border-border bg-surface/90 text-foreground">
 					<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
 				</button>
 				<div class="absolute bottom-3 start-1/2 flex -translate-x-1/2 gap-1.5">

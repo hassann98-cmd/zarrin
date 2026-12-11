@@ -84,6 +84,16 @@ jluxe_invoice_resolution_check(
 	'invalid product_id falls back to product_name and resolves the requested small variation'
 );
 
+$valid_parent_with_bad_variation_result = jluxe_ai_tool_create_cart_invoice(
+	array( 'items' => array( array( 'product_id' => 95000, 'variation_id' => 1, 'variation_hint' => 'کوچک', 'quantity' => 1 ) ) )
+);
+jluxe_invoice_resolution_check(
+	! empty( $valid_parent_with_bad_variation_result['created'] ) &&
+	95000 === (int) $valid_parent_with_bad_variation_result['items'][0]['product_id'] &&
+	95001 === (int) $valid_parent_with_bad_variation_result['items'][0]['variation_id'],
+	'a valid variable product ID survives a row-index variation ID while the hint resolves the real variation without product_name'
+);
+
 $wrong_id_result = jluxe_ai_tool_create_cart_invoice(
 	array( 'items' => array( array( 'product_id' => 94010, 'product_name' => 'بانکه مستطیل رویال', 'variation_hint' => 'کوچک', 'quantity' => 1 ) ) )
 );
@@ -158,4 +168,4 @@ jluxe_invoice_resolution_check(
 'log_enabled records invoice tool arguments and result diagnostics'
 );
 
-echo "INVOICE_PRODUCT_RESOLUTION_TESTS_PASSED: 7\n";
+echo "INVOICE_PRODUCT_RESOLUTION_TESTS_PASSED: 8\n";

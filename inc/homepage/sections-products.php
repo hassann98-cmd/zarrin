@@ -845,14 +845,14 @@ function jluxe_render_homepage_recommended_panels( array $section ): void {
 				$button_link = ! empty( $panel['button_link'] ) ? $panel['button_link'] : ( is_wp_error( $term_link ) ? '' : $term_link );
 				$arrow_style = ! empty( $panel['button_color'] ) ? ' style="background-color:' . esc_attr( $panel['button_color'] ) . '"' : '';
 				?>
-				<div class="jluxe-home-panel snap-start shrink-0 basis-full rounded-3xl bg-surface p-4 shadow-sm lg:basis-0 lg:flex-1" style="box-shadow:0 2px 18px rgba(15,23,42,.05)">
+				<div class="jluxe-home-panel snap-start shrink-0 basis-full rounded-3xl border border-border bg-surface p-4 lg:basis-0 lg:flex-1">
 					<div class="mb-3">
 						<div class="min-w-0 text-right">
 							<h3 class="min-w-0 text-base font-extrabold text-foreground sm:text-lg">
 								<?php if ( $button_link ) : ?>
 									<a href="<?php echo esc_url( $button_link ); ?>" aria-label="<?php echo esc_attr( sprintf( 'مشاهده‌ی محصولاتِ دسته‌ی %s', $panel['title'] ) ); ?>" class="jluxe-home-panel__category-link">
 										<span class="jluxe-home-panel__category-title"><?php echo esc_html( $panel['title'] ); ?></span>
-										<span class="jluxe-home-panel__category-arrow" aria-hidden="true"<?php echo $arrow_style; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+										<span class="jluxe-home-panel__category-arrow" aria-hidden="true">
 											<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M19 12H5m7 7-7-7 7-7"></path></svg>
 										</span>
 									</a>
@@ -1238,8 +1238,8 @@ function jluxe_render_homepage_tabbed_products( array $section ): void {
 	.jluxe-tp-tabs{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0;max-width:100%}
 	.jluxe-tp-tabs::-webkit-scrollbar{display:none}
 	.jluxe-tp-tab{appearance:none;border:1px solid hsl(var(--border));background:hsl(var(--surface));color:hsl(var(--text-secondary));border-radius:999px;padding:8px 16px;min-height:38px;font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease}
-	.jluxe-tp-tab:hover{border-color:hsl(var(--primary) / .5);color:hsl(var(--primary))}
-	.jluxe-tp-tab.is-active{background:hsl(var(--primary));border-color:hsl(var(--primary));color:hsl(var(--primary-foreground));box-shadow:0 6px 16px -6px hsl(var(--primary) / .45)}
+	.jluxe-tp-tab:hover{border-color:hsl(var(--foreground) / .45);color:hsl(var(--foreground))}
+	.jluxe-tp-tab.is-active{background:hsl(var(--foreground));border-color:hsl(var(--foreground));color:hsl(var(--surface));box-shadow:none}
 	.jluxe-tp-panel[hidden]{display:none!important}
 	.jluxe-tp-panel.is-active{animation:jluxe-tp-fade .22s ease both}
 	@keyframes jluxe-tp-fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}

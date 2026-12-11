@@ -180,7 +180,7 @@ $jluxe_radius   = $jluxe_radius_map[ $jluxe_pc['radius'] ?? 'lg' ] ?? $jluxe_rad
 $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounded' ) ) ? '' : $jluxe_radius['image_inner'];
 
 ?>
-<li <?php wc_product_class( 'jluxe-product-card group relative flex flex-col ' . esc_attr( $jluxe_radius['card'] ) . ' border border-border bg-surface transition-[transform,color,background-color,border-color] duration-300 hover:border-primary/30 ' . $jluxe_card_item_class, $product ); ?> data-jluxe-product-card-variant="<?php echo esc_attr( $jluxe_card_variant ); ?>">
+<li <?php wc_product_class( 'jluxe-product-card group relative flex flex-col ' . esc_attr( $jluxe_radius['card'] ) . ' border border-border bg-surface transition-[transform,color,background-color,border-color] duration-300 ' . $jluxe_card_item_class, $product ); ?> data-jluxe-product-card-variant="<?php echo esc_attr( $jluxe_card_variant ); ?>">
 	<?php
 	// گالری محصول (عکس‌های دیگه، غیر از تصویر شاخص) — با هاور (دسکتاپ) یا
 	// لمس طولانی (موبایل) به‌صورت ردیف تامبنیل کوچیک پایین باکس تصویر
@@ -251,7 +251,7 @@ $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounde
 			<?php endif; ?>
 
 			<?php if ( ! empty( $jluxe_gallery_ids ) ) : ?>
-				<div data-jluxe-card-thumbs class="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex gap-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-hover:pointer-events-auto group-data-[thumbs-active]:opacity-100 group-data-[thumbs-active]:pointer-events-auto">
+				<div data-jluxe-card-thumbs class="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex gap-1 opacity-0 transition-opacity duration-200">
 					<?php foreach ( $jluxe_gallery_ids as $jluxe_gid ) :
 						$jluxe_thumb_image = jluxe_get_responsive_attachment_image( (int) $jluxe_gid, 'jluxe-uncropped-96', '48px' );
 						if ( empty( $jluxe_thumb_image['srcset'] ) && (int) ( $jluxe_thumb_image['width'] ?? 0 ) > 160 ) {
@@ -290,7 +290,7 @@ $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounde
 	</div>
 
 	<div class="flex flex-1 flex-col px-3 pb-3 md:px-4 md:pb-4">
-		<a href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="jluxe-product-card-title min-h-[40px] text-[13px] leading-5 line-clamp-2 break-words text-text-secondary hover:text-primary">
+		<a href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="jluxe-product-card-title min-h-[40px] text-[13px] leading-5 line-clamp-2 break-words text-text-secondary hover:text-foreground">
 			<?php echo esc_html( $product->get_name() ); ?>
 		</a>
 

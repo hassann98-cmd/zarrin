@@ -41,5 +41,5 @@ test('mobile gallery sticky offset no longer follows scrolling announcement geom
  assert.match(fix,/announcement-bar--sticky:not\(\[hidden\]\)/);
  assert.match(fix,/max-width:600px/);
  assert.match(fix,/justify-content:flex-start;text-align:right/);
- assert.match(fix,/border:1px solid #737373/);
+ assert.match(fix,/border:1px solid hsl\(var\(--foreground\) \/ .18\)/);
 });

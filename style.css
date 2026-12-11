@@ -1,9 +1,9 @@
 /*
 Theme Name: زرین
-Build: JLUXE 1.8.38 — STOREFRONT REFINEMENTS
+Build: JLUXE 1.8.41 — STOREFRONT REFINEMENTS
 Author: زرین
 Description: پوسته‌ی اختصاصی زرین — وردپرس/WooCommerce با جزیره‌های React.
-Version: 1.8.38
+Version: 1.8.41
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
@@ -358,6 +358,24 @@ Text Domain: jluxe
 
 }
 
+@media (max-width: 767.98px) {
+  body:not(.jluxe-design-neumorphism) #bottom-navigation #tabs {
+    border: 1px solid hsl(var(--border)) !important;
+    background: hsl(var(--surface) / .88) !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+}
+
+body:not(.jluxe-design-neumorphism) #masthead .jluxe-header-bar-sticky {
+  border: 1px solid hsl(var(--border)) !important;
+  background: hsl(var(--surface) / .88) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  backdrop-filter: blur(12px) !important;
+}
+
 html.jluxe-lite #bottom-navigation #tabs {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
@@ -406,15 +424,29 @@ html.jluxe-lite #bottom-navigation #tabs {
 @keyframes jluxeBannerShine{from{transform:skewX(-18deg) translateX(-180%)}to{transform:skewX(-18deg) translateX(520%)}}
 @media (prefers-reduced-motion:reduce){.jluxe-banner-shine:hover::after,.jluxe-banner-shine:focus-visible::after{animation:none;opacity:0}.jluxe-home-banner .jluxe-home-media{transition:none!important}}
 
-/* Product cards: gentle image zoom (within its own fixed frame — no layout shift) + soft lift/shadow on hover. transform + box-shadow only, so this is compositor-only work, essentially free performance-wise. */
-.woocommerce ul.products li.product:hover{transform:translateY(-3px);box-shadow:0 14px 30px -18px rgba(31, 41, 55, .22)}
-.woocommerce ul.products li.product [data-jluxe-card-main-img]{transition:transform .5s cubic-bezier(.22,.61,.36,1)}
-.woocommerce ul.products li.product:hover [data-jluxe-card-main-img]{transform:scale(1.07)}
-@media (prefers-reduced-motion:reduce){
-	.woocommerce ul.products li.product,
-	.woocommerce ul.products li.product [data-jluxe-card-main-img]{transition:none!important}
-	.woocommerce ul.products li.product:hover{transform:none;box-shadow:none}
-	.woocommerce ul.products li.product:hover [data-jluxe-card-main-img]{transform:none}
+/* Product cards stay flat in the default skin; only a restrained neutral desktop hover remains. */
+body:not(.jluxe-design-neumorphism) .woocommerce ul.products li.product.jluxe-product-card {
+  border: 1px solid hsl(var(--border));
+  box-shadow: none;
+}
+body:not(.jluxe-design-neumorphism) .woocommerce ul.products li.product.jluxe-product-card [data-jluxe-card-main-img] {
+  transition: none;
+  transform: none;
+}
+body:not(.jluxe-design-neumorphism) .jluxe-product-card-sale-badge { box-shadow: none !important; }
+@media (hover: hover) {
+  body:not(.jluxe-design-neumorphism) .woocommerce ul.products li.product.jluxe-product-card:hover {
+    transform: translateY(-2px);
+    border-color: hsl(var(--foreground) / .22);
+    box-shadow: 0 10px 24px -16px rgba(15, 23, 42, .16);
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  body:not(.jluxe-design-neumorphism) .woocommerce ul.products li.product.jluxe-product-card:hover {
+    transform: none;
+    border-color: hsl(var(--border));
+    box-shadow: none;
+  }
 }
 
 /* text-boom-sale (Tailwind) هیچ‌وقت واقعاً کامپایل نشده بود — jluxe_render_product_stock_line() توی inc/woocommerce.php ازش استفاده می‌کرد ولی بی‌اثر بود (متنِ «فقط N عدد باقی مانده» رنگِ هشدار نمی‌گرفت). این کلاسِ سراسری با همون متغیرِ رنگِ خودِ تم، تضمین‌شده کار می‌کنه. */

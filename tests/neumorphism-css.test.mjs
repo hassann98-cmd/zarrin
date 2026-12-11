@@ -76,6 +76,19 @@ test("neumorphism palette and sale/action foregrounds meet WCAG AA", () => {
   assert.ok(contrast("#49525C", "#FAFAFC") >= 4.5, "muted body text remains readable on the soft surface");
 });
 
+test("neumorphism highlight shadows follow the light/dark semantic token", () => {
+  const root = postcss.parse(refinements);
+  const rules = [];
+  root.walkRules((rule) => rules.push(rule));
+  const declaration = (rule, property) => rule.nodes.find((node) => node.type === "decl" && node.prop === property)?.value;
+  const light = rules.find((rule) => rule.selector === "body.jluxe-design-neumorphism" && declaration(rule, "--neu-highlight"));
+  const dark = rules.find((rule) => rule.selector.includes("body.jluxe-design-neumorphism.dark") && rule.selector.includes("html.dark body.jluxe-design-neumorphism"));
+  assert.equal(declaration(light, "--neu-highlight"), "#ffffffeb");
+  assert.equal(declaration(dark, "--neu-highlight"), "#ffffff0d");
+  assert.doesNotMatch(refinements, /rgba\(255\s*,\s*255\s*,\s*255\s*,/i, "white highlight shadows use the theme-aware token");
+  assert.ok((refinements.match(/var\(--neu-highlight\)/g) || []).length >= 23);
+});
+
 test("neumorphism gives large sections lighter surfaces and keeps hover raised while active is inset", () => {
   const root = postcss.parse(refinements);
   const rules = [];
@@ -109,11 +122,11 @@ test("neumorphic home product cards separate section, card, and image surfaces w
 
   const section = rules.find((rule) => rule.selector === `${prefix} .jluxe-home-section`);
   assert.equal(declaration(section, "background"), "var(--neu-bg)");
-  assert.equal(declaration(section, "box-shadow"), "8px 8px 20px rgba(100, 117, 132,.22), -7px -7px 18px rgba(255, 255, 255,.56)");
+  assert.equal(declaration(section, "box-shadow"), "8px 8px 20px rgba(100, 117, 132,.22), -7px -7px 18px var(--neu-highlight)");
 
   const card = findRule("[data-jluxe-product-card-variant]");
   assert.equal(declaration(card, "background"), "var(--neu-surface-soft)");
-  assert.equal(declaration(card, "box-shadow"), "5px 5px 12px rgba(100, 117, 132,.28), -4px -4px 10px rgba(255,255,255,.5)");
+  assert.equal(declaration(card, "box-shadow"), "5px 5px 12px rgba(100, 117, 132,.28), -4px -4px 10px var(--neu-highlight)");
   assert.doesNotMatch(declaration(card, "transition"), /box-shadow/);
   assert.equal(declaration(card, "border"), "1px solid var(--neu-border-subtle)");
 
