@@ -423,6 +423,10 @@ function jluxe_seo_product_delivery_schema( WC_Product $product ): ?array {
 	$normalized = strtr( $text, array( '۰'=>'0', '۱'=>'1', '۲'=>'2', '۳'=>'3', '۴'=>'4', '۵'=>'5', '۶'=>'6', '۷'=>'7', '۸'=>'8', '۹'=>'9', '٠'=>'0', '١'=>'1', '٢'=>'2', '٣'=>'3', '٤'=>'4', '٥'=>'5', '٦'=>'6', '٧'=>'7', '٨'=>'8', '٩'=>'9' ) );
 	preg_match_all( '/\d+/', (string) $normalized, $matches );
 	$numbers = array_map( 'intval', $matches[0] ?? array() );
+	$is_hourly = 1 === preg_match( '/(?:ساعت|ساعته|hour|hr)/iu', $text ) && false === strpos( $text, 'روز' );
+	if ( $is_hourly ) {
+		$numbers = array_map( static fn( $number ) => max( 1, (int) ceil( $number / 24 ) ), $numbers );
+	}
 	$max_days = $numbers ? max( 1, min( 90, max( $numbers ) ) ) : 3;
 	$min_days = $numbers && count( $numbers ) > 1 ? max( 1, min( $max_days, min( $numbers ) ) ) : 1;
 	return array(
@@ -552,11 +556,12 @@ function jluxe_seo_marketplace_product_prices( WC_Product $product ): array {
 	foreach ( (array) $product->get_children() as $variation_id ) {
 		$variation = wc_get_product( absint( $variation_id ) );
 		if ( ! $variation instanceof WC_Product_Variation ) { continue; }
+		if ( 'publish' !== $variation->get_status() ) { continue; }
 		$variation_price = $variation->get_price();
 		if ( '' === $variation_price || ! is_numeric( $variation_price ) ) { continue; }
 		$row = array( 'price' => $variation_price, 'regular' => $variation->get_regular_price() );
 		if ( null === $best_any || (float) $variation_price < (float) $best_any['price'] ) { $best_any = $row; }
-		if ( $variation->is_in_stock() && ( null === $best_in_stock || (float) $variation_price < (float) $best_in_stock['price'] ) ) { $best_in_stock = $row; }
+		if ( $variation->is_in_stock() && $variation->is_purchasable() && ( null === $best_in_stock || (float) $variation_price < (float) $best_in_stock['price'] ) ) { $best_in_stock = $row; }
 	}
 	$chosen = $best_in_stock ?: $best_any;
 	return array(
