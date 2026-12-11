@@ -2127,7 +2127,8 @@ function jluxeEnhanceShopSort(root) {
 	var checkoutCopy = locationSettings.cartCheckout && locationSettings.cartCheckout.copy || {};
 	var cacheVersion = "jluxe-checkout-city-options:v1:";
 	var locationMapVersion = String(locationSettings.locationDataVersion || "1");
-	var locationMapStorageKey = "jluxe-location-map:v" + encodeURIComponent(locationMapVersion);
+	var locationMapStoragePrefix = "jluxe_loc_v_";
+	var locationMapStorageKey = locationMapStoragePrefix + locationMapVersion;
 	var locationDataUrl = String(locationSettings.locationDataUrl || "");
 	var cityCache = Object.create(null);
 	var pwsCityMaps = Object.create(null);
@@ -2171,16 +2172,26 @@ function jluxeEnhanceShopSort(root) {
 	}
 	try {
 		var cachedLocationMap = JSON.parse(window.localStorage.getItem(locationMapStorageKey) || "null");
-		if (cachedLocationMap && cachedLocationMap.version === locationMapVersion) installLocationMap(cachedLocationMap.cities);
-	} catch (error) { /* localStorage can be disabled or full. */ }
+		if (cachedLocationMap && installLocationMap(cachedLocationMap)) {
+			locationMapLoaded = true;
+		}
+	} catch (error) { /* localStorage can be disabled, unavailable in Safari private mode, or full. */ }
+	function cacheLocationMap(data) {
+		try {
+			var storage = window.localStorage;
+			for (var index = storage.length - 1; index >= 0; index -= 1) {
+				var key = storage.key(index);
+				if (key && key.indexOf(locationMapStoragePrefix) === 0 && key !== locationMapStorageKey) storage.removeItem(key);
+			}
+			storage.setItem(locationMapStorageKey, JSON.stringify(data));
+		} catch (error) { /* Keep the in-memory map when browser storage is unavailable. */ }
+	}
 	function preloadLocationMap() {
 		if (!locationDataUrl || locationMapPromise || locationMapLoaded) return locationMapPromise || Promise.resolve(cities);
 		locationMapPromise = window.fetch(locationDataUrl, { credentials: "same-origin", cache: "force-cache" })
 			.then(function (response) { if (!response.ok) throw new Error("Location data unavailable"); return response.json(); })
 			.then(function (data) {
-				if (installLocationMap(data)) {
-					try { window.localStorage.setItem(locationMapStorageKey, JSON.stringify({ version: locationMapVersion, cities: data })); } catch (error) { /* Keep the in-memory map. */ }
-				}
+				if (installLocationMap(data)) cacheLocationMap(data);
 				return cities;
 			})
 			.catch(function () { locationMapPromise = null; return cities; });
@@ -2239,6 +2250,34 @@ function jluxeEnhanceShopSort(root) {
 		var preservePosted = !!(stateSelect.hasAttribute("data-jluxe-preserve-checkout-location") || citySelect.hasAttribute("data-jluxe-preserve-checkout-location"));
 		var provinceCodesByName = provinceCodeByName;
 		function province() { return String(stateSelect.value || "").trim().toUpperCase(); }
+		var lastTrackedProvince = province();
+		var stateAwaitingCitySelection = false;
+		var applyingSavedLocation = false;
+		function installCheckoutUpdateGate() {
+			var checkoutApi = window.wc_checkout_form;
+			if (!checkoutForm || !checkoutApi || typeof checkoutApi.update_checkout !== "function" || checkoutApi._jluxeProvinceCityGate) return;
+			var originalUpdateCheckout = checkoutApi.update_checkout;
+			checkoutApi.update_checkout = function () {
+				if (applyingSavedLocation || (stateAwaitingCitySelection && !captureCity())) return;
+				return originalUpdateCheckout.apply(this, arguments);
+			};
+			checkoutApi._jluxeProvinceCityGate = true;
+		}
+		stateSelect.addEventListener("change", function () {
+			var nextProvince = province();
+			if (nextProvince !== lastTrackedProvince) {
+				lastTrackedProvince = nextProvince;
+				stateAwaitingCitySelection = !!nextProvince;
+			}
+		}, true);
+		citySelect.addEventListener("change", function () {
+			if (stateAwaitingCitySelection && captureCity()) stateAwaitingCitySelection = false;
+		}, true);
+		installCheckoutUpdateGate();
+		if (window.jQuery) {
+			window.jQuery(document.body).on("init_checkout.jluxeProvinceCityGate", installCheckoutUpdateGate);
+			window.jQuery(installCheckoutUpdateGate);
+		}
 		function isNumericProvince(code) { return /^\d+$/.test(String(code || "").trim()); }
 		function provinceMapKey(code) {
 			var settings = window.JLuxeThemeSettings || {};
@@ -2264,7 +2303,8 @@ function jluxeEnhanceShopSort(root) {
 			try { select.dispatchEvent(new Event("change", { bubbles: true })); } catch (error) { /* Keep the native value. */ }
 		}
 		function dispatchCityChange() {
-			if (window.jQuery) window.jQuery(citySelect).trigger("change");
+			// A native bubbling event reaches both native listeners and jQuery's
+			// delegated handlers; dispatching both forms used to refresh checkout twice.
 			dispatchChange(citySelect);
 		}
 		function triggerProviderCityLoad() {
@@ -3112,13 +3152,20 @@ function jluxeEnhanceShopSort(root) {
 			});
 			locationPickerRefresh = refreshButtons;
 			refreshButtons();
-			var observer = window.MutationObserver ? new MutationObserver(function () {
-				refreshButtons();
-				if (!layer.hidden) { pickerOptions = fieldOptions(activeKind === "state" ? stateSelect : citySelect, activeKind); renderOptions(); }
-			}) : null;
+			var pickerRefreshFrame = null;
+			var schedulePickerMutationRefresh = function () {
+				if (pickerRefreshFrame !== null) return;
+				var requestFrame = window.requestAnimationFrame || function (callback) { return window.setTimeout(callback, 16); };
+				pickerRefreshFrame = requestFrame(function () {
+					pickerRefreshFrame = null;
+					refreshButtons();
+					if (!layer.hidden) { pickerOptions = fieldOptions(activeKind === "state" ? stateSelect : citySelect, activeKind); renderOptions(); }
+				});
+			};
+			var observer = window.MutationObserver ? new MutationObserver(schedulePickerMutationRefresh) : null;
 			if (observer) {
-				observer.observe(stateSelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
-				observer.observe(citySelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+				observer.observe(stateSelect, { childList: true, attributes: true });
+				observer.observe(citySelect, { childList: true, attributes: true });
 			}
 			return {
 				refresh: refreshButtons,
@@ -3130,7 +3177,9 @@ function jluxeEnhanceShopSort(root) {
 					if (!stateMatch && (stateValue || stateName)) stateMatch = addOption(stateSelect, stateValue || stateName, stateName || stateValue);
 					var cityValue = String(location.city == null ? "" : location.city).trim();
 					var cityName = String(location.cityName == null ? "" : location.cityName).trim();
+					var stateValueBefore = String(stateSelect.value || "");
 					var cityValueBefore = String(citySelect.value || "");
+					applyingSavedLocation = true;
 					stateExplicitlyChosen = true;
 					explicitStateInteractionPending = false;
 					savedCityAwaiting = { province: stateMatch ? String(stateMatch.value).toUpperCase() : "", city: cityValue, cityName: cityName };
@@ -3164,11 +3213,18 @@ function jluxeEnhanceShopSort(root) {
 					renderedSignature = provinceCities(completedProvince).join("\u0000");
 							externalAwaiting = null;
 				}
-				refreshSelect(stateSelect);
+					refreshSelect(stateSelect);
 					refreshSelect(citySelect);
 					refreshButtons();
-					if (window.jQuery) window.jQuery(document.body).trigger("update_checkout");
-					else document.body.dispatchEvent(new CustomEvent("update_checkout", { bubbles: true }));
+					applyingSavedLocation = false;
+					var locationChanged = stateValueBefore !== String(stateSelect.value || "") || cityValueBefore !== String(citySelect.value || "");
+					if (stateMatch && cityMatch && locationChanged) {
+						// Suppressed intermediate state/city events are replaced by one
+						// refresh only after the saved pair is fully settled.
+						stateAwaitingCitySelection = false;
+						if (window.jQuery) window.jQuery(document.body).trigger("update_checkout");
+						else document.body.dispatchEvent(new CustomEvent("update_checkout", { bubbles: true }));
+					}
 					return !!(stateMatch && (cityMatch || !cityValue));
 				},
 			};
@@ -3284,12 +3340,19 @@ function jluxeEnhanceShopSort(root) {
 			});
 		}
 		if (window.MutationObserver) {
-			var cityObserver = new MutationObserver(function () {
-				syncExternalOptions();
-				restoreSavedCityWhenReady();
-				if (locationPickerRefresh) locationPickerRefresh();
-			});
-			cityObserver.observe(citySelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+			var cityObserverFrame = null;
+			var scheduleCityMutationRefresh = function () {
+				if (cityObserverFrame !== null) return;
+				var requestFrame = window.requestAnimationFrame || function (callback) { return window.setTimeout(callback, 16); };
+				cityObserverFrame = requestFrame(function () {
+					cityObserverFrame = null;
+					syncExternalOptions();
+					restoreSavedCityWhenReady();
+					if (locationPickerRefresh) locationPickerRefresh();
+				});
+			};
+			var cityObserver = new MutationObserver(scheduleCityMutationRefresh);
+			cityObserver.observe(citySelect, { childList: true, attributes: true });
 		}
 		locationMapListeners.push(function () {
 			if (province()) syncProvince("valid", lastKnownCity || captureCity());
@@ -6285,7 +6348,9 @@ function jluxeEnhanceShopSort(root) {
 	// localize شده؛ قبلاً از یک لینکِ داخلِ #payment خونده می‌شد که دیگه
 	// (طبقِ همین درخواست) اونجا رندر نمی‌شه.
 	var wcCartUrl = (window.jluxeWcSettings && window.jluxeWcSettings.cartUrl) || "/cart/";
-	var checkoutCopy = (window.JLuxeThemeSettings && window.JLuxeThemeSettings.cartCheckout && window.JLuxeThemeSettings.cartCheckout.copy) || {};
+	var cartCheckoutSettings = (window.JLuxeThemeSettings && window.JLuxeThemeSettings.cartCheckout) || {};
+	var checkoutCopy = cartCheckoutSettings.copy || {};
+	var hasPaymentAdjustments = cartCheckoutSettings.hasPaymentAdjustments === true;
 
 	function getCheckoutCopy(key, fallback) {
 		var value = checkoutCopy[key];
@@ -6384,7 +6449,33 @@ function jluxeEnhanceShopSort(root) {
 		window.jQuery(document.body).trigger("jluxe:shipping-restored");
 	}
 
+	function bindNoAdjustmentPaymentChanges() {
+		if (hasPaymentAdjustments) return;
+		var payment = document.getElementById("payment");
+		if (!payment) return;
+		payment.querySelectorAll("input.payment_method").forEach(function (radio) {
+			if (radio.dataset.jluxeNoAdjustmentChange === "1") return;
+			radio.dataset.jluxeNoAdjustmentChange = "1";
+			radio.addEventListener("change", function (event) {
+				if (!radio.checked) return;
+				selectedPaymentMethod = String(radio.value || "");
+				var marker = document.querySelector('[name="jluxe_payment_method_touched"]');
+				if (marker) marker.value = "1";
+				payment.querySelectorAll(".payment_box").forEach(function (box) {
+					var row = box.closest("li");
+					var method = row && row.querySelector("input.payment_method");
+					box.style.display = method === radio ? "block" : "none";
+				});
+				toggleError('[data-jluxe-payment-error]', false);
+				// WooCommerce delegates payment-method changes to the checkout form;
+				// with no fees/discounts, stop before that handler requests new totals.
+				event.stopPropagation();
+			});
+		});
+	}
+
 	function syncPaymentMethodSelection() {
+		bindNoAdjustmentPaymentChanges();
 		var payment = document.getElementById("payment");
 		var radios = payment ? Array.prototype.filter.call(payment.querySelectorAll("input.payment_method"), function (radio) { return !radio.disabled; }) : [];
 		var marker = document.querySelector('[name="jluxe_payment_method_touched"]');

@@ -3526,6 +3526,20 @@ function jluxe_categories_mega_menu_style( array $config ): string {
 
 function jluxe_localize_public_settings(): void {
 	$settings = jluxe_get_theme_settings();
+	$cart_checkout_public = is_array( $settings['cart_checkout'] ?? null ) ? $settings['cart_checkout'] : array();
+	$payment_adjustments = is_array( $cart_checkout_public['payment_adjustments'] ?? null ) ? $cart_checkout_public['payment_adjustments'] : array();
+	$has_payment_adjustments = false;
+	foreach ( $payment_adjustments as $payment_adjustment ) {
+		if ( ! is_array( $payment_adjustment ) || true !== ( $payment_adjustment['enabled'] ?? false ) ) {
+			continue;
+		}
+		$amount = $payment_adjustment['amount'] ?? 0;
+		if ( is_numeric( $amount ) && (float) $amount > 0 ) {
+			$has_payment_adjustments = true;
+			break;
+		}
+	}
+	$cart_checkout_public['hasPaymentAdjustments'] = $has_payment_adjustments;
 	// The complete list is fetched from the cacheable JSON source after the first paint.
 	// Keep the legacy inline contract empty on every route to avoid shipping dead payload.
 	$iran_cities = array();
@@ -3560,7 +3574,7 @@ function jluxe_localize_public_settings(): void {
 	$is_minimal_checkout_context = in_array( jluxe_page_context(), array( 'cart', 'checkout' ), true );
 	if ( $is_minimal_checkout_context ) {
 		$public_settings = array(
-			'cartCheckout' => $settings['cart_checkout'],
+			'cartCheckout' => $cart_checkout_public,
 			'iranCities'   => array(),
 			'locationDataUrl' => esc_url_raw( $location_data_url ),
 			'locationDataVersion' => $location_data_version,
@@ -3625,7 +3639,7 @@ function jluxe_localize_public_settings(): void {
 			'logoImage'        => jluxe_get_logo_image_data(),
 			'mobileLogoImage'  => jluxe_get_mobile_logo_image_data(),
 			'shopUrl'          => jluxe_shop_url(),
-			'cartCheckout'     => $settings['cart_checkout'],
+			'cartCheckout'     => $cart_checkout_public,
 			// The full map stays out of inline localization and is loaded through the versioned endpoint.
 			'iranCities'       => $iran_cities,
 			'locationDataUrl' => esc_url_raw( $location_data_url ),
@@ -3686,7 +3700,8 @@ function jluxe_localize_public_settings(): void {
 			),
 		);
 	}
-	wp_localize_script( 'jluxe-main', 'JLuxeThemeSettings', $public_settings );
+	$settings_script_handle = 'checkout' === jluxe_page_context() ? 'jluxe-woocommerce' : 'jluxe-main';
+	wp_localize_script( $settings_script_handle, 'JLuxeThemeSettings', $public_settings );
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_localize_public_settings', 21 );
 

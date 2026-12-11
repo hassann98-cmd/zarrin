@@ -541,6 +541,20 @@ foreach ( $css_split_routes as $css_split_context => $css_split_handle ) {
 		check( isset( $GLOBALS['styles']['jluxe-auth-page-0'] ) && in_array( 'jluxe-route-account-auth', $GLOBALS['styles']['jluxe-auth-page-0'][1] ?? array(), true ), 'AuthPage manifest CSS is enqueued after the account route stylesheet' );
 	}
 }
+$GLOBALS['query_kind'] = 'checkout';
+$GLOBALS['styles'] = array();
+$GLOBALS['scripts'] = array();
+jluxe_enqueue_assets();
+check(
+	isset( $GLOBALS['styles']['jluxe-main-0'], $GLOBALS['styles']['jluxe-route-cart-checkout'] ) && ! isset( $GLOBALS['scripts']['jluxe-main'] ),
+	'R610 checkout keeps shared and route CSS while skipping the React main module'
+);
+ob_start();
+jluxe_preload_module_dependencies();
+$checkout_modulepreload_output = (string) ob_get_clean();
+check( '' === $checkout_modulepreload_output, 'R610 checkout does not preload unused main-entry JavaScript dependencies' );
+jluxe_enqueue_storefront_personalization_assets();
+check( ! isset( $GLOBALS['scripts']['jluxe-storefront-personalization'] ), 'R610 checkout excludes wishlist and recently viewed personalization JavaScript' );
 $_GET = array();
 foreach ( array( 'shop', 'search' ) as $css_filter_context ) {
 	$GLOBALS['query_kind'] = $css_filter_context;

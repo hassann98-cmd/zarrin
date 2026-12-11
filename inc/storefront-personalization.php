@@ -441,6 +441,9 @@ function jluxe_render_recent_products_panel( string $context = 'product' ): void
 
 /** The wishlist and product-history bundle is only useful where Woo UI can exist. */
 function jluxe_enqueue_storefront_personalization_assets(): void {
+	if ( ( function_exists( 'is_cart' ) && is_cart() ) || ( function_exists( 'is_checkout' ) && is_checkout() ) ) {
+		return;
+	}
 	if ( ! function_exists( 'wc_get_product' ) || empty( jluxe_asset_plan()['theme_woo_ux'] ) ) {
 		return;
 	}

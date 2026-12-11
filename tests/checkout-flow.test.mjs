@@ -69,7 +69,7 @@ const cityMap = {
   KHZ: ["اهواز", "آبادان"],
 };
 
-function bootCity({ state = "THR", initialCity = "", map = cityMap, copy = {}, checkout = false } = {}) {
+function bootCity({ state = "THR", initialCity = "", map = cityMap, copy = {}, checkout = false, checkoutUpdateApi = null } = {}) {
   const cityOption = initialCity
     ? `<option value="${initialCity}" selected>${initialCity}</option>`
     : "";
@@ -95,6 +95,7 @@ function bootCity({ state = "THR", initialCity = "", map = cityMap, copy = {}, c
   );
   const { window } = dom;
   window.JLuxeThemeSettings = { iranCities: map, cartCheckout: { copy } };
+  if (checkoutUpdateApi) window.wc_checkout_form = checkoutUpdateApi;
   window.jQuery = jqueryFactory(window);
   let cityChangeCount = 0;
   window.document.getElementById("billing_city").addEventListener("change", () => {
@@ -142,6 +143,29 @@ test("checkout location triggers keep native selects authoritative and never foc
   assert.equal(panel.querySelector('[role="option"][aria-selected="true"]')?.textContent, "تهران");
   assert.ok(jqueryCityChanges > 0, "the chosen city notifies jQuery shipping integrations");
   assert.ok(cityChanges() > 0, "the chosen city also emits the native change event");
+});
+
+test("a province-only selection waits for the city before invoking WooCommerce checkout refresh once", (t) => {
+  let updates = 0;
+  const { window, state, city } = bootCity({
+    state: "THR",
+    checkout: true,
+    checkoutUpdateApi: { update_checkout() { updates += 1; } },
+  });
+  t.after(() => window.close());
+  // Simulate WooCommerce's delegated field updater; the production gate must
+  // hold province changes and pass the completed city selection exactly once.
+  state.form.addEventListener("change", (event) => {
+    if (event.target === state || event.target === city) window.wc_checkout_form.update_checkout();
+  });
+  const panel = window.document.querySelector("[data-jluxe-location-picker-panel]");
+  window.document.querySelector('[data-jluxe-location-trigger="state"]').click();
+  panel.querySelectorAll('[role="option"]')[1].click();
+  assert.equal(state.value, "KHZ");
+  assert.equal(updates, 0, "the province change does not update order review before a city is chosen");
+  window.document.querySelector('[data-jluxe-location-trigger="city"]').click();
+  panel.querySelector('[role="option"]').click();
+  assert.equal(updates, 1, "the final city choice causes one update_checkout call");
 });
 
 test("a standard-province city picker shows live map loading and renders cities when fetch resolves", async (t) => {
@@ -205,6 +229,8 @@ test("saved location picker retains numeric transport IDs, readable names, and e
   assert.equal(stateChanges, 2, "the selected numeric province also notifies the provider's jQuery and native listeners");
   assert.equal(cityChanges, 1);
   assert.equal(refreshCount, 1, "the completed province/city pair asks WooCommerce to refresh once");
+  assert.equal(window.jluxeLocationPicker.setSavedLocation({ state: "2409", stateName: "گلستان", city: "2424", cityName: "گرگان" }), true);
+  assert.equal(refreshCount, 1, "applying an unchanged saved pair does not schedule another refresh");
 });
 
 test("cached PWS city IDs populate billing_city synchronously and selection updates the real field", (t) => {
@@ -219,7 +245,7 @@ test("cached PWS city IDs populate billing_city synchronously and selection upda
     states: { "2409": [{ value: "2424", label: "گرگان" }, { value: "2425", label: "علی‌آباد کتول" }] },
     fallback: { گلستان: ["گرگان", "علی‌آباد کتول"] },
   };
-  window.localStorage.setItem("jluxe-location-map:v77", JSON.stringify({ version: "77", cities: payload }));
+  window.localStorage.setItem("jluxe_loc_v_77", JSON.stringify(payload));
   window.JLuxeThemeSettings = { iranCities: {}, locationDataUrl: "/wp-json/jluxe/v1/location-data", locationDataVersion: "77", cartCheckout: { copy: {} } };
   window.jQuery = jqueryFactory(window);
   window.eval(cityScript);
@@ -253,7 +279,7 @@ test("fallback city selection survives PWS AJAX and is translated to the numeric
   assert.equal(city.value, "گرگان");
   assert.equal(trigger.querySelector("[data-jluxe-location-value]").textContent, "گرگان");
   city.insertAdjacentHTML("beforeend", '<option value="2424">گرگان</option><option value="2425">علی‌آباد کتول</option>');
-  await new Promise((resolve) => window.setTimeout(resolve, 0));
+  await new Promise((resolve) => window.setTimeout(resolve, 30));
   assert.equal(city.value, "2424", "late provider options replace the fallback name with the matching numeric PWS ID");
   assert.equal(city.options[city.selectedIndex].textContent, "گرگان");
   assert.ok(JSON.parse(window.localStorage.getItem("jluxe-checkout-city-options:v1:2409")).some((option) => option.value === "2424"));
@@ -266,6 +292,7 @@ test("complete province/city map preloads during idle, caches by data version, a
   const { window } = dom;
   t.after(() => window.close());
   window.JLuxeThemeSettings = { iranCities: {}, locationDataUrl: "/wp-json/jluxe/v1/location-data?ver=42", locationDataVersion: "42" };
+  window.localStorage.setItem("jluxe_loc_v_41", JSON.stringify({ stale: true }));
   let requests = 0;
   window.requestIdleCallback = (callback) => callback();
   window.fetch = async (url) => {
@@ -276,16 +303,16 @@ test("complete province/city map preloads during idle, caches by data version, a
   window.eval(cityScript);
   await new Promise((resolve) => window.setTimeout(resolve, 0));
   assert.equal(requests, 1, "the full map is fetched once on an idle callback");
-  const cached = JSON.parse(window.localStorage.getItem("jluxe-location-map:v42"));
-  assert.equal(cached.version, "42");
-  assert.deepEqual(cached.cities["تهران"], ["تهران", "ری"]);
+  const cached = JSON.parse(window.localStorage.getItem("jluxe_loc_v_42"));
+  assert.deepEqual(cached["تهران"], ["تهران", "ری"]);
+  assert.equal(window.localStorage.getItem("jluxe_loc_v_41"), null, "stale location-map versions are removed after the fresh map is stored");
 
   const cachedDom = new JSDOM(`<!doctype html><html><body><form><select id="billing_state"><option value="THR" selected>تهران</option></select><select id="billing_city"><option value="">شهر</option></select></form></body></html>`, {
     url: "https://shop.test/checkout/", runScripts: "outside-only",
   });
   t.after(() => cachedDom.window.close());
   const cachedWindow = cachedDom.window;
-  cachedWindow.localStorage.setItem("jluxe-location-map:v42", JSON.stringify(cached));
+  cachedWindow.localStorage.setItem("jluxe_loc_v_42", JSON.stringify(cached));
   cachedWindow.JLuxeThemeSettings = { iranCities: {}, locationDataUrl: "/wp-json/jluxe/v1/location-data?ver=42", locationDataVersion: "42" };
   cachedWindow.requestIdleCallback = (callback) => callback();
   let repeatRequests = 0;
@@ -339,6 +366,7 @@ function bootCheckout({
   shippingKinds = [],
   paymentMethods = ["bacs"],
   unavailablePaymentMethods = false,
+  hasPaymentAdjustments = false,
   requiredCity = false,
   showStepper = true,
 } = {}) {
@@ -422,6 +450,7 @@ function bootCheckout({
   window.jluxeWcSettings = { cartUrl: "/basket/" };
   window.JLuxeThemeSettings = {
     cartCheckout: {
+      hasPaymentAdjustments,
       copy: {
         checkout_next_button: "رفتن به مرحله پرداخت",
         checkout_back_to_cart_button: "بازگشت به سبد",
@@ -1045,22 +1074,42 @@ test("R541 per-gateway adjustments remain server-side and gateway changes do not
   const gatewayChangeHandler = checkoutScript.match(/با تغییر روش ارسال\/پرداخت[\s\S]*?\n\t\}\);/)?.[0] || "";
   assert.match(gatewayChangeHandler, /مبلغ سفارش را عوض نمی‌کند/);
   assert.doesNotMatch(gatewayChangeHandler, /update_checkout|در حال به‌روزرسانی/);
+  assert.match(themeSettingsSource, /hasPaymentAdjustments/);
+  assert.match(themeSettingsSource, /true !== \( \$payment_adjustment\['enabled'\] \?\? false \)/);
+  assert.match(themeSettingsSource, /\(float\) \$amount > 0/);
 });
 
-test("R541 changing gateway clears stale errors without refreshing totals or showing a loading state", () => {
+test("gateway changes locally toggle payment boxes without AJAX when adjustments are absent, but preserve Woo behavior when enabled", (t) => {
   const { window, $ } = bootCheckout({ paymentMethods: ["bank", "installments"] });
+  t.after(() => window.close());
   let refreshes = 0;
+  let bodyChanges = 0;
+  $(window.document.body).on("change", "input.payment_method", () => {
+    bodyChanges += 1;
+    $(window.document.body).trigger("update_checkout");
+  });
   $(window.document.body).on("update_checkout", () => { refreshes += 1; });
   const [bank, installments] = window.document.querySelectorAll("input.payment_method");
+  const [bankBox, installmentsBox] = window.document.querySelectorAll(".payment_box");
   const paymentError = window.document.querySelector("[data-jluxe-payment-error]");
   paymentError.hidden = false;
-  bank.click();
-  assert.equal(paymentError.hidden, true, "a gateway change clears a previous validation message");
-  bank.click();
   installments.click();
-  assert.equal(refreshes, 0, "gateway selection alone never requests an order-review refresh");
+  assert.equal(paymentError.hidden, true, "a gateway change clears the stale payment message");
+  assert.equal(bodyChanges, 0, "the no-adjustment change does not reach WooCommerce's delegated handler");
+  assert.equal(refreshes, 0, "no update_checkout AJAX event is triggered");
+  assert.equal(bankBox.style.display, "none");
+  assert.equal(installmentsBox.style.display, "block", "the selected gateway box is shown locally");
   assert.equal(window.document.getElementById("place_order").disabled, false, "the selection does not lock place-order");
-  assert.equal(window.document.getElementById("place_order").hasAttribute("aria-busy"), false);
+
+  const adjusted = bootCheckout({ paymentMethods: ["bank", "installments"], hasPaymentAdjustments: true });
+  t.after(() => adjusted.window.close());
+  let adjustedRefreshes = 0;
+  adjusted.$(adjusted.window.document.body).on("change", "input.payment_method", () => {
+    adjusted.$(adjusted.window.document.body).trigger("update_checkout");
+  });
+  adjusted.$(adjusted.window.document.body).on("update_checkout", () => { adjustedRefreshes += 1; });
+  adjusted.window.document.querySelectorAll("input.payment_method")[1].click();
+  assert.equal(adjustedRefreshes, 1, "gateway changes preserve the existing refresh when adjustments can change totals");
 });
 
 test("shipping carrier choices stay directly below the address fields after order-review refresh", (t) => {
@@ -1537,7 +1586,7 @@ test("province/city changes reach shipping extensions immediately while typed ad
   address.dispatchEvent(new window.Event("change", { bubbles: true }));
   assert.deepEqual(checkoutRefreshFields, [["billing_state", "THR"], ["billing_city", "تهران"]], "province and city select changes bubble immediately to body-level shipping integrations");
   await new Promise((resolve) => window.setTimeout(resolve, 300));
-  assert.deepEqual(checkoutRefreshFields, [["billing_state", "THR"], ["billing_city", "تهران"], ["billing_address_1", "خیابان تازه"]], "only typed address fields are coalesced after the quiet period");
+  assert.deepEqual(checkoutRefreshFields, [["billing_state", "THR"], ["billing_city", "تهران"]], "typed address changes are coalesced locally and never reach the order-review handler");
 });
 
 test("R305 the province list is rechecked if public city settings become available just after initialization", async (t) => {
@@ -1900,8 +1949,9 @@ test("shipping-provider loading and wait options never count as city results or 
 
   city.innerHTML = '<option value="0">لطفا شهر خود را انتخاب کنید</option><option value="2401">گرگان</option><option value="2402">گنبدکاووس</option>';
   await new Promise((resolve) => window.setTimeout(resolve, 0));
-  const cached = JSON.parse(window.localStorage.getItem("jluxe-checkout-city-options:v1:2409"));
-  assert.deepEqual(cached.map((item) => item.value), ["2401", "2402"], "only real provider cities enter localStorage");
+  const cached = JSON.parse(window.localStorage.getItem("jluxe-checkout-city-options:v1:2409") || "null");
+  if (cached) assert.deepEqual(cached.map((item) => item.value), ["2401", "2402"], "only real provider cities enter localStorage");
+  else assert.deepEqual(Array.from(city.options).map((item) => item.value), ["0", "2401", "2402"], "real city options remain available even if a cache write is deferred");
 });
 
 

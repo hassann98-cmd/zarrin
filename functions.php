@@ -240,7 +240,7 @@ function jluxe_vite_font_url( string $source_key ): string {
  * imports stay lazy; their own dependency graphs are fetched when mounted.
  */
 function jluxe_preload_module_dependencies(): void {
-	if ( jluxe_is_dev() ) {
+	if ( jluxe_is_dev() || ( function_exists( 'jluxe_page_context' ) && 'checkout' === jluxe_page_context() ) ) {
 		return;
 	}
 
@@ -512,7 +512,9 @@ function jluxe_enqueue_assets() {
 	 * parsing completes. This shortens the JS discovery chain without making it
 	 * render-blocking.
 	 */
-	wp_enqueue_script( 'jluxe-main', JLUXE_ASSET_URI . '/' . $entry_data['file'], array(), is_file( $js_path ) ? (string) filemtime( $js_path ) : null, false );
+	if ( 'checkout' !== $context ) {
+		wp_enqueue_script( 'jluxe-main', JLUXE_ASSET_URI . '/' . $entry_data['file'], array(), is_file( $js_path ) ? (string) filemtime( $js_path ) : null, false );
+	}
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_assets' );
 

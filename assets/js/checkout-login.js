@@ -123,6 +123,7 @@
     var stateEl = field("billing_state");
     var cityEl = field("billing_city");
     if (!stateEl) return;
+    var previousStateValue = String(stateEl.value || "");
     var stateValue = optionValueForLocation(stateEl, state, stateName);
     stateEl.value = stateValue;
     try { if (window.jQuery) window.jQuery(stateEl).trigger("change.select2"); } catch (e) { /* optional SelectWoo */ }
@@ -137,10 +138,13 @@
     try {
       if (window.jQuery) window.jQuery(stateEl).trigger("select2:select");
     } catch (e) { /* پلاگین اختیاری است؛ جریان native را ادامه می‌دهیم. */ }
-    try {
-      stateEl.dispatchEvent(new Event("change", { bubbles: true }));
-    } catch (e) { /* مقدار استان حفظ شود، حتی اگر افزونه خطا بدهد. */ }
+    if (previousStateValue !== String(stateEl.value || "")) {
+      try {
+        stateEl.dispatchEvent(new Event("change", { bubbles: true }));
+      } catch (e) { /* مقدار استان حفظ شود، حتی اگر افزونه خطا بدهد. */ }
+    }
     if (!cityEl) return;
+    var previousCityValue = String(cityEl.value || "");
     var cityValue = optionValueForLocation(cityEl, city, cityName);
     if (!cityValue) {
       // Older/custom city datasets can store an ID that is no longer present
@@ -161,9 +165,11 @@
     cityEl.value = cityValue;
     if (cityValue && stateEl.value) cityEl.disabled = false;
     try { if (window.jQuery) window.jQuery(cityEl).trigger("change.select2"); } catch (e) { /* optional SelectWoo */ }
-    try {
-      cityEl.dispatchEvent(new Event("change", { bubbles: true }));
-    } catch (e) { /* یکپارچگی فرم نباید به افزونه وابسته باشد. */ }
+    if (previousCityValue !== String(cityEl.value || "")) {
+      try {
+        cityEl.dispatchEvent(new Event("change", { bubbles: true }));
+      } catch (e) { /* یکپارچگی فرم نباید به افزونه وابسته باشد. */ }
+    }
   }
 
   function normalizeLegacyPostcode(address) {
@@ -224,7 +230,18 @@
     var lastSent = new WeakMap();
     var timer = null;
     var replaying = false;
-    var checkoutRefreshTarget = null;
+
+    function bindTextFieldStops() {
+      form.querySelectorAll(inputSelector).forEach(function (input) {
+        if (input.dataset.jluxeNoTotalsRefresh === "1") return;
+        input.dataset.jluxeNoTotalsRefresh = "1";
+        input.addEventListener("change", function (event) {
+          // Let validation and field-level listeners run, but keep WooCommerce's
+          // delegated checkout updater from treating address/postcode text as shipping input.
+          event.stopPropagation();
+        });
+      });
+    }
 
     function queueChange(target, wait) {
       pending.set(target, true);
@@ -238,16 +255,14 @@
         return target.isConnected && form.contains(target);
       });
       pending.clear();
-      // These are text-entry fields only: let every field-level listener run,
-      // but allow just one trailing event to reach WooCommerce's totals updater.
-      checkoutRefreshTarget = targets[0] || null;
+      // Replay a trailing change for local field validation only. Bound inputs
+      // stop it at the control before it can reach WooCommerce's form handler.
       replaying = true;
       targets.forEach(function (target) {
         lastSent.set(target, String(target.value || ""));
         target.dispatchEvent(new Event("change", { bubbles: true }));
       });
       replaying = false;
-      checkoutRefreshTarget = null;
     }
 
     document.addEventListener("input", function (event) {
@@ -266,11 +281,8 @@
         return;
       }
       if (replaying) {
-        if (target !== checkoutRefreshTarget) {
-          // Keep same-form extension listeners intact, but prevent duplicate
-          // bubbling to WooCommerce's delegated body-level refresh handler.
-          event.stopPropagation();
-        }
+        // Fallback for a dynamically replaced input that has not yet been rebound.
+        event.stopPropagation();
         return;
       }
       var value = String(target.value || "");
@@ -287,6 +299,8 @@
       // entirely so province/city and transport-plugin listeners run immediately.
       queueChange(target, delay);
     }, false);
+    bindTextFieldStops();
+    if (window.jQuery) window.jQuery(document.body).on("updated_checkout.jluxeAddressNoRefresh", bindTextFieldStops);
   }
 
   function init() {
@@ -1179,9 +1193,9 @@
         }
         var stateAfterSelection = initialState ? String(initialState.value || "") : "";
         var cityAfterSelection = initialCity ? String(initialCity.value || "") : "";
-        if (!pickerOwnsRefresh && ((!stateBeforeSelection && stateAfterSelection) || (!cityBeforeSelection && cityAfterSelection))) {
-          // Apply the fully resolved province/city pair in one explicit review
-          // refresh after the saved-address cascade has finished synchronously.
+        if (!pickerOwnsRefresh && (stateBeforeSelection !== stateAfterSelection || cityBeforeSelection !== cityAfterSelection)) {
+          // Refresh only when applying the saved card changed the PHP-rendered
+          // province/city pair; an identical initial selection needs no extra request.
           try {
             if (window.jQuery) window.jQuery(document.body).trigger("update_checkout");
             else document.body.dispatchEvent(new CustomEvent("update_checkout", { bubbles: true }));

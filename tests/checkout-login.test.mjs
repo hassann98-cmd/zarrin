@@ -408,12 +408,12 @@ test("the default saved address applies its province and city to checkout", () =
   assert.match(js, /else if \(cards\(\)\.length === 0\)/, "only customers without saved addresses auto-open the new-address modal");
 });
 
-test("default-address initialization requests one order-review refresh after the full saved province/city is applied", (t) => {
+test("default-address initialization does not refresh order review when PHP already rendered the saved province/city", (t) => {
   const dom = new JSDOM(
     '<!doctype html><html><body><form class="checkout">' +
       '<input name="billing_first_name"><input name="billing_last_name"><input name="billing_phone"><input name="billing_address_1"><input name="billing_postcode">' +
-      '<select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR">تهران</option></select>' +
-      '<select id="billing_city" name="billing_city"><option value="">شهر</option><option value="تهران">تهران</option></select>' +
+      '<select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR" selected>تهران</option></select>' +
+      '<select id="billing_city" name="billing_city"><option value="">شهر</option><option value="تهران" selected>تهران</option></select>' +
       '<section data-jluxe-address-selector><div data-jluxe-address-list><article data-jluxe-address-card>' +
       '<input type="radio" checked data-jluxe-address-option data-jluxe-address-type="billing"><span data-jluxe-address-data hidden></span>' +
       '</article></div><p data-jluxe-address-selection-status hidden></p></section></form></body></html>',
@@ -432,7 +432,7 @@ test("default-address initialization requests one order-review refresh after the
   document.dispatchEvent(new window.Event("DOMContentLoaded"));
   assert.equal(document.getElementById("billing_state").value, "THR");
   assert.equal(document.getElementById("billing_city").value, "تهران");
-  assert.equal(refreshes, 1, "checkout totals are recalculated once after the saved province/city cascade completes");
+  assert.equal(refreshes, 0, "an identical PHP-rendered province/city pair needs no extra order-review request");
 });
 
 test("repeated state changes with the same value still reach body-level shipping listeners", (t) => {
@@ -669,9 +669,10 @@ test("checkout address changes are replayed once after the user pauses, includin
   const state = form.querySelector('[name="billing_state"]');
   const city = form.querySelector('[name="billing_city"]');
   const changes = [];
-  // WooCommerce delegates checkout refreshes above the form; local listeners
-  // inside the form still see dependent-field changes, but only one event
-  // should escape each coalesced address batch.
+  const localAddressChanges = [];
+  address.addEventListener("change", () => localAddressChanges.push(address.value));
+  // WooCommerce delegates order-review refreshes above the form. Text fields
+  // still notify their local validators but never bubble to those handlers.
   document.body.addEventListener("change", event => changes.push(event.target.name));
   state.addEventListener("change", () => {
     if (state.value === "THR" && !city.value) {
@@ -689,14 +690,15 @@ test("checkout address changes are replayed once after the user pauses, includin
   await new Promise(resolve => window.setTimeout(resolve, 100));
   assert.deepEqual(changes, [], "typing does not start checkout refreshes before the quiet period");
   await new Promise(resolve => window.setTimeout(resolve, 200));
-  assert.deepEqual(changes, ["billing_address_1"], "the latest address value is delivered in one trailing change");
+  assert.deepEqual(changes, [], "the trailing address change never reaches WooCommerce's body-level order-review handler");
+  assert.deepEqual(localAddressChanges, ["خیابان دوم"], "the field-level validator still receives the latest value once");
 
   phone.value = "09120000000";
   phone.dispatchEvent(new window.Event("input", { bubbles: true }));
   email.value = "person@example.test";
   email.dispatchEvent(new window.Event("input", { bubbles: true }));
   await new Promise(resolve => window.setTimeout(resolve, 280));
-  assert.deepEqual(changes, ["billing_address_1"], "typing phone/email does not synthesize change events or trigger early field errors");
+  assert.deepEqual(changes, [], "typing phone/email does not trigger checkout changes");
 
   state.value = "THR";
   state.dispatchEvent(new window.Event("change", { bubbles: true }));
@@ -704,9 +706,32 @@ test("checkout address changes are replayed once after the user pauses, includin
   city.dispatchEvent(new window.Event("change", { bubbles: true }));
   address.value = "نشانی تازه پس از تغییر استان";
   address.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.deepEqual(changes, ["billing_address_1", "billing_state", "billing_city"], "province and city changes bubble immediately for transport extensions; only typed address changes are throttled");
+  assert.deepEqual(changes, ["billing_state", "billing_city"], "province and city changes still bubble for transport integrations while text-address changes are stopped");
   await new Promise(resolve => window.setTimeout(resolve, 280));
-  assert.deepEqual(changes, ["billing_address_1", "billing_state", "billing_city", "billing_address_1"], "the final typed address value is coalesced separately");
+  assert.deepEqual(changes, ["billing_state", "billing_city"], "the final address value never triggers an order-review refresh");
+  assert.deepEqual(localAddressChanges, ["خیابان دوم", "نشانی تازه پس از تغییر استان"], "client-side address listeners continue receiving text changes");
+});
+
+test("address and postcode text changes never bubble to WooCommerce order-review handlers", async (t) => {
+  const dom = new JSDOM('<form class="checkout"><input name="billing_address_1"><input name="shipping_address_1"><input name="billing_postcode"><input name="shipping_postcode"></form>', {
+    url: "https://shop.test/checkout/", runScripts: "outside-only",
+  });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  window.eval(read("assets/js/checkout-login.js"));
+  document.dispatchEvent(new window.Event("DOMContentLoaded"));
+  let bodyChanges = 0;
+  let localChanges = 0;
+  document.body.addEventListener("change", () => { bodyChanges += 1; });
+  document.querySelectorAll('form.checkout input').forEach((input) => {
+    input.addEventListener("change", () => { localChanges += 1; });
+    input.value = "test";
+    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+  await new Promise((resolve) => window.setTimeout(resolve, 300));
+  assert.equal(localChanges, 4, "client-side field listeners still receive one settled change per text field");
+  assert.equal(bodyChanges, 0, "no address or postcode change reaches the delegated update_order_review handler");
 });
 
 test("postcode opt-out UI is removed and legacy sentinel addresses load as blank", async (t) => {
