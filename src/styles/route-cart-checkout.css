@@ -1,4 +1,9 @@
 /* route-cart-checkout styles; extracted from storefront.css with original rule order preserved */
+.jluxe-ty-copy-btn {
+  min-height: 38px;
+  touch-action: manipulation;
+}
+
 .jluxe-checkout-btn-wrap {
   flex: 1 1 0%;
   min-width: 0;

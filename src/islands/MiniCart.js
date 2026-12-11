@@ -288,7 +288,7 @@ function J() {
                       })
                     : null,
                   e.jsx("div", {
-                    className: "flex-1 overflow-y-auto overscroll-contain p-4",
+                    className: "jluxe-minicart-scroll flex-1 overflow-y-auto p-4",
                     children:
                       d && s.items.length === 0
                         ? e.jsx(CartHourglass, {})
@@ -457,7 +457,7 @@ function J() {
                   }),
                   s.items.length > 0
                     ? e.jsxs("div", {
-                        className: "border-t border-border px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]",
+                        className: "jluxe-minicart-footer border-t border-border",
                         children: [
                           s.coupons.length > 0
                             ? e.jsx("ul", {
@@ -539,7 +539,7 @@ function J() {
                                             placeholder: "کد تخفیف",
                                             disabled: c,
                                             className:
-                                              "w-full min-h-11 rounded-lg border border-border bg-surface py-2 ps-8 pe-3 text-[16px] sm:text-caption text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none disabled:opacity-60",
+                                              "w-full h-11 rounded-lg border border-border bg-surface py-2 ps-8 pe-3 text-[16px] sm:text-caption text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none disabled:opacity-60",
                                           }),
                                         ],
                                       }),

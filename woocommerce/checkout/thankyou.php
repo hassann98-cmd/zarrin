@@ -58,7 +58,7 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 		<?php do_action( 'woocommerce_before_thankyou', $order->get_id() ); ?>
 
 		<?php if ( $order->has_status( 'failed' ) ) : ?>
-			<div class="flex flex-col items-center gap-4 rounded-2xl border border-error/30 bg-error/5 px-5 py-12 text-center sm:px-8 sm:py-16">
+			<div class="flex flex-col items-center gap-4 rounded-2xl border border-error/30 bg-error/5 px-5 py-12 text-center sm:p-8 sm:py-14">
 				<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.5" class="text-error" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
 				<h1 class="text-h2 text-foreground">پرداخت ناموفق بود</h1>
 				<?php
@@ -75,7 +75,7 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				<div class="inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full bg-surface px-4 py-2 text-small font-bold text-foreground shadow-sm">
 					<span>شماره سفارش</span>
 					<span class="text-primary" dir="ltr">#<?php echo esc_html( jluxe_fa_digits( $order->get_order_number() ) ); ?></span>
-					<button type="button" data-order-number-copy="<?php echo esc_attr( $order->get_order_number() ); ?>" class="min-h-[38px] touch-manipulation rounded-full border border-border px-3.5 py-1 text-caption font-medium text-text-secondary transition-colors hover:bg-muted">کپی</button>
+					<button type="button" data-order-number-copy="<?php echo esc_attr( $order->get_order_number() ); ?>" class="jluxe-ty-copy-btn min-h-[38px] touch-manipulation rounded-full border border-border px-3.5 py-1 text-caption font-medium text-text-secondary transition-colors hover:bg-muted">کپی</button>
 				</div>
 				<?php do_action( 'woocommerce_thankyou_' . $order->get_payment_method(), $order->get_id() ); ?>
 				<?php
@@ -142,7 +142,7 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				<div class="mt-6 inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full bg-surface px-5 py-2 text-small font-bold text-foreground shadow-sm">
 					شماره سفارش
 					<span class="text-primary" dir="ltr">#<?php echo esc_html( jluxe_fa_digits( $order->get_order_number() ) ); ?></span>
-					<button type="button" data-order-number-copy="<?php echo esc_attr( $order->get_order_number() ); ?>" class="min-h-[38px] touch-manipulation rounded-full border border-border px-3.5 py-1 text-caption font-medium text-text-secondary transition-colors hover:bg-muted">کپی</button>
+					<button type="button" data-order-number-copy="<?php echo esc_attr( $order->get_order_number() ); ?>" class="jluxe-ty-copy-btn min-h-[38px] touch-manipulation rounded-full border border-border px-3.5 py-1 text-caption font-medium text-text-secondary transition-colors hover:bg-muted">کپی</button>
 				</div>
 			</div>
 

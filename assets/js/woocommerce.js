@@ -6367,6 +6367,8 @@ function jluxeEnhanceShopSort(root) {
 	var checkoutStepNames = ["cart", "address", "shipping", "payment"];
 	var currentCheckoutStep = checkoutRoot && checkoutRoot.getAttribute("data-jluxe-initial-step") === "cart" ? "cart" : "address";
 	var checkoutCartMutationPending = false;
+	var checkoutCartCurrentMutation = null;
+	var checkoutCartDeferredMutations = [];
 	var checkoutCartQuantityQueues = new Map();
 	var checkoutCartQuantityRequestActive = false;
 	var postcodeMirrorActive = false;
@@ -7225,6 +7227,7 @@ function jluxeEnhanceShopSort(root) {
 			var empty = checkoutRoot.querySelector("[data-jluxe-cart-page-content]");
 			if (!empty) checkoutRoot.insertAdjacentHTML("afterbegin", data.checkoutCartEmptyHtml);
 			checkoutRoot.querySelector("[data-jluxe-cart-page-content]")?.scrollIntoView({ behavior: "smooth", block: "start" });
+			return data;
 		} else if (data.checkoutCartHtml) {
 			var currentStage = checkoutRoot.querySelector('[data-jluxe-step-panel="cart"] [data-jluxe-checkout-cart-stage]');
 			if (currentStage) currentStage.outerHTML = data.checkoutCartHtml;
@@ -7298,6 +7301,7 @@ function jluxeEnhanceShopSort(root) {
 			reapplyCheckoutCartQuantityOptimism();
 			cleanupCheckoutCartQuantityState(key, state);
 			flushCheckoutCartQuantityQueue();
+			drainCheckoutCartDeferredMutations();
 		});
 	}
 
@@ -7330,11 +7334,65 @@ function jluxeEnhanceShopSort(root) {
 		}, 150);
 	}
 
+	function cancelCheckoutCartQuantityForRemoval(key) {
+		key = String(key || "");
+		var state = checkoutCartQuantityQueues.get(key);
+		if (!state) return;
+		if (state.timer) {
+			window.clearTimeout(state.timer);
+			state.timer = null;
+		}
+		if (state.inFlight) {
+			state.ready = false;
+			state.desired = state.sentQty;
+			return;
+		}
+		checkoutCartQuantityQueues.delete(key);
+		var row = findCheckoutCartRow(key);
+		if (row) { row.removeAttribute("aria-busy"); row.removeAttribute("data-jluxe-cart-pending"); }
+	}
+
+	function queueCheckoutCartRemoval(key) {
+		key = String(key || "");
+		if (!key) return;
+		if (checkoutCartCurrentMutation && checkoutCartCurrentMutation.op === "remove" && checkoutCartCurrentMutation.key === key) return;
+		if (checkoutCartDeferredMutations.some(function (mutation) { return mutation.op === "remove" && mutation.key === key; })) return;
+		checkoutCartDeferredMutations.push({ op: "remove", key: key });
+	}
+
+	function expediteCheckoutCartQuantityQueues() {
+		checkoutCartQuantityQueues.forEach(function (state) {
+			if (state.timer) {
+				window.clearTimeout(state.timer);
+				state.timer = null;
+				state.ready = true;
+			}
+		});
+		flushCheckoutCartQuantityQueue();
+	}
+
+	function drainCheckoutCartDeferredMutations() {
+		if (checkoutCartMutationPending || checkoutCartQuantityRequestActive || hasPendingCheckoutCartQuantities()) return;
+		var next = checkoutCartDeferredMutations.shift();
+		if (next) checkoutCartMutation(next.op, next.key, next.qty, next.coupon);
+	}
+
 	function checkoutCartMutation(op, key, qty, coupon) {
-		if (checkoutCartMutationPending || hasPendingCheckoutCartQuantities()) return;
+		if (checkoutCartMutationPending) {
+			if (op === "remove") queueCheckoutCartRemoval(key);
+			return;
+		}
+		if (hasPendingCheckoutCartQuantities()) {
+			if (op !== "remove") return;
+			queueCheckoutCartRemoval(key);
+			expediteCheckoutCartQuantityQueues();
+			drainCheckoutCartDeferredMutations();
+			return;
+		}
 		var settings = window.JLuxeThemeSettings && window.JLuxeThemeSettings.cart;
 		if (!settings || !settings.ajaxUrl || typeof window.jluxeCartPost !== "function") return;
 		checkoutCartMutationPending = true;
+		checkoutCartCurrentMutation = { op: op, key: String(key || "") };
 		var panel = checkoutRoot && checkoutRoot.querySelector('[data-jluxe-step-panel="cart"]');
 		var status = checkoutCartStageStatus();
 		if (status) { status.hidden = true; status.textContent = ""; }
@@ -7347,7 +7405,10 @@ function jluxeEnhanceShopSort(root) {
 			if (status && status.isConnected) { status.textContent = error && error.message ? error.message : "ارتباط برقرار نشد؛ دوباره تلاش کنید."; status.hidden = false; }
 		}).finally(function () {
 			checkoutCartMutationPending = false;
+			checkoutCartCurrentMutation = null;
 			if (panel && panel.isConnected) panel.removeAttribute("aria-busy");
+			flushCheckoutCartQuantityQueue();
+			drainCheckoutCartDeferredMutations();
 		});
 	}
 	if (checkoutRoot) {
@@ -7383,14 +7444,20 @@ function jluxeEnhanceShopSort(root) {
 				var key = qtyButton.getAttribute("data-jluxe-cart-item-key");
 				var maxQty = parseInt(qtyButton.closest("[data-jluxe-step-cart-item]")?.querySelector('[data-jluxe-step-qty="plus"]')?.getAttribute("data-jluxe-cart-max-qty") || "0", 10) || 0;
 				if (direction === "plus" && maxQty > 0 && qty >= maxQty) return;
-				jluxeHaptic();
+				if (typeof jluxeHaptic === "function") jluxeHaptic();
 				var nextQty = direction === "plus" ? qty + 1 : Math.max(0, qty - 1);
 				if (maxQty > 0) nextQty = Math.min(nextQty, maxQty);
 				queueCheckoutCartQuantity(key, nextQty, maxQty);
 				return;
 			}
 			var remove = event.target.closest("[data-jluxe-cart-remove]");
-			if (remove) { event.preventDefault(); checkoutCartMutation("remove", remove.getAttribute("data-jluxe-cart-item-key")); return; }
+			if (remove) {
+				event.preventDefault();
+				var removeKey = String(remove.getAttribute("data-jluxe-cart-item-key") || "");
+				cancelCheckoutCartQuantityForRemoval(removeKey);
+				checkoutCartMutation("remove", removeKey);
+				return;
+			}
 			var apply = event.target.closest("[data-jluxe-step-apply-coupon]");
 			if (apply) { event.preventDefault(); var couponInput = checkoutRoot.querySelector("[data-jluxe-step-coupon]"); if (couponInput && couponInput.value.trim()) checkoutCartMutation("apply_coupon", "", undefined, couponInput.value.trim()); return; }
 			var removeCoupon = event.target.closest("[data-jluxe-step-remove-coupon]");

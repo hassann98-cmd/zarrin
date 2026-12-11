@@ -37,7 +37,7 @@ $jluxe_address_parts  = array_filter(
 
 <div class="flex flex-col gap-4">
 	<div class="flex items-center justify-between gap-3">
-		<a href="<?php echo esc_url( wc_get_endpoint_url( 'orders' ) ); ?>" class="inline-flex min-h-11 items-center gap-1.5 px-2 text-caption font-medium text-primary hover:text-primary-hover">
+		<a href="<?php echo esc_url( wc_get_endpoint_url( 'orders' ) ); ?>" class="inline-flex h-11 items-center gap-1.5 px-2 text-caption font-medium text-primary hover:text-primary-hover">
 			<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
 			بازگشت
 		</a>

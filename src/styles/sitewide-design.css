@@ -1,3 +1,11 @@
+.jluxe-minicart-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.jluxe-minicart-footer {
+  padding: 1rem 1rem max(1rem, env(safe-area-inset-bottom, 0px));
+}
+
 /*
  * R355 — optional Canva-inspired home-and-kitchen visual system.
  * This is an original theme treatment informed by the clean, modular layouts

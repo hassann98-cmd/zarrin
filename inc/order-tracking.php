@@ -324,6 +324,9 @@ function jluxe_resolve_order_state_name( string $raw_state ): string {
 	}
 	if ( function_exists( 'jluxe_get_state_name_from_code' ) ) {
 		$state_name = trim( (string) jluxe_get_state_name_from_code( $raw_state ) );
+		if ( '' === $state_name ) {
+			$state_name = trim( (string) jluxe_get_state_name_from_code( strtoupper( $raw_state ) ) );
+		}
 		if ( '' !== $state_name ) {
 			return $state_name;
 		}
