@@ -501,11 +501,13 @@ test("Persian and Arabic digits are converted before the address is saved", () =
   assert.match(js, /٠١٢٣٤٥٦٧٨٩/);
 });
 
-test("classic checkout hides the address selector on the payment step", () => {
+test("classic checkout keeps the address selector visible through payment in its one-page flow", () => {
   const js = read("assets/js/woocommerce.js");
-  // بخش «آدرس تحویل» بیرونِ #customer_details است؛ باید صراحتاً toggle شود.
-  assert.match(js, /data-jluxe-address-selector/);
-  assert.match(js, /addressSelector\.style\.display = showShipping \? "" : "none"/);
+  const template = read("woocommerce/checkout/form-checkout.php");
+  assert.match(template, /jluxe-checkout-panel/);
+  assert.match(template, /jluxe_render_checkout_shipping_fragment\(\)/);
+  assert.doesNotMatch(js, /addressSelector\.style\.display = showShipping/);
+  assert.doesNotMatch(js, /placeShippingMethodsBelowAddress/);
 });
 
 test("order-pay endpoint is excluded from the OTP login redirect", () => {

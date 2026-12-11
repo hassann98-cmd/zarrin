@@ -2164,9 +2164,8 @@ function jluxe_render_cart_checkout_page(): void {
 				<?php
 			$checkout_fields = array(
 					'checkout_step_cart'                => array( 'مرحلهٔ سبد خرید', false ),
-					'checkout_step_shipping'            => array( 'مرحلهٔ اطلاعات ارسال', false ),
-					'checkout_step_payment'             => array( 'مرحلهٔ نحوهٔ پرداخت', false ),
-					'checkout_step_done'                => array( 'مرحلهٔ پایان خرید', false ),
+					'checkout_step_shipping'            => array( 'مرحلهٔ تکمیل اطلاعات و پرداخت', false ),
+					'checkout_step_done'                => array( 'مرحلهٔ تأیید سفارش', false ),
 					'checkout_no_js_notice'             => array( 'راهنمای ارسال سفارش بدون جاوااسکریپت', false ),
 					'checkout_billing_heading'          => array( 'عنوان اطلاعات ارسال', false ),
 					'checkout_first_name_label'         => array( 'برچسب نام', false ),
@@ -2191,7 +2190,7 @@ function jluxe_render_cart_checkout_page(): void {
 					'checkout_next_button'              => array( 'دکمهٔ رفتن به پرداخت', false ),
 					'checkout_back_to_cart_button'      => array( 'دکمهٔ بازگشت به سبد', false ),
 					'checkout_back_button'              => array( 'دکمهٔ بازگشت به ارسال', false ),
-					'checkout_place_order_button'       => array( 'دکمهٔ پرداخت نهایی', false ),
+					'checkout_place_order_button'       => array( 'دکمهٔ پرداخت و ثبت سفارش', false ),
 					'checkout_order_notes_label'        => array( 'عنوان توضیحات سفارش', false ),
 					'checkout_order_notes_placeholder'  => array( 'راهنمای توضیحات سفارش', false ),
 					'checkout_no_shipping_options'      => array( 'پیام نبود روش ارسال', true ),

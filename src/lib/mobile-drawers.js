@@ -1,5 +1,5 @@
 /** Keep cart/category drawers above the mobile dock; dismiss them from their own close controls or backdrop. */
-export const MOBILE_DRAWER_Z_INDEX = 170;
+export const MOBILE_DRAWER_Z_INDEX = 205;
 
 const DRAWERS = Object.freeze({
   categories: Object.freeze({
@@ -104,10 +104,11 @@ export function toggleMobileDrawer(name, win = globalThis.window, displayedActiv
     return name;
   }
   if (active === name) {
-    // A tap can arrive before React finishes loading the drawer island. Keep
-    // retrying the pending open request instead of treating it as a visible
-    // panel and closing it on the customer's second tap.
-    if (!drawerRegistrationCount(name, win)) {
+    // Registration can precede portal creation by a render/frame. Until the
+    // dialog exists, a second tap is another open request, not a close request.
+    const dialogId = name === "cart" ? "jluxe-cart-drawer-dialog" : "jluxe-category-drawer-dialog";
+    const dialogIsMounted = Boolean(win.document?.getElementById(dialogId));
+    if (!drawerRegistrationCount(name, win) || !dialogIsMounted) {
       dispatch(win, DRAWERS[name].openEvent, { source: "mobile-navigation-retry" });
       return name;
     }
@@ -166,7 +167,11 @@ export function setMobileDrawerScrollLock(name, locked, win = globalThis.window)
   let state = scrollLocksByDocument.get(document);
   if (locked) {
     if (!state) {
-      state = { owners: new Set(), originalOverflow: body.style.overflow };
+      const modalBaseline = body._jluxeModalPreviousOverflow;
+      state = {
+        owners: new Set(),
+        originalOverflow: typeof modalBaseline === "string" ? modalBaseline : body.style.overflow,
+      };
       scrollLocksByDocument.set(document, state);
     }
     state.owners.add(name);
@@ -179,6 +184,8 @@ export function setMobileDrawerScrollLock(name, locked, win = globalThis.window)
     body.style.overflow = "hidden";
     return;
   }
-  body.style.overflow = state.originalOverflow;
+  const modalStillOpen = Boolean(document.querySelector?.(".jluxe-pa:not(.hidden), .jluxe-variant-modal-backdrop"));
+  body.style.overflow = modalStillOpen ? "hidden" : state.originalOverflow;
+  if (!modalStillOpen) delete body._jluxeModalPreviousOverflow;
   scrollLocksByDocument.delete(document);
 }

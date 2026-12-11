@@ -991,6 +991,9 @@ function jluxe_suggested_modal_html_for( WC_Product $product ): string {
 
 /** چاپِ مودال در تمپلیت‌ها — API قدیمی حفظ شد (R61: builder جدا شد تا endpoint هم از همان HTML استفاده کند). */
 function jluxe_render_suggested_products_modal( WC_Product $product ): void {
+	if ( ! function_exists( 'is_product' ) || ! is_product() ) {
+		return;
+	}
 	$html = jluxe_suggested_modal_html_for( $product );
 	if ( '' !== $html ) {
 		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- اجزای داخلی escape شده‌اند.

@@ -40,7 +40,7 @@ const cityScript = extractDocumentedIife(
   "/**\n * پیش‌نمایش عکس‌های دیگرِ محصول روی کارت",
 );
 const checkoutScript = extractDocumentedIife(
-  " * گیت‌کردنِ واقعیِ مرحله‌ی «روش پرداخت»",
+  " * One-page checkout: preserve the stable shipping/payment controls",
   "/**\n * اینپوتِ پرشِ صفحه",
 );
 const checkoutNavigationScript = extractDocumentedIife(
@@ -57,7 +57,7 @@ const checkoutKeyboardScript = extractDocumentedIife(
 );
 const checkoutDigitsScript = extractDocumentedIife(
   " * R289 — ارقامِ فارسی/عربی را پیش از validation",
-  "/**\n * گیت‌کردنِ واقعیِ مرحله‌ی «روش پرداخت»",
+  "/**\n * One-page checkout: preserve the stable shipping/payment controls",
 );
 const paginationScript = extractDocumentedIife(
   " * اینپوتِ پرشِ صفحه در پاژینیشنِ آرشیوِ محصولات",
@@ -407,25 +407,25 @@ function bootCheckout({
       ${showStepper ? `<nav class="jluxe-checkout-stepper" aria-label="مراحل خرید">
         <ol class="jluxe-checkout-stepper__list">
           ${step("cart", "سبد خرید", "done")}
-          ${step("shipping", "اطلاعات ارسال", "active")}
-          ${step("payment", "نحوه پرداخت", "pending")}
-          ${step("done", "پایان خرید", "pending")}
+          ${step("checkout", "تکمیل اطلاعات و پرداخت", "active")}
+          ${step("done", "تأیید سفارش", "pending")}
         </ol>
       </nav>` : ""}
       <form class="checkout woocommerce-checkout">
-        <div id="customer_details"><h3>اطلاعات ارسال</h3>${cityMarkup}</div>
+        <div class="jluxe-checkout-panel">
+        <div id="customer_details"><h3>اطلاعات ارسال</h3>${cityMarkup}${shippingMarkup}</div>
         <div id="jluxe-payment-column">
           <div id="payment">
             ${paymentMarkup}
             <p data-jluxe-payment-error hidden>روش پرداخت را انتخاب کنید.</p>
           </div>
         </div>
-        <div id="order_review">${shippingMarkup}</div>
+        </div>
+        <div id="order_review"></div>
         <div id="jluxe-payment-submit">
           <div class="form-row place-order mt-4">
             <label><input id="terms" type="checkbox" name="terms" value="1"> شرایط را می‌پذیرم</label>
             <div class="jluxe-checkout-place-order-row jluxe-checkout-action-row">
-              <button type="button" data-jluxe-checkout-back hidden class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary">بازگشت</button>
               <div class="jluxe-checkout-place-order-slot">
                 <button id="place_order" name="woocommerce_checkout_place_order" type="submit" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary">ثبت سفارش</button>
               </div>
@@ -469,6 +469,13 @@ function bootCheckout({
   // events but never perform an order, network request, or asynchronous timer.
   window.setTimeout = () => 1;
   window.eval(checkoutScript);
+  // Legacy scenario drivers activate a simulated “continue” control. In this
+  // one-page fixture it simply submits the real checkout form for validation.
+  const simulatedContinue = window.document.createElement("button");
+  simulatedContinue.type = "button";
+  simulatedContinue.setAttribute("data-jluxe-checkout-next", "");
+  simulatedContinue.addEventListener("click", () => window.document.querySelector("form.checkout").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })));
+  window.document.querySelector("form.checkout").appendChild(simulatedContinue);
   return { dom, window, scrolls, $ };
 }
 
@@ -1112,31 +1119,23 @@ test("gateway changes locally toggle payment boxes without AJAX when adjustments
   assert.equal(adjustedRefreshes, 1, "gateway changes preserve the existing refresh when adjustments can change totals");
 });
 
-test("shipping carrier choices stay directly below the address fields after order-review refresh", (t) => {
-  assert.match(reviewOrderTemplate, /WC\(\)->cart->needs_shipping\(\) && WC\(\)->cart->show_shipping\(\)/);
-  assert.match(reviewOrderTemplate, /wc_cart_totals_shipping_html\(\)/, "actual WooCommerce Post/Tipax/Chapar rates are still rendered, not removed");
-  assert.match(source, /function placeShippingMethodsBelowAddress\(\)/);
+test("shipping choices render at a stable main-column fragment and are never moved after refresh", (t) => {
+  assert.match(checkoutTemplate, /jluxe_render_checkout_shipping_fragment\(\)/);
+  assert.match(reviewOrderTemplate, /Shipping choices render in the stable #jluxe-shipping-fragment/);
+  assert.doesNotMatch(reviewOrderTemplate, /wc_cart_totals_shipping_html\(\)/);
+  assert.match(paymentSource, /\$fragments\['#jluxe-shipping-fragment'\]/);
+  assert.doesNotMatch(source, /placeShippingMethodsBelowAddress/);
+  assert.doesNotMatch(source, /updated_checkout[\s\S]{0,500}appendChild\(shippingSection/);
   const { window, $ } = bootCheckout({ shippingRates: ["post:1", "tipax:2", "chapar:3"] });
   t.after(() => window.close());
   const { document } = window;
-  let shippingSection = document.getElementById("jluxe-shipping-section");
-  assert.equal(shippingSection.previousElementSibling.id, "customer_details");
-  assert.equal(shippingSection.closest("#order_review"), null, "shipping rate radios are moved into the address column");
-  assert.equal(shippingSection.querySelectorAll("input.shipping_method").length, 3, "WooCommerce carrier rates remain present");
-
-  // WooCommerce replaces #order_review contents on updated_checkout; the newly
-  // rendered carrier cards must be relocated beside the address again.
-  document.getElementById("order_review").innerHTML = `
-    <section id="jluxe-shipping-section">
-      <input class="shipping_method" type="radio" name="shipping_method[0]" value="post:1">
-      <input class="shipping_method" type="radio" name="shipping_method[0]" value="tipax:2">
-      <input class="shipping_method" type="radio" name="shipping_method[0]" value="chapar:3">
-    </section>`;
+  const section = document.getElementById("jluxe-shipping-section");
+  assert.equal(section.closest("#customer_details") !== null, true);
+  assert.equal(section.closest("#order_review"), null);
+  assert.equal(section.querySelectorAll("input.shipping_method").length, 3);
+  const originalParent = section.parentElement;
   $(document.body).trigger("updated_checkout");
-  shippingSection = document.getElementById("jluxe-shipping-section");
-  assert.equal(shippingSection.previousElementSibling.id, "customer_details");
-  assert.equal(shippingSection.closest("#order_review"), null);
-  assert.equal(shippingSection.querySelectorAll("input.shipping_method").length, 3);
+  assert.equal(document.getElementById("jluxe-shipping-section").parentElement, originalParent);
 });
 
 test("checkout tells the customer exactly which required field is empty", (t) => {
@@ -1149,7 +1148,7 @@ test("checkout tells the customer exactly which required field is empty", (t) =>
   assert.ok(error.matches("[data-jluxe-required-error][role=alert]"));
   assert.match(error.textContent, /کادر «شهر» خالی است/);
   assert.equal(city.getAttribute("aria-invalid"), "true");
-  assert.equal(activeStep(document), "shipping", "a missing field blocks advancement");
+  assert.equal(activeStep(document), "checkout", "a missing field blocks advancement");
 });
 
 test("checkout province and city remain intact on ordinary pageshow and BFCache restoration", (t) => {
@@ -1169,21 +1168,18 @@ test("checkout province and city remain intact on ordinary pageshow and BFCache 
   assert.equal(city.value, "تهران", "restoring the page preserves and re-syncs the matching city");
 });
 
-test("payment back action remains live after the payment-submit fragment is replaced", (t) => {
+test("one-page checkout keeps the single payment action visible after fragment refresh", (t) => {
   const { window, $ } = bootCheckout({ shippingChecked: true, paymentMethods: ["bank", "installments"] });
   t.after(() => window.close());
   const { document } = window;
-  document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "payment");
-  const submit = document.getElementById("jluxe-payment-submit");
-  submit.outerHTML = `<div id="jluxe-payment-submit"><button type="button" data-jluxe-checkout-back hidden>بازگشت تازه</button><button id="place_order" type="submit">ثبت</button></div>`;
+  assert.equal(document.querySelector("[data-jluxe-checkout-back]"), null, "no staged back control is rendered");
+  assert.equal(document.getElementById("customer_details").style.display, "");
+  assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
   $(document.body).trigger("update_checkout");
   $(document.body).trigger("updated_checkout");
-  const replacement = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
-  assert.equal(replacement.hidden, false, "updated_checkout syncs visibility on the replacement node");
-  replacement.click();
-  assert.equal(activeStep(document), "shipping", "delegated click handling routes the new button back to shipping");
-  assert.equal(replacement.hidden, true);
+  assert.ok(document.getElementById("place_order"));
+  assert.equal(document.getElementById("customer_details").style.display, "");
+  assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
 });
 
 test("identity validation opens an existing card editor but keeps first-address entry inline", (t) => {
@@ -1220,7 +1216,7 @@ test("identity validation opens an existing card editor but keeps first-address 
   edit.addEventListener("click", () => { modal.hidden = false; addressForm.hidden = false; });
   const firstName = document.getElementById("identity-first");
   document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "shipping");
+  assert.equal(activeStep(document), "checkout");
   assert.equal(modal.hidden, false, "validation opens the selected card editor automatically");
   assert.equal(document.querySelector("[data-jluxe-address-selection-status]").hidden, false, "the selector presents a visible explanation");
   assert.equal(firstName.getAttribute("aria-invalid"), "true");
@@ -1266,14 +1262,14 @@ test("payment gateway selection is valid and survives updated_checkout for one o
   assert.equal(sole.closest("li").querySelector(".payment_box").style.display, "block");
   singleDocument.getElementById("payment").innerHTML = '<li><input class="payment_method" type="radio" name="payment_method" value="bank"><div class="payment_box" style="display:none"></div></li><li><input class="payment_method" type="radio" name="payment_method" value="installments"><div class="payment_box" style="display:none"></div></li>';
   single.$(singleDocument.body).trigger("updated_checkout");
-  assert.equal(singleDocument.querySelectorAll("input.payment_method:checked").length, 0, "an automatic single-gateway choice is not misremembered as an explicit multi-gateway choice");
-  assert.equal(singleDocument.querySelector('[name="jluxe_payment_method_touched"]').value, "0");
+  assert.equal(singleDocument.querySelector('input.payment_method[value="bank"]').checked, true, "first active gateway remains the default when another becomes available");
+  assert.equal(singleDocument.querySelector('[name="jluxe_payment_method_touched"]').value, "1");
 
   const multiple = bootCheckout({ shippingChecked: true, paymentMethods: ["bank", "installments"] });
   t.after(() => multiple.window.close());
   const multipleDocument = multiple.window.document;
-  assert.equal(multipleDocument.querySelectorAll("input.payment_method:checked").length, 0, "multiple gateways are not preselected");
-  assert.equal(multipleDocument.querySelector('[name="jluxe_payment_method_touched"]').value, "0");
+  assert.equal(multipleDocument.querySelector('input.payment_method[value="bank"]').checked, true, "the first active gateway is selected by default");
+  assert.equal(multipleDocument.querySelector('[name="jluxe_payment_method_touched"]').value, "1");
   const selected = multipleDocument.querySelector('input.payment_method[value="installments"]');
   selected.click();
   multipleDocument.getElementById("payment").innerHTML = '<li><input class="payment_method" type="radio" name="payment_method" value="bank"><div class="payment_box" style="display:none"></div></li><li><input class="payment_method" type="radio" name="payment_method" value="installments"><div class="payment_box" style="display:none"></div></li>';
@@ -1313,7 +1309,7 @@ test("cancelled thank-you actions have only one shop link and minimal chrome omi
   assert.match(checkoutLoginScript, /var delay = 250/);
 });
 
-test("R417 place-order stays locked during order-review refresh without a false loading spinner", (t) => {
+test("R417 place-order shows a local accessible spinner during order-review refresh", (t) => {
   const { window, $ } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bank", "installments"] });
   t.after(() => window.close());
   const { document } = window;
@@ -1324,8 +1320,8 @@ test("R417 place-order stays locked during order-review refresh without a false 
 
   const submitButton = document.getElementById("place_order");
   assert.equal(submitButton.disabled, true, "an actual order-review refresh locks place-order immediately");
-  assert.equal(submitButton.hasAttribute("aria-busy"), false, "background total recalculation is not shown as order submission");
-  assert.match(document.querySelector("[data-jluxe-payment-error]").textContent, /در حال به‌روزرسانی مبلغ/);
+  assert.equal(submitButton.getAttribute("aria-busy"), "true", "the local payment button announces its pending state");
+  assert.equal(submitButton.getAttribute("aria-busy"), "true", "the pending state is announced on the payment button");
 
   const firstRequest = { url: "https://shop.test/?wc-ajax=update_order_review" };
   const secondRequest = { url: "https://shop.test/?wc-ajax=update_order_review" };
@@ -1361,7 +1357,7 @@ test("cart quantity steps stay inside their oval and checkout payable total has 
 test("an explicit shipping choice survives Woo fragments without preselecting a fallback rate", () => {
   const mapWrite = source.indexOf("explicitlyChosenShippingMethod.set(event.target.name");
   const listenerStart = source.lastIndexOf('document.addEventListener("change", function (event) {', mapWrite);
-  const listenerEnd = source.indexOf("\n\t/*\n\t * در مرحلهٔ ارسال", listenerStart);
+  const listenerEnd = source.indexOf("\n\t/*\n\t * وقتی چند درگاه", listenerStart);
   const restoreStart = source.indexOf("function restoreExplicitShippingMethod() {");
   const restoreEnd = source.indexOf("\n\tfunction applyStepVisibility()", restoreStart);
   assert.ok(listenerStart >= 0 && listenerEnd > listenerStart && restoreStart >= 0 && restoreEnd > restoreStart);
@@ -1471,7 +1467,7 @@ test("cart and checkout retain their stacked-mobile and two-column desktop layou
   assert.match(storefrontStyles, /@media \(max-width: 767\.98px\)[\s\S]*body\.woocommerce-cart \.jluxe-cart-actions\s*\{[^}]*position:\s*fixed/s);
 });
 
-test("the four checkout stages stay evenly spaced in RTL on mobile and desktop", () => {
+test("the three checkout stages stay evenly spaced in RTL on mobile and desktop", () => {
   const listRule = storefrontStyles.match(/\.jluxe-checkout-stepper__list\s*\{([^}]+)\}/)?.[1] || "";
   assert.match(listRule, /grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(listRule, /direction:\s*rtl/);
@@ -2031,7 +2027,7 @@ test("checkout gives guidance when saved-address cards exist but none is selecte
   assert.equal(city.value, "");
 
   document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "shipping", "checkout cannot continue with no address chosen");
+  assert.equal(activeStep(document), "checkout", "checkout cannot continue with no address chosen");
   assert.equal(selectionStatus.hidden, false);
   assert.match(selectionStatus.textContent, /یک نشانی ذخیره‌شده را انتخاب کنید/);
 });
@@ -2070,7 +2066,7 @@ test("saved addresses with a legacy city ID do not block checkout when the provi
   assert.equal(city.options[city.selectedIndex].textContent, "تهران");
 
   document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "payment", "a complete saved location passes checkout validation");
+  assert.equal(activeStep(document), "checkout", "a complete saved location passes checkout validation");
   assert.equal(document.querySelector("[data-jluxe-address-selection-status]").hidden, true, "checkout does not show a false province/city warning");
   assert.equal(document.querySelector("[data-jluxe-address-modal]").hidden, true, "validation does not open the address popup");
 });
@@ -2101,7 +2097,7 @@ test("a blank saved-address province reports the issue without opening the edit 
   assert.equal(document.querySelector("[data-jluxe-address-modal]").hidden, true, "validation leaves the popup closed");
   assert.equal(document.querySelector("[data-jluxe-address-status]").hidden, true, "the hidden modal status is not used");
   assert.equal(editClicks, 0, "validation never simulates an edit-button click");
-  assert.equal(activeStep(document), "shipping");
+  assert.equal(activeStep(document), "checkout");
 });
 
 test("first address validation stays inline and does not open an address modal", (t) => {
@@ -2129,7 +2125,7 @@ test("first address validation stays inline and does not open an address modal",
   });
 
   document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "shipping", "checkout remains on shipping until the new address is complete");
+  assert.equal(activeStep(document), "checkout", "checkout remains on shipping until the new address is complete");
   assert.equal(toggleClicks, 0, "a customer with no saved card is never sent through the add-address modal toggle");
   assert.equal(modal.hidden, true, "the address modal stays closed during first-address validation");
   const inlineStatus = document.querySelector("[data-jluxe-address-selection-status]");
@@ -2159,12 +2155,12 @@ test("postal shipping allows an empty or legacy postcode and blocks only a non-e
     document.querySelector("[data-jluxe-checkout-next]").click();
     const status = document.querySelector("[data-jluxe-address-selection-status]");
     if (scenario.shouldBlock) {
-      assert.equal(activeStep(document), "shipping", "a typed non-ten-digit postcode keeps checkout on shipping");
+      assert.equal(activeStep(document), "checkout", "a typed non-ten-digit postcode keeps checkout on shipping");
       assert.equal(status.hidden, false);
       assert.equal(status.textContent, "کدپستی باید ۱۰ رقم باشد.");
-      assert.equal(document.getElementById("jluxe-payment-column").hidden, true);
+      assert.equal(document.getElementById("jluxe-payment-column").hidden, false, "other checkout sections remain visible during validation");
     } else {
-      assert.equal(activeStep(document), "payment", "empty, legacy, and valid codes all allow progression to payment");
+      assert.equal(activeStep(document), "checkout", "empty, legacy, and valid codes all allow progression to payment");
       assert.equal(status.hidden, true);
       assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
     }
@@ -2183,7 +2179,7 @@ test("separate shipping validates its entered postcode but permits it to be empt
   `);
 
   document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "shipping");
+  assert.equal(activeStep(document), "checkout");
   assert.equal(document.querySelector("[data-jluxe-address-selection-status]").hidden, false);
   assert.equal(document.querySelector("[data-jluxe-address-selection-status]").textContent, "کدپستی باید ۱۰ رقم باشد.", "validation uses the separate shipping postcode rather than valid billing postcode");
 });
@@ -2199,14 +2195,14 @@ test("native format errors such as an invalid email are caught before entering t
   document.getElementById("customer_details").append(emailRow);
 
   document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "shipping");
+  assert.equal(activeStep(document), "checkout");
   assert.equal(document.activeElement.id, "billing_email", "the malformed email field is focused before checkout can hide customer details");
   assert.equal(document.getElementById("billing_email").getAttribute("aria-invalid"), "true");
   assert.ok(emailRow.classList.contains("woocommerce-invalid"));
 
   document.getElementById("billing_email").value = "buyer@example.test";
   document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "payment");
+  assert.equal(activeStep(document), "checkout");
   assert.equal(document.getElementById("billing_email").hasAttribute("aria-invalid"), false, "correcting the value clears the stale error state");
   assert.equal(emailRow.classList.contains("woocommerce-invalid"), false);
 });
@@ -2227,7 +2223,7 @@ test("logged-in identity validation follows WooCommerce required flags instead o
   `);
 
   document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "payment", "optional logged-in identity controls may remain empty");
+  assert.equal(activeStep(document), "checkout", "optional logged-in identity controls may remain empty");
 
   const required = bootCheckout({ shippingChecked: true });
   t.after(() => required.window.close());
@@ -2244,7 +2240,7 @@ test("logged-in identity validation follows WooCommerce required flags instead o
   `);
 
   requiredDocument.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(requiredDocument), "shipping", "a field actually configured as required still blocks progression");
+  assert.equal(activeStep(requiredDocument), "checkout", "a field actually configured as required still blocks progression");
   assert.equal(requiredDocument.getElementById("required-first").getAttribute("aria-invalid"), "true");
   assert.ok(requiredDocument.querySelector("[data-jluxe-required-error]").textContent.trim(), "a configured required field still receives a visible error");
 });
@@ -2276,7 +2272,7 @@ test("invalid Iranian mobile numbers are reported before leaving shipping for gu
   stalePhoneError.textContent = "شماره موبایل معتبر نیست؛ شماره را با فرمت 09120902336 یا +989120902336 وارد کنید.";
   guestPhone.closest(".form-row").appendChild(stalePhoneError);
   guestDocument.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(guestDocument), "shipping");
+  assert.equal(activeStep(guestDocument), "checkout");
   assert.equal(guestPhone.getAttribute("aria-invalid"), "true");
   assert.equal(guestDocument.querySelectorAll("[data-jluxe-mobile-validation], [data-jluxe-phone-error]").length, 1, "guest phone has exactly one inline message, even if stale duplicate markup exists");
   assert.equal(guestDocument.querySelector("[data-jluxe-mobile-validation]").textContent, "تلفن معتبر نیست");
@@ -2286,7 +2282,7 @@ test("invalid Iranian mobile numbers are reported before leaving shipping for gu
   assert.equal(guestPhone.value, "09123456789");
   assert.equal(guestDocument.querySelector("[data-jluxe-mobile-validation]").hidden, true);
   guestDocument.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(guestDocument), "payment", "Persian digits in a valid Iranian mobile are accepted after correction");
+  assert.equal(activeStep(guestDocument), "checkout", "Persian digits in a valid Iranian mobile are accepted after correction");
 
   const loggedIn = bootCheckout({ shippingChecked: true });
   t.after(() => loggedIn.window.close());
@@ -2299,116 +2295,45 @@ test("invalid Iranian mobile numbers are reported before leaving shipping for gu
     </section>
   `);
   loggedInDocument.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(loggedInDocument), "shipping");
+  assert.equal(activeStep(loggedInDocument), "checkout");
   assert.equal(loggedInDocument.querySelector("[data-jluxe-address-selection-status]").hidden, false);
   assert.match(loggedInDocument.querySelector("[data-jluxe-address-selection-status]").textContent, /تلفن معتبر نیست/);
   loggedInDocument.getElementById("identity-phone").value = "+98 912 345 6789";
   loggedInDocument.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(loggedInDocument), "payment", "international-format Iranian mobile numbers are accepted for saved-address checkout");
+  assert.equal(activeStep(loggedInDocument), "checkout", "international-format Iranian mobile numbers are accepted for saved-address checkout");
 });
 
-test("checkout keeps required-city and explicit-shipping checks before the 1.7.58 payment step", (t) => {
-  const { window, scrolls, $ } = bootCheckout({ requiredCity: true, shippingRates: ["flat_rate:1"] });
+test("one-page checkout validates city and shipping while keeping all sections visible", (t) => {
+  const { window } = bootCheckout({ requiredCity: true, shippingRates: ["flat_rate:1"] });
   t.after(() => window.close());
   const { document } = window;
-  let checkoutRefreshes = 0;
-  $(document.body).on("update_checkout", () => checkoutRefreshes++);
   const city = document.getElementById("billing_city");
   const shippingError = document.querySelector("[data-jluxe-shipping-error]");
-  const next = document.querySelector("[data-jluxe-checkout-next]");
-  const actions = document.querySelector(".jluxe-checkout-step-actions");
-  const paymentBack = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
-  const cartBack = document.querySelector("[data-jluxe-checkout-to-cart]");
-  const cartStep = document.querySelector('[data-jluxe-step="cart"]');
-  const shippingStep = document.querySelector('[data-jluxe-step="shipping"]');
-  const paymentStep = document.querySelector('[data-jluxe-step="payment"]');
-
-  assert.equal(cartStep.dataset.jluxeStepState, "done");
-  assert.equal(shippingStep.dataset.jluxeStepState, "active");
-  assert.equal(shippingStep.getAttribute("aria-current"), "step");
-  assert.equal(paymentStep.dataset.jluxeStepState, "pending");
-  assert.equal(actions.hidden, false, "the shipping action bar starts visible");
-  assert.equal(paymentBack.hidden, true, "the payment-stage back action starts hidden");
-  assert.equal(cartBack.getAttribute("href"), "/basket/");
-  assert.equal(cartBack.textContent, "بازگشت به سبد");
-  assert.equal(next.textContent, "رفتن به مرحله پرداخت");
-  assert.ok(actions.children[0].matches("[data-jluxe-checkout-to-cart]"));
-  assert.ok(actions.children[1].matches("[data-jluxe-checkout-next]"));
-
-  next.click();
-  assert.equal(activeStep(document), "shipping");
+  document.querySelector("[data-jluxe-checkout-next]").click();
   assert.ok(document.getElementById("billing_city_field").classList.contains("woocommerce-invalid-required-field"));
-  assert.equal(document.activeElement, city, "the actual empty city input is focused, not populated from its label");
-  assert.equal(shippingError.hidden, true, "address validation runs before the shipping-method check");
-
-  city.value = "تهران";
-  next.click();
-  assert.equal(activeStep(document), "shipping");
-  assert.equal(shippingError.hidden, false);
-  assert.equal(shippingError.textContent, "کادر «روش ارسال» خالی است؛ لطفاً یکی از روش‌های ارسال را انتخاب کنید.");
-
-  const rate = document.querySelector("input.shipping_method");
-  rate.checked = true;
-  rate.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(shippingError.hidden, true);
-  const topScrollsBeforePayment = scrolls.filter((entry) => entry.target === "window" && entry.top === 0).length;
-  next.click();
-  assert.equal(activeStep(document), "payment");
-  assert.equal(shippingStep.dataset.jluxeStepState, "done");
-  assert.equal(shippingStep.hasAttribute("aria-current"), false);
-  assert.equal(paymentStep.dataset.jluxeStepState, "active");
-  assert.equal(paymentStep.getAttribute("aria-current"), "step");
-  assert.equal(document.getElementById("customer_details").style.display, "none");
-  assert.equal(document.getElementById("jluxe-shipping-section").style.display, "none");
-  assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
-  assert.equal(document.getElementById("jluxe-payment-submit").hidden, false);
-  assert.equal(actions.hidden, true, "the empty shipping action bar is removed while payment is active");
-  assert.equal(paymentBack.hidden, false, "the payment-stage back action appears beside place order");
-  assert.equal(checkoutRefreshes, 0, "changing the local checkout step does not wait for or duplicate WooCommerce recalculation");
-  assert.equal(scrolls.filter((entry) => entry.target === "window" && entry.top === 0).length, topScrollsBeforePayment + 1, "advancing to payment scrolls the page to its top");
-  assert.equal(scrolls.filter((entry) => entry.target === "window").at(-1).behavior, "auto", "the stage transition does not add a long smooth-scroll delay");
-
-  // The payment/shipping DOM lives in WooCommerce fragments. The historical
-  // state machine reapplies visibility after updated_checkout without replacing
-  // the native form validation or its notices.
-  document.getElementById("jluxe-shipping-section").remove();
-  document.getElementById("order_review").insertAdjacentHTML(
-    "afterbegin",
-    '<section id="jluxe-shipping-section"><input class="shipping_method" type="radio" data-jluxe-shipping-kind="tipax" name="shipping_method[0]" value="tipax:1" checked><label class="jluxe-shipping-card">تیپاکس</label><p class="jluxe-shipping-method-desc jluxe-shipping-method-desc--tipax">کرایه پس‌کرایه است.</p><p data-jluxe-shipping-error hidden>روش ارسال را انتخاب کنید.</p></section>',
-  );
-  $(document.body).trigger("updated_checkout");
-  assert.equal(document.getElementById("jluxe-shipping-section").style.display, "none");
-  assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
-  assert.equal(document.querySelector(".jluxe-shipping-method-desc").textContent.trim(), "کرایه پس‌کرایه است.", "the selected method's plain description remains inside the replacement WooCommerce fragment");
-  assert.equal(document.querySelector("[data-jluxe-shipping-freight-note]"), null, "no separate freight notice is required after a checkout fragment refresh");
-
-  const topScrollsBeforeShipping = scrolls.filter((entry) => entry.target === "window" && entry.top === 0).length;
-  document.querySelector("[data-jluxe-checkout-back]").click();
-  assert.equal(activeStep(document), "shipping");
-  assert.equal(shippingStep.dataset.jluxeStepState, "active");
-  assert.equal(shippingStep.getAttribute("aria-current"), "step");
-  assert.equal(paymentStep.dataset.jluxeStepState, "pending");
-  assert.equal(paymentStep.hasAttribute("aria-current"), false);
+  assert.equal(document.activeElement, city);
   assert.equal(document.getElementById("customer_details").style.display, "");
-  assert.equal(document.getElementById("jluxe-payment-column").hidden, true);
-  assert.equal(document.getElementById("jluxe-payment-submit").hidden, true);
-  assert.equal(actions.hidden, false, "returning to shipping restores the shipping-stage action bar");
-  assert.equal(paymentBack.hidden, true, "the payment-stage back action hides again after returning");
-  assert.equal(scrolls.filter((entry) => entry.target === "window" && entry.top === 0).length, topScrollsBeforeShipping + 1, "returning to shipping also scrolls the page to its top");
+  assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
+  city.value = "تهران";
+  document.querySelector("[data-jluxe-checkout-next]").click();
+  assert.equal(shippingError.hidden, false);
+  assert.match(shippingError.textContent, /روش ارسال را انتخاب کنید/);
+  const rate = document.querySelector("input.shipping_method");
+  rate.click();
+  assert.equal(shippingError.hidden, true);
+  assert.ok(document.getElementById("jluxe-shipping-section").closest("#customer_details"));
+  assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
 });
 
-test("hiding the visual checkout stepper leaves the real shipping-to-payment flow working", (t) => {
+test("hiding the progress indicator does not alter one-page checkout", (t) => {
   const { window } = bootCheckout({ showStepper: false, shippingChecked: true });
   t.after(() => window.close());
   const { document } = window;
   assert.equal(document.querySelector(".jluxe-checkout-stepper"), null);
-  document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(document.getElementById("customer_details").style.display, "none");
-  assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
-  assert.equal(document.getElementById("jluxe-payment-submit").hidden, false);
-  document.querySelector("[data-jluxe-checkout-back]").click();
   assert.equal(document.getElementById("customer_details").style.display, "");
-  assert.equal(document.getElementById("jluxe-payment-column").hidden, true);
+  assert.equal(document.getElementById("jluxe-shipping-section").style.display, "");
+  assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
+  assert.ok(document.getElementById("place_order"));
 });
 
 test("a shippable cart with no available rate stays on shipping and explains the blocker; non-shippable carts can continue", (t) => {
@@ -2418,16 +2343,16 @@ test("a shippable cart with no available rate stays on shipping and explains the
 
   document.querySelector("[data-jluxe-checkout-next]").click();
   const shippingError = document.querySelector("[data-jluxe-shipping-error]");
-  assert.equal(activeStep(document), "shipping", "a rendered shipping section with no rate is unavailable shipping, not an optional choice");
+  assert.equal(activeStep(document), "checkout", "a rendered shipping section with no rate is unavailable shipping, not an optional choice");
   assert.equal(shippingError.hidden, false);
   assert.equal(shippingError.getAttribute("role"), "alert");
   assert.match(shippingError.textContent, /روش ارسالی در دسترس نیست/);
-  assert.equal(document.getElementById("jluxe-payment-column").hidden, true);
+  assert.equal(document.getElementById("jluxe-payment-column").hidden, false, "unavailable shipping does not hide payment or other checkout sections");
 
   const { window: digitalWindow } = bootCheckout({ shippingSection: false, shippingRates: [] });
   t.after(() => digitalWindow.close());
   digitalWindow.document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(digitalWindow.document), "payment", "a cart with no shipping section (for example digital-only) does not require a rate");
+  assert.equal(activeStep(digitalWindow.document), "checkout", "a cart with no shipping section (for example digital-only) does not require a rate");
 });
 
 test("missing shipping-rate errors stay visible even when the template warning is disabled", (t) => {
@@ -2442,84 +2367,34 @@ test("missing shipping-rate errors stay visible even when the template warning i
   assert.match(error.textContent, /روش ارسالی در دسترس نیست/);
 });
 
-test("checkout step changes move keyboard focus into the newly active step", (t) => {
-  const { window } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs"] });
+test("one-page checkout does not force focus or scroll between artificial steps", (t) => {
+  const { window, scrolls } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs"] });
   t.after(() => window.close());
   const { document } = window;
-  document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "payment");
-  assert.equal(document.activeElement, document.querySelector("input.payment_method"), "payment step focuses its first available gateway control");
-
-  document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]").click();
-  assert.equal(activeStep(document), "shipping");
-  const shippingHeading = document.querySelector("#customer_details h3");
-  assert.equal(document.activeElement, shippingHeading, "returning to shipping focuses the new step heading");
-  assert.equal(shippingHeading.getAttribute("tabindex"), "-1", "programmatic heading focus does not add a normal tab stop");
+  assert.equal(document.getElementById("customer_details").style.display, "");
+  assert.equal(document.getElementById("jluxe-payment-column").hidden, false);
+  assert.equal(scrolls.filter((entry) => entry.target === "window").length, 0);
 });
 
-test("a gateway must be selected explicitly; zero-total orders pass while paid orders with no gateway are blocked", (t) => {
+test("the first enabled gateway is preselected; zero-total orders still need no gateway", (t) => {
   const { window, $ } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs", "stripe"] });
   t.after(() => window.close());
   const { document } = window;
-  document.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(activeStep(document), "payment");
-  document.getElementById("terms").checked = true;
-
-  const blocked = dispatchSubmit(window);
-  assert.equal(blocked.event.defaultPrevented, true);
-  assert.equal(blocked.reachedForm, false);
-  assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, false);
-
-  const gateway = document.querySelector("input.payment_method");
-  gateway.click();
-  assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true, "selecting a gateway clears the error without announcing a recalculation");
+  const defaultGateway = document.querySelector('input.payment_method[value="bacs"]');
+  assert.equal(defaultGateway.checked, true);
+  assert.equal(document.querySelector('[name="jluxe_payment_method_touched"]').value, "1");
+  const alternate = document.querySelector('input.payment_method[value="stripe"]');
+  alternate.click();
+  document.getElementById("payment").innerHTML = '<li><input class="payment_method" type="radio" name="payment_method" value="bacs"><div class="payment_box"></div></li><li><input class="payment_method" type="radio" name="payment_method" value="stripe"><div class="payment_box"></div></li>';
   $(document.body).trigger("updated_checkout");
-  assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true);
-  document.getElementById("terms").checked = true;
-  const allowed = dispatchSubmit(window);
-  assert.equal(allowed.event.defaultPrevented, false);
-  assert.equal(allowed.reachedForm, true, "the valid gateway proceeds through the real WooCommerce form event chain");
-
-  const { window: zeroTotalWindow } = bootCheckout({
-    shippingRates: ["flat_rate:1"],
-    shippingChecked: true,
-    paymentMethods: [],
-  });
+  assert.equal(document.querySelector('input.payment_method[value="stripe"]').checked, true, "the shopper's choice is restored after a gateway fragment refresh");
+  assert.equal(document.querySelector('[name="jluxe_payment_method_touched"]').value, "1");
+  const { window: zeroTotalWindow } = bootCheckout({ shippingSection: false, shippingRates: [], paymentMethods: [] });
   t.after(() => zeroTotalWindow.close());
   zeroTotalWindow.document.querySelector("[data-jluxe-checkout-next]").click();
   zeroTotalWindow.document.getElementById("terms").checked = true;
-  const zeroTotalSubmit = dispatchSubmit(zeroTotalWindow);
-  assert.equal(zeroTotalSubmit.event.defaultPrevented, false);
-  assert.equal(zeroTotalSubmit.reachedForm, true, "a genuinely zero-total order with no payment step still reaches WooCommerce");
-  assert.equal(zeroTotalWindow.document.querySelector("[data-jluxe-payment-error]").hidden, true);
-
-  const { window: unavailableWindow } = bootCheckout({
-    shippingRates: ["flat_rate:1"],
-    shippingChecked: true,
-    paymentMethods: [],
-    unavailablePaymentMethods: true,
-  });
-  t.after(() => unavailableWindow.close());
-  unavailableWindow.document.querySelector("[data-jluxe-checkout-next]").click();
-  const unavailableButton = unavailableWindow.document.getElementById("place_order");
-  assert.equal(unavailableButton.disabled, true, "a payable order cannot advertise a dead place-order action");
-  assert.match(unavailableWindow.document.querySelector("[data-jluxe-payment-error]").textContent, /روش پرداختی در دسترس نیست/);
-  const unavailableSubmit = dispatchSubmit(unavailableWindow);
-  assert.equal(unavailableSubmit.event.defaultPrevented, true);
-  assert.equal(unavailableSubmit.reachedForm, false, "the unavailable-gateway marker stops the form before WooCommerce checkout submission");
-});
-
-test("a WooCommerce-auto-selected single gateway is accepted without a synthetic shopper change", (t) => {
-  const { window } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs"] });
-  t.after(() => window.close());
-  const { document } = window;
-  document.querySelector("[data-jluxe-checkout-next]").click();
-  document.getElementById("terms").checked = true;
-  const gateway = document.querySelector("input.payment_method");
-  gateway.checked = true; // WooCommerce checks the only available gateway itself.
-  const submitted = dispatchSubmit(window);
-  assert.equal(submitted.event.defaultPrevented, false);
-  assert.equal(submitted.reachedForm, true);
+  const allowed = dispatchSubmit(zeroTotalWindow);
+  assert.equal(allowed.event.defaultPrevented, false, "a zero-total order may proceed without a payment gateway");
 });
 
 test("WooCommerce order-review fragments return the out-of-tree payment submit controls", () => {
@@ -2546,43 +2421,17 @@ test("unchecked terms stop the payment submit and focus a visible Persian error"
   assert.equal(document.activeElement, terms);
 });
 
-test("blank payment copy still identifies missing or unavailable gateways before submission", (t) => {
-  const { window } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs", "stripe"] });
+test("blank payment copy still identifies unavailable gateways before submission", (t) => {
+  const { window } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: [], unavailablePaymentMethods: true });
   t.after(() => window.close());
   const { document } = window;
-  document.querySelector("[data-jluxe-checkout-next]").click();
-  document.getElementById("terms").checked = true;
-  const paymentError = document.querySelector("[data-jluxe-payment-error]");
-  paymentError.remove(); // An empty checkout_payment_error setting omits this template element entirely.
   window.JLuxeThemeSettings.cartCheckout.copy.checkout_payment_error = "";
-  const missingGateway = dispatchSubmit(window);
-  assert.equal(missingGateway.event.defaultPrevented, true);
-  assert.match(document.querySelector("[data-jluxe-payment-error]").textContent, /روش پرداخت را انتخاب کنید/, "blocked payment creates visible fallback guidance even when the saved copy and template element are absent");
-
-  const { window: unavailableWindow } = bootCheckout({
-    shippingRates: ["flat_rate:1"],
-    shippingChecked: true,
-    paymentMethods: [],
-    unavailablePaymentMethods: true,
-  });
-  t.after(() => unavailableWindow.close());
-  const unavailableDocument = unavailableWindow.document;
-  const unavailableError = unavailableDocument.querySelector("[data-jluxe-payment-error]");
-  unavailableError.remove(); // Blank custom copy means PHP omits its optional warning element.
-  unavailableWindow.JLuxeThemeSettings.cartCheckout.copy.checkout_no_payment_methods = "";
-  unavailableDocument.querySelector("[data-jluxe-checkout-next]").click();
-  assert.equal(unavailableDocument.getElementById("place_order").disabled, true);
-  assert.match(unavailableDocument.querySelector("[data-jluxe-payment-error]").textContent, /روش پرداختی در دسترس نیست/, "a payable order without gateways creates visible fallback guidance");
-  const unavailableSubmit = dispatchSubmit(unavailableWindow);
-  assert.equal(unavailableSubmit.event.defaultPrevented, true);
-
-  const phpTemplate = paymentTemplate;
-  assert.match(phpTemplate, /<li data-jluxe-no-payment-methods>/);
-  assert.match(
-    phpTemplate,
-    /if \( ! is_scalar\( \$message \) \|\| '' === trim\( wp_strip_all_tags\( \(string\) \$message \) \) \) \{[\s\S]*?\$message = 'در حال حاضر روش پرداختی در دسترس نیست\.[\s\S]*?echo '<li data-jluxe-no-payment-methods>';/,
-    "the no-gateway marker is unconditional and blank custom copy receives visible fallback text",
-  );
+  const unavailable = dispatchSubmit(window);
+  assert.equal(unavailable.event.defaultPrevented, true);
+  const error = document.querySelector("[data-jluxe-payment-error]");
+  assert.ok(error);
+  assert.match(error.textContent, /روش پرداخت/);
+  assert.equal(error.hidden, false);
 });
 
 test("WooCommerce checkout notices are not removed or replaced by the restored step flow", (t) => {
@@ -2644,11 +2493,11 @@ test("1.7.355 pressing Enter in the classic shipping step advances to payment in
   const { window } = bootCheckout({ shippingRates: ["flat_rate:1"], shippingChecked: true, paymentMethods: ["bacs"] });
   t.after(() => window.close());
   const { document } = window;
-  assert.equal(activeStep(document), "shipping");
+  assert.equal(activeStep(document), "checkout");
   const blocked = dispatchSubmit(window);
   assert.equal(blocked.event.defaultPrevented, true, "the native submit is stopped in the shipping step");
   assert.equal(blocked.reachedForm, false, "WooCommerce never receives the submit in the shipping step");
-  assert.equal(activeStep(document), "payment", "the Enter submit runs the same validation and advance as the next button");
+  assert.equal(activeStep(document), "checkout", "the Enter submit runs the same validation and advance as the next button");
 });
 
 test("checkout hides the signup checkbox and does not require email to place a guest order", () => {

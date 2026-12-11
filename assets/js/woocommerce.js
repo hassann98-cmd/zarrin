@@ -3506,6 +3506,21 @@ function jluxeEnhanceShopSort(root) {
 	}
 
 	var cartFeedbackRevision = 0;
+	["jluxe:open-cart", "jluxe:open-categories"].forEach(function (eventName) {
+		window.addEventListener(eventName, function () {
+			// Invalidate any deferred auto-open and stop a visible sheet's timer
+			// before the drawer interaction begins. A commit already in flight is
+			// allowed to finish, but its sheet cannot dismiss itself underneath.
+			cartFeedbackRevision++;
+			var current = document.querySelector("[data-jluxe-suggested-modal]");
+			if (current && typeof current._jluxeClearSuggestedAutoCloseTimer === "function") {
+				current._jluxeClearSuggestedAutoCloseTimer();
+			}
+			if (current && !current.classList.contains("hidden") && typeof window.jluxeCloseSuggestedProductsModal === "function") {
+				window.jluxeCloseSuggestedProductsModal();
+			}
+		});
+	});
 
 	function isConnectedElement(element) {
 		if (!element) { return false; }
@@ -3618,10 +3633,13 @@ function jluxeEnhanceShopSort(root) {
 	}
 
 	function shouldAutoOpenSuggestions(button) {
-		// A product-card plus is a quick action in the product grid. On mobile
-		// the suggested-products sheet would cover the fixed navigation and
-		// trap focus, making the menu feel dead immediately after the add.
-		return !(window.innerWidth < 768 && button && button.classList && button.classList.contains("jluxe-product-card-cta"));
+		// Suggestions belong only to the single-product purchase flow. Loop/card
+		// additions never open a blocking sheet, regardless of viewport width.
+		if (!document.body || !document.body.classList.contains("single-product")) { return false; }
+		if (!button) { return false; }
+		var suggestedFlow = button.closest && button.closest("[data-jluxe-suggested-modal], [data-jluxe-from-suggested='1']");
+		var primaryForm = button.closest && button.closest("form.cart");
+		return !!(suggestedFlow || (primaryForm && !button.closest(".jluxe-variant-modal")));
 	}
 
 	function mountAndOpenSuggestedModal(html, revision, sourceButton, queueError) {
@@ -3654,11 +3672,13 @@ function jluxeEnhanceShopSort(root) {
 			}
 			return;
 		}
+		var isSinglePrimaryAdd = !!(document.body && document.body.classList.contains("single-product") && sourceButton && sourceButton.closest && sourceButton.closest("form.cart") && !sourceButton.closest(".jluxe-variant-modal"));
 		var body = new URLSearchParams({
 			action: "jluxe_cart",
 			nonce: cart.nonce,
 			op: "get",
 			product_id: String(productId),
+			include_suggested: isSinglePrimaryAdd ? "1" : "0",
 		});
 		window.jluxeCartPost(cart.ajaxUrl, body, cart).then(function (response) {
 			if (revision !== cartFeedbackRevision) { return; }
@@ -4308,7 +4328,12 @@ function jluxeEnhanceShopSort(root) {
 
 		window.jluxeOpenSuggestedProductsModal = function () {
 			var wasHidden = modal.classList.contains("hidden");
-			if (wasHidden) { previousBodyOverflow = document.body.style.overflow; }
+			if (wasHidden) {
+				previousBodyOverflow = document.body.style.overflow;
+				if (!document.documentElement.hasAttribute("data-jluxe-mobile-drawer") && typeof document.body._jluxeModalPreviousOverflow !== "string") {
+					document.body._jluxeModalPreviousOverflow = previousBodyOverflow;
+				}
+			}
 			modal.classList.remove("hidden");
 			modal.setAttribute("aria-hidden", "false");
 			document.body.style.overflow = "hidden";
@@ -4332,6 +4357,7 @@ function jluxeEnhanceShopSort(root) {
 			modal.setAttribute("aria-hidden", "true");
 			var drawerStillOpen = document.documentElement && document.documentElement.hasAttribute("data-jluxe-mobile-drawer");
 			document.body.style.overflow = drawerStillOpen ? "hidden" : previousBodyOverflow;
+			if (!drawerStillOpen) { delete document.body._jluxeModalPreviousOverflow; }
 			if (releaseDialogFocus) { releaseDialogFocus(); releaseDialogFocus = null; }
 			if (window.jluxeCloseSuggestedProductsModal === closeSuggestedProductsModal) {
 				window.jluxeCloseSuggestedProductsModal = null;
@@ -4530,6 +4556,7 @@ function jluxeEnhanceShopSort(root) {
 			Object.keys(fields).forEach(function (key) { body.set(key, fields[key]); });
 			var contextId = modal.getAttribute("data-pa-context");
 			if (contextId) { body.set("pa_context_id", contextId); }
+			body.set("include_suggested", document.body.classList.contains("single-product") ? "1" : "0");
 			return window.jluxeCartPost(cartCfg.ajaxUrl, body, cartCfg);
 		}
 
@@ -4868,6 +4895,7 @@ function jluxeEnhanceShopSort(root) {
 		formData.set("action", "jluxe_cart");
 		formData.set("nonce", cartCfg.nonce);
 		formData.set("op", "add");
+		formData.set("include_suggested", document.body.classList.contains("single-product") ? "1" : "0");
 		formData.set("product_id", (button && button.value) || form.dataset.product_id || "");
 
 		var operation = window.jluxeBeginProductAdd(form, button, formData);
@@ -4936,6 +4964,8 @@ function jluxeEnhanceShopSort(root) {
 	var pickerProductId = "";
 	var pickerTriggerEl = null;
 	var pickerUncertaintyMessage = "";
+	var pickerGeneration = 0;
+	var pickerInterruptedByDrawer = false;
 
 	function closeModal() {
 		if (pickerAddInProgress) { return; }
@@ -4945,7 +4975,9 @@ function jluxeEnhanceShopSort(root) {
 		if (releaseDialogFocus) { releaseDialogFocus(); releaseDialogFocus = null; }
 		modalRoot.remove();
 		modalRoot = null;
-		document.body.style.overflow = pickerPreviousOverflow;
+		var drawerStillOpen = document.documentElement && document.documentElement.hasAttribute("data-jluxe-mobile-drawer");
+		document.body.style.overflow = drawerStillOpen ? "hidden" : pickerPreviousOverflow;
+		if (!drawerStillOpen) { delete document.body._jluxeModalPreviousOverflow; }
 		if (!pickerFromSuggested && lastFocused && lastFocused.focus) {
 			lastFocused.focus();
 		}
@@ -4965,6 +4997,17 @@ function jluxeEnhanceShopSort(root) {
 		pickerTriggerEl = null;
 		pickerUncertaintyMessage = "";
 	}
+
+	["jluxe:open-cart", "jluxe:open-categories"].forEach(function (eventName) {
+		window.addEventListener(eventName, function () {
+			// Invalidate delayed picker/recommendation opens on drawer navigation.
+			pickerInterruptedByDrawer = true;
+			pickerGeneration++;
+			// The drawer sits above this picker. If no mutation is underway, remove
+			// the picker now so a pending fetch cannot mount into a stale dialog.
+			if (modalRoot && !pickerAddInProgress) { closeModal(); }
+		});
+	});
 
 	function openModal(productId, triggerEl) {
 		var cart = window.JLuxeThemeSettings && window.JLuxeThemeSettings.cart;
@@ -4991,6 +5034,8 @@ function jluxeEnhanceShopSort(root) {
 		pickerUncertaintyMessage = triggerEl && triggerEl.getAttribute("data-jluxe-add-uncertain") === "1"
 			? (triggerEl.getAttribute("data-jluxe-add-uncertain-message") || "وضعیتِ افزودنِ قبلی مشخص نیست؛ پیش از تلاشِ دوباره، سبد را بررسی کنید.")
 			: "";
+		var requestedGeneration = ++pickerGeneration;
+		pickerInterruptedByDrawer = false;
 		if (pickerFromSuggested) {
 			var suggestedSource = triggerEl.closest("[data-jluxe-suggested-modal]");
 			pickerSuggestedContext = suggestedSource.getAttribute("data-pa-context") || "";
@@ -5020,6 +5065,9 @@ function jluxeEnhanceShopSort(root) {
 		document.body.appendChild(modalRoot);
 		releaseDialogFocus = JLuxeStorefrontUtils.activateDialog(modalRoot.querySelector("[role=dialog]"), closeModal);
 		pickerPreviousOverflow = document.body.style.overflow;
+		if (!document.documentElement.hasAttribute("data-jluxe-mobile-drawer") && typeof document.body._jluxeModalPreviousOverflow !== "string") {
+			document.body._jluxeModalPreviousOverflow = pickerPreviousOverflow;
+		}
 		document.body.style.overflow = "hidden";
 
 		modalRoot.addEventListener("click", function (event) {
@@ -5032,7 +5080,7 @@ function jluxeEnhanceShopSort(root) {
 		var body = new URLSearchParams({ action: "jluxe_variation_picker", nonce: cart.nonce, product_id: String(productId) });
 		window.jluxeCartPost(cart.ajaxUrl, body, cart)
 			.then(function (response) {
-				if (!modalRoot || modalRoot !== requestedModal) {
+				if (!modalRoot || modalRoot !== requestedModal || requestedGeneration !== pickerGeneration) {
 					return;
 				}
 				if (!response.success) {
@@ -5135,6 +5183,7 @@ function jluxeEnhanceShopSort(root) {
 		formData.set("action", "jluxe_cart");
 		formData.set("nonce", cart.nonce);
 		formData.set("op", "add");
+		formData.set("include_suggested", pickerFromSuggested && document.body.classList.contains("single-product") ? "1" : "0");
 		formData.set("product_id", form.dataset.product_id || "");
 		if (pickerFromSuggested && pickerSuggestedContext) {
 			formData.set("pa_context_id", pickerSuggestedContext);
@@ -5215,7 +5264,7 @@ function jluxeEnhanceShopSort(root) {
 					if (typeof window.jluxeCommitSuggestedSelection === "function") {
 						window.jluxeCommitSuggestedSelection(suggestedModal, {
 							source: "variation",
-							openOnStart: true,
+							openOnStart: !pickerInterruptedByDrawer,
 							removeOnSuccess: true,
 							removeWhenEmpty: true,
 						});
@@ -6302,29 +6351,11 @@ function jluxeEnhanceShopSort(root) {
 })();
 
 /**
- * گیت‌کردنِ واقعیِ مرحله‌ی «روش پرداخت» توی چک‌اوت (woocommerce/checkout/
- * form-checkout.php + inc/woocommerce.php: jluxe_render_checkout_stepper).
- *
- * طبقِ درخواستِ صریحِ کاربر، «اطلاعات ارسال» (فرم آدرس + انتخابِ روشِ
- * ارسال) و «نحوه پرداخت» (انتخابِ درگاه) باید دو مرحله‌ی کاملاً جدا حس
- * بشن — نه این‌که با زدنِ «ادامه»، پرداخت کنارِ همون فرمِ آدرس/روشِ ارسال
- * ظاهر بشه. پس این‌جا موقعِ رفتن به مرحله‌ی پرداخت، هم #customer_details
- * (فرمِ آدرس) و هم #jluxe-shipping-section (انتخابِ روشِ ارسال) مخفی
- * می‌شن — نه فقط #payment که قبلاً تنها چیزِ مخفی‌شده بود.
- *
- * نرخ ارسال و چنددرگاهی از ابتدا پیش‌انتخاب نمی‌شوند؛ اما در حالت تک‌درگاهی،
- * یک گزینهٔ فعال باید برای WooCommerce ارسال شود و به‌صورت روشن انتخاب می‌شود.
- * انتخاب‌های صریحِ کاربر پس از تعویض fragment حفظ و پیش از ادامه اعتبارسنجی می‌شوند.
- *
- * #jluxe-shipping-section ابتدا در fragmentِ #order_review تولید می‌شود،
- * سپس پایینِ فرم آدرس قرار می‌گیرد؛ با هر AJAX ووکامرس fragment جایگزین
- * می‌شود، پس نرخ‌های ارسال و وضعیتِ مرحله را بعد از updated_checkout
- * دوباره به محل/حالتِ درست برمی‌گردانیم. دکمه‌های «ادامه»/«بازگشت» عمداً
- * بیرونِ #order_review می‌مانند تا خودِ همان AJAX پاکشان نکند.
+ * One-page checkout: preserve the stable shipping/payment controls across WooCommerce
+ * fragments, validate the complete form before submit, and show local update progress.
  */
 (function () {
 	var form = document.querySelector("form.checkout");
-	var stepper = document.querySelector(".jluxe-checkout-stepper");
 	var orderReview = document.getElementById("order_review");
 	// صفحهٔ پرداختِ سفارشِ موجود (order-pay — بازگشت از درگاه/تلاش مجدد):
 	// فرمِ پیش‌فرضِ ووکامرس (pay_for_order) هم form.checkout و هم
@@ -6335,9 +6366,6 @@ function jluxeEnhanceShopSort(root) {
 		return;
 	}
 
-	var CHECK_SVG =
-		'<svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-	var currentStep = "shipping";
 	var checkoutRefreshRequestCount = 0;
 	var checkoutRefreshPending = false;
 	var paymentFragmentState = null;
@@ -6347,7 +6375,6 @@ function jluxeEnhanceShopSort(root) {
 	// آدرسِ واقعیِ سبدِ خرید — از inc/woocommerce.php (wc_get_cart_url())
 	// localize شده؛ قبلاً از یک لینکِ داخلِ #payment خونده می‌شد که دیگه
 	// (طبقِ همین درخواست) اونجا رندر نمی‌شه.
-	var wcCartUrl = (window.jluxeWcSettings && window.jluxeWcSettings.cartUrl) || "/cart/";
 	var cartCheckoutSettings = (window.JLuxeThemeSettings && window.JLuxeThemeSettings.cartCheckout) || {};
 	var checkoutCopy = cartCheckoutSettings.copy || {};
 	var hasPaymentAdjustments = cartCheckoutSettings.hasPaymentAdjustments === true;
@@ -6357,43 +6384,6 @@ function jluxeEnhanceShopSort(root) {
 		return typeof value === "string" && value.trim() ? value : fallback;
 	}
 
-	function setStepVisual(id, state) {
-		if (!stepper) {
-			return;
-		}
-		var stepEl = stepper.querySelector('[data-jluxe-step="' + id + '"]');
-		if (!stepEl) {
-			return;
-		}
-		var circle = stepEl.querySelector("[data-jluxe-step-circle]");
-		var label = stepEl.querySelector("[data-jluxe-step-label]");
-		if (!circle) {
-			return;
-		}
-		stepEl.setAttribute("data-jluxe-step-state", state);
-		if ("active" === state) {
-			stepEl.setAttribute("aria-current", "step");
-		} else {
-			stepEl.removeAttribute("aria-current");
-		}
-		circle.classList.remove("border-success", "bg-success", "text-white", "border-primary", "text-primary", "border-border", "text-text-muted");
-		if (label) {
-			label.classList.remove("font-medium", "text-foreground", "text-text-muted");
-		}
-		if (state === "done") {
-			circle.classList.add("border-success", "bg-success", "text-white");
-			circle.innerHTML = CHECK_SVG;
-			if (label) { label.classList.add("text-text-muted"); }
-		} else if (state === "active") {
-			circle.classList.add("border-primary", "text-primary");
-			circle.innerHTML = '<span class="text-caption font-bold">' + circle.getAttribute("data-jluxe-step-number") + "</span>";
-			if (label) { label.classList.add("font-medium", "text-foreground"); }
-		} else {
-			circle.classList.add("border-border", "text-text-muted");
-			circle.innerHTML = '<span class="text-caption font-bold">' + circle.getAttribute("data-jluxe-step-number") + "</span>";
-			if (label) { label.classList.add("text-text-muted"); }
-		}
-	}
 
 	// Prevent a final submit while WooCommerce is recalculating shipping,
 	// taxes, coupons, or gateway-specific fees. The native Woo checkout blocks
@@ -6408,26 +6398,8 @@ function jluxeEnhanceShopSort(root) {
 		applyStepVisibility();
 	}
 
-	// WooCommerce rebuilds the order-review fragment during address/rate
-	// refreshes. Keep its live shipping radios immediately below the address
-	// fields, then place the replacement fragment there again after each refresh.
-	function placeShippingMethodsBelowAddress() {
-		var orderReviewNode = document.getElementById("order_review");
-		var shippingSection = orderReviewNode && orderReviewNode.querySelector("#jluxe-shipping-section");
-		if (!shippingSection) shippingSection = document.getElementById("jluxe-shipping-section");
-		// The previous fragment lives outside #order_review after relocation.
-		// Keep only the fresh instance WooCommerce just injected.
-		document.querySelectorAll("#jluxe-shipping-section").forEach(function (section) {
-			if (section !== shippingSection) section.remove();
-		});
-		var addressAnchor = customerDetails || document.querySelector("[data-jluxe-address-selector]");
-		if (!shippingSection || !addressAnchor || !addressAnchor.parentNode) {
-			return;
-		}
-		if (shippingSection.previousElementSibling !== addressAnchor) {
-			addressAnchor.insertAdjacentElement("afterend", shippingSection);
-		}
-	}
+	// Shipping rates are rendered in #jluxe-shipping-fragment from PHP; never move
+	// the section in response to updated_checkout. Only restore the selected value.
 
 	// #jluxe-shipping-section بازسازی‌شده در #order_review fragment هست؛
 	// #payment هم ممکن است با هر AJAX عوض شود، پس هر دو را از DOM تازه می‌خوانیم.
@@ -6484,63 +6456,39 @@ function jluxeEnhanceShopSort(root) {
 			selectedPaymentMethod = null;
 			return;
 		}
-		var selected = null;
-		if (radios.length === 1) {
-			selected = radios[0];
-			selected.checked = true;
-			var onlyMethod = String(selected.value || "");
-			if (selectedPaymentMethod && selectedPaymentMethod !== onlyMethod) selectedPaymentMethod = null;
-			if (marker) marker.value = "1";
-		} else if (selectedPaymentMethod) {
-			selected = Array.prototype.find.call(radios, function (radio) { return String(radio.value) === selectedPaymentMethod; }) || null;
-			if (selected) {
-				selected.checked = true;
-				if (marker) marker.value = "1";
-			} else {
-				selectedPaymentMethod = null;
-				if (marker) marker.value = "0";
-			}
-		} else {
-			radios.forEach(function (radio) { radio.checked = false; });
-			if (marker) marker.value = "0";
-		}
+		var selected = selectedPaymentMethod
+			? Array.prototype.find.call(radios, function (radio) { return String(radio.value) === selectedPaymentMethod; })
+			: null;
+		if (!selected) selected = radios[0];
+		selectedPaymentMethod = String(selected.value || "");
 		radios.forEach(function (radio) {
+			radio.checked = radio === selected;
 			var row = radio.closest("li");
 			var box = row && row.querySelector(".payment_box");
-			if (box) box.style.display = selected === radio ? "block" : "none";
+			if (box) box.style.display = radio === selected ? "block" : "none";
 		});
+		if (marker) marker.value = "1";
 	}
 
 	function applyStepVisibility() {
-		var shippingSection = document.getElementById("jluxe-shipping-section");
+		var shippingFragment = document.getElementById("jluxe-shipping-fragment");
+		var orderTotal = document.querySelector("[data-jluxe-order-total]");
 		var payment = document.getElementById("payment");
-		// wrapper عریضِ جدیدِ روشِ پرداخت (woocommerce/checkout/form-checkout.php)
-		// — برخلافِ #payment، این با AJAX ووکامرس جایگزین نمی‌شه (فرگمنت فقط
-		// روی خودِ .woocommerce-checkout-payment عمل می‌کنه، نه wrapperِ
-		// بیرونیش)، پس همیشه قابلِ‌اعتمادتره؛ ولی هر دو رو با هم toggle
-		// می‌کنیم تا هر جا #payment از نو ساخته شد هم بلافاصله وضعیتِ درست رو
-		// داشته باشه.
-		var paymentColumn = document.getElementById("jluxe-payment-column");
-		// دکمه‌ی «پرداخت» + شرایط — حالا توی سایدبار، کنارِ «بازگشت»
-		// (inc/woocommerce.php: jluxe_render_payment_submit).
-		var paymentSubmit = document.getElementById("jluxe-payment-submit");
-		var backButton = getBackButton();
-		var noPaymentMethods = payment && payment.querySelector("[data-jluxe-no-payment-methods]");
 		var placeOrderButton = document.getElementById("place_order");
-		var paymentError = document.querySelector("[data-jluxe-payment-error]");
+		var noPaymentMethods = payment && payment.querySelector("[data-jluxe-no-payment-methods]");
+		if (shippingFragment) shippingFragment.classList.toggle("is-updating", checkoutRefreshPending);
+		if (orderTotal) orderTotal.classList.toggle("is-updating", checkoutRefreshPending);
 		if (placeOrderButton) {
-			// Background total refresh disables stale submissions, but is not an
-			// order-submit operation; announce progress in the status text instead
-			// of showing a misleading spinner on the final payment button.
 			placeOrderButton.disabled = !!noPaymentMethods || checkoutRefreshPending;
-			placeOrderButton.removeAttribute("aria-busy");
+			if (checkoutRefreshPending) placeOrderButton.setAttribute("aria-busy", "true");
+			else placeOrderButton.removeAttribute("aria-busy");
 		}
+		var backButton = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
+		if (backButton) backButton.hidden = true;
+		var paymentError = document.querySelector("[data-jluxe-payment-error]");
 		if (checkoutRefreshPending) {
 			paymentError = getOrCreatePaymentError();
-			paymentError.textContent = getCheckoutCopy(
-				"checkout_totals_updating",
-				"در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید."
-			);
+			paymentError.textContent = getCheckoutCopy("checkout_totals_updating", "در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید.");
 			paymentError.hidden = false;
 			paymentError.setAttribute("data-jluxe-checkout-refresh-pending", "");
 		} else if (paymentError && paymentError.hasAttribute("data-jluxe-checkout-refresh-pending")) {
@@ -6558,39 +6506,6 @@ function jluxeEnhanceShopSort(root) {
 		} else if (paymentError && paymentError.hasAttribute("data-jluxe-unavailable-gateway")) {
 			paymentError.hidden = true;
 			paymentError.removeAttribute("data-jluxe-unavailable-gateway");
-		}
-		// بخش «آدرس تحویل» (inc/checkout-login.php) بیرونِ #customer_details
-		// رندر می‌شود، بنابراین با مخفی‌شدنِ #customer_details به‌تنهایی
-		// پنهان نمی‌شود؛ در مرحلهٔ پرداخت باید همراه پنل ارسال مخفی شود.
-		var addressSelector = document.querySelector("[data-jluxe-address-selector]");
-		var giftWrap = document.querySelector("[data-jluxe-gift-wrap]");
-		var showShipping = "shipping" === currentStep;
-		if (customerDetails) {
-			customerDetails.style.display = showShipping ? "" : "none";
-		}
-		if (addressSelector) {
-			addressSelector.style.display = showShipping ? "" : "none";
-		}
-		if (giftWrap) {
-			giftWrap.style.display = showShipping ? "" : "none";
-		}
-		if (shippingSection) {
-			shippingSection.style.display = showShipping ? "" : "none";
-		}
-		if (payment) {
-			payment.style.display = showShipping ? "none" : "";
-		}
-		if (paymentColumn) {
-			paymentColumn.hidden = showShipping;
-		}
-		if (paymentSubmit) {
-			paymentSubmit.hidden = showShipping;
-		}
-		if (backButton) {
-			backButton.hidden = "payment" !== currentStep;
-		}
-		if (actions) {
-			actions.hidden = !showShipping;
 		}
 	}
 
@@ -6690,98 +6605,6 @@ function jluxeEnhanceShopSort(root) {
 		return error;
 	}
 
-	function scrollCheckoutToTop() {
-		// A deliberate step change should be immediate; smooth scrolling the
-		// entire checkout can make the local shipping/payment switch feel stalled.
-		var root = document.documentElement;
-		var previousScrollBehavior = root.style.scrollBehavior;
-		root.style.scrollBehavior = "auto";
-		try {
-			if (typeof window.scrollTo === "function") {
-				window.scrollTo({ top: 0, behavior: "auto" });
-			} else if (stepper && typeof stepper.scrollIntoView === "function") {
-				stepper.scrollIntoView({ behavior: "auto", block: "start" });
-			}
-		} finally {
-			root.style.scrollBehavior = previousScrollBehavior;
-		}
-	}
-
-
-	/* دکمه‌های مرحله‌ی ارسال پایینِ خلاصه سفارش می‌مانند؛ با تغییر مرحله،
-	 * خود صفحه به ابتدای viewport برمی‌گردد تا استپر و عنوان مرحله دیده شوند. */
-	var actions = document.createElement("div");
-	actions.className = "jluxe-checkout-step-actions jluxe-checkout-action-row";
-	var toCartBtn = document.createElement("a");
-	toCartBtn.href = wcCartUrl;
-	toCartBtn.setAttribute("data-jluxe-checkout-to-cart", "");
-	toCartBtn.className = "jluxe-checkout-action-button jluxe-checkout-action-button--secondary";
-	toCartBtn.textContent = getCheckoutCopy("checkout_back_to_cart_button", "بازگشت به سبد خرید");
-	var nextBtn = document.createElement("button");
-	nextBtn.type = "button";
-	nextBtn.setAttribute("data-jluxe-checkout-next", "");
-	nextBtn.className = "jluxe-checkout-action-button jluxe-checkout-action-button--primary";
-	nextBtn.textContent = getCheckoutCopy("checkout_next_button", "نهایی‌سازی سفارش");
-	actions.appendChild(toCartBtn);
-	actions.appendChild(nextBtn);
-	orderReview.insertAdjacentElement("afterend", actions);
-	function getBackButton() {
-		return document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
-	}
-
-	function focusStepContent(step) {
-		var container = "payment" === step
-			? document.getElementById("jluxe-payment-column") || document.getElementById("payment")
-			: customerDetails || document.getElementById("jluxe-shipping-section");
-		if (!container) {
-			return;
-		}
-		var target = container.querySelector("h1, h2, h3, h4, [data-jluxe-step-heading]");
-		if (!target) {
-			target = container.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
-		}
-		if (!target && "payment" === step) {
-			target = document.querySelector("[data-jluxe-payment-error]");
-		}
-		if (!target || typeof target.focus !== "function") {
-			return;
-		}
-		if (!target.matches("input, select, textarea, button, a, [tabindex]")) {
-			target.setAttribute("tabindex", "-1");
-		}
-		try {
-			target.focus({ preventScroll: true });
-		} catch (error) {
-			target.focus();
-		}
-	}
-
-	function goToPayment() {
-		currentStep = "payment";
-		setStepVisual("shipping", "done");
-		setStepVisual("payment", "active");
-		applyStepVisibility();
-		nextBtn.hidden = true;
-		toCartBtn.hidden = true;
-		var backButton = getBackButton();
-		if (backButton) backButton.hidden = false;
-		scrollCheckoutToTop();
-		focusStepContent("payment");
-	}
-
-	function goToShipping() {
-		currentStep = "shipping";
-		setStepVisual("shipping", "active");
-		setStepVisual("payment", "pending");
-		applyStepVisibility();
-		nextBtn.hidden = false;
-		toCartBtn.hidden = false;
-		var backButton = getBackButton();
-		if (backButton) backButton.hidden = true;
-		toggleError('[data-jluxe-payment-error]', false);
-		scrollCheckoutToTop();
-		focusStepContent("shipping");
-	}
 
 	/*
 	 * باگِ واقعیِ گزارش‌شده (با تستِ زنده پیدا شد): فیلدهای الزامیِ فرمِ آدرس
@@ -7114,70 +6937,6 @@ function jluxeEnhanceShopSort(root) {
 		}
 	}
 
-	nextBtn.addEventListener("click", function () {
-		clearCheckoutFieldErrors();
-		var invalid = findFirstInvalidRequiredField();
-		if (invalid && invalid.closest && invalid.closest("[hidden]")) {
-			var addressSelector = document.querySelector("[data-jluxe-address-selector]");
-			var savedCard = addressSelector && addressSelector.querySelector("[data-jluxe-address-card]");
-			if (!savedCard && addressSelector) {
-				var inlineTarget = document.querySelector('[data-jluxe-full-name="checkout"]') || document.querySelector("#billing_phone, #billing_state, #billing_city, #billing_address_1");
-				var inlineStatus = addressSelector.querySelector("[data-jluxe-address-selection-status]");
-				invalid = inlineTarget && !inlineTarget.closest("[hidden]") ? inlineTarget : inlineStatus || addressSelector;
-			}
-		}
-		if (invalid) {
-			if (!(invalid.matches && invalid.matches("[data-jluxe-address-status], [data-jluxe-address-selection-status]"))) {
-				showCheckoutFieldError(invalid);
-			}
-			invalid.scrollIntoView({ behavior: "smooth", block: "center" });
-			var focusable = invalid.matches && invalid.matches("input, select, textarea")
-				? invalid
-				: invalid.querySelector("input, select, textarea");
-			if (focusable) focusable.focus();
-			return;
-		}
-		if (!hasShippingMethodSelected()) {
-			var shippingSection = document.getElementById("jluxe-shipping-section");
-			var shippingRates = shippingSection ? shippingSection.querySelectorAll("input.shipping_method") : [];
-			var noShippingRates = !!shippingSection && !shippingRates.length;
-			var errorEl = toggleError('[data-jluxe-shipping-error]', true);
-			if (!errorEl && shippingSection) {
-				errorEl = document.createElement("p");
-				errorEl.setAttribute("data-jluxe-shipping-error", "");
-				errorEl.setAttribute("role", "alert");
-				errorEl.className = "mt-2 text-caption text-error";
-				shippingSection.appendChild(errorEl);
-			}
-			if (errorEl) {
-				errorEl.textContent = noShippingRates
-					? getCheckoutCopy(
-						"checkout_no_shipping_methods",
-						"برای این نشانی روش ارسالی در دسترس نیست؛ نشانی را بررسی کنید یا با پشتیبانی تماس بگیرید."
-					)
-					: "کادر «روش ارسال» خالی است؛ لطفاً یکی از روش‌های ارسال را انتخاب کنید.";
-				errorEl.hidden = false;
-			}
-			var shippingErrorTarget = errorEl || shippingSection;
-			if (shippingErrorTarget) {
-				shippingErrorTarget.scrollIntoView({ behavior: "smooth", block: "center" });
-			}
-			return;
-		}
-		var postcodeIssue = selectedPostcodeIssue();
-		if (postcodeIssue) {
-			showPostcodeIssue(postcodeIssue);
-			return;
-		}
-		toggleError('[data-jluxe-shipping-error]', false);
-		goToPayment();
-	});
-	document.addEventListener("click", function (event) {
-		var backButton = event.target && event.target.closest
-			? event.target.closest("#jluxe-payment-submit [data-jluxe-checkout-back]")
-			: null;
-		if (backButton) goToShipping();
-	});
 
 	// با تغییر روش ارسال/پرداخت، فقط خطای قبلی پاک می‌شود؛ تغییر درگاه به‌تنهایی
 	// مبلغ سفارش را عوض نمی‌کند و نباید باعث refresh یا حالتِ در حال بارگذاری شود.
@@ -7186,10 +6945,10 @@ function jluxeEnhanceShopSort(root) {
 			document.querySelectorAll("[data-jluxe-terms-error]").forEach(function (error) { error.remove(); });
 			event.target.removeAttribute("aria-invalid");
 		}
-		if (event.isTrusted && event.target && event.target.matches && event.target.matches("#jluxe-shipping-section input.shipping_method")) {
+		if (event.target && event.target.matches && event.target.matches("#jluxe-shipping-section input.shipping_method")) {
 			explicitlyChosenShippingMethod.set(event.target.name, String(event.target.value || ""));
 		}
-		if (event.isTrusted && event.target && event.target.matches && event.target.matches("#payment input.payment_method")) {
+		if (event.target && event.target.matches && event.target.matches("#payment input.payment_method")) {
 			selectedPaymentMethod = String(event.target.value || "");
 			var gatewayChoice = document.querySelector("[name=\"jluxe_payment_method_touched\"]");
 			if (gatewayChoice) gatewayChoice.value = "1";
@@ -7202,25 +6961,6 @@ function jluxeEnhanceShopSort(root) {
 		}
 	});
 	/*
-	 * در مرحلهٔ ارسال، زدنِ Enter داخلِ هر فیلدِ متنی فرم را submit می‌کند
-	 * و ووکامرس مستقیم سفارش را می‌سازد — یعنی مرحلهٔ پرداخت (انتخابِ
-	 * درگاه) کاملاً دور زده می‌شود. این‌جا submitِ مرحلهٔ ارسال متوقف و
-	 * همان منطقِ دکمهٔ «ادامه به پرداخت» (اعتبارسنجی + انتقال به پرداخت)
-	 * اجرا می‌شود.
-	 */
-	document.addEventListener(
-		"submit",
-		function (event) {
-			if (event.target !== form || "shipping" !== currentStep) {
-				return;
-			}
-			event.preventDefault();
-			event.stopImmediatePropagation();
-			nextBtn.click();
-		},
-		true
-	);
-	/*
 	 * وقتی چند درگاه در دسترس است، پیش از submit باید دست‌کم یکی انتخاب شده
 	 * باشد؛ در حالت تک‌درگاه انتخاب خودکار WooCommerce معتبر است. Listener
 	 * در capture اجرا می‌شود تا validationِ شرایط و درگاه‌ها پیش از handler
@@ -7230,7 +6970,7 @@ function jluxeEnhanceShopSort(root) {
 	document.addEventListener(
 		"submit",
 		function (event) {
-			if (event.target !== form || "payment" !== currentStep) {
+			if (event.target !== form) {
 				return;
 			}
 			if (checkoutRefreshPending) {
@@ -7246,6 +6986,48 @@ function jluxeEnhanceShopSort(root) {
 					refreshError.setAttribute("data-jluxe-checkout-refresh-pending", "");
 					refreshError.scrollIntoView({ behavior: "smooth", block: "center" });
 				}
+				return;
+			}
+			clearCheckoutFieldErrors();
+			var invalidField = findFirstInvalidRequiredField();
+			if (invalidField) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				showCheckoutFieldError(invalidField);
+				var firstControl = invalidField.matches && invalidField.matches("input, select, textarea") ? invalidField : invalidField.querySelector && invalidField.querySelector("input, select, textarea");
+				if (invalidField.scrollIntoView) invalidField.scrollIntoView({ behavior: "smooth", block: "center" });
+				if (firstControl && typeof firstControl.focus === "function") firstControl.focus();
+				return;
+			}
+			var postcodeIssue = selectedPostcodeIssue();
+			if (postcodeIssue) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				showPostcodeIssue(postcodeIssue);
+				return;
+			}
+			if (!hasShippingMethodSelected()) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				var shippingSection = document.getElementById("jluxe-shipping-section");
+				var shippingError = document.querySelector("[data-jluxe-shipping-error]");
+				if (!shippingError && shippingSection) {
+					shippingError = document.createElement("p");
+					shippingError.setAttribute("data-jluxe-shipping-error", "");
+					shippingError.className = "mt-2 text-caption text-error";
+					shippingSection.appendChild(shippingError);
+				}
+				if (shippingError) {
+					var hasAvailableShippingRadio = !!document.querySelector("#jluxe-shipping-section input.shipping_method:not(:disabled)");
+					shippingError.textContent = hasAvailableShippingRadio
+						? getCheckoutCopy("checkout_shipping_error", "روش ارسال را انتخاب کنید.")
+						: "برای این نشانی روش ارسالی در دسترس نیست؛ نشانی را بررسی کنید یا با پشتیبانی فروشگاه تماس بگیرید.";
+					shippingError.hidden = false;
+					shippingError.setAttribute("role", "alert");
+					shippingError.scrollIntoView({ behavior: "smooth", block: "center" });
+				}
+				var firstShippingMethod = document.querySelector("#jluxe-shipping-section input.shipping_method:not(:disabled)");
+				if (firstShippingMethod && typeof firstShippingMethod.focus === "function") firstShippingMethod.focus();
 				return;
 			}
 			var terms = document.getElementById("terms");
@@ -7319,7 +7101,6 @@ function jluxeEnhanceShopSort(root) {
 			setCheckoutRefreshPending(false);
 		}
 	});
-	placeShippingMethodsBelowAddress();
 	restoreExplicitShippingMethod();
 	syncPaymentMethodSelection();
 	applyStepVisibility();
@@ -7329,7 +7110,6 @@ function jluxeEnhanceShopSort(root) {
 			if (terms && paymentFragmentState.termsChecked !== null) terms.checked = paymentFragmentState.termsChecked;
 			paymentFragmentState = null;
 		}
-		placeShippingMethodsBelowAddress();
 		restoreExplicitShippingMethod();
 		syncPaymentMethodSelection();
 		applyStepVisibility();

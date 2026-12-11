@@ -584,17 +584,18 @@ function jluxe_ajax_cart(): void {
 			$snapshot['cartPage']['noticesHtml'] = $coupon_notices_html;
 		}
 	}
-	if ( in_array( $op, array( 'add', 'get' ), true ) ) {
-		/* A successful add already has a fresh snapshot. Native WooCommerce
-		 * loop adds request op=get with product_id, which returns that same
-		 * snapshot plus fresh suggestions without running add_to_cart again. */
+	$include_suggested = '1' === jluxe_cart_post_string( 'include_suggested' );
+	$pa_context_id = absint( jluxe_cart_post_string( 'pa_context_id' ) );
+	if ( in_array( $op, array( 'add', 'get' ), true ) && ( $include_suggested || $pa_context_id > 0 ) ) {
+		/* Build suggestion markup only for an explicitly approved product-page
+		 * flow or a suggestion-modal request carrying its originating context.
+		 * Ordinary archive/home add and get requests do no recommendation query. */
 		$modal_product = wc_get_product( absint( jluxe_cart_post_string( 'product_id' ) ) );
 		if ( $modal_product instanceof WC_Product && $modal_product->is_type( 'variation' ) ) {
 			$modal_product = wc_get_product( $modal_product->get_parent_id() );
 		}
-		$context_id = absint( jluxe_cart_post_string( 'pa_context_id' ) );
-		if ( $context_id ) {
-			$context_product = wc_get_product( $context_id );
+		if ( $pa_context_id > 0 ) {
+			$context_product = wc_get_product( $pa_context_id );
 			if ( $context_product instanceof WC_Product && $context_product->is_type( 'variation' ) ) {
 				$context_product = wc_get_product( $context_product->get_parent_id() );
 			}

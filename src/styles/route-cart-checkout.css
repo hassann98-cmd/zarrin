@@ -1444,3 +1444,81 @@ body.woocommerce-checkout #billing_postcode_field.is-postal-required { padding: 
   body.woocommerce-checkout .select2-container--default .select2-selection--single .select2-selection__rendered,
   body.woocommerce-checkout .select2-container--open .select2-search__field { font-size: 16px !important; }
 }
+
+/* Phase 3: stable one-page checkout and inline WooCommerce refresh feedback. */
+body.woocommerce-checkout .jluxe-checkout-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+body.woocommerce-checkout #jluxe-shipping-fragment,
+body.woocommerce-checkout #order_review [data-jluxe-order-total],
+body.woocommerce-checkout #order_review tr.shipping {
+  transition: opacity 180ms ease;
+}
+body.woocommerce-checkout #jluxe-shipping-fragment.is-updating,
+body.woocommerce-checkout #order_review [data-jluxe-order-total].is-updating,
+body.woocommerce-checkout #order_review tr.shipping.is-updating {
+  opacity: 0.6;
+}
+/* Woo blocks the review container during update_order_review. Keep the page interactive. */
+body.woocommerce-checkout .blockUI.blockOverlay {
+  display: none !important;
+}
+body.woocommerce-checkout #order_review {
+  position: relative !important;
+}
+body.woocommerce-checkout .jluxe-mobile-order-total {
+  display: none;
+}
+@media (min-width: 768px) {
+  body.woocommerce-checkout .jluxe-checkout-summary {
+    position: sticky;
+    top: 6rem;
+    align-self: start;
+  }
+  body.woocommerce-checkout .jluxe-checkout-summary #jluxe-payment-submit {
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 2;
+    padding-block-start: 0.75rem;
+    background: hsl(var(--surface));
+  }
+}
+@media (max-width: 767.98px) {
+  body.woocommerce-checkout #jluxe-payment-submit .jluxe-checkout-place-order-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  body.woocommerce-checkout .jluxe-mobile-order-total {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.2rem;
+    color: hsl(var(--text-secondary));
+    font-size: 0.72rem;
+    line-height: 1.35;
+  }
+  body.woocommerce-checkout .jluxe-mobile-order-total-value {
+    color: hsl(var(--foreground));
+    font-size: 0.9rem;
+    font-weight: 700;
+  }
+  body.woocommerce-checkout #jluxe-payment-submit .jluxe-checkout-place-order-slot {
+    flex: 0 1 58%;
+  }
+  body.woocommerce-checkout #jluxe-payment-submit #place_order {
+    white-space: normal;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.woocommerce-checkout #jluxe-shipping-fragment,
+  body.woocommerce-checkout #order_review [data-jluxe-order-total],
+  body.woocommerce-checkout #order_review tr.shipping {
+    transition-duration: 0.01ms;
+  }
+}

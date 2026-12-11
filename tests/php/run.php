@@ -3489,11 +3489,14 @@ $pa_variation_reply = json_call( 'jluxe_ajax_cart' );
 $pa_variation_html = $pa_variation_reply->data['suggested_html'] ?? '';
 check( $pa_variation_reply->success && 520 === $GLOBALS['wc']->cart->items['new']['product_id'] && 521 === $GLOBALS['wc']->cart->items['new']['variation_id'] && false !== strpos( $pa_variation_html, 'data-pa-context="500"' ) && false !== strpos( $pa_variation_html, 'data-pa-product="502"' ) && false === strpos( $pa_variation_html, 'data-pa-product="520"' ), 'R47 a variation added from a suggestion uses the parent context, preserves the actual variation in cart and refreshes without re-suggesting itself');
 $pa_added_before_read = WC()->cart->added;
-$_POST = array( 'op' => 'get', 'product_id' => '500' );
+$_POST = array( 'op' => 'get', 'product_id' => '500', 'include_suggested' => '0' );
+$pa_native_without_suggestions = json_call( 'jluxe_ajax_cart' );
+check( $pa_native_without_suggestions->success && ! array_key_exists( 'suggested_html', $pa_native_without_suggestions->data ) && WC()->cart->added === $pa_added_before_read, 'R174 archive/home native add snapshots do not build or return recommendation markup unless explicitly requested');
+$_POST = array( 'op' => 'get', 'product_id' => '500', 'include_suggested' => '1' );
 $pa_native_read = json_call( 'jluxe_ajax_cart' );
 check( $pa_native_read->success && WC()->cart->added === $pa_added_before_read && isset( $pa_native_read->data['suggested_html'] ) && false !== strpos( $pa_native_read->data['suggested_html'], 'data-pa-context="500"' ), 'R174 native add follow-up reads one fresh cart snapshot and suggestions without adding the product again');
 $GLOBALS['post_meta'][500]['_jluxe_suggested_modal_enabled'] = 'no';
-$_POST = array( 'op' => 'get', 'product_id' => '500' );
+$_POST = array( 'op' => 'get', 'product_id' => '500', 'include_suggested' => '1' );
 $pa_native_disabled = json_call( 'jluxe_ajax_cart' );
 check( $pa_native_disabled->success && '' === $pa_native_disabled->data['suggested_html'] && WC()->cart->added === $pa_added_before_read, 'R174 disabled product suggestions return an empty fresh payload without mutating the cart');
 unset( $GLOBALS['post_meta'][500]['_jluxe_suggested_modal_enabled'] );
@@ -4047,7 +4050,8 @@ check(substr_count($home_tpl,'jluxe_resolve_site_link')>=5 && strpos($home_tpl,'
 check(strpos($export_php,"\$settings['sms']['username'] = '';")!==false, 'R59 the settings export strips the SMS panel username (defense in depth; the actual keys already live in separate options and never enter the payload)');
 check(strpos($card_tpl,'product_type_<?php echo esc_attr( $is_variable ? \'variable\' : \'simple\' ); ?>')!==false && strpos($card_tpl,'data-quantity="1"')!==false, 'R59 the shop loop button carries the same product_type class and data-quantity as the official Woo loop args');
 check(strpos($cp3,'function_exists( \'jluxe_render_suggested_products_modal\' )')!==false && strpos($cp3,'jluxe_render_suggested_products_modal( $product )')!==false && strpos($cp3,'is_purchasable()')!==false, 'R60 the classic layout renders the R47 suggested-products modal with the same purchasable+function guard as the modern template, so add-to-cart can finally open it');
-check(strpos($woo_inc,'function jluxe_suggested_modal_html_for')!==false && strpos($woo_inc,'function jluxe_render_suggested_products_modal')!==false && strpos($cart_php,"\$context_id = absint( jluxe_cart_post_string( 'pa_context_id' ) )")!==false && strpos($cart_php,"in_array( \$op, array( 'add', 'get' ), true )")!==false && strpos($cart_php,"jluxe_suggested_modal_html_for( \$modal_product )")!==false, 'R61/R174 successful adds and native read-only snapshot requests serve fresh suggestions from the requested public page-product context');
+check(strpos($woo_inc,"if ( ! function_exists( 'is_product' ) || ! is_product() )")!==false, 'R174 the server-rendered recommendation sheet is restricted to single product pages');
+check(strpos($woo_inc,'function jluxe_suggested_modal_html_for')!==false && strpos($woo_inc,'function jluxe_render_suggested_products_modal')!==false && strpos($cart_php,"\$pa_context_id = absint( jluxe_cart_post_string( 'pa_context_id' ) )")!==false && strpos($cart_php,"( \$include_suggested || \$pa_context_id > 0 )")!==false && strpos($cart_php,"jluxe_suggested_modal_html_for( \$modal_product )")!==false, 'R61/R174 successful adds and native read-only snapshot requests serve fresh suggestions from the requested public page-product context');
 	check(strpos($woo_js,'window.jluxeMountSuggestedModal')!==false && strpos($woo_js,'mountAndOpenSuggestedModal(suggestedHtml, feedbackRevision, button, cartSnapshot.queued_add_error)')!==false && strpos($woo_js,'window.jluxeCartPost(cartCfg.ajaxUrl, formData, cartCfg)')!==false && strpos($woo_js,'single_add_to_cart_button\")) {')===false, 'R61 fresh suggestion markup is mounted and opened only by the shared success handler, without a brittle add-button class gate');
 check(strpos($woo_js,'function jluxeBindSuggestedModal')!==false && strpos($woo_js,'data-cp3-pa-bound')!==false && strpos($woo_js,'document.querySelector("[data-jluxe-suggested-modal]")')!==false, 'R61 the modal binder is re-runnable for freshly mounted markup and Escape always closes the modal currently in the DOM');
 $r160_submit_start = strpos( $woo_js, 'function showErrorToast' );
@@ -4889,7 +4893,7 @@ $r126_css = (string) file_get_contents(ABSPATH.'src/styles/storefront.css');
 $r126_product_css = (string) file_get_contents(ABSPATH.'src/styles/route-product.css');
 check(strpos($r126_default_product_tpl,'data-jluxe-product-buybox')!==false && strpos($r126_classic_product_tpl,'class="cp3-side" data-jluxe-product-buybox')!==false, 'R127 both product templates retain their purchase-box context without using it to reposition the help launcher');
 check(strpos($r126_ai_js,'const launcherBottom = Math.max(Number(bottom) || 0, dockClearance)')!==false && strpos($r126_ai_js,'productClearance')===false && strpos($r126_ai_js,'productSideOverride')===false && strpos($r126_ai_js,'[data-jluxe-sticky-cta]"')!==false && strpos($r126_ai_js,'data-jluxe-mobile-bar-toggle')===false && strpos($r126_ai_js,'data-jluxe-sticky-cta-mode-toggle')===false, 'R127 the product help launcher stays fixed at its configured corner and clears only measured docks while the switches occupy the opposite corner');
-check(preg_match('/\.jluxe-review-modal-backdrop\s*\{[^}]*z-index: 200;/s',$r126_product_css)===1 && preg_match('/\.jluxe-variant-modal-backdrop\s*\{[^}]*z-index: 210;/s',$r126_css)===1 && strpos($r126_css,'.jluxe-pa { z-index: 190; }')!==false && strpos($r126_ai_js,'zIndex: isMobile && open ? 180 : 90')!==false, 'R126 suggestions/review/variation dialogs retain ordered layers above sticky mobile chrome and the open assistant');
+check(preg_match('/\.jluxe-review-modal-backdrop\s*\{[^}]*z-index: 200;/s',$r126_product_css)===1 && preg_match('/\.jluxe-variant-modal-backdrop\s*\{[^}]*z-index: 200;/s',$r126_css)===1 && strpos((string) file_get_contents(ABSPATH.'src/lib/mobile-drawers.js'),'MOBILE_DRAWER_Z_INDEX = 205')!==false && strpos($r126_css,'.jluxe-pa { z-index: 190; }')!==false && strpos($r126_ai_js,'zIndex: isMobile && open ? 180 : 90')!==false, 'R126 suggestions/review/variation dialogs retain ordered layers above sticky mobile chrome and the open assistant');
 check(strpos($r126_woo_js,'function showSuggestedError')!==false && strpos($r126_woo_js,'function releaseAddedProducts')!==false && strpos($r126_woo_js,'function finishFailure')!==false && strpos($r126_woo_js,'activeOperation.type === "add"')!==false && strpos($r126_woo_js,'window.jluxeShowSuggestedAddWarning')!==false && strpos($r126_woo_js,'pickerUncertaintyMessage')!==false && strpos($r126_css,'.jluxe-pa-error')!==false, 'R126 failed add-on requests stay retryable, confirmed successes are deselected, and ambiguous add warnings persist when returning to the picker');
 // R65: extended color map (slug fallback + normalization) and unselectable out-of-stock variations.
 check(jluxe_persian_color_to_hex('طوسی تیره')==='#4B5563' && jluxe_persian_color_to_hex('طوسی  تیره')==='#4B5563' && jluxe_persian_color_to_hex('dark-grey')==='#4B5563' && jluxe_persian_color_to_hex('قهوه‌ای')==='#78350F' && jluxe_persian_color_to_hex('دکمه‌ای')===null, 'R65 the color map resolves Persian variants (ZWNJ/extra spaces normalized), English slugs like dark-grey, and still returns null for unknown names (no guessing)');
@@ -10137,23 +10141,26 @@ ob_start();
 jluxe_render_checkout_stepper( 'shipping' );
 $r267_stepper_html = (string) ob_get_clean();
 check(
-	4 === substr_count( $r267_stepper_html, 'data-jluxe-step="' ) &&
-	4 === substr_count( $r267_stepper_html, 'class="jluxe-checkout-step"' ) &&
+	3 === substr_count( $r267_stepper_html, 'data-jluxe-step="' ) &&
+	3 === substr_count( $r267_stepper_html, 'class="jluxe-checkout-step"' ) &&
 	false !== strpos( $r267_stepper_html, 'class="jluxe-checkout-stepper"' ) &&
 	false !== strpos( $r267_stepper_html, 'class="jluxe-checkout-stepper__list"' ) &&
 	false !== strpos( $r267_stepper_html, 'data-jluxe-step-state="active"' ) &&
 	false !== strpos( $r267_stepper_html, 'aria-current="step"' ) &&
-	false !== strpos( $r267_stepper_html, 'data-jluxe-step="shipping"' ),
-	'R275 the rendered four-step checkout progress is an accessible ordered list with an explicit current step'
+	false !== strpos( $r267_stepper_html, 'data-jluxe-step="checkout"' ) &&
+	false !== strpos( $r267_stepper_html, 'تکمیل اطلاعات و پرداخت' ) &&
+	false !== strpos( $r267_stepper_html, 'تأیید سفارش' ),
+	'R275 the rendered three-stage checkout progress is an accessible ordered list with an explicit current step'
 );
 check(
 	false !== strpos( $r267_js_source, 'function hasShippingMethodSelected()' ) &&
-	false !== strpos( $r267_js_source, 'if (!radios.length) {' ) &&
-	false !== strpos( $r267_js_source, 'return true;' ) &&
-	false !== strpos( $r267_js_source, 'input.payment_method:checked' ) &&
-	false === strpos( $r267_js_source, 'restoreExplicitShippingMethods' ) &&
+	false !== strpos( $r267_js_source, 'function findFirstInvalidRequiredField()' ) &&
+	false !== strpos( $r267_js_source, 'function selectedPostcodeIssue()' ) &&
+	false !== strpos( $r267_js_source, 'function syncPaymentMethodSelection()' ) &&
+	false === strpos( $r267_js_source, 'placeShippingMethodsBelowAddress' ) &&
+	false === strpos( $r267_js_source, 'data-jluxe-checkout-next' ) &&
 	false === strpos( $r267_php_source, 'jluxe_shipping_method_required' ),
-	'R267 checkout restores the historical client-side step gates and leaves final checkout validation to WooCommerce'
+	'R267 one-page checkout validates required fields and rates at submit without DOM-moving or staged actions'
 );
 check(
 	false !== strpos( $r267_checkout_css, '#payment ul.payment_methods.jluxe-payment-method-list {' ) &&
@@ -10359,10 +10366,11 @@ check(
 	strpos( $r276_cart_totals, 'jluxe-checkout-action-button--secondary' ) < strpos( $r276_cart_totals, "do_action( 'woocommerce_proceed_to_checkout' )" ) &&
 	false !== strpos( $r276_proceed_template, 'jluxe-checkout-action-button--primary' ) &&
 	false !== strpos( $r276_checkout_submit, 'jluxe-checkout-place-order-row jluxe-checkout-action-row' ) &&
-	strpos( $r276_checkout_submit, 'data-jluxe-checkout-back' ) < strpos( $r276_checkout_submit, 'jluxe-checkout-place-order-slot' ) &&
+	false === strpos( $r276_checkout_submit, 'data-jluxe-checkout-back' ) &&
 	false !== strpos( $r276_checkout_submit, 'name="woocommerce_checkout_place_order" id="place_order"' ) &&
 	false !== strpos( $r276_checkout_form, 'class="jluxe-checkout-layout grid' ) &&
-	false !== strpos( $r276_checkout_js, 'actions.hidden = !showShipping;' ) &&
+	false !== strpos( $r276_checkout_form, 'jluxe_render_checkout_shipping_fragment()' ) &&
+	false !== strpos( $r276_checkout_js, 'function applyStepVisibility()' ) &&
 	false !== strpos( $r276_shipping_template, 'name="shipping_method[%1$d]"' ) &&
 	false !== strpos( $r276_shipping_template, "do_action( 'woocommerce_after_shipping_rate'" ) &&
 	false !== strpos( $r276_shipping_template, '$method, $index' ),
@@ -13127,7 +13135,7 @@ $checkout_source = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/f
 check(
 	! is_file( $guided_checkout ) && false === strpos( $checkout_source, 'form-checkout-guided.php' ) &&
 	false === strpos( $checkout_source, 'jluxe-guided-checkout' ) &&
-	false !== strpos( $checkout_source, "jluxe_render_checkout_stepper( 'shipping' )" ) && ! function_exists( 'jluxe_checkout_layout' ),
+	false !== strpos( $checkout_source, "jluxe_render_checkout_stepper( 'checkout' )" ) && ! function_exists( 'jluxe_checkout_layout' ),
 	'The incomplete mobile-guided checkout is removed and only the supported classic checkout is rendered'
 );
 

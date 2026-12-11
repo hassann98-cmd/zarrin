@@ -434,7 +434,11 @@ function jluxe_render_payment_submit(): void {
 	if ( ! WC()->cart ) {
 		return;
 	}
-	$order_button_text = apply_filters( 'woocommerce_order_button_text', __( 'Place order', 'woocommerce' ) );
+	$order_button_text = jluxe_cart_checkout_required_copy( 'checkout_place_order_button', 'پرداخت و ثبت سفارش' );
+	if ( 'پرداخت' === $order_button_text ) {
+		$order_button_text = 'پرداخت و ثبت سفارش'; // Upgrade the previous shipped default; preserve store-authored custom copy.
+	}
+	$order_button_text = apply_filters( 'woocommerce_order_button_text', $order_button_text );
 	?>
 	<div class="form-row place-order mt-4">
 		<input type="hidden" name="jluxe_payment_method_touched" value="0" />
@@ -457,7 +461,10 @@ function jluxe_render_payment_submit(): void {
 		<?php do_action( 'woocommerce_review_order_before_submit' ); ?>
 
 		<div class="jluxe-checkout-place-order-row jluxe-checkout-action-row">
-			<button type="button" data-jluxe-checkout-back hidden class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'checkout_back_button', 'بازگشت' ) ); ?></button>
+			<div class="jluxe-mobile-order-total" data-jluxe-mobile-order-total>
+				<span><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_total_label', 'مبلغ قابل پرداخت' ) ); ?></span>
+				<span class="jluxe-mobile-order-total-value" data-jluxe-mobile-order-total-value><?php wc_cart_totals_order_total_html(); ?></span>
+			</div>
 			<div class="jluxe-checkout-place-order-slot">
 				<?php echo apply_filters( 'woocommerce_order_button_html', '<button type="submit" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary" name="woocommerce_checkout_place_order" id="place_order" value="' . esc_attr( $order_button_text ) . '" data-value="' . esc_attr( $order_button_text ) . '">' . esc_html( $order_button_text ) . '</button>' ); // @codingStandardsIgnoreLine ?>
 			</div>
@@ -470,11 +477,40 @@ function jluxe_render_payment_submit(): void {
 	<?php
 }
 
-/** Keep the out-of-tree terms, submit nonce, button and step-back control in Woo AJAX fragments. */
+/** Render the shipping-rate controls in their own stable checkout column fragment. */
+function jluxe_render_checkout_shipping_fragment(): void {
+	$cart = function_exists( 'WC' ) ? WC()->cart : null;
+	echo '<div id="jluxe-shipping-fragment">';
+	if ( is_object( $cart ) && $cart->needs_shipping() && $cart->show_shipping() ) {
+		echo '<div id="jluxe-shipping-section" class="jluxe-checkout-shipping">';
+		if ( jluxe_cart_checkout_option( 'checkout_shipping_heading_enabled', true ) ) {
+			$shipping_heading = jluxe_cart_checkout_copy( 'checkout_shipping_heading', 'روش ارسال' );
+			if ( '' !== trim( $shipping_heading ) ) {
+				echo '<p class="mb-3 text-small font-medium text-foreground">' . esc_html( $shipping_heading ) . '</p>';
+			}
+		}
+		do_action( 'woocommerce_review_order_before_shipping' );
+		wc_cart_totals_shipping_html();
+		do_action( 'woocommerce_review_order_after_shipping' );
+		if ( jluxe_cart_checkout_option( 'checkout_shipping_error_enabled', true ) ) {
+			$shipping_error = jluxe_cart_checkout_copy( 'checkout_shipping_error', 'روش ارسال را انتخاب کنید.' );
+			if ( '' !== trim( $shipping_error ) ) {
+				echo '<p data-jluxe-shipping-error hidden role="alert" class="mt-2 text-caption text-error">' . esc_html( $shipping_error ) . '</p>';
+			}
+		}
+		echo '</div>';
+	}
+	echo '</div>';
+}
+
+/** Keep the shipping fragment and out-of-tree terms/button/nonce current during Woo AJAX refreshes. */
 function jluxe_payment_submit_order_review_fragment( array $fragments ): array {
 	// WooCommerce invokes this filter specifically while rebuilding checkout review fragments;
 	// is_checkout() may be false in a wc-ajax request even though the fragment is valid.
 	if ( function_exists( 'WC' ) && WC()->cart ) {
+		ob_start();
+		jluxe_render_checkout_shipping_fragment();
+		$fragments['#jluxe-shipping-fragment'] = (string) ob_get_clean();
 		ob_start();
 		?>
 		<div id="jluxe-payment-submit"><?php jluxe_render_payment_submit(); ?></div>
@@ -526,27 +562,34 @@ function jluxe_shipping_method_presentation( $method ): array {
 /**
  * نمایش استپر بالای صفحه‌ی سبد/تسویه‌حساب — نشانگر بصریِ مرحله‌ی جاری.
  *
- * خودِ چک‌اوتِ ووکامرس یک صفحه‌ست (فرمِ آدرس + روشِ ارسال + روشِ پرداخت
- * همه با هم رندر می‌شن)، ولی طبقِ درخواستِ کاربر باید واقعاً حسِ ۲ مرحله‌ی
- * جدا (ابتدا اطلاعاتِ ارسال، بعد از زدنِ «ادامه» فقط وقتی به روشِ پرداخت
- * برسه) بده — نه اینکه پرداخت از همون اول کنارِ فرمِ ارسال دیده بشه (باگِ
- * واقعیِ گزارش‌شده). چون یک state machineِ واقعی روی سمتِ سرور وجود نداره
- * (این تابع یک‌بار، با یک active_id ثابت، رندر می‌شه)، assets/js/woocommerce.js
- * بعداً همینِ استپر رو (با همین data-jluxe-step هایی که این‌جا چاپ می‌شن)
- * وقتی کاربر دکمه‌ی «ادامه» رو می‌زنه، به‌صورتِ زنده از «shipping» به
- * «payment» سوییچ می‌کنه — بدونِ رفرشِ صفحه یا رندرِ دوباره‌ی سمتِ سرور.
+ * The checkout is one continuous page; the compact progress indicator has
+ * cart, checkout (address/shipping/payment), and confirmation stages.
  */
 
 function jluxe_render_checkout_stepper( string $active_id, string $result_status = 'success' ): void {
 	if ( ! jluxe_cart_checkout_option( 'show_stepper', true ) ) {
 		return;
 	}
+	$cart_label = jluxe_cart_checkout_copy( 'checkout_step_cart', 'سبد خرید' );
+	$checkout_label = jluxe_cart_checkout_copy( 'checkout_step_shipping', 'تکمیل اطلاعات و پرداخت' );
+	$done_label = jluxe_cart_checkout_copy( 'checkout_step_done', 'تأیید سفارش' );
+	if ( 'بررسی سبد خرید' === $cart_label ) {
+		$cart_label = 'سبد خرید';
+	}
+	if ( 'اطلاعات ارسال' === $checkout_label ) {
+		$checkout_label = 'تکمیل اطلاعات و پرداخت';
+	}
+	if ( 'پایان خرید' === $done_label ) {
+		$done_label = 'تأیید سفارش';
+	}
 	$steps = array(
-		'cart'     => jluxe_cart_checkout_copy( 'checkout_step_cart', 'بررسی سبد خرید' ),
-		'shipping' => jluxe_cart_checkout_copy( 'checkout_step_shipping', 'اطلاعات ارسال' ),
-		'payment'  => jluxe_cart_checkout_copy( 'checkout_step_payment', 'نحوه پرداخت' ),
-		'done'     => jluxe_cart_checkout_copy( 'checkout_step_done', 'پایان خرید' ),
+		'cart'     => $cart_label,
+		'checkout' => $checkout_label,
+		'done'     => $done_label,
 	);
+	if ( in_array( $active_id, array( 'shipping', 'payment' ), true ) ) {
+		$active_id = 'checkout';
+	}
 	$ids   = array_keys( $steps );
 	$active_index = array_search( $active_id, $ids, true );
 	if ( false === $active_index ) {

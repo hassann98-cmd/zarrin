@@ -13,7 +13,7 @@ const endMarker = source.indexOf("\n})();\n\n/* @jluxe-bundle:product:start */",
 assert.ok(marker >= 0 && start > marker && endMarker > start, "the shared cart-feedback module is isolated for regression coverage");
 const cartFeedbackScript = source.slice(start, endMarker + "\n})();".length);
 
-function boot() {
+function boot({ singleProduct = true } = {}) {
   const dom = new JSDOM(
     `<!doctype html><html><head><style>
       .hidden { display: none !important; }
@@ -21,7 +21,7 @@ function boot() {
       #bottom-navigation[data-jluxe-mobile-bar-yielded] { display: none !important; }
       .jluxe-sticky-cta { display: none; }
       .jluxe-sticky-cta.is-visible { display: flex; }
-    </style></head><body>
+    </style></head><body class="${singleProduct ? "single-product" : ""}">
       <div data-jluxe-island="mini-cart"></div>
       <h1 data-jluxe-product-title>محصول نمونه</h1>
       <form class="cart"><button id="add" class="single_add_to_cart_button" data-product_id="321">افزودن</button></form>
@@ -176,6 +176,16 @@ test("mobile product-card plus adds do not open a recommendations overlay over n
   assert.equal(navOpened, 1, "mobile navigation still receives taps after the add succeeds");
 });
 
+test("opening a mobile drawer invalidates and cancels a deferred suggestion auto-open", async (t) => {
+  const dom = boot();
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  addToCart(window, window.document.getElementById("add"));
+  window.dispatchEvent(new window.CustomEvent("jluxe:open-cart"));
+  await new Promise((resolve) => window.setTimeout(resolve, 5));
+  assert.equal(window.openedSuggestions || 0, 0, "a pending recommendation open cannot appear after drawer navigation starts");
+});
+
 test("desktop adds keep the toast; mobile adds keep recommendations without a blocking success toast", async (t) => {
   const dom = boot();
   t.after(() => dom.window.close());
@@ -238,7 +248,7 @@ test("native WooCommerce add performs one read-only cart request and opens only 
   let receivedSnapshot;
   window.addEventListener("jluxe:cart-updated", (event) => { receivedSnapshot = event.detail; });
   window.jluxeCartPost = (url, body) => {
-    requests.push({ url, op: body.get("op"), productId: body.get("product_id") });
+    requests.push({ url, op: body.get("op"), productId: body.get("product_id"), includeSuggested: body.get("include_suggested") });
     return Promise.resolve({
       success: true,
       data: { itemCount: 1, items: [], suggested_html: '<div data-jluxe-suggested-modal><p>fresh offers</p></div>' },
@@ -246,7 +256,7 @@ test("native WooCommerce add performs one read-only cart request and opens only 
   };
 
   window.jQuery(window.document.body).trigger("added_to_cart", [{}, "cart-hash", window.jQuery(button)]);
-  assert.deepEqual(requests, [{ url: "https://shop.test/cart-ajax", op: "get", productId: "321" }]);
+  assert.deepEqual(requests, [{ url: "https://shop.test/cart-ajax", op: "get", productId: "321", includeSuggested: "1" }]);
   await new Promise((resolve) => window.setTimeout(resolve, 5));
 
   assert.equal(requests.length, 1, "the standard Woo add is not replayed; exactly one snapshot read is made");
@@ -254,6 +264,44 @@ test("native WooCommerce add performs one read-only cart request and opens only 
   assert.equal(receivedSnapshot.itemCount, 1, "the fresh cart snapshot is dispatched to the cart UI");
   assert.match(window.mountedSuggestions, /fresh offers/);
   assert.equal(window.openedSuggestions, 1, "fresh server suggestions open after the native add succeeds");
+});
+
+test("archive and home snapshots explicitly opt out of suggestions and never mount a sheet", async (t) => {
+  const dom = boot({ singleProduct: false });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const button = window.document.getElementById("add");
+  let includeSuggested;
+  window.jluxeCartPost = (_url, body) => {
+    includeSuggested = body.get("include_suggested");
+    return Promise.resolve({ success: true, data: { itemCount: 1, items: [], suggested_html: '<div data-jluxe-suggested-modal>should not mount</div>' } });
+  };
+  window.jQuery(window.document.body).trigger("added_to_cart", [{}, "archive-hash", window.jQuery(button)]);
+  await new Promise((resolve) => window.setTimeout(resolve, 5));
+  assert.equal(includeSuggested, "0");
+  assert.equal(window.openedSuggestions || 0, 0);
+  assert.equal(window.document.querySelector("[data-jluxe-suggested-modal]"), null);
+});
+
+test("simple and variable product cards on the home page never produce a suggestion sheet at any width", async (t) => {
+  const dom = boot({ singleProduct: false });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const simpleCard = window.document.createElement("li");
+  simpleCard.className = "product jluxe-product-card";
+  simpleCard.innerHTML = '<button id="simple-card-add" class="jluxe-product-card-cta add_to_cart_button" data-product_id="601">Add simple</button>';
+  const variableCard = window.document.createElement("li");
+  variableCard.className = "product jluxe-product-card";
+  variableCard.innerHTML = '<div class="jluxe-variant-modal"><button id="variable-card-add" data-product_id="602">Add variable</button></div>';
+  window.document.body.append(simpleCard, variableCard);
+  const html = '<div data-jluxe-suggested-modal class="hidden"><div role="dialog">not allowed</div></div>';
+  for (const [width, button] of [[390, simpleCard.querySelector("button")], [1440, variableCard.querySelector("button")]]) {
+    window.innerWidth = width;
+    addToCart(window, button, { suggested_html: html });
+  }
+  await new Promise((resolve) => window.setTimeout(resolve, 5));
+  assert.equal(window.openedSuggestions || 0, 0);
+  assert.equal(window.document.querySelector("[data-jluxe-suggested-modal]"), null);
 });
 
 test("an older native-add snapshot cannot replace or reopen a newer successful add", async (t) => {

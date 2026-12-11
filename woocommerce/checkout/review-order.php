@@ -1,8 +1,6 @@
 <?php
 /**
- * جدول مرور سفارش — داخل sidebar چک‌اوت (id="order_review" که در
- * form-checkout.php ساخته شده). خلاصه‌ی اقلام + روش ارسال + جمع کل، همه
- * از WC()->cart واقعی.
+ * Order summary only; shipping controls use the stable main-column fragment.
  *
  * @see woocommerce/templates/checkout/review-order.php (نسخه‌ی اصلی)
  * @version 11.2.2
@@ -66,31 +64,7 @@ defined( 'ABSPATH' ) || exit;
 		</div>
 	<?php endforeach; ?>
 
-	<?php if ( WC()->cart->needs_shipping() && WC()->cart->show_shipping() ) : ?>
-		<?php
-/*
-		 * نرخ‌های واقعی WooCommerce در fragment خلاصهٔ سفارش تولید می‌شوند؛
-		 * JS چک‌اوت آن‌ها را در مرحلهٔ ارسال، زیر اطلاعات آدرس قرار می‌دهد.
-		 */
-		?>
-		<div id="jluxe-shipping-section" class="jluxe-checkout-shipping">
-			<?php if ( jluxe_cart_checkout_option( 'checkout_shipping_heading_enabled', true ) ) : ?>
-				<?php $shipping_heading = jluxe_cart_checkout_copy( 'checkout_shipping_heading', 'روش ارسال' ); ?>
-				<?php if ( '' !== trim( $shipping_heading ) ) : ?>
-					<p class="mb-3 text-small font-medium text-foreground"><?php echo esc_html( $shipping_heading ); ?></p>
-				<?php endif; ?>
-			<?php endif; ?>
-			<?php do_action( 'woocommerce_review_order_before_shipping' ); ?>
-			<?php wc_cart_totals_shipping_html(); ?>
-			<?php do_action( 'woocommerce_review_order_after_shipping' ); ?>
-			<?php if ( jluxe_cart_checkout_option( 'checkout_shipping_error_enabled', true ) ) : ?>
-				<?php $shipping_error = jluxe_cart_checkout_copy( 'checkout_shipping_error', 'روش ارسال را انتخاب کنید.' ); ?>
-				<?php if ( '' !== trim( $shipping_error ) ) : ?>
-					<p data-jluxe-shipping-error hidden role="alert" class="mt-2 text-caption text-error"><?php echo esc_html( $shipping_error ); ?></p>
-				<?php endif; ?>
-			<?php endif; ?>
-		</div>
-	<?php endif; ?>
+	<?php // Shipping choices render in the stable #jluxe-shipping-fragment in the main checkout column. ?>
 
 	<?php foreach ( WC()->cart->get_fees() as $fee ) : ?>
 		<div class="flex items-center justify-between text-small text-text-secondary">

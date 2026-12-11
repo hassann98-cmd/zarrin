@@ -927,7 +927,7 @@ test("R170 compiled shared UI and shell islands evaluate without cross-chunk ESM
 // Run both ACTUAL classic form-preparation blocks, not a duplicate implementation.
 test("R26 classic product and picker requests strip the native auto-add flag without altering fallback forms", () => {
   const instance = dom(
-    '<form class="cart" data-product_id="51"><input name="add-to-cart" value="51"><input name="variation_id" value="52"><input name="attribute_color" value="red"><input name="engraving" value="custom text"><input type="number" name="quantity" value="1" min="1" max="2"><button value="51">Add</button></form>',
+    '<body class="single-product"><form class="cart" data-product_id="51"><input name="add-to-cart" value="51"><input name="variation_id" value="52"><input name="attribute_color" value="red"><input name="engraving" value="custom text"><input type="number" name="quantity" value="1" min="1" max="2"><button value="51">Add</button></form></body>',
   );
   const form = instance.window.document.querySelector("form");
   const source = fs.readFileSync(
@@ -948,6 +948,7 @@ test("R26 classic product and picker requests strip the native auto-add flag wit
       `(function(){ ${source.slice(start, end)} return formData; })()`,
       {
         FormData: instance.window.FormData,
+        document: instance.window.document,
         form,
         cart,
         cartCfg: cart,
@@ -960,6 +961,7 @@ test("R26 classic product and picker requests strip the native auto-add flag wit
     assert.equal(result.has("add-to-cart"), false);
     assert.equal(result.get("action"), "jluxe_cart");
     assert.equal(result.get("product_id"), "51");
+    assert.equal(result.get("include_suggested"), start === positions[0] ? "1" : "0");
     assert.equal(result.get("variation_id"), "52");
     assert.equal(result.get("attribute_color"), "red");
     assert.equal(result.get("engraving"), "custom text");
@@ -971,6 +973,7 @@ test("R26 classic product and picker requests strip the native auto-add flag wit
     `(function(){ ${source.slice(pickerStart, pickerEnd)} return formData; })()`,
     {
       FormData: instance.window.FormData,
+      document: instance.window.document,
       form,
       cart,
       addButton: form.querySelector("button"),
@@ -979,6 +982,7 @@ test("R26 classic product and picker requests strip the native auto-add flag wit
     },
   );
   assert.equal(suggestedFormData.get("pa_context_id"), "500", "a suggested variation carries its original modal context for a server refresh");
+  assert.equal(suggestedFormData.get("include_suggested"), "1", "a suggestion-modal add on the single-product page remains an approved recommendation context");
   assert.equal(suggestedFormData.get("quantity"), "1", "the picker also preserves the actual quantity field");
   assert.equal(
     form.querySelector('[name="add-to-cart"]').value,

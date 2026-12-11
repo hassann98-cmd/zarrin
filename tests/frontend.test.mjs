@@ -478,56 +478,21 @@ test("R05 drawer mutations are serialized and expose server failures", async () 
   assert.ok(results.every((result) => result.error === "Stock limit"));
 });
 
-test("the checkout stepper hides gift wrap on payment and restores it on shipping", () => {
-  const start = legacy.indexOf("function applyStepVisibility() {");
-  const end = legacy.indexOf("\n\tfunction hasShippingMethodSelected()", start);
+test("one-page checkout leaves gift wrap visible alongside address, shipping, and payment", () => {
+  const start = legacy.indexOf(" * One-page checkout: preserve the stable shipping/payment controls");
+  const end = legacy.indexOf("/* @jluxe-bundle:cart-checkout:end */", start);
   assert.ok(start >= 0 && end > start);
-  const giftWrap = { style: { display: "" } };
-  const context = {
-    currentStep: "payment",
-    checkoutRefreshPending: false,
-    customerDetails: { style: {} },
-    actions: {},
-    getBackButton: () => null,
-    document: {
-      getElementById: () => null,
-      querySelector: (selector) => selector === "[data-jluxe-gift-wrap]" ? giftWrap : null,
-    },
-  };
-  vm.runInNewContext(legacy.slice(start, end), context);
-  vm.runInNewContext("applyStepVisibility()", context);
-  assert.equal(giftWrap.style.display, "none");
-  context.currentStep = "shipping";
-  vm.runInNewContext("applyStepVisibility()", context);
-  assert.equal(giftWrap.style.display, "");
+  const block = legacy.slice(start, end);
+  assert.doesNotMatch(block, /data-jluxe-gift-wrap/);
+  assert.doesNotMatch(block, /customerDetails\.style\.display/);
+  assert.match(block, /getElementById\("jluxe-shipping-fragment"\)/);
 });
 
-test("trusted payment choices mark checkout state without clearing WooCommerce-selected gateways", () => {
-  const start = legacy.indexOf("\t// با تغییر روش ارسال/پرداخت");
-  const end = legacy.indexOf("\n\t/*\n\t * در مرحلهٔ ارسال", start);
-  assert.ok(start >= 0 && end > start);
-  const selected = { checked: true, matches: (selector) => selector === "#payment input.payment_method" };
-  const marker = { value: "0" };
-  let onChange;
-  const context = {
-    selectedPaymentMethod: null,
-    explicitlyChosenShippingMethod: new Map(),
-    document: {
-      addEventListener(type, callback) { if (type === "change") onChange = callback; },
-      querySelector(selector) { return selector === '[name="jluxe_payment_method_touched"]' ? marker : null; },
-      querySelectorAll() { return []; },
-    },
-    toggleError() {},
-  };
-  vm.runInNewContext(legacy.slice(start, end), context);
-  onChange({ isTrusted: false, target: selected });
-  assert.equal(marker.value, "0", "synthetic changes do not count as shopper intent");
-  onChange({ isTrusted: true, target: { ...selected, value: "bank" } });
-  assert.equal(marker.value, "1", "trusted shopper changes are marked for Woo fragments and server pricing");
-  assert.equal(context.selectedPaymentMethod, "bank", "the shopper's selected gateway is retained across fragments");
-  assert.match(legacy, /selectedPaymentMethod\s*=\s*String\(event\.target\.value \|\| \"\"\)/);
+test("gateway selection defaults to the first enabled method and preserves manual changes", () => {
   assert.match(legacy, /function syncPaymentMethodSelection\(\)/);
-  assert.match(legacy, /selected\.checked = true/);
+  assert.match(legacy, /if \(!selected\) selected = radios\[0\]/);
+  assert.match(legacy, /selectedPaymentMethod = String\(event\.target\.value \|\| \"\"\)/);
+  assert.match(legacy, /marker\.value = \"1\"/);
   assert.match(legacy, /paymentFragmentState\.termsChecked/);
   const php = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
   assert.match(php, /jluxe_payment_method_touched/);

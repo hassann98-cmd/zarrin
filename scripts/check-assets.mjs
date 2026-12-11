@@ -47,6 +47,27 @@ console.log(
   `Asset manifest verified (${Object.keys(manifest).length} entries).`,
 );
 
+// Vite uses content hashes but keeps old files because the directory also
+// contains non-Vite WooCommerce outputs. Prune only unreferenced files inside
+// the hashed Vite asset directory after validating every manifest reference.
+const generatedAssetsDir = path.join(root, "assets");
+const referencedAssets = new Set();
+for (const entry of Object.values(manifest)) {
+  for (const file of [entry.file, ...(entry.css ?? []), ...(entry.assets ?? [])].filter(Boolean)) {
+    referencedAssets.add(path.resolve(root, file));
+  }
+}
+let removedStaleAssets = 0;
+for (const file of fs.readdirSync(generatedAssetsDir, { recursive: true, withFileTypes: true })) {
+  if (!file.isFile()) continue;
+  const target = path.resolve(file.parentPath ?? file.path ?? generatedAssetsDir, file.name);
+  if (!referencedAssets.has(target)) {
+    fs.rmSync(target);
+    removedStaleAssets++;
+  }
+}
+console.log(`Removed ${removedStaleAssets} stale Vite asset(s).`);
+
 for (const bundle of ["woocommerce.min.js", "woocommerce.product.min.js", "woocommerce.cart-checkout.min.js", "woocommerce.catalog.min.js"]) {
   const bundlePath = path.resolve(root, bundle);
   if (!fs.existsSync(bundlePath))

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { JSDOM } from "jsdom";
 import test from "node:test";
 import {
@@ -29,6 +30,7 @@ test("rapid cart taps before the asynchronous drawer mounts keep the open reques
   }, window);
   t.after(unregister);
   assert.equal(opens, 1, "the cart opens as soon as its lazy island registers");
+  window.document.body.insertAdjacentHTML("beforeend", '<div id="jluxe-cart-drawer-dialog" role="dialog"></div>');
   assert.equal(toggleMobileDrawer("cart", window), null, "after registration the same tap properly closes the visible drawer");
   assert.equal(closes, 1);
 });
@@ -45,6 +47,7 @@ test("R245 an immediate cart retry after close starts opens the drawer instead o
     unregister();
     window.close();
   });
+  window.document.body.insertAdjacentHTML("beforeend", '<div id="jluxe-cart-drawer-dialog" role="dialog"></div>');
 
   assert.equal(toggleMobileDrawer("cart", window), "cart");
   assert.equal(toggleMobileDrawer("cart", window), null);
@@ -74,6 +77,7 @@ test("mobile drawer requests survive late mounting and same-drawer requests clos
     window,
   );
   assert.equal(opens, 1, "the requested drawer opens when its island mounts");
+  window.document.body.insertAdjacentHTML("beforeend", '<div id="jluxe-category-drawer-dialog" role="dialog"></div>');
 
   assert.equal(toggleMobileDrawer("categories", window), null);
   assert.equal(closes, 1, "a same-drawer toggle request closes the active category panel");
@@ -142,6 +146,18 @@ test("drawer scroll lock remains active through overlapping exit/entry transitio
   assert.equal(body.style.overflow, "auto", "the original overflow style is restored after the final close");
 });
 
+test("a drawer opened while a modal owns overflow restores the modal's original scroll baseline", (t) => {
+  const dom = new JSDOM("<!doctype html><html><body style='overflow:hidden'></body></html>");
+  const { window } = dom;
+  t.after(() => window.close());
+  window.document.body._jluxeModalPreviousOverflow = "";
+  window.document.documentElement.setAttribute("data-jluxe-mobile-drawer", "cart");
+  setMobileDrawerScrollLock("cart", true, window);
+  setMobileDrawerScrollLock("cart", false, window);
+  assert.equal(window.document.body.style.overflow, "", "the drawer does not preserve a stale hidden value from the modal it just closed");
+  assert.equal(window.document.body._jluxeModalPreviousOverflow, undefined);
+});
+
 test('a switch release never opens the cart, but the next intentional cart action is never time-blocked',async(t)=>{
  const fs=await import('node:fs');
  const dom=new JSDOM('<button data-jluxe-mobile-bar-toggle>Switch</button><button id="cart">Cart</button>',{runScripts:'outside-only'});t.after(()=>dom.window.close());const w=dom.window,d=w.document,b=d.querySelector('button');
@@ -155,6 +171,21 @@ test('a switch release never opens the cart, but the next intentional cart actio
  assert.equal(opened,1);assert.equal(getActiveMobileDrawer(w),'cart');
  closeMobileDrawer('cart',w);w.dispatchEvent(new w.CustomEvent('jluxe:open-cart'));assert.equal(opened,2,'legacy open events remain compatible');
  closeMobileDrawer('cart',w);b.click();assert.equal(openMobileDrawer('cart',w),true);
+});
+
+test("the shared modal focus trap does not steal the first mobile-navigation tap", (t) => {
+  const dom = new JSDOM('<!doctype html><html><body><div id="dialog"><button id="inside">Inside</button></div><nav class="jluxe-mobile-nav"><button id="menu">Menu</button></nav></body></html>', { runScripts: "outside-only", pretendToBeVisual: true });
+  const { window } = dom;
+  t.after(() => window.close());
+  window.eval(fs.readFileSync(new URL("../assets/js/storefront-utils.js", import.meta.url), "utf8"));
+  window.JLuxeStorefrontUtils.activateDialog(window.document.getElementById("dialog"), () => {});
+  let taps = 0;
+  const menu = window.document.getElementById("menu");
+  menu.addEventListener("click", () => taps++);
+  menu.focus();
+  menu.click();
+  assert.equal(window.document.activeElement, menu, "focus can leave the dialog for the navigation control");
+  assert.equal(taps, 1, "the menu receives the first tap instead of the trap redirecting focus");
 });
 
 test("drawer registration and the DOM attribute reconcile stale visual state", (t) => {

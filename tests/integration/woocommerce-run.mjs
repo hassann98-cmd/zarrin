@@ -667,7 +667,7 @@ try {
     const checkoutStepCount = (response.text.match(/data-jluxe-step="/g) || []).length;
     const baselineProgress = response.text.includes('class="jluxe-checkout-stepper"') &&
       response.text.includes('class="jluxe-checkout-stepper__list"') &&
-      response.text.includes('data-jluxe-step="shipping"') && checkoutStepCount === 4;
+      response.text.includes('data-jluxe-step="checkout"') && checkoutStepCount === 3;
     const hasPlaceOrderButton = response.text.includes('id="place_order"') &&
       response.text.includes('name="woocommerce_checkout_place_order"');
     const noJsPaymentFallback = /<div id="jluxe-payment-column">/.test(response.text) &&
