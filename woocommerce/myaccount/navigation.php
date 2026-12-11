@@ -27,6 +27,13 @@ $jluxe_account_icons = array(
 );
 
 $jluxe_current_user = wp_get_current_user();
+$jluxe_account_phone = '';
+if ( empty( $jluxe_current_user->user_email ) && function_exists( 'jluxe_checkout_identity_phone_from_meta' ) ) {
+	$jluxe_account_phone = jluxe_checkout_identity_phone_from_meta(
+		get_user_meta( $jluxe_current_user->ID, 'jluxe_phone', true ),
+		get_user_meta( $jluxe_current_user->ID, 'billing_phone', true )
+	);
+}
 
 do_action( 'woocommerce_before_account_navigation' );
 ?>
@@ -36,7 +43,11 @@ do_action( 'woocommerce_before_account_navigation' );
 		<?php echo get_avatar( $jluxe_current_user->ID, 44, '', '', array( 'class' => 'rounded-full' ) ); ?>
 		<div class="min-w-0">
 			<p class="truncate text-small font-bold text-foreground"><?php echo esc_html( $jluxe_current_user->display_name ); ?></p>
-			<p class="truncate text-caption text-text-secondary" dir="ltr"><?php echo esc_html( $jluxe_current_user->user_email ); ?></p>
+			<?php if ( ! empty( $jluxe_current_user->user_email ) ) : ?>
+				<p class="truncate text-caption text-text-secondary" dir="ltr"><?php echo esc_html( $jluxe_current_user->user_email ); ?></p>
+			<?php elseif ( '' !== $jluxe_account_phone ) : ?>
+				<p class="truncate text-caption text-text-secondary" dir="ltr"><?php echo esc_html( jluxe_fa_digits( $jluxe_account_phone ) ); ?></p>
+			<?php endif; ?>
 		</div>
 	</div>
 

@@ -58,7 +58,7 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 		<?php do_action( 'woocommerce_before_thankyou', $order->get_id() ); ?>
 
 		<?php if ( $order->has_status( 'failed' ) ) : ?>
-			<div class="flex flex-col items-center gap-4 rounded-2xl border border-error/30 bg-error/5 py-16 text-center">
+			<div class="flex flex-col items-center gap-4 rounded-2xl border border-error/30 bg-error/5 px-5 py-12 text-center sm:px-8 sm:py-16">
 				<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.5" class="text-error" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
 				<h1 class="text-h2 text-foreground">پرداخت ناموفق بود</h1>
 				<?php
@@ -72,6 +72,11 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				}
 				?>
 				<p class="max-w-md text-body text-text-secondary"><?php echo wp_kses_post( $jluxe_failed_order_message ); ?></p>
+				<div class="inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full bg-surface px-4 py-2 text-small font-bold text-foreground shadow-sm">
+					<span>شماره سفارش</span>
+					<span class="text-primary" dir="ltr">#<?php echo esc_html( jluxe_fa_digits( $order->get_order_number() ) ); ?></span>
+					<button type="button" data-order-number-copy="<?php echo esc_attr( $order->get_order_number() ); ?>" class="min-h-[38px] touch-manipulation rounded-full border border-border px-3.5 py-1 text-caption font-medium text-text-secondary transition-colors hover:bg-muted">کپی</button>
+				</div>
 				<?php do_action( 'woocommerce_thankyou_' . $order->get_payment_method(), $order->get_id() ); ?>
 				<?php
 				$jluxe_ty_details_priority = has_action( 'woocommerce_thankyou', 'woocommerce_order_details_table' );
@@ -134,10 +139,10 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				<h1 class="text-h1 font-extrabold text-foreground">سفارش شما با موفقیت ثبت شد 🎉</h1>
 				<p class="mx-auto mt-3 max-w-md text-body text-text-secondary">جزئیات واقعی سفارش در همین صفحه قرار دارد. برای پیگیری، از دکمهٔ «پیگیری سفارش» استفاده کنید.</p>
 			<?php endif; ?>
-				<div class="mt-6 inline-flex items-center gap-2 rounded-full bg-surface px-5 py-2 text-small font-bold text-foreground shadow-sm">
+				<div class="mt-6 inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full bg-surface px-5 py-2 text-small font-bold text-foreground shadow-sm">
 					شماره سفارش
 					<span class="text-primary" dir="ltr">#<?php echo esc_html( jluxe_fa_digits( $order->get_order_number() ) ); ?></span>
-					<button type="button" data-order-number-copy="<?php echo esc_attr( $order->get_order_number() ); ?>" class="rounded-full border border-border px-2.5 py-1 text-caption font-medium text-text-secondary transition-colors hover:bg-muted">کپی</button>
+					<button type="button" data-order-number-copy="<?php echo esc_attr( $order->get_order_number() ); ?>" class="min-h-[38px] touch-manipulation rounded-full border border-border px-3.5 py-1 text-caption font-medium text-text-secondary transition-colors hover:bg-muted">کپی</button>
 				</div>
 			</div>
 
@@ -149,21 +154,21 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 			 */
 			?>
 			<div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-				<div class="flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
+				<div class="min-w-0 flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
 					<span class="text-caption text-text-muted">شماره سفارش</span>
-					<strong class="text-small text-foreground" dir="ltr">#<?php echo esc_html( jluxe_fa_digits( $order->get_order_number() ) ); ?></strong>
+					<strong class="block max-w-full break-words text-small text-foreground" dir="ltr">#<?php echo esc_html( jluxe_fa_digits( $order->get_order_number() ) ); ?></strong>
 				</div>
-				<div class="flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
+				<div class="min-w-0 flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
 					<span class="text-caption text-text-muted">تاریخ ثبت</span>
-					<strong class="text-small text-foreground"><?php echo esc_html( $jluxe_ty_date ); ?></strong>
+					<strong class="block max-w-full break-words text-small text-foreground"><?php echo esc_html( $jluxe_ty_date ); ?></strong>
 				</div>
-				<div class="flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
+				<div class="min-w-0 flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
 					<span class="text-caption text-text-muted">مبلغ کل</span>
-					<strong class="text-small text-foreground"><?php echo wp_kses_post( $order->get_formatted_order_total() ); ?></strong>
+					<strong class="block max-w-full break-words text-small text-foreground"><?php echo wp_kses_post( $order->get_formatted_order_total() ); ?></strong>
 				</div>
-				<div class="flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
+				<div class="min-w-0 flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
 					<span class="text-caption text-text-muted">روش پرداخت</span>
-					<strong class="text-small text-foreground"><?php echo esc_html( function_exists( 'jluxe_get_payment_method_label' ) ? jluxe_get_payment_method_label( $order ) : ( $order->get_payment_method_title() ?: '—' ) ); ?></strong>
+					<strong class="block max-w-full break-words text-small text-foreground"><?php echo esc_html( function_exists( 'jluxe_get_payment_method_label' ) ? jluxe_get_payment_method_label( $order ) : ( $order->get_payment_method_title() ?: '—' ) ); ?></strong>
 				</div>
 			</div>
 

@@ -142,8 +142,8 @@ body.woocommerce-account .woocommerce-MyAccount-content .woocommerce-Address-tit
   flex: none;
   align-items: center;
   justify-content: center;
-  min-height: 32px;
-  padding: 5px 11px;
+  min-height: 40px;
+  padding: 8px 14px;
   border: 1px solid hsl(var(--primary) / .18);
   border-radius: 999px;
   background: hsl(var(--primary) / .07);
@@ -426,4 +426,51 @@ body.woocommerce-account .woocommerce-MyAccount-content .jluxe-phone-link {
   margin: 4px 0;
   line-height: 1.8;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 1023.98px) {
+  .jluxe-account-nav > ul {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .jluxe-account-nav > ul::-webkit-scrollbar { display: none; }
+  .jluxe-account-nav > ul > li {
+    flex: none;
+    min-height: 44px;
+    margin: 0 !important;
+    white-space: nowrap;
+  }
+  .jluxe-account-nav > ul > li > a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    white-space: nowrap;
+  }
+  .jluxe-account-nav > ul > .jluxe-account-home-item > .jluxe-account-home-link {
+    min-height: 44px;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+  .jluxe-account-nav > ul > .jluxe-account-home-item > .jluxe-account-home-link > span:first-child {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 0.4rem;
+  }
+  .jluxe-account-nav > ul > .jluxe-account-home-item > .jluxe-account-home-link > span:first-child svg { width: 1rem; height: 1rem; }
+  .jluxe-account-nav > ul > .jluxe-account-home-item > .jluxe-account-home-link > span:nth-child(2) { flex: none; }
+  .jluxe-account-nav > ul > .jluxe-account-home-item > .jluxe-account-home-link > svg:last-child { display: none; }
+}
+
+@media (max-width: 767.98px) {
+  body.woocommerce-account :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
+    font-size: 16px !important;
+  }
 }

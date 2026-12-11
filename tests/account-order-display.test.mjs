@@ -10,7 +10,7 @@ test("R402 account order details render gift-wrap data and use emitted button he
   const checkoutFields = read("inc/woocommerce/checkout-fields.php");
   assert.match(viewOrder, /class="inline-flex h-10 items-center[^\"]*"/);
   assert.match(viewOrder, /class="mt-3 flex h-11 w-full items-center[^\"]*"/);
-  assert.doesNotMatch(viewOrder, /min-h-10|min-h-11/);
+  assert.match(viewOrder, /class="inline-flex min-h-11 items-center gap-1\.5 px-2 text-caption font-medium text-primary hover:text-primary-hover"/);
   const productsEnd = viewOrder.indexOf("$jluxe_notes = $order->get_customer_order_notes()");
   const giftWrapCall = viewOrder.indexOf("jluxe_render_order_gift_wrap_details( $order )");
   assert.ok(giftWrapCall >= 0 && giftWrapCall < productsEnd, "gift-wrap details are rendered after the item list");

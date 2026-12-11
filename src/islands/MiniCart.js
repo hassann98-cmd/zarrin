@@ -288,7 +288,7 @@ function J() {
                       })
                     : null,
                   e.jsx("div", {
-                    className: "flex-1 overflow-y-auto p-4",
+                    className: "flex-1 overflow-y-auto overscroll-contain p-4",
                     children:
                       d && s.items.length === 0
                         ? e.jsx(CartHourglass, {})
@@ -384,7 +384,7 @@ function J() {
                                                       "aria-label":
                                                         "کاهش تعداد",
                                                       className:
-                                                        "grid size-7 place-items-center text-text-secondary transition-all hover:bg-muted active:scale-90 active:bg-muted disabled:opacity-40 disabled:active:scale-100",
+                                                        "grid size-10 touch-manipulation place-items-center text-text-secondary transition-all hover:bg-muted active:scale-90 active:bg-muted disabled:opacity-40 disabled:active:scale-100",
                                                       children:
                                                         t.qty <= 1
                                                           ? e.jsx(_, {
@@ -417,7 +417,7 @@ function J() {
                                                       "aria-label":
                                                         "افزایش تعداد",
                                                       className:
-                                                        "grid size-7 place-items-center text-text-secondary transition-all hover:bg-muted active:scale-90 active:bg-muted disabled:opacity-40 disabled:active:scale-100",
+                                                        "grid size-10 touch-manipulation place-items-center text-text-secondary transition-all hover:bg-muted active:scale-90 active:bg-muted disabled:opacity-40 disabled:active:scale-100",
                                                       children: e.jsx(M, {
                                                         className: "size-3.5",
                                                         "aria-hidden": !0,
@@ -442,7 +442,7 @@ function J() {
                                           onClick: () => v(t.key),
                                           "aria-label": "حذف از سبد خرید",
                                           className:
-                                            "grid size-7 shrink-0 place-items-center rounded-lg text-text-muted transition-all hover:bg-muted hover:text-error active:scale-90 active:bg-muted active:text-error disabled:opacity-40 disabled:active:scale-100",
+                                            "grid size-10 shrink-0 touch-manipulation place-items-center rounded-lg text-text-muted transition-all hover:bg-muted hover:text-error active:scale-90 active:bg-muted active:text-error disabled:opacity-40 disabled:active:scale-100",
                                           children: e.jsx(u, {
                                             className: "size-4",
                                             "aria-hidden": !0,
@@ -457,7 +457,7 @@ function J() {
                   }),
                   s.items.length > 0
                     ? e.jsxs("div", {
-                        className: "border-t border-border p-4",
+                        className: "border-t border-border px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]",
                         children: [
                           s.coupons.length > 0
                             ? e.jsx("ul", {
@@ -539,7 +539,7 @@ function J() {
                                             placeholder: "کد تخفیف",
                                             disabled: c,
                                             className:
-                                              "w-full rounded-lg border border-border bg-surface py-2 ps-8 pe-3 text-caption text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none disabled:opacity-60",
+                                              "w-full min-h-11 rounded-lg border border-border bg-surface py-2 ps-8 pe-3 text-[16px] sm:text-caption text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none disabled:opacity-60",
                                           }),
                                         ],
                                       }),

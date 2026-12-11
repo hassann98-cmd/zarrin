@@ -13,7 +13,7 @@ $jluxe_otp_profile = function_exists( 'jluxe_user_has_otp_only_profile' ) && jlu
 do_action( 'woocommerce_before_edit_account_form' );
 ?>
 
-<form class="woocommerce-EditAccountForm edit-account flex flex-col gap-5 rounded-2xl border border-border bg-surface p-4 sm:p-6" action="" method="post" <?php do_action( 'woocommerce_edit_account_form_tag' ); ?>>
+<form class="woocommerce-EditAccountForm edit-account jluxe-account-edit-form flex flex-col gap-5 rounded-2xl border border-border bg-surface p-4 sm:p-6" action="" method="post" <?php do_action( 'woocommerce_edit_account_form_tag' ); ?>>
 	<?php do_action( 'woocommerce_edit_account_form_start' ); ?>
 
 	<div class="grid gap-4 sm:grid-cols-2">

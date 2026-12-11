@@ -571,7 +571,7 @@ function jluxe_render_checkout_cart_stage(): void {
 	<div class="jluxe-checkout-cart-stage" data-jluxe-checkout-cart-stage>
 		<div class="jluxe-checkout-cart-items" data-jluxe-step-cart-items>
 			<?php foreach ( $cart->get_cart() as $key => $item ) : ?>
-				<?php $product = $item['data'] ?? null; if ( ! $product instanceof WC_Product || ! $product->exists() ) { continue; } ?>
+				<?php $product = $item['data'] ?? null; if ( ! $product instanceof WC_Product || ! $product->exists() ) { continue; } $max_qty = $product->is_sold_individually() ? 1 : (int) $product->get_max_purchase_quantity(); ?>
 				<article class="jluxe-checkout-cart-item" data-jluxe-step-cart-item data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>">
 					<a class="jluxe-checkout-cart-item__image" href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>"><?php echo wp_kses_post( $product->get_image( 'thumbnail' ) ); ?></a>
 					<div class="jluxe-checkout-cart-item__body">
@@ -582,7 +582,7 @@ function jluxe_render_checkout_cart_stage(): void {
 							<div class="jluxe-step-qty-group">
 								<button type="button" data-jluxe-step-qty="minus" data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>" data-jluxe-cart-qty="<?php echo esc_attr( $item['quantity'] ); ?>" aria-label="کاهش تعداد">−</button>
 								<span data-jluxe-step-qty-value><?php echo esc_html( jluxe_fa_digits( (string) $item['quantity'] ) ); ?></span>
-								<button type="button" data-jluxe-step-qty="plus" data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>" data-jluxe-cart-qty="<?php echo esc_attr( $item['quantity'] ); ?>" aria-label="افزایش تعداد">+</button>
+								<button type="button" data-jluxe-step-qty="plus" data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>" data-jluxe-cart-qty="<?php echo esc_attr( $item['quantity'] ); ?>" data-jluxe-cart-max-qty="<?php echo esc_attr( (string) $max_qty ); ?>" <?php disabled( $max_qty > 0 && $item['quantity'] >= $max_qty ); ?> aria-label="افزایش تعداد">+</button>
 							</div>
 							<button type="button" data-jluxe-cart-remove data-jluxe-cart-item-key="<?php echo esc_attr( $key ); ?>" aria-label="حذف کالا"><?php if ( function_exists( 'jluxe_icon_svg_markup' ) ) { echo jluxe_icon_svg_markup( 'trash', 'size-4' ); } ?><span>حذف</span></button>
 						</div>

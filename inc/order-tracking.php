@@ -316,11 +316,35 @@ function jluxe_build_order_data( WC_Order $order, bool $include_private = false 
 	return $data;
 }
 
+/** Resolve WooCommerce state codes and PWS state_city term IDs to display names. */
+function jluxe_resolve_order_state_name( string $raw_state ): string {
+	$raw_state = trim( $raw_state );
+	if ( '' === $raw_state ) {
+		return '';
+	}
+	if ( function_exists( 'jluxe_get_state_name_from_code' ) ) {
+		$state_name = trim( (string) jluxe_get_state_name_from_code( $raw_state ) );
+		if ( '' !== $state_name ) {
+			return $state_name;
+		}
+	}
+	if ( is_numeric( $raw_state ) ) {
+		if ( function_exists( 'taxonomy_exists' ) && taxonomy_exists( 'state_city' ) && function_exists( 'get_term' ) ) {
+			$term = get_term( (int) $raw_state, 'state_city' );
+			if ( $term && ! is_wp_error( $term ) && isset( $term->name ) && '' !== trim( (string) $term->name ) ) {
+				return trim( (string) $term->name );
+			}
+		}
+		return '';
+	}
+	return $raw_state;
+}
+
 function jluxe_build_customer_data( WC_Order $order ) {
 	$address_parts = array_filter(
 		array(
-			$order->get_billing_state(),
-			$order->get_billing_city(),
+			jluxe_resolve_order_state_name( (string) $order->get_billing_state() ),
+			jluxe_resolve_order_state_name( (string) $order->get_billing_city() ),
 			$order->get_billing_address_1(),
 			$order->get_billing_address_2(),
 		)

@@ -891,10 +891,10 @@ test("R184 the optional assistant waits until after page load and stays outside 
   );
   // Includes the shared reactive auth subscription, fresh-session publication,
   // and the small optimistic cart-count preview (prices remain server-confirmed).
-  // Keep the initial closure within 101 kB after adding direct cart-drawer
-  // checkout actions and their accessible navigation state; discovery UI/CSS
-  // and assistant UI stay out of this island.
-  assert.ok(gzipBytes >= 90_000 && gzipBytes < 101_000, `gzip closure is ${gzipBytes} bytes`);
+  // Keep the initial closure within 101.1 kB after the 40px MiniCart touch
+  // targets, safe-area footer, and direct cart-drawer checkout actions;
+  // discovery UI/CSS and assistant UI stay out of this island.
+  assert.ok(gzipBytes >= 90_000 && gzipBytes < 101_100, `gzip closure is ${gzipBytes} bytes`);
 
   const staticClosure = new Set();
   visit("src/main.js", staticClosure);

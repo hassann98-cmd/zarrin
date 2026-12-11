@@ -1623,6 +1623,19 @@ $response=jluxe_protect_private_rest_responses(new WP_REST_Response(),null,new W
 check($response->get_headers()===array(), 'R21 unrelated public REST resources keep their own cache policy');
 check(jluxe_get_status_label('completed')==='تکمیل شده', 'R21 WooCommerce completion is not misrepresented as confirmed delivery');
 check(jluxe_get_tracking_url('پست','۱۲۳۴۵')==='https://tracking.post.ir/?id=12345' && jluxe_get_tracking_url('شرکت پست','۰۱۲۳۴۵')==='https://tracking.post.ir/?id=012345' && jluxe_get_tracking_url('پست','۰۲۸۶۷۰۵۲۱۹۰۱۳۰۱۸۶۰۰۰۰۱۴۷')==='https://tracking.post.ir/?id=028670521901301860000147' && jluxe_get_tracking_url('تیپاکس','۱۲۳۴۵')==='https://tipaxco.com/en/tracking' && jluxe_get_tracking_url('چاپار','۱۲۳۴۵')==='https://www.chaparnet.com/track/12345', 'R21 carrier links use official tracking pages, prefill Post/Chapar, preserve leading-zero postal codes, and match the confirmed 24-digit example');
+$r859_taxonomies = $GLOBALS['taxonomies'] ?? array();
+$r859_terms_by_id = $GLOBALS['terms_by_id'] ?? array();
+$GLOBALS['taxonomies']['state_city'] = true;
+$GLOBALS['terms_by_id'][985901] = (object) array( 'name' => 'کرمانشاه' );
+check(
+	jluxe_resolve_order_state_name( '' ) === '' &&
+	jluxe_resolve_order_state_name( '985901' ) === 'کرمانشاه' &&
+	jluxe_resolve_order_state_name( '985902' ) === '' &&
+	jluxe_resolve_order_state_name( 'نام تایپ‌شده' ) === 'نام تایپ‌شده',
+	'R859 order address resolver maps state_city term IDs, omits unresolved numeric IDs, and preserves typed names'
+);
+$GLOBALS['taxonomies'] = $r859_taxonomies;
+$GLOBALS['terms_by_id'] = $r859_terms_by_id;
 $r231_shipping_guide_defaults = jluxe_theme_settings_defaults()['guide_pages']['shipping_tracking']['body_html'] ?? '';
 check(
 	false !== strpos( $r231_shipping_guide_defaults, 'روش پست پیشتاز' ) &&

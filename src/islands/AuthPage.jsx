@@ -26,17 +26,23 @@ export function resolvePostAuthUrl() {
       sitePath === "/" ||
       destination.pathname === sitePath ||
       destination.pathname.startsWith(`${sitePath}/`);
+    const destinationPath = destination.pathname.replace(/\/+$/, "") || "/";
     const accountPath =
       dashboard.origin === home.origin &&
       dashboardPath !== sitePath &&
-      (destination.pathname === dashboardPath ||
-        destination.pathname.startsWith(`${dashboardPath}/`));
+      (destinationPath === dashboardPath ||
+        destinationPath.startsWith(`${dashboardPath}/`));
+    const accountRootWithoutUsefulQuery =
+      accountPath &&
+      destinationPath === dashboardPath &&
+      destination.search === "" &&
+      destination.hash === "";
     if (
       destination.origin !== home.origin ||
       destination.username ||
       destination.password ||
       !insideSite ||
-      accountPath
+      accountRootWithoutUsefulQuery
     ) {
       return fallback;
     }
@@ -129,7 +135,7 @@ export default function AuthPage() {
         pendingWebOtp.current = "";
         cancelWebOtp();
         setAuthSuccess(true);
-        successTimer.current = window.setTimeout(completeAuth, 1000);
+        successTimer.current = window.setTimeout(completeAuth, 320);
       } catch (cause) {
         setCode("");
         setError(

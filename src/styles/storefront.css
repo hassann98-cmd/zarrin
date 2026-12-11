@@ -1,4 +1,4 @@
-/* Keep over-wide descendants from enlarging the page canvas. Component rails retain their own overflow-x scrolling. */
+/* Clip overflow; rails retain horizontal scrolling. */
 html,
 body {
   max-width: 100%;
@@ -7438,6 +7438,9 @@ body.jluxe-announcement-ready:has(#masthead .jluxe-header-bar-sticky) {
   }
   #masthead .jluxe-header-bar-sticky {
     will-change: transform;
+    background-color: hsl(var(--surface) / 0.98);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   body:has(#masthead .jluxe-header-row--has-mobile-search) {
     --jluxe-product-header-row-height: 72px;

@@ -127,11 +127,31 @@ test("R98 post-login redirect defaults to home, preserves safe checkout, and rej
     "same-origin paths outside the WordPress installation are rejected",
   );
   globalThis.window.location.search =
-    "?redirect_to=%2Fstore%2Fcustomer-zone%2Forders%2F";
+    "?redirect_to=%2Fstore%2Fcustomer-zone%2F";
   assert.equal(
     resolvePostAuthUrl(),
     settings.urls.home,
-    "account-page redirects also fall back to the homepage",
+    "the bare login/dashboard root is not used as a post-login target",
+  );
+  for (const path of [
+    "/store/customer-zone/orders/",
+    "/store/customer-zone/view-order/123/",
+    "/store/customer-zone/edit-address/",
+    "/store/checkout/",
+  ]) {
+    globalThis.window.location.search = `?redirect_to=${encodeURIComponent(path)}`;
+    assert.equal(
+      resolvePostAuthUrl(),
+      new URL(path, settings.urls.home).href,
+      `valid deep-link target ${path} is preserved after login`,
+    );
+  }
+  globalThis.window.location.search =
+    "?redirect_to=%2Fstore%2Fcustomer-zone%2F%3Fview%3Dorders";
+  assert.equal(
+    resolvePostAuthUrl(),
+    "https://shop.test/store/customer-zone/?view=orders",
+    "a useful query on the account root is preserved",
   );
 });
 
