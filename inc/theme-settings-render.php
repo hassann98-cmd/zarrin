@@ -2097,15 +2097,20 @@ function jluxe_render_cart_checkout_page(): void {
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'show_share_cart', 'دکمهٔ اشتراک‌گذاری سبد خرید' ); ?>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'cart_empty_message_enabled', 'پیام سفارشیِ سبد خالی' ); ?>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'cart_empty_return_enabled', 'دکمهٔ بازگشت از سبد خالی' ); ?>
-				<tr>
-					<th scope="row">پیام اختیاریِ ارسال در سبد</th>
-					<td>
-						<label><input type="checkbox" name="cart_checkout[cart_shipping_notice_enabled]" value="1" <?php checked( ! empty( $cart['cart_shipping_notice_enabled'] ) ); ?> /> نمایش پیام سفارشی</label>
-						<br /><textarea name="cart_checkout[cart_shipping_notice_text]" rows="2" class="large-text"><?php echo esc_textarea( (string) ( $cart['cart_shipping_notice_text'] ?? '' ) ); ?></textarea>
-						<p class="description">پیام قدیمیِ نادرست دربارهٔ محاسبه/نمایش هزینه با توجه به آدرس حذف شده است. فقط اگر لازم است، متن جدید خودتان را این‌جا وارد کنید.</p>
-					</td>
-				</tr>
 			</table>
+			<details class="jluxe-admin-details">
+				<summary>پیام قدیمیِ ارسال در صفحهٔ سبد</summary>
+				<p class="description">این تنظیمات قدیمی برای سازگاری حفظ شده‌اند؛ پیام آن در جریان چهارمرحله‌ای استفاده نمی‌شود.</p>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row">پیام اختیاریِ ارسال در سبد</th>
+						<td>
+							<label><input type="checkbox" name="cart_checkout[cart_shipping_notice_enabled]" value="1" <?php checked( ! empty( $cart['cart_shipping_notice_enabled'] ) ); ?> /> نمایش پیام سفارشی</label>
+							<br /><textarea name="cart_checkout[cart_shipping_notice_text]" rows="2" class="large-text"><?php echo esc_textarea( (string) ( $cart['cart_shipping_notice_text'] ?? '' ) ); ?></textarea>
+						</td>
+					</tr>
+				</table>
+			</details>
 			<h3>بسته‌بندی هدیه</h3>
 			<table class="form-table" role="presentation">
 				<tr><th scope="row">فعال‌سازی</th><td><input type="hidden" name="cart_checkout[gift_wrap_enabled]" value="0" /><label><input type="checkbox" name="cart_checkout[gift_wrap_enabled]" value="1" <?php checked( ! empty( $cart['gift_wrap_enabled'] ) ); ?> /> امکان افزودن بسته‌بندی هدیه به سبد و تسویه‌حساب</label></td></tr>
@@ -2160,9 +2165,8 @@ function jluxe_render_cart_checkout_page(): void {
 						<p class="description">به‌طور پیش‌فرض خاموش است چون مینی‌سبد پوسته از REST استفاده می‌کند. فقط اگر افزونه‌ای به رویدادها یا فرگمنت‌های مینی‌سبد WooCommerce وابسته است روشن کنید؛ ممکن است یک درخواست AJAX اضافه شود.</p>
 					</td>
 				</tr>
-				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_shipping_heading_enabled', 'عنوان انتخاب روش ارسال' ); ?>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_shipping_error_enabled', 'پیام خطای انتخاب روش ارسال' ); ?>
-				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_payment_warning_enabled', 'هشدار پیش از پرداخت در طرح کلاسیک' ); ?>
+				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_payment_warning_enabled', 'هشدار خاموش‌کردن VPN پیش از پرداخت' ); ?>
 			</table>
 			<h3>فیلدهای اجباریِ تسویه‌حساب</h3>
 			<p class="description">نام و نام خانوادگی در فرم با یک ورودی نمایش داده می‌شوند و به دو فیلد استاندارد WooCommerce نگاشت می‌شوند. اگر هر دو گزینهٔ نام و نام خانوادگی خاموش باشند نام اختیاری است؛ اگر فقط یکی روشن باشد نام تک‌کلمه‌ای پذیرفته می‌شود و فیلد اجباری مربوطه همچنان اعتبارسنجی می‌شود؛ روشن‌بودن هر دو نیازمند نام کامل است. موبایل و آدرس جداگانه قابل تنظیم‌اند؛ استان و شهر همیشه باید انتخاب شوند.</p>
@@ -2179,8 +2183,6 @@ function jluxe_render_cart_checkout_page(): void {
 					'checkout_step_address'             => array( 'مرحلهٔ اطلاعات و آدرس', false ),
 					'checkout_step_shipping'            => array( 'مرحلهٔ روش ارسال', false ),
 					'checkout_step_payment'             => array( 'مرحلهٔ نحوهٔ پرداخت', false ),
-					'checkout_step_done'                => array( 'مرحلهٔ تأیید سفارش', false ),
-					'checkout_billing_heading'          => array( 'عنوان اطلاعات ارسال', false ),
 					'checkout_first_name_label'         => array( 'برچسب نام', false ),
 					'checkout_last_name_label'          => array( 'برچسب نام خانوادگی', false ),
 					'checkout_province_label'           => array( 'برچسب استان', false ),
@@ -2193,14 +2195,10 @@ function jluxe_render_cart_checkout_page(): void {
 					'checkout_address_label'            => array( 'برچسب آدرس', false ),
 					'checkout_landline_label'           => array( 'برچسب تلفن ثابت', false ),
 					'checkout_summary_heading'          => array( 'عنوان خلاصهٔ سفارش', false ),
-					'checkout_shipping_heading'         => array( 'عنوان انتخاب روش ارسال', false ),
 					'checkout_shipping_error'           => array( 'پیام خطای انتخاب روش ارسال', false ),
 					'checkout_payment_error'            => array( 'پیام خطای انتخاب روش پرداخت', false ),
 					'checkout_payment_warning'         => array( 'متن هشدار پرداخت', true ),
-					'checkout_payment_heading'      => array( 'عنوان روش پرداخت', false ),
 					'checkout_no_payment_methods'   => array( 'پیام نبود روش پرداخت', false ),
-					'checkout_payment_details_prompt' => array( 'پیام پیش از نمایش روش پرداخت', false ),
-					'checkout_next_button'              => array( 'دکمهٔ رفتن به پرداخت', false ),
 					'checkout_back_to_cart_button'      => array( 'دکمهٔ بازگشت به سبد', false ),
 					'checkout_back_button'              => array( 'دکمهٔ بازگشت به مرحلهٔ قبل (مراحل ارسال و پرداخت)', false ),
 					'checkout_place_order_button'       => array( 'دکمهٔ پرداخت مبلغ', false ),
@@ -2213,6 +2211,21 @@ function jluxe_render_cart_checkout_page(): void {
 			}
 			?>
 				</table>
+				<details class="jluxe-admin-details">
+					<summary>تنظیمات کلاسیک و متن‌های غیرفعال در جریان چهارمرحله‌ای</summary>
+					<p class="description">این گزینه‌ها و متن‌ها برای سازگاری با قالب کلاسیک حفظ می‌شوند و در مراحل چهارگانهٔ فعلی کاربرد ندارند.</p>
+					<table class="form-table" role="presentation">
+						<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_shipping_heading_enabled', 'نمایش عنوان کلاسیک روش ارسال' ); ?>
+						<?php foreach ( array(
+							'checkout_step_done' => array( 'مرحلهٔ تأیید سفارش (قدیمی)', false ),
+							'checkout_billing_heading' => array( 'عنوان اطلاعات ارسال (کلاسیک)', false ),
+							'checkout_shipping_heading' => array( 'عنوان انتخاب روش ارسال (کلاسیک)', false ),
+							'checkout_payment_heading' => array( 'عنوان روش پرداخت (کلاسیک)', false ),
+							'checkout_payment_details_prompt' => array( 'پیام پیش از نمایش روش پرداخت', false ),
+							'checkout_next_button' => array( 'دکمهٔ رفتن به پرداخت (کلاسیک)', false ),
+						) as $key => $field ) { jluxe_render_cart_checkout_copy_row( $copy, $key, $field[0], $field[1] ); } ?>
+					</table>
+				</details>
 				<details class="jluxe-admin-details">
 					<summary>متن‌های قدیمی و جایگزین بدون JavaScript</summary>
 					<p class="description">این متن‌ها برای نمایش جایگزین یا سازگاری با قالب کلاسیک حفظ شده‌اند و متن اصلی چهار مرحله را تغییر نمی‌دهند.</p>

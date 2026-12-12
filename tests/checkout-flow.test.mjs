@@ -1591,7 +1591,7 @@ test("the address step hides the order summary without removing checkout actions
   assert.match(compiledCheckout, /setAttribute\(`data-jluxe-current-step`/);
 });
 
-test("1.8.63 cart copy, four stage headings, presentation colors, and admin disclosure stay settings-driven", () => {
+test("1.8.64 checkout amount, full-name validation, and legacy settings stay aligned", () => {
   const fields = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
   const billing = fs.readFileSync(new URL("../woocommerce/checkout/form-billing.php", import.meta.url), "utf8");
   const sanitizer = fs.readFileSync(new URL("../inc/theme-settings-sanitize.php", import.meta.url), "utf8");
@@ -1613,6 +1613,18 @@ test("1.8.63 cart copy, four stage headings, presentation colors, and admin disc
   assert.ok(settingsRenderSource.includes('متن‌های کلاسیک صفحهٔ /cart/'));
   assert.match(settingsRenderSource, /متن‌های قدیمی و جایگزین بدون JavaScript/);
   assert.match(billing, /\$full_name_required \? 'validate-required'/);
+  assert.match(billing, /\$full_name_require_both = ! empty\( \$fields\['billing_first_name'\]\['required'\] \) && ! empty\( \$fields\['billing_last_name'\]\['required'\] \)/);
+  assert.ok(billing.includes('data-jluxe-full-name-require-both="<?php echo $full_name_require_both ? \'1\' : \'0\'; ?>"'));
+  assert.ok(source.includes('fullNameValue && fullNameField.getAttribute("data-jluxe-full-name-require-both") !== "0" && !/\\s/.test(fullNameValue)'));
+  const routeCss = fs.readFileSync(new URL("../src/styles/route-cart-checkout.css", import.meta.url), "utf8");
+  for (const rule of ["grid-column: 1 / -1;", "flex-direction: row;", "justify-content: space-between;", "font-variant-numeric: tabular-nums;"]) assert.ok(routeCss.includes(rule));
+  assert.ok(settingsRenderSource.includes("'هشدار خاموش‌کردن VPN پیش از پرداخت'"));
+  const cartLegacyDetails = settingsRenderSource.slice(settingsRenderSource.indexOf('پیام قدیمیِ ارسال در صفحهٔ سبد'));
+  assert.ok(cartLegacyDetails.indexOf('cart_shipping_notice_enabled') < cartLegacyDetails.indexOf('</details>'));
+  const checkoutLegacyStart = settingsRenderSource.indexOf('تنظیمات کلاسیک و متن‌های غیرفعال در جریان چهارمرحله‌ای');
+  const checkoutLegacyEnd = settingsRenderSource.indexOf('</details>', checkoutLegacyStart);
+  const checkoutLegacyDetails = settingsRenderSource.slice(checkoutLegacyStart, checkoutLegacyEnd);
+  for (const key of ["checkout_shipping_heading_enabled", "checkout_step_done", "checkout_billing_heading", "checkout_shipping_heading", "checkout_payment_heading", "checkout_payment_details_prompt", "checkout_next_button"]) assert.ok(checkoutLegacyDetails.includes(key));
 });
 
 test("the four checkout stages are centered evenly in RTL and completed stages are keyboard-accessible buttons", () => {

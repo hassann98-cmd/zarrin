@@ -6731,7 +6731,7 @@ function jluxeEnhanceShopSort(root) {
 		var fullNameField = form.querySelector('[data-jluxe-full-name="checkout"]');
 		if (fullNameField && !fullNameField.closest("[data-jluxe-address-modal]") && $(fullNameField).is(":visible")) {
 			var fullNameValue = String(fullNameField.value || "").trim();
-			if (fullNameValue && !/\s/.test(fullNameValue)) {
+			if (fullNameValue && fullNameField.getAttribute("data-jluxe-full-name-require-both") !== "0" && !/\s/.test(fullNameValue)) {
 				fullNameField.setAttribute("data-jluxe-full-name-invalid", "1");
 				fullNameField.setAttribute("aria-invalid", "true");
 				return fullNameField;
