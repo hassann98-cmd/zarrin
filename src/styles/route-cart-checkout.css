@@ -1420,7 +1420,7 @@ body.woocommerce-checkout .jluxe-shipping-card__postcode-tag {
 /* Default/current checkout selection is indicated by a crisp neutral outline, not the brand color. */
 body.woocommerce-checkout:not(.jluxe-design-neumorphism) #payment input.payment_method:checked + label.jluxe-payment-card {
   border: 1.5px solid hsl(var(--foreground)) !important;
-  background: hsl(var(--foreground) / .035) !important;
+  background: var(--jluxe-payment-card-selected-background, hsl(var(--primary) / .06)) !important;
   box-shadow: none !important;
 }
 body.woocommerce-checkout:not(.jluxe-design-neumorphism) #payment input.payment_method:checked + label.jluxe-payment-card .jluxe-check-on {
@@ -1916,3 +1916,36 @@ body.woocommerce-checkout #jluxe-shipping-section.is-shipping-invalid {
 /* Checkout 1.8.54: token-based shipping surface, preserving existing responsive flow. */
 body.woocommerce-checkout .jluxe-shipping-card{background:var(--jluxe-shipping-card-bg,hsl(var(--surface)))}
 @media (min-width:768px){body.woocommerce-checkout #jluxe-payment-submit .jluxe-checkout-place-order-row{display:grid;grid-template-columns:1fr;gap:.75rem}body.woocommerce-checkout #jluxe-payment-submit .jluxe-checkout-place-order-slot{order:-1}body.woocommerce-checkout #jluxe-payment-submit .jluxe-checkout-place-order-row>*{grid-column:1}}
+
+body.woocommerce-checkout [data-jluxe-checkout-root][data-jluxe-current-step="address"] :is(.jluxe-checkout-summary-title, #order_review) {
+  display: none !important;
+}
+body.woocommerce-checkout [data-jluxe-checkout-root][data-jluxe-current-step="address"] aside.jluxe-checkout-summary {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  position: static;
+  gap: 0;
+}
+@media (min-width: 768px) {
+  body.woocommerce-checkout [data-jluxe-checkout-root][data-jluxe-current-step="address"] .jluxe-checkout-layout {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 860px;
+    margin-inline: auto;
+  }
+  body.woocommerce-checkout [data-jluxe-checkout-root][data-jluxe-current-step="address"] [data-jluxe-step-actions="address"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    margin-block-start: 0;
+  }
+  body.woocommerce-checkout [data-jluxe-checkout-root][data-jluxe-current-step="address"] [data-jluxe-step-actions="address"] > .jluxe-checkout-action-button {
+    order: initial;
+  }
+}
+@media (min-width: 1024px) {
+  body.woocommerce-checkout [data-jluxe-checkout-root][data-jluxe-current-step="address"] .jluxe-checkout-layout {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 860px;
+    margin-inline: auto;
+  }
+}

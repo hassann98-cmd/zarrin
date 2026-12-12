@@ -1549,7 +1549,7 @@ test("VPN warning background/text and payment-card colors come from validated ch
   const warningRule = storefrontStyles.match(/body\.woocommerce-checkout \.jluxe-checkout-vpn-note\s*\{([^}]+)\}/s)?.[1] || "";
   assert.match(warningRule, /background:\s*var\(--jluxe-checkout-vpn-background/);
   assert.match(warningRule, /color:\s*var\(--jluxe-checkout-vpn-text-color/);
-  assert.match(settingsRenderSource, /پس‌زمینهٔ هشدار خاموش‌کردن VPN/);
+  assert.match(settingsRenderSource, /پس‌زمینهٔ هشدار VPN پیش از پرداخت/);
   assert.match(settingsRenderSource, /رنگ متن هشدار VPN/);
   assert.match(settingsRenderSource, /پس‌زمینهٔ عادی کارت درگاه‌ها/);
   assert.match(settingsRenderSource, /پس‌زمینهٔ کارت درگاه انتخاب‌شده/);
@@ -1579,6 +1579,42 @@ test("cart and checkout retain their stacked-mobile and two-column desktop layou
   assert.match(storefrontStyles, /@media \(max-width: 767\.98px\)[\s\S]*body\.woocommerce-cart \.jluxe-cart-actions\s*\{[^}]*position:\s*fixed/s);
 });
 
+test("the address step hides the order summary without removing checkout actions", () => {
+  const routeStyles = fs.readFileSync(new URL("../src/styles/route-cart-checkout.css", import.meta.url), "utf8");
+  const compiledCheckout = fs.readFileSync(new URL("../assets/compiled/woocommerce.cart-checkout.min.js", import.meta.url), "utf8");
+  assert.match(checkoutTemplate, /data-jluxe-initial-step="<\?php echo esc_attr\( \$jluxe_initial_step \); \?>" data-jluxe-current-step="<\?php echo esc_attr\( \$jluxe_initial_step \); \?>"/);
+  assert.match(source, /checkoutRoot\.setAttribute\("data-jluxe-current-step", currentCheckoutStep\)/);
+  assert.match(routeStyles, /body\.woocommerce-checkout \[data-jluxe-checkout-root\]\[data-jluxe-current-step="address"\] :is\(\.jluxe-checkout-summary-title, #order_review\)\s*\{\s*display: none !important;/);
+  assert.match(routeStyles, /aside\.jluxe-checkout-summary\s*\{[^}]*border: 0;[^}]*background: transparent;[^}]*box-shadow: none;[^}]*padding: 0;[^}]*position: static;[^}]*gap: 0;/);
+  assert.match(routeStyles, /@media \(min-width: 768px\)[\s\S]*?data-jluxe-step-actions="address"\]\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);[^}]*margin-block-start: 0;/);
+  assert.match(routeStyles, /@media \(min-width: 1024px\)[\s\S]*?data-jluxe-current-step="address"\] \.jluxe-checkout-layout\s*\{[^}]*max-width: 860px;[^}]*margin-inline: auto;/);
+  assert.match(compiledCheckout, /setAttribute\(`data-jluxe-current-step`/);
+});
+
+test("1.8.63 cart copy, four stage headings, presentation colors, and admin disclosure stay settings-driven", () => {
+  const fields = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
+  const billing = fs.readFileSync(new URL("../woocommerce/checkout/form-billing.php", import.meta.url), "utf8");
+  const sanitizer = fs.readFileSync(new URL("../inc/theme-settings-sanitize.php", import.meta.url), "utf8");
+  assert.match(fields, /wc_coupons_enabled\(\) && jluxe_cart_checkout_option\( 'show_cart_coupon', true \)/);
+  assert.match(fields, /cart_empty_message_enabled/);
+  assert.match(fields, /cart_empty_return_enabled/);
+  assert.match(fields, /jluxe_cart_checkout_required_copy\( 'cart_coupon_label'/);
+  assert.match(fields, /jluxe_cart_checkout_required_copy\( 'cart_coupon_placeholder'/);
+  assert.match(fields, /jluxe_cart_checkout_required_copy\( 'cart_coupon_apply'/);
+  for (const key of ["checkout_step_cart", "checkout_step_address", "checkout_step_shipping", "checkout_step_payment"]) {
+    assert.ok(checkoutTemplate.includes(`jluxe_cart_checkout_required_copy( '${key}'`));
+    assert.ok(fields.includes(`jluxe_cart_checkout_required_copy( '${key}'`));
+  }
+  assert.match(sanitizer, /'icon_background_color'\s*=> \$sanitize_color/);
+  assert.match(sanitizer, /'icon_text_color'\s*=> \$sanitize_color/);
+  assert.match(storefrontStyles, /background: var\(--jluxe-payment-card-selected-background, hsl\(var\(--primary\) \/ \.06\)\) !important/);
+  assert.match(themeSettingsSource, /--jluxe-payment-card-selected-background:/);
+  assert.ok(settingsRenderSource.includes('<details class="jluxe-admin-details">'));
+  assert.ok(settingsRenderSource.includes('متن‌های کلاسیک صفحهٔ /cart/'));
+  assert.match(settingsRenderSource, /متن‌های قدیمی و جایگزین بدون JavaScript/);
+  assert.match(billing, /\$full_name_required \? 'validate-required'/);
+});
+
 test("the four checkout stages are centered evenly in RTL and completed stages are keyboard-accessible buttons", () => {
   const listRule = storefrontStyles.match(/\.jluxe-checkout-stepper__list\s*\{([^}]+)\}/)?.[1] || "";
   assert.match(listRule, /grid-auto-flow:\s*column/);
@@ -1590,7 +1626,10 @@ test("the four checkout stages are centered evenly in RTL and completed stages a
   const stepperStyles = storefrontStyles.slice(storefrontStyles.indexOf("/* Four-stage zero-navigation checkout. */"));
   assert.match(stepperStyles, /@media \(max-width: 400px\)[\s\S]*?\.jluxe-checkout-step__label/);
   const stepperPhp = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
-  assert.match(stepperPhp, /'cart' => 'سبد خرید'[\s\S]*?'address' => 'اطلاعات و آدرس'[\s\S]*?'shipping' => 'روش ارسال'[\s\S]*?'payment' => 'نحوه پرداخت'/);
+  assert.match(stepperPhp, /'cart' => jluxe_cart_checkout_required_copy\( 'checkout_step_cart'/);
+  assert.match(stepperPhp, /'address' => jluxe_cart_checkout_required_copy\( 'checkout_step_address'/);
+  assert.match(stepperPhp, /'shipping' => jluxe_cart_checkout_required_copy\( 'checkout_step_shipping'/);
+  assert.match(stepperPhp, /'payment' => jluxe_cart_checkout_required_copy\( 'checkout_step_payment'/);
   assert.match(stepperPhp, /<button type="button"[^\n]*data-jluxe-step-back=/);
 });
 

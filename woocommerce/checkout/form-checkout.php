@@ -17,7 +17,7 @@ $jluxe_initial_step = isset( $_GET['step'] ) && is_scalar( $_GET['step'] ) ? san
 if ( ! in_array( $jluxe_initial_step, array( 'cart', 'address' ), true ) ) { $jluxe_initial_step = 'address'; }
 jluxe_render_checkout_stepper( $jluxe_initial_step );
 ?>
-<div class="mx-auto w-full max-w-[1320px] px-3 py-6 md:px-4" data-jluxe-checkout-root data-jluxe-initial-step="<?php echo esc_attr( $jluxe_initial_step ); ?>">
+<div class="mx-auto w-full max-w-[1320px] px-3 py-6 md:px-4" data-jluxe-checkout-root data-jluxe-initial-step="<?php echo esc_attr( $jluxe_initial_step ); ?>" data-jluxe-current-step="<?php echo esc_attr( $jluxe_initial_step ); ?>">
 	<noscript>
 		<p class="woocommerce-info" role="status"><?php echo esc_html( jluxe_cart_checkout_copy( 'checkout_no_js_notice', 'جاوااسکریپت فعال نیست؛ همهٔ مراحل در یک صفحه نمایش داده می‌شوند.' ) ); ?></p>
 		<style>.jluxe-checkout-step-panel[hidden],.jluxe-checkout-step-actions[hidden]{display:block!important}.jluxe-checkout-step-panel{margin-block:1.5rem}.jluxe-checkout-step-actions{display:block!important}</style>
@@ -26,12 +26,12 @@ jluxe_render_checkout_stepper( $jluxe_initial_step );
 		<div class="jluxe-checkout-layout grid gap-6 lg:grid-cols-[1fr_320px]">
 			<div class="jluxe-checkout-panel">
 				<section class="jluxe-checkout-step-panel" data-jluxe-step-panel="cart" aria-labelledby="jluxe-step-title-cart"<?php echo 'cart' === $jluxe_initial_step ? '' : ' hidden'; ?>>
-					<h1 id="jluxe-step-title-cart" class="jluxe-checkout-step-title" tabindex="-1">سبد خرید</h1>
+					<h1 id="jluxe-step-title-cart" class="jluxe-checkout-step-title" tabindex="-1"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'checkout_step_cart', 'سبد خرید' ) ); ?></h1>
 					<?php jluxe_render_checkout_cart_stage(); ?>
 				</section>
 
 				<section class="jluxe-checkout-step-panel" data-jluxe-step-panel="address" aria-labelledby="jluxe-step-title-address"<?php echo 'address' === $jluxe_initial_step ? '' : ' hidden'; ?>>
-					<h1 id="jluxe-step-title-address" class="jluxe-checkout-step-title" tabindex="-1">اطلاعات و آدرس</h1>
+					<h1 id="jluxe-step-title-address" class="jluxe-checkout-step-title" tabindex="-1"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'checkout_step_address', 'اطلاعات و آدرس' ) ); ?></h1>
 					<?php if ( $checkout->get_checkout_fields() ) : ?>
 						<?php do_action( 'woocommerce_checkout_before_customer_details' ); ?>
 						<?php if ( function_exists( 'jluxe_render_address_selector' ) ) { jluxe_render_address_selector(); } ?>
@@ -44,7 +44,7 @@ jluxe_render_checkout_stepper( $jluxe_initial_step );
 				</section>
 
 				<section class="jluxe-checkout-step-panel" data-jluxe-step-panel="shipping" aria-labelledby="jluxe-step-title-shipping" hidden>
-					<h1 id="jluxe-step-title-shipping" class="jluxe-checkout-step-title" tabindex="-1">روش ارسال</h1>
+					<h1 id="jluxe-step-title-shipping" class="jluxe-checkout-step-title" tabindex="-1"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'checkout_step_shipping', 'روش ارسال' ) ); ?></h1>
 					<div class="jluxe-checkout-step-summary" data-jluxe-address-summary><span data-jluxe-address-summary-text>نشانی تحویل</span><button type="button" data-jluxe-step-go="address">ویرایش</button></div>
 					<?php if ( function_exists( 'jluxe_render_checkout_shipping_fragment' ) ) { jluxe_render_checkout_shipping_fragment(); } ?>
 					<div class="jluxe-checkout-step-postcode" data-jluxe-postcode-mirror-wrap hidden><label for="jluxe-step-postcode">کدپستی (اختیاری)</label><input id="jluxe-step-postcode" type="text" inputmode="numeric" autocomplete="postal-code" data-jluxe-postcode-mirror /></div>
@@ -52,7 +52,7 @@ jluxe_render_checkout_stepper( $jluxe_initial_step );
 				</section>
 
 				<section class="jluxe-checkout-step-panel" data-jluxe-step-panel="payment" aria-labelledby="jluxe-step-title-payment" hidden>
-					<h1 id="jluxe-step-title-payment" class="jluxe-checkout-step-title" tabindex="-1">نحوه پرداخت</h1>
+					<h1 id="jluxe-step-title-payment" class="jluxe-checkout-step-title" tabindex="-1"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'checkout_step_payment', 'نحوه پرداخت' ) ); ?></h1>
 					<div class="jluxe-checkout-step-summary"><div class="jluxe-checkout-step-summary__row"><span data-jluxe-address-summary-text>نشانی تحویل</span><button type="button" data-jluxe-step-go="address">ویرایش آدرس</button></div><div class="jluxe-checkout-step-summary__row"><span data-jluxe-shipping-summary-text>روش ارسال</span><button type="button" data-jluxe-step-go="shipping">ویرایش ارسال</button></div></div>
 					<div id="jluxe-payment-column"><?php woocommerce_checkout_payment(); ?></div>
 				</section>
@@ -65,10 +65,10 @@ jluxe_render_checkout_stepper( $jluxe_initial_step );
 				<?php do_action( 'woocommerce_checkout_before_order_review' ); ?>
 				<div id="order_review" class="woocommerce-checkout-review-order"><?php do_action( 'woocommerce_checkout_order_review' ); ?></div>
 				<?php do_action( 'woocommerce_checkout_after_order_review' ); ?>
-				<div class="jluxe-mobile-step-total" data-jluxe-mobile-step-total><span>مبلغ قابل پرداخت</span><strong data-jluxe-step-total><?php wc_cart_totals_order_total_html(); ?></strong></div>
-				<div class="jluxe-checkout-step-actions" data-jluxe-step-actions="cart"<?php echo 'cart' === $jluxe_initial_step ? '' : ' hidden'; ?>><a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary">بازگشت به فروشگاه</a><button type="button" data-jluxe-step-next="address" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary">ادامه — ورود اطلاعات</button></div>
-				<div class="jluxe-checkout-step-actions" data-jluxe-step-actions="address"<?php echo 'address' === $jluxe_initial_step ? '' : ' hidden'; ?>><button type="button" data-jluxe-step-back-to="cart" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary">بازگشت به سبد خرید</button><button type="button" data-jluxe-step-next="shipping" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary">ادامه — انتخاب روش ارسال</button></div>
-				<div class="jluxe-checkout-step-actions" data-jluxe-step-actions="shipping" hidden><button type="button" data-jluxe-step-back-to="address" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary">بازگشت به مرحله قبل</button><button type="button" data-jluxe-step-next="payment" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary">ادامه — نحوه پرداخت</button></div>
+				<div class="jluxe-mobile-step-total" data-jluxe-mobile-step-total><span><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_total_label', 'مبلغ قابل پرداخت' ) ); ?></span><strong data-jluxe-step-total><?php wc_cart_totals_order_total_html(); ?></strong></div>
+				<div class="jluxe-checkout-step-actions" data-jluxe-step-actions="cart"<?php echo 'cart' === $jluxe_initial_step ? '' : ' hidden'; ?>><a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_return_to_store', 'بازگشت به فروشگاه' ) ); ?></a><button type="button" data-jluxe-step-next="address" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary">ادامه — ورود اطلاعات</button></div>
+				<div class="jluxe-checkout-step-actions" data-jluxe-step-actions="address"<?php echo 'address' === $jluxe_initial_step ? '' : ' hidden'; ?>><button type="button" data-jluxe-step-back-to="cart" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'checkout_back_to_cart_button', 'بازگشت به سبد خرید' ) ); ?></button><button type="button" data-jluxe-step-next="shipping" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary">ادامه — انتخاب روش ارسال</button></div>
+				<div class="jluxe-checkout-step-actions" data-jluxe-step-actions="shipping" hidden><button type="button" data-jluxe-step-back-to="address" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'checkout_back_button', 'بازگشت به مرحله قبل' ) ); ?></button><button type="button" data-jluxe-step-next="payment" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary">ادامه — نحوه پرداخت</button></div>
 				<div id="jluxe-payment-submit" data-jluxe-step-actions="payment" hidden><?php jluxe_render_payment_submit(); ?></div>
 			</aside>
 		</div>

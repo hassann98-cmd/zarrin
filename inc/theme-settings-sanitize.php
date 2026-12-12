@@ -1173,6 +1173,8 @@ function jluxe_sanitize_cart_checkout( array $posted, array $defaults ): array {
 			'summary'                  => sanitize_text_field( $summary ),
 			'description'              => sanitize_textarea_field( $description ),
 			'note'                     => sanitize_text_field( $note ),
+			'icon_background_color'    => $sanitize_color( $method_posted['icon_background_color'] ?? ( $default_method['icon_background_color'] ?? '#FACC15' ), (string) ( $default_method['icon_background_color'] ?? '#FACC15' ) ),
+			'icon_text_color'          => $sanitize_color( $method_posted['icon_text_color'] ?? ( $default_method['icon_text_color'] ?? '#1F2937' ), (string) ( $default_method['icon_text_color'] ?? '#1F2937' ) ),
 			'card_background_color'    => $sanitize_color( $method_posted['card_background_color'] ?? ( $default_method['card_background_color'] ?? '#FFFFFF' ), (string) ( $default_method['card_background_color'] ?? '#FFFFFF' ) ),
 			'card_border_color'        => $sanitize_color( $method_posted['card_border_color'] ?? ( $default_method['card_border_color'] ?? '#F5D1FA' ), (string) ( $default_method['card_border_color'] ?? '#F5D1FA' ) ),
 			'selected_card_background_color' => $sanitize_color( $method_posted['selected_card_background_color'] ?? ( $default_method['selected_card_background_color'] ?? '#FAE8FD' ), (string) ( $default_method['selected_card_background_color'] ?? '#FAE8FD' ) ),

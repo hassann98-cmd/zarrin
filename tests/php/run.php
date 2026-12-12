@@ -2614,8 +2614,14 @@ $r30_defaults = jluxe_theme_settings_defaults();
 $r30_legacy_default = jluxe_migrate_settings_v30( array( 'seo' => array( 'schema_currency_irr' => false, 'schema_currency_irr_explicit' => false ) ) );
 $r30_explicit_off = jluxe_migrate_settings_v30( array( 'seo' => array( 'schema_currency_irr' => false, 'schema_currency_irr_explicit' => true ) ) );
 $r30_sanitized_seo = jluxe_sanitize_seo( array( 'return_policy_days' => 120, 'torob_emalls_meta_enabled' => '1' ), $r30_defaults['seo'] );
-check( 30 === JLUXE_SETTINGS_VERSION && true === $r30_defaults['seo']['schema_currency_irr'] && 7 === $r30_defaults['seo']['return_policy_days'] && true === $r30_defaults['seo']['torob_emalls_meta_enabled'], 'R185.56 SEO defaults enable IRR, seven-day return policy and Iranian marketplace metadata under settings v30' );
+check( 31 === JLUXE_SETTINGS_VERSION && true === $r30_defaults['seo']['schema_currency_irr'] && 7 === $r30_defaults['seo']['return_policy_days'] && true === $r30_defaults['seo']['torob_emalls_meta_enabled'], 'R185.56 SEO defaults enable IRR, seven-day return policy and Iranian marketplace metadata under settings v30' );
 check( true === $r30_legacy_default['seo']['schema_currency_irr'] && false === $r30_explicit_off['seo']['schema_currency_irr'] && 90 === $r30_sanitized_seo['return_policy_days'] && true === $r30_sanitized_seo['torob_emalls_meta_enabled'], 'R185.56 v30 migration upgrades legacy defaults but retains an explicitly saved IRR opt-out and clamps policy days' );
+$r31_defaults = jluxe_theme_settings_defaults();
+$r31_migrated = jluxe_migrate_settings_v31( array( 'cart_checkout' => array( 'copy' => array( 'checkout_step_shipping' => 'تکمیل اطلاعات و پرداخت', 'checkout_back_button' => 'بازگشت', 'checkout_step_cart' => 'عنوان دلخواه' ) ) ) );
+$r31_custom = jluxe_migrate_settings_v31( array( 'cart_checkout' => array( 'copy' => array( 'checkout_step_address' => 'نشانی دلخواه', 'checkout_step_shipping' => 'ارسال ویژه', 'checkout_back_button' => 'برگردید' ) ) ) );
+check( 'اطلاعات و آدرس' === $r31_defaults['cart_checkout']['copy']['checkout_step_address'] && 'روش ارسال' === $r31_defaults['cart_checkout']['copy']['checkout_step_shipping'] && 'بازگشت به مرحله قبل' === $r31_defaults['cart_checkout']['copy']['checkout_back_button'], 'R31 four checkout stage labels and back action are present in defaults' );
+check( 'عنوان دلخواه' === $r31_migrated['cart_checkout']['copy']['checkout_step_cart'] && 'اطلاعات و آدرس' === $r31_migrated['cart_checkout']['copy']['checkout_step_address'] && 'روش ارسال' === $r31_migrated['cart_checkout']['copy']['checkout_step_shipping'] && 'بازگشت به مرحله قبل' === $r31_migrated['cart_checkout']['copy']['checkout_back_button'] && 'ارسال ویژه' === $r31_custom['cart_checkout']['copy']['checkout_step_shipping'] && 'برگردید' === $r31_custom['cart_checkout']['copy']['checkout_back_button'] && 'نشانی دلخواه' === $r31_custom['cart_checkout']['copy']['checkout_step_address'], 'R31 migration adds only a missing address stage and upgrades exact legacy shipping/back labels while preserving custom copy' );
+
 $r18556_seo_source = (string) file_get_contents( ABSPATH . 'inc/seo-geo.php' );
 $r18556_catalog_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/catalog-shop.php' );
 $r18556_product_source = (string) file_get_contents( ABSPATH . 'woocommerce/content-single-product-reference.php' ) . (string) file_get_contents( ABSPATH . 'woocommerce/content-single-product-classic.php' );
@@ -7255,7 +7261,7 @@ $r528_palette_migrated = jluxe_migrate_settings_to_current_version(
 	27
 );
 check(
-	30 === $r528_palette_migrated['version'] &&
+	31 === $r528_palette_migrated['version'] &&
 	'#FFFBEB' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
 	'#D97706' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_border_color'] &&
 	'#FEF3C7' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['note_background_color'] &&
@@ -10559,6 +10565,17 @@ check(
 );
 $_POST = array();
 
+$_POST = array( 'jluxe_billing_full_name' => 'سارا' );
+$r610_name_setting_errors = new class() { public $items = array(); public function add( $code, $message, $data = array() ): void { $this->items[] = array( $code, $message, $data ); } };
+$r610_old_checkout_option = $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] ?? array();
+$GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = array( 'version' => JLUXE_SETTINGS_VERSION, 'cart_checkout' => array( 'require_first_name' => true, 'require_last_name' => false ) );
+jluxe_get_theme_settings( true );
+jluxe_validate_checkout_full_name( array(), $r610_name_setting_errors );
+check( array() === $r610_name_setting_errors->items, 'R610 one-word full name is not rejected by the completeness validator when only one name component is required' );
+$GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = $r610_old_checkout_option;
+jluxe_get_theme_settings( true );
+$_POST = array();
+
 // R610 — a logged-in first-address checkout is stored as a reusable address after successful customer-meta processing.
 $r610_previous_user = $GLOBALS['authenticated_user'] ?? 0;
 $r610_user_id = 456789;
@@ -10908,7 +10925,7 @@ check(
 	false !== strpos( $r308_render_source, 'require_first_name' ) &&
 	false === strpos( $r308_render_source, 'require_postcode_for_post' ) &&
 	false === strpos( $r308_render_source, 'کد پستی برای ارسال پستی اجباری باشد' ) &&
-	false !== strpos( $r308_render_source, 'کد پستی اختیاری است؛ برای ارسال با ادارهٔ پست' ) &&
+	false !== strpos( $r308_render_source, 'استان و شهر همیشه باید انتخاب شوند.' ) &&
 	false === strpos( $r308_render_source, 'checkout_postcode_description' ),
 	'R308 identity/address switches remain configurable, province/city stay required, and postcode stays out of the global required-field toggles with clear pre-selection guidance'
 );
@@ -10984,6 +11001,8 @@ $r279_posted_checkout['shipping_methods']['post']['summary'] = '<b>جزئیات 
 $r279_posted_checkout['shipping_methods']['post']['description'] = "کرایه <script>alert(1)</script> هنگام تحویل";
 $r279_posted_checkout['shipping_methods']['post']['note'] = '<b>ارسال فوری</b>';
 $r279_posted_checkout['shipping_card_radius'] = 22;
+$r279_posted_checkout['shipping_methods']['post']['icon_background_color'] = '#123456';
+$r279_posted_checkout['shipping_methods']['post']['icon_text_color'] = '#654321';
 $r279_posted_checkout['shipping_methods']['post']['card_background_color'] = '#AABBCC';
 $r279_posted_checkout['shipping_methods']['post']['card_border_color'] = '#112233';
 $r279_posted_checkout['shipping_methods']['post']['selected_card_background_color'] = '#DDEEFF';
@@ -11015,6 +11034,8 @@ check(
 );
 check(
 	22 === $r279_clean_checkout['shipping_card_radius'] &&
+	'#123456' === $r279_clean_checkout['shipping_methods']['post']['icon_background_color'] &&
+	'#654321' === $r279_clean_checkout['shipping_methods']['post']['icon_text_color'] &&
 	'#AABBCC' === $r279_clean_checkout['shipping_methods']['post']['card_background_color'] &&
 	'#112233' === $r279_clean_checkout['shipping_methods']['post']['card_border_color'] &&
 	'#DDEEFF' === $r279_clean_checkout['shipping_methods']['post']['selected_card_background_color'] &&
@@ -12717,7 +12738,7 @@ $r422_featured_eligibility =
 	! jluxe_homepage_featured_product_is_available( $r422_backorder ) &&
 	! jluxe_homepage_featured_product_is_available( $r422_variable_without_available_option );
 check(
-	30 === JLUXE_SETTINGS_VERSION &&
+	31 === JLUXE_SETTINGS_VERSION &&
 	'product_grid' === ( $r422_default_featured['type'] ?? '' ) &&
 	'featured' === ( $r422_default_featured['query'] ?? '' ) &&
 	'grid' === ( $r422_default_featured['layout'] ?? '' ) &&

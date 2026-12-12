@@ -52,8 +52,8 @@ uasort(
 		foreach ( $fields as $key => $field ) {
 			if ( 'billing_first_name' === $key ) {
 				?>
-				<p class="form-row form-row-wide validate-required jluxe-checkout-full-name-row" id="billing_full_name_field" data-priority="5">
-					<label for="jluxe_billing_full_name">نام و نام خانوادگی <abbr class="required" title="الزامی">*</abbr></label>
+				<p class="form-row form-row-wide <?php echo $full_name_required ? 'validate-required' : ''; ?> jluxe-checkout-full-name-row" id="billing_full_name_field" data-priority="5">
+					<label for="jluxe_billing_full_name">نام و نام خانوادگی <?php if ( $full_name_required ) : ?><abbr class="required" title="الزامی">*</abbr><?php endif; ?></label>
 					<span class="woocommerce-input-wrapper"><input type="text" class="input-text" name="jluxe_billing_full_name" id="jluxe_billing_full_name" value="<?php echo esc_attr( $full_name ); ?>" placeholder="مثلاً سارا محمدی" autocomplete="name" <?php echo $full_name_required ? 'required aria-required="true"' : 'aria-required="false"'; ?> data-jluxe-full-name="checkout" /></span>
 				</p>
 				<input type="hidden" class="input-hidden" name="billing_first_name" id="billing_first_name" value="<?php echo esc_attr( $first_name ); ?>" autocomplete="given-name" />

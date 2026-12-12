@@ -2086,7 +2086,8 @@ function jluxe_render_cart_checkout_page(): void {
 
 	jluxe_settings_page_shell( 'سبد خرید و تسویه حساب', 'jluxe-cart-checkout', $status, function () use ( $cart, $copy ) {
 		?>
-		<p class="description">متن‌های نمایشیِ پوسته و توضیحاتِ روش‌های ارسال را از این بخش ویرایش کنید. نرخ و محاسبهٔ ارسال همچنان در اختیار WooCommerce است؛ تنظیم اختیاری پایین صفحه می‌تواند برای هر درگاه پرداخت، کارمزد یا تخفیف مستقل به مبلغ سفارش اضافه کند. برای حذف یک عنوان یا متن اختیاری، مقدار آن را خالی کنید؛ متن دکمه‌های اصلی برای حفظ دسترس‌پذیری خالی بماند به برچسب پیش‌فرض برمی‌گردد.</p>
+		<p class="description">متن‌های این بخش برای سبد و جریان چهارمرحله‌ای تسویه‌حساب هستند. نرخ و محاسبهٔ ارسال همچنان در اختیار WooCommerce است؛ تنظیم اختیاری پایین صفحه می‌تواند برای هر درگاه پرداخت، کارمزد یا تخفیف مستقل به مبلغ سفارش اضافه کند.</p>
+		<p class="description">«اشتراک‌گذاری سبد» یک پیوند امن از محتوای فعلی سبد می‌سازد تا بتوان آن را برای شخص دیگری فرستاد؛ قیمت، موجودی و شرایط سفارش هنگام بازکردن پیوند از فروشگاه دوباره بررسی می‌شوند.</p>
 
 		<form method="post">
 			<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
@@ -2113,6 +2114,22 @@ function jluxe_render_cart_checkout_page(): void {
 				<tr><th scope="row"><label for="jluxe-gift-wrap-description">توضیح اختیاری</label></th><td><input id="jluxe-gift-wrap-description" class="large-text" type="text" maxlength="240" name="cart_checkout[gift_wrap_description]" value="<?php echo esc_attr( (string) ( $cart['gift_wrap_description'] ?? '' ) ); ?>" /></td></tr>
 				<tr><th scope="row">کارت یادداشت</th><td><input type="hidden" name="cart_checkout[gift_wrap_note_enabled]" value="0" /><label><input type="checkbox" name="cart_checkout[gift_wrap_note_enabled]" value="1" <?php checked( ! empty( $cart['gift_wrap_note_enabled'] ) ); ?> /> امکان نوشتن متن کارت تا ۲۰۰ نویسه</label></td></tr>
 			</table>
+			<h3>متن‌های مرحلهٔ سبد و حالت خالی</h3>
+			<table class="form-table" role="presentation">
+				<?php foreach ( array(
+					'cart_coupon_label' => array( 'عنوان کد تخفیف در مرحلهٔ سبد', false ),
+					'cart_coupon_placeholder' => array( 'راهنمای ورودی کد تخفیف', false ),
+					'cart_coupon_apply' => array( 'دکمهٔ اعمال کد تخفیف', false ),
+					'cart_empty_title' => array( 'عنوان سبد خالی', false ),
+					'cart_empty_message' => array( 'پیام سفارشیِ سبد خالی', true ),
+					'cart_empty_return' => array( 'دکمهٔ بازگشت از سبد خالی', false ),
+					'cart_total_label' => array( 'برچسب مبلغ در نوار موبایل مراحل ۱ تا ۳', false ),
+					'cart_return_to_store' => array( 'دکمهٔ بازگشت از مرحلهٔ سبد به فروشگاه', false ),
+				) as $key => $field ) { jluxe_render_cart_checkout_copy_row( $copy, $key, $field[0], $field[1] ); } ?>
+			</table>
+			<details class="jluxe-admin-details">
+				<summary>متن‌های کلاسیک صفحهٔ /cart/ و برچسب‌های جایگزین</summary>
+				<p class="description">این متن‌ها برای جدول کلاسیک سبد خرید و مسیرهای جایگزین/بدون جاوااسکریپت نگه‌داری شده‌اند؛ مراحل سفارشی چهارگانه از فیلدهای بالا استفاده می‌کنند.</p>
 			<table class="form-table" role="presentation">
 			<?php
 			$cart_fields = array(
@@ -2121,23 +2138,16 @@ function jluxe_render_cart_checkout_page(): void {
 					'cart_column_quantity'   => array( 'ستون تعداد', false ),
 					'cart_column_total'      => array( 'ستون جمع قیمت', false ),
 					'cart_remove_item'       => array( 'برچسب دسترس‌پذیری حذف محصول', false ),
-					'cart_coupon_label'      => array( 'عنوان کد تخفیف', false ),
-					'cart_coupon_placeholder' => array( 'متن راهنمای کد تخفیف', false ),
-					'cart_coupon_apply'      => array( 'دکمهٔ اعمال تخفیف', false ),
 					'cart_update_button'     => array( 'دکمهٔ بروزرسانی سبد', false ),
 					'cart_subtotal_label'    => array( 'عنوان جمع جزء', false ),
-					'cart_total_label'       => array( 'عنوان مبلغ نهایی', false ),
-					'cart_return_to_store'   => array( 'دکمهٔ بازگشت به فروشگاه', false ),
 					'cart_checkout_button'   => array( 'دکمهٔ ادامه از سبد', false ),
-					'cart_empty_title'       => array( 'عنوان سبد خالی', false ),
-					'cart_empty_message'     => array( 'متن سفارشیِ سبد خالی', true ),
-					'cart_empty_return'      => array( 'دکمهٔ بازگشت از سبد خالی', false ),
 			);
 			foreach ( $cart_fields as $key => $field ) {
 				jluxe_render_cart_checkout_copy_row( $copy, $key, $field[0], $field[1] );
 			}
 			?>
 			</table>
+			</details>
 
 			<h2>تسویه‌حساب</h2>
 			<table class="form-table" role="presentation">
@@ -2155,7 +2165,7 @@ function jluxe_render_cart_checkout_page(): void {
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_payment_warning_enabled', 'هشدار پیش از پرداخت در طرح کلاسیک' ); ?>
 			</table>
 			<h3>فیلدهای اجباریِ تسویه‌حساب</h3>
-			<p class="description">نام، نام خانوادگی، موبایل و آدرس برای بخش‌های صورتحساب و نشانیِ ارسال جداگانه قابل تنظیم‌اند. استان و شهر همیشه باید انتخاب شوند. کد پستی اختیاری است؛ برای ارسال با ادارهٔ پست، شرکت پست برای تحویل مرسوله به کد پستی نیاز دارد.</p>
+			<p class="description">نام و نام خانوادگی در فرم با یک ورودی نمایش داده می‌شوند و به دو فیلد استاندارد WooCommerce نگاشت می‌شوند. اگر هر دو گزینهٔ نام و نام خانوادگی خاموش باشند نام اختیاری است؛ اگر فقط یکی روشن باشد نام تک‌کلمه‌ای پذیرفته می‌شود و فیلد اجباری مربوطه همچنان اعتبارسنجی می‌شود؛ روشن‌بودن هر دو نیازمند نام کامل است. موبایل و آدرس جداگانه قابل تنظیم‌اند؛ استان و شهر همیشه باید انتخاب شوند.</p>
 			<table class="form-table" role="presentation">
 				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_first_name', 'نام' ); ?>
 				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_last_name', 'نام خانوادگی' ); ?>
@@ -2166,9 +2176,10 @@ function jluxe_render_cart_checkout_page(): void {
 				<?php
 			$checkout_fields = array(
 					'checkout_step_cart'                => array( 'مرحلهٔ سبد خرید', false ),
-					'checkout_step_shipping'            => array( 'مرحلهٔ تکمیل اطلاعات و پرداخت', false ),
+					'checkout_step_address'             => array( 'مرحلهٔ اطلاعات و آدرس', false ),
+					'checkout_step_shipping'            => array( 'مرحلهٔ روش ارسال', false ),
+					'checkout_step_payment'             => array( 'مرحلهٔ نحوهٔ پرداخت', false ),
 					'checkout_step_done'                => array( 'مرحلهٔ تأیید سفارش', false ),
-					'checkout_no_js_notice'             => array( 'راهنمای ارسال سفارش بدون جاوااسکریپت', false ),
 					'checkout_billing_heading'          => array( 'عنوان اطلاعات ارسال', false ),
 					'checkout_first_name_label'         => array( 'برچسب نام', false ),
 					'checkout_last_name_label'          => array( 'برچسب نام خانوادگی', false ),
@@ -2191,8 +2202,8 @@ function jluxe_render_cart_checkout_page(): void {
 					'checkout_payment_details_prompt' => array( 'پیام پیش از نمایش روش پرداخت', false ),
 					'checkout_next_button'              => array( 'دکمهٔ رفتن به پرداخت', false ),
 					'checkout_back_to_cart_button'      => array( 'دکمهٔ بازگشت به سبد', false ),
-					'checkout_back_button'              => array( 'دکمهٔ بازگشت به ارسال', false ),
-					'checkout_place_order_button'       => array( 'دکمهٔ پرداخت و ثبت سفارش', false ),
+					'checkout_back_button'              => array( 'دکمهٔ بازگشت به مرحلهٔ قبل (مراحل ارسال و پرداخت)', false ),
+					'checkout_place_order_button'       => array( 'دکمهٔ پرداخت مبلغ', false ),
 					'checkout_order_notes_label'        => array( 'عنوان توضیحات سفارش', false ),
 					'checkout_order_notes_placeholder'  => array( 'راهنمای توضیحات سفارش', false ),
 					'checkout_no_shipping_options'      => array( 'پیام نبود روش ارسال', true ),
@@ -2202,10 +2213,18 @@ function jluxe_render_cart_checkout_page(): void {
 			}
 			?>
 				</table>
+				<details class="jluxe-admin-details">
+					<summary>متن‌های قدیمی و جایگزین بدون JavaScript</summary>
+					<p class="description">این متن‌ها برای نمایش جایگزین یا سازگاری با قالب کلاسیک حفظ شده‌اند و متن اصلی چهار مرحله را تغییر نمی‌دهند.</p>
+					<table class="form-table" role="presentation">
+						<?php jluxe_render_cart_checkout_copy_row( $copy, 'checkout_no_js_notice', 'راهنمای جایگزین بدون JavaScript', false ); ?>
+						<?php jluxe_render_cart_checkout_copy_row( $copy, 'checkout_no_js_back', 'بازگشت جایگزین به سبد خرید', false ); ?>
+					</table>
+				</details>
 
 				<h3>رنگ هشدار و کارت‌های درگاه</h3>
 				<table class="form-table" role="presentation">
-					<?php jluxe_render_cart_checkout_color_field( 'cart_checkout[checkout_payment_warning_background]', 'jluxe-checkout-payment-warning-background', 'پس‌زمینهٔ هشدار خاموش‌کردن VPN', (string) $cart['checkout_payment_warning_background'] ); ?>
+					<?php jluxe_render_cart_checkout_color_field( 'cart_checkout[checkout_payment_warning_background]', 'jluxe-checkout-payment-warning-background', 'پس‌زمینهٔ هشدار VPN پیش از پرداخت', (string) $cart['checkout_payment_warning_background'] ); ?>
 					<?php jluxe_render_cart_checkout_color_field( 'cart_checkout[checkout_payment_warning_text_color]', 'jluxe-checkout-payment-warning-text-color', 'رنگ متن هشدار VPN', (string) $cart['checkout_payment_warning_text_color'] ); ?>
 					<?php jluxe_render_cart_checkout_color_field( 'cart_checkout[payment_card_background]', 'jluxe-payment-card-background', 'پس‌زمینهٔ عادی کارت درگاه‌ها', (string) $cart['payment_card_background'] ); ?>
 					<?php jluxe_render_cart_checkout_color_field( 'cart_checkout[payment_card_selected_background]', 'jluxe-payment-card-selected-background', 'پس‌زمینهٔ کارت درگاه انتخاب‌شده', (string) $cart['payment_card_selected_background'] ); ?>
@@ -2214,7 +2233,7 @@ function jluxe_render_cart_checkout_page(): void {
 				<?php jluxe_render_checkout_payment_adjustments( $cart ); ?>
 
 				<h2>کارت‌ها و توضیحات روش‌های ارسال</h2>
-			<p class="description">کارت‌ها در موبایل به چیدمان عمودی و در صفحه‌های بزرگ به چیدمان دو بخشی تبدیل می‌شوند تا نشان توضیحی از نام و نرخ جدا بماند. انتخاب روش فقط رنگ و کادر همان کارت را عوض می‌کند و علامت تیک به کارت اضافه نمی‌شود. عنوان و مبلغ همچنان از نرخ واقعی WooCommerce می‌آیند؛ این تنظیمات فقط ظاهر را تغییر می‌دهند. توضیحات هر روش زیر همان کارتِ انتخاب‌شده باز می‌شود.</p>
+			<p class="description">این تنظیمات فقط ظاهر و توضیح هر کارت را کنترل می‌کنند؛ نرخ و عنوان روش ارسال از WooCommerce می‌آیند. در موبایل کارت‌ها عمودی و در نمایشگرهای بزرگ دوستونه‌اند. با انتخاب روش، رنگ و کادر همان کارت مشخص می‌شود و توضیحات همان روش زیر کارت باز می‌شود.</p>
 			<table class="form-table" role="presentation">
 				<tr>
 					<th scope="row"><label for="jluxe-shipping-card-radius">گردی گوشهٔ کارت‌ها</label></th>

@@ -15,7 +15,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLUXE_SETTINGS_OPTION = 'jluxe_theme_settings';
-const JLUXE_SETTINGS_VERSION = 30;
+const JLUXE_SETTINGS_VERSION = 31;
 
 /**
  * مهاجرت سبک: گزینه‌های اختصاصی پوسته لازم نیست در alloptions لود شوند.
@@ -412,7 +412,8 @@ function jluxe_theme_settings_defaults(): array {
 				'cart_empty_message'            => '',
 				'cart_empty_return'             => 'بازگشت به فروشگاه',
 				'checkout_step_cart'            => 'سبد خرید',
-				'checkout_step_shipping'        => 'تکمیل اطلاعات و پرداخت',
+				'checkout_step_address'         => 'اطلاعات و آدرس',
+				'checkout_step_shipping'        => 'روش ارسال',
 				'checkout_step_payment'         => 'نحوه پرداخت',
 				'checkout_step_done'            => 'تأیید سفارش',
 				'checkout_no_js_notice'         => 'جاوااسکریپت فعال نیست؛ فرم کامل به‌صورت یک‌صفحه‌ای نمایش داده شده است. پیش از ثبت سفارش، مبلغ را با دکمهٔ «به‌روزرسانی مبلغ» بررسی کنید.',
@@ -439,7 +440,7 @@ function jluxe_theme_settings_defaults(): array {
 				'checkout_payment_details_prompt' => 'برای مشاهدهٔ روش‌های پرداخت، اطلاعات خود را تکمیل کنید.',
 				'checkout_next_button'           => 'نهایی‌سازی سفارش',
 				'checkout_back_to_cart_button'  => 'بازگشت به سبد خرید',
-				'checkout_back_button'          => 'بازگشت',
+				'checkout_back_button'          => 'بازگشت به مرحله قبل',
 				'checkout_place_order_button'   => 'پرداخت مبلغ',
 				'checkout_order_notes_label'    => 'توضیحات سفارش',
 				'checkout_order_notes_placeholder' => 'توضیحی که نیاز است در رابطه با سفارش بیان کنید',
@@ -2789,6 +2790,26 @@ function jluxe_migrate_settings_v30( array $settings ): array {
 	return $settings;
 }
 
+function jluxe_migrate_settings_v31( array $settings ): array {
+	if ( ! isset( $settings['cart_checkout'] ) || ! is_array( $settings['cart_checkout'] ) ) {
+		$settings['cart_checkout'] = array();
+	}
+	if ( ! isset( $settings['cart_checkout']['copy'] ) || ! is_array( $settings['cart_checkout']['copy'] ) ) {
+		$settings['cart_checkout']['copy'] = array();
+	}
+	$copy = &$settings['cart_checkout']['copy'];
+	if ( ! array_key_exists( 'checkout_step_address', $copy ) ) {
+		$copy['checkout_step_address'] = 'اطلاعات و آدرس';
+	}
+	if ( isset( $copy['checkout_step_shipping'] ) && 'تکمیل اطلاعات و پرداخت' === $copy['checkout_step_shipping'] ) {
+		$copy['checkout_step_shipping'] = 'روش ارسال';
+	}
+	if ( isset( $copy['checkout_back_button'] ) && 'بازگشت' === $copy['checkout_back_button'] ) {
+		$copy['checkout_back_button'] = 'بازگشت به مرحله قبل';
+	}
+	return $settings;
+}
+
 function jluxe_migrate_settings_to_current_version( array $settings, int $stored_version ): array {
 	$migrations = array(
 		2 => 'jluxe_migrate_settings_v2',
@@ -2820,6 +2841,7 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
 		28 => 'jluxe_migrate_settings_v28',
 		29 => 'jluxe_migrate_settings_v29',
 		30 => 'jluxe_migrate_settings_v30',
+		31 => 'jluxe_migrate_settings_v31',
 	);
 	foreach ( $migrations as $target_version => $migration ) {
 		if ( $stored_version < $target_version ) {
@@ -3167,6 +3189,11 @@ function jluxe_output_color_variables(): void {
 	}
 	$settings = jluxe_get_theme_settings();
 	$css      = jluxe_generate_color_variables( $settings['colors'] );
+	$checkout = isset( $settings['cart_checkout'] ) && is_array( $settings['cart_checkout'] ) ? $settings['cart_checkout'] : array();
+	$selected_payment_background = isset( $checkout['payment_card_selected_background'] ) ? sanitize_hex_color( (string) $checkout['payment_card_selected_background'] ) : '';
+	if ( $selected_payment_background ) {
+		$css .= ':root{--jluxe-payment-card-selected-background:' . esc_attr( $selected_payment_background ) . ';}';
+	}
 	wp_add_inline_style( 'jluxe-main-0', $css );
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_output_color_variables', 20 );

@@ -439,6 +439,7 @@ function jluxe_render_payment_submit(): void {
 		$order_button_text = 'پرداخت مبلغ'; // Upgrade shipped defaults while preserving store-authored custom copy.
 	}
 	$order_button_text = apply_filters( 'woocommerce_order_button_text', $order_button_text );
+	$back_button_text = jluxe_cart_checkout_required_copy( 'checkout_back_button', 'بازگشت به مرحله قبل' );
 	?>
 	<div class="form-row place-order mt-4">
 		<input type="hidden" name="jluxe_payment_method_touched" value="0" />
@@ -465,7 +466,7 @@ function jluxe_render_payment_submit(): void {
 				<span><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_total_label', 'مبلغ قابل پرداخت' ) ); ?></span>
 				<span class="jluxe-mobile-order-total-value" data-jluxe-mobile-order-total-value><?php wc_cart_totals_order_total_html(); ?></span>
 			</div>
-			<button type="button" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary" data-jluxe-checkout-back data-jluxe-step-back-to="shipping">بازگشت به مرحله قبل</button>
+			<button type="button" class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary" data-jluxe-checkout-back data-jluxe-step-back-to="shipping"><?php echo esc_html( $back_button_text ); ?></button>
 			<div class="jluxe-checkout-place-order-slot">
 				<?php echo apply_filters( 'woocommerce_order_button_html', '<button type="submit" class="jluxe-checkout-action-button jluxe-checkout-action-button--primary" name="woocommerce_checkout_place_order" id="place_order" value="' . esc_attr( $order_button_text ) . '" data-value="' . esc_attr( $order_button_text ) . '">' . esc_html( $order_button_text ) . '</button>' ); // @codingStandardsIgnoreLine ?>
 			</div>
@@ -564,7 +565,15 @@ function jluxe_shipping_method_presentation( $method ): array {
 function jluxe_render_checkout_cart_stage(): void {
 	$cart = function_exists( 'WC' ) ? WC()->cart : null;
 	if ( ! $cart || $cart->is_empty() ) {
-		echo '<div class="jluxe-checkout-cart-empty" data-jluxe-checkout-cart-empty><p>سبد خرید شما خالی است</p><a class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary" href="' . esc_url( jluxe_shop_url() ) . '">بازگشت به فروشگاه</a></div>';
+		$title = jluxe_cart_checkout_required_copy( 'cart_empty_title', 'سبد خرید شما خالی است' );
+		$message = jluxe_cart_checkout_copy( 'cart_empty_message', '' );
+		$return_label = jluxe_cart_checkout_required_copy( 'cart_empty_return', 'بازگشت به فروشگاه' );
+		$show_message = jluxe_cart_checkout_option( 'cart_empty_message_enabled', false );
+		$show_return = jluxe_cart_checkout_option( 'cart_empty_return_enabled', true );
+		echo '<div class="jluxe-checkout-cart-empty" data-jluxe-checkout-cart-empty><h2>' . esc_html( $title ) . '</h2>';
+		if ( $show_message && '' !== trim( $message ) ) { echo '<p>' . esc_html( $message ) . '</p>'; }
+		if ( $show_return ) { echo '<a class="jluxe-checkout-action-button jluxe-checkout-action-button--secondary" href="' . esc_url( jluxe_shop_url() ) . '">' . esc_html( $return_label ) . '</a>'; }
+		echo '</div>';
 		return;
 	}
 	?>
@@ -590,10 +599,10 @@ function jluxe_render_checkout_cart_stage(): void {
 				</article>
 			<?php endforeach; ?>
 		</div>
-		<?php if ( wc_coupons_enabled() ) : ?>
+		<?php if ( wc_coupons_enabled() && jluxe_cart_checkout_option( 'show_cart_coupon', true ) ) : ?>
 			<div class="jluxe-checkout-step-coupon">
-				<label for="jluxe-step-coupon">کد تخفیف</label>
-				<div><input id="jluxe-step-coupon" type="text" data-jluxe-step-coupon autocomplete="off" /><button type="button" data-jluxe-step-apply-coupon>اعمال کد</button></div>
+				<label for="jluxe-step-coupon"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_coupon_label', 'کد تخفیف' ) ); ?></label>
+				<div><input id="jluxe-step-coupon" type="text" placeholder="<?php echo esc_attr( jluxe_cart_checkout_required_copy( 'cart_coupon_placeholder', 'کد تخفیف' ) ); ?>" data-jluxe-step-coupon autocomplete="off" /><button type="button" data-jluxe-step-apply-coupon><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_coupon_apply', 'اعمال کد' ) ); ?></button></div>
 				<ul data-jluxe-step-coupons><?php foreach ( $cart->get_applied_coupons() as $code ) : ?><li><span><?php echo esc_html( wc_format_coupon_code( $code ) ); ?></span><button type="button" data-jluxe-step-remove-coupon="<?php echo esc_attr( $code ); ?>" aria-label="حذف کد تخفیف">حذف</button></li><?php endforeach; ?></ul>
 			</div>
 		<?php endif; ?>
@@ -615,10 +624,10 @@ function jluxe_checkout_cart_empty_html(): string {
 function jluxe_render_checkout_stepper( string $active_id, string $result_status = 'success' ): void {
 	if ( ! jluxe_cart_checkout_option( 'show_stepper', true ) ) { return; }
 	$steps = array(
-		'cart' => 'سبد خرید',
-		'address' => 'اطلاعات و آدرس',
-		'shipping' => 'روش ارسال',
-		'payment' => 'نحوه پرداخت',
+		'cart' => jluxe_cart_checkout_required_copy( 'checkout_step_cart', 'سبد خرید' ),
+		'address' => jluxe_cart_checkout_required_copy( 'checkout_step_address', 'اطلاعات و آدرس' ),
+		'shipping' => jluxe_cart_checkout_required_copy( 'checkout_step_shipping', 'روش ارسال' ),
+		'payment' => jluxe_cart_checkout_required_copy( 'checkout_step_payment', 'نحوه پرداخت' ),
 	);
 	$is_done_page = 'done' === $active_id;
 	$active_index = $is_done_page ? 4 : array_search( $active_id, array_keys( $steps ), true );
@@ -1448,7 +1457,9 @@ function jluxe_validate_checkout_full_name( array $data, $errors ): void {
 	}
 	$raw_name = sanitize_text_field( wp_unslash( (string) $_POST['jluxe_billing_full_name'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 	list( $first_name, $last_name ) = jluxe_split_checkout_full_name( $raw_name );
-	if ( '' !== trim( $raw_name ) && ( '' === $first_name || '' === $last_name ) ) {
+	$require_first_name = (bool) jluxe_get_setting( 'cart_checkout.require_first_name', true );
+	$require_last_name  = (bool) jluxe_get_setting( 'cart_checkout.require_last_name', true );
+	if ( $require_first_name && $require_last_name && '' !== trim( $raw_name ) && ( '' === $first_name || '' === $last_name ) ) {
 		$errors->add( 'jluxe_full_name_required', 'لطفاً نام و نام خانوادگی کامل را وارد کنید.', array( 'id' => 'jluxe_billing_full_name' ) );
 	}
 }

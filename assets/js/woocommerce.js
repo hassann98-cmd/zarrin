@@ -6973,6 +6973,7 @@ function jluxeEnhanceShopSort(root) {
 
 	function updateCheckoutStepper() {
 		if (!checkoutRoot) return;
+		checkoutRoot.setAttribute("data-jluxe-current-step", currentCheckoutStep);
 		checkoutRoot.querySelectorAll("[data-jluxe-step-panel]").forEach(function (panel) {
 			panel.hidden = panel.getAttribute("data-jluxe-step-panel") !== currentCheckoutStep;
 		});
