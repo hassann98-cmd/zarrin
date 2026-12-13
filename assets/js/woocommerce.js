@@ -1542,6 +1542,10 @@ function jluxeSyncVariationAvailability(form) {
 	var raw = form.getAttribute("data-product_variations") || "[]";
 	var variations;
 	try { variations = JSON.parse(raw) || []; } catch (e) { variations = []; }
+	var hideOutOfStock = form.getAttribute("data-jluxe-hide-oos-variations") === "1";
+	if (hideOutOfStock && (!Array.isArray(variations) || !variations.length)) {
+		try { variations = JSON.parse(form.getAttribute("data-jluxe-stock-variations") || "[]") || []; } catch (e) { variations = []; }
+	}
 	if (!Array.isArray(variations) || !variations.length) { return; }
 
 	/* R68: کلیدِ ویژگی در data-product_variations و name ی select هر دو
@@ -1581,6 +1585,7 @@ function jluxeSyncVariationAvailability(form) {
 			});
 			optionValues[select.name + "|" + opt.value] = selectable;
 			opt.disabled = !selectable;
+			if (hideOutOfStock) { opt.hidden = !selectable; }
 		});
 		optionValuesBySelect[select.name] = optionValues;
 
@@ -1596,6 +1601,7 @@ function jluxeSyncVariationAvailability(form) {
 				=== true فقط وقتی واقعاً موجود است. */
 				var selectable = optionValues[select.name + "|" + value] === true;
 				btn.disabled = !selectable;
+				if (hideOutOfStock) { btn.hidden = !selectable; }
 				btn.classList.toggle("jluxe-swatch-disabled", !selectable);
 				if (!selectable) { btn.removeAttribute("data-active"); }
 			});
@@ -1617,6 +1623,7 @@ function jluxeSyncVariationAvailability(form) {
 			var value = pill.getAttribute("data-value") || "";
 			var selectable = optionValues[select.name + "|" + value] === true;
 			pill.disabled = !selectable;
+			if (hideOutOfStock) { pill.hidden = !selectable; }
 			pill.setAttribute("aria-disabled", selectable ? "false" : "true");
 			pill.classList.toggle("is-disabled", !selectable);
 			pill.title = pill.textContent.trim() + (selectable ? "" : " (ناموجود)");

@@ -15,7 +15,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLUXE_SETTINGS_OPTION = 'jluxe_theme_settings';
-const JLUXE_SETTINGS_VERSION = 31;
+const JLUXE_SETTINGS_VERSION = 32;
 
 /**
  * مهاجرت سبک: گزینه‌های اختصاصی پوسته لازم نیست در alloptions لود شوند.
@@ -336,6 +336,8 @@ function jluxe_theme_settings_defaults(): array {
 			// آرشیو اصلی فروشگاه/تاکسونومی محصول و محصولات مرتبط طبق R337
 			// همیشه موجودی و سپس post_date نزولی را رعایت می‌کنند، مستقل از این گزینه.
 			'out_of_stock_last'          => true,
+			'hide_out_of_stock_price'     => false,
+			'hide_out_of_stock_variations' => false,
 			// تبِ «دانلودها» توی سایدبارِ حساب کاربری همیشه از خودِ ووکامرس
 			// میاد، حتی وقتی سایت هیچ محصولِ دانلودی‌ای نمی‌فروشه — یعنی یک
 			// تبِ همیشه‌خالی/بی‌فایده (باگِ واقعیِ گزارش‌شده). این سوییچ
@@ -2810,6 +2812,18 @@ function jluxe_migrate_settings_v31( array $settings ): array {
 	return $settings;
 }
 
+function jluxe_migrate_settings_v32( array $settings ): array {
+	if ( ! isset( $settings['shop'] ) || ! is_array( $settings['shop'] ) ) {
+		$settings['shop'] = array();
+	}
+	foreach ( array( 'hide_out_of_stock_price', 'hide_out_of_stock_variations' ) as $key ) {
+		if ( ! array_key_exists( $key, $settings['shop'] ) ) {
+			$settings['shop'][ $key ] = false;
+		}
+	}
+	return $settings;
+}
+
 function jluxe_migrate_settings_to_current_version( array $settings, int $stored_version ): array {
 	$migrations = array(
 		2 => 'jluxe_migrate_settings_v2',
@@ -2842,6 +2856,7 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
 		29 => 'jluxe_migrate_settings_v29',
 		30 => 'jluxe_migrate_settings_v30',
 		31 => 'jluxe_migrate_settings_v31',
+		32 => 'jluxe_migrate_settings_v32',
 	);
 	foreach ( $migrations as $target_version => $migration ) {
 		if ( $stored_version < $target_version ) {

@@ -1067,6 +1067,8 @@ function jluxe_sanitize_shop( array $posted, array $defaults ): array {
 		'columns_tablet'             => max( 2, min( 4, absint( $posted['columns_tablet'] ?? $defaults['columns_tablet'] ) ) ),
 		'columns_mobile'             => max( 1, min( 3, absint( $posted['columns_mobile'] ?? $defaults['columns_mobile'] ) ) ),
 		'out_of_stock_last'            => ! empty( $posted['out_of_stock_last'] ),
+		'hide_out_of_stock_price'       => ! empty( $posted['hide_out_of_stock_price'] ),
+		'hide_out_of_stock_variations'  => ! empty( $posted['hide_out_of_stock_variations'] ),
 		'show_account_downloads_tab' => ! empty( $posted['show_account_downloads_tab'] ),
 		'mini_cart_show_coupon'        => ! empty( $posted['mini_cart_show_coupon'] ),
 		'mini_cart_show_free_shipping' => ! empty( $posted['mini_cart_show_free_shipping'] ),

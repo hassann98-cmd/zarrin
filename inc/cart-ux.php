@@ -61,7 +61,7 @@ function jluxe_ajax_variation_picker(): void {
 
 	ob_start();
 	?>
-	<form class="variations_form cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype="multipart/form-data" data-product_id="<?php echo absint( $product->get_id() ); ?>" data-product_variations="<?php echo wc_esc_json( wp_json_encode( $available_variations ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>">
+	<form class="variations_form cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype="multipart/form-data" data-product_id="<?php echo absint( $product->get_id() ); ?>" data-product_variations="<?php echo wc_esc_json( wp_json_encode( $available_variations ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>" data-jluxe-hide-oos-variations="<?php echo jluxe_hide_out_of_stock_variations_enabled() ? '1' : '0'; ?>" data-jluxe-stock-variations="<?php echo esc_attr( jluxe_in_stock_variation_stock_map_json( $product ) ); ?>">
 		<?php if ( empty( $available_variations ) && false !== $available_variations ) : ?>
 			<p class="rounded-xl bg-muted px-3 py-2.5 text-center text-small font-medium text-text-secondary">این محصول در حال حاضر ناموجود است</p>
 		<?php else : ?>

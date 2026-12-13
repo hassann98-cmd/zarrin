@@ -1591,7 +1591,7 @@ test("the address step hides the order summary without removing checkout actions
   assert.match(compiledCheckout, /setAttribute\(`data-jluxe-current-step`/);
 });
 
-test("1.8.64 checkout amount, full-name validation, and legacy settings stay aligned", () => {
+test("checkout amount, full-name validation, and legacy settings stay aligned", () => {
   const fields = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
   const billing = fs.readFileSync(new URL("../woocommerce/checkout/form-billing.php", import.meta.url), "utf8");
   const sanitizer = fs.readFileSync(new URL("../inc/theme-settings-sanitize.php", import.meta.url), "utf8");

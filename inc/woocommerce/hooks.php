@@ -80,7 +80,13 @@ add_filter( 'wc_price', 'jluxe_fa_digits_wc_price' );
 
 add_filter( 'wc_price', 'jluxe_amount_first_wc_price', 20 );
 
+add_filter( 'woocommerce_get_price_html', 'jluxe_hide_unavailable_product_price_html', 98, 2 );
+
 add_filter( 'woocommerce_get_price_html', 'jluxe_amount_first_price_html', 99 );
+
+add_filter( 'woocommerce_variation_is_visible', 'jluxe_hide_unavailable_variation', 99, 4 );
+
+add_filter( 'woocommerce_dropdown_variation_attribute_options_args', 'jluxe_filter_variation_dropdown_options', 20 );
 
 add_filter( 'woocommerce_variation_price_html', 'jluxe_amount_first_price_html', 99 );
 

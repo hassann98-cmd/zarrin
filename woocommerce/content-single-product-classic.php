@@ -451,7 +451,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 
 		<?php if ( $jluxe_is_variable ) : ?>
 			<?php $cp3_variations_json = wc_esc_json( wp_json_encode( $jluxe_available_variations ) ); ?>
-			<form class="variations_form cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype="multipart/form-data" data-product_id="<?php echo absint( $product->get_id() ); ?>" data-product_variations="<?php echo $cp3_variations_json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>" data-cp3-low-stock-initial-quantity="<?php echo null !== $cp3_stock_qty ? esc_attr( (string) $cp3_stock_qty ) : ''; ?>">
+			<form class="variations_form cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype="multipart/form-data" data-product_id="<?php echo absint( $product->get_id() ); ?>" data-product_variations="<?php echo $cp3_variations_json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>" data-cp3-low-stock-initial-quantity="<?php echo null !== $cp3_stock_qty ? esc_attr( (string) $cp3_stock_qty ) : ''; ?>" data-jluxe-hide-oos-variations="<?php echo jluxe_hide_out_of_stock_variations_enabled() ? '1' : '0'; ?>" data-jluxe-stock-variations="<?php echo esc_attr( jluxe_in_stock_variation_stock_map_json( $product ) ); ?>">
 		<?php endif; ?>
 
 		<div class="cp3-card">

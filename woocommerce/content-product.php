@@ -28,7 +28,8 @@ $out_of_stock = $is_variable
 	: ! $product->is_in_stock();
 $regular_price = (float) $product->get_regular_price();
 $sale_price    = (float) $product->get_sale_price();
-$has_discount  = ! $is_variable && $product->is_on_sale() && $sale_price > 0 && $sale_price < $regular_price;
+$jluxe_hide_card_price = $out_of_stock && function_exists( 'jluxe_hide_out_of_stock_price_enabled' ) && jluxe_hide_out_of_stock_price_enabled();
+$has_discount  = ! $jluxe_hide_card_price && ! $is_variable && $product->is_on_sale() && $sale_price > 0 && $sale_price < $regular_price;
 $variable_card_price = null;
 if ( $is_variable && method_exists( $product, 'get_variation_prices' ) ) {
 	$variation_prices = $product->get_variation_prices( true );
@@ -40,7 +41,7 @@ if ( $is_variable && method_exists( $product, 'get_variation_prices' ) ) {
 		$variable_card_price = (float) min( $positive_prices );
 	}
 }
-$card_current_price = $has_discount ? $sale_price : ( $is_variable ? $variable_card_price : $regular_price );
+$card_current_price = $jluxe_hide_card_price ? null : ( $has_discount ? $sale_price : ( $is_variable ? $variable_card_price : $regular_price ) );
 $discount_pct  = $has_discount ? (int) round( 100 - ( $sale_price / $regular_price ) * 100 ) : 0;
 $rating        = (float) $product->get_average_rating();
 $review_count  = (int) $product->get_review_count();

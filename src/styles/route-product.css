@@ -2729,3 +2729,6 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-
   color: hsl(var(--foreground)) !important;
   box-shadow: none !important;
 }
+
+/* Ensure dynamically unavailable variation choices do not remain visible. */
+.variations_form[data-jluxe-hide-oos-variations="1"] [hidden]{display:none!important}

@@ -1881,6 +1881,10 @@ function jluxe_render_shop_page(): void {
 						<p class="description">آرشیو اصلی فروشگاه، برند، دسته‌بندی و ویژگی، و نیز محصولات مرتبط، همیشه ابتدا موجودها را نشان می‌دهند و در هر گروه جدیدترین محصول جلوتر است؛ این ترتیب ثابت به این گزینه وابسته نیست.</p>
 					</td>
 				</tr>
+				<tr><th scope="row">نمایش محصولات ناموجود</th><td>
+					<label><input type="checkbox" name="shop[hide_out_of_stock_price]" value="1" <?php checked( ! empty( $shop['hide_out_of_stock_price'] ) ); ?> /> پنهان کردن قیمت محصولات ناموجود</label><br />
+					<label><input type="checkbox" name="shop[hide_out_of_stock_variations]" value="1" <?php checked( ! empty( $shop['hide_out_of_stock_variations'] ) ); ?> /> پنهان کردن متغیرهای ناموجود</label>
+				</td></tr>
 				<tr>
 					<th scope="row"><label for="jluxe-cols-desktop">تعداد ستون — دسکتاپ</label></th>
 					<td><input type="number" id="jluxe-cols-desktop" name="shop[columns_desktop]" value="<?php echo esc_attr( $shop['columns_desktop'] ); ?>" min="2" max="6" class="small-text" /></td>

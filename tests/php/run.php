@@ -2614,13 +2614,26 @@ $r30_defaults = jluxe_theme_settings_defaults();
 $r30_legacy_default = jluxe_migrate_settings_v30( array( 'seo' => array( 'schema_currency_irr' => false, 'schema_currency_irr_explicit' => false ) ) );
 $r30_explicit_off = jluxe_migrate_settings_v30( array( 'seo' => array( 'schema_currency_irr' => false, 'schema_currency_irr_explicit' => true ) ) );
 $r30_sanitized_seo = jluxe_sanitize_seo( array( 'return_policy_days' => 120, 'torob_emalls_meta_enabled' => '1' ), $r30_defaults['seo'] );
-check( 31 === JLUXE_SETTINGS_VERSION && true === $r30_defaults['seo']['schema_currency_irr'] && 7 === $r30_defaults['seo']['return_policy_days'] && true === $r30_defaults['seo']['torob_emalls_meta_enabled'], 'R185.56 SEO defaults enable IRR, seven-day return policy and Iranian marketplace metadata under settings v30' );
+check( 32 === JLUXE_SETTINGS_VERSION && true === $r30_defaults['seo']['schema_currency_irr'] && 7 === $r30_defaults['seo']['return_policy_days'] && true === $r30_defaults['seo']['torob_emalls_meta_enabled'], 'R185.56 SEO defaults enable IRR, seven-day return policy and Iranian marketplace metadata under settings v30' );
 check( true === $r30_legacy_default['seo']['schema_currency_irr'] && false === $r30_explicit_off['seo']['schema_currency_irr'] && 90 === $r30_sanitized_seo['return_policy_days'] && true === $r30_sanitized_seo['torob_emalls_meta_enabled'], 'R185.56 v30 migration upgrades legacy defaults but retains an explicitly saved IRR opt-out and clamps policy days' );
 $r31_defaults = jluxe_theme_settings_defaults();
 $r31_migrated = jluxe_migrate_settings_v31( array( 'cart_checkout' => array( 'copy' => array( 'checkout_step_shipping' => 'تکمیل اطلاعات و پرداخت', 'checkout_back_button' => 'بازگشت', 'checkout_step_cart' => 'عنوان دلخواه' ) ) ) );
 $r31_custom = jluxe_migrate_settings_v31( array( 'cart_checkout' => array( 'copy' => array( 'checkout_step_address' => 'نشانی دلخواه', 'checkout_step_shipping' => 'ارسال ویژه', 'checkout_back_button' => 'برگردید' ) ) ) );
 check( 'اطلاعات و آدرس' === $r31_defaults['cart_checkout']['copy']['checkout_step_address'] && 'روش ارسال' === $r31_defaults['cart_checkout']['copy']['checkout_step_shipping'] && 'بازگشت به مرحله قبل' === $r31_defaults['cart_checkout']['copy']['checkout_back_button'], 'R31 four checkout stage labels and back action are present in defaults' );
 check( 'عنوان دلخواه' === $r31_migrated['cart_checkout']['copy']['checkout_step_cart'] && 'اطلاعات و آدرس' === $r31_migrated['cart_checkout']['copy']['checkout_step_address'] && 'روش ارسال' === $r31_migrated['cart_checkout']['copy']['checkout_step_shipping'] && 'بازگشت به مرحله قبل' === $r31_migrated['cart_checkout']['copy']['checkout_back_button'] && 'ارسال ویژه' === $r31_custom['cart_checkout']['copy']['checkout_step_shipping'] && 'برگردید' === $r31_custom['cart_checkout']['copy']['checkout_back_button'] && 'نشانی دلخواه' === $r31_custom['cart_checkout']['copy']['checkout_step_address'], 'R31 migration adds only a missing address stage and upgrades exact legacy shipping/back labels while preserving custom copy' );
+
+$r32_defaults = jluxe_theme_settings_defaults();
+$r32_legacy = jluxe_migrate_settings_v32( array( 'shop' => array( 'out_of_stock_last' => true ) ) );
+$r32_explicit = jluxe_migrate_settings_v32( array( 'shop' => array( 'hide_out_of_stock_price' => true, 'hide_out_of_stock_variations' => true ) ) );
+$r32_sanitized = jluxe_sanitize_shop( array( 'hide_out_of_stock_price' => '1' ), $r32_defaults['shop'] );
+check( 32 === JLUXE_SETTINGS_VERSION && false === $r32_defaults['shop']['hide_out_of_stock_price'] && false === $r32_defaults['shop']['hide_out_of_stock_variations'], 'R32 both out-of-stock visibility settings default off' );
+check( false === $r32_legacy['shop']['hide_out_of_stock_price'] && false === $r32_legacy['shop']['hide_out_of_stock_variations'] && true === $r32_explicit['shop']['hide_out_of_stock_price'] && true === $r32_explicit['shop']['hide_out_of_stock_variations'], 'R32 migration initializes missing flags without overwriting saved choices' );
+check( true === $r32_sanitized['hide_out_of_stock_price'] && false === $r32_sanitized['hide_out_of_stock_variations'], 'R32 shop sanitizer accepts checked setting and clears an unchecked checkbox' );
+$r32_woo_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/product-single.php' );
+$r32_hooks_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/hooks.php' );
+$r32_card_source = (string) file_get_contents( ABSPATH . 'woocommerce/content-product.php' );
+check( strpos( $r32_woo_source, 'function jluxe_storefront_setting_enabled' ) !== false && strpos( $r32_woo_source, 'wp_doing_cron' ) !== false && strpos( $r32_woo_source, "'jluxe_variation_picker'" ) !== false && strpos( $r32_hooks_source, 'jluxe_hide_unavailable_product_price_html' ) !== false && strpos( $r32_hooks_source, 'woocommerce_variation_is_visible' ) !== false, 'R32 storefront controls exclude admin/cron, allow the public quick-picker and hook only price/variation presentation' );
+check( strpos( $r32_card_source, '$jluxe_hide_card_price' ) !== false && strpos( $r32_woo_source, 'jluxe_in_stock_variation_attribute_options' ) !== false && strpos( $r32_woo_source, 'jluxe_hide_unavailable_variation' ) !== false, 'R32 unavailable cards, swatches, dropdown options and AJAX-visible variations follow the new opt-in settings' );
 
 $r18556_seo_source = (string) file_get_contents( ABSPATH . 'inc/seo-geo.php' );
 $r18556_catalog_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/catalog-shop.php' );
@@ -7261,7 +7274,7 @@ $r528_palette_migrated = jluxe_migrate_settings_to_current_version(
 	27
 );
 check(
-	31 === $r528_palette_migrated['version'] &&
+	32 === $r528_palette_migrated['version'] &&
 	'#FFFBEB' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
 	'#D97706' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_border_color'] &&
 	'#FEF3C7' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['note_background_color'] &&
@@ -12738,7 +12751,7 @@ $r422_featured_eligibility =
 	! jluxe_homepage_featured_product_is_available( $r422_backorder ) &&
 	! jluxe_homepage_featured_product_is_available( $r422_variable_without_available_option );
 check(
-	31 === JLUXE_SETTINGS_VERSION &&
+	32 === JLUXE_SETTINGS_VERSION &&
 	'product_grid' === ( $r422_default_featured['type'] ?? '' ) &&
 	'featured' === ( $r422_default_featured['query'] ?? '' ) &&
 	'grid' === ( $r422_default_featured['layout'] ?? '' ) &&
