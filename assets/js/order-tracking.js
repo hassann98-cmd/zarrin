@@ -11,6 +11,8 @@
     پست: { url: "https://tracking.post.ir/?id=%CODE%", color: "#fcba24" },
     تیپاکس: { url: "https://tipaxco.com/en/tracking", color: "#0ea5e9" },
     چاپار: { url: "https://www.chaparnet.com/track/%CODE%", color: "#16a34a" },
+    ماهکس: { url: "https://mahax.com/tracking", color: "#475569" },
+    دکاپست: { url: "https://dekapost.com/", color: "#334155" },
   };
 
   function init() {

@@ -721,7 +721,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 							<span><bdi data-cp3-stock-quantity><?php echo esc_html( jluxe_fa_digits( $cp3_stock_qty ) ); ?></bdi> عدد موجود</span>
 						</div>
 					<?php endif; ?>
-					<?php if ( $jluxe_is_variable && ! empty( $jluxe_variation_attributes ) ) : ?>
+					<?php if ( $jluxe_is_variable && ! empty( $jluxe_variation_attributes ) && !( jluxe_hide_out_of_stock_variations_enabled() && $cp3_no_available_variation ) ) : ?>
 						<div class="reference-mobile-variation-options" data-reference-variation-options>
 						<?php
 						/* دو باگِ واقعیِ گزارش‌شده این‌جا رفع می‌شود:
@@ -750,6 +750,10 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 						<?php $cp3_attr_index = 0; ?>
 						<?php /* R138: پیش‌فرض‌های مؤثر در بالای قالب یک‌بار محاسبه و بین گزینه‌ها و قیمت مشترک شده‌اند. */ ?>
 						<?php foreach ( $jluxe_variation_attributes as $cp3_attr_name => $cp3_attr_options ) : ?>
+						<?php
+						$cp3_attr_options = jluxe_in_stock_variation_attribute_options( $product, (string) $cp3_attr_name, (array) $cp3_attr_options );
+						if ( jluxe_hide_out_of_stock_variations_enabled() && empty( $cp3_attr_options ) ) { continue; }
+						?>
 							<?php
 							/* R65: تنوعِ ناموجود غیرقابلِ انتخاب — همان قراردادِ سواچ‌ها؛
 							   گزینهٔ فقط-ناموجود با is-disabled رندر می‌شود (حذف نمی‌شود). */

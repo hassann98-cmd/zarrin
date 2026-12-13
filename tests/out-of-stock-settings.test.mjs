@@ -22,7 +22,7 @@ test('out-of-stock visibility settings are opt-in, versioned, and connected to s
   assert.match(render, /پنهان کردن قیمت محصولات ناموجود/);
   assert.match(render, /پنهان کردن متغیرهای ناموجود/);
   assert.match(frontend, /wp_doing_cron/);
-  assert.match(frontend, /function jluxe_filter_variation_dropdown_options/);
+  assert.match(frontend, /function jluxe_in_stock_variation_stock_map/);
   assert.match(hooks, /woocommerce_dropdown_variation_attribute_options_args/);
   assert.match(hooks, /woocommerce_variation_is_visible/);
   assert.match(card, /\$jluxe_hide_card_price/);
@@ -30,4 +30,33 @@ test('out-of-stock visibility settings are opt-in, versioned, and connected to s
   assert.match(js, /opt\.hidden = !selectable/);
   assert.match(js, /btn\.hidden = !selectable/);
   assert.match(js, /pill\.hidden = !selectable/);
+});
+
+test('1.8.67 fixes search, availability parity, empty variation labels, layouts, CSS and mobile price label', () => {
+  const frontend = read('inc/woocommerce/product-single.php');
+  const classic = read('woocommerce/content-single-product-classic.php');
+  const reference = read('woocommerce/content-single-product-reference.php');
+  const product = read('woocommerce/content-single-product.php');
+  const css = read('src/styles/route-product.css');
+  const style = read('style.css');
+  const readme = read('README.md');
+  const pkg = JSON.parse(read('package.json'));
+  const lock = JSON.parse(read('package-lock.json'));
+
+  assert.match(frontend, /array\( 'jluxe_variation_picker', 'jluxe_search' \)/);
+  assert.match(frontend, /! jluxe_variable_variation_is_available\( \$variation \)/);
+  assert.match(frontend, /jluxe_hide_out_of_stock_variations_enabled\(\) && empty\( \$attr_options \) \) \{ continue; \}/);
+  for (const source of [classic, reference]) {
+    assert.match(source, /jluxe_hide_out_of_stock_variations_enabled\(\) && \$cp3_no_available_variation/);
+    assert.match(source, /jluxe_in_stock_variation_attribute_options\( \$product, \(string\) \$cp3_attr_name, \(array\) \$cp3_attr_options \)/);
+    assert.match(source, /empty\( \$cp3_attr_options \) \) \{ continue; \}/);
+  }
+  assert.match(css, /:is\(\[hidden\], \.cp3-pill\.is-disabled, \.jluxe-swatch-disabled\)\s*\{\s*display:\s*none\s*!important;/);
+  assert.match(product, /\$jluxe_mobile_stock_status\['state'\].*\$jluxe_has_initial_variation/s);
+  assert.match(product, /! \$jluxe_is_variable && '' !== trim\( \(string\) \$product->get_price_html\(\) \)/);
+  assert.match(style, /^Version: 1\.8\.67$/m);
+  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.67\*\*/);
+  assert.equal(pkg.version, '1.8.67');
+  assert.equal(lock.version, '1.8.67');
+  assert.equal(lock.packages[''].version, '1.8.67');
 });

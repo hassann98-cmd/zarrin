@@ -48,7 +48,7 @@
     "src": "src/assets/fonts/IRANYekanMobileRegular.woff2"
   },
   "src/islands/AiAssistant.js": {
-    "file": "assets/AiAssistant-D3NYFVqT.js",
+    "file": "assets/AiAssistant-DAkfPXr3.js",
     "name": "AiAssistant",
     "src": "src/islands/AiAssistant.js",
     "isDynamicEntry": true,
@@ -58,7 +58,7 @@
       "_send-DAjRqKNw.js"
     ],
     "css": [
-      "assets/AiAssistant-BvTjYJer.css"
+      "assets/AiAssistant-dhQK2uzs.css"
     ]
   },
   "src/islands/AuthPage.jsx": {
@@ -191,7 +191,7 @@
     ]
   },
   "src/main.js": {
-    "file": "assets/main-BPVIKweE.js",
+    "file": "assets/main-DXTljmnf.js",
     "name": "main",
     "src": "src/main.js",
     "isEntry": true,
@@ -252,7 +252,7 @@
     "isEntry": true
   },
   "src/styles/route-account-auth.css": {
-    "file": "assets/route-account-auth-DG4Pg-bM.css",
+    "file": "assets/route-account-auth-CuiB8EIf.css",
     "name": "route-account-auth",
     "names": [
       "route-account-auth.css"
@@ -279,7 +279,7 @@
     "isEntry": true
   },
   "src/styles/route-product.css": {
-    "file": "assets/route-product-CzjkpJ-6.css",
+    "file": "assets/route-product-CBVO7X3n.css",
     "name": "route-product",
     "names": [
       "route-product.css"

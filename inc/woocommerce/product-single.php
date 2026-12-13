@@ -53,8 +53,9 @@ function jluxe_storefront_setting_enabled( string $key ): bool {
 		return false;
 	}
 	if ( function_exists( 'is_admin' ) && is_admin() ) {
+		$public_ajax_actions = array( 'jluxe_variation_picker', 'jluxe_search' );
 		$picker_ajax = function_exists( 'wp_doing_ajax' ) && wp_doing_ajax()
-			&& isset( $_REQUEST['action'] ) && 'jluxe_variation_picker' === sanitize_key( (string) $_REQUEST['action'] );
+			&& isset( $_REQUEST['action'] ) && in_array( sanitize_key( (string) $_REQUEST['action'] ), $public_ajax_actions, true );
 		if ( ! $picker_ajax ) { return false; }
 	}
 	return function_exists( 'jluxe_get_setting' ) && (bool) jluxe_get_setting( 'shop.' . $key, false );
@@ -77,7 +78,7 @@ function jluxe_in_stock_variation_stock_map( WC_Product $product ): array {
 	$map = array();
 	foreach ( (array) $product->get_children() as $child_id ) {
 		$variation = wc_get_product( $child_id );
-		if ( ! $variation || ! $variation->is_type( 'variation' ) || ! $variation->is_in_stock() ) { continue; }
+		if ( ! $variation || ! $variation->is_type( 'variation' ) || ! jluxe_variable_variation_is_available( $variation ) ) { continue; }
 		$attributes = array();
 		foreach ( (array) $variation->get_variation_attributes() as $key => $value ) {
 			$name = jluxe_normalize_variable_attribute_name( (string) $key );
@@ -128,7 +129,7 @@ function jluxe_hide_unavailable_product_price_html( string $html, $product ): st
 function jluxe_hide_unavailable_variation( $visible, $variation_id, $product_id, $variation = null ) {
 	if ( ! jluxe_hide_out_of_stock_variations_enabled() ) { return $visible; }
 	if ( ! $variation instanceof WC_Product ) { $variation = wc_get_product( $variation_id ); }
-	return $variation instanceof WC_Product && ! $variation->is_in_stock() ? false : $visible;
+	return $variation instanceof WC_Product && ! jluxe_variable_variation_is_available( $variation ) ? false : $visible;
 }
 
 function jluxe_filter_variation_dropdown_options( array $args ): array {
@@ -1512,6 +1513,7 @@ function jluxe_render_variation_swatches( WC_Product $product, array $variation_
 
 	foreach ( $variation_attributes as $attr_name => $attr_options ) {
 		$attr_options       = jluxe_in_stock_variation_attribute_options( $product, (string) $attr_name, (array) $attr_options );
+		if ( jluxe_hide_out_of_stock_variations_enabled() && empty( $attr_options ) ) { continue; }
 		$attr_name          = jluxe_normalize_variable_attribute_name( (string) $attr_name );
 		$attr_label         = wc_attribute_label( rawurldecode( $attr_name ) );
 		$select_id          = sanitize_title( $attr_name );

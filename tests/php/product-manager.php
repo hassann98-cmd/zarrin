@@ -294,7 +294,7 @@ product_manager_check(
 	isset( $GLOBALS['scripts']['jluxe-product-manager'], $GLOBALS['styles']['jluxe-product-manager'] ) &&
 	isset( $GLOBALS['inline_styles']['jluxe-product-manager'][0] ) &&
 	false !== strpos( $GLOBALS['inline_styles']['jluxe-product-manager'][0], '#jluxe-product-manager{' ) &&
-	false !== strpos( $GLOBALS['inline_styles']['jluxe-product-manager'][0], '--pm-primary:var(--jluxe-primary)' ) &&
+	false !== strpos( $GLOBALS['inline_styles']['jluxe-product-manager'][0], '--pm-primary:var(--jluxe-primary,#1d4ed8)' ) &&
 	isset( $GLOBALS['localized']['jluxeProductManager']['nonce'] ) &&
 	true === $GLOBALS['localized']['jluxeProductManager']['canUpload'] && ! empty( $GLOBALS['product_manager_media_enqueued'] ) &&
 	'product_brand' === $GLOBALS['localized']['jluxeProductManager']['brandTaxonomy'] &&
@@ -778,4 +778,15 @@ product_manager_check(
 	'variable-product synchronization uses WooCommerce CRUD even when no child variation changed'
 );
 
+$bulk_price_source = file_get_contents( dirname( __DIR__, 2 ) . '/inc/product-manager.php' );
+product_manager_check(
+	false !== strpos( $bulk_price_source, "add_action( 'wp_ajax_jluxe_product_manager_bulk_variation_price'" ) &&
+	false !== strpos( $bulk_price_source, '$ids = array_map( \'absint\', $parent->get_children() )' ) &&
+	false !== strpos( $bulk_price_source, 'WC_Product_Variation' ) &&
+	false !== strpos( $bulk_price_source, 'jluxe_product_manager_sync_variable_product( $parent )' ) &&
+	false !== strpos( $bulk_price_source, "'variations' => jluxe_product_manager_variation_payload( \$parent, \$page )" ) &&
+	false !== strpos( $bulk_price_source, "'parent' => jluxe_product_manager_product_payload( \$parent, \$page )" ) &&
+	false !== strpos( $bulk_price_source, 'قیمت ویژه باید از قیمت عادی هر تنوع کمتر باشد' ),
+	'bulk variation price endpoint validates and updates every parent child, syncs, purges, and returns current-page plus parent payloads'
+);
 echo 'PRODUCT_MANAGER_TESTS_PASSED: ' . $GLOBALS['product_manager_assertions'] . "\n";

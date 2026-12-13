@@ -474,3 +474,18 @@ body.woocommerce-account .woocommerce-MyAccount-content .jluxe-phone-link {
     font-size: 16px !important;
   }
 }
+
+/* Compact order tracking in account cards and copyable shipment codes. */
+.woocommerce-account .jluxe-account-order-progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:0 16px 12px;direction:rtl}
+.woocommerce-account .jluxe-account-order-progress__step{position:relative;display:flex;min-width:0;flex-direction:column;align-items:center;gap:5px;color:hsl(var(--text-muted));text-align:center}
+.woocommerce-account .jluxe-account-order-progress__step:not(:last-child)::after{position:absolute;top:6px;inset-inline-start:calc(50% + 10px);width:calc(100% - 20px);height:2px;background:hsl(var(--border));content:""}
+.woocommerce-account .jluxe-account-order-progress__step i{z-index:1;width:13px;height:13px;border:2px solid hsl(var(--border-strong));border-radius:50%;background:hsl(var(--surface))}
+.woocommerce-account .jluxe-account-order-progress__step.is-done i,.woocommerce-account .jluxe-account-order-progress__step.is-active i{border-color:hsl(var(--primary));background:hsl(var(--primary))}
+.woocommerce-account .jluxe-account-order-progress__step small{font-size:10px;line-height:1.4}
+.woocommerce-account .jluxe-account-order-progress__step.is-active small{color:hsl(var(--foreground));font-weight:800}
+.woocommerce-account .jluxe-account-order-tracking{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0 16px 12px;padding:9px 10px;border:1px solid hsl(var(--border));border-radius:12px;background:hsl(var(--muted)/.35);font-size:11px}
+.woocommerce-account .jluxe-account-order-tracking b{overflow-wrap:anywhere;font-family:monospace;font-size:12px}
+.woocommerce-account .jluxe-copy-tracking{min-height:30px;margin-inline-start:auto;padding:3px 10px;border:1px solid hsl(var(--border-strong));border-radius:8px;background:hsl(var(--surface));color:hsl(var(--foreground));font-size:11px;font-weight:700;cursor:pointer}
+.woocommerce-account .jluxe-copy-tracking:hover{border-color:hsl(var(--primary));color:hsl(var(--primary))}
+.jluxe-order-shipment__tracking-row{display:flex;align-items:center;gap:10px}.jluxe-order-shipment__tracking-row .jluxe-order-shipment__tracking-code{min-width:0;flex:1}.jluxe-order-shipment__tracking-row .jluxe-copy-tracking{margin:0}
+@media(max-width:480px){.woocommerce-account .jluxe-account-order-progress{padding-inline:10px}.woocommerce-account .jluxe-account-order-progress__step small{font-size:9px}.woocommerce-account .jluxe-account-order-tracking{margin-inline:10px}}

@@ -367,6 +367,8 @@ function jluxe_tracking_carriers(): array {
 		'post'   => 'پست',
 		'tipax'  => 'تیپاکس',
 		'chapar' => 'چاپار',
+		'mahax' => 'ماهکس',
+		'dekapost' => 'دکاپست',
 		'other'  => 'سایر',
 	);
 }
@@ -377,6 +379,9 @@ function jluxe_tracking_carrier_key( $company ): string {
 		return '';
 	}
 	$lower = strtolower( $company );
+	if ( false !== strpos( $company, 'دکاپست' ) || false !== strpos( $lower, 'dekapost' ) ) {
+		return 'dekapost';
+	}
 	if ( false !== strpos( $company, 'پست' ) || false !== strpos( $lower, 'post' ) ) {
 		return 'post';
 	}
@@ -385,6 +390,9 @@ function jluxe_tracking_carrier_key( $company ): string {
 	}
 	if ( false !== strpos( $company, 'چاپار' ) || false !== strpos( $lower, 'chapar' ) ) {
 		return 'chapar';
+	}
+	if ( false !== strpos( $company, 'ماهکس' ) || false !== strpos( $lower, 'mahax' ) ) {
+		return 'mahax';
 	}
 	return 'other';
 }
@@ -406,6 +414,10 @@ function jluxe_get_tracking_url( $company, $tracking_code ): string {
 		case 'chapar':
 			// Chapar's official route accepts the bill number as its path segment.
 			return 'https://www.chaparnet.com/track/' . $encoded_code;
+		case 'mahax':
+			return 'https://mahax.com/tracking';
+		case 'dekapost':
+			return 'https://dekapost.com/';
 		default:
 			return '';
 	}
@@ -444,15 +456,16 @@ function jluxe_tracking_info( WC_Order $order, $company, $code, $date ): array {
 }
 
 function jluxe_get_tracking_info( WC_Order $order ): array {
-	// An explicit admin save (including clearing a previous code) wins over
-	// legacy/plugin metadata, so a stale provider token cannot reappear.
-	if ( 'yes' === $order->get_meta( '_jluxe_tracking_configured' ) ) {
-		return jluxe_tracking_info(
-			$order,
-			$order->get_meta( '_jluxe_shipping_company' ),
-			$order->get_meta( '_jluxe_tracking_code' ),
-			$order->get_meta( '_jluxe_tracking_date' )
-		);
+	// A configured record with a code wins. If its code is empty, fall back to
+	// plugin tracking; only the explicit admin-clear marker suppresses legacy sources.
+	if ( 'yes' === $order->get_meta( '_jluxe_tracking_configured' ) && '' === (string) $order->get_meta( '_jluxe_tracking_code' ) ) {
+		// Explicit clear is separately recorded with a dedicated sentinel.
+		if ( 'yes' === $order->get_meta( '_jluxe_tracking_explicit_clear' ) ) {
+			return jluxe_tracking_info( $order, $order->get_meta( '_jluxe_shipping_company' ), '', '' );
+		}
+	}
+	if ( 'yes' === $order->get_meta( '_jluxe_tracking_configured' ) && '' !== (string) $order->get_meta( '_jluxe_tracking_code' ) ) {
+		return jluxe_tracking_info( $order, $order->get_meta( '_jluxe_shipping_company' ), $order->get_meta( '_jluxe_tracking_code' ), $order->get_meta( '_jluxe_tracking_date' ) );
 	}
 
 	// Keep reading the established Ronagh SMS metadata for existing orders.
@@ -551,6 +564,7 @@ function jluxe_render_order_tracking_admin_fields( $order ): void {
 		<p class="form-field form-field-wide description" style="margin-top:0;">
 			<?php esc_html_e( 'روش ارسال و کد رهگیری در حساب کاربری و پیگیری سریع نمایش داده می‌شود؛ یادداشت آزاد فقط در حساب صاحب سفارش نمایش داده خواهد شد. لینک پست کد را در سامانه وارد می‌کند؛ اگر کپچا خواسته شد مشتری آن را تکمیل کند. در صورت خطای لینک مستقیم، مشتری می‌تواند از صفحهٔ اصلی پست کد را دستی وارد کند.', 'jluxe' ); ?>
 		</p>
+		<label class="form-field form-field-wide"><input type="checkbox" name="jluxe_clear_tracking_explicit" value="1" <?php checked( 'yes', $order->get_meta( '_jluxe_tracking_explicit_clear' ) ); ?> /> <?php esc_html_e( 'حذف صریح کد رهگیری از همهٔ منابع قدیمی و افزونه‌ها', 'jluxe' ); ?></label>
 		<input type="hidden" name="jluxe_shipping_tracking_present" value="1" />
 		<?php wp_nonce_field( 'jluxe_save_order_tracking_' . $order->get_id(), 'jluxe_shipping_tracking_nonce' ); ?>
 	</div>
@@ -594,7 +608,18 @@ function jluxe_save_order_tracking_admin_fields( $order_id, $order = null ): voi
 	$note     = jluxe_substr( isset( $_POST['jluxe_shipping_note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['jluxe_shipping_note'] ) ) : '', 0, 1000 );
 	$old_code = (string) $order->get_meta( '_jluxe_tracking_code' );
 
-	$order->update_meta_data( '_jluxe_tracking_configured', 'yes' );
+	$explicit_clear = ! empty( $_POST['jluxe_clear_tracking_explicit'] );
+	if ( $explicit_clear ) {
+		$order->update_meta_data( '_jluxe_tracking_configured', 'yes' );
+		$order->update_meta_data( '_jluxe_tracking_explicit_clear', 'yes' );
+	} elseif ( '' !== $code ) {
+		$order->update_meta_data( '_jluxe_tracking_configured', 'yes' );
+		$order->delete_meta_data( '_jluxe_tracking_explicit_clear' );
+	} else {
+		$order->delete_meta_data( '_jluxe_tracking_explicit_clear' );
+		// Ordinary empty admin fields must not hide Ronagh/other plugin tracking.
+		$order->delete_meta_data( '_jluxe_tracking_configured' );
+	}
 	$order->update_meta_data( '_jluxe_shipping_company', $company );
 	if ( '' !== $code ) {
 		$order->update_meta_data( '_jluxe_tracking_code', $code );
@@ -678,6 +703,8 @@ function jluxe_build_items_data( WC_Order $order ) {
 function jluxe_get_status_label( $status ) {
 	$map = array(
 		'pending'    => 'منتظر پرداخت',
+		'shetab-approval' => 'در انتظار تأیید پرداخت',
+		'wc-shetab-approval' => 'در انتظار تأیید پرداخت',
 		'on-hold'    => 'در انتظار تأیید پرداخت',
 		'processing' => 'در حال آماده‌سازی',
 		'completed'  => 'تکمیل شده',
@@ -698,7 +725,7 @@ function jluxe_build_timeline_data( WC_Order $order ): array {
 		4 => 'تکمیل',
 	);
 
-	$status       = $order->get_status();
+	$status       = str_replace( 'wc-', '', $order->get_status() );
 	$tracking     = jluxe_get_tracking_info( $order );
 	$is_cancelled = in_array( $status, array( 'cancelled', 'failed', 'refunded' ), true );
 	$current_step = 0;
@@ -707,6 +734,7 @@ function jluxe_build_timeline_data( WC_Order $order ): array {
 		switch ( $status ) {
 			case 'pending':
 			case 'on-hold':
+			case 'shetab-approval':
 				$current_step = 1;
 				break;
 			case 'processing':

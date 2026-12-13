@@ -1,24 +1,24 @@
 #jluxe-product-manager {
-	--pm-ink: #1F2937;
+	--pm-ink: #172033;
 	--pm-muted: #475569;
-	--pm-border: var(--jluxe-border, #F5D1FA);
-	--pm-border-strong: var(--jluxe-border-strong, #EAA3F5);
+	--pm-border: #d5dbe5;
+	--pm-border-strong: #aeb8c8;
 	--pm-surface: #ffffff;
-	--pm-soft: var(--jluxe-primary-soft, #FAE8FD);
-	--pm-soft-accent: var(--jluxe-border, #F5D1FA);
-	--pm-primary: var(--jluxe-primary, #A313B9);
-	--pm-primary-dark: var(--jluxe-primary-hover, #7A0F8A);
-	--pm-accent: var(--jluxe-accent, #7A0F8A);
-	--pm-accent-dark: var(--jluxe-primary-hover, #7A0F8A);
+	--pm-soft: #f1f4f8;
+	--pm-soft-accent: #e8edf3;
+	--pm-primary: var(--jluxe-primary, #1d4ed8);
+	--pm-primary-dark: var(--jluxe-primary-hover, #1e40af);
+	--pm-accent: #475569;
+	--pm-accent-dark: #334155;
 	--pm-success: #16865A;
 	--pm-warning: #C2410C;
 	--pm-danger: #DC2626;
-	--pm-focus: var(--jluxe-primary, #A313B9);
-	--pm-row-alt: var(--jluxe-primary-soft, #FAE8FD);
-	--pm-row-hover: var(--jluxe-border, #F5D1FA);
-	--pm-row-head: var(--jluxe-primary-soft, #FAE8FD);
-	--pm-row-line: var(--jluxe-border, #F5D1FA);
-	--pm-field-border: var(--jluxe-border, #F5D1FA);
+	--pm-focus: var(--jluxe-primary, #1d4ed8);
+	--pm-row-alt: #f5f7fa;
+	--pm-row-hover: #e9eef5;
+	--pm-row-head: #e9eef5;
+	--pm-row-line: #cbd5e1;
+	--pm-field-border: #9aa8ba;
 	--pm-panel: #ffffff;
 	color: var(--pm-ink);
 	font-family: inherit;
@@ -2361,3 +2361,11 @@ body.jluxe-pm-modal-open {
 	display: grid;
 	gap: 10px;
 }
+
+/* High-contrast neutral controls; only primary actions use the store brand. */
+#jluxe-product-manager{--pm-ink:#172033;--pm-muted:#475569;--pm-border:#d5dbe5;--pm-border-strong:#aeb8c8;--pm-soft:#f1f4f8;--pm-soft-accent:#e8edf3;--pm-accent:#475569;--pm-accent-dark:#334155;--pm-row-alt:#f5f7fa;--pm-row-hover:#e9eef5;--pm-row-head:#e9eef5;--pm-row-line:#cbd5e1;--pm-field-border:#9aa8ba}
+.jluxe-pm-bulk-pricing{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:12px;border:1px solid var(--pm-border-strong);border-radius:10px;background:#f5f7fa;color:var(--pm-ink)}
+.jluxe-pm-bulk-pricing strong{flex-basis:100%;font-size:12px}
+.jluxe-pm-bulk-pricing select,.jluxe-pm-bulk-pricing input{min-width:140px;min-height:38px;flex:1}
+.jluxe-pm-apply-row-prices{margin-top:6px!important;min-height:32px!important;padding:4px 8px!important;font-size:10px!important;white-space:normal!important}
+@media(max-width:782px){.jluxe-pm-bulk-pricing{align-items:stretch}.jluxe-pm-bulk-pricing select,.jluxe-pm-bulk-pricing input,.jluxe-pm-bulk-pricing button{width:100%;min-height:44px}.jluxe-pm-apply-row-prices{min-height:40px!important}}

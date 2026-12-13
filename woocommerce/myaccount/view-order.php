@@ -99,7 +99,7 @@ $jluxe_address_parts  = array_filter(
 			<?php if ( ! empty( $jluxe_shipping['tracking_code'] ) ) : ?>
 				<div class="jluxe-order-shipment__tracking mt-3 rounded-xl bg-muted/60 p-3">
 					<p class="text-caption text-text-secondary">کد پیگیری<?php echo ! empty( $jluxe_shipping['shipping_company'] ) ? ' — ' . esc_html( $jluxe_shipping['shipping_company'] ) : ''; ?></p>
-					<p class="jluxe-order-shipment__tracking-code mt-1 break-all font-mono text-small font-extrabold text-foreground" dir="ltr"><?php echo esc_html( jluxe_convert_digits_to_en( $jluxe_shipping['tracking_code'] ) ); ?></p>
+					<div class="jluxe-order-shipment__tracking-row"><p class="jluxe-order-shipment__tracking-code mt-1 break-all font-mono text-small font-extrabold text-foreground" dir="ltr"><?php echo esc_html( jluxe_convert_digits_to_en( $jluxe_shipping['tracking_code'] ) ); ?></p><button type="button" class="jluxe-copy-tracking" data-copy-tracking="<?php echo esc_attr( jluxe_convert_digits_to_en( $jluxe_shipping['tracking_code'] ) ); ?>" aria-label="کپی کد رهگیری">کپی</button></div>
 				</div>
 				<?php if ( ! empty( $jluxe_shipping['tracking_url'] ) ) : ?>
 					<a href="<?php echo esc_url( $jluxe_shipping['tracking_url'] ); ?>" target="_blank" rel="noopener noreferrer" class="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-button font-bold text-primary-foreground transition-all hover:bg-primary-hover active:scale-[0.98]">

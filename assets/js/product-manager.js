@@ -797,6 +797,18 @@
 		intro.appendChild(node("small", "", "قیمت، موجودی و تصویر هر تنوع را همین‌جا تغییر دهید؛ ذخیره خودکار است."));
 		section.appendChild(intro);
 		renderDefaultAttributes(section, productId, variationData);
+		var bulk = node("div", "jluxe-pm-bulk-pricing");
+		bulk.appendChild(node("strong", "", "قیمت‌گذاری همهٔ تنوع‌ها"));
+		var mode = node("select", "jluxe-pm-bulk-mode");
+		[["regular", "قیمت عادی"], ["sale", "قیمت ویژه (خالی = حذف)"], ["both", "قیمت عادی و ویژه"]].forEach(function (option) {
+			var item = node("option", "", option[1]); item.value = option[0]; mode.appendChild(item);
+		});
+		mode.dataset.pmBulkPriceMode = "1";
+		var regular = node("input", "jluxe-pm-control", ""); regular.type = "text"; regular.inputMode = "decimal"; regular.placeholder = "قیمت عادی"; regular.dataset.pmBulkRegular = "1";
+		var sale = node("input", "jluxe-pm-control", ""); sale.type = "text"; sale.inputMode = "decimal"; sale.placeholder = "قیمت ویژه؛ خالی برای پاک‌کردن"; sale.dataset.pmBulkSale = "1";
+		var apply = node("button", "button button-primary", "اعمال روی همهٔ تنوع‌ها"); apply.type = "button"; apply.dataset.pmBulkApply = String(productId); apply.dataset.page = String(variationData.page || 1);
+		bulk.append(mode, regular, sale, apply);
+		section.appendChild(bulk);
 
 		if (!variationData.total) {
 			section.appendChild(node("p", "jluxe-pm-empty", "برای این محصول تنوعی ثبت نشده است. ساخت تنوع از ویرایشگر استاندارد ووکامرس انجام می‌شود."));
@@ -1013,6 +1025,12 @@
 		var tracker = state.variationSaves[id];
 		if (tracker && tracker.status) setStatusContent(saveStatus, tracker.status, tracker.kind);
 		saveCell.appendChild(saveStatus);
+		var allPrices = node("button", "button jluxe-pm-apply-row-prices", "اعمال این قیمت‌ها روی همه");
+		allPrices.type = "button";
+		allPrices.dataset.pmApplyRowPrices = String(parentId);
+		allPrices.dataset.variationId = id;
+		allPrices.dataset.page = String((state.variationData[String(parentId)] || {}).page || 1);
+		saveCell.appendChild(allPrices);
 		row.appendChild(saveCell);
 		return row;
 	}
@@ -2057,6 +2075,35 @@
 		});
 	}
 
+
+	function applyBulkVariationPrices(parentId, page) {
+		var panel = currentVariationPanel(parentId);
+		if (!panel) return;
+		var mode = $("[data-pm-bulk-price-mode]", panel).value;
+		var regular = $("[data-pm-bulk-regular]", panel).value;
+		var sale = $("[data-pm-bulk-sale]", panel).value;
+		var button = $("[data-pm-bulk-apply]", panel);
+		if (button) button.disabled = true;
+		request("jluxe_product_manager_bulk_variation_price", { parent_id: parentId, mode: mode, regular_price: regular, sale_price: sale, page: page || 1 })
+			.then(function (result) { showNotice(result.message || "قیمت تنوع‌ها ذخیره شد.", "saved"); loadVariationPage(parentId, Number(page) || 1); loadProducts(false); })
+			.catch(function (error) { showNotice(error.message, "error"); })
+			.finally(function () { if (button) button.disabled = false; });
+	}
+
+	function applyRowPrices(button) {
+		var row = button.closest(".jluxe-pm-variation-row");
+		if (!row) return;
+		var regular = $("[data-v-field='regularPrice']", row);
+		var sale = $("[data-v-field='salePrice']", row);
+		var parentId = button.dataset.pmApplyRowPrices;
+		var page = button.dataset.page || 1;
+		button.disabled = true;
+		request("jluxe_product_manager_bulk_variation_price", { parent_id: parentId, mode: "both", regular_price: regular ? regular.value : "", sale_price: sale ? sale.value : "", page: page })
+			.then(function (result) { showNotice(result.message || "قیمت‌ها روی همهٔ تنوع‌ها اعمال شد.", "saved"); loadVariationPage(parentId, Number(page)); loadProducts(false); })
+			.catch(function (error) { showNotice(error.message, "error"); })
+			.finally(function () { button.disabled = false; });
+	}
+
 	function handleClick(event) {
 		var target = event.target;
 		if (!target.closest(".jluxe-pm-filter-term")) $$(".jluxe-pm-filter-results").forEach(function (item) { item.hidden = true; });
@@ -2065,6 +2112,8 @@
 		if (button.dataset.pmVariationsToggle) { toggleVariations(button.dataset.pmVariationsToggle); return; }
 		if (button.dataset.pmRetryVariations) { loadVariations(button.dataset.pmRetryVariations, 1); return; }
 		if (button.dataset.pmVariationPage) { loadVariationPage(button.dataset.parentId, Number(button.dataset.pmVariationPage)); return; }
+		if (button.dataset.pmBulkApply) { applyBulkVariationPrices(button.dataset.pmBulkApply, button.dataset.page); return; }
+		if (button.dataset.pmApplyRowPrices) { applyRowPrices(button); return; }
 		if (button.dataset.pmVariationImage) { openVariationMedia(button); return; }
 		if (button.dataset.pmClearVariationImage) { clearVariationImage(button); return; }
 		if (button.dataset.pmTab) { switchEditorTab(button.dataset.pmTab); return; }

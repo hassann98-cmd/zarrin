@@ -722,6 +722,29 @@ test("variation accordion edits prices, attributes, image, and independent stock
   assert.equal(saleOff.data.variation.salePrice, "", "turning off a variation sale saves an empty WooCommerce sale price");
 });
 
+test("bulk pricing controls submit a parent-wide update and each variation offers apply-to-all", async (t) => {
+  const { window, sent } = createAdmin(t, { product: variableProduct() });
+  await wait();
+  window.document.querySelector("[data-pm-variations-toggle='202']").click();
+  await wait();
+  const panel = window.document.querySelector("[data-pm-variation-panel='202']");
+  assert.ok(panel.querySelector("[data-pm-bulk-price-mode]"));
+  assert.ok(panel.querySelector("[data-pm-bulk-regular]"));
+  assert.ok(panel.querySelector("[data-pm-bulk-sale]"));
+  assert.ok(panel.querySelector("[data-pm-apply-row-prices]"), "each rendered variation has an apply-all control");
+  panel.querySelector("[data-pm-bulk-price-mode]").value = "both";
+  panel.querySelector("[data-pm-bulk-regular]").value = "150000";
+  panel.querySelector("[data-pm-bulk-sale]").value = "";
+  panel.querySelector("[data-pm-bulk-apply]").click();
+  await wait(80);
+  const bulk = sent.find((item) => item.action === "jluxe_product_manager_bulk_variation_price");
+  assert.ok(bulk, "the bulk action is sent to the dedicated secure endpoint");
+  assert.equal(bulk.data.parent_id, "202");
+  assert.equal(bulk.data.mode, "both");
+  assert.equal(bulk.data.regular_price, "150000");
+  assert.equal(bulk.data.sale_price, "");
+});
+
 test("variation default values autosave from the accordion and update the product summary", async (t) => {
   const { window, sent, product } = createAdmin(t, { product: variableProduct() });
   await wait();
@@ -770,29 +793,26 @@ test("quick organization editor omits specialist product fields and keeps native
   assert.ok(window.document.querySelector("#jluxe-pm-native-edit").href.includes("post=101"));
 });
 
-test("product manager follows editable Royal Orchid theme tokens without gradients or stale brand colors", () => {
-  assert.match(styles, /--pm-primary:\s*var\(--jluxe-primary, #A313B9\);/);
-  assert.match(styles, /--pm-accent:\s*var\(--jluxe-accent, #7A0F8A\);/);
-  assert.match(styles, /--pm-ink:\s*#1F2937;/);
-  assert.match(styles, /--pm-muted:\s*#475569;/);
-  assert.match(styles, /--pm-success:\s*#16865A;/);
-  assert.match(styles, /--pm-warning:\s*#C2410C;/);
-  assert.match(styles, /--pm-danger:\s*#DC2626;/);
-  assert.match(styles, /--pm-row-alt:\s*var\(--jluxe-primary-soft, #FAE8FD\);/);
-  assert.match(styles, /--pm-row-hover:\s*var\(--jluxe-border, #F5D1FA\);/);
-  assert.match(managerPhp, /jluxe_generate_color_variables\( \(array\) \( \$settings\['colors'\] \?\? array\(\) \) \)/);
+test("product manager uses high-contrast neutral surfaces and reserves brand color for primary actions", () => {
+  assert.match(styles, /--pm-primary:\s*var\(--jluxe-primary, #1d4ed8\)/);
+  assert.match(styles, /--pm-ink:\s*#172033/);
+  assert.match(styles, /--pm-muted:\s*#475569/);
+  assert.match(styles, /--pm-row-alt:\s*#f5f7fa/);
+  assert.match(styles, /--pm-row-hover:\s*#e9eef5/);
+  assert.match(managerPhp, /--pm-primary:var\(--jluxe-primary/);
+  assert.doesNotMatch(managerPhp, /jluxe_generate_color_variables\( \(array\) \( \$settings\['colors'\]/);
   assert.match(managerPhp, /wp_add_inline_style\( 'jluxe-product-manager', \$pm_css \)/);
-  assert.match(styles, /--pm-border-strong:\s*var\(--jluxe-border-strong, #EAA3F5\);/);
   assert.match(styles, /\.jluxe-pm-notice\.is-error[\s\S]*?color:\s*var\(--pm-danger\)/);
   assert.match(styles, /\.jluxe-pm-stock-pill\.is-in[\s\S]*?color:\s*var\(--pm-success\)/);
   assert.match(styles, /\.jluxe-pm-stock-pill\.is-backorder[\s\S]*?color:\s*var\(--pm-warning\)/);
   assert.doesNotMatch(styles, /linear-gradient|#087A68|#B85C38|#2F6B52/i);
+  assert.match(styles, /\.jluxe-pm-bulk-pricing/);
   assert.match(styles, /\.jluxe-pm-toggle input:checked \+ \.jluxe-pm-toggle-track/);
   assert.match(styles, /\.jluxe-pm-sale-toggle \{/);
 });
 
-test("product and variation tables share consistent, theme-configurable Royal Orchid row stripes", () => {
-  assert.match(styles, /--pm-row-alt:\s*var\(--jluxe-primary-soft, #FAE8FD\);/);
+test("product and variation tables share consistent neutral row stripes", () => {
+  assert.match(styles, /--pm-row-alt:\s*#f5f7fa;/);
   assert.match(styles, /\.jluxe-pm-table tbody > tr\.jluxe-pm-product-row\.is-alt > td \{\s*background: var\(--pm-row-alt\) !important;/);
   assert.match(styles, /tr\.jluxe-pm-product-row\.is-alt > td\.jluxe-pm-stock-cell \{\s*background: var\(--pm-row-alt\) !important;/);
   assert.match(styles, /\.jluxe-pm-accordion-row\.is-alt > td \{\s*background: var\(--pm-row-alt\) !important;/);

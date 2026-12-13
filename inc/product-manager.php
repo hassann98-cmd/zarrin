@@ -32,14 +32,8 @@ function jluxe_product_manager_enqueue_assets( string $hook ): void {
 	}
 	wp_enqueue_script( 'jluxe-product-manager', JLUXE_THEME_URI . '/assets/js/product-manager.js', array(), (string) filemtime( JLUXE_THEME_DIR . '/assets/js/product-manager.js' ), true );
 	wp_enqueue_style( 'jluxe-product-manager', JLUXE_THEME_URI . '/assets/css/product-manager.css', array(), (string) filemtime( JLUXE_THEME_DIR . '/assets/css/product-manager.css' ) );
-	if ( function_exists( 'jluxe_generate_color_variables' ) && function_exists( 'jluxe_get_theme_settings' ) ) {
-		$settings = jluxe_get_theme_settings();
-		$pm_css   = jluxe_generate_color_variables( (array) ( $settings['colors'] ?? array() ) );
-		$pm_css   = str_replace( ':root{', '#jluxe-product-manager{', $pm_css );
-		$pm_css   = rtrim( $pm_css, '}' );
-		$pm_css  .= '--pm-border:var(--jluxe-border);--pm-border-strong:var(--jluxe-border-strong);--pm-soft:var(--jluxe-primary-soft);--pm-soft-accent:var(--jluxe-border);--pm-primary:var(--jluxe-primary);--pm-primary-dark:var(--jluxe-primary-hover);--pm-accent:var(--jluxe-accent);--pm-accent-dark:var(--jluxe-primary-hover);--pm-focus:var(--jluxe-primary);--pm-row-alt:var(--jluxe-primary-soft);--pm-row-hover:var(--jluxe-border);--pm-row-head:var(--jluxe-primary-soft);--pm-row-line:var(--jluxe-border);--pm-field-border:var(--jluxe-border);}';
-		wp_add_inline_style( 'jluxe-product-manager', $pm_css );
-	}
+	$pm_css = '#jluxe-product-manager{--pm-ink:#172033;--pm-muted:#475569;--pm-border:#d5dbe5;--pm-border-strong:#aeb8c8;--pm-soft:#f1f4f8;--pm-soft-accent:#e8edf3;--pm-primary:var(--jluxe-primary,#1d4ed8);--pm-primary-dark:var(--jluxe-primary-hover,#1e40af);--pm-accent:#475569;--pm-accent-dark:#334155;--pm-focus:var(--jluxe-primary,#1d4ed8);--pm-row-alt:#f5f7fa;--pm-row-hover:#e9eef5;--pm-row-head:#e9eef5;--pm-row-line:#cbd5e1;--pm-field-border:#9aa8ba;}';
+	wp_add_inline_style( 'jluxe-product-manager', $pm_css );
 	$attribute_filters = array();
 	foreach ( jluxe_product_manager_registered_attributes() as $taxonomy => $attribute ) {
 		$attribute_filters[] = array( 'taxonomy' => $taxonomy, 'label' => $attribute['label'] );
@@ -980,6 +974,80 @@ function jluxe_product_manager_get_variations_ajax(): void {
 	wp_send_json_success( jluxe_product_manager_variation_payload( $product, $page ) );
 }
 add_action( 'wp_ajax_jluxe_product_manager_get_variations', 'jluxe_product_manager_get_variations_ajax' );
+
+
+/** Apply a price mode to every child variation (independent of pagination). */
+function jluxe_product_manager_bulk_variation_price_ajax(): void {
+	jluxe_product_manager_ajax_guard();
+	$parent_id = isset( $_POST['parent_id'] ) ? absint( wp_unslash( $_POST['parent_id'] ) ) : 0;
+	$parent = $parent_id ? wc_get_product( $parent_id ) : false;
+	if ( ! $parent instanceof WC_Product || ! $parent->is_type( 'variable' ) || ! jluxe_product_manager_can_view_product( $parent ) ) {
+		wp_send_json_error( array( 'message' => 'محصول متغیر یا اجازهٔ ویرایش آن پیدا نشد.' ), 404 );
+	}
+	$mode = isset( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : '';
+	if ( ! in_array( $mode, array( 'regular', 'sale', 'both' ), true ) ) {
+		wp_send_json_error( array( 'message' => 'نوع قیمت‌گذاری معتبر نیست.' ), 400 );
+	}
+	$normalize = static function ( $raw ): string {
+		if ( ! is_scalar( $raw ) ) return '';
+		$raw = function_exists( 'jluxe_convert_digits_to_en' ) ? jluxe_convert_digits_to_en( (string) $raw ) : (string) $raw;
+		$raw = trim( str_replace( array( ',', '٬', '٫' ), array( '', '', '.' ), $raw ) );
+		if ( '' === $raw ) return '';
+		if ( ! is_numeric( $raw ) || (float) $raw < 0 ) return '__invalid__';
+		return function_exists( 'wc_format_decimal' ) ? wc_format_decimal( $raw ) : (string) (float) $raw;
+	};
+	$regular = $normalize( wp_unslash( $_POST['regular_price'] ?? '' ) );
+	$sale = $normalize( wp_unslash( $_POST['sale_price'] ?? '' ) );
+	if ( in_array( $mode, array( 'regular', 'both' ), true ) && ( '' === $regular || '__invalid__' === $regular ) ) {
+		wp_send_json_error( array( 'message' => 'قیمت عادی معتبر و بزرگ‌تر یا مساوی صفر وارد کنید.' ), 400 );
+	}
+	if ( '__invalid__' === $sale ) wp_send_json_error( array( 'message' => 'قیمت ویژه باید عددی و بزرگ‌تر یا مساوی صفر باشد.' ), 400 );
+	if ( in_array( $mode, array( 'sale', 'both' ), true ) && '' !== $sale ) {
+		$compare_regular = 'regular' === $mode ? (string) $parent->get_regular_price( 'edit' ) : $regular;
+		if ( '' !== $compare_regular && (float) $sale >= (float) $compare_regular ) {
+			wp_send_json_error( array( 'message' => 'قیمت ویژه باید کمتر از قیمت عادی هر تنوع باشد.' ), 400 );
+		}
+	}
+	$ids = array_map( 'absint', $parent->get_children() );
+	if ( empty( $ids ) ) wp_send_json_error( array( 'message' => 'برای این محصول تنوعی وجود ندارد.' ), 400 );
+	// Validate every child before writing any of them, preventing partial updates.
+	foreach ( $ids as $child_id ) {
+		$child = wc_get_product( $child_id );
+		if ( ! $child instanceof WC_Product_Variation || (int) $child->get_parent_id() !== $parent_id ) continue;
+		$child_regular = in_array( $mode, array( 'regular', 'both' ), true ) ? $regular : (string) $child->get_regular_price( 'edit' );
+		$child_sale = in_array( $mode, array( 'sale', 'both' ), true ) ? $sale : (string) $child->get_sale_price( 'edit' );
+		if ( '' !== $child_sale && ( '' === $child_regular || (float) $child_sale >= (float) $child_regular ) ) wp_send_json_error( array( 'message' => 'قیمت ویژه باید از قیمت عادی هر تنوع کمتر باشد؛ هیچ تغییری ذخیره نشد.' ), 400 );
+	}
+	$updated = 0;
+	try {
+		foreach ( $ids as $id ) {
+			$variation = wc_get_product( $id );
+			if ( ! $variation instanceof WC_Product_Variation || (int) $variation->get_parent_id() !== $parent_id ) continue;
+			$next_regular = in_array( $mode, array( 'regular', 'both' ), true ) ? $regular : (string) $variation->get_regular_price( 'edit' );
+			$next_sale = in_array( $mode, array( 'sale', 'both' ), true ) ? $sale : (string) $variation->get_sale_price( 'edit' );
+			if ( '' !== $next_sale && '' !== $next_regular && (float) $next_sale >= (float) $next_regular ) {
+				wp_send_json_error( array( 'message' => 'قیمت ویژهٔ ثبت‌شده باید از قیمت عادی هر تنوع کمتر باشد.' ), 400 );
+			}
+			if ( in_array( $mode, array( 'regular', 'both' ), true ) ) $variation->set_regular_price( $regular );
+			if ( in_array( $mode, array( 'sale', 'both' ), true ) ) $variation->set_sale_price( $sale );
+			$variation->save();
+			$updated++;
+		}
+	} catch ( Throwable $error ) {
+		wp_send_json_error( array( 'message' => 'ذخیرهٔ قیمت تنوع‌ها انجام نشد.' ), 500 );
+	}
+	jluxe_product_manager_sync_variable_product( $parent );
+	foreach ( $ids as $cache_id ) jluxe_purge_product_related_caches( (int) $cache_id );
+	jluxe_purge_product_related_caches( $parent_id );
+	$parent = wc_get_product( $parent_id );
+	$page = isset( $_POST['page'] ) ? max( 1, absint( $_POST['page'] ) ) : 1;
+	wp_send_json_success( array(
+		'message' => sprintf( '%s تنوع به‌روزرسانی شد.', number_format_i18n( $updated ) ),
+		'variations' => jluxe_product_manager_variation_payload( $parent, $page ),
+		'parent' => jluxe_product_manager_product_payload( $parent, $page ),
+	) );
+}
+add_action( 'wp_ajax_jluxe_product_manager_bulk_variation_price', 'jluxe_product_manager_bulk_variation_price_ajax' );
 
 function jluxe_product_manager_validate_default_attributes( WC_Product $product, $submitted ) {
 	if ( ! $product->is_type( 'variable' ) || ! is_array( $submitted ) ) {

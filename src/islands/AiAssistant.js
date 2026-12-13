@@ -284,7 +284,16 @@ function parseContactLine(line, contact, assistant) {
 
 function renderReply(text, assistant, onImage) {
   const contact = assistant?.contact || {};
-  const lines = String(text || "").split(/\r\n|\r|\n/);
+  const rawText = String(text || "");
+  const cardMatch = rawText.match(/\[\[JLUXE_ORDER_CARD\]\s*([\s\S]*?)\s*\[\[\/JLUXE_ORDER_CARD\]\]/i);
+  let orderCard = null;
+  if (cardMatch) {
+    try {
+      const parsed = JSON.parse(cardMatch[1].replace(/^```(?:json)?\s*|\s*```$/g, ""));
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) orderCard = parsed;
+    } catch { orderCard = null; }
+  }
+  const lines = rawText.replace(/\[\[JLUXE_ORDER_CARD\]\s*[\s\S]*?\s*\[\[\/JLUXE_ORDER_CARD\]\]/ig, "").split(/\r\n|\r|\n/);
   const rows = [];
   const options = { contact, assistant, onImage };
   for (let i = 0; i < lines.length; ) {
@@ -345,6 +354,33 @@ function renderReply(text, assistant, onImage) {
       ),
     );
     i += 1;
+  }
+  if (orderCard) {
+    const steps = Array.isArray(orderCard.timeline) ? orderCard.timeline : [];
+    const trackingCode = typeof orderCard.tracking_code === "string" ? orderCard.tracking_code.slice(0, 100) : "";
+    let trackingUrl = "";
+    try {
+      const candidate = new URL(String(orderCard.tracking_url || ""), window.location.href);
+      const allowedHosts = ["tracking.post.ir", "tipaxco.com", "www.chaparnet.com", "mahax.com", "dekapost.com"];
+      if (candidate.protocol === "https:" && allowedHosts.includes(candidate.hostname) && !candidate.username && !candidate.password) trackingUrl = candidate.href;
+    } catch { trackingUrl = ""; }
+    const cardChildren = [
+      h("strong", { key: "title", children: `رهگیری سفارش ${String(orderCard.order_number || "").slice(0, 40)}` }),
+      orderCard.status_label ? h("span", { key: "status", className: "jluxe-ai-order-status", children: String(orderCard.status_label).slice(0, 80) }) : null,
+      orderCard.tracking_company || trackingCode ? h("div", { key: "tracking", className: "jluxe-ai-order-card-tracking", children: [
+        orderCard.tracking_company ? h("span", { key: "company", children: String(orderCard.tracking_company).slice(0, 80) }) : null,
+        trackingCode ? h("b", { key: "code", dir: "ltr", children: trackingCode }) : null,
+        trackingUrl ? h("a", { key: "link", href: trackingUrl, target: "_blank", rel: "noopener noreferrer", children: "پیگیری آنلاین" }) : null,
+        trackingCode ? h("button", { key: "copy", type: "button", className: "jluxe-copy-tracking", onClick: (event) => {
+          const button = event.currentTarget;
+          const copied = () => { const original = button.dataset.originalLabel || button.textContent; button.dataset.originalLabel = original; button.textContent = "کپی شد"; window.setTimeout(() => { button.textContent = original; }, 1600); };
+          const fallback = () => { const input = document.createElement("textarea"); input.value = trackingCode; input.setAttribute("readonly", ""); input.style.position = "fixed"; input.style.opacity = "0"; document.body.appendChild(input); input.select(); try { document.execCommand("copy"); copied(); } catch { /* Clipboard permission denied. */ } input.remove(); };
+          if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(trackingCode).then(copied, fallback); else fallback();
+        }, children: "کپی کد" }) : null,
+      ] }) : null,
+      steps.length ? h("ol", { key: "steps", className: "jluxe-ai-order-timeline", children: steps.slice(0, 4).map((step, index) => h("li", { key: index, className: step.done ? "is-done" : (step.active ? "is-active" : ""), children: String(step.label || "").slice(0, 50) })) }) : null,
+    ].filter(Boolean);
+    rows.push(h("section", { key: "order-card", className: "jluxe-ai-order-card", "aria-label": "وضعیت و رهگیری سفارش", children: cardChildren }));
   }
   return rows;
 }

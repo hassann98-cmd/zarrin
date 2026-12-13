@@ -7769,6 +7769,33 @@ function jluxeEnhanceShopSort(root) {
 /* @jluxe-bundle:catalog:end */
 
 /* @jluxe-bundle:product:start */
+
+// Copy shipment codes with Clipboard API and a legacy selection fallback.
+document.addEventListener("click", function (event) {
+	var button = event.target.closest("[data-copy-tracking]");
+	if (!button) return;
+	var code = button.getAttribute("data-copy-tracking") || "";
+	if (!code) return;
+	function feedback() {
+		button.dataset.originalLabel = button.dataset.originalLabel || button.textContent;
+		button.textContent = "کپی شد";
+		window.setTimeout(function () { button.textContent = button.dataset.originalLabel; }, 1600);
+	}
+	function fallback() {
+		var input = document.createElement("textarea");
+		input.value = code;
+		input.setAttribute("readonly", "");
+		input.style.position = "fixed";
+		input.style.opacity = "0";
+		document.body.appendChild(input);
+		input.select();
+		try { document.execCommand("copy"); feedback(); } catch (error) {}
+		input.remove();
+	}
+	if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(feedback, fallback);
+	else fallback();
+});
+
 /* R321 — Product-description gallery links open in an accessible, navigable lightbox. */
 (function () {
 	var descriptionSelector = '.jluxe-product-description-content, [data-jluxe-short-desc-text]';

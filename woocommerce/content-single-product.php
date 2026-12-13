@@ -487,7 +487,9 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 		<div class="m-2" style="margin-bottom: calc(0.5rem + env(safe-area-inset-bottom));">
 			<div class="jluxe-mobile-price-card flex items-center gap-1.5 rounded-2xl border border-border bg-surface/95 p-2 px-3 shadow-2xl">
 				<div class="min-w-0 flex-1">
-					<span class="block text-[10px] text-text-muted">قیمت</span>
+					<?php if ( ( ! $jluxe_is_variable && '' !== trim( (string) $product->get_price_html() ) ) || ( $jluxe_is_variable && ( 'out-of-stock' !== $jluxe_mobile_stock_status['state'] || $jluxe_has_initial_variation ) ) ) : ?>
+						<span class="block text-[10px] text-text-muted">قیمت</span>
+					<?php endif; ?>
 					<span
 						class="text-[15px] font-black text-foreground"
 						data-jluxe-mobile-bar-price

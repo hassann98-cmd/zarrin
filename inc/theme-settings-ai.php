@@ -918,7 +918,7 @@ function jluxe_ai_default_system_prompt( array $settings ): string {
 	$support = "## تماس و پشتیبانی\n"
 		. '- وقتی کاربر راهِ ارتباطی خواست، از تماسِ تلفنی پرسید یا مشکلی داشت که از عهده‌اش برنمی‌آیی، لینک‌های «راه‌های تماس» را دقیقاً با همان فرمتِ [نام](URL) و هر کدام در یک خطِ جدا بنویس؛ ساعتِ پاسخگوییِ تلفنی را هم بگو.';
 	if ( $has( 'get_order_status' ) ) {
-		$support .= "\n- برای وضعیتِ سفارش، شمارهٔ سفارش و شمارهٔ موبایلی که سفارش با آن ثبت شده را بپرس و با get_order_status بررسی کن؛ بدونِ هر دو، هیچ اطلاعاتی از سفارش نده.";
+		$support .= "\n- برای رهگیری سفارشِ مشتریِ واردشده به حساب، فقط شمارهٔ سفارش را بگیر و با get_order_status بررسی کن؛ ابزار خودش مالکیت را می‌سنجد. برای مهمان، شمارهٔ سفارش و موبایل ثبت‌شده لازم است. پس از پاسخ ابزار، وضعیت، شرکت/کد رهگیری و مرحله‌های timeline را دقیق و بدون حدس بگو. پاسخ رهگیری را در قالب معمولی هم بنویس؛ اگر دادهٔ سفارش موجود است یک خطِ machine-readable دقیقاً با قالب [[JLUXE_ORDER_CARD]]JSON[[/JLUXE_ORDER_CARD]] اضافه کن که JSON شامل order_number,status_label,tracking_company,tracking_code,tracking_url,timeline باشد؛ timeline آرایهٔ label/done/active است. این نشانه را فقط برای پاسخ رهگیری سفارش به کار ببر.";
 	}
 	$handoff_links = array();
 	if ( ! empty( $settings['handoff_whatsapp'] ) ) {
@@ -1020,14 +1020,14 @@ function jluxe_ai_effective_tools( array $settings ): array {
 function jluxe_ai_tool_specs( array $enabled_tools ): array {
 	$all = array(
 		'get_order_status'     => array(
-			'description' => 'وضعیت یک سفارش واقعی را با شماره سفارش و شماره موبایل صاحب سفارش برمی‌گرداند (برای احراز هویت هر دو لازم است).',
+			'description' => 'وضعیت سفارش را برای مشتری لاگین‌شده با شماره سفارش و تأیید مالکیت، یا برای مهمان با شماره سفارش و موبایل ثبت‌شده برمی‌گرداند.',
 			'parameters'  => array(
 				'type'       => 'object',
 				'properties' => array(
 					'order_number' => array( 'type' => 'string', 'description' => 'شماره سفارش' ),
 					'phone'        => array( 'type' => 'string', 'description' => 'شماره موبایلی که سفارش با آن ثبت شده' ),
 				),
-				'required'   => array( 'order_number', 'phone' ),
+				'required'   => array( 'order_number' ),
 			),
 		),
 		'search_products'      => array(
@@ -1325,24 +1325,21 @@ function jluxe_ai_tool_get_order_status( array $args ): array {
 	$order_number = trim( ltrim( trim( $order_number ), '#' ) );
 	$phone_last10 = jluxe_normalize_phone_last10( (string) ( $args['phone'] ?? '' ) );
 
-	if ( '' === $order_number || strlen( $phone_last10 ) < 9 ) {
-		return array( 'found' => false, 'message' => 'شماره سفارش یا موبایل ناقص است.' );
-	}
-
+	if ( '' === $order_number ) return array( 'found' => false, 'message' => 'شمارهٔ سفارش را وارد کنید.' );
 	$order = jluxe_find_order_by_number( $order_number );
-	if ( ! $order instanceof WC_Order ) {
-		return array( 'found' => false, 'message' => 'اطلاعات سفارش صحیح نیست.' );
+	if ( ! $order instanceof WC_Order ) return array( 'found' => false, 'message' => 'اطلاعات سفارش صحیح نیست.' );
+	$is_owner = is_user_logged_in() && (int) $order->get_customer_id() === get_current_user_id();
+	if ( ! $is_owner ) {
+		if ( strlen( $phone_last10 ) < 9 ) return array( 'found' => false, 'message' => 'برای سفارش مهمان شمارهٔ موبایل ثبت‌شده در سفارش لازم است.' );
+		$order_phone_last10 = jluxe_normalize_phone_last10( $order->get_billing_phone() );
+		if ( empty( $order_phone_last10 ) || ! hash_equals( $order_phone_last10, $phone_last10 ) ) return array( 'found' => false, 'message' => 'اطلاعات سفارش صحیح نیست.' );
 	}
-
-	$order_phone_last10 = jluxe_normalize_phone_last10( $order->get_billing_phone() );
-	if ( empty( $order_phone_last10 ) || ! hash_equals( $order_phone_last10, $phone_last10 ) ) {
-		return array( 'found' => false, 'message' => 'اطلاعات سفارش صحیح نیست.' );
-	}
-
+	$shipping = jluxe_build_shipping_data( $order, $is_owner );
 	return array(
 		'found'    => true,
-		'order'    => jluxe_build_order_data( $order ),
-		'shipping' => jluxe_build_shipping_data( $order ),
+		'order'    => jluxe_build_order_data( $order, $is_owner ),
+		'shipping' => $shipping,
+		'timeline' => jluxe_build_timeline_data( $order ),
 	);
 }
 
@@ -3964,9 +3961,12 @@ function jluxe_ai_tool_get_customer_context(): array {
 		$date    = $o->get_date_created();
 		$out[]   = array(
 			'order_number' => $o->get_order_number(),
-			'status_label' => function_exists( 'jluxe_get_status_label' ) ? jluxe_get_status_label( $o->get_status() ) : $o->get_status(),
+			'status'       => $o->get_status(),
+			'status_label' => function_exists( 'jluxe_get_order_display_status_label' ) ? jluxe_get_order_display_status_label( $o ) : ( function_exists( 'jluxe_get_status_label' ) ? jluxe_get_status_label( $o->get_status() ) : $o->get_status() ),
 			'total'        => function_exists( 'jluxe_format_price' ) ? jluxe_format_price( $o->get_total() ) : $o->get_total(),
 			'date'         => $date ? $date->date( 'Y-m-d' ) : null,
+			'shipping'     => function_exists( 'jluxe_build_shipping_data' ) ? jluxe_build_shipping_data( $o, true ) : array(),
+			'timeline'     => function_exists( 'jluxe_build_timeline_data' ) ? jluxe_build_timeline_data( $o ) : array(),
 		);
 	}
 	return array(
