@@ -625,6 +625,7 @@ $_SERVER['REMOTE_ADDR']='192.0.2.8';
 set_error_handler(function($severity,$message,$file,$line){if(error_reporting()&$severity)throw new ErrorException($message,0,$severity,$file,$line);return false;});
 
 function get_post_meta($id,$key,...$args){return $GLOBALS['post_meta'][$id][$key]??'';}
+function wp_get_post_parent_id($id){return absint($GLOBALS['post_parent_ids'][$id]??0);}
 
 function get_locale(){return 'fa_IR';}
 function untrailingslashit($text){return rtrim($text,'/');}

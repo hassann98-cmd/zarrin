@@ -32,7 +32,7 @@ test('out-of-stock visibility settings are opt-in, versioned, and connected to s
   assert.match(js, /pill\.hidden = !selectable/);
 });
 
-test('1.8.68 fixes search, availability parity, empty variation labels, layouts, CSS and mobile price label', () => {
+test('1.8.69 fixes variation recursion and SQL stock mapping while retaining product UI and release metadata', () => {
   const frontend = read('inc/woocommerce/product-single.php');
   const classic = read('woocommerce/content-single-product-classic.php');
   const reference = read('woocommerce/content-single-product-reference.php');
@@ -44,12 +44,19 @@ test('1.8.68 fixes search, availability parity, empty variation labels, layouts,
   const lock = JSON.parse(read('package-lock.json'));
 
   assert.match(frontend, /array\( 'jluxe_variation_picker', 'jluxe_search' \)/);
+  const rawHelper = frontend.slice(frontend.indexOf('function jluxe_variation_raw_is_in_stock'), frontend.indexOf('/** Build a compact stock-only variation index'));
+  const visibilityFilter = frontend.slice(frontend.indexOf('function jluxe_hide_unavailable_variation'), frontend.indexOf('function jluxe_filter_variation_dropdown_options'));
+  assert.doesNotMatch(rawHelper, /is_purchasable|variation_is_visible|wc_get_product|->is_in_stock/);
   assert.match(frontend, /function jluxe_hide_unavailable_product_price_html\( string \$html, \$product \): string \{\s*static \$guard = false;\s*if \( \$guard \) \{ return \$html; \}/);
-  assert.match(frontend, /\$child instanceof WC_Product_Variation && \$child->is_in_stock\(\) && \$child->is_purchasable\(\)/);
-  assert.match(frontend, /function jluxe_hide_unavailable_variation\([\s\S]*?\$variation_id = absint\( \$variation_id \);[\s\S]*?\$variation_id > 0[\s\S]*?catch \( Throwable \$error \)/);
+  assert.match(frontend, /jluxe_variation_raw_is_in_stock\( \(int\) \$product->get_id\(\), \(int\) \$product->get_parent_id\(\), \$product \)/);
+  assert.match(frontend, /return jluxe_variable_has_available_variation\( \$product \) \? \$html : '';/);
+  assert.match(visibilityFilter, /if \( ! \$visible \|\| ! jluxe_hide_out_of_stock_variations_enabled\(\) \)/);
+  assert.match(visibilityFilter, /static \$guard = array\(\);[\s\S]*?try \{[\s\S]*?jluxe_variation_raw_is_in_stock\( \$variation_id, absint\( \$product_id \), \$variation \)/);
+  assert.doesNotMatch(visibilityFilter, /is_purchasable|variation_is_visible|wc_get_product|jluxe_variable_variation_is_available/);
+  assert.match(frontend, /\$wpdb->prepare\( \$sql, \$product_id, \$wpdb->esc_like\( 'attribute_' \) \./);
+  assert.match(frontend, /p\.post_parent = %d[\s\S]*?p\.post_type = 'product_variation'[\s\S]*?p\.post_status = 'publish'[\s\S]*?pm\.meta_key LIKE %s/);
   assert.match(frontend, /static \$in_progress = array\(\);[\s\S]*?isset\( \$in_progress\[ \$product_id \] \)[\s\S]*?return array\(\);/);
-  assert.match(frontend, /function jluxe_filter_variation_dropdown_options\( array \$args \): array \{\s*if \( ! jluxe_hide_out_of_stock_variations_enabled\(\) \) \{ return \$args; \}/);
-  assert.match(frontend, /! jluxe_variable_variation_is_available\( \$variation \)/);
+  assert.match(frontend, /function jluxe_filter_variation_dropdown_options\( array \$args \): array \{\s*if \( ! jluxe_hide_out_of_stock_variations_enabled\(\) \) \{ return \$args; \}[\s\S]*?\$product->is_type\( 'variable' \)/);
   assert.match(frontend, /jluxe_hide_out_of_stock_variations_enabled\(\) && empty\( \$attr_options \) \) \{ continue; \}/);
   for (const source of [classic, reference]) {
     assert.match(source, /jluxe_hide_out_of_stock_variations_enabled\(\) && \$cp3_no_available_variation/);
@@ -59,9 +66,9 @@ test('1.8.68 fixes search, availability parity, empty variation labels, layouts,
   assert.match(css, /:is\(\[hidden\], \.cp3-pill\.is-disabled, \.jluxe-swatch-disabled\)\s*\{\s*display:\s*none\s*!important;/);
   assert.match(product, /\$jluxe_mobile_stock_status\['state'\].*\$jluxe_has_initial_variation/s);
   assert.match(product, /! \$jluxe_is_variable && '' !== trim\( \(string\) \$product->get_price_html\(\) \)/);
-  assert.match(style, /^Version: 1\.8\.68$/m);
-  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.68\*\*/);
-  assert.equal(pkg.version, '1.8.68');
-  assert.equal(lock.version, '1.8.68');
-  assert.equal(lock.packages[''].version, '1.8.68');
+  assert.match(style, /^Version: 1\.8\.69$/m);
+  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.69\*\*/);
+  assert.equal(pkg.version, '1.8.69');
+  assert.equal(lock.version, '1.8.69');
+  assert.equal(lock.packages[''].version, '1.8.69');
 });

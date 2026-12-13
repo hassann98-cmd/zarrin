@@ -2654,10 +2654,11 @@ check( strpos( $r32_woo_source, 'function jluxe_storefront_setting_enabled' ) !=
 check( strpos( $r32_card_source, '$jluxe_hide_card_price' ) !== false && strpos( $r32_woo_source, 'jluxe_in_stock_variation_attribute_options' ) !== false && strpos( $r32_woo_source, 'jluxe_hide_unavailable_variation' ) !== false, 'R32 unavailable cards, swatches, dropdown options and AJAX-visible variations follow the new opt-in settings' );
 check(
 	strpos( $r32_woo_source, 'static $guard = false;' ) !== false &&
-	strpos( $r32_woo_source, '$child instanceof WC_Product_Variation && $child->is_in_stock() && $child->is_purchasable()' ) !== false &&
+	strpos( $r32_woo_source, 'function jluxe_variation_raw_is_in_stock' ) !== false &&
+	strpos( $r32_woo_source, 'jluxe_variable_has_available_variation( $product )' ) !== false &&
 	strpos( $r32_woo_source, 'static $in_progress = array();' ) !== false &&
 	strpos( $r32_woo_source, '$variation_id = absint( $variation_id );' ) !== false,
-	'R32 recursive price and variation filters have explicit guards and only inspect real purchasable variation children'
+	'R32 recursive price and variation filters use raw stock metadata and explicit recursion guards'
 );
 
 $r32_saved_settings = jluxe_get_theme_settings();
@@ -2679,15 +2680,29 @@ $r32_recursive_child = new class( 32191 ) extends WC_Product_Variation {
 };
 $r32_recursive_child->parent_product = $r32_recursive_parent;
 $r32_recursive_child->stock = 5;
+$GLOBALS['post_meta'][32191] = array( '_manage_stock' => 'no', '_stock_status' => 'instock', '_price' => '10' );
 $GLOBALS['products'][32191] = $r32_recursive_child;
 check(
 	'visible-price' === jluxe_hide_unavailable_product_price_html( 'visible-price', $r32_recursive_parent ) && 'nested-price' === $r32_recursive_child->nested_price_html,
 	'R32 nested price-html filtering returns immediately and preserves the in-stock variable price'
 );
-$r32_recursive_child->stock = 0;
+$r32_no_stock_parent = new WC_Product( 32196 );
+$r32_no_stock_parent->type = 'variable';
+$r32_no_stock_parent->children = array( 32197 );
+$r32_no_stock_child = new class( 32197 ) extends WC_Product_Variation {
+	public $parent_product;
+	public $nested_price_html = '';
+	public function is_in_stock() {
+		$this->nested_price_html = jluxe_hide_unavailable_product_price_html( 'nested-price', $this->parent_product );
+		return false;
+	}
+};
+$r32_no_stock_child->parent_product = $r32_no_stock_parent;
+$GLOBALS['post_meta'][32197] = array( '_manage_stock' => 'no', '_stock_status' => 'outofstock', '_price' => '10' );
+$GLOBALS['products'][32197] = $r32_no_stock_child;
 check(
-	'' === jluxe_hide_unavailable_product_price_html( 'out-of-stock-price', $r32_recursive_parent ) && 'nested-price' === $r32_recursive_child->nested_price_html,
-	'R32 variable price hides only when every child fails the direct in-stock/purchasable check'
+	'' === jluxe_hide_unavailable_product_price_html( 'out-of-stock-price', $r32_no_stock_parent ) && 'nested-price' === $r32_no_stock_child->nested_price_html,
+	'R32 variable price hides only when every child fails the in-stock/purchasable check'
 );
 $r32_recursive_map_parent = new WC_Product( 32192 );
 $r32_recursive_map_parent->type = 'variable';
@@ -2702,20 +2717,77 @@ $r32_map_child = new class( 32193 ) extends WC_Product_Variation {
 };
 $r32_map_child->parent_product = $r32_recursive_map_parent;
 $r32_map_child->stock = 4;
+$GLOBALS['post_meta'][32193] = array( '_manage_stock' => 'no', '_stock_status' => 'instock', '_price' => '12' );
 $GLOBALS['products'][32193] = $r32_map_child;
 $r32_recursive_map = jluxe_in_stock_variation_stock_map( $r32_recursive_map_parent );
 check(
 	array() === $r32_map_child->nested_map && 1 === count( $r32_recursive_map ) && 'small' === ( $r32_recursive_map[0]['attributes']['attribute_pa_size'] ?? '' ),
 	'R32 a recursive stock-map request returns an empty nested result while the outer variation map completes'
 );
+
+$r32_sql_rows = array();
+$r32_sql_add_meta = static function ( int $variation_id, string $key, $value ) use ( &$r32_sql_rows ): void {
+	$r32_sql_rows[] = array( 'variation_id' => $variation_id, 'post_parent' => 32300, 'meta_key' => $key, 'meta_value' => $value );
+};
+foreach ( array(
+	32341 => array( '_price' => '5', '_manage_stock' => 'no', '_stock_status' => 'instock', 'attribute_pa_size' => 'small' ),
+	32342 => array( '_regular_price' => '10', '_manage_stock' => 'no', '_stock_status' => 'instock', 'attribute_pa_size' => '' ),
+	32343 => array( '_price' => '7', '_manage_stock' => 'no', '_stock_status' => 'outofstock', 'attribute_pa_size' => 'large' ),
+	32344 => array( '_regular_price' => '', '_manage_stock' => 'no', '_stock_status' => 'instock', 'attribute_pa_size' => 'no-price' ),
+	32345 => array( '_price' => '8', '_manage_stock' => 'parent', '_stock_status' => 'outofstock', 'attribute_pa_size' => 'parent-managed' ),
+	32346 => array( '_price' => '9', '_manage_stock' => 'yes', '_stock' => '2', '_backorders' => 'no', '_stock_status' => 'outofstock', 'attribute_pa_size' => 'tracked' ),
+	32347 => array( '_price' => '11', '_manage_stock' => 'yes', '_stock' => '0', '_backorders' => 'no', '_stock_status' => 'outofstock', 'attribute_pa_size' => 'empty' ),
+) as $r32_sql_id => $r32_sql_meta ) {
+	foreach ( $r32_sql_meta as $r32_sql_key => $r32_sql_value ) {
+		$r32_sql_add_meta( $r32_sql_id, $r32_sql_key, $r32_sql_value );
+	}
+}
+$GLOBALS['post_meta'][32300] = array( '_manage_stock' => 'yes', '_stock' => '0', '_backorders' => 'notify', '_stock_status' => 'outofstock' );
+$r32_original_wpdb = $GLOBALS['wpdb'];
+$GLOBALS['wpdb'] = new class( $r32_sql_rows ) {
+	public $posts = 'wp_posts';
+	public $postmeta = 'wp_postmeta';
+	public $rows;
+	public $last_query = '';
+	public $last_args = array();
+	public function __construct( array $rows ) { $this->rows = $rows; }
+	public function esc_like( $text ) { return addcslashes( (string) $text, '_%\\\\' ); }
+	public function prepare( $sql, ...$args ) { return array( 'sql' => $sql, 'args' => $args ); }
+	public function get_results( $prepared, $output = null ) {
+		$this->last_query = $prepared['sql'];
+		$this->last_args = $prepared['args'];
+		return $this->rows;
+	}
+};
+$r32_sql_product = new class( 32300 ) extends WC_Product {
+	public function __construct( $id ) { parent::__construct( $id ); $this->type = 'variable'; }
+	public function get_children() { throw new RuntimeException( 'Direct SQL should avoid get_children()' ); }
+};
+$r32_sql_map = jluxe_in_stock_variation_stock_map( $r32_sql_product );
+$r32_sql_options = array( 'small', 'medium', 'large' );
+check(
+	4 === count( $r32_sql_map ) && isset( $r32_sql_map[0]['attributes']['attribute_pa_size'] ) && '' === $r32_sql_map[1]['attributes']['attribute_pa_size'] &&
+	$r32_sql_options === jluxe_in_stock_variation_attribute_options( $r32_sql_product, 'pa_size', $r32_sql_options ) &&
+	false !== strpos( $GLOBALS['wpdb']->last_query, "p.post_type = 'product_variation'" ) && false !== strpos( $GLOBALS['wpdb']->last_query, 'pm.meta_key LIKE %s' ) && 32300 === $GLOBALS['wpdb']->last_args[0],
+	'R32 direct SQL stock map filters unpublished-stock states and unpriced variations, supports parent/backorder stock, and preserves wildcard attributes'
+);
+$GLOBALS['wpdb'] = $r32_original_wpdb;
+$GLOBALS['post_parent_ids'][32350] = 32300;
+$GLOBALS['post_meta'][32350] = array( '_manage_stock' => 'parent', '_stock_status' => 'outofstock' );
+check( jluxe_variation_raw_is_in_stock( 32350 ) && jluxe_variation_raw_is_in_stock( 32346, 32300 ), 'R32 raw stock lookup resolves parent-managed backorders and variation-managed positive quantity without WooCommerce hooks' );
 $r32_hidden_child = new WC_Product_Variation( 32194 );
 $r32_hidden_child->stock = 0;
+$GLOBALS['post_meta'][32194] = array( '_manage_stock' => 'no', '_stock_status' => 'outofstock' );
 $GLOBALS['products'][32194] = $r32_hidden_child;
-check( false === jluxe_hide_unavailable_variation( true, '32194junk', 32192 ), 'R32 variation visibility normalizes IDs and safely resolves an out-of-stock variation' );
+check( false === jluxe_hide_unavailable_variation( true, '32194junk', 32192 ), 'R32 variation visibility normalizes IDs and hides raw-metadata out-of-stock variations' );
 $r32_throwing_child = new class( 32195 ) extends WC_Product_Variation {
-	public function is_in_stock() { throw new RuntimeException( 'mock stock failure' ); }
+	public $availability_methods_called = 0;
+	public function is_in_stock() { ++$this->availability_methods_called; throw new RuntimeException( 'must not call Woo stock hooks' ); }
+	public function is_purchasable() { ++$this->availability_methods_called; throw new RuntimeException( 'must not call Woo purchasability hooks' ); }
+	public function variation_is_visible() { ++$this->availability_methods_called; throw new RuntimeException( 'must not recurse into visibility hooks' ); }
 };
-check( 'visible' === jluxe_hide_unavailable_variation( 'visible', 32195, 32192, $r32_throwing_child ), 'R32 variation visibility fails safely and preserves the incoming value on Throwable' );
+$GLOBALS['post_meta'][32195] = array( '_manage_stock' => 'no', '_stock_status' => 'instock' );
+check( 'visible' === jluxe_hide_unavailable_variation( 'visible', 32195, 32192, $r32_throwing_child ) && 0 === $r32_throwing_child->availability_methods_called, 'R32 visibility callback reads raw stock metadata without purchasability/visibility recursion' );
 $r32_visibility_settings['shop']['hide_out_of_stock_variations'] = false;
 update_test_settings( $r32_visibility_settings );
 $r32_dropdown_args = array( 'product' => $r32_recursive_map_parent, 'attribute' => 'pa_size', 'options' => array( 'small', 'large' ) );
