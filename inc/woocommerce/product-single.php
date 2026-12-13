@@ -72,22 +72,32 @@ function jluxe_hide_out_of_stock_variations_enabled(): bool {
 /** A compact stock-only variation index also supports forms above WooCommerce's AJAX threshold. */
 function jluxe_in_stock_variation_stock_map( WC_Product $product ): array {
 	if ( ! jluxe_hide_out_of_stock_variations_enabled() || ! $product->is_type( 'variable' ) ) { return array(); }
-	static $cache = array();
+	static $cache       = array();
+	static $in_progress = array();
 	$product_id = (int) $product->get_id();
+	if ( isset( $in_progress[ $product_id ] ) ) { return array(); }
 	if ( array_key_exists( $product_id, $cache ) ) { return $cache[ $product_id ]; }
+
+	$in_progress[ $product_id ] = true;
 	$map = array();
-	foreach ( (array) $product->get_children() as $child_id ) {
-		$variation = wc_get_product( $child_id );
-		if ( ! $variation || ! $variation->is_type( 'variation' ) || ! jluxe_variable_variation_is_available( $variation ) ) { continue; }
-		$attributes = array();
-		foreach ( (array) $variation->get_variation_attributes() as $key => $value ) {
-			$name = jluxe_normalize_variable_attribute_name( (string) $key );
-			if ( '' !== $name ) { $attributes[ 'attribute_' . $name ] = (string) $value; }
+	try {
+		foreach ( (array) $product->get_children() as $child_id ) {
+			$variation = wc_get_product( absint( $child_id ) );
+			if ( ! $variation instanceof WC_Product_Variation || ! jluxe_variable_variation_is_available( $variation ) ) { continue; }
+			$attributes = array();
+			foreach ( (array) $variation->get_variation_attributes() as $key => $value ) {
+				$name = jluxe_normalize_variable_attribute_name( (string) $key );
+				if ( '' !== $name ) { $attributes[ 'attribute_' . $name ] = (string) $value; }
+			}
+			$map[] = array( 'attributes' => $attributes, 'is_in_stock' => true );
 		}
-		$map[] = array( 'attributes' => $attributes, 'is_in_stock' => true );
+		$cache[ $product_id ] = $map;
+		return $map;
+	} catch ( Throwable $error ) {
+		return array();
+	} finally {
+		unset( $in_progress[ $product_id ] );
 	}
-	$cache[ $product_id ] = $map;
-	return $map;
 }
 
 function jluxe_in_stock_variation_stock_map_json( WC_Product $product ): string {
@@ -116,23 +126,47 @@ function jluxe_in_stock_variation_attribute_options( WC_Product $product, string
 
 /** Keep stock filtering limited to storefront price HTML; schema and wp-admin stay untouched. */
 function jluxe_hide_unavailable_product_price_html( string $html, $product ): string {
-	if ( ! jluxe_hide_out_of_stock_price_enabled() || ! $product instanceof WC_Product ) { return $html; }
-	if ( $product->is_type( 'variation' ) ) {
+	static $guard = false;
+	if ( $guard ) { return $html; }
+
+	$guard = true;
+	try {
+		if ( ! jluxe_hide_out_of_stock_price_enabled() || ! $product instanceof WC_Product ) { return $html; }
+		if ( $product->is_type( 'variation' ) ) {
+			return $product->is_in_stock() ? $html : '';
+		}
+		if ( $product->is_type( 'variable' ) ) {
+			foreach ( (array) $product->get_children() as $child_id ) {
+				$child = wc_get_product( absint( $child_id ) );
+				if ( $child instanceof WC_Product_Variation && $child->is_in_stock() && $child->is_purchasable() ) {
+					return $html;
+				}
+			}
+			return '';
+		}
 		return $product->is_in_stock() ? $html : '';
+	} catch ( Throwable $error ) {
+		return $html;
+	} finally {
+		$guard = false;
 	}
-	if ( $product->is_type( 'variable' ) ) {
-		return function_exists( 'jluxe_variable_has_available_variation' ) && jluxe_variable_has_available_variation( $product ) ? $html : '';
-	}
-	return $product->is_in_stock() ? $html : '';
 }
 
 function jluxe_hide_unavailable_variation( $visible, $variation_id, $product_id, $variation = null ) {
 	if ( ! jluxe_hide_out_of_stock_variations_enabled() ) { return $visible; }
-	if ( ! $variation instanceof WC_Product ) { $variation = wc_get_product( $variation_id ); }
-	return $variation instanceof WC_Product && ! jluxe_variable_variation_is_available( $variation ) ? false : $visible;
+	$variation_id = absint( $variation_id );
+	try {
+		if ( ! $variation instanceof WC_Product_Variation && $variation_id > 0 ) {
+			$variation = wc_get_product( $variation_id );
+		}
+		return $variation instanceof WC_Product_Variation && ! jluxe_variable_variation_is_available( $variation ) ? false : $visible;
+	} catch ( Throwable $error ) {
+		return $visible;
+	}
 }
 
 function jluxe_filter_variation_dropdown_options( array $args ): array {
+	if ( ! jluxe_hide_out_of_stock_variations_enabled() ) { return $args; }
 	$product = $args['product'] ?? null;
 	if ( $product instanceof WC_Product && isset( $args['attribute'], $args['options'] ) ) {
 		$args['options'] = jluxe_in_stock_variation_attribute_options( $product, (string) $args['attribute'], (array) $args['options'] );

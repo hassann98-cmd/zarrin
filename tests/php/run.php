@@ -2652,6 +2652,76 @@ $r32_hooks_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/hooks
 $r32_card_source = (string) file_get_contents( ABSPATH . 'woocommerce/content-product.php' );
 check( strpos( $r32_woo_source, 'function jluxe_storefront_setting_enabled' ) !== false && strpos( $r32_woo_source, 'wp_doing_cron' ) !== false && strpos( $r32_woo_source, "'jluxe_variation_picker'" ) !== false && strpos( $r32_hooks_source, 'jluxe_hide_unavailable_product_price_html' ) !== false && strpos( $r32_hooks_source, 'woocommerce_variation_is_visible' ) !== false, 'R32 storefront controls exclude admin/cron, allow the public quick-picker and hook only price/variation presentation' );
 check( strpos( $r32_card_source, '$jluxe_hide_card_price' ) !== false && strpos( $r32_woo_source, 'jluxe_in_stock_variation_attribute_options' ) !== false && strpos( $r32_woo_source, 'jluxe_hide_unavailable_variation' ) !== false, 'R32 unavailable cards, swatches, dropdown options and AJAX-visible variations follow the new opt-in settings' );
+check(
+	strpos( $r32_woo_source, 'static $guard = false;' ) !== false &&
+	strpos( $r32_woo_source, '$child instanceof WC_Product_Variation && $child->is_in_stock() && $child->is_purchasable()' ) !== false &&
+	strpos( $r32_woo_source, 'static $in_progress = array();' ) !== false &&
+	strpos( $r32_woo_source, '$variation_id = absint( $variation_id );' ) !== false,
+	'R32 recursive price and variation filters have explicit guards and only inspect real purchasable variation children'
+);
+
+$r32_saved_settings = jluxe_get_theme_settings();
+$r32_saved_products = $GLOBALS['products'] ?? array();
+$r32_visibility_settings = $r32_saved_settings;
+$r32_visibility_settings['shop']['hide_out_of_stock_price'] = true;
+$r32_visibility_settings['shop']['hide_out_of_stock_variations'] = true;
+update_test_settings( $r32_visibility_settings );
+$r32_recursive_parent = new WC_Product( 32190 );
+$r32_recursive_parent->type = 'variable';
+$r32_recursive_parent->children = array( 32191 );
+$r32_recursive_child = new class( 32191 ) extends WC_Product_Variation {
+	public $parent_product;
+	public $nested_price_html = '';
+	public function is_in_stock() {
+		$this->nested_price_html = jluxe_hide_unavailable_product_price_html( 'nested-price', $this->parent_product );
+		return $this->stock > 0;
+	}
+};
+$r32_recursive_child->parent_product = $r32_recursive_parent;
+$r32_recursive_child->stock = 5;
+$GLOBALS['products'][32191] = $r32_recursive_child;
+check(
+	'visible-price' === jluxe_hide_unavailable_product_price_html( 'visible-price', $r32_recursive_parent ) && 'nested-price' === $r32_recursive_child->nested_price_html,
+	'R32 nested price-html filtering returns immediately and preserves the in-stock variable price'
+);
+$r32_recursive_child->stock = 0;
+check(
+	'' === jluxe_hide_unavailable_product_price_html( 'out-of-stock-price', $r32_recursive_parent ) && 'nested-price' === $r32_recursive_child->nested_price_html,
+	'R32 variable price hides only when every child fails the direct in-stock/purchasable check'
+);
+$r32_recursive_map_parent = new WC_Product( 32192 );
+$r32_recursive_map_parent->type = 'variable';
+$r32_recursive_map_parent->children = array( 32193 );
+$r32_map_child = new class( 32193 ) extends WC_Product_Variation {
+	public $parent_product;
+	public $nested_map = null;
+	public function get_variation_attributes() {
+		$this->nested_map = jluxe_in_stock_variation_stock_map( $this->parent_product );
+		return array( 'attribute_pa_size' => 'small' );
+	}
+};
+$r32_map_child->parent_product = $r32_recursive_map_parent;
+$r32_map_child->stock = 4;
+$GLOBALS['products'][32193] = $r32_map_child;
+$r32_recursive_map = jluxe_in_stock_variation_stock_map( $r32_recursive_map_parent );
+check(
+	array() === $r32_map_child->nested_map && 1 === count( $r32_recursive_map ) && 'small' === ( $r32_recursive_map[0]['attributes']['attribute_pa_size'] ?? '' ),
+	'R32 a recursive stock-map request returns an empty nested result while the outer variation map completes'
+);
+$r32_hidden_child = new WC_Product_Variation( 32194 );
+$r32_hidden_child->stock = 0;
+$GLOBALS['products'][32194] = $r32_hidden_child;
+check( false === jluxe_hide_unavailable_variation( true, '32194junk', 32192 ), 'R32 variation visibility normalizes IDs and safely resolves an out-of-stock variation' );
+$r32_throwing_child = new class( 32195 ) extends WC_Product_Variation {
+	public function is_in_stock() { throw new RuntimeException( 'mock stock failure' ); }
+};
+check( 'visible' === jluxe_hide_unavailable_variation( 'visible', 32195, 32192, $r32_throwing_child ), 'R32 variation visibility fails safely and preserves the incoming value on Throwable' );
+$r32_visibility_settings['shop']['hide_out_of_stock_variations'] = false;
+update_test_settings( $r32_visibility_settings );
+$r32_dropdown_args = array( 'product' => $r32_recursive_map_parent, 'attribute' => 'pa_size', 'options' => array( 'small', 'large' ) );
+check( $r32_dropdown_args === jluxe_filter_variation_dropdown_options( $r32_dropdown_args ), 'R32 variation dropdown options are untouched when the feature is disabled' );
+update_test_settings( $r32_saved_settings );
+$GLOBALS['products'] = $r32_saved_products;
 
 $r18556_seo_source = (string) file_get_contents( ABSPATH . 'inc/seo-geo.php' );
 $r18556_catalog_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/catalog-shop.php' );

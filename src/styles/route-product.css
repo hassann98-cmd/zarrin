@@ -2732,3 +2732,5 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-
 
 /* Ensure dynamically unavailable variation choices do not remain visible. */
 .variations_form[data-jluxe-hide-oos-variations="1"] :is([hidden], .cp3-pill.is-disabled, .jluxe-swatch-disabled) { display: none !important; }
+
+:root { --jluxe-product-route-release: "1.8.68"; }
