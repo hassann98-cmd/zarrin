@@ -68,6 +68,62 @@ function jluxe_save_manual_related_products( int $product_id ): void {
 	update_post_meta( $product_id, '_jluxe_related_product_ids', $ids );
 }
 
+/** Render optional ordered, product-specific suggestions in WooCommerce's Linked Products tab. */
+function jluxe_render_manual_suggested_products_field(): void {
+	global $post;
+	if ( ! $post instanceof WP_Post ) { return; }
+
+	$product_id = absint( $post->ID );
+	$selected   = get_post_meta( $product_id, '_jluxe_suggested_product_ids', true );
+	$selected   = is_array( $selected ) ? array_values( array_unique( array_filter( array_map( 'absint', $selected ) ) ) ) : array();
+
+	echo '<p class="form-field _jluxe_suggested_product_ids_field">';
+	echo '<label for="_jluxe_suggested_product_ids">' . esc_html__( 'کالاهای پیشنهادی پس از افزودن به سبد (اختیاری)', 'jluxe' ) . '</label>';
+	echo '<select id="_jluxe_suggested_product_ids" name="_jluxe_suggested_product_ids[]" class="wc-product-search" style="width: 50%;" multiple="multiple" data-placeholder="' . esc_attr( __( 'برای جستجو نام محصول را وارد کنید…', 'jluxe' ) ) . '" data-action="woocommerce_json_search_products">';
+	foreach ( $selected as $suggested_id ) {
+		$suggested_product = wc_get_product( $suggested_id );
+		if ( ! $suggested_product instanceof WC_Product ) { continue; }
+		echo '<option value="' . esc_attr( (string) $suggested_id ) . '" selected="selected">' . esc_html( $suggested_product->get_name() ) . '</option>';
+	}
+	echo '</select>';
+	echo '<input type="hidden" name="_jluxe_suggested_product_order" value="' . esc_attr( implode( ',', $selected ) ) . '" />';
+	echo '<input type="hidden" name="_jluxe_suggested_product_ids_present" value="1" />';
+	echo '<span class="description">' . esc_html__( 'اختیاری — در حالت‌های «انتخاب در هر محصول» و «در هر دسته‌بندی»، محصولات انتخابی به همین ترتیب در ابتدای پاپ‌آپ می‌آیند؛ انتخاب‌های ناموجود یا داخل سبد نادیده گرفته و با گزینه‌های خودکارِ همان حالت جایگزین می‌شوند. در حالت «انتخاب در هر محصول»، اگر فهرست خالی باشد Cross-sells قدیمی ووکامرس هم پشتیبانی می‌شود. این فیلد در حالت‌های «ثابت» و «اتفاقی» اثری ندارد.', 'jluxe' ) . '</span>';
+	echo '</p>';
+}
+
+/** Save ordered product-specific suggestions, removing invalid and unavailable editor targets. */
+function jluxe_save_manual_suggested_products( int $product_id ): void {
+	if ( ! isset( $_POST['_jluxe_suggested_product_ids_present'] ) || ! current_user_can( 'edit_post', $product_id ) ) { return; }
+
+	$raw_ids = isset( $_POST['_jluxe_suggested_product_ids'] ) ? wp_unslash( $_POST['_jluxe_suggested_product_ids'] ) : array();
+	$raw_ids = is_array( $raw_ids ) ? array_values( array_filter( array_map( 'absint', $raw_ids ) ) ) : array();
+	$selected = array_fill_keys( $raw_ids, true );
+	$order_raw = isset( $_POST['_jluxe_suggested_product_order'] ) && is_scalar( $_POST['_jluxe_suggested_product_order'] )
+		? (string) wp_unslash( $_POST['_jluxe_suggested_product_order'] )
+		: '';
+	$ordered_ids = '' !== $order_raw ? array_map( 'absint', explode( ',', $order_raw ) ) : array();
+	$ordered_ids = array_values( array_filter( array_unique( $ordered_ids ), static function ( $id ) use ( $selected ) {
+		return isset( $selected[ $id ] );
+	} ) );
+	$raw_ids = array_merge( $ordered_ids, array_values( array_diff( $raw_ids, $ordered_ids ) ) );
+	$ids = array();
+	foreach ( $raw_ids as $raw_id ) {
+		$suggested_id = absint( $raw_id );
+		if ( ! $suggested_id || $suggested_id === $product_id || in_array( $suggested_id, $ids, true ) ) { continue; }
+		$suggested_product = wc_get_product( $suggested_id );
+		if ( ! $suggested_product instanceof WC_Product || 'publish' !== $suggested_product->get_status() || 'hidden' === $suggested_product->get_catalog_visibility() ) { continue; }
+		$ids[] = $suggested_id;
+	}
+
+	if ( $ids ) {
+		update_post_meta( $product_id, '_jluxe_suggested_product_ids', $ids );
+	} else {
+		delete_post_meta( $product_id, '_jluxe_suggested_product_ids' );
+	}
+	jluxe_purge_product_related_caches( $product_id );
+}
+
 /** Load the order-preservation helper only in the product editor. */
 function jluxe_related_products_admin_assets( string $hook_suffix ): void {
 	if ( ! in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) || ! function_exists( 'get_current_screen' ) ) {
@@ -399,7 +455,7 @@ function jluxe_render_suggested_modal_toggle_field(): void {
 			'id'          => '_jluxe_suggested_modal_enabled',
 			'value'       => $checked,
 			'label'       => 'پاپ‌آپ محصولات پیشنهادی',
-			'description' => 'پس از افزودن موفق این محصول به سبد (بعد از انتخاب رنگ/سایز در محصول متغیر)، پاپ‌آپ نمایش داده می‌شود. پیشنهادها و خدمات از «زرین ← اضافه خرید» تنظیم می‌شوند؛ اگر موردی برای پیشنهاد تعریف نشده باشد، پاپ‌آپ پیامِ نبود پیشنهاد را نشان می‌دهد.',
+			'description' => 'پس از افزودن موفق این محصول به سبد، پاپ‌آپ نمایش داده می‌شود. فهرست دستی را از «داده‌های محصول ← محصولات پیوسته ← کالاهای پیشنهادی پس از افزودن به سبد» انتخاب کنید؛ اگر فهرست خالی باشد، Cross-sells قدیمی حفظ می‌شوند و سپس گزینه‌های موجودِ خودکار نمایش داده می‌شوند.',
 		)
 	);
 	echo '</div>';

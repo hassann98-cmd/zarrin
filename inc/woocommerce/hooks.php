@@ -180,7 +180,11 @@ add_filter( 'woocommerce_product_related_posts_shuffle', 'jluxe_related_products
 
 add_action( 'woocommerce_product_options_related', 'jluxe_render_manual_related_products_field' );
 
+add_action( 'woocommerce_product_options_related', 'jluxe_render_manual_suggested_products_field', 12 );
+
 add_action( 'woocommerce_process_product_meta', 'jluxe_save_manual_related_products', 20 );
+
+add_action( 'woocommerce_process_product_meta', 'jluxe_save_manual_suggested_products', 20 );
 
 add_action( 'admin_enqueue_scripts', 'jluxe_related_products_admin_assets', 20 );
 

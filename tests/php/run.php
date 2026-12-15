@@ -3414,6 +3414,7 @@ $GLOBALS['products'][501] = new WC_Product(501);
 $GLOBALS['products'][502] = new WC_Product(502);
 $GLOBALS['product_cross_sells'][500] = array(501);
 $GLOBALS['product_category_ids'][500] = array(9);
+$GLOBALS['terms_by_id'][9] = (object) array( 'term_id' => 9, 'slug' => 'pa-base-category', 'parent' => 0 );
 $GLOBALS['product_prices'][500] = array( 'price' => 800000.0, 'regular' => 1000000.0 );
 $GLOBALS['product_prices'][502] = array( 'price' => 500000.0, 'regular' => 500000.0 );
 $GLOBALS['product_query_results'] = array( $GLOBALS['products'][502] );
@@ -3446,7 +3447,7 @@ $pa_base['purchase_addons']['mode'] = 'per_product';
 update_test_settings( $pa_base );
 $GLOBALS['product_query_args'] = null;
 $pa_got = jluxe_get_suggested_products_for_cart( $GLOBALS['products'][500] );
-check(1 === count( $pa_got ) && 501 === reset( $pa_got )->get_id() && null === $GLOBALS['product_query_args'], 'R47 per-product mode uses real cross-sells without a parallel query');
+check(2 === count( $pa_got ) && 501 === $pa_got[0]->get_id() && 502 === $pa_got[1]->get_id() && is_array( $GLOBALS['product_query_args'] ) && 'total_sales' === $GLOBALS['product_query_args']['meta_key'], 'R173 per-product mode preserves legacy Cross-sells first and fills remaining slots from the best-seller pool');
 $pa_base['purchase_addons']['mode'] = 'per_category';
 update_test_settings( $pa_base );
 $pa_got = jluxe_get_suggested_products_for_cart( $GLOBALS['products'][500] );
@@ -6106,6 +6107,76 @@ check( array( 7302, 7301 ) === $GLOBALS['post_meta'][7300]['_jluxe_related_produ
 $_POST = array( '_jluxe_related_product_ids_present' => '1' );
 jluxe_save_manual_related_products( 7300 );
 check( array() === $GLOBALS['post_meta'][7300]['_jluxe_related_product_ids'], 'R119 submitting an empty selector clears manual picks and restores automatic mode' );
+$GLOBALS['post_meta'][7300]['_jluxe_suggested_product_ids'] = array( 7301, 7302 );
+ob_start();
+jluxe_render_manual_suggested_products_field();
+$r173_suggested_field = ob_get_clean();
+check( false !== strpos( $r173_suggested_field, 'name="_jluxe_suggested_product_ids[]"' ) && false !== strpos( $r173_suggested_field, 'class="wc-product-search"' ) && false !== strpos( $r173_suggested_field, 'multiple="multiple"' ) && false !== strpos( $r173_suggested_field, 'data-action="woocommerce_json_search_products"' ) && false !== strpos( $r173_suggested_field, 'name="_jluxe_suggested_product_order" value="7301,7302"' ) && false !== strpos( $r173_suggested_field, 'name="_jluxe_suggested_product_ids_present" value="1"' ) && false !== strpos( $r173_suggested_field, 'کالاهای پیشنهادی پس از افزودن به سبد (اختیاری)' ), 'R173 the Linked Products tab renders an ordered, optional WooCommerce product-search field with its presence marker');
+$_POST = array(
+	'_jluxe_suggested_product_ids_present' => '1',
+	'_jluxe_suggested_product_ids' => array( '7302', '7300', '7301', '7302', '7303', '7304', '0' ),
+	'_jluxe_suggested_product_order' => '7302,7300,7301,7303,7304,9999',
+);
+$r173_cleaned_before = count( $GLOBALS['cleaned_posts'] ?? array() );
+jluxe_save_manual_suggested_products( 7300 );
+$r173_cleaned_after = array_slice( $GLOBALS['cleaned_posts'] ?? array(), $r173_cleaned_before );
+check( array( 7302, 7301 ) === $GLOBALS['post_meta'][7300]['_jluxe_suggested_product_ids'] && in_array( 7300, $r173_cleaned_after, true ), 'R173 saving ordered suggestions drops the current, duplicate, hidden, draft and invalid product IDs and purges product caches');
+$GLOBALS['post_meta'][7300]['_jluxe_suggested_product_ids'] = array( 7302, 7301 );
+$GLOBALS['products'][7300] = new WC_Product( 7300 );
+check( array( 7302, 7301 ) === jluxe_get_manual_suggested_product_ids( wc_get_product( 7300 ) ), 'R173 manual suggestions are read in the saved selection order');
+$_POST = array( '_jluxe_suggested_product_ids_present' => '1' );
+jluxe_save_manual_suggested_products( 7300 );
+check( ! array_key_exists( '_jluxe_suggested_product_ids', $GLOBALS['post_meta'][7300] ), 'R173 saving an empty manual suggestions field deletes the metadata cleanly');
+$_POST = array();
+
+// R173 — manual priority, unavailable/cart filtering, and leaf-before-parent backfill.
+foreach ( array( 7400, 7401, 7402, 7403, 7404, 7405, 7406, 7407 ) as $r173_id ) {
+	$GLOBALS['products'][ $r173_id ] = new WC_Product( $r173_id );
+}
+$GLOBALS['products'][7407]->stock = 0;
+$GLOBALS['terms_by_id'][40] = (object) array( 'term_id' => 40, 'slug' => 'suggested-root', 'parent' => 0 );
+$GLOBALS['terms_by_id'][41] = (object) array( 'term_id' => 41, 'slug' => 'suggested-parent', 'parent' => 40 );
+$GLOBALS['terms_by_id'][42] = (object) array( 'term_id' => 42, 'slug' => 'suggested-leaf', 'parent' => 41 );
+$GLOBALS['product_category_ids'][7400] = array( 42 );
+$GLOBALS['product_category_ids'][7401] = array();
+$GLOBALS['product_category_ids'][7402] = array();
+$GLOBALS['product_category_ids'][7403] = array();
+$GLOBALS['post_meta'][7400]['_jluxe_suggested_product_ids'] = array( 7402, 7401 );
+$pa_base['purchase_addons']['mode'] = 'per_product';
+update_test_settings( $pa_base );
+reset_cart();
+$GLOBALS['product_query_handler'] = static function ( $query ) {
+	$GLOBALS['r173_suggestion_queries'][] = $query;
+	return array();
+};
+$GLOBALS['r173_suggestion_queries'] = array();
+$r173_manual_priority = jluxe_get_suggested_products_for_cart( $GLOBALS['products'][7400], 2 );
+check( array( 7402, 7401 ) === array_map( static fn( $candidate ) => $candidate->get_id(), $r173_manual_priority ) && empty( $GLOBALS['r173_suggestion_queries'] ), 'R173 per-product manual choices are returned first in manager order without querying automatic candidates when slots are filled');
+$pa_base['purchase_addons']['mode'] = 'per_category';
+update_test_settings( $pa_base );
+$r173_category_manual = jluxe_get_suggested_products_for_cart( $GLOBALS['products'][7400], 2 );
+check( array( 7402, 7401 ) === array_map( static fn( $candidate ) => $candidate->get_id(), $r173_category_manual ) && empty( $GLOBALS['r173_suggestion_queries'] ), 'R173 per-category mode also honors the per-product manual order before category backfill');
+$pa_base['purchase_addons']['mode'] = 'per_product';
+update_test_settings( $pa_base );
+$GLOBALS['wc']->cart->items['already-selected'] = array( 'product_id' => 7401, 'data' => $GLOBALS['products'][7401], 'quantity' => 1 );
+$GLOBALS['post_meta'][7400]['_jluxe_suggested_product_ids'] = array( 7401, 7407 );
+$GLOBALS['product_query_handler'] = static function ( $query ) {
+	$GLOBALS['r173_suggestion_queries'][] = $query;
+	$slug = (array) ( $query['category'] ?? array() );
+	if ( in_array( 'suggested-leaf', $slug, true ) ) { return array( $GLOBALS['products'][7404] ); }
+	if ( in_array( 'suggested-parent', $slug, true ) ) { return array( $GLOBALS['products'][7405] ); }
+	if ( in_array( 'suggested-root', $slug, true ) ) { return array( $GLOBALS['products'][7406] ); }
+	return array();
+};
+$GLOBALS['r173_suggestion_queries'] = array();
+$r173_backfill = jluxe_get_suggested_products_for_cart( $GLOBALS['products'][7400], 3 );
+check( array( 7404, 7405, 7406 ) === array_map( static fn( $candidate ) => $candidate->get_id(), $r173_backfill ) && array( 'suggested-leaf', 'suggested-parent', 'suggested-root' ) === array_map( static fn( $query ) => $query['category'][0] ?? '', $GLOBALS['r173_suggestion_queries'] ), 'R173 unavailable and in-cart manual selections are skipped, then smart backfill searches the leaf category before its ancestors');
+$r173_query_count = count( $GLOBALS['r173_suggestion_queries'] );
+$r173_cached_excluded = jluxe_suggested_best_candidate_ids( array( 7404 ), 42, 16 );
+$r173_cached_reused = jluxe_suggested_best_candidate_ids( array(), 42, 16 );
+check( ! in_array( 7404, $r173_cached_excluded, true ) && array( 7404 ) === $r173_cached_reused && $r173_query_count === count( $GLOBALS['r173_suggestion_queries'] ), 'R173 cached best-seller ID pools are reused across products while exclusions are applied per request');
+reset_cart();
+
 $GLOBALS['post_meta'][7300]['_jluxe_related_product_ids'] = array( 7302, 7301 );
 $GLOBALS['product_query_handler'] = static function ( $query ) {
 	$GLOBALS['r119_related_queries'][] = $query;

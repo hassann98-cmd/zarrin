@@ -498,7 +498,7 @@ function jluxe_related_slider_assets(): void {
  * کشیده می‌شود تا فیلتر بعد از limit اسلات هدر ندهد — باگِ واقعیِ نسخهٔ قبل).
  */
 function jluxe_suggested_is_available( $product ): bool {
-	if ( ! $product instanceof WC_Product || 'publish' !== $product->get_status() || ! $product->is_purchasable() ) {
+	if ( ! $product instanceof WC_Product || 'publish' !== $product->get_status() || 'hidden' === $product->get_catalog_visibility() || ! $product->is_purchasable() ) {
 		return false;
 	}
 	static $cache = array();
@@ -551,94 +551,195 @@ function jluxe_suggested_random_pool( array $exclude_ids, array $category_ids = 
 	return $out;
 }
 
+/** Return the editor's ordered suggestions, with legacy cross-sells as per-product fallback. */
+function jluxe_get_manual_suggested_product_ids( WC_Product $product ): array {
+	$ids = get_post_meta( (int) $product->get_id(), '_jluxe_suggested_product_ids', true );
+	$ids = is_array( $ids ) ? array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) ) : array();
+	if ( ! $ids && 'per_product' === (string) jluxe_get_setting( 'purchase_addons.mode', 'per_product' ) ) {
+		$ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $product->get_cross_sell_ids() ) ) ) );
+	}
+	return array_values( array_filter( $ids, static function ( $id ) use ( $product ) {
+		return (int) $id !== (int) $product->get_id();
+	} ) );
+}
+
+/** Identify the product-category ancestors represented in a product's category list. */
+function jluxe_suggested_category_tiers( array $category_ids ): array {
+	$category_ids = array_values( array_unique( array_filter( array_map( 'absint', $category_ids ) ) ) );
+	$parents      = array();
+	foreach ( $category_ids as $category_id ) {
+		$term    = get_term( $category_id, 'product_cat' );
+		$visited = array();
+		while ( $term && ! is_wp_error( $term ) && ! empty( $term->parent ) ) {
+			$parent_id = absint( $term->parent );
+			if ( ! $parent_id || isset( $visited[ $parent_id ] ) ) { break; }
+			$visited[ $parent_id ] = true;
+			$parents[ $parent_id ] = true;
+			$term = get_term( $parent_id, 'product_cat' );
+		}
+	}
+	$leaf_categories = array_values( array_filter( $category_ids, static function ( $id ) use ( $parents ) {
+		return ! isset( $parents[ $id ] );
+	} ) );
+	$parent_categories = array_values( array_diff( array_keys( $parents ), $leaf_categories ) );
+	return array_values( array_filter( array( $leaf_categories, $parent_categories ) ) );
+}
+
+/** Cache the compact ID list returned by one reusable best-seller product query. */
+function jluxe_suggested_best_candidate_ids( array $exclude_ids, int $category_id, int $pool_size ): array {
+	$category_slug = $category_id ? jluxe_term_id_to_slug_product_cat( $category_id ) : '';
+	if ( $category_id && '' === $category_slug ) { return array(); }
+	$exclude_ids = array_values( array_unique( array_filter( array_map( 'absint', $exclude_ids ) ) ) );
+	$cache_key = 'jluxe_sugbest_v1_' . md5( ( $category_id ? 'cat:' . $category_id : 'all' ) . '|' . $pool_size );
+	static $request_cache = array();
+	if ( ! isset( $request_cache[ $cache_key ] ) ) {
+		$ids = get_transient( $cache_key );
+		if ( ! is_array( $ids ) ) {
+			$args = array(
+				'status'       => 'publish',
+				'visibility'   => 'visible',
+				'stock_status' => 'instock',
+				'meta_key'     => 'total_sales',
+				'orderby'      => 'meta_value_num',
+				'order'        => 'DESC',
+				'limit'        => max( 16, min( 80, $pool_size ) ),
+				'return'       => 'objects',
+			);
+			if ( $category_id ) { $args['category'] = array( $category_slug ); }
+			$found = wc_get_products( $args );
+			$ids   = array();
+			foreach ( (array) $found as $candidate ) {
+				if ( $candidate instanceof WC_Product && 'publish' === $candidate->get_status() && 'hidden' !== $candidate->get_catalog_visibility() ) {
+					$ids[] = (int) $candidate->get_id();
+				}
+			}
+			$ids = array_values( array_unique( $ids ) );
+			set_transient( $cache_key, $ids, 15 * MINUTE_IN_SECONDS );
+		}
+		$request_cache[ $cache_key ] = array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+	}
+	$excluded = array_fill_keys( $exclude_ids, true );
+	return array_values( array_filter( $request_cache[ $cache_key ], static function ( $id ) use ( $excluded ) {
+		return ! isset( $excluded[ $id ] );
+	} ) );
+}
+
+/** Score a small, sales-ordered pool for popularity, ratings, complementary price and sale value. */
+function jluxe_suggested_best_score( WC_Product $candidate, WC_Product $product ): float {
+	$sales = max( 0, (int) $candidate->get_total_sales() );
+	$score = log1p( $sales );
+	$reviews = max( 0, (int) $candidate->get_review_count() );
+	$rating = max( 0.0, min( 5.0, (float) $candidate->get_average_rating() ) );
+	$score += ( $rating / 5 ) * ( 1 - exp( -$reviews / 10 ) ) * 0.55;
+
+	$base_price = (float) $product->get_price();
+	$candidate_price = (float) $candidate->get_price();
+	if ( $base_price > 0 && $candidate_price >= 0.15 * $base_price && $candidate_price <= 1.25 * $base_price ) {
+		$score += 0.18;
+	}
+	$regular = (float) $candidate->get_regular_price();
+	$sale = (float) $candidate->get_sale_price();
+	if ( $sale > 0 && $regular > $sale ) { $score += 0.08; }
+	return $score;
+}
+
+/** Pick stable, smart-ranked candidates from leaf categories first, then their parents. */
+function jluxe_suggested_best_pool( WC_Product $product, array $exclude_ids, array $category_ids = array(), int $limit = 4 ): array {
+	$limit = max( 0, min( 4, $limit ) );
+	if ( ! $limit ) { return array(); }
+	$exclude_ids = array_values( array_unique( array_filter( array_map( 'absint', $exclude_ids ) ) ) );
+	$excluded = array_fill_keys( $exclude_ids, true );
+	$tiers = $category_ids ? jluxe_suggested_category_tiers( $category_ids ) : array( array( 0 ) );
+	$pool_size = max( 16, min( 80, $limit * 5 ) );
+	$out = array();
+
+	foreach ( $tiers as $tier ) {
+		$pool = array();
+		foreach ( $tier as $category_id ) {
+			foreach ( jluxe_suggested_best_candidate_ids( $exclude_ids, (int) $category_id, $pool_size ) as $candidate_id ) {
+				if ( isset( $excluded[ $candidate_id ] ) || isset( $pool[ $candidate_id ] ) ) { continue; }
+				$candidate = wc_get_product( $candidate_id );
+				if ( ! jluxe_suggested_is_available( $candidate ) ) { continue; }
+				$pool[ $candidate_id ] = array(
+					'product' => $candidate,
+					'score'   => jluxe_suggested_best_score( $candidate, $product ),
+					'sales'   => max( 0, (int) $candidate->get_total_sales() ),
+					'rating'  => max( 0.0, (float) $candidate->get_average_rating() ),
+				);
+			}
+		}
+		$ranked = array_values( $pool );
+		usort( $ranked, static function ( $left, $right ) {
+			if ( abs( $left['score'] - $right['score'] ) > 0.0000001 ) { return $left['score'] > $right['score'] ? -1 : 1; }
+			if ( $left['sales'] !== $right['sales'] ) { return $right['sales'] <=> $left['sales']; }
+			if ( $left['rating'] !== $right['rating'] ) { return $right['rating'] <=> $left['rating']; }
+			return (int) $left['product']->get_id() <=> (int) $right['product']->get_id();
+		} );
+		foreach ( $ranked as $entry ) {
+			$id = (int) $entry['product']->get_id();
+			if ( isset( $excluded[ $id ] ) ) { continue; }
+			$excluded[ $id ] = true;
+			$out[] = $entry['product'];
+			if ( count( $out ) >= $limit ) { return $out; }
+		}
+	}
+	return $out;
+}
+
 function jluxe_get_suggested_products_for_cart( WC_Product $product, int $limit = 4 ): array {
 	$limit = max( 1, min( 4, $limit ) );
 	$mode  = (string) jluxe_get_setting( 'purchase_addons.mode', 'per_product' );
-	if ( ! in_array( $mode, array( 'fixed', 'per_product', 'per_category', 'random' ), true ) ) {
-		$mode = 'per_product';
-	}
+	if ( ! in_array( $mode, array( 'fixed', 'per_product', 'per_category', 'random' ), true ) ) { $mode = 'per_product'; }
 
-	// پیشنهادِ کالایی که همین حالا در سبد است، دوباره نمایش داده نمی‌شود.
-	// WooCommerce برای سطرِ تنوع هم product_id والد را نگه می‌دارد؛ فالبکِ
-	// data هم برای cart itemهای سفارشی/آزمون‌ها پوشش داده شده است.
-	$seen = array( $product->get_id() => true );
+	$seen = array( (int) $product->get_id() => true );
 	if ( function_exists( 'WC' ) && WC()->cart && method_exists( WC()->cart, 'get_cart' ) ) {
 		foreach ( (array) WC()->cart->get_cart() as $cart_item ) {
-			if ( ! is_array( $cart_item ) ) {
-				continue;
-			}
+			if ( ! is_array( $cart_item ) ) { continue; }
 			$cart_product_id = absint( $cart_item['product_id'] ?? 0 );
 			if ( ! $cart_product_id && ( $cart_item['data'] ?? null ) instanceof WC_Product ) {
 				$cart_product_id = (int) ( $cart_item['data']->get_parent_id() ?: $cart_item['data']->get_id() );
 			}
-			if ( $cart_product_id > 0 ) {
-				$seen[ $cart_product_id ] = true;
-			}
+			if ( $cart_product_id > 0 ) { $seen[ $cart_product_id ] = true; }
 		}
 	}
-	$out  = array();
+	$out = array();
 	$take = static function ( array $candidates ) use ( &$out, &$seen, $limit ): bool {
 		foreach ( $candidates as $candidate ) {
-			$pid = $candidate instanceof WC_Product ? $candidate->get_id() : 0;
-			if ( ! $pid || isset( $seen[ $pid ] ) || ! jluxe_suggested_is_available( $candidate ) ) {
-				continue;
-			}
-			$seen[ $pid ] = true;
-			$out[]        = $candidate;
-			if ( count( $out ) >= $limit ) {
-				return true;
-			}
+			$id = $candidate instanceof WC_Product ? (int) $candidate->get_id() : 0;
+			if ( ! $id || isset( $seen[ $id ] ) || ! jluxe_suggested_is_available( $candidate ) ) { continue; }
+			$seen[ $id ] = true;
+			$out[] = $candidate;
+			if ( count( $out ) >= $limit ) { return true; }
 		}
 		return false;
 	};
 
 	if ( 'fixed' === $mode ) {
-		// حالتِ ثابت: فقط و فقط فهرستِ مدیر — اسلاتِ خالی با جایگزین پر نمی‌شود.
 		$picked = array();
 		foreach ( (array) jluxe_get_setting( 'purchase_addons.fixed_ids', array() ) as $fixed_id ) {
 			$fixed = wc_get_product( absint( $fixed_id ) );
-			if ( $fixed ) {
-				$picked[] = $fixed;
-			}
+			if ( $fixed ) { $picked[] = $fixed; }
 		}
 		$take( $picked );
 		return $out;
 	}
-
 	if ( 'random' === $mode ) {
-		// R72: حالتِ اتفاقی — بینِ کالاهای موجودِ کلِ فروشگاه.
 		$take( jluxe_suggested_random_pool( array_keys( $seen ), array(), $limit * 4 ) );
 		return $out;
 	}
 
-	if ( 'per_product' === $mode ) {
-		// ① انتخابِ مدیر برای همین محصول (فیلدِ رسمیِ Cross-sells ووکامرس).
-		// اگر مدیر برای این محصول چیزی انتخاب کرده باشد، «همان» نهایی است —
-		// گزینه‌های از-دست-رفته (ناموجود/مخفی) حذف می‌شوند ولی با پیشنهادِ
-		// تصادفی رقیق نمی‌شوند؛ fallback فقط وقتی است که چیزی انتخاب نشده باشد.
-		$cross = array();
-		foreach ( (array) $product->get_cross_sell_ids() as $cross_id ) {
-			$cross_product = wc_get_product( absint( $cross_id ) );
-			if ( $cross_product ) {
-				$cross[] = $cross_product;
-			}
-		}
-		if ( ! empty( $cross ) ) {
-			$take( $cross );
-			return $out;
-		}
+	foreach ( jluxe_get_manual_suggested_product_ids( $product ) as $manual_id ) {
+		$manual_product = wc_get_product( $manual_id );
+		if ( $manual_product ) { $take( array( $manual_product ) ); }
+		if ( count( $out ) >= $limit ) { return $out; }
 	}
 
-	// ② (per_product بدونِ cross-sell) همان دسته ③ (per_product) کلِ
-	//    فروشگاه / (per_category) فقط همان دسته.
-	$category_ids = $product->get_category_ids();
-	if ( ! empty( $category_ids ) ) {
-		if ( $take( jluxe_suggested_random_pool( array_keys( $seen ), $category_ids, $limit * 4 ) ) ) {
-			return $out;
-		}
+	$category_ids = (array) $product->get_category_ids();
+	if ( count( $out ) < $limit && $category_ids ) {
+		$take( jluxe_suggested_best_pool( $product, array_keys( $seen ), $category_ids, $limit - count( $out ) ) );
 	}
-	if ( 'per_product' === $mode ) {
-		$take( jluxe_suggested_random_pool( array_keys( $seen ), array(), $limit * 4 ) );
+	if ( 'per_product' === $mode && count( $out ) < $limit ) {
+		$take( jluxe_suggested_best_pool( $product, array_keys( $seen ), array(), $limit - count( $out ) ) );
 	}
 	return $out;
 }

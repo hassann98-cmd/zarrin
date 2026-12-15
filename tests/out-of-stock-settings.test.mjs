@@ -32,7 +32,7 @@ test('out-of-stock visibility settings are opt-in, versioned, and connected to s
   assert.match(js, /pill\.hidden = !selectable/);
 });
 
-test('1.8.72 retains variation safety, product UI, and current release metadata', () => {
+test('1.8.73 retains variation safety, product UI, and current release metadata', () => {
   const frontend = read('inc/woocommerce/product-single.php');
   const classic = read('woocommerce/content-single-product-classic.php');
   const reference = read('woocommerce/content-single-product-reference.php');
@@ -68,9 +68,9 @@ test('1.8.72 retains variation safety, product UI, and current release metadata'
   assert.match(css, /:is\(\[hidden\], \.cp3-pill\.is-disabled, \.jluxe-swatch-disabled\)\s*\{\s*display:\s*none\s*!important;/);
   assert.match(product, /\$jluxe_mobile_stock_status\['state'\].*\$jluxe_has_initial_variation/s);
   assert.match(product, /! \$jluxe_is_variable && '' !== trim\( \(string\) \$product->get_price_html\(\) \)/);
-  assert.match(style, /^Version: 1\.8\.72$/m);
-  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.72\*\*/);
-  assert.match(css, /--jluxe-product-route-release: \"1\.8\.72\"/);
+  assert.match(style, /^Version: 1\.8\.73$/m);
+  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.73\*\*/);
+  assert.match(css, /--jluxe-product-route-release: \"1\.8\.73\"/);
   assert.match(responsiveImages, /add_filter\( 'wp_img_tag_add_auto_sizes', '__return_false' \);/);
   assert.match(js, /mobileAddButton\.hidden = unavailable/);
   assert.match(js, /mobileOutButton\.hidden = !unavailable/);
@@ -93,12 +93,12 @@ test('1.8.72 retains variation safety, product UI, and current release metadata'
     assert.match(source, /scrollIntoView\( \{ behavior: 'smooth'/);
     assert.match(source, /is-open \.cp3-descfade\{position:static;height:auto;margin-top:16px;background:none;padding:0/);
   }
-  assert.equal(pkg.version, '1.8.72');
-  assert.equal(lock.version, '1.8.72');
-  assert.equal(lock.packages[''].version, '1.8.72');
+  assert.equal(pkg.version, '1.8.73');
+  assert.equal(lock.version, '1.8.73');
+  assert.equal(lock.packages[''].version, '1.8.73');
 });
 
-test('1.8.72 product description images keep their HTML medium width', () => {
+test('1.8.73 product description images keep their HTML medium width', () => {
   const css = read('src/styles/route-product.css');
   const imageRule = css.match(/body\.single-product \.jluxe-product-description img, body\.single-product \[data-jluxe-short-desc-text\] img, body\.single-product \.jluxe-cp3 \.cp3-descbody img, body\.single-product \.jluxe-cp3 \.cp3-short-body img \{([\s\S]*?)\}/);
   assert.ok(imageRule, 'product description image rule exists');
