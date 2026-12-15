@@ -245,7 +245,7 @@ function jluxe_get_product_questions( int $product_id ): array {
 /**
  * رندر بخش پرسش‌وپاسخ زیر خلاصه‌ی صفحه‌ی محصول ووکامرس.
  */
-function jluxe_render_qa_section(): void {
+function jluxe_render_qa_section( array $args = array() ): void {
 	static $rendered = false;
 	if ( $rendered ) { return; }
 	global $product;
@@ -255,73 +255,88 @@ function jluxe_render_qa_section(): void {
 	}
 	$rendered = true;
 
-	$product_id = $product->get_id();
-	$questions  = jluxe_get_product_questions( $product_id );
+	$variant        = ( 'cp3' === (string) ( $args['variant'] ?? 'default' ) ) ? 'cp3' : 'default';
+	$section_number = max( 1, absint( $args['section_number'] ?? 4 ) );
+	$product_id     = (int) $product->get_id();
+	$questions      = jluxe_get_product_questions( $product_id );
 	?>
-	<div id="qa" class="jluxe-qa jluxe-product-section-anchor mx-auto mt-10 max-w-[1320px] scroll-mt-24 px-3 md:px-4" data-cp3-section="پرسش‌وپاسخ">
-		<h2 class="flex items-center gap-2 text-h2 text-foreground">
-			<span class="h-5 w-1 rounded-full bg-primary" aria-hidden="true"></span>
-			<?php esc_html_e( 'پرسش و پاسخ', 'jluxe' ); ?>
-		</h2>
+	<?php if ( 'cp3' === $variant ) : ?>
+		<section id="qa" class="cp3-sec cp3-qa" data-cp3-section="پرسش‌وپاسخ">
+			<div class="cp3-sechead">
+				<span class="cp3-num" dir="ltr"><?php echo esc_html( (string) $section_number ); ?></span>
+				<h2><?php esc_html_e( 'پرسش و پاسخ', 'jluxe' ); ?></h2>
+				<span class="line" aria-hidden="true"></span>
+			</div>
+			<div class="cp3-panelcard">
+	<?php else : ?>
+		<section id="qa" class="jluxe-qa jluxe-product-section-anchor mt-10 scroll-mt-24" data-cp3-section="پرسش‌وپاسخ">
+			<h2 class="flex items-center gap-2 text-h2 text-foreground">
+				<span class="h-5 w-1 rounded-full bg-primary" aria-hidden="true"></span>
+				<?php esc_html_e( 'پرسش و پاسخ', 'jluxe' ); ?>
+			</h2>
+			<div class="jluxe-panel mt-4">
+	<?php endif; ?>
+				<form class="jluxe-qa-form<?php echo 'cp3' === $variant ? ' cp3-qa-form' : ' flex flex-col items-start gap-3'; ?>" data-jluxe-qa-form>
+					<?php wp_nonce_field( 'jluxe_qa_submit', 'jluxe_qa_nonce' ); ?>
+					<input type="text" name="jluxe_qa_company" value="" tabindex="-1" aria-hidden="true" autocomplete="off" style="display:none" />
+					<input type="hidden" name="product_id" value="<?php echo esc_attr( (string) $product_id ); ?>" />
 
-		<form class="jluxe-qa-form mt-4 flex flex-col items-start gap-3 rounded-xl border border-border bg-surface p-5" data-jluxe-qa-form>
-			<?php wp_nonce_field( 'jluxe_qa_submit', 'jluxe_qa_nonce' ); ?>
-			<input type="text" name="jluxe_qa_company" value="" tabindex="-1" aria-hidden="true" autocomplete="off" style="display:none" />
-			<input type="hidden" name="product_id" value="<?php echo esc_attr( (string) $product_id ); ?>" />
-
-			<p class="text-body font-medium text-foreground"><?php esc_html_e( 'پرسشی درباره این کالا دارید؟', 'jluxe' ); ?></p>
-			<textarea
-				name="question"
-				aria-label="متن پرسش"
-				minlength="5" maxlength="2000"
-				required
-				rows="3"
-				class="w-full rounded-lg border border-foreground/25 bg-surface p-3 text-small text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none"
-				placeholder="<?php esc_attr_e( 'سوال خود را بنویسید…', 'jluxe' ); ?>"
-			></textarea>
-			<input
-				type="text"
-				name="name"
-				aria-label="نام شما (اختیاری)" maxlength="80"
-				class="min-h-11 w-full max-w-xs rounded-lg border border-foreground/25 bg-surface px-3 py-2 text-small text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none"
-				placeholder="<?php esc_attr_e( 'نام شما (اختیاری)', 'jluxe' ); ?>"
-			/>
-			<button
-				type="submit"
-				class="w-fit rounded-lg bg-primary px-5 py-2.5 text-button text-primary-foreground transition-colors hover:bg-primary-hover"
-			>
-				<?php esc_html_e( 'ثبت پرسش', 'jluxe' ); ?>
-			</button>
-			<p class="jluxe-qa-form-message hidden text-small" data-jluxe-qa-message role="status" aria-live="polite"></p>
-		</form>
-
-		<div class="jluxe-qa-list mt-6 flex flex-col divide-y divide-border">
-			<?php if ( empty( $questions ) ) : ?>
-				<p class="py-4 text-center text-small text-text-muted">
-					<?php esc_html_e( 'هنوز پرسشی ثبت نشده است. اولین نفر باشید!', 'jluxe' ); ?>
-				</p>
-			<?php else : ?>
-				<?php foreach ( $questions as $q ) :
-					$answer = get_post_meta( $q->ID, '_jluxe_qa_answer', true );
-					$name   = get_post_meta( $q->ID, '_jluxe_qa_author_name', true );
-					?>
-					<div class="py-4 first:pt-0">
-						<p class="text-small font-medium text-foreground">
-							<?php echo esc_html( $name ? $name : __( 'کاربر زرین', 'jluxe' ) ); ?>
-							<span class="text-caption font-normal text-text-muted"><?php echo esc_html( get_the_date( '', $q ) ); ?></span>
-						</p>
-						<p class="mt-1 text-body text-text-secondary"><?php echo esc_html( $q->post_content ); ?></p>
-						<?php if ( $answer ) : ?>
-							<div class="mt-2 rounded-lg bg-muted/60 p-3">
-								<p class="text-caption font-medium text-primary"><?php esc_html_e( 'پاسخ زرین', 'jluxe' ); ?></p>
-								<p class="mt-1 text-small text-text-secondary"><?php echo esc_html( $answer ); ?></p>
-							</div>
-						<?php endif; ?>
+					<p class="text-body font-medium text-foreground"><?php esc_html_e( 'پرسشی درباره این کالا دارید؟', 'jluxe' ); ?></p>
+					<textarea
+						name="question"
+						aria-label="متن پرسش"
+						minlength="5" maxlength="2000"
+						required
+						rows="3"
+						class="w-full rounded-lg border border-foreground/25 bg-surface p-3 text-small text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none"
+						placeholder="<?php esc_attr_e( 'سوال خود را بنویسید…', 'jluxe' ); ?>"
+					></textarea>
+					<div class="jluxe-qa-form-row">
+						<input
+							type="text"
+							name="name"
+							aria-label="نام شما (اختیاری)" maxlength="80"
+							class="min-h-11 w-full max-w-xs rounded-lg border border-foreground/25 bg-surface px-3 py-2 text-small text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none"
+							placeholder="<?php esc_attr_e( 'نام شما (اختیاری)', 'jluxe' ); ?>"
+						/>
+						<button
+							type="submit"
+							class="jluxe-qa-submit w-fit rounded-lg bg-primary px-5 py-2.5 text-button text-primary-foreground transition-colors hover:bg-primary-hover"
+						>
+							<?php esc_html_e( 'ثبت پرسش', 'jluxe' ); ?>
+						</button>
 					</div>
-				<?php endforeach; ?>
-			<?php endif; ?>
-		</div>
-	</div>
+					<p class="jluxe-qa-form-message hidden text-small" data-jluxe-qa-message role="status" aria-live="polite"></p>
+				</form>
+
+				<div class="jluxe-qa-list mt-6 flex flex-col divide-y divide-border">
+					<?php if ( empty( $questions ) ) : ?>
+						<p class="py-4 text-center text-small text-text-muted">
+							<?php esc_html_e( 'هنوز پرسشی ثبت نشده است. اولین نفر باشید!', 'jluxe' ); ?>
+						</p>
+					<?php else : ?>
+						<?php foreach ( $questions as $q ) :
+							$answer = get_post_meta( $q->ID, '_jluxe_qa_answer', true );
+							$name   = get_post_meta( $q->ID, '_jluxe_qa_author_name', true );
+							?>
+							<div class="py-4 first:pt-0">
+								<p class="text-small font-medium text-foreground">
+									<?php echo esc_html( $name ? $name : __( 'کاربر زرین', 'jluxe' ) ); ?>
+									<span class="text-caption font-normal text-text-muted"><?php echo esc_html( get_the_date( '', $q ) ); ?></span>
+								</p>
+								<p class="mt-1 text-body text-text-secondary"><?php echo esc_html( $q->post_content ); ?></p>
+								<?php if ( $answer ) : ?>
+									<div class="mt-2 rounded-lg bg-muted/60 p-3">
+										<p class="text-caption font-medium text-primary"><?php esc_html_e( 'پاسخ زرین', 'jluxe' ); ?></p>
+										<p class="mt-1 text-small text-text-secondary"><?php echo esc_html( $answer ); ?></p>
+									</div>
+								<?php endif; ?>
+							</div>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</div>
+			</div>
+		</section>
 	<?php
 }
 add_action( 'woocommerce_after_single_product_summary', 'jluxe_render_qa_section', 15 );

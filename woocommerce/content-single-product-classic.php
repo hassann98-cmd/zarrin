@@ -285,6 +285,13 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 .jluxe-cp3 .cp3-tab{white-space:nowrap;border:none;background:none;border-radius:12px;padding:8px 14px;font-size:13px;font-weight:500;color:hsl(var(--text-muted));cursor:pointer;transition:all .2s;font-family:inherit}
 .jluxe-cp3 .cp3-tab:hover{color:hsl(var(--foreground))}
 .jluxe-cp3 .cp3-tab.is-active{background:transparent;color:hsl(var(--primary));font-weight:700}
+@media(max-width:767.98px){
+	.jluxe-cp3 .cp3-nav{gap:8px;padding:6px}
+	.jluxe-cp3 .cp3-nav-cur{flex:0 0 auto;min-width:72px}
+	.jluxe-cp3 .cp3-tabs{flex:1 1 auto;min-width:0;flex-wrap:nowrap;align-items:center;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
+	.jluxe-cp3 .cp3-tabs.is-fit{justify-content:center}
+	.jluxe-cp3 .cp3-tab{box-sizing:border-box;flex:0 0 auto;white-space:nowrap;min-height:40px;padding:7px 11px;border:1px solid transparent;border-bottom-width:2px;border-radius:999px;font-size:12px;line-height:1.4;scroll-snap-align:center}
+}
 /* بخش‌های شماره‌دار */
 .jluxe-cp3 .cp3-sec{margin-top:20px;scroll-margin-top:calc(var(--jluxe-product-nav-top,0px) + 6px + 60px + 12px)}
 .jluxe-cp3 .cp3-faq.cp3-sec{margin-top:0}
@@ -845,7 +852,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<!-- ۳) دیدگاه‌ها -->
 			<section id="sec-reviews" class="cp3-sec" data-cp3-section="دیدگاه‌ها">
 				<div class="cp3-sechead">
-					<span class="cp3-num" dir="ltr">3</span>
+					<span class="cp3-num" dir="ltr"><?php echo $cp3_has_specs ? '3' : '2'; ?></span>
 					<h2>دیدگاه‌ها</h2>
 					<span class="line" aria-hidden="true"></span>
 				</div>
@@ -907,7 +914,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 				</div>
 			</section>
 
-			<?php if ( function_exists( 'jluxe_render_qa_section' ) ) { jluxe_render_qa_section(); } ?>
+			<?php if ( function_exists( 'jluxe_render_qa_section' ) ) { jluxe_render_qa_section( array( 'variant' => 'cp3', 'section_number' => $cp3_has_specs ? 4 : 3 ) ); } ?>
 
 			<!-- سوالات متداول -->
 			<?php if ( ! empty( $cp3_faq_items ) ) : ?>
@@ -1094,10 +1101,14 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 	if ( nav ) {
 		var sections = Array.prototype.slice.call( root.querySelectorAll( '[data-cp3-section]' ) );
 		var tabs = Array.prototype.slice.call( nav.querySelectorAll( '.cp3-tab' ) );
+		var tabsWrap = nav.querySelector( '.cp3-tabs' );
 		var label = nav.querySelector( '[data-cp3-nav-label]' );
 		var prev = nav.querySelector( '[data-cp3-nav-prev]' );
 		var next = nav.querySelector( '[data-cp3-nav-next]' );
 		var current = 0;
+		function updateTabsFit() {
+			if ( tabsWrap ) { tabsWrap.classList.toggle( 'is-fit', tabsWrap.scrollWidth <= tabsWrap.clientWidth + 1 ); }
+		}
 		function setActive( index ) {
 			current = Math.max( 0, Math.min( sections.length - 1, index ) );
 			tabs.forEach( function ( tab, i ) {
@@ -1106,6 +1117,14 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 			if ( label ) { label.textContent = sections[ current ].getAttribute( 'data-cp3-section' ); }
 			if ( prev ) { prev.disabled = current === 0; }
 			if ( next ) { next.disabled = current === sections.length - 1; }
+			updateTabsFit();
+			var activeTab = tabs.find( function ( tab ) { return tab.getAttribute( 'data-cp3-tab' ) === sections[ current ].id; } );
+			if ( tabsWrap && activeTab && tabsWrap.scrollWidth > tabsWrap.clientWidth + 1 ) {
+				var wrapRect = tabsWrap.getBoundingClientRect();
+				var tabRect = activeTab.getBoundingClientRect();
+				var delta = ( tabRect.left + tabRect.width / 2 ) - ( wrapRect.left + wrapRect.width / 2 );
+				tabsWrap.scrollTo( { left: tabsWrap.scrollLeft + delta, behavior: motionOk ? 'smooth' : 'auto' } );
+			}
 		}
 		function goTo( index ) {
 			var target = sections[ Math.max( 0, Math.min( sections.length - 1, index ) ) ];
@@ -1128,6 +1147,7 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 			}, { rootMargin: '-40% 0px -55% 0px' } );
 			sections.forEach( function ( s ) { spy.observe( s ); } );
 		}
+		window.addEventListener( 'resize', function () { setActive( current ); } );
 		setActive( 0 );
 	}
 

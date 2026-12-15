@@ -1260,6 +1260,24 @@ check(json_call('jluxe_qa_handle_submit')->success, 'R14 valid question can be s
 check(end($GLOBALS['inserted_posts'])['post_status']==='pending', 'R14 submitted question remains moderated/pending');
 check(json_call('jluxe_qa_handle_submit')->success && json_call('jluxe_qa_handle_submit')->status===429, 'R14 repeated question submissions hit a rate limit');
 
+$r174_qa_source = (string) file_get_contents( ABSPATH . 'inc/qa.php' );
+$r174_saved_product = $GLOBALS['product'] ?? null;
+$r174_saved_posts = $GLOBALS['sites_posts'] ?? array();
+$GLOBALS['product'] = $GLOBALS['products'][1];
+$GLOBALS['sites_posts'] = array();
+ob_start();
+jluxe_render_qa_section( array( 'variant' => 'cp3', 'section_number' => 4 ) );
+$r174_qa_cp3 = ob_get_clean();
+check( false !== strpos( $r174_qa_cp3, '<section id="qa" class="cp3-sec cp3-qa" data-cp3-section="پرسش‌وپاسخ">' ) && false !== strpos( $r174_qa_cp3, '<span class="cp3-num" dir="ltr">4</span>' ) && false !== strpos( $r174_qa_cp3, '<div class="cp3-panelcard">' ), 'R174 CP3 Q&A uses its numbered section header and matching panel-card wrapper');
+check( strpos( $r174_qa_cp3, 'data-jluxe-qa-form' ) < strpos( $r174_qa_cp3, 'jluxe-qa-list' ) && false !== strpos( $r174_qa_cp3, 'name="jluxe_qa_company"' ) && false !== strpos( $r174_qa_cp3, 'name="product_id" value="1"' ) && false !== strpos( $r174_qa_cp3, 'data-jluxe-qa-message' ) && false !== strpos( $r174_qa_source, "wp_nonce_field( 'jluxe_qa_submit', 'jluxe_qa_nonce' )" ), 'R174 Q&A keeps the honeypot, product ID, live status message, nonce and AJAX form/list structure');
+check( false === strpos( $r174_qa_cp3, 'mx-auto' ) && false === strpos( $r174_qa_cp3, 'max-w-[1320px]' ) && false === strpos( $r174_qa_cp3, 'px-3 md:px-4' ) && false === strpos( $r174_qa_cp3, 'mt-10' ) && false !== strpos( $r174_qa_source, '<div class="jluxe-panel mt-4">' ), 'R174 CP3 removes duplicate container spacing and the default variant wraps content in a jluxe-panel');
+ob_start();
+jluxe_render_qa_section();
+$r174_qa_duplicate = ob_get_clean();
+check( '' === trim( $r174_qa_duplicate ), 'R174 the default WooCommerce hook remains duplicate-guarded after a CP3 render');
+$GLOBALS['product'] = $r174_saved_product;
+$GLOBALS['sites_posts'] = $r174_saved_posts;
+
 // Pagination, sale filtering and variation payloads.
 $GLOBALS['options']['permalink_structure']='/%postname%/';$GLOBALS['query_vars']['paged']=2;$GLOBALS['query_kind']='shop';
 check(jluxe_current_canonical_url()==='https://shop.test/store/catalog/page/2/', 'R18 shop page 2 has its own canonical');

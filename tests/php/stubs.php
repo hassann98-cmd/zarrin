@@ -307,6 +307,8 @@ function wp_die($message){throw new RuntimeException($message);}
 function WC(){return $GLOBALS['wc'];}
 function esc_html($value){return htmlspecialchars((string)$value,ENT_QUOTES);}
 function esc_html__($value,...$args){return $value;}
+function esc_html_e($value,...$args){echo esc_html($value);}
+function esc_attr_e($value,...$args){echo esc_attr($value);}
 function wp_login_url(){return home_url('/wp-login.php');}
 function wp_lostpassword_url(){return home_url('/wp-login.php?action=lostpassword');}
 function wc_get_page_permalink($page){return home_url('/'.(['shop'=>'catalog','myaccount'=>'customer-zone'][$page]??$page).'/');}
