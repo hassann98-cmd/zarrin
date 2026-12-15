@@ -908,9 +908,10 @@ function jluxe_render_sticky_add_to_cart( $product, bool $always_visible = false
 			<?php elseif ( '' !== (string) $price_html ) : ?>
 				<span class="jluxe-sticky-cta-price"><?php echo jluxe_price_kses( $price_html ); ?></span>
 			<?php endif; ?>
-			<?php if ( 'in-stock' !== $stock_status['state'] ) : ?>
+			<?php if ( $is_variable || ( $in_stock && $purchasable && 'in-stock' !== $stock_status['state'] ) ) : ?>
 				<span
 					class="jluxe-sticky-cta-stock"
+					<?php if ( ! ( $in_stock && $purchasable ) ) : ?>hidden data-jluxe-stock-placeholder-hidden="1"<?php endif; ?>
 					data-jluxe-sticky-stock-status
 					data-jluxe-stock-state="<?php echo esc_attr( $stock_status['state'] ); ?>"
 					data-jluxe-stock-placeholder="<?php echo esc_attr( $stock_status['label'] ); ?>"

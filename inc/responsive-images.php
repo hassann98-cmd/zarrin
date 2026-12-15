@@ -238,3 +238,6 @@ function jluxe_attachment_alt_text( int $attachment_id, string $fallback = '' ):
 	$alt = $attachment_id ? trim( (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ) ) : '';
 	return '' !== $alt ? $alt : trim( $fallback );
 }
+
+// Keep explicit image dimensions authoritative; avoid WordPress auto sizes overriding them.
+add_filter( 'wp_img_tag_add_auto_sizes', '__return_false' );

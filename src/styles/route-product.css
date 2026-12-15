@@ -251,7 +251,6 @@ body.single-product .jluxe-product-description-content .wp-block-gallery a, body
 body.single-product .jluxe-product-description-content .wp-block-gallery img, body.single-product .jluxe-product-description-content .wp-block-gallery.is-cropped img, body.single-product .jluxe-product-description-content .wp-block-gallery.has-nested-images figure.wp-block-image img, body.single-product .jluxe-product-description-content .blocks-gallery-grid img, body.single-product .jluxe-product-description-content .gallery img, body.single-product [data-jluxe-short-desc-text] .wp-block-gallery img, body.single-product [data-jluxe-short-desc-text] .wp-block-gallery.is-cropped img, body.single-product [data-jluxe-short-desc-text] .wp-block-gallery.has-nested-images figure.wp-block-image img, body.single-product [data-jluxe-short-desc-text] .blocks-gallery-grid img, body.single-product [data-jluxe-short-desc-text] .gallery img, body.single-product .jluxe-cp3 .cp3-short-body .wp-block-gallery img, body.single-product .jluxe-cp3 .cp3-short-body .wp-block-gallery.is-cropped img, body.single-product .jluxe-cp3 .cp3-short-body .wp-block-gallery.has-nested-images figure.wp-block-image img, body.single-product .jluxe-cp3 .cp3-short-body .blocks-gallery-grid img, body.single-product .jluxe-cp3 .cp3-short-body .gallery img {
   box-sizing: border-box;
   display: block;
-  width: auto;
   max-width: 100%;
   height: auto;
   margin: 0 auto;
@@ -263,8 +262,8 @@ body.single-product .jluxe-product-description-content .wp-block-gallery img, bo
   object-fit: contain;
 }
 body.single-product .jluxe-product-description-content .gallery-icon img, body.single-product [data-jluxe-short-desc-text] .gallery-icon img, body.single-product .jluxe-cp3 .cp3-short-body .gallery-icon img {
-  width: auto;
   max-width: 100%;
+  height: auto;
   margin: 0 auto;
   padding: 0;
   border-radius: 10px;
@@ -1478,6 +1477,7 @@ body.single-product .jluxe-description-table-scroll::-webkit-scrollbar-thumb {
 @media (max-width: 360px) {
   .jluxe-mobile-price-card [data-jluxe-mobile-bar-add] > svg, .jluxe-sticky-cta .jluxe-btn > svg { display: none; }
 }
+.jluxe-sticky-cta-out[hidden], [data-jluxe-mobile-bar-add][hidden], [data-jluxe-sticky-stock-status][hidden] { display: none !important; }
 .jluxe-sticky-cta-out {
   flex: none;
   min-height: 2.75rem;
@@ -2732,4 +2732,4 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-
 /* Ensure dynamically unavailable variation choices do not remain visible. */
 .variations_form[data-jluxe-hide-oos-variations="1"] :is([hidden], .cp3-pill.is-disabled, .jluxe-swatch-disabled) { display: none !important; }
 
-:root { --jluxe-product-route-release: "1.8.70"; }
+:root { --jluxe-product-route-release: "1.8.71"; }

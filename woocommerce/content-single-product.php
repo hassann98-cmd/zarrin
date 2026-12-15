@@ -453,8 +453,9 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 		<?php if ( function_exists( 'jluxe_render_recent_products_panel' ) ) { jluxe_render_recent_products_panel( 'product' ); } ?>
 	</div>
 </div>
-<?php if ( $product->is_purchasable() ) : ?>
-	<?php $jluxe_mobile_stock_status = jluxe_sticky_stock_presentation( $product ); ?>
+<?php $jluxe_mobile_stock_status = jluxe_sticky_stock_presentation( $product ); ?>
+<?php $jluxe_mobile_in_stock = 'out-of-stock' !== $jluxe_mobile_stock_status['state'] && $product->is_purchasable(); ?>
+<?php if ( $product->is_purchasable() || 'out-of-stock' === $jluxe_mobile_stock_status['state'] ) : ?>
 	<?php
 	/*
 	 * نوارِ چسبانِ موبایلِ قیمت+وضعیت+افزودن‌به‌سبد — الگوی پوسته‌ی Boom (کاربر
@@ -501,9 +502,9 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 							<?php echo $jluxe_default_variation_price; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized variation price markup. ?>
 						<?php endif; ?>
 					</span>
-					<?php if ( 'in-stock' !== $jluxe_mobile_stock_status['state'] ) : ?>
+					<?php if ( 'in-stock' !== $jluxe_mobile_stock_status['state'] || $jluxe_is_variable ) : ?>
 						<span
-							class="jluxe-mobile-price-stock"
+							class="jluxe-mobile-price-stock sr-only"
 							data-jluxe-mobile-bar-stock
 							data-jluxe-stock-state="<?php echo esc_attr( $jluxe_mobile_stock_status['state'] ); ?>"
 							data-jluxe-stock-placeholder="<?php echo esc_attr( $jluxe_mobile_stock_status['label'] ); ?>"
@@ -513,10 +514,11 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 						><?php echo esc_html( $jluxe_mobile_stock_status['label'] ); ?></span>
 					<?php endif; ?>
 				</div>
-				<?php jluxe_render_sticky_quantity_control(); ?>
+				<?php if ( $jluxe_mobile_in_stock ) : ?><?php jluxe_render_sticky_quantity_control(); ?><?php endif; ?>
 				<button
 					type="button"
 					data-jluxe-mobile-bar-add
+					<?php if ( ! $jluxe_mobile_in_stock ) : ?>hidden<?php endif; ?>
 					data-jluxe-mobile-bar-mode="<?php echo esc_attr( ( $jluxe_is_variable && ! $jluxe_has_initial_variation ) ? 'scroll' : 'add' ); ?>"
 					aria-label="<?php echo esc_attr( ( $jluxe_is_variable && ! $jluxe_has_initial_variation ) ? 'رفتن به انتخاب تنوع' : 'افزودن به سبد خرید' ); ?>"
 					class="flex h-11 shrink-0 items-center justify-center gap-1 rounded-xl bg-primary px-3 text-[12px] font-bold text-primary-foreground shadow-[0_6px_16px_-6px_hsl(var(--primary))] transition-transform active:scale-95"
@@ -524,6 +526,7 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 					<svg class="size-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path></svg>
 					<span data-jluxe-mobile-bar-add-label><?php echo esc_html( ( $jluxe_is_variable && ! $jluxe_has_initial_variation ) ? 'انتخاب گزینه‌ها' : 'افزودن به سبد' ); ?></span>
 				</button>
+				<span class="jluxe-sticky-cta-out" data-jluxe-mobile-bar-out<?php if ( $jluxe_mobile_in_stock ) : ?> hidden<?php endif; ?>>ناموجود</span>
 			</div>
 		</div>
 	</div>

@@ -328,7 +328,8 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 .jluxe-cp3 .cp3-descwrap{position:relative;max-height:600px;overflow:hidden}
 .jluxe-cp3 .cp3-descwrap.is-open{max-height:none}
 .jluxe-cp3 .cp3-descfade{position:absolute;inset-inline:0;bottom:0;height:128px;background:linear-gradient(to top,hsl(var(--surface)) 20%,hsl(var(--surface)/.95) 55%,transparent);display:flex;align-items:flex-end;justify-content:center;padding-bottom:16px}
-.jluxe-cp3 .cp3-descwrap.is-open .cp3-descfade{display:none}
+.jluxe-cp3 .cp3-descwrap.is-open .cp3-descfade{position:static;height:auto;margin-top:16px;background:none;padding:0}.jluxe-cp3 .cp3-descfade[hidden]{display:none}
+.jluxe-cp3 .cp3-descbtn svg{transition:transform .2s ease}.jluxe-cp3 .cp3-descwrap.is-open .cp3-descbtn svg{transform:rotate(180deg)}
 .jluxe-cp3 .cp3-descbtn{display:inline-flex;align-items:center;gap:8px;background:hsl(var(--primary));color:hsl(var(--primary-foreground));border:none;border-radius:16px;padding:10px 24px;font-size:14px;font-weight:500;cursor:pointer;box-shadow:0 8px 20px hsl(var(--primary)/.3);font-family:inherit}
 .jluxe-cp3 .cp3-descbody{color:hsl(var(--text-secondary));line-height:2;font-size:14px;text-align:justify}
 .jluxe-cp3 .cp3-descbody h2,.jluxe-cp3 .cp3-descbody h3{color:hsl(var(--foreground))}
@@ -1416,10 +1417,29 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 	var descWrap = root.querySelector( '[data-cp3-descwrap]' );
 	var descBtn = root.querySelector( '[data-cp3-descbtn]' );
 	if ( descWrap && descBtn ) {
+		var descFade = descWrap.querySelector( '.cp3-descfade' );
+		var syncDescriptionHeight = function () {
+			if ( descWrap.scrollHeight <= 604 ) {
+				descWrap.classList.add( 'is-open' );
+				descBtn.setAttribute( 'aria-expanded', 'true' );
+				descBtn.querySelector( 'span' ).textContent = 'نمایش کمتر';
+				if ( descFade ) { descFade.hidden = true; }
+			}
+		};
+		syncDescriptionHeight();
+		window.addEventListener( 'load', syncDescriptionHeight );
 		descBtn.addEventListener( 'click', function () {
 			var open = descWrap.classList.toggle( 'is-open' );
 			descBtn.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
 			descBtn.querySelector( 'span' ).textContent = open ? 'نمایش کمتر' : 'مشاهده بیشتر';
+			if ( descFade ) { descFade.hidden = false; }
+			if ( ! open ) {
+				var descSection = document.getElementById( 'sec-desc' );
+				if ( descSection ) {
+					var rect = descSection.getBoundingClientRect();
+					if ( rect.top < 0 || rect.top >= window.innerHeight ) { descSection.scrollIntoView( { behavior: 'smooth', block: 'start' } ); }
+				}
+			}
 		} );
 	}
 	var shortBox = root.querySelector( '[data-cp3-short]' );

@@ -41,6 +41,7 @@ function setup({ selectedId = "", variations = [] } = {}) {
       <span data-jluxe-sticky-stock-status data-jluxe-stock-state="choose" data-jluxe-stock-placeholder="${stockPrompt}" data-jluxe-stock-placeholder-state="choose" aria-live="polite" aria-atomic="true">${stockPrompt}</span>
       <button data-jluxe-sticky-add data-jluxe-sticky-mode="scroll" aria-label="رفتن به انتخاب تنوع"><span data-jluxe-sticky-label>انتخاب گزینه‌ها</span></button>
       <button data-jluxe-mobile-bar-add data-jluxe-mobile-bar-mode="scroll" aria-label="رفتن به انتخاب تنوع"><span data-jluxe-mobile-bar-add-label>انتخاب گزینه‌ها</span></button>
+      <span data-jluxe-mobile-bar-out hidden>ناموجود</span>
     </body></html>`,
     { url: "https://shop.test/product/variable/", runScripts: "outside-only" },
   );
@@ -207,4 +208,31 @@ test("R306 narrow sticky bars reclaim width with smaller quantity and CTA contro
   assert.match(criticalCompact, /\.jluxe-mobile-price-card\s*\{[^}]*gap:\s*4px;[^}]*padding-right:\s*8px;[^}]*padding-left:\s*8px;/s);
   assert.match(criticalCompact, /\[data-jluxe-mobile-bar-add\]\s*\{[^}]*min-width:\s*0;[^}]*padding-right:\s*8px;[^}]*padding-left:\s*8px;/s);
   assert.match(criticalTiny, /\[data-jluxe-mobile-bar-add\] > svg\s*\{\s*display:\s*none;/);
+});
+
+test("out-of-stock parent sticky controls stay non-purchasing until an available variation is selected", () => {
+  const { window, $ } = setup();
+  const form = window.document.querySelector("form.variations_form");
+  const mobileAdd = window.document.querySelector("[data-jluxe-mobile-bar-add]");
+  const mobileOut = window.document.querySelector("[data-jluxe-mobile-bar-out]");
+  mobileAdd.hidden = true;
+  mobileOut.hidden = false;
+
+  $(form).trigger("found_variation", [{
+    variation_id: 77,
+    price_html: "<span>۲۵۰ تومان</span>",
+    is_purchasable: true,
+    is_in_stock: true,
+  }]);
+  assert.equal(mobileAdd.hidden, false, "an available variation restores the real purchase action");
+  assert.equal(mobileOut.hidden, true, "the unavailable state label is hidden for an available variation");
+
+  $(form).trigger("found_variation", [{
+    variation_id: 78,
+    is_purchasable: false,
+    is_in_stock: false,
+  }]);
+  assert.equal(mobileAdd.hidden, true, "an unavailable variation cannot expose an active purchase button");
+  assert.equal(mobileOut.hidden, false, "the mobile bar presents the unavailable state instead");
+  assert.equal(window.document.querySelector("[data-jluxe-sticky-add]").dataset.jluxeStickyMode, "scroll");
 });
