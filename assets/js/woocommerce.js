@@ -5905,6 +5905,7 @@ function jluxeEnhanceShopSort(root) {
 	var stickyAddButton = document.querySelector("[data-jluxe-sticky-add]");
 	var mobileAddButton = document.querySelector("[data-jluxe-mobile-bar-add]");
 	var mobileOutButton = document.querySelector("[data-jluxe-mobile-bar-out]");
+	var initialOut = !!(mobileOutButton && !mobileOutButton.hidden);
 	if (!priceSlots.length && !stockSlots.length && !stickyAddButton && !mobileAddButton) {
 		return;
 	}
@@ -5946,11 +5947,21 @@ function jluxeEnhanceShopSort(root) {
 		});
 	}
 
+	function hasVisibleOutMarker(stockSlot) {
+		if (stockSlot.hasAttribute("data-jluxe-mobile-bar-stock")) {
+			return !!mobileOutButton && !mobileOutButton.hidden;
+		}
+		var stickyCta = stockSlot.closest("[data-jluxe-sticky-cta]");
+		var stickyOut = stickyCta && stickyCta.querySelector(".jluxe-sticky-cta-out");
+		return !!stickyOut && !stickyOut.hidden;
+	}
+
 	function setStockStatus(label, state) {
 		for (var stockIndex = 0; stockIndex < stockSlots.length; stockIndex++) {
-			stockSlots[stockIndex].textContent = label;
-			stockSlots[stockIndex].setAttribute("data-jluxe-stock-state", state);
-			stockSlots[stockIndex].hidden = false;
+			var stockSlot = stockSlots[stockIndex];
+			stockSlot.textContent = label;
+			stockSlot.setAttribute("data-jluxe-stock-state", state);
+			stockSlot.hidden = state === "out-of-stock" && hasVisibleOutMarker(stockSlot);
 		}
 	}
 
@@ -5990,10 +6001,11 @@ function jluxeEnhanceShopSort(root) {
 	}
 
 	$form.on("found_variation", function (event, variation) {
+		var purchasable = isPurchasableVariation(variation);
+		setAddState(purchasable, !purchasable);
 		updateStockStatus(variation);
-		if (!isPurchasableVariation(variation)) {
+		if (!purchasable) {
 			resetPrices();
-			setAddState(false, true);
 			return;
 		}
 		var priceHtml = typeof variation.price_html === "string" ? variation.price_html : "";
@@ -6007,7 +6019,7 @@ function jluxeEnhanceShopSort(root) {
 	$form.on("reset_data hide_variation", function () {
 		resetPrices();
 		resetStockStatus();
-		setAddState(false, false);
+		setAddState(false, initialOut);
 	});
 
 	var selectedVariationId = parseInt($form.find("input.variation_id").val(), 10);
@@ -6023,10 +6035,11 @@ function jluxeEnhanceShopSort(root) {
 			}
 		}
 		if (selectedVariation) {
+			var selectedVariationPurchasable = isPurchasableVariation(selectedVariation);
+			setAddState(selectedVariationPurchasable, !selectedVariationPurchasable);
 			updateStockStatus(selectedVariation);
-			setAddState(isPurchasableVariation(selectedVariation), !isPurchasableVariation(selectedVariation));
 		} else {
-			setAddState(true);
+			setAddState(true, false);
 		}
 	}
 })(window.jQuery);

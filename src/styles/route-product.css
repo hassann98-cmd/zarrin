@@ -1477,7 +1477,7 @@ body.single-product .jluxe-description-table-scroll::-webkit-scrollbar-thumb {
 @media (max-width: 360px) {
   .jluxe-mobile-price-card [data-jluxe-mobile-bar-add] > svg, .jluxe-sticky-cta .jluxe-btn > svg { display: none; }
 }
-.jluxe-sticky-cta-out[hidden], [data-jluxe-mobile-bar-add][hidden], [data-jluxe-sticky-stock-status][hidden] { display: none !important; }
+.jluxe-sticky-cta-out[hidden], [data-jluxe-mobile-bar-add][hidden], [data-jluxe-sticky-stock-status][hidden], [data-jluxe-mobile-bar-stock][hidden] { display: none !important; }
 .jluxe-sticky-cta-out {
   flex: none;
   min-height: 2.75rem;
@@ -2732,4 +2732,4 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-
 /* Ensure dynamically unavailable variation choices do not remain visible. */
 .variations_form[data-jluxe-hide-oos-variations="1"] :is([hidden], .cp3-pill.is-disabled, .jluxe-swatch-disabled) { display: none !important; }
 
-:root { --jluxe-product-route-release: "1.8.71"; }
+:root { --jluxe-product-route-release: "1.8.72"; }

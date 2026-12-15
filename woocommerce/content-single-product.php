@@ -504,7 +504,8 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 					</span>
 					<?php if ( 'in-stock' !== $jluxe_mobile_stock_status['state'] || $jluxe_is_variable ) : ?>
 						<span
-							class="jluxe-mobile-price-stock sr-only"
+							class="jluxe-mobile-price-stock"
+							<?php if ( ! $jluxe_mobile_in_stock ) : ?>hidden data-jluxe-stock-placeholder-hidden="1"<?php endif; ?>
 							data-jluxe-mobile-bar-stock
 							data-jluxe-stock-state="<?php echo esc_attr( $jluxe_mobile_stock_status['state'] ); ?>"
 							data-jluxe-stock-placeholder="<?php echo esc_attr( $jluxe_mobile_stock_status['label'] ); ?>"
