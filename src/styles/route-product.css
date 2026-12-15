@@ -61,7 +61,6 @@ body.single-product .jluxe-product-description a, body.single-product [data-jlux
 }
 body.single-product .jluxe-product-description img, body.single-product [data-jluxe-short-desc-text] img, body.single-product .jluxe-cp3 .cp3-descbody img, body.single-product .jluxe-cp3 .cp3-short-body img {
   display: block;
-  width: auto;
   max-width: 100%;
   height: auto;
   margin: 1rem auto;
@@ -2733,4 +2732,4 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-
 /* Ensure dynamically unavailable variation choices do not remain visible. */
 .variations_form[data-jluxe-hide-oos-variations="1"] :is([hidden], .cp3-pill.is-disabled, .jluxe-swatch-disabled) { display: none !important; }
 
-:root { --jluxe-product-route-release: "1.8.69"; }
+:root { --jluxe-product-route-release: "1.8.70"; }

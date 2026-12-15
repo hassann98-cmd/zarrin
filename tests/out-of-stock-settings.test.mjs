@@ -32,7 +32,7 @@ test('out-of-stock visibility settings are opt-in, versioned, and connected to s
   assert.match(js, /pill\.hidden = !selectable/);
 });
 
-test('1.8.69 fixes variation recursion and SQL stock mapping while retaining product UI and release metadata', () => {
+test('1.8.70 retains variation safety, product UI, and current release metadata', () => {
   const frontend = read('inc/woocommerce/product-single.php');
   const classic = read('woocommerce/content-single-product-classic.php');
   const reference = read('woocommerce/content-single-product-reference.php');
@@ -66,9 +66,18 @@ test('1.8.69 fixes variation recursion and SQL stock mapping while retaining pro
   assert.match(css, /:is\(\[hidden\], \.cp3-pill\.is-disabled, \.jluxe-swatch-disabled\)\s*\{\s*display:\s*none\s*!important;/);
   assert.match(product, /\$jluxe_mobile_stock_status\['state'\].*\$jluxe_has_initial_variation/s);
   assert.match(product, /! \$jluxe_is_variable && '' !== trim\( \(string\) \$product->get_price_html\(\) \)/);
-  assert.match(style, /^Version: 1\.8\.69$/m);
-  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.69\*\*/);
-  assert.equal(pkg.version, '1.8.69');
-  assert.equal(lock.version, '1.8.69');
-  assert.equal(lock.packages[''].version, '1.8.69');
+  assert.match(style, /^Version: 1\.8\.70$/m);
+  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.70\*\*/);
+  assert.equal(pkg.version, '1.8.70');
+  assert.equal(lock.version, '1.8.70');
+  assert.equal(lock.packages[''].version, '1.8.70');
+});
+
+test('1.8.70 product description images keep their HTML medium width', () => {
+  const css = read('src/styles/route-product.css');
+  const imageRule = css.match(/body\.single-product \.jluxe-product-description img, body\.single-product \[data-jluxe-short-desc-text\] img, body\.single-product \.jluxe-cp3 \.cp3-descbody img, body\.single-product \.jluxe-cp3 \.cp3-short-body img \{([\s\S]*?)\}/);
+  assert.ok(imageRule, 'product description image rule exists');
+  assert.doesNotMatch(imageRule[1], /(?:^|\n)\s*width\s*:\s*auto\s*;/);
+  assert.match(imageRule[1], /max-width:\s*100%\s*;/);
+  assert.match(imageRule[1], /height:\s*auto\s*;/);
 });
