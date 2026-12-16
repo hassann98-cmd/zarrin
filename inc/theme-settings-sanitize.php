@@ -1505,6 +1505,15 @@ function jluxe_sanitize_seo( array $posted, array $defaults ): array {
 	};
 	$opening_opens = $clean_time( $posted['opening_hours_opens'] ?? ( $defaults['opening_hours_opens'] ?? '' ) );
 	$opening_closes = $clean_time( $posted['opening_hours_closes'] ?? ( $defaults['opening_hours_closes'] ?? '' ) );
+	$clean_days = static function ( $value, int $minimum, int $maximum ): string {
+		if ( ! is_scalar( $value ) || '' === trim( (string) $value ) || ! preg_match( '/^\d+$/', trim( (string) $value ) ) ) { return ''; }
+		$number = (int) $value;
+		return $number >= $minimum && $number <= $maximum ? (string) $number : '';
+	};
+	$handling_max = $clean_days( $posted['default_handling_max_days'] ?? ( $defaults['default_handling_max_days'] ?? '' ), 0, 30 );
+	$delivery_min = $clean_days( $posted['default_delivery_min_days'] ?? ( $defaults['default_delivery_min_days'] ?? '' ), 1, 90 );
+	$delivery_max = $clean_days( $posted['default_delivery_max_days'] ?? ( $defaults['default_delivery_max_days'] ?? '' ), 1, 90 );
+	if ( '' !== $delivery_min && '' !== $delivery_max && (int) $delivery_max < (int) $delivery_min ) { $delivery_max = $delivery_min; }
 	return array(
 		'default_meta_title'        => isset( $posted['default_meta_title'] ) ? sanitize_text_field( $posted['default_meta_title'] ) : '',
 		'default_meta_description'  => isset( $posted['default_meta_description'] ) ? sanitize_textarea_field( $posted['default_meta_description'] ) : '',
@@ -1515,6 +1524,9 @@ function jluxe_sanitize_seo( array $posted, array $defaults ): array {
 		'schema_currency_irr_explicit' => array_key_exists( 'schema_currency_irr_explicit', $posted ) ? ! empty( $posted['schema_currency_irr_explicit'] ) : ! empty( $defaults['schema_currency_irr_explicit'] ),
 		'return_policy_days'        => max( 0, min( 90, isset( $posted['return_policy_days'] ) && is_scalar( $posted['return_policy_days'] ) ? absint( $posted['return_policy_days'] ) : absint( $defaults['return_policy_days'] ?? 7 ) ) ),
 		'default_shipping_rate'     => ( isset( $posted['default_shipping_rate'] ) && is_scalar( $posted['default_shipping_rate'] ) && '' !== trim( (string) $posted['default_shipping_rate'] ) && is_numeric( $posted['default_shipping_rate'] ) && (float) $posted['default_shipping_rate'] >= 0 ) ? (string) ( 0 + (float) $posted['default_shipping_rate'] ) : '',
+		'default_handling_max_days' => $handling_max,
+		'default_delivery_min_days' => $delivery_min,
+		'default_delivery_max_days' => $delivery_max,
 		'store_schema_subtype'      => $subtype,
 		'entity_same_as_urls'       => $same_as,
 		'opening_hours_days'        => $opening_days,

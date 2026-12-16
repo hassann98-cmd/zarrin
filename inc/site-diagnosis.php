@@ -197,7 +197,7 @@ add_action( 'admin_post_jluxe_repair_site_urls', 'jluxe_repair_site_urls_action'
 
 /** Collect bounded SQL counters and live SEO/GEO endpoint settings only on the admin diagnosis screen. */
 function jluxe_diagnosis_seo_geo_report(): array {
-	if ( ! is_admin() ) { return array( 'endpoints' => array( 'llms' => false, 'feed' => false, 'robots_crawl' => false, 'robots_ai' => false ), 'schema' => array( 'currency_irr' => false, 'subtype' => '', 'same_as_count' => 0, 'opening_hours' => false, 'default_shipping_rate' => '' ), 'catalog' => array_fill_keys( array( 'published', 'without_sku', 'without_brand', 'without_mpn', 'without_gtin', 'without_short_description', 'without_faq', 'category_with_description', 'category_with_faq', 'brand_with_description', 'brand_with_faq' ), 0 ) ); }
+	if ( ! is_admin() ) { return array( 'endpoints' => array( 'llms' => false, 'feed' => false, 'robots_crawl' => false, 'robots_ai' => false ), 'schema' => array( 'currency_irr' => false, 'subtype' => '', 'same_as_count' => 0, 'opening_hours' => false, 'default_shipping_rate' => '', 'default_delivery_window' => '' ), 'catalog' => array_fill_keys( array( 'published', 'without_sku', 'without_brand', 'without_mpn', 'without_gtin', 'without_short_description', 'without_faq', 'without_thumbnail', 'without_specs', 'category_with_description', 'category_with_faq', 'brand_with_description', 'brand_with_faq' ), 0 ) ); }
 	$settings = function_exists( 'jluxe_get_theme_settings' ) ? jluxe_get_theme_settings() : array();
 	$seo = (array) ( $settings['seo'] ?? array() );
 	global $wpdb;
@@ -221,7 +221,9 @@ function jluxe_diagnosis_seo_geo_report(): array {
 		'without_mpn' => $count_query( 'without_mpn', "SELECT COUNT(DISTINCT p.ID) FROM {$posts} p LEFT JOIN {$postmeta} m ON m.post_id = p.ID AND m.meta_key = '_jluxe_product_mpn' WHERE {$published} AND (m.post_id IS NULL OR TRIM(m.meta_value) = '')" ),
 		'without_gtin' => $count_query( 'without_gtin', "SELECT COUNT(DISTINCT p.ID) FROM {$posts} p LEFT JOIN {$postmeta} g ON g.post_id = p.ID AND g.meta_key = '_global_unique_id' LEFT JOIN {$postmeta} l ON l.post_id = p.ID AND l.meta_key = '_jluxe_product_gtin' WHERE {$published} AND (g.post_id IS NULL OR TRIM(g.meta_value) = '') AND (l.post_id IS NULL OR TRIM(l.meta_value) = '')" ),
 		'without_short_description' => $count_query( 'without_short_description', "SELECT COUNT(*) FROM {$posts} p WHERE {$published} AND (p.post_excerpt IS NULL OR p.post_excerpt = '')" ),
-		'without_faq' => $count_query( 'without_faq', "SELECT COUNT(DISTINCT p.ID) FROM {$posts} p LEFT JOIN {$postmeta} m ON m.post_id = p.ID AND m.meta_key = '_jluxe_product_faq' WHERE {$published} AND (m.post_id IS NULL OR m.meta_value = '' OR m.meta_value = 'a:0:{}')" ),
+		'without_faq' => $count_query( 'without_faq', "SELECT COUNT(DISTINCT p.ID) FROM {$posts} p LEFT JOIN {$postmeta} o ON o.post_id = p.ID AND o.meta_key = '_jluxe_product_faq_override' LEFT JOIN {$postmeta} oi ON oi.post_id = p.ID AND oi.meta_key = '_jluxe_product_faq_override_items' LEFT JOIN {$postmeta} f ON f.post_id = p.ID AND f.meta_key = '_jluxe_product_faq' LEFT JOIN {$postmeta} b ON b.post_id = p.ID AND b.meta_key = '_boom_product_faq' WHERE {$published} AND NOT ((o.meta_value = '1' AND oi.meta_value IS NOT NULL AND oi.meta_value <> '' AND oi.meta_value <> 'a:0:{}') OR ((o.meta_value IS NULL OR o.meta_value <> '1') AND ((f.meta_value IS NOT NULL AND f.meta_value <> '' AND f.meta_value <> 'a:0:{}') OR (b.meta_value IS NOT NULL AND b.meta_value <> '' AND b.meta_value <> 'a:0:{}'))))" ),
+		'without_thumbnail' => $count_query( 'without_thumbnail', "SELECT COUNT(DISTINCT p.ID) FROM {$posts} p LEFT JOIN {$postmeta} t ON t.post_id = p.ID AND t.meta_key = '_thumbnail_id' WHERE {$published} AND (t.post_id IS NULL OR TRIM(t.meta_value) = '' OR t.meta_value = '0')" ),
+		'without_specs' => $count_query( 'without_specs', "SELECT COUNT(*) FROM {$posts} p WHERE {$published} AND NOT EXISTS (SELECT 1 FROM {$postmeta} a WHERE a.post_id = p.ID AND a.meta_key = '_jluxe_product_advanced_attributes' AND TRIM(a.meta_value) <> '' AND a.meta_value <> 'a:0:{}') AND NOT EXISTS (SELECT 1 FROM {$postmeta} e WHERE e.post_id = p.ID AND e.meta_key = '_jluxe_product_specs_export_snapshot' AND TRIM(e.meta_value) <> '' AND e.meta_value <> 'a:0:{}' AND e.meta_value <> '[]' AND e.meta_value <> '{}') AND NOT EXISTS (SELECT 1 FROM {$postmeta} w WHERE w.post_id = p.ID AND w.meta_key = '_product_attributes' AND TRIM(w.meta_value) <> '' AND w.meta_value <> 'a:0:{}')" ),
 	);
 	$term_counts = array();
 	foreach ( array( 'category' => array( 'product_cat' ), 'brand' => $brand_taxonomies ) as $kind => $kind_taxonomies ) {
@@ -252,6 +254,7 @@ function jluxe_diagnosis_seo_geo_report(): array {
 			'same_as_count' => count( (array) ( $seo['entity_same_as_urls'] ?? array() ) ),
 			'opening_hours' => (bool) $hours_valid,
 			'default_shipping_rate' => (string) ( $seo['default_shipping_rate'] ?? '' ),
+			'default_delivery_window' => ( (string) ( $seo['default_delivery_min_days'] ?? '' ) !== '' || (string) ( $seo['default_delivery_max_days'] ?? '' ) !== '' ) ? 'حداقل ' . ( (string) ( $seo['default_delivery_min_days'] ?? '' ) !== '' ? (string) $seo['default_delivery_min_days'] : '—' ) . ' / حداکثر ' . ( (string) ( $seo['default_delivery_max_days'] ?? '' ) !== '' ? (string) $seo['default_delivery_max_days'] : '—' ) . ' روز' : '',
 		),
 		'catalog' => array_merge( $counts, $term_counts ),
 	);
@@ -310,8 +313,9 @@ function jluxe_render_site_diagnosis_page(): void {
 				<tr><td>لینک‌های رسمی sameAs</td><td><?php echo esc_html( jluxe_fa_digits( (string) $seo_geo_report['schema']['same_as_count'] ) ); ?></td></tr>
 				<tr><td>ساعت کاری ساختاریافته</td><td><?php echo $seo_geo_report['schema']['opening_hours'] ? 'فعال' : 'تنظیم نشده'; ?></td></tr>
 				<tr><td>هزینهٔ ارسال پایه</td><td><?php echo '' !== $seo_geo_report['schema']['default_shipping_rate'] ? esc_html( jluxe_fa_digits( $seo_geo_report['schema']['default_shipping_rate'] ) ) : 'تنظیم نشده'; ?></td></tr>
+				<tr><td>بازهٔ تحویل پایه در اسکیما</td><td><?php echo '' !== $seo_geo_report['schema']['default_delivery_window'] ? esc_html( jluxe_fa_digits( $seo_geo_report['schema']['default_delivery_window'] ) ) : 'تنظیم نشده'; ?></td></tr>
 				<tr><th colspan="2">آمادگی کاتالوگ (شمارش محصولات منتشرشده)</th></tr>
-				<?php foreach ( array( 'published' => 'کل محصولات منتشرشده', 'without_sku' => 'بدون SKU', 'without_brand' => 'بدون برند', 'without_mpn' => 'بدون کد مدل MPN', 'without_gtin' => 'بدون بارکد / GTIN', 'without_short_description' => 'بدون توضیحات کوتاه', 'without_faq' => 'بدون FAQ محصول', 'category_with_description' => 'دسته‌بندی دارای توضیحات', 'category_with_faq' => 'دسته‌بندی دارای FAQ', 'brand_with_description' => 'صفحهٔ برند دارای توضیحات', 'brand_with_faq' => 'صفحهٔ برند دارای FAQ' ) as $key => $label ) : ?>
+				<?php foreach ( array( 'published' => 'کل محصولات منتشرشده', 'without_sku' => 'بدون SKU', 'without_brand' => 'بدون برند', 'without_mpn' => 'بدون کد مدل MPN', 'without_gtin' => 'بدون بارکد / GTIN', 'without_short_description' => 'بدون توضیحات کوتاه', 'without_faq' => 'بدون FAQ محصول', 'without_thumbnail' => 'بدون تصویر شاخص', 'without_specs' => 'بدون مشخصات فنی', 'category_with_description' => 'دسته‌بندی دارای توضیحات', 'category_with_faq' => 'دسته‌بندی دارای FAQ', 'brand_with_description' => 'صفحهٔ برند دارای توضیحات', 'brand_with_faq' => 'صفحهٔ برند دارای FAQ' ) as $key => $label ) : ?>
 				<tr><td><?php echo esc_html( $label ); ?></td><td><?php echo esc_html( jluxe_fa_digits( (string) ( $seo_geo_report['catalog'][ $key ] ?? 0 ) ) ); ?></td></tr>
 				<?php endforeach; ?>
 			</tbody>

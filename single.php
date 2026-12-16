@@ -109,7 +109,8 @@ $jluxe_reading_mins = max( 1, (int) ceil( $jluxe_word_count / 150 ) );
 								<?php echo get_avatar( get_the_author_meta( 'ID' ), 20, '', '', array( 'class' => 'rounded-full' ) ); ?>
 								<?php the_author(); ?>
 							</span>
-							<span><?php echo esc_html( get_the_date() ); ?></span>
+							<span><time datetime="<?php echo esc_attr( get_the_date( 'c' ) ); ?>"><?php echo esc_html( get_the_date() ); ?></time></span>
+							<?php if ( (int) get_the_modified_time( 'U' ) > (int) get_the_time( 'U' ) + DAY_IN_SECONDS ) : ?><span>به‌روزرسانی: <time datetime="<?php echo esc_attr( get_the_modified_date( 'c' ) ); ?>"><?php echo esc_html( get_the_modified_date() ); ?></time></span><?php endif; ?>
 							<span><?php echo esc_html( jluxe_fa_digits( (string) $jluxe_reading_mins ) ); ?> دقیقه مطالعه</span>
 						</div>
 					</div>

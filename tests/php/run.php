@@ -14394,12 +14394,13 @@ foreach ( array_merge( $phase2_best_ids, $phase2_recent_ids ) as $phase2_product
 	$GLOBALS['product_prices'][ $phase2_product_id ] = array( 'price' => 1000 + $phase2_product_id, 'regular' => 1100 + $phase2_product_id );
 }
 $GLOBALS['llms_lookup_table_exists'] = true; $GLOBALS['llms_bestseller_ids'] = $phase2_best_ids;
-unset( $GLOBALS['transients']['jluxe_llms_lookup_exists_v1'], $GLOBALS['transients']['jluxe_llms_txt_full_v2'], $GLOBALS['transients']['jluxe_llms_txt_summary_v2'] );
+unset( $GLOBALS['transients']['jluxe_llms_lookup_exists_v1'], $GLOBALS['transients']['jluxe_llms_txt_full_v2'], $GLOBALS['transients']['jluxe_llms_txt_summary_v2'], $GLOBALS['transients']['jluxe_llms_txt_full_v3'], $GLOBALS['transients']['jluxe_llms_txt_summary_v3'] );
 $GLOBALS['phase2_recent_ids'] = $phase2_recent_ids;
 $GLOBALS['product_global_unique_ids'][99001] = '1234567890123';
 $GLOBALS['post_meta'][99001]['_jluxe_product_mpn'] = 'MODEL-2022';
 $GLOBALS['post_meta'][99001]['_jluxe_guarantee_text'] = 'گارانتی رسمی ۲۴ ماهه';
 $GLOBALS['post_meta'][99001]['_jluxe_product_faq'] = array( array( 'question' => 'گارانتی چند سال است؟', 'answer' => 'دو سال گارانتی رسمی' ) );
+$GLOBALS['llms_active_stock_count'] = 23;
 $GLOBALS['wc'] = new Phase2WooCommerce();
 $GLOBALS['phase2_gateways'] = array( 'gateway1' => new Phase2Gateway( 'درگاه پرداخت فعال' ) );
 $GLOBALS['phase2_shipping_methods'][1] = array(
@@ -14418,14 +14419,14 @@ $phase2_summary = jluxe_build_llms_txt_content( false );
 $phase2_full = jluxe_build_llms_txt_content( true );
 $phase2_product_lines = preg_split( '/\n/', $phase2_full );
 $phase2_product_lines = array_values( array_filter( $phase2_product_lines, static fn( $line ) => 0 === strpos( $line, '- [Catalog Product ' ) ) );
-check( false !== strpos( $phase2_full, '## Store Facts & Policies' ) && false !== strpos( $phase2_full, 'Active shipping methods: پست پیشتاز, ارسال رایگان' ) && false !== strpos( $phase2_full, 'Free shipping threshold: 100 Toman' ) && false !== strpos( $phase2_full, 'Active payment methods: درگاه پرداخت فعال' ) && false !== strpos( $phase2_full, 'Return policy: 12 days (https://shop.test/store/product/99300/)' ) && false !== strpos( $phase2_full, 'https://instagram.test/store' ) && false !== strpos( $phase2_full, 'XML Sitemap: https://shop.test/store/wp-sitemap.xml' ), 'R2 LLM guide Store Facts are sourced from active shipping/payment methods, configured return policy, profiles and the real sitemap URL' );
+check( false !== strpos( $phase2_full, '## Store Facts & Policies' ) && false !== strpos( $phase2_full, '- Last-Updated: ' ) && false !== strpos( $phase2_full, '- Active In-Stock Catalog Size: 23 products' ) && false !== strpos( $phase2_full, '- Live Paginated Product Feed (JSON): https://shop.test/store/wp-json/jluxe/v1/marketplace-feed' ) && false !== strpos( $phase2_full, 'Active shipping methods: پست پیشتاز, ارسال رایگان' ) && false !== strpos( $phase2_full, 'Free shipping threshold: 100 Toman' ) && false !== strpos( $phase2_full, 'Active payment methods: درگاه پرداخت فعال' ) && false !== strpos( $phase2_full, 'Return policy: 12 days (https://shop.test/store/product/99300/)' ) && false !== strpos( $phase2_full, 'https://instagram.test/store' ) && false !== strpos( $phase2_full, 'XML Sitemap: https://shop.test/store/wp-sitemap.xml' ), 'R2 LLM guide Store Facts are sourced from active shipping/payment methods, configured return policy, profiles and the real sitemap URL' );
 check( count( $phase2_product_lines ) === 150 && false !== strpos( $phase2_full, '- [Catalog Product 99001]' ) && strpos( $phase2_full, '- [Catalog Product 99005]' ) < strpos( $phase2_full, '- [Catalog Product 99150]' ) && count( array_filter( explode( "\n", $phase2_summary ), static fn( $line ) => 0 === strpos( $line, '- [Catalog Product ' ) ) ) === 18 && (int) ( $GLOBALS['phase2_recent_query_args']['limit'] ?? 0 ) === 145 && array_diff( $phase2_best_ids, $GLOBALS['phase2_recent_query_args']['exclude'] ?? array() ) === array(), 'R2 full LLMS catalog supports 150 entries with best sellers first and newest products filling the remaining capacity; summary stays capped at 18' );
 check( false !== strpos( $phase2_full, 'MPN: MODEL-2022' ) && false !== strpos( $phase2_full, 'GTIN13: 1234567890123' ) && false !== strpos( $phase2_full, 'Guarantee: گارانتی رسمی ۲۴ ماهه' ) && false !== strpos( $phase2_full, 'FAQ: گارانتی چند سال است؟ — دو سال گارانتی رسمی' ) && strlen( array_values( array_filter( explode( "\n", $phase2_full ), static fn( $line ) => 0 === strpos( $line, '  FAQ:' ) ) )[0] ?? '' ) <= 220, 'R2 full LLMS product entries include MPN, GTIN, guarantee and a compact FAQ answer of at most 220 characters' );
 
 $GLOBALS['transients']['jluxe_llms_txt_summary_v1'] = 'old summary'; $GLOBALS['transients']['jluxe_llms_txt_full_v1'] = 'old full';
-$GLOBALS['transients']['jluxe_llms_txt_summary_v2'] = 'new summary'; $GLOBALS['transients']['jluxe_llms_txt_full_v2'] = 'new full';
+$GLOBALS['transients']['jluxe_llms_txt_summary_v2'] = 'new summary'; $GLOBALS['transients']['jluxe_llms_txt_full_v2'] = 'new full'; $GLOBALS['transients']['jluxe_llms_txt_summary_v3'] = 'v3 summary'; $GLOBALS['transients']['jluxe_llms_txt_full_v3'] = 'v3 full';
 jluxe_purge_llms_txt_cache();
-check( false === get_transient( 'jluxe_llms_txt_summary_v1' ) && false === get_transient( 'jluxe_llms_txt_full_v1' ) && false === get_transient( 'jluxe_llms_txt_summary_v2' ) && false === get_transient( 'jluxe_llms_txt_full_v2' ) && false !== has_action( 'save_post_page', 'jluxe_purge_llms_txt_cache' ), 'R2 LLMS cache purge clears both v1/v2 transient pairs and page edits are wired to invalidate the guides' );
+check( false === get_transient( 'jluxe_llms_txt_summary_v1' ) && false === get_transient( 'jluxe_llms_txt_full_v1' ) && false === get_transient( 'jluxe_llms_txt_summary_v2' ) && false === get_transient( 'jluxe_llms_txt_full_v2' ) && false === get_transient( 'jluxe_llms_txt_summary_v3' ) && false === get_transient( 'jluxe_llms_txt_full_v3' ) && false !== has_action( 'save_post_page', 'jluxe_purge_llms_txt_cache' ), 'R2 LLMS cache purge clears v1/v2/v3 transient pairs and page edits are wired to invalidate the guides' );
 
 $GLOBALS['products'] = $phase2_saved_products; $GLOBALS['product_prices'] = $phase2_saved_product_prices; $GLOBALS['post_meta'] = $phase2_saved_product_meta; $GLOBALS['product_global_unique_ids'] = $phase2_saved_global_ids; $GLOBALS['variation_attributes'] = $phase2_saved_variation_attributes;
 $GLOBALS['wc'] = $phase2_saved_woo; $GLOBALS['query_kind'] = $phase2_saved_query; $GLOBALS['is_page'] = $phase2_saved_page; $GLOBALS['queried_object_id'] = $phase2_saved_queried_id;
@@ -14496,7 +14497,7 @@ $phase3_route = $GLOBALS['routes']['jluxe/v1/marketplace-feed'] ?? array();
 $phase3_feed = jluxe_rest_marketplace_feed( new WP_REST_Request( array( 'page' => '2', 'per_page' => '10', 'currency' => 'IRR', 'include_variants' => '1' ) ) );
 $phase3_feed_data = $phase3_feed instanceof WP_REST_Response ? $phase3_feed->get_data() : array();
 $phase3_first_row = $phase3_feed_data['products'][0] ?? array();
-check( ( $phase3_route['methods'] ?? '' ) === WP_REST_Server::READABLE && ( $phase3_route['permission_callback'] ?? '' ) === '__return_true' && $phase3_feed instanceof WP_REST_Response && $phase3_feed_data['pagination'] === array( 'page' => 2, 'per_page' => 10, 'total' => 586, 'total_pages' => 12 ) && $phase3_feed_data['store']['currency'] === 'IRT' && ( $GLOBALS['phase3_last_query_args']['fields'] ?? '' ) === 'ids' && ( $GLOBALS['phase3_last_query_args']['paged'] ?? 0 ) === 2, 'R3 marketplace feed route is public, paginated and uses the bounded ID-only query contract' );
+check( ( $phase3_route['methods'] ?? '' ) === WP_REST_Server::READABLE && ( $phase3_route['permission_callback'] ?? '' ) === '__return_true' && $phase3_feed instanceof WP_REST_Response && $phase3_feed_data['pagination'] === array( 'page' => 2, 'per_page' => 10, 'total' => 586, 'total_pages' => 12, 'returned' => 2 ) && $phase3_feed_data['store']['currency'] === 'IRT' && $phase3_feed_data['feed_currency'] === 'IRR' && ( $GLOBALS['phase3_last_query_args']['fields'] ?? '' ) === 'ids' && ( $GLOBALS['phase3_last_query_args']['paged'] ?? 0 ) === 2, 'R3 marketplace feed route is public, paginated and uses the bounded ID-only query contract' );
 check( $phase3_first_row['product_id'] === 61001 && $phase3_first_row['current_price'] === '1500' && $phase3_first_row['old_price'] === '2000' && $phase3_first_row['currency'] === 'IRR' && $phase3_first_row['availability'] === 'instock' && $phase3_first_row['gtin'] === '1234567890123' && $phase3_first_row['mpn'] === 'MPN-61' && $phase3_first_row['brand'] === 'Limon' && $phase3_first_row['category'] === 'دستهٔ فید' && $phase3_first_row['guarantee'] === 'گارانتی واقعی' && $phase3_first_row['image_url'] === 'https://shop.test/image-61001.jpg' && $phase3_first_row['modified_gmt'] === '2026-12-16T11:00:00+00:00' && $phase3_feed_data['products'][1]['variants'][0]['variation_id'] === 61003 && $phase3_feed_data['products'][1]['variants'][0]['current_price'] === '800', 'R3 marketplace feed emits accurate catalog fields, IRT-to-IRR prices, guarantee and compact variable offers' );
 $phase3_many_variants = new WC_Product( 61009 ); $phase3_many_variants->type = 'variable';
 for ( $phase3_variant_id = 61100; $phase3_variant_id < 61131; ++$phase3_variant_id ) { $phase3_variant = new WC_Product_Variation( $phase3_variant_id ); $phase3_variant->parent = 61009; $GLOBALS['products'][ $phase3_variant_id ] = $phase3_variant; $GLOBALS['product_prices'][ $phase3_variant_id ] = array( 'price' => 10, 'regular' => 20 ); $phase3_many_variants->children[] = $phase3_variant_id; }
@@ -14572,5 +14573,120 @@ $GLOBALS['diagnosis_sql_counts'] = array( 'published' => 100, 'without_sku' => 4
 $phase3_diagnosis = jluxe_diagnosis_seo_geo_report();
 check( 0 === $phase3_frontend_diagnosis['catalog']['published'] && $phase3_diagnosis['catalog']['published'] === 100 && $phase3_diagnosis['catalog']['without_sku'] === 4 && $phase3_diagnosis['catalog']['without_brand'] === 8 && $phase3_diagnosis['catalog']['without_mpn'] === 11 && $phase3_diagnosis['catalog']['without_gtin'] === 13 && $phase3_diagnosis['catalog']['category_with_faq'] === 2 && $phase3_diagnosis['catalog']['brand_with_faq'] === 4 && $phase3_diagnosis['endpoints']['feed'] === false, 'R3 SEO/GEO diagnosis is zero-query outside admin and reports accurate SQL counters and settings in its admin context' );
 $GLOBALS['is_admin'] = false; $_POST = $phase_old_post; $_GET = $phase_old_get; update_test_settings( $phase3_saved_settings );
+
+
+// Phase 4 regression coverage: delivery defaults, Merchant Listing, GEO, semantics and catalog diagnostics.
+$phase4_saved_settings = jluxe_get_theme_settings();
+$phase4_saved_query = $GLOBALS['query_kind'] ?? null;
+$phase4_saved_page = $GLOBALS['is_page'] ?? null;
+$phase4_saved_product_id = $GLOBALS['queried_object_id'] ?? null;
+$phase4_saved_products = $GLOBALS['products'] ?? array();
+$phase4_saved_prices = $GLOBALS['product_prices'] ?? array();
+$phase4_saved_meta = $GLOBALS['post_meta'] ?? array();
+$phase4_saved_options = $GLOBALS['options'] ?? array();
+$phase4_saved_terms = $GLOBALS['product_terms'] ?? array();
+$phase4_saved_taxonomies = $GLOBALS['taxonomies'] ?? array();
+$phase4_saved_handler = $GLOBALS['product_query_handler'] ?? null;
+$phase4_seo_defaults = jluxe_theme_settings_defaults()['seo'];
+check( '' === $phase4_seo_defaults['default_handling_max_days'] && '' === $phase4_seo_defaults['default_delivery_min_days'] && '' === $phase4_seo_defaults['default_delivery_max_days'], 'R4 optional global handling and delivery windows default to blank' );
+$phase4_sanitized = jluxe_sanitize_seo( array( 'default_handling_max_days' => '31', 'default_delivery_min_days' => '8', 'default_delivery_max_days' => '3' ), $phase4_seo_defaults );
+check( '' === $phase4_sanitized['default_handling_max_days'] && '8' === $phase4_sanitized['default_delivery_min_days'] && '8' === $phase4_sanitized['default_delivery_max_days'], 'R4 delivery-window settings clamp strict numeric ranges and raise max to min when reversed' );
+$phase4_sanitized_valid = jluxe_sanitize_seo( array( 'default_handling_max_days' => '0', 'default_delivery_min_days' => '1', 'default_delivery_max_days' => '90' ), $phase4_seo_defaults );
+check( '0' === $phase4_sanitized_valid['default_handling_max_days'] && '1' === $phase4_sanitized_valid['default_delivery_min_days'] && '90' === $phase4_sanitized_valid['default_delivery_max_days'], 'R4 delivery-window sanitizer retains inclusive boundary values' );
+
+$phase4_product = new WC_Product( 64101 );
+unset( $GLOBALS['post_meta'][64101]['_delivery_time'], $GLOBALS['post_meta'][64101]['_jluxe_delivery_time'] );
+$phase4_fallback_delivery = jluxe_seo_product_delivery_schema( $phase4_product, array( 'default_handling_max_days' => '0', 'default_delivery_min_days' => '3', 'default_delivery_max_days' => '7' ) );
+$phase4_specific_delivery = jluxe_seo_product_delivery_schema( $phase4_product, array() );
+$GLOBALS['post_meta'][64101]['_delivery_time'] = 'ارسال ۴ تا ۶ روز کاری';
+$phase4_priority_delivery = jluxe_seo_product_delivery_schema( $phase4_product, array( 'default_delivery_min_days' => '2', 'default_delivery_max_days' => '9' ) );
+check( $phase4_fallback_delivery['transitTime']['minValue'] === 3 && $phase4_fallback_delivery['transitTime']['maxValue'] === 7 && $phase4_fallback_delivery['handlingTime']['maxValue'] === 0 && null === $phase4_specific_delivery && $phase4_priority_delivery['transitTime']['minValue'] === 4 && $phase4_priority_delivery['transitTime']['maxValue'] === 6, 'R4 product delivery uses global configured windows only as fallback and never invents a delivery window' );
+unset( $GLOBALS['post_meta'][64101]['_delivery_time'] );
+
+$phase4_seo = $phase4_seo_defaults;
+$phase4_seo['schema_currency_irr'] = false;
+$phase4_settings = $phase4_saved_settings;
+$phase4_settings['identity']['site_name'] = 'R4 Real Store';
+$phase4_settings['seo'] = array_merge( $phase4_settings['seo'], array( 'rankmath_sync_custom_data' => true, 'schema_currency_irr' => false ) );
+update_test_settings( $phase4_settings );
+$GLOBALS['options']['woocommerce_weight_unit'] = 'kg';
+$GLOBALS['options']['woocommerce_dimension_unit'] = 'cm';
+$phase4_product->weight = '2.5'; $phase4_product->length = '31'; $phase4_product->width = '17'; $phase4_product->height = '9';
+$phase4_enriched_product = jluxe_seo_enrich_product_node( array( '@type' => 'Product', 'offers' => array( '@type' => 'Offer', 'price' => 12 ) ), $phase4_product, $phase4_seo );
+$phase4_offer = $phase4_enriched_product['offers'];
+check( $phase4_offer['itemCondition'] === 'https://schema.org/NewCondition' && $phase4_offer['seller']['@id'] === home_url( '/#organization' ) && $phase4_offer['seller']['name'] === 'R4 Real Store' && $phase4_enriched_product['weight']['unitCode'] === 'KGM' && $phase4_enriched_product['width']['unitCode'] === 'CMT' && $phase4_enriched_product['height']['value'] === 9.0 && $phase4_enriched_product['depth']['value'] === 31.0, 'R4 Product and Offer schema include real UNECE dimensions, NewCondition and the configured Organization seller' );
+$phase4_product->type = 'variable'; $phase4_product->children = array( 64102 );
+$phase4_variation = new WC_Product_Variation( 64102 ); $phase4_variation->parent = 64101; $phase4_variation->weight = '3';
+$GLOBALS['products'][64101] = $phase4_product; $GLOBALS['products'][64102] = $phase4_variation; $GLOBALS['product_prices'][64102] = array( 'price' => 15, 'regular' => 20 );
+$phase4_variation_offers = jluxe_seo_build_variation_offer_nodes( $phase4_product, array( '@type' => 'MerchantReturnPolicy' ), $phase4_seo );
+$phase4_aggregate = jluxe_seo_enrich_offer_data( array( '@type' => 'AggregateOffer', 'lowPrice' => 15 ), $phase4_product, array(), $phase4_seo );
+check( $phase4_variation_offers[0]['itemCondition'] === 'https://schema.org/NewCondition' && $phase4_variation_offers[0]['seller']['@id'] === home_url( '/#organization' ) && $phase4_aggregate['seller']['@id'] === home_url( '/#organization' ), 'R4 variation Offers and AggregateOffer carry NewCondition and seller references' );
+$GLOBALS['query_kind'] = 'front';
+$phase4_robot_directives = jluxe_rankmath_utility_robots( array() );
+$phase4_wp_robot_directives = jluxe_wp_robots_utility_pages( array() );
+$GLOBALS['query_kind'] = 'cart';
+$phase4_noindex_robot_directives = jluxe_rankmath_utility_robots( array() );
+check( $phase4_robot_directives['max-image-preview'] === 'max-image-preview:large' && $phase4_wp_robot_directives['max-image-preview'] === 'large' && 'noindex' === $phase4_noindex_robot_directives['index'] && ! isset( $phase4_noindex_robot_directives['max-image-preview'] ), 'R4 max-image-preview is enabled on indexable pages and omitted from utility noindex pages' );
+
+$phase4_settings = jluxe_get_theme_settings();
+$phase4_settings['seo'] = array_merge( $phase4_settings['seo'], array( 'robots_crawl_budget_enabled' => true, 'robots_ai_search_allow' => false, 'marketplace_feed_enabled' => true ) );
+update_test_settings( $phase4_settings );
+$phase4_robots = jluxe_seo_robots_txt_guidance( "User-agent: *\nDisallow: /wp-json\n", true );
+$phase4_robots_repeat = jluxe_seo_robots_txt_guidance( $phase4_robots, true );
+check( strpos( $phase4_robots, 'Disallow: /*?rating_filter=*' ) !== false && strpos( $phase4_robots, 'Disallow: /*?per_page=*' ) !== false && strpos( $phase4_robots, 'Allow: /wp-json/jluxe/v1/marketplace-feed' ) !== false && substr_count( $phase4_robots_repeat, 'Allow: /wp-json/jluxe/v1/marketplace-feed' ) === 1, 'R4 robots.txt disallows rating/page-size filters and idempotently permits the public marketplace feed despite a broad API disallow' );
+
+$GLOBALS['products'][64103] = new WC_Product( 64103 );
+$GLOBALS['product_prices'][64103] = array( 'price' => 111, 'regular' => 111 );
+$GLOBALS['product_terms'][64103]['product_brand'] = array( 'R4 Brand' ); $GLOBALS['product_terms'][64103]['product_cat'] = array();
+$GLOBALS['product_skus'][64103] = 'R4-SKU';
+$GLOBALS['taxonomies']['product_brand'] = true;
+$GLOBALS['queried_object_id'] = 64103;
+$GLOBALS['query_kind'] = 'product';
+$phase4_graph_product = jluxe_rankmath_enrich_json_ld( array( '@graph' => array( array( '@type' => 'WebPage' ) ) ) );
+$phase4_webpage_product = $phase4_graph_product['@graph'][0] ?? array();
+$phase4_standalone_product_graph = jluxe_rankmath_enrich_json_ld( array( '@graph' => array( array( '@type' => 'Product' ) ) ) );
+$phase4_standalone_product = $phase4_standalone_product_graph['@graph'][0] ?? array();
+check( isset( $phase4_webpage_product['speakable']['cssSelector'] ) && in_array( '.cp3-title', $phase4_webpage_product['speakable']['cssSelector'], true ) && $phase4_standalone_product['@type'] === 'Product', 'R4 Rank Math Product WebPage receives Speakable and preserves standalone Product graph nodes' );
+
+$GLOBALS['is_page'] = true; $GLOBALS['query_kind'] = 'page';
+$phase4_about_graph = jluxe_rankmath_enrich_json_ld( array( '@graph' => array( array( '@type' => 'WebPage' ) ) ) );
+$phase4_about_node = $phase4_about_graph['@graph'][0] ?? array();
+ob_start(); jluxe_output_standalone_page_schemas(); $phase4_about_standalone = ob_get_clean();
+check( in_array( 'AboutPage', (array) $phase4_about_node['@type'] ) && $phase4_about_node['about']['@id'] === home_url( '/#organization' ) && strpos( $phase4_about_standalone, '"@type":"AboutPage"' ) !== false, 'R4 about-us page becomes AboutPage about the Organization in Rank Math and standalone schema' );
+$GLOBALS['is_page'] = false; $GLOBALS['query_kind'] = 'single';
+$phase4_article_graph = jluxe_rankmath_enrich_json_ld( array( '@graph' => array( array( '@type' => 'BlogPosting' ) ) ) );
+ob_start(); jluxe_output_article_schema(); $phase4_standalone_article = ob_get_clean();
+check( isset( $phase4_article_graph['@graph'][0]['speakable']['cssSelector'] ) && strpos( $phase4_standalone_article, 'SpeakableSpecification' ) !== false && strpos( $phase4_standalone_article, 'jluxe-article-content' ) !== false, 'R4 blog SpeakableSpecification is present in Rank Math and standalone Article schemas' );
+
+$GLOBALS['query_kind'] = 'single';
+ob_start(); jluxe_output_seo_meta(); $phase4_article_meta = ob_get_clean();
+$GLOBALS['query_kind'] = 'product';
+ob_start(); jluxe_output_seo_meta(); $phase4_product_meta = ob_get_clean();
+check( strpos( $phase4_article_meta, 'property="article:published_time"' ) !== false && strpos( $phase4_article_meta, 'property="article:modified_time"' ) !== false && strpos( $phase4_product_meta, 'property="product:brand" content="R4 Brand"' ) !== false && strpos( $phase4_product_meta, 'property="product:retailer_item_id" content="R4-SKU"' ) !== false, 'R4 standalone OpenGraph outputs Article dates and true product brand and retailer ID metadata' );
+$GLOBALS['query_kind'] = 'product';
+ob_start(); jluxe_output_article_schema(); $phase4_standalone_product_webpage = ob_get_clean();
+check( strpos( $phase4_standalone_product_webpage, '"@type":"WebPage"' ) !== false && strpos( $phase4_standalone_product_webpage, 'SpeakableSpecification' ) !== false && strpos( $phase4_standalone_product_webpage, '[data-jluxe-product-title]' ) !== false, 'R4 standalone product WebPage includes the requested product Speakable selectors' );
+
+$phase4_variable = new WC_Product( 64110 ); $phase4_variable->type = 'variable'; $phase4_variable->children = array( 64111 ); $phase4_variable->stock = 0;
+$phase4_available_variation = new WC_Product_Variation( 64111 ); $phase4_available_variation->parent = 64110; $phase4_available_variation->stock = 5;
+$GLOBALS['products'][64110] = $phase4_variable; $GLOBALS['products'][64111] = $phase4_available_variation;
+$GLOBALS['product_prices'][64110] = array( 'price' => 999, 'regular' => 1100 ); $GLOBALS['product_prices'][64111] = array( 'price' => 475, 'regular' => 600 );
+$GLOBALS['llms_active_stock_count'] = 23; $GLOBALS['llms_lookup_table_exists'] = false; $GLOBALS['llms_bestseller_ids'] = array();
+$GLOBALS['product_query_handler'] = static function ( $args ) use ( $phase4_variable ) { return isset( $args['include'] ) ? array( $phase4_variable ) : array( $phase4_variable ); };
+unset( $GLOBALS['transients']['jluxe_llms_txt_summary_v3'], $GLOBALS['transients']['jluxe_llms_txt_full_v3'], $GLOBALS['transients']['jluxe_llms_lookup_exists_v1'] );
+$phase4_llms = jluxe_build_llms_txt_content( false );
+check( preg_match( '/^- Last-Updated: \\d{4}-\\d\\d-\\d\\dT/m', $phase4_llms ) === 1 && strpos( $phase4_llms, '- Active In-Stock Catalog Size: 23 products' ) !== false && strpos( $phase4_llms, 'Live Paginated Product Feed (JSON): ' . rest_url( 'jluxe/v1/marketplace-feed' ) ) !== false && strpos( $phase4_llms, '475 Toman' ) !== false && strpos( $phase4_llms, '999 Toman' ) === false, 'R4 LLM guide uses ISO freshness, real inventory count, live feed URL and in-stock variation pricing' );
+
+$GLOBALS['is_admin'] = true;
+$GLOBALS['diagnosis_sql_counts'] = array_merge( $GLOBALS['diagnosis_sql_counts'] ?? array(), array( 'without_faq' => 31, 'without_thumbnail' => 17, 'without_specs' => 14, 'default_shipping_rate' => 0, 'published' => 100 ) );
+$phase4_diagnosis = jluxe_diagnosis_seo_geo_report();
+$phase4_faq_sql = $GLOBALS['diagnosis_sql_queries']['without_faq'] ?? '';
+$phase4_specs_sql = $GLOBALS['diagnosis_sql_queries']['without_specs'] ?? '';
+check( $phase4_diagnosis['catalog']['without_faq'] === 31 && $phase4_diagnosis['catalog']['without_thumbnail'] === 17 && $phase4_diagnosis['catalog']['without_specs'] === 14 && strpos( $phase4_faq_sql, '_jluxe_product_faq_override_items' ) !== false && strpos( $phase4_faq_sql, '_boom_product_faq' ) !== false && strpos( $phase4_specs_sql, '_jluxe_product_advanced_attributes' ) !== false && strpos( $phase4_specs_sql, '_jluxe_product_specs_export_snapshot' ) !== false && strpos( $phase4_specs_sql, '_product_attributes' ) !== false, 'R4 Site Diagnosis counts all FAQ sources, thumbnail gaps and products missing every technical specification source' );
+$phase4_php_source = file_get_contents( __DIR__ . '/../../single.php' );
+check( strpos( $phase4_php_source, '<time datetime="<?php echo esc_attr( get_the_date( \'c\' ) ); ?>">' ) !== false && strpos( $phase4_php_source, 'get_the_modified_time( \'U\' ) > (int) get_the_time( \'U\' ) + DAY_IN_SECONDS' ) !== false && isset( $phase4_diagnosis['schema']['default_delivery_window'] ), 'R4 blog template exposes semantic publication/update times and diagnosis includes delivery-window status' );
+
+$GLOBALS['products'] = $phase4_saved_products; $GLOBALS['product_prices'] = $phase4_saved_prices; $GLOBALS['post_meta'] = $phase4_saved_meta; $GLOBALS['options'] = $phase4_saved_options; $GLOBALS['product_terms'] = $phase4_saved_terms; $GLOBALS['taxonomies'] = $phase4_saved_taxonomies; $GLOBALS['product_query_handler'] = $phase4_saved_handler;
+$GLOBALS['query_kind'] = $phase4_saved_query; $GLOBALS['is_page'] = $phase4_saved_page; $GLOBALS['queried_object_id'] = $phase4_saved_product_id; $GLOBALS['is_admin'] = false; update_test_settings( $phase4_saved_settings );
 
 echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

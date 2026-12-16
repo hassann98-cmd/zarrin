@@ -3134,7 +3134,11 @@ function jluxe_render_advanced_page(): void {
 						<tr>
 							<th scope="row"><label for="jluxe-default-shipping-rate">هزینهٔ ارسال پایه در اسکیما (اختیاری)</label></th>
 							<td><input id="jluxe-default-shipping-rate" type="number" min="0" step="any" name="seo[default_shipping_rate]" value="<?php echo esc_attr( (string) ( $seo['default_shipping_rate'] ?? '' ) ); ?>" class="small-text" />
-								<p class="description">اگر خالی بماند نرخ ساختگی چاپ نمی‌شود؛ فقط برای کالاهایی که قیمتشان به حد نصاب ارسال رایگان ووکامرس برسد، مقدار ۰ ثبت می‌شود. مبلغ به واحد پول فروشگاه است.</p></td>
+								<p class="description">اگر خالی بماند نرخ ساختگی چاپ نمی‌شود؛ فقط برای کالاهایی که قیمتشان به حد نصاب ارسال رایگان ووکامرس برسد، مقدار ۰ ثبت می‌شود. مبلغ به واحد پول فروشگاه است.</p>
+								<div><label for="jluxe-default-handling-max-days">حداکثر آماده‌سازی (روز، ۰ تا ۳۰)</label> <input id="jluxe-default-handling-max-days" type="number" min="0" max="30" step="1" name="seo[default_handling_max_days]" value="<?php echo esc_attr( (string) ( $seo['default_handling_max_days'] ?? '' ) ); ?>" class="small-text" /></div>
+								<div><label for="jluxe-default-delivery-min-days">حداقل ارسال سراسری (روز، ۱ تا ۹۰)</label> <input id="jluxe-default-delivery-min-days" type="number" min="1" max="90" step="1" name="seo[default_delivery_min_days]" value="<?php echo esc_attr( (string) ( $seo['default_delivery_min_days'] ?? '' ) ); ?>" class="small-text" /></div>
+								<div><label for="jluxe-default-delivery-max-days">حداکثر ارسال سراسری (روز، ۱ تا ۹۰)</label> <input id="jluxe-default-delivery-max-days" type="number" min="1" max="90" step="1" name="seo[default_delivery_max_days]" value="<?php echo esc_attr( (string) ( $seo['default_delivery_max_days'] ?? '' ) ); ?>" class="small-text" /></div>
+								<p class="description">زمان آماده‌سازی و ارسال فقط با مقادیر واقعیِ واردشده درج می‌شود؛ فیلدهای خالی زمان پیش‌فرض ساختگی ایجاد نمی‌کنند.</p></td>
 						</tr>
 						<tr>
 							<th scope="row"><label for="jluxe-store-schema-subtype">نوع فروشگاه در Entity اسکیما</label></th>

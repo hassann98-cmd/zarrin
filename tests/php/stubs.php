@@ -485,7 +485,7 @@ class WC_Product_Attribute {
  function is_taxonomy(){return $this->id>0;}
 }
 class WC_Product {
- public $id;public $type='simple';public $status='publish';public $visibility='visible';public $sold=false;public $stock=20;public $stock_status=null;public $featured=false;public $manage_stock=false;public $parent=0;public $children=[];public $variationCalls=0;public $meta=[];public $image_id=0;public $attributes=[];public $save_count=0;
+ public $id;public $weight='';public $length='';public $width='';public $height='';public $type='simple';public $status='publish';public $visibility='visible';public $sold=false;public $stock=20;public $stock_status=null;public $featured=false;public $manage_stock=false;public $parent=0;public $children=[];public $variationCalls=0;public $meta=[];public $image_id=0;public $attributes=[];public $save_count=0;
  function __construct($id){$this->id=$id;}
  function exists(){return true;}
  function get_id(){return $this->id;}
@@ -518,6 +518,10 @@ class WC_Product {
  function get_image($size='woocommerce_thumbnail',$attr=array()){return '<img src="'.esc_url(home_url('/product-image-'.$this->id.'.jpg')).'" width="300" height="300" alt="" />';}
  function get_variation_prices($for_display=false){return $GLOBALS['variation_prices'][$this->id]??array('regular_price'=>array(),'sale_price'=>array(),'price'=>array());}
  function get_name(){return 'Public product';}
+ function get_weight(){return $this->weight;}
+ function get_length(){return $this->length;}
+ function get_width(){return $this->width;}
+ function get_height(){return $this->height;}
  function get_sku(){return (string)($GLOBALS['product_skus'][$this->id]??'');}
  function get_global_unique_id(){return (string)($GLOBALS['product_global_unique_ids'][$this->id]??'');}
  function get_attributes(){return $GLOBALS['product_attributes'][$this->id]??[];}
@@ -585,7 +589,8 @@ class FakeWpdb {
  function get_charset_collate(){return '';}
  function get_var($prepared){
   [$sql,$args]=unserialize($prepared);
-  if(preg_match('~/\\* jluxe_diag:([^ ]+) \\*/~',$sql,$diagnostic_match))return (int)($GLOBALS['diagnosis_sql_counts'][$diagnostic_match[1]]??0);
+  if(preg_match('~/\\* jluxe_diag:([^ ]+) \\*/~',$sql,$diagnostic_match)){ $GLOBALS['diagnosis_sql_queries'][$diagnostic_match[1]]=$sql; return (int)($GLOBALS['diagnosis_sql_counts'][$diagnostic_match[1]]??0); }
+  if(strpos($sql,'SELECT COUNT(*) FROM wp_posts p WHERE p.post_type = %s AND p.post_status = %s AND EXISTS (SELECT 1 FROM wp_postmeta stock')===0){$GLOBALS['llms_active_stock_sql']=$sql;return (int)($GLOBALS['llms_active_stock_count']??0);}
   if(strpos($sql,'SHOW TABLES LIKE')===0)return !empty($GLOBALS['llms_lookup_table_exists'])?(string)($args[0]??''):null;
   if(strpos($sql,'SELECT option_value')===0)return isset($GLOBALS['options'][$args[0]])?maybe_serialize($GLOBALS['options'][$args[0]]):null;
   if(strpos($sql,'SELECT id FROM wp_jluxe_stock_alerts')===0){

@@ -1233,6 +1233,9 @@ function jluxe_theme_settings_defaults(): array {
 			'schema_currency_irr_explicit' => false,
 			'return_policy_days'        => 7,
 			'default_shipping_rate'     => '',
+			'default_handling_max_days' => '',
+			'default_delivery_min_days' => '',
+			'default_delivery_max_days' => '',
 			'store_schema_subtype'      => '',
 			'entity_same_as_urls'       => array(),
 			'opening_hours_days'        => array(),
@@ -4258,6 +4261,17 @@ function jluxe_output_seo_meta(): void {
 
 	$og_title = wp_get_document_title();
 
+	if ( function_exists( 'is_singular' ) && is_singular( 'post' ) ) {
+		printf( '<meta property="article:published_time" content="%s">' . "\n", esc_attr( get_the_date( 'c', get_queried_object_id() ) ) );
+		printf( '<meta property="article:modified_time" content="%s">' . "\n", esc_attr( get_the_modified_date( 'c', get_queried_object_id() ) ) );
+	}
+	if ( function_exists( 'is_product' ) && is_product() && isset( $wc_product ) && $wc_product instanceof WC_Product ) {
+		$brand_names = function_exists( 'jluxe_seo_get_brand_names' ) ? jluxe_seo_get_brand_names( $wc_product ) : array();
+		if ( ! empty( $brand_names[0] ) ) { printf( '<meta property="product:brand" content="%s">' . "\n", esc_attr( $brand_names[0] ) ); }
+		$item_id = trim( (string) $wc_product->get_sku() );
+		if ( '' === $item_id ) { $item_id = (string) $wc_product->get_id(); }
+		printf( '<meta property="product:retailer_item_id" content="%s">' . "\n", esc_attr( $item_id ) );
+	}
 	printf( '<meta property="og:type" content="%s">' . "\n", esc_attr( $og_type ) );
 	printf( '<meta property="og:site_name" content="%s">' . "\n", esc_attr( $site_name ) );
 	printf( '<meta property="og:title" content="%s">' . "\n", esc_attr( $og_title ) );
@@ -4391,9 +4405,19 @@ add_action( 'wp_head', 'jluxe_output_breadcrumb_schema', 6 );
  * real WordPress author. Supported SEO plugins retain ownership of their graph.
  */
 function jluxe_output_article_schema(): void {
-	if ( is_admin() || ! is_singular( 'post' ) || jluxe_seo_plugin_is_active() ) {
+	if ( is_admin() || jluxe_seo_plugin_is_active() ) {
 		return;
 	}
+	if ( function_exists( 'is_product' ) && is_product() ) {
+		$product = function_exists( 'wc_get_product' ) ? wc_get_product( get_queried_object_id() ) : null;
+		if ( $product instanceof WC_Product ) {
+			$url = (string) get_permalink( $product->get_id() );
+			$schema = array( '@context' => 'https://schema.org', '@type' => 'WebPage', '@id' => $url . '#webpage', 'url' => $url, 'name' => jluxe_seo_plain_text( (string) $product->get_name() ), 'speakable' => array( '@type' => 'SpeakableSpecification', 'cssSelector' => array( '.cp3-title', '[data-jluxe-product-title]', '.cp3-short-body', '[data-jluxe-short-desc-text]' ) ) );
+			echo '<script type="application/ld+json">' . jluxe_jsonld_encode( $schema ) . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
+		return;
+	}
+	if ( ! is_singular( 'post' ) ) { return; }
 
 	$settings       = jluxe_get_theme_settings();
 	$site_name      = $settings['identity']['site_name'] ?: get_bloginfo( 'name' );
@@ -4408,6 +4432,7 @@ function jluxe_output_article_schema(): void {
 	$markup = array(
 		'@context'         => 'https://schema.org',
 		'@type'            => 'Article',
+		'speakable'        => array( '@type' => 'SpeakableSpecification', 'cssSelector' => array( '.jluxe-article-header h1', '.jluxe-article-content > p:first-of-type' ) ),
 		'@id'              => $post_url . '#article',
 		'url'              => $post_url,
 		'headline'         => jluxe_seo_plain_text( (string) get_the_title( $post_id ) ),
