@@ -62,7 +62,7 @@
     ]
   },
   "src/islands/AuthPage.jsx": {
-    "file": "assets/AuthPage-DfTV71Ym.js",
+    "file": "assets/AuthPage-ow3uePm4.js",
     "name": "AuthPage",
     "src": "src/islands/AuthPage.jsx",
     "isDynamicEntry": true,
@@ -191,7 +191,7 @@
     ]
   },
   "src/main.js": {
-    "file": "assets/main-B2fwjf1y.js",
+    "file": "assets/main-CS8j8Y_0.js",
     "name": "main",
     "src": "src/main.js",
     "isEntry": true,
@@ -279,7 +279,7 @@
     "isEntry": true
   },
   "src/styles/route-product.css": {
-    "file": "assets/route-product-DB0qP4xW.css",
+    "file": "assets/route-product-CkGeK23N.css",
     "name": "route-product",
     "names": [
       "route-product.css"

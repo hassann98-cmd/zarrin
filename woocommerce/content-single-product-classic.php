@@ -285,18 +285,11 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 .jluxe-cp3 .cp3-tab{white-space:nowrap;border:none;background:none;border-radius:12px;padding:8px 14px;font-size:13px;font-weight:500;color:hsl(var(--text-muted));cursor:pointer;transition:all .2s;font-family:inherit}
 .jluxe-cp3 .cp3-tab:hover{color:hsl(var(--foreground))}
 .jluxe-cp3 .cp3-tab.is-active{background:transparent;color:hsl(var(--primary));font-weight:700}
-@media(max-width:767.98px){
-	.jluxe-cp3 .cp3-nav{gap:8px;padding:6px}
-	.jluxe-cp3 .cp3-nav-cur{flex:0 0 auto;min-width:72px}
-	.jluxe-cp3 .cp3-tabs{flex:1 1 auto;min-width:0;flex-wrap:nowrap;align-items:center;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
-	.jluxe-cp3 .cp3-tabs.is-fit{justify-content:center}
-	.jluxe-cp3 .cp3-tab{box-sizing:border-box;flex:0 0 auto;white-space:nowrap;min-height:40px;padding:7px 11px;border:1px solid transparent;border-bottom-width:2px;border-radius:999px;font-size:12px;line-height:1.4;scroll-snap-align:center}
-}
 /* بخش‌های شماره‌دار */
 .jluxe-cp3 .cp3-sec{margin-top:20px;scroll-margin-top:calc(var(--jluxe-product-nav-top,0px) + 6px + 60px + 12px)}
 .jluxe-cp3 .cp3-faq.cp3-sec{margin-top:0}
-.jluxe-cp3 .cp3-sechead{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.jluxe-cp3 .cp3-num{display:inline-flex;align-items:center;color:hsl(var(--primary));font-size:15px;font-weight:800;line-height:1}
+.jluxe-cp3 .cp3-sechead{display:flex;align-items:center;gap:10px;padding-inline:6px;margin-bottom:12px}
+.jluxe-cp3 .cp3-num{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:26px;min-height:26px;padding:0 7px;border:1px solid hsl(var(--primary)/.22);border-radius:9px;background:hsl(var(--primary)/.08);color:hsl(var(--primary));font-size:13px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .jluxe-cp3 .cp3-sechead :is(h2, h3){font-size:18px;font-weight:800;color:hsl(var(--foreground));margin:0}
 .jluxe-cp3 .cp3-sechead .line{height:1px;flex:1;background:linear-gradient(to left,hsl(var(--panel-border)),transparent)}
 .jluxe-cp3 .cp3-panelcard{border:1px solid hsl(var(--panel-border));background:hsl(var(--surface));border-radius:22px;box-shadow:0 2px 14px rgba(0,0,0,.04);padding:20px}
@@ -437,25 +430,25 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 	.jluxe-cp3 .cp3-tarrow:hover:not(:disabled),.jluxe-cp3 .cp3-tarrow:active:not(:disabled),.jluxe-cp3 .cp3-thumb:hover,.jluxe-cp3-gallery-modal__button:hover,.jluxe-cp3-gallery-modal__button:active,.jluxe-cp3-gallery-modal__close:hover,.jluxe-cp3-gallery-modal__close:active{transform:none}
 }
 
-/* R1.8.75 mobile CP3: compact, single-row tabs without active-state width shifts. */
+/* R1.8.76: text-sized tabs fit the mobile row without truncating long labels. */
 @media (min-width:360px) and (max-width:767.98px){
- .jluxe-cp3 .cp3-nav{box-sizing:border-box;display:block;overflow:hidden;padding:5px}
+ .jluxe-cp3 .cp3-nav{box-sizing:border-box;display:block;overflow:hidden;padding:4px;border-radius:999px}
  .jluxe-cp3 .cp3-nav-cur,.jluxe-cp3 .cp3-nav-arrows{display:none!important}
- .jluxe-cp3 .cp3-tabs{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:2px;width:100%;min-width:0;box-sizing:border-box;overflow:hidden;padding:0}
- .jluxe-cp3 .cp3-tab{box-sizing:border-box;flex:1 1 0;min-width:0;max-width:100%;padding:6px clamp(1px,.35vw,2px);font-size:clamp(8.5px,2.5vw,10px);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:clip;border-width:1px;border-bottom-width:2px}
- .jluxe-cp3 .cp3-tab.is-active{font-weight:700;}
- .jluxe-cp3 .cp3-tabs{-webkit-overflow-scrolling:auto;scroll-behavior:auto}
- .jluxe-cp3 .cp3-sechead{padding-inline:6px;gap:10px}
- .jluxe-cp3 .cp3-num{box-sizing:border-box;min-width:24px;min-height:24px;justify-content:center;border:1px solid hsl(var(--primary)/.22);border-radius:8px;background:hsl(var(--primary)/.07);font-size:13px;font-variant-numeric:tabular-nums}
+ .jluxe-cp3 .cp3-tabs{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:2px;width:100%;min-width:0;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:0}
+ .jluxe-cp3 .cp3-tabs::-webkit-scrollbar{display:none}
+ .jluxe-cp3 .cp3-tab{box-sizing:border-box;flex:0 1 auto;min-width:0;white-space:nowrap;min-height:36px;padding:6px clamp(4px,1.4vw,8px);font-size:clamp(9.5px,2.55vw,11.5px);line-height:1.35;border:1px solid transparent;border-radius:999px;text-align:center;font-weight:700;transition:color .2s ease,background-color .2s ease,border-color .2s ease}
+ .jluxe-cp3 .cp3-tab.is-active{font-weight:700}
+ .jluxe-cp3 .cp3-tabs.is-fit{justify-content:center;gap:4px}
 }
 @media (max-width:359.98px){
- .jluxe-cp3 .cp3-nav{box-sizing:border-box;display:block;overflow:hidden;padding:5px}
+ .jluxe-cp3 .cp3-nav{box-sizing:border-box;display:block;overflow:hidden;padding:4px;border-radius:999px}
  .jluxe-cp3 .cp3-nav-cur,.jluxe-cp3 .cp3-nav-arrows{display:none!important}
- .jluxe-cp3 .cp3-tabs{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:auto;scroll-behavior:auto}
- .jluxe-cp3 .cp3-tab{flex:0 0 auto;white-space:nowrap;padding:6px 9px;font-size:11px}
+ .jluxe-cp3 .cp3-tabs{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:auto;scroll-behavior:auto;padding:0}
+ .jluxe-cp3 .cp3-tabs::-webkit-scrollbar{display:none}
+ .jluxe-cp3 .cp3-tab{box-sizing:border-box;flex:0 0 auto;white-space:nowrap;min-height:36px;padding:6px 9px;font-size:11px;font-weight:700}
+ .jluxe-cp3 .cp3-tabs.is-fit{justify-content:center;gap:4px}
 }
 @media (max-width:319.98px){.jluxe-cp3 .cp3-tabs{-webkit-overflow-scrolling:touch;scroll-behavior:smooth;overscroll-behavior-x:contain}}
-
 </style>
 
 <div id="product-<?php the_ID(); ?>" <?php wc_product_class( 'jluxe-cp3', $product ); ?> data-jluxe-layout="classic" data-jluxe-mobile-layout="<?php echo esc_attr( ( jluxe_get_theme_settings()['product_page']['mobile_layout'] ?? 'standard' ) === 'layered' ? 'layered' : 'standard' ); ?>" data-jluxe-product-id="<?php echo esc_attr( (string) $product->get_id() ); ?>" data-jluxe-product-in-stock="<?php echo $cp3_is_in_stock ? 'true' : 'false'; ?>">

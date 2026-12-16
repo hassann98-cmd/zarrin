@@ -94,6 +94,17 @@ function esc_attr($s){return htmlspecialchars((string)$s,ENT_QUOTES);}
 function wp_http_validate_url($s){return filter_var($s,FILTER_VALIDATE_URL);}
 function wp_json_encode($v,...$a){return json_encode($v,...$a);}
 function wp_parse_url($v,$c=-1){return parse_url($v,$c);}
+function wp_validate_redirect($location,$default=''){
+ $location=is_string($location)?trim($location):'';
+ if(''===$location || preg_match('/[\r\n]/',$location))return $default;
+ $parts=wp_parse_url($location);
+ if(false===$parts)return $default;
+ $home_host=strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST));
+ $target_host=strtolower((string)($parts['host']??''));
+ if($target_host && $home_host && $target_host!==$home_host)return $default;
+ if(isset($parts['scheme']) && !in_array(strtolower($parts['scheme']),array('http','https'),true))return $default;
+ return $location;
+}
 function is_admin(){return (bool)($GLOBALS['is_admin']??false);}
 
 function current_user_can(...$a){return !in_array($a[0],$GLOBALS['denied_caps']??[],true) && ($GLOBALS['can_manage']??true);}

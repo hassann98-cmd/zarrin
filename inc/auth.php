@@ -16,24 +16,102 @@
 
 defined( 'ABSPATH' ) || exit;
 
-/** Keep valid same-site redirect targets across native/WooCommerce login handlers. */
-function jluxe_validate_login_redirect( $redirect_to, $requested_redirect_to = '', $user = null ): string {
-	$redirect = is_string( $redirect_to ) ? $redirect_to : '';
-	$fallback = home_url( '/' );
-	$home_host = strtolower( (string) wp_parse_url( $fallback, PHP_URL_HOST ) );
-	$target_host = strtolower( (string) wp_parse_url( $redirect, PHP_URL_HOST ) );
-	if ( $target_host && $home_host && $target_host !== $home_host ) {
-		return $fallback;
+/** True for logout/login endpoints that must never become post-auth destinations. */
+function jluxe_auth_redirect_is_exit_target( string $url ): bool {
+	$path = wp_parse_url( $url, PHP_URL_PATH );
+	$path = is_string( $path ) ? strtolower( $path ) : '';
+	for ( $decode_pass = 0; $decode_pass < 3; $decode_pass++ ) {
+		$decoded = rawurldecode( $path );
+		if ( $decoded === $path ) { break; }
+		$path = strtolower( $decoded );
 	}
-	if ( function_exists( 'wp_validate_redirect' ) ) {
-		$validated = wp_validate_redirect( $redirect, $fallback );
-		return is_string( $validated ) && '' !== $validated ? $validated : $fallback;
+	if ( false !== strpos( $path, 'wp-login.php' ) || false !== strpos( $path, 'customer-logout' ) ) {
+		return true;
 	}
-	return $fallback;
+	$query = wp_parse_url( $url, PHP_URL_QUERY );
+	$args  = array();
+	if ( is_string( $query ) && '' !== $query ) {
+		parse_str( $query, $args );
+	}
+	$action = $args['action'] ?? '';
+	if ( is_array( $action ) ) {
+		$action = reset( $action );
+	}
+	return is_scalar( $action ) && 'logout' === strtolower( (string) $action );
 }
-add_filter( 'woocommerce_login_redirect', 'jluxe_validate_login_redirect', 99, 2 );
-add_filter( 'login_redirect', 'jluxe_validate_login_redirect', 99, 3 );
 
+/** Validate same-site return URLs while retaining useful paths, queries and hashes. */
+function jluxe_auth_validate_same_site_redirect( $candidate ): string {
+	if ( ! is_string( $candidate ) || '' === trim( $candidate ) ) {
+		return '';
+	}
+	$candidate = trim( $candidate );
+	if ( jluxe_auth_redirect_is_exit_target( $candidate ) ) {
+		return '';
+	}
+	$home_host   = strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) );
+	$target_host = strtolower( (string) wp_parse_url( $candidate, PHP_URL_HOST ) );
+	if ( $target_host && $home_host && $target_host !== $home_host ) {
+		return '';
+	}
+	$validated = wp_validate_redirect( $candidate, '' );
+	if ( ! is_string( $validated ) || '' === $validated || jluxe_auth_redirect_is_exit_target( $validated ) ) {
+		return '';
+	}
+	$validated_host = strtolower( (string) wp_parse_url( $validated, PHP_URL_HOST ) );
+	if ( $validated_host && $home_host && $validated_host !== $home_host ) {
+		return '';
+	}
+	return $validated;
+}
+
+/** Does this target point only at the account landing page, with no return intent? */
+function jluxe_auth_is_empty_account_root_redirect( string $url ): bool {
+	$account_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : '';
+	if ( ! is_string( $account_url ) || '' === $account_url ) {
+		return false;
+	}
+	$target_parts  = wp_parse_url( $url );
+	$account_parts = wp_parse_url( $account_url );
+	if ( ! is_array( $target_parts ) || ! is_array( $account_parts ) ) {
+		return false;
+	}
+	$target_path  = untrailingslashit( rawurldecode( (string) ( $target_parts['path'] ?? '/' ) ) );
+	$account_path = untrailingslashit( rawurldecode( (string) ( $account_parts['path'] ?? '/' ) ) );
+	if ( $target_path !== $account_path || ! empty( $target_parts['fragment'] ) ) {
+		return false;
+	}
+	$target_query  = array();
+	$account_query = array();
+	parse_str( (string) ( $target_parts['query'] ?? '' ), $target_query );
+	parse_str( (string) ( $account_parts['query'] ?? '' ), $account_query );
+	return $target_query == $account_query;
+}
+
+/** WooCommerce supplies both a calculated destination and a request return URL. */
+function jluxe_woocommerce_login_redirect( $redirect, $user = null ): string {
+	$request_target = isset( $_REQUEST['redirect_to'] ) && is_scalar( $_REQUEST['redirect_to'] )
+		? wp_unslash( (string) $_REQUEST['redirect_to'] )
+		: '';
+	$requested = jluxe_auth_validate_same_site_redirect( $request_target );
+	if ( '' !== $requested && ! jluxe_auth_is_empty_account_root_redirect( $requested ) ) {
+		return $requested;
+	}
+	$fallback = jluxe_auth_validate_same_site_redirect( is_string( $redirect ) ? $redirect : '' );
+	return '' !== $fallback ? $fallback : home_url( '/' );
+}
+add_filter( 'woocommerce_login_redirect', 'jluxe_woocommerce_login_redirect', 99, 2 );
+
+/** Preserve a validated WordPress login return path, including wp-admin for admins. */
+function jluxe_login_redirect( $redirect_to, $requested_redirect_to = '', $user = null ): string {
+	$requested = jluxe_auth_validate_same_site_redirect( is_string( $requested_redirect_to ) ? $requested_redirect_to : '' );
+	if ( '' !== $requested ) {
+		return $requested;
+	}
+	$fallback = jluxe_auth_validate_same_site_redirect( is_string( $redirect_to ) ? $redirect_to : '' );
+	return '' !== $fallback ? $fallback : home_url( '/' );
+}
+add_filter( 'login_redirect', 'jluxe_login_redirect', 99, 3 );
 
 function jluxe_register_auth_rest_routes(): void {
 	register_rest_route(

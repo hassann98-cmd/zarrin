@@ -153,6 +153,17 @@ test("R98 post-login redirect defaults to home, preserves safe checkout, and rej
     "https://shop.test/store/customer-zone/?view=orders",
     "a useful query on the account root is preserved",
   );
+  for (const target of [
+    "/store/wp-login.php?action=login",
+    "/store/%2577p-login.php?action=login",
+    "/store/customer-logout/",
+    "/store/?action=logout",
+  ]) {
+    globalThis.window.location.search = `?redirect_to=${encodeURIComponent(target)}`;
+    assert.equal(resolvePostAuthUrl(), settings.urls.home, `logout/login endpoint rejected: ${target}`);
+  }
+  globalThis.window.location.search = `?redirect_to=${encodeURIComponent("/store/product/item/?color=blue#sec-reviews")}`;
+  assert.equal(resolvePostAuthUrl(), "https://shop.test/store/product/item/?color=blue#sec-reviews", "product review deep link is retained");
 });
 
 test("post-login destination persists through refresh, keeps Persian query/hash, and rejects external referrers", () => {

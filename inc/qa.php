@@ -277,7 +277,7 @@ function jluxe_render_qa_section( array $args = array() ): void {
 			<div class="jluxe-panel mt-4">
 	<?php endif; ?>
 				<details class="cp3-faq-item cp3-qa-ask">
-					<summary class="cp3-faq-head"><span class="q"><?php esc_html_e( 'پرسشی درباره این کالا دارید؟', 'jluxe' ); ?> <span class="text-small text-text-muted"><?php esc_html_e( 'ثبت پرسش جدید', 'jluxe' ); ?></span></span><span class="ic" aria-hidden="true">⌄</span></summary>
+					<summary class="cp3-qa-summary"><span class="q"><?php esc_html_e( 'پرسشی درباره این کالا دارید؟', 'jluxe' ); ?> <span class="text-small text-text-muted"><?php esc_html_e( 'ثبت پرسش جدید', 'jluxe' ); ?></span></span><span class="qa-ic" aria-hidden="true">⌄</span></summary>
 				<form class="jluxe-qa-form cp3-qa-form" data-jluxe-qa-form>
 					<?php wp_nonce_field( 'jluxe_qa_submit', 'jluxe_qa_nonce' ); ?>
 					<input type="text" name="jluxe_qa_company" value="" tabindex="-1" aria-hidden="true" autocomplete="off" style="display:none" />
@@ -322,7 +322,7 @@ function jluxe_render_qa_section( array $args = array() ): void {
 							$name   = get_post_meta( $q->ID, '_jluxe_qa_author_name', true );
 							?>
 							<details class="cp3-faq-item cp3-qa-item">
-								<summary class="cp3-faq-head"><span class="q"><?php echo esc_html( $q->post_content ); ?><small><?php echo esc_html( $name ? $name : __( 'کاربر زرین', 'jluxe' ) ); ?> · <?php echo esc_html( get_the_date( '', $q ) ); ?></small></span><span class="ic" aria-hidden="true">⌄</span></summary>
+								<summary class="cp3-qa-summary"><span class="q"><?php echo esc_html( $q->post_content ); ?><small><?php echo esc_html( $name ? $name : __( 'کاربر زرین', 'jluxe' ) ); ?> · <?php echo esc_html( get_the_date( '', $q ) ); ?></small></span><span class="qa-ic" aria-hidden="true">⌄</span></summary>
 								<div class="a">
 									<?php if ( $answer ) : ?>
 										<p class="text-caption font-medium text-primary"><?php esc_html_e( 'پاسخ زرین', 'jluxe' ); ?></p><p><?php echo esc_html( $answer ); ?></p>

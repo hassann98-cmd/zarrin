@@ -35,10 +35,13 @@ test('R174 responsive CSS enforces one scrollable tab row at 360/384/412px and k
   const mobileWidths = [360, 384, 412];
   for (const width of mobileWidths) {
     assert.ok(width < 767.98);
-    assert.match(reference, /\.jluxe-product-reference \.cp3-tabs\{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:4px;width:100%;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:0 2px\}/);
-    assert.match(reference, /\.jluxe-product-reference \.cp3-tab\{box-sizing:border-box;flex:0 0 auto;white-space:nowrap;min-height:40px;padding:7px 11px;border:1px solid transparent;border-radius:999px;background:transparent;font-size:12px;line-height:1\.4;text-align:center;scroll-snap-align:center\}/);
-    assert.match(classic, /\.jluxe-cp3 \.cp3-tabs\{flex:1 1 auto;min-width:0;flex-wrap:nowrap;align-items:center;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none\}/);
-    assert.match(classic, /\.jluxe-cp3 \.cp3-tab\{box-sizing:border-box;flex:0 0 auto;white-space:nowrap;min-height:40px;padding:7px 11px;border:1px solid transparent;border-bottom-width:2px;border-radius:999px;font-size:12px;line-height:1\.4;scroll-snap-align:center\}/);
+    for (const source of [reference, classic]) {
+      assert.match(source, /@media \(min-width:360px\) and \(max-width:767\.98px\)[\s\S]*?justify-content:space-between;gap:2px/);
+      assert.match(source, /flex:0 1 auto;min-width:0;white-space:nowrap;min-height:36px/);
+      assert.match(source, /font-size:clamp\(9\.5px,2\.55vw,11\.5px\)/);
+      assert.match(source, /\.cp3-tabs\.is-fit\{justify-content:center;gap:4px\}/);
+      assert.doesNotMatch(source, /text-overflow:clip/);
+    }
   }
   assert.equal(1280 < 767.98, false);
 });

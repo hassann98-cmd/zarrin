@@ -19,6 +19,16 @@ function safePostAuthCandidate(candidate) {
     const home = new URL(siteUrl("home"), window.location.href);
     const destination = new URL(candidate, home);
     const installPath = home.pathname.replace(/\/+$/, "") || "/";
+    let decodedPath = destination.pathname.toLowerCase();
+    try {
+      for (let decodePass = 0; decodePass < 3; decodePass += 1) {
+        const decoded = decodeURIComponent(decodedPath);
+        if (decoded === decodedPath) break;
+        decodedPath = decoded.toLowerCase();
+      }
+    } catch { /* malformed encodings stay guarded by URL */ }
+    const logoutAction = destination.searchParams.getAll("action").some((value) => value.toLowerCase() === "logout");
+    if (decodedPath.includes("wp-login.php") || decodedPath.includes("customer-logout") || logoutAction) return "";
     const dashboard = new URL(siteUrl("dashboard"), home);
     const dashboardPath = dashboard.pathname.replace(/\/+$/, "") || "/";
     const path = destination.pathname.replace(/\/+$/, "") || "/";

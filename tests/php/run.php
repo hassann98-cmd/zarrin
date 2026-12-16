@@ -3383,8 +3383,8 @@ check(
 check(preg_match('/\.cp3-addrow \.single_add_to_cart_button,\.jluxe-cp3 \.cp3-addrow \.cp3-add-simple\{[^}]*border-radius:16px !important;/',$cp3)===1 && strpos($cp3,'.single_add_to_cart_button::after')!==false, 'R46 the add-to-cart button keeps the masked plus glyph');
 // 5) sticky navbar: reference label + arrows moved to the far end
 check(strpos($cp3,'پرش به قسمت')!==false && strpos($cp3,'بخش فعلی')===false && strpos($cp3,'cp3-nav-arrows"></span')===false && preg_match('/cp3-tabs.*cp3-nav-arrows/s',$cp3)===1, 'R46 the sticky navbar uses the reference label and keeps arrows at the far end');
-// 6) desktop section numbers remain plain; mobile gets a compact readable marker.
-check(preg_match('/\.jluxe-cp3 \.cp3-num\{[^}]*color:hsl\(var\(--primary\)\);font-size:15px/',$cp3)===1 && preg_match('/@media \(min-width:360px\)[\s\S]*?\.jluxe-cp3 \.cp3-num\{box-sizing:border-box;min-width:24px;min-height:24px/',$cp3)===1, 'R46 section numbers preserve desktop styling and gain a readable mobile marker');
+// 6) section number badge and heading spacing are consistent at all viewport widths.
+check(preg_match('/\.jluxe-cp3 \.cp3-sechead\{display:flex;align-items:center;gap:10px;padding-inline:6px;margin-bottom:12px\}/',$cp3)===1 && preg_match('/\.jluxe-cp3 \.cp3-num\{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:26px;min-height:26px;padding:0 7px/',$cp3)===1, 'R46 section headings and number badges share the same readable styling at every viewport width');
 // 7) spec rows push values to the far edge (label right, value left in RTL)
 check(preg_match('/\.jluxe-cp3 \.cp3-specrow\{display:flex;align-items:baseline;justify-content:space-between/',$cp3)===1 && strpos($cp3,'.cp3-specrow .v{color:hsl(var(--foreground));font-weight:500;text-align:end}')!==false, 'R46 spec rows use label/value justification with the value flush to the edge');
 // 8) rating card: bars first (right), cream score panel second (left), count inside the label, plain percent
@@ -13377,6 +13377,31 @@ check(
 	false === $r_auto_account_guest_invalid_email['createaccount'] &&
 	! array_key_exists( 'createaccount', $r_auto_account_logged_data ),
 	'Email-free guest checkout does not force WooCommerce registration; account creation only occurs when a valid email is provided'
+);
+
+// Safe native/WooCommerce login redirects reject logout URLs but retain product, checkout, and admin return paths.
+$r_auth_product_return = home_url( '/product/sample/?variation=blue#sec-reviews' );
+$r_auth_admin_return = admin_url( '' );
+$r_auth_saved_request = $_REQUEST;
+$_REQUEST['redirect_to'] = $r_auth_product_return;
+$r_auth_wc_return = jluxe_woocommerce_login_redirect( home_url( '/customer-zone/' ), null );
+$_REQUEST['redirect_to'] = home_url( '/customer-logout/' );
+$r_auth_wc_fallback = jluxe_woocommerce_login_redirect( $r_auth_admin_return, null );
+$_REQUEST = $r_auth_saved_request;
+check(
+	jluxe_auth_redirect_is_exit_target( home_url( '/wp-login.php' ) ) &&
+	jluxe_auth_redirect_is_exit_target( home_url( '/%2577p-login.php' ) ) &&
+	jluxe_auth_redirect_is_exit_target( home_url( '/customer-logout/' ) ) &&
+	jluxe_auth_redirect_is_exit_target( home_url( '/?action=logout' ) ) &&
+	! jluxe_auth_redirect_is_exit_target( $r_auth_product_return ) &&
+	$r_auth_product_return === jluxe_auth_validate_same_site_redirect( $r_auth_product_return ) &&
+	'' === jluxe_auth_validate_same_site_redirect( 'https://evil.test/steal' ) &&
+	$r_auth_product_return === $r_auth_wc_return &&
+	jluxe_auth_is_empty_account_root_redirect( wc_get_page_permalink( 'myaccount' ) ) &&
+	! jluxe_auth_is_empty_account_root_redirect( add_query_arg( 'redirect_to', $r_auth_product_return, wc_get_page_permalink( 'myaccount' ) ) ) &&
+	$r_auth_admin_return === $r_auth_wc_fallback &&
+	$r_auth_admin_return === jluxe_login_redirect( home_url( '/' ), $r_auth_admin_return, null ),
+	'Login redirect validation rejects wp-login/logout targets and open redirects while preserving product, checkout, and wp-admin destinations'
 );
 
 // ریدایرکت به ورود پیامکی و مدیریت آدرس در تسویه‌حساب اصلی.
