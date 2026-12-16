@@ -3174,9 +3174,13 @@ function jluxe_render_advanced_page(): void {
 							<tr>
 								<th scope="row">متاتگ‌های ترب و ایمالز</th>
 								<td><input type="hidden" name="seo[torob_emalls_meta_enabled]" value="0" /><label><input type="checkbox" name="seo[torob_emalls_meta_enabled]" value="1" <?php checked( $seo['torob_emalls_meta_enabled'] ?? true ); ?> /> انتشار متادیتای محصول در صفحهٔ محصول</label></td>
-							</tr>
-						<tr>
-							<th scope="row">تکمیل خودکار Alt تصویر محصول</th>
+								</tr>
+								<tr>
+									<th scope="row">فید عمومی ایمالز و موتورهای مقایسه</th>
+									<td><input type="hidden" name="seo[marketplace_feed_enabled]" value="0" /><label><input type="checkbox" name="seo[marketplace_feed_enabled]" value="1" <?php checked( $seo['marketplace_feed_enabled'] ?? true ); ?> /> فعال‌سازی فید محصولات صفحه‌بندی‌شده</label><p class="description">پیش‌نمایش: <a href="<?php echo esc_url( rest_url( 'jluxe/v1/marketplace-feed' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( rest_url( 'jluxe/v1/marketplace-feed' ) ); ?></a> — نمونه: <code>?page=1&amp;per_page=50</code></p></td>
+								</tr>
+								<tr>
+									<th scope="row">تکمیل خودکار Alt تصویر محصول</th>
 							<td>
 								<input type="hidden" name="seo[auto_image_alt]" value="0" />
 								<label><input type="checkbox" name="seo[auto_image_alt]" value="1" <?php checked( $seo['auto_image_alt'] ?? true ); ?> /> پرکردن Alt تصاویرِ بدون متن جایگزین با نام و برند محصول (متن‌های دستی تغییر نمی‌کنند)</label>

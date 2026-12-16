@@ -1241,6 +1241,7 @@ function jluxe_theme_settings_defaults(): array {
 			'robots_crawl_budget_enabled' => true,
 			'robots_ai_search_allow'    => true,
 			'torob_emalls_meta_enabled' => true,
+			'marketplace_feed_enabled' => true,
 			'auto_image_alt'            => true,
 			'rankmath_sync_custom_data' => true,
 		),

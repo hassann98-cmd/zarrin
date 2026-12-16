@@ -1523,6 +1523,7 @@ function jluxe_sanitize_seo( array $posted, array $defaults ): array {
 		'robots_crawl_budget_enabled' => array_key_exists( 'robots_crawl_budget_enabled', $posted ) ? ! empty( $posted['robots_crawl_budget_enabled'] ) : ! empty( $defaults['robots_crawl_budget_enabled'] ),
 		'robots_ai_search_allow'    => array_key_exists( 'robots_ai_search_allow', $posted ) ? ! empty( $posted['robots_ai_search_allow'] ) : ! empty( $defaults['robots_ai_search_allow'] ),
 		'torob_emalls_meta_enabled' => array_key_exists( 'torob_emalls_meta_enabled', $posted ) ? ! empty( $posted['torob_emalls_meta_enabled'] ) : ! empty( $defaults['torob_emalls_meta_enabled'] ),
+		'marketplace_feed_enabled' => array_key_exists( 'marketplace_feed_enabled', $posted ) ? ! empty( $posted['marketplace_feed_enabled'] ) : ! empty( $defaults['marketplace_feed_enabled'] ),
 		'auto_image_alt'            => array_key_exists( 'auto_image_alt', $posted ) ? ! empty( $posted['auto_image_alt'] ) : ! empty( $defaults['auto_image_alt'] ),
 		'rankmath_sync_custom_data' => array_key_exists( 'rankmath_sync_custom_data', $posted ) ? ! empty( $posted['rankmath_sync_custom_data'] ) : ! empty( $defaults['rankmath_sync_custom_data'] ),
 	);

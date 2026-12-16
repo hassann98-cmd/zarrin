@@ -1697,3 +1697,20 @@ function jluxe_render_archive_description_bottom(): void {
 	echo '</section>';
 }
 add_action( 'woocommerce_after_shop_loop', 'jluxe_render_archive_description_bottom', 20 );
+
+/** Render archive-specific FAQs after the archive copy without duplicating paged/filtered SEO content. */
+function jluxe_render_archive_term_faq(): void {
+	if ( is_paged() || ( function_exists( 'jluxe_is_filtered_catalog_request' ) && jluxe_is_filtered_catalog_request() ) ) { return; }
+	if ( ! ( is_product_taxonomy() || ( function_exists( 'is_tax' ) && is_tax( jluxe_seo_brand_taxonomies() ) ) ) ) { return; }
+	$term = get_queried_object();
+	if ( ! $term instanceof WP_Term || ( 'product_cat' !== $term->taxonomy && ! in_array( $term->taxonomy, jluxe_seo_brand_taxonomies(), true ) ) ) { return; }
+	$items = function_exists( 'jluxe_seo_get_term_faq_items' ) ? jluxe_seo_get_term_faq_items( (int) $term->term_id ) : array();
+	if ( ! $items ) { return; }
+	$heading = 'سوالات متداول ' . ( in_array( $term->taxonomy, jluxe_seo_brand_taxonomies(), true ) ? 'برند ' : '' ) . wp_strip_all_tags( (string) $term->name );
+	echo '<section class="jluxe-archive-description jluxe-archive-faq" aria-label="سوالات متداول"><h2>' . esc_html( $heading ) . '</h2>';
+	foreach ( $items as $item ) {
+		echo '<details class="jluxe-archive-description--accordion"><summary>' . esc_html( $item['question'] ) . '</summary><div class="jluxe-archive-description__content"><p>' . nl2br( esc_html( $item['answer'] ) ) . '</p></div></details>';
+	}
+	echo '</section>';
+}
+add_action( 'woocommerce_after_shop_loop', 'jluxe_render_archive_term_faq', 25 );

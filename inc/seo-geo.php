@@ -121,6 +121,11 @@ function jluxe_seo_robots_txt_guidance( string $output, bool $public ): string {
 			for ( $index = $wildcard_index + 1; $index < count( $lines ); ++$index ) {
 				if ( preg_match( '/^\s*User-agent\s*:/i', trim( (string) $lines[ $index ] ) ) ) { $block_end = $index; break; }
 			}
+			while ( $block_end > $wildcard_index + 1 ) {
+				$previous_line = trim( (string) $lines[ $block_end - 1 ] );
+				if ( '' === $previous_line || 0 === stripos( $previous_line, 'Sitemap:' ) || '#' === substr( $previous_line, 0, 1 ) ) { --$block_end; continue; }
+				break;
+			}
 			$existing = array_map( static fn( $line ) => trim( (string) $line ), array_slice( $lines, $wildcard_index + 1, $block_end - $wildcard_index - 1 ) );
 			$missing = array_values( array_diff( $rules, $existing ) );
 			if ( $missing ) { array_splice( $lines, $block_end, 0, $missing ); }
@@ -159,6 +164,56 @@ add_filter( 'robots_txt', 'jluxe_seo_robots_txt_guidance', 20, 2 );
 function jluxe_seo_brand_taxonomies(): array {
 	return array( 'product_brand', 'pwb-brand', 'yith_product_brand', 'berocket_brand', 'pa_brand' );
 }
+
+/** Read the single, sanitized FAQ source shared by brand/category UI, rendering and schema. */
+function jluxe_seo_get_term_faq_items( int $term_id ): array {
+	$stored = get_term_meta( $term_id, '_jluxe_term_faq_items', true );
+	return function_exists( 'jluxe_sanitize_product_faq_items' )
+		? array_slice( jluxe_sanitize_product_faq_items( $stored ), 0, 15 )
+		: array();
+}
+
+/** Render the taxonomy term FAQ editor without requiring a JavaScript build. */
+function jluxe_seo_render_term_faq_field( $term ): void {
+	if ( ! $term instanceof WP_Term || ! current_user_can( 'manage_product_terms' ) ) { return; }
+	$items = jluxe_seo_get_term_faq_items( (int) $term->term_id );
+	$lines = array_map( static fn( $item ) => $item['question'] . ' | ' . $item['answer'], $items );
+	$nonce = wp_nonce_field( 'jluxe_term_faq_' . $term->taxonomy . '_' . $term->term_id, 'jluxe_term_faq_nonce', true, false );
+	?>
+	<tr class="form-field">
+		<th scope="row"><label for="jluxe-term-faq-items">سوالات متداول این صفحه (سئو و جئو)</label></th>
+		<td><?php echo $nonce; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><textarea id="jluxe-term-faq-items" name="jluxe_term_faq_items" rows="8" class="large-text" dir="rtl"><?php echo esc_textarea( implode( "\n", $lines ) ); ?></textarea><p class="description">هر پرسش و پاسخ را در یک خط با جداکننده <code>|</code> بنویسید؛ مثال: <code>آیا محصولات لیمون ضمانت دارند؟ | بله، تمام کالاها با ضمانت اصالت و سلامت فیزیکی ارسال می‌شوند.</code></p></td>
+	</tr>
+	<?php
+}
+
+/** Save or delete the taxonomy term's editorial FAQ after capability and nonce checks. */
+function jluxe_seo_save_term_faq_items( int $term_id, string $taxonomy ): void {
+	$nonce = isset( $_POST['jluxe_term_faq_nonce'] ) && is_scalar( $_POST['jluxe_term_faq_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['jluxe_term_faq_nonce'] ) ) : '';
+	if ( ! current_user_can( 'manage_product_terms' ) || '' === $nonce || ! wp_verify_nonce( $nonce, 'jluxe_term_faq_' . $taxonomy . '_' . $term_id ) ) { return; }
+	$raw = isset( $_POST['jluxe_term_faq_items'] ) && is_string( $_POST['jluxe_term_faq_items'] ) ? wp_unslash( $_POST['jluxe_term_faq_items'] ) : '';
+	$items = array();
+	foreach ( preg_split( '/\r\n|\r|\n/', $raw ) ?: array() as $line ) {
+		$parts = explode( '|', $line, 2 );
+		if ( 2 !== count( $parts ) ) { continue; }
+		$items[] = array( 'question' => trim( sanitize_text_field( $parts[0] ) ), 'answer' => trim( sanitize_textarea_field( $parts[1] ) ) );
+		if ( count( $items ) >= 15 ) { break; }
+	}
+	$items = function_exists( 'jluxe_sanitize_product_faq_items' ) ? jluxe_sanitize_product_faq_items( $items ) : array();
+	if ( ! $items ) { delete_term_meta( $term_id, '_jluxe_term_faq_items' ); return; }
+	update_term_meta( $term_id, '_jluxe_term_faq_items', $items );
+}
+
+/** Register term FAQ field hooks after all WooCommerce/plugin brand taxonomies exist. */
+function jluxe_seo_register_term_faq_hooks(): void {
+	$taxonomies = array_values( array_unique( array_merge( array( 'product_cat' ), jluxe_seo_brand_taxonomies() ) ) );
+	foreach ( $taxonomies as $taxonomy ) {
+		if ( ! taxonomy_exists( $taxonomy ) ) { continue; }
+		add_action( $taxonomy . '_edit_form_fields', 'jluxe_seo_render_term_faq_field', 20, 1 );
+		add_action( 'edited_' . $taxonomy, static function ( $term_id ) use ( $taxonomy ): void { jluxe_seo_save_term_faq_items( absint( $term_id ), $taxonomy ); }, 20, 1 );
+	}
+}
+add_action( 'init', 'jluxe_seo_register_term_faq_hooks', 20 );
 
 /** Return assigned brand names for a product from real taxonomy terms or local attribute fallback. */
 function jluxe_seo_get_brand_names( WC_Product $product ): array {
@@ -745,6 +800,160 @@ function jluxe_seo_marketplace_product_prices( WC_Product $product ): array {
 	return array( 'price' => $chosen['price'] ?? '', 'regular' => $chosen['regular'] ?? '', 'in_stock' => ! empty( $chosen['in_stock'] ) );
 }
 
+/** Convert a marketplace price only for the explicitly requested IRR representation. */
+function jluxe_seo_marketplace_feed_price( $price, string $store_currency, string $requested_currency ): string {
+	$raw = jluxe_seo_marketplace_raw_price( $price );
+	if ( '' !== $raw && 'IRT' === $store_currency && 'IRR' === $requested_currency ) { $raw = jluxe_seo_marketplace_raw_price( (float) $raw * 10 ); }
+	return $raw;
+}
+
+/** Return up to three hierarchical product-category labels for a feed row. */
+function jluxe_seo_marketplace_product_category( int $product_id ): string {
+	if ( ! function_exists( 'get_the_terms' ) ) { return ''; }
+	$terms = get_the_terms( $product_id, 'product_cat' );
+	if ( ! is_array( $terms ) || ! $terms ) { return ''; }
+	$best_path = array();
+	foreach ( $terms as $term ) {
+		if ( ! $term instanceof WP_Term ) { continue; }
+		$path = array();
+		$ancestor_ids = function_exists( 'get_ancestors' ) ? array_reverse( array_map( 'absint', (array) get_ancestors( (int) $term->term_id, 'product_cat', 'taxonomy' ) ) ) : array();
+		foreach ( $ancestor_ids as $ancestor_id ) {
+			$ancestor = get_term( $ancestor_id, 'product_cat' );
+			if ( $ancestor instanceof WP_Term ) { $path[] = wp_strip_all_tags( (string) $ancestor->name ); }
+		}
+		$path[] = wp_strip_all_tags( (string) $term->name );
+		if ( count( $path ) > count( $best_path ) ) { $best_path = $path; }
+	}
+	return implode( ' > ', array_slice( $best_path, 0, 3 ) );
+}
+
+/** Build a compact list of up to thirty actual published, priced product variations. */
+function jluxe_seo_marketplace_feed_variants( WC_Product $product, string $store_currency, string $requested_currency ): array {
+	if ( ! $product->is_type( 'variable' ) || ! method_exists( $product, 'get_children' ) ) { return array(); }
+	$variants = array();
+	foreach ( (array) $product->get_children() as $variation_id ) {
+		$variation_id = absint( $variation_id );
+		$variation = wc_get_product( $variation_id );
+		if ( ! $variation instanceof WC_Product_Variation || 'publish' !== $variation->get_status() || ! is_numeric( $variation->get_price() ) || '' === (string) $variation->get_price() ) { continue; }
+		$prices = array( 'price' => $variation->get_price(), 'regular' => $variation->get_regular_price() );
+		$current_price = jluxe_seo_marketplace_feed_price( $prices['price'], $store_currency, $requested_currency );
+		$regular_price = jluxe_seo_marketplace_feed_price( $prices['regular'], $store_currency, $requested_currency );
+		if ( '' === $current_price ) { continue; }
+		$attributes = method_exists( $variation, 'get_variation_attributes' ) ? (array) $variation->get_variation_attributes() : array();
+		$attributes = array_filter( $attributes, static fn( $value ) => is_scalar( $value ) && '' !== trim( (string) $value ) );
+		$variation_image = method_exists( $variation, 'get_image_id' ) ? absint( $variation->get_image_id() ) : 0;
+		$image_url = $variation_image && function_exists( 'wp_get_attachment_image_url' ) ? (string) wp_get_attachment_image_url( $variation_image, 'large' ) : '';
+		$variants[] = array(
+			'variation_id' => $variation_id,
+			'sku' => (string) $variation->get_sku(),
+			'current_price' => $current_price,
+			'old_price' => '' !== $regular_price && (float) $regular_price > (float) $current_price ? $regular_price : $current_price,
+			'availability' => ( function_exists( 'jluxe_variation_raw_is_in_stock' ) ? jluxe_variation_raw_is_in_stock( $variation_id, (int) $product->get_id(), $variation ) : $variation->is_in_stock() ) && $variation->is_purchasable() ? 'instock' : 'outofstock',
+			'attributes' => $attributes,
+			'image_url' => $image_url,
+		);
+		if ( count( $variants ) >= 30 ) { break; }
+	}
+	return $variants;
+}
+
+/** Build one marketplace-feed product row using the same variation price/stock resolver as page metadata. */
+function jluxe_seo_marketplace_feed_product( WC_Product $product, string $store_currency, string $requested_currency, bool $include_variants ): array {
+	$product_id = (int) $product->get_id();
+	$prices = jluxe_seo_marketplace_product_prices( $product );
+	$current_price = jluxe_seo_marketplace_feed_price( $prices['price'] ?? '', $store_currency, $requested_currency );
+	$regular_price = jluxe_seo_marketplace_feed_price( $prices['regular'] ?? '', $store_currency, $requested_currency );
+	$gtin_data = jluxe_seo_extract_product_gtin( $product );
+	$brand_names = jluxe_seo_get_brand_names( $product );
+	$image_url = function_exists( 'get_the_post_thumbnail_url' ) ? (string) get_the_post_thumbnail_url( $product_id, 'large' ) : '';
+	if ( '' === $image_url && function_exists( 'get_the_post_thumbnail_url' ) ) { $image_url = (string) get_the_post_thumbnail_url( $product_id, 'full' ); }
+	$modified = function_exists( 'get_post_modified_time' ) ? (string) get_post_modified_time( 'c', true, $product_id ) : '';
+	$row = array(
+		'product_id' => $product_id,
+		'title' => wp_strip_all_tags( (string) $product->get_name() ),
+		'page_url' => (string) get_permalink( $product_id ),
+		'image_url' => $image_url,
+		'current_price' => $current_price,
+		'old_price' => '' !== $regular_price && '' !== $current_price && (float) $regular_price > (float) $current_price ? $regular_price : $current_price,
+		'currency' => 'IRR' === $requested_currency && 'IRT' === $store_currency ? 'IRR' : $store_currency,
+		'availability' => ! empty( $prices['in_stock'] ) ? 'instock' : 'outofstock',
+		'sku' => (string) $product->get_sku(),
+		'gtin' => $gtin_data ? (string) reset( $gtin_data ) : '',
+		'mpn' => sanitize_text_field( (string) get_post_meta( $product_id, '_jluxe_product_mpn', true ) ),
+		'brand' => (string) ( $brand_names[0] ?? '' ),
+		'category' => jluxe_seo_marketplace_product_category( $product_id ),
+		'guarantee' => jluxe_seo_get_product_guarantee_text( $product ),
+		'modified_gmt' => $modified,
+	);
+	if ( $include_variants && $product->is_type( 'variable' ) ) { $row['variants'] = jluxe_seo_marketplace_feed_variants( $product, $store_currency, $requested_currency ); }
+	return $row;
+}
+
+/** Validate request parameters, serve the public paginated feed and cache each versioned parameter set. */
+function jluxe_rest_marketplace_feed( WP_REST_Request $request ) {
+	$settings = function_exists( 'jluxe_get_theme_settings' ) ? jluxe_get_theme_settings() : array();
+	$seo = (array) ( $settings['seo'] ?? array() );
+	if ( array_key_exists( 'marketplace_feed_enabled', $seo ) && empty( $seo['marketplace_feed_enabled'] ) ) { return new WP_Error( 'jluxe_feed_disabled', 'Marketplace feed is disabled.', array( 'status' => 404 ) ); }
+	$read_int = static function ( $value, int $default ) {
+		if ( null === $value || '' === $value ) { return $default; }
+		if ( is_int( $value ) ) { return $value; }
+		return is_string( $value ) && 1 === preg_match( '/^\\d+$/', $value ) ? (int) $value : null;
+	};
+	$page = $read_int( $request->get_param( 'page' ), 1 );
+	$per_page = $read_int( $request->get_param( 'per_page' ), 50 );
+	$in_stock_only = $request->get_param( 'in_stock_only' );
+	$include_variants = $request->get_param( 'include_variants' );
+	if ( null !== $page && $page < 1 ) { $page = null; }
+	if ( null !== $per_page && ( $per_page < 1 || $per_page > 100 ) ) { $per_page = null; }
+	$valid_flag = static fn( $value ) => null === $value || '' === $value || in_array( $value, array( 0, 1, '0', '1' ), true );
+	if ( null === $page || null === $per_page || ! $valid_flag( $in_stock_only ) || ! $valid_flag( $include_variants ) ) { return new WP_Error( 'jluxe_feed_invalid_parameter', 'Invalid marketplace feed parameter.', array( 'status' => 400 ) ); }
+	$in_stock_only = '1' === (string) $in_stock_only;
+	$include_variants = '1' === (string) $include_variants;
+	$currency_param = $request->get_param( 'currency' );
+	if ( null !== $currency_param && ! is_scalar( $currency_param ) ) { return new WP_Error( 'jluxe_feed_invalid_currency', 'Unsupported marketplace feed currency.', array( 'status' => 400 ) ); }
+	$requested_currency = strtoupper( trim( (string) ( $currency_param ?? '' ) ) );
+	if ( ! in_array( $requested_currency, array( '', 'IRR' ), true ) ) { return new WP_Error( 'jluxe_feed_invalid_currency', 'Unsupported marketplace feed currency.', array( 'status' => 400 ) ); }
+	$store_currency = function_exists( 'get_woocommerce_currency' ) ? (string) get_woocommerce_currency() : 'IRT';
+	$version = (string) get_option( 'jluxe_marketplace_feed_cache_version', '1' );
+	$cache_args = array( 'page' => $page, 'per_page' => $per_page, 'in_stock_only' => $in_stock_only ? 1 : 0, 'include_variants' => $include_variants ? 1 : 0, 'currency' => $requested_currency, 'version' => $version );
+	$cache_key = 'jluxe_mfeed_v1_' . substr( hash( 'sha256', wp_json_encode( $cache_args ) ), 0, 40 );
+	$payload = get_transient( $cache_key );
+	if ( ! is_array( $payload ) ) {
+		$tax_query = array();
+		$hidden_terms = function_exists( 'wc_get_product_visibility_term_ids' ) ? wc_get_product_visibility_term_ids() : array();
+		$hidden_term = absint( $hidden_terms['exclude-from-catalog'] ?? 0 );
+		if ( $hidden_term ) { $tax_query[] = array( 'taxonomy' => 'product_visibility', 'field' => 'term_taxonomy_id', 'terms' => array( $hidden_term ), 'operator' => 'NOT IN' ); }
+		$query_args = array( 'post_type' => 'product', 'post_status' => 'publish', 'fields' => 'ids', 'orderby' => 'ID', 'order' => 'DESC', 'paged' => $page, 'posts_per_page' => $per_page, 'update_post_meta_cache' => true, 'update_post_term_cache' => true, 'no_found_rows' => false );
+		if ( $tax_query ) { $query_args['tax_query'] = $tax_query; }
+		if ( $in_stock_only ) { $query_args['meta_query'] = array( array( 'key' => '_stock_status', 'value' => 'instock', 'compare' => '=' ) ); }
+		$query = new WP_Query( $query_args );
+		$products = array();
+		foreach ( (array) $query->posts as $product_id ) {
+			$product = wc_get_product( absint( $product_id ) );
+			if ( ! $product instanceof WC_Product ) { continue; }
+			$prices = jluxe_seo_marketplace_product_prices( $product );
+			if ( $in_stock_only && empty( $prices['in_stock'] ) ) { continue; }
+			$products[] = jluxe_seo_marketplace_feed_product( $product, $store_currency, $requested_currency, $include_variants );
+		}
+		$store_name = trim( (string) ( $settings['identity']['site_name'] ?? '' ) ) ?: (string) get_bloginfo( 'name' );
+		$payload = array(
+			'store' => array( 'name' => $store_name, 'url' => home_url( '/' ), 'currency' => $store_currency ),
+			'pagination' => array( 'page' => $page, 'per_page' => $per_page, 'total' => (int) ( $query->found_posts ?? count( $products ) ), 'total_pages' => (int) ( $query->max_num_pages ?? 0 ) ),
+			'generated_at' => gmdate( 'c' ),
+			'products' => $products,
+		);
+		set_transient( $cache_key, $payload, 10 * MINUTE_IN_SECONDS );
+	}
+	$response = new WP_REST_Response( $payload, 200 );
+	$response->header( 'Cache-Control', 'public, max-age=300' );
+	$response->header( 'X-Robots-Tag', 'noindex, noarchive' );
+	return $response;
+}
+function jluxe_register_marketplace_feed_route(): void {
+	register_rest_route( 'jluxe/v1', '/marketplace-feed', array( 'methods' => WP_REST_Server::READABLE, 'callback' => 'jluxe_rest_marketplace_feed', 'permission_callback' => '__return_true' ) );
+}
+add_action( 'rest_api_init', 'jluxe_register_marketplace_feed_route' );
+
 /** Emit Torob/Emalls product metadata using actual WooCommerce product/variation pricing. */
 function jluxe_output_product_marketplace_meta(): void {
 	if ( is_admin() || ! function_exists( 'is_product' ) || ! is_product() || ! function_exists( 'wc_get_product' ) ) { return; }
@@ -860,10 +1069,11 @@ function jluxe_seo_enrich_organization_node( array $node, array $settings ): arr
 
 	$types = is_array( $node['@type'] ?? null ) ? $node['@type'] : array( $node['@type'] ?? '' );
 	$types = array_values( array_filter( $types, 'is_scalar' ) );
-	if ( in_array( 'Organization', $types, true ) && ! in_array( 'OnlineStore', $types, true ) ) { $types[] = 'OnlineStore'; }
+	$is_org_entity = (bool) array_intersect( array( 'Organization', 'LocalBusiness', 'Store' ), $types );
+	if ( $is_org_entity && ! in_array( 'OnlineStore', $types, true ) ) { $types[] = 'OnlineStore'; }
 	$allowed_subtypes = array( 'HomeGoodsStore', 'JewelryStore', 'ClothingStore', 'ElectronicsStore', 'HardwareStore', 'Store' );
 	$subtype = is_scalar( $seo['store_schema_subtype'] ?? null ) ? (string) $seo['store_schema_subtype'] : '';
-	if ( in_array( 'Organization', $types, true ) && in_array( $subtype, $allowed_subtypes, true ) && ! in_array( $subtype, $types, true ) ) { $types[] = $subtype; }
+	if ( $is_org_entity && in_array( $subtype, $allowed_subtypes, true ) && ! in_array( $subtype, $types, true ) ) { $types[] = $subtype; }
 	if ( isset( $node['@type'] ) ) { $node['@type'] = array_values( array_unique( $types ) ); }
 
 	$same_as = array();
@@ -890,6 +1100,32 @@ function jluxe_seo_enrich_organization_node( array $node, array $settings ): arr
 	return $node;
 }
 
+/** Resolve only canonical, first-page product category/brand term context for archive FAQ and Brand schema. */
+function jluxe_seo_archive_term_schema_context(): array {
+	if ( ( function_exists( 'is_paged' ) && is_paged() ) || ( function_exists( 'jluxe_is_filtered_catalog_request' ) && jluxe_is_filtered_catalog_request() ) ) { return array(); }
+	$term = function_exists( 'get_queried_object' ) ? get_queried_object() : null;
+	if ( ! $term instanceof WP_Term || ( 'product_cat' !== $term->taxonomy && ! in_array( $term->taxonomy, jluxe_seo_brand_taxonomies(), true ) ) ) { return array(); }
+	$term_link = get_term_link( $term );
+	if ( is_wp_error( $term_link ) || ! is_string( $term_link ) || '' === $term_link ) { return array(); }
+	$faq_items = function_exists( 'jluxe_seo_get_term_faq_items' ) ? jluxe_seo_get_term_faq_items( (int) $term->term_id ) : array();
+	return array(
+		'term' => $term,
+		'url' => $term_link,
+		'is_brand' => in_array( $term->taxonomy, jluxe_seo_brand_taxonomies(), true ),
+		'faq_entities' => jluxe_seo_faq_items_to_schema_entities( $faq_items ),
+	);
+}
+
+/** Create a normalized Brand schema node for an unfiltered first-page brand archive. */
+function jluxe_seo_archive_brand_node( array $context ): array {
+	$term = $context['term'] ?? null;
+	if ( ! ( $term instanceof WP_Term ) || empty( $context['is_brand'] ) ) { return array(); }
+	$node = array( '@type' => 'Brand', '@id' => trailingslashit( (string) $context['url'] ) . '#brand', 'name' => wp_strip_all_tags( (string) $term->name ), 'url' => (string) $context['url'] );
+	$description = jluxe_seo_plain_text( (string) $term->description );
+	if ( '' !== $description ) { $node['description'] = $description; }
+	return $node;
+}
+
 /**
  * Integrate custom Zarrin store/product/FAQ/Q&A/archive entities directly inside Rank Math PRO's JSON-LD graph.
  */
@@ -913,10 +1149,14 @@ function jluxe_rankmath_enrich_json_ld( $data, $jsonld = null ) {
 	}
 
 	// Pass 1: Enrich existing nodes cleanly whether Rank Math stores flat keys or @graph items.
+	$archive_context = jluxe_seo_archive_term_schema_context();
+	$archive_faq_entities = (array) ( $archive_context['faq_entities'] ?? array() );
+	$archive_brand_node = jluxe_seo_archive_brand_node( $archive_context );
 	$faq_merged_into_existing = false;
 	$product_faq_entities     = array();
 	$page_faq_entities        = array();
 	$has_item_list            = false;
+	$has_brand_node           = false;
 	$has_video_object         = false;
 	$product_video_schema     = $product ? jluxe_seo_build_product_video_schema( $product ) : null;
 
@@ -932,9 +1172,11 @@ function jluxe_rankmath_enrich_json_ld( $data, $jsonld = null ) {
 		$seo_settings,
 		$product_faq_entities,
 		$page_faq_entities,
+		$archive_faq_entities,
 		&$faq_merged_into_existing,
 		&$has_item_list,
-		&$has_video_object
+		&$has_video_object,
+		&$has_brand_node
 	): array {
 		if ( jluxe_seo_entity_has_type( $node, 'Organization' ) || jluxe_seo_entity_has_type( $node, 'LocalBusiness' ) || jluxe_seo_entity_has_type( $node, 'Store' ) ) {
 			$node = jluxe_seo_enrich_organization_node( $node, $settings );
@@ -942,8 +1184,9 @@ function jluxe_rankmath_enrich_json_ld( $data, $jsonld = null ) {
 		if ( $product && jluxe_seo_entity_has_type( $node, 'Product' ) ) {
 			$node = jluxe_seo_enrich_product_node( $node, $product, $seo_settings );
 		}
+		if ( jluxe_seo_entity_has_type( $node, 'Brand' ) ) { $has_brand_node = true; }
 		if ( jluxe_seo_entity_has_type( $node, 'FAQPage' ) ) {
-			$extra = ! empty( $product_faq_entities ) ? $product_faq_entities : $page_faq_entities;
+			$extra = ! empty( $product_faq_entities ) ? $product_faq_entities : ( ! empty( $page_faq_entities ) ? $page_faq_entities : $archive_faq_entities );
 			if ( ! empty( $extra ) ) {
 				$existing_q = is_array( $node['mainEntity'] ?? null ) ? $node['mainEntity'] : array();
 				$seen_q     = array();
@@ -999,10 +1242,10 @@ function jluxe_rankmath_enrich_json_ld( $data, $jsonld = null ) {
 	}
 
 	// Pass 2: Append FAQPage if not already present inside Rank Math's graph.
-	$faq_entities = ! empty( $product_faq_entities ) ? $product_faq_entities : $page_faq_entities;
+	$faq_entities = ! empty( $product_faq_entities ) ? $product_faq_entities : ( ! empty( $page_faq_entities ) ? $page_faq_entities : $archive_faq_entities );
 	if ( ! $faq_merged_into_existing && ! empty( $faq_entities ) ) {
 		$queried_id  = (int) get_queried_object_id();
-		$current_url = $queried_id > 0 ? (string) get_permalink( $queried_id ) : '';
+		$current_url = ! empty( $archive_context['url'] ) ? (string) $archive_context['url'] : ( $queried_id > 0 ? (string) get_permalink( $queried_id ) : '' );
 		$faq_node    = array(
 			'@type'      => 'FAQPage',
 			'@id'        => ( '' !== $current_url ? trailingslashit( $current_url ) : home_url( '/' ) ) . '#faq',
@@ -1016,6 +1259,11 @@ function jluxe_rankmath_enrich_json_ld( $data, $jsonld = null ) {
 		} else {
 			$data['jluxeFaqPage'] = $faq_node;
 		}
+	}
+
+	if ( $archive_brand_node && ! $has_brand_node ) {
+		if ( isset( $data['@graph'] ) && is_array( $data['@graph'] ) ) { $data['@graph'][] = $archive_brand_node; }
+		else { $data['jluxeArchiveBrand'] = $archive_brand_node; }
 	}
 
 	// Pass 3: Append ItemList on product archives (Shop / Category / Tag / Brand) when missing.
@@ -1073,6 +1321,8 @@ function jluxe_output_standalone_page_schemas(): void {
 	$is_product_archive = ( function_exists( 'is_shop' ) && is_shop() )
 		|| ( function_exists( 'is_product_taxonomy' ) && is_product_taxonomy() )
 		|| is_tax( jluxe_seo_brand_taxonomies() );
+	$archive_context = jluxe_seo_archive_term_schema_context();
+	$archive_brand_node = jluxe_seo_archive_brand_node( $archive_context );
 	if ( $is_product_archive && function_exists( 'jluxe_jsonld_encode' ) ) {
 		$archive_url = '';
 		$title       = '';
@@ -1086,16 +1336,18 @@ function jluxe_output_standalone_page_schemas(): void {
 			$title       = $term->name;
 		}
 		$item_list = jluxe_seo_get_archive_item_list_entity( $archive_url );
-		if ( is_array( $item_list ) ) {
-			$schema = array(
-				'@context'   => 'https://schema.org',
-				'@type'      => 'CollectionPage',
-				'name'       => wp_strip_all_tags( $title ),
-				'url'        => $archive_url ?: home_url( '/' ),
-				'mainEntity' => $item_list,
-			);
+		if ( is_array( $item_list ) || $archive_brand_node ) {
+			$schema = array( '@context' => 'https://schema.org', '@type' => 'CollectionPage', 'name' => wp_strip_all_tags( $title ), 'url' => $archive_url ?: home_url( '/' ) );
+			if ( is_array( $item_list ) ) { $schema['mainEntity'] = $item_list; }
+			if ( $archive_brand_node ) { $schema['about'] = $archive_brand_node; }
 			echo '<script type="application/ld+json">' . jluxe_jsonld_encode( $schema ) . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
+	}
+	$archive_faq_entities = (array) ( $archive_context['faq_entities'] ?? array() );
+	if ( $archive_faq_entities && function_exists( 'jluxe_jsonld_encode' ) ) {
+		$archive_url = (string) $archive_context['url'];
+		$faq_schema = array( '@context' => 'https://schema.org', '@type' => 'FAQPage', '@id' => trailingslashit( $archive_url ) . '#faq', 'mainEntity' => $archive_faq_entities, 'mainEntityOfPage' => array( '@id' => $archive_url . '#webpage' ) );
+		echo '<script type="application/ld+json">' . jluxe_jsonld_encode( $faq_schema ) . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 	if ( function_exists( 'is_product' ) && is_product() && function_exists( 'wc_get_product' ) && function_exists( 'jluxe_jsonld_encode' ) ) {
 		$video_product = wc_get_product( get_queried_object_id() );
@@ -1561,8 +1813,11 @@ function jluxe_purge_llms_txt_cache(): void {
 	delete_transient( 'jluxe_llms_txt_full_v1' );
 	delete_transient( 'jluxe_llms_txt_summary_v2' );
 	delete_transient( 'jluxe_llms_txt_full_v2' );
+	update_option( 'jluxe_marketplace_feed_cache_version', (string) time(), false );
 }
 add_action( 'save_post_product', 'jluxe_purge_llms_txt_cache' );
+add_action( 'woocommerce_update_product', 'jluxe_purge_llms_txt_cache' );
+add_action( 'woocommerce_update_product_variation', 'jluxe_purge_llms_txt_cache' );
 add_action( 'update_option_jluxe_theme_settings', 'jluxe_purge_llms_txt_cache' );
 add_action( 'edited_product_cat', 'jluxe_purge_llms_txt_cache' );
 add_action( 'edited_product_brand', 'jluxe_purge_llms_txt_cache' );
