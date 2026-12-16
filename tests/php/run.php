@@ -14275,6 +14275,170 @@ if ( null === $phase1_saved_currency ) { unset( $GLOBALS['currency'] ); } else {
 if ( null === $phase1_saved_query ) { unset( $GLOBALS['query_kind'] ); } else { $GLOBALS['query_kind'] = $phase1_saved_query; }
 if ( null === $phase1_saved_queried ) { unset( $GLOBALS['queried_object_id'] ); } else { $GLOBALS['queried_object_id'] = $phase1_saved_queried; }
 
+// Phase 2 SEO/GEO and the three boundary-condition polish regressions.
+if ( ! class_exists( 'WC_Shipping_Zone' ) ) {
+	class WC_Shipping_Zone {
+		public $zone_id;
+		function __construct( $zone_id ) { $this->zone_id = (int) $zone_id; }
+		function get_shipping_methods( $enabled_only = false ) { return $GLOBALS['phase2_shipping_methods'][ $this->zone_id ] ?? array(); }
+	}
+}
+if ( ! class_exists( 'WC_Shipping_Zones' ) ) {
+	class WC_Shipping_Zones {
+		static function get_zones() { return array( 1 => array( 'zone_id' => 1 ) ); }
+		static function get_zone( $zone_id ) { return new WC_Shipping_Zone( $zone_id ); }
+	}
+}
+if ( ! class_exists( 'Phase2GatewayManager' ) ) {
+	class Phase2GatewayManager { function payment_gateways() { return $GLOBALS['phase2_gateways'] ?? array(); } function get_available_payment_gateways() { return $GLOBALS['phase2_gateways'] ?? array(); } }
+}
+if ( ! class_exists( 'Phase2WooCommerce' ) ) {
+	class Phase2WooCommerce { function payment_gateways() { return new Phase2GatewayManager(); } }
+}
+if ( ! class_exists( 'Phase2Gateway' ) ) {
+	class Phase2Gateway { public $title; public $enabled = 'yes'; function __construct( $title ) { $this->title = $title; } function get_title() { return $this->title; } }
+}
+if ( ! class_exists( 'Phase2CatalogProduct' ) ) {
+	class Phase2CatalogProduct extends WC_Product { function get_name() { return 'Catalog Product ' . $this->id; } }
+}
+
+$phase2_saved_settings = jluxe_get_theme_settings();
+$phase2_saved_products = $GLOBALS['products'] ?? array();
+$phase2_saved_product_prices = $GLOBALS['product_prices'] ?? array();
+$phase2_saved_product_meta = $GLOBALS['post_meta'] ?? array();
+$phase2_saved_global_ids = $GLOBALS['product_global_unique_ids'] ?? array();
+$phase2_saved_variation_attributes = $GLOBALS['variation_attributes'] ?? array();
+$phase2_saved_woo = $GLOBALS['wc'];
+$phase2_saved_lookup_ids = $GLOBALS['llms_bestseller_ids'] ?? null;
+$phase2_saved_lookup_exists = $GLOBALS['llms_lookup_table_exists'] ?? null;
+$phase2_saved_query = $GLOBALS['query_kind'] ?? null;
+$phase2_saved_page = $GLOBALS['is_page'] ?? null;
+$phase2_saved_queried_id = $GLOBALS['queried_object_id'] ?? null;
+$phase2_saved_return_id = $GLOBALS['options']['woocommerce_refund_returns_page_id'] ?? null;
+$phase2_saved_post_statuses = $GLOBALS['posts'] ?? array();
+
+$phase2_seo_defaults = jluxe_theme_settings_defaults()['seo'];
+check( '' === $phase2_seo_defaults['store_schema_subtype'] && array() === $phase2_seo_defaults['entity_same_as_urls'] && array() === $phase2_seo_defaults['opening_hours_days'] && '' === $phase2_seo_defaults['opening_hours_opens'] && '' === $phase2_seo_defaults['opening_hours_closes'] && true === $phase2_seo_defaults['robots_crawl_budget_enabled'] && true === $phase2_seo_defaults['robots_ai_search_allow'], 'R2 SEO defaults leave store identity facts empty while enabling safe crawler guidance' );
+$phase2_sanitized = jluxe_sanitize_seo( array(
+	'store_schema_subtype' => 'NotAStore',
+	'entity_same_as_urls' => "https://torob.test/store\nhttps://torob.test/store\njavascript:alert(1)\nftp://bad.test/\nhttp://emalls.test/shop",
+	'opening_hours_days' => array( 'Saturday', 'Friday', 'Funday', 'Saturday' ),
+	'opening_hours_opens' => '09:30', 'opening_hours_closes' => '25:90',
+), $phase2_seo_defaults );
+check( '' === $phase2_sanitized['store_schema_subtype'] && array( 'https://torob.test/store', 'http://emalls.test/shop' ) === $phase2_sanitized['entity_same_as_urls'] && array( 'Saturday', 'Friday' ) === $phase2_sanitized['opening_hours_days'] && '09:30' === $phase2_sanitized['opening_hours_opens'] && '' === $phase2_sanitized['opening_hours_closes'], 'R2 SEO sanitizer allowlists store types, deduplicates HTTP(S) references, and validates day/time inputs' );
+
+$phase2_shipping_method = (object) array( 'id' => 'free_shipping', 'enabled' => 'yes', 'title' => 'ارسال رایگان', 'instance_settings' => array( 'requires' => 'either', 'min_amount' => '100' ) );
+unset( $GLOBALS['jluxe_seo_free_shipping_rules'] );
+$GLOBALS['phase2_shipping_methods'][1] = array( $phase2_shipping_method );
+$GLOBALS['currency'] = 'IRT';
+$phase2_either_product = new WC_Product( 99100 ); $GLOBALS['product_prices'][99100] = array( 'price' => 150, 'regular' => 150 );
+$phase2_either_rate = jluxe_seo_resolve_shipping_rate_schema( $phase2_either_product, array( 'schema_currency_irr' => true ) );
+check( 0.0 === $phase2_either_rate['value'] && 'IRR' === $phase2_either_rate['currency'], 'R2 phase-1 either free-shipping condition correctly emits a zero IRR MonetaryAmount above its threshold' );
+$phase2_empty_parent = new WC_Product( 99101 ); $phase2_empty_parent->type = 'variable'; $phase2_empty_parent->children = array( 99102 );
+$phase2_empty_child = new WC_Product_Variation( 99102 ); $GLOBALS['products'][99101] = $phase2_empty_parent; $GLOBALS['products'][99102] = $phase2_empty_child;
+$GLOBALS['product_prices'][99102] = array( 'price' => '', 'regular' => '' );
+$phase2_empty_aggregate = jluxe_seo_enrich_offer_data( array( '@type' => 'AggregateOffer', 'offers' => array() ), $phase2_empty_parent, array(), array() );
+check( ! array_key_exists( 'offers', $phase2_empty_aggregate ), 'R2 an AggregateOffer with no published numeric-priced variations does not get an empty offers array' );
+$phase2_url_parent = new WC_Product( 99103 ); $phase2_url_parent->type = 'variable'; $phase2_url_parent->children = array( 99104 );
+$phase2_url_child = new WC_Product_Variation( 99104 ); $GLOBALS['products'][99103] = $phase2_url_parent; $GLOBALS['products'][99104] = $phase2_url_child;
+$GLOBALS['product_prices'][99104] = array( 'price' => 25, 'regular' => 25 );
+$GLOBALS['post_meta'][99104] = array( '_stock_status' => 'instock', '_manage_stock' => 'no' );
+$GLOBALS['variation_attributes'][99104] = array( 'attribute_pa_color' => '', 'attribute_pa_size' => 'xl' );
+$phase2_url_offers = jluxe_seo_build_variation_offer_nodes( $phase2_url_parent, array(), array() );
+check( count( $phase2_url_offers ) === 1 && false === strpos( $phase2_url_offers[0]['url'], 'attribute_pa_color=' ) && false !== strpos( $phase2_url_offers[0]['url'], 'attribute_pa_size=xl' ), 'R2 wildcard variation URLs omit empty attributes but retain selected nonempty attributes' );
+
+$phase2_config = $phase2_saved_settings;
+$phase2_config['seo']['store_schema_subtype'] = 'JewelryStore';
+$phase2_config['seo']['entity_same_as_urls'] = array( 'https://torob.test/store', 'https://emalls.test/store' );
+$phase2_config['seo']['opening_hours_days'] = array( 'Saturday', 'Sunday' );
+$phase2_config['seo']['opening_hours_opens'] = '09:00';
+$phase2_config['seo']['opening_hours_closes'] = '18:30';
+$phase2_config['seo']['robots_crawl_budget_enabled'] = true;
+$phase2_config['seo']['robots_ai_search_allow'] = true;
+$phase2_config['seo']['llms_txt_enabled'] = true;
+$phase2_config['seo']['return_policy_days'] = 12;
+$phase2_config['identity']['short_description'] = 'Store policy description';
+$phase2_config['contact']['phone'] = '02112345678';
+$phase2_config['contact']['email'] = 'store@example.test';
+$phase2_config['contact']['address'] = 'Real store address';
+$phase2_config['footer']['support_hours'] = 'Support hours as configured';
+$phase2_config['social']['instagram'] = array( 'enabled' => true, 'url' => 'https://instagram.test/store', 'label' => 'Instagram' );
+update_test_settings( $phase2_config );
+$phase2_organization_settings = jluxe_get_theme_settings();
+$phase2_org_helper = jluxe_seo_enrich_organization_node( array( '@type' => 'Organization', 'name' => 'Store', 'sameAs' => array( 'https://torob.test/store' ) ), $phase2_organization_settings );
+$GLOBALS['query_kind'] = 'page'; $GLOBALS['is_page'] = false;
+$phase2_rank_data = jluxe_rankmath_enrich_json_ld( array( '@graph' => array( array( '@type' => 'Organization', 'name' => 'Store' ) ) ) );
+$phase2_rank_org = $phase2_rank_data['@graph'][0];
+ob_start(); jluxe_output_organization_schema(); $phase2_standalone_markup = ob_get_clean();
+preg_match( '~<script type="application/ld\+json">(.*?)</script>~s', $phase2_standalone_markup, $phase2_json_match );
+$phase2_standalone_org = json_decode( $phase2_json_match[1] ?? '', true );
+check( in_array( 'JewelryStore', $phase2_org_helper['@type'], true ) && in_array( 'OnlineStore', $phase2_org_helper['@type'], true ) && count( $phase2_org_helper['sameAs'] ) >= 3 && count( $phase2_org_helper['sameAs'] ) === count( array_unique( $phase2_org_helper['sameAs'] ) ) && $phase2_org_helper['sameAs'] === $phase2_rank_org['sameAs'] && $phase2_org_helper['sameAs'] === $phase2_standalone_org['sameAs'] && $phase2_org_helper['openingHoursSpecification'] === $phase2_rank_org['openingHoursSpecification'] && $phase2_org_helper['openingHoursSpecification'] === $phase2_standalone_org['openingHoursSpecification'], 'R2 one Organization enrichment path gives identical subtype, deduplicated sameAs and valid opening hours in Rank Math and standalone graphs' );
+$phase2_invalid_hours = jluxe_seo_enrich_organization_node( array( '@type' => 'Organization' ), array( 'seo' => array( 'opening_hours_days' => array( 'Monday' ), 'opening_hours_opens' => '09:75', 'opening_hours_closes' => '18:00' ) ) );
+check( ! isset( $phase2_invalid_hours['openingHoursSpecification'] ), 'R2 openingHoursSpecification is omitted unless days and both valid HH:MM values exist' );
+
+$phase2_robots_input = "User-agent: *\nDisallow: /private\n\nUser-agent: OAI-SearchBot\nDisallow: /custom-ai\n";
+$phase2_robots_output = jluxe_seo_robots_txt_guidance( $phase2_robots_input, true );
+$phase2_robots_twice = jluxe_seo_robots_txt_guidance( $phase2_robots_output, true );
+check( $phase2_robots_output === $phase2_robots_twice && 1 === substr_count( $phase2_robots_output, 'Disallow: /*?filter_*' ) && 1 === substr_count( $phase2_robots_output, 'User-agent: OAI-SearchBot' ) && false === strpos( $phase2_robots_output, "User-agent: OAI-SearchBot\nAllow: /" ) && false !== strpos( $phase2_robots_output, 'User-agent: PerplexityBot' ) && false !== strpos( $phase2_robots_output, 'User-agent: Claude-SearchBot' ) && false !== strpos( $phase2_robots_output, 'Sitemap: https://shop.test/store/wp-sitemap.xml' ) && false !== strpos( $phase2_robots_output, '# LLMs full guide: https://shop.test/store/llms-full.txt' ) && false === strpos( $phase2_robots_output, 'Disallow: /wp-content/' ), 'R2 robots.txt adds crawler rules and AI permissions idempotently, preserves a manager-defined bot block, and leaves static paths accessible' );
+check( $phase2_robots_input === jluxe_seo_robots_txt_guidance( $phase2_robots_input, false ), 'R2 robots.txt output remains byte-for-byte unchanged when the site is not public' );
+$phase2_disabled = $phase2_config; $phase2_disabled['seo']['robots_crawl_budget_enabled'] = false; $phase2_disabled['seo']['robots_ai_search_allow'] = false; update_test_settings( $phase2_disabled );
+$phase2_robots_disabled = jluxe_seo_robots_txt_guidance( '', true );
+check( false === strpos( $phase2_robots_disabled, 'Disallow: /*?filter_*' ) && false === strpos( $phase2_robots_disabled, 'User-agent: OAI-SearchBot' ), 'R2 robots options independently disable both crawl-budget rules and AI bot blocks' );
+update_test_settings( $phase2_config );
+
+if ( ! class_exists( 'Phase2CatalogProduct' ) ) { class Phase2CatalogProduct extends WC_Product { function get_name() { return 'Catalog Product ' . $this->id; } } }
+$phase2_best_ids = array( 99001, 99002, 99003, 99004, 99005 );
+$phase2_recent_ids = range( 99150, 99294 );
+foreach ( array_merge( $phase2_best_ids, $phase2_recent_ids ) as $phase2_product_id ) {
+	$phase2_product = new Phase2CatalogProduct( $phase2_product_id ); $GLOBALS['products'][ $phase2_product_id ] = $phase2_product;
+	$GLOBALS['product_prices'][ $phase2_product_id ] = array( 'price' => 1000 + $phase2_product_id, 'regular' => 1100 + $phase2_product_id );
+}
+$GLOBALS['llms_lookup_table_exists'] = true; $GLOBALS['llms_bestseller_ids'] = $phase2_best_ids;
+unset( $GLOBALS['transients']['jluxe_llms_lookup_exists_v1'], $GLOBALS['transients']['jluxe_llms_txt_full_v2'], $GLOBALS['transients']['jluxe_llms_txt_summary_v2'] );
+$GLOBALS['phase2_recent_ids'] = $phase2_recent_ids;
+$GLOBALS['product_global_unique_ids'][99001] = '1234567890123';
+$GLOBALS['post_meta'][99001]['_jluxe_product_mpn'] = 'MODEL-2022';
+$GLOBALS['post_meta'][99001]['_jluxe_guarantee_text'] = 'گارانتی رسمی ۲۴ ماهه';
+$GLOBALS['post_meta'][99001]['_jluxe_product_faq'] = array( array( 'question' => 'گارانتی چند سال است؟', 'answer' => 'دو سال گارانتی رسمی' ) );
+$GLOBALS['wc'] = new Phase2WooCommerce();
+$GLOBALS['phase2_gateways'] = array( 'gateway1' => new Phase2Gateway( 'درگاه پرداخت فعال' ) );
+$GLOBALS['phase2_shipping_methods'][1] = array(
+	(object) array( 'id' => 'flat_rate', 'enabled' => 'yes', 'title' => 'پست پیشتاز', 'instance_settings' => array() ),
+	$phase2_shipping_method,
+);
+$GLOBALS['options']['woocommerce_refund_returns_page_id'] = 99300;
+$GLOBALS['posts'][99300] = array( 'post_status' => 'publish' );
+$GLOBALS['wc_get_products_handler'] = $GLOBALS['product_query_handler'] ?? null;
+$GLOBALS['product_query_handler'] = static function ( $args ) use ( $phase2_best_ids ) {
+	if ( isset( $args['include'] ) ) { return array_values( array_filter( array_map( static fn( $id ) => wc_get_product( $id ), (array) $args['include'] ) ) ); }
+	$GLOBALS['phase2_recent_query_args'] = $args;
+	return array_values( array_filter( array_map( static fn( $id ) => wc_get_product( $id ), array_slice( $GLOBALS['phase2_recent_ids'], 0, (int) ( $args['limit'] ?? 0 ) ) ) ) );
+};
+$phase2_summary = jluxe_build_llms_txt_content( false );
+$phase2_full = jluxe_build_llms_txt_content( true );
+$phase2_product_lines = preg_split( '/\n/', $phase2_full );
+$phase2_product_lines = array_values( array_filter( $phase2_product_lines, static fn( $line ) => 0 === strpos( $line, '- [Catalog Product ' ) ) );
+check( false !== strpos( $phase2_full, '## Store Facts & Policies' ) && false !== strpos( $phase2_full, 'Active shipping methods: پست پیشتاز, ارسال رایگان' ) && false !== strpos( $phase2_full, 'Free shipping threshold: 100 Toman' ) && false !== strpos( $phase2_full, 'Active payment methods: درگاه پرداخت فعال' ) && false !== strpos( $phase2_full, 'Return policy: 12 days (https://shop.test/store/product/99300/)' ) && false !== strpos( $phase2_full, 'https://instagram.test/store' ) && false !== strpos( $phase2_full, 'XML Sitemap: https://shop.test/store/wp-sitemap.xml' ), 'R2 LLM guide Store Facts are sourced from active shipping/payment methods, configured return policy, profiles and the real sitemap URL' );
+check( count( $phase2_product_lines ) === 150 && false !== strpos( $phase2_full, '- [Catalog Product 99001]' ) && strpos( $phase2_full, '- [Catalog Product 99005]' ) < strpos( $phase2_full, '- [Catalog Product 99150]' ) && count( array_filter( explode( "\n", $phase2_summary ), static fn( $line ) => 0 === strpos( $line, '- [Catalog Product ' ) ) ) === 18 && (int) ( $GLOBALS['phase2_recent_query_args']['limit'] ?? 0 ) === 145 && array_diff( $phase2_best_ids, $GLOBALS['phase2_recent_query_args']['exclude'] ?? array() ) === array(), 'R2 full LLMS catalog supports 150 entries with best sellers first and newest products filling the remaining capacity; summary stays capped at 18' );
+check( false !== strpos( $phase2_full, 'MPN: MODEL-2022' ) && false !== strpos( $phase2_full, 'GTIN13: 1234567890123' ) && false !== strpos( $phase2_full, 'Guarantee: گارانتی رسمی ۲۴ ماهه' ) && false !== strpos( $phase2_full, 'FAQ: گارانتی چند سال است؟ — دو سال گارانتی رسمی' ) && strlen( array_values( array_filter( explode( "\n", $phase2_full ), static fn( $line ) => 0 === strpos( $line, '  FAQ:' ) ) )[0] ?? '' ) <= 220, 'R2 full LLMS product entries include MPN, GTIN, guarantee and a compact FAQ answer of at most 220 characters' );
+
+$GLOBALS['transients']['jluxe_llms_txt_summary_v1'] = 'old summary'; $GLOBALS['transients']['jluxe_llms_txt_full_v1'] = 'old full';
+$GLOBALS['transients']['jluxe_llms_txt_summary_v2'] = 'new summary'; $GLOBALS['transients']['jluxe_llms_txt_full_v2'] = 'new full';
+jluxe_purge_llms_txt_cache();
+check( false === get_transient( 'jluxe_llms_txt_summary_v1' ) && false === get_transient( 'jluxe_llms_txt_full_v1' ) && false === get_transient( 'jluxe_llms_txt_summary_v2' ) && false === get_transient( 'jluxe_llms_txt_full_v2' ) && false !== has_action( 'save_post_page', 'jluxe_purge_llms_txt_cache' ), 'R2 LLMS cache purge clears both v1/v2 transient pairs and page edits are wired to invalidate the guides' );
+
+$GLOBALS['products'] = $phase2_saved_products; $GLOBALS['product_prices'] = $phase2_saved_product_prices; $GLOBALS['post_meta'] = $phase2_saved_product_meta; $GLOBALS['product_global_unique_ids'] = $phase2_saved_global_ids; $GLOBALS['variation_attributes'] = $phase2_saved_variation_attributes;
+$GLOBALS['wc'] = $phase2_saved_woo; $GLOBALS['query_kind'] = $phase2_saved_query; $GLOBALS['is_page'] = $phase2_saved_page; $GLOBALS['queried_object_id'] = $phase2_saved_queried_id;
+$GLOBALS['posts'] = $phase2_saved_post_statuses;
+if ( null === $phase2_saved_lookup_ids ) { unset( $GLOBALS['llms_bestseller_ids'] ); } else { $GLOBALS['llms_bestseller_ids'] = $phase2_saved_lookup_ids; }
+if ( null === $phase2_saved_lookup_exists ) { unset( $GLOBALS['llms_lookup_table_exists'] ); } else { $GLOBALS['llms_lookup_table_exists'] = $phase2_saved_lookup_exists; }
+if ( null === $phase2_saved_return_id ) { unset( $GLOBALS['options']['woocommerce_refund_returns_page_id'] ); } else { $GLOBALS['options']['woocommerce_refund_returns_page_id'] = $phase2_saved_return_id; }
+if ( null !== $phase2_saved_query ) { $GLOBALS['query_kind'] = $phase2_saved_query; }
+if ( null !== $phase2_saved_page ) { $GLOBALS['is_page'] = $phase2_saved_page; }
+if ( null !== $phase2_saved_queried_id ) { $GLOBALS['queried_object_id'] = $phase2_saved_queried_id; }
+if ( isset( $GLOBALS['wc_get_products_handler'] ) ) { $GLOBALS['product_query_handler'] = $GLOBALS['wc_get_products_handler']; unset( $GLOBALS['wc_get_products_handler'] ); }
+update_test_settings( $phase2_saved_settings );
+
 $_POST = $phase_old_post;
 if ( null === $phase_old_settings ) { unset($GLOBALS['options'][ JLUXE_SETTINGS_OPTION ]); } else { $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = $phase_old_settings; }
 $GLOBALS['wc'] = $phase_old_wc;

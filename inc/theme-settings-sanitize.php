@@ -1481,6 +1481,30 @@ function jluxe_verification_meta_tags_text( $tags ): string {
 }
 
 function jluxe_sanitize_seo( array $posted, array $defaults ): array {
+	$allowed_subtypes = array( '', 'HomeGoodsStore', 'JewelryStore', 'ClothingStore', 'ElectronicsStore', 'HardwareStore', 'Store' );
+	$subtype = isset( $posted['store_schema_subtype'] ) && is_scalar( $posted['store_schema_subtype'] ) ? sanitize_text_field( (string) $posted['store_schema_subtype'] ) : (string) ( $defaults['store_schema_subtype'] ?? '' );
+	if ( ! in_array( $subtype, $allowed_subtypes, true ) ) { $subtype = ''; }
+	$raw_same_as = $posted['entity_same_as_urls'] ?? ( $defaults['entity_same_as_urls'] ?? array() );
+	$raw_same_as = is_array( $raw_same_as ) ? $raw_same_as : ( is_string( $raw_same_as ) ? preg_split( '/\r\n|\r|\n/', $raw_same_as ) : array() );
+	$same_as = array();
+	foreach ( array_slice( (array) $raw_same_as, 0, 100 ) as $raw_url ) {
+		if ( ! is_scalar( $raw_url ) ) { continue; }
+		$url = esc_url_raw( trim( (string) $raw_url ), array( 'http', 'https' ) );
+		$parts = $url ? wp_parse_url( $url ) : false;
+		if ( ! is_array( $parts ) || ! in_array( strtolower( (string) ( $parts['scheme'] ?? '' ) ), array( 'http', 'https' ), true ) || empty( $parts['host'] ) ) { continue; }
+		if ( ! in_array( $url, $same_as, true ) ) { $same_as[] = $url; }
+		if ( count( $same_as ) >= 20 ) { break; }
+	}
+	$allowed_days = array( 'Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday' );
+	$raw_days = $posted['opening_hours_days'] ?? ( $defaults['opening_hours_days'] ?? array() );
+	$raw_days = is_array( $raw_days ) ? $raw_days : array();
+	$opening_days = array_values( array_intersect( $allowed_days, array_unique( array_map( 'sanitize_text_field', array_filter( $raw_days, 'is_scalar' ) ) ) ) );
+	$clean_time = static function ( $value ): string {
+		$value = is_scalar( $value ) ? trim( (string) $value ) : '';
+		return preg_match( '/^(?:[01]\\d|2[0-3]):[0-5]\\d$/', $value ) ? $value : '';
+	};
+	$opening_opens = $clean_time( $posted['opening_hours_opens'] ?? ( $defaults['opening_hours_opens'] ?? '' ) );
+	$opening_closes = $clean_time( $posted['opening_hours_closes'] ?? ( $defaults['opening_hours_closes'] ?? '' ) );
 	return array(
 		'default_meta_title'        => isset( $posted['default_meta_title'] ) ? sanitize_text_field( $posted['default_meta_title'] ) : '',
 		'default_meta_description'  => isset( $posted['default_meta_description'] ) ? sanitize_textarea_field( $posted['default_meta_description'] ) : '',
@@ -1491,6 +1515,13 @@ function jluxe_sanitize_seo( array $posted, array $defaults ): array {
 		'schema_currency_irr_explicit' => array_key_exists( 'schema_currency_irr_explicit', $posted ) ? ! empty( $posted['schema_currency_irr_explicit'] ) : ! empty( $defaults['schema_currency_irr_explicit'] ),
 		'return_policy_days'        => max( 0, min( 90, isset( $posted['return_policy_days'] ) && is_scalar( $posted['return_policy_days'] ) ? absint( $posted['return_policy_days'] ) : absint( $defaults['return_policy_days'] ?? 7 ) ) ),
 		'default_shipping_rate'     => ( isset( $posted['default_shipping_rate'] ) && is_scalar( $posted['default_shipping_rate'] ) && '' !== trim( (string) $posted['default_shipping_rate'] ) && is_numeric( $posted['default_shipping_rate'] ) && (float) $posted['default_shipping_rate'] >= 0 ) ? (string) ( 0 + (float) $posted['default_shipping_rate'] ) : '',
+		'store_schema_subtype'      => $subtype,
+		'entity_same_as_urls'       => $same_as,
+		'opening_hours_days'        => $opening_days,
+		'opening_hours_opens'       => $opening_opens,
+		'opening_hours_closes'      => $opening_closes,
+		'robots_crawl_budget_enabled' => array_key_exists( 'robots_crawl_budget_enabled', $posted ) ? ! empty( $posted['robots_crawl_budget_enabled'] ) : ! empty( $defaults['robots_crawl_budget_enabled'] ),
+		'robots_ai_search_allow'    => array_key_exists( 'robots_ai_search_allow', $posted ) ? ! empty( $posted['robots_ai_search_allow'] ) : ! empty( $defaults['robots_ai_search_allow'] ),
 		'torob_emalls_meta_enabled' => array_key_exists( 'torob_emalls_meta_enabled', $posted ) ? ! empty( $posted['torob_emalls_meta_enabled'] ) : ! empty( $defaults['torob_emalls_meta_enabled'] ),
 		'auto_image_alt'            => array_key_exists( 'auto_image_alt', $posted ) ? ! empty( $posted['auto_image_alt'] ) : ! empty( $defaults['auto_image_alt'] ),
 		'rankmath_sync_custom_data' => array_key_exists( 'rankmath_sync_custom_data', $posted ) ? ! empty( $posted['rankmath_sync_custom_data'] ) : ! empty( $defaults['rankmath_sync_custom_data'] ),

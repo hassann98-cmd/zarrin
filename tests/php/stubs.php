@@ -36,6 +36,7 @@ function do_action(...$a){$hook=(string)($a[0]??'');$GLOBALS['fired'][]=$hook;if
 function wp_footer(){do_action('wp_footer');}
 function apply_filters($hook,$value,...$a){$GLOBALS['filtered'][]=$hook; return isset($GLOBALS['test_filters'][$hook]) ? $GLOBALS['test_filters'][$hook]($value,...$a) : $value;}
 function get_bloginfo($k){if('language'===$k)return $GLOBALS['blog_language']??'fa-IR';if('charset'===$k)return 'UTF-8';return 'Audit shop';}
+function number_format_i18n($number,$decimals=0){return number_format((float)$number,(int)$decimals,'.',',');}
 function home_url($p=''){return 'https://shop.test/store' . ($p ? '/'.ltrim($p,'/') : '');}
 function __($s,...$a){return $s;}
 function get_option($k,$default=false){
@@ -582,6 +583,7 @@ class FakeWpdb {
  function get_charset_collate(){return '';}
  function get_var($prepared){
   [$sql,$args]=unserialize($prepared);
+  if(strpos($sql,'SHOW TABLES LIKE')===0)return !empty($GLOBALS['llms_lookup_table_exists'])?(string)($args[0]??''):null;
   if(strpos($sql,'SELECT option_value')===0)return isset($GLOBALS['options'][$args[0]])?maybe_serialize($GLOBALS['options'][$args[0]]):null;
   if(strpos($sql,'SELECT id FROM wp_jluxe_stock_alerts')===0){
    if(!empty($GLOBALS['stock_alert_db_error']))return false;
@@ -605,6 +607,11 @@ class FakeWpdb {
   if($table!=='wp_jluxe_stock_alerts')return false;
   foreach($GLOBALS['stock_alert_rows']??[] as $row){if($row['product_id']===$data['product_id']&&$row['variation_id']===$data['variation_id']&&$row['phone_hash']===$data['phone_hash'])return false;}
   $id=count($GLOBALS['stock_alert_rows']??[])+1;$GLOBALS['stock_alert_rows'][$id]=array_merge(['id'=>$id],$data);return 1;
+ }
+ function get_col($prepared){
+  [$sql,$args]=unserialize($prepared);
+  if(strpos($sql,'SELECT l.product_id FROM wp_wc_product_meta_lookup')===0){$GLOBALS['llms_bestseller_sql']=$sql;return (array)($GLOBALS['llms_bestseller_ids']??[]);}
+  throw new RuntimeException('Unexpected SQL column read: '.$sql);
  }
  function get_results($prepared,$output=null){
   [$sql,$args]=unserialize($prepared);

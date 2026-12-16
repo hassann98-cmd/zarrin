@@ -3137,6 +3137,37 @@ function jluxe_render_advanced_page(): void {
 								<p class="description">اگر خالی بماند نرخ ساختگی چاپ نمی‌شود؛ فقط برای کالاهایی که قیمتشان به حد نصاب ارسال رایگان ووکامرس برسد، مقدار ۰ ثبت می‌شود. مبلغ به واحد پول فروشگاه است.</p></td>
 						</tr>
 						<tr>
+							<th scope="row"><label for="jluxe-store-schema-subtype">نوع فروشگاه در Entity اسکیما</label></th>
+							<td>
+								<?php $store_subtype_labels = array( '' => 'پیش‌فرض (فروشگاه آنلاین)', 'HomeGoodsStore' => 'فروشگاه لوازم خانه و آشپزخانه — HomeGoodsStore', 'JewelryStore' => 'فروشگاه نقره، طلا و زیورآلات — JewelryStore', 'ClothingStore' => 'فروشگاه پوشاک — ClothingStore', 'ElectronicsStore' => 'فروشگاه لوازم الکترونیکی — ElectronicsStore', 'HardwareStore' => 'فروشگاه ابزار و یراق — HardwareStore', 'Store' => 'فروشگاه عمومی — Store' ); ?>
+								<select id="jluxe-store-schema-subtype" name="seo[store_schema_subtype]">
+									<?php foreach ( $store_subtype_labels as $subtype_value => $subtype_label ) : ?><option value="<?php echo esc_attr( $subtype_value ); ?>" <?php selected( $seo['store_schema_subtype'] ?? '', $subtype_value ); ?>><?php echo esc_html( $subtype_label ); ?></option><?php endforeach; ?>
+								</select>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="jluxe-entity-same-as">پروفایل‌ها و مراجع رسمی فروشگاه</label></th>
+							<td><textarea id="jluxe-entity-same-as" name="seo[entity_same_as_urls]" rows="5" class="large-text code" dir="ltr" placeholder="https://torob.com/...&#10;https://emalls.ir/..." ><?php echo esc_textarea( implode( "\n", (array) ( $seo['entity_same_as_urls'] ?? array() ) ) ); ?></textarea><p class="description">هر نشانی کامل HTTP یا HTTPS را در یک خط بنویسید؛ مانند صفحهٔ ترب، ایمالز، باسلام، اینماد یا نقشهٔ فروشگاه. حداکثر ۲۰ لینک معتبر ذخیره می‌شود.</p></td>
+						</tr>
+						<tr>
+							<th scope="row">ساعت کاری فروشگاه در اسکیما (اختیاری)</th>
+							<td>
+								<?php $opening_day_labels = array( 'Saturday' => 'شنبه', 'Sunday' => 'یکشنبه', 'Monday' => 'دوشنبه', 'Tuesday' => 'سه‌شنبه', 'Wednesday' => 'چهارشنبه', 'Thursday' => 'پنجشنبه', 'Friday' => 'جمعه' ); ?>
+								<div class="jluxe-opening-hours-days"><?php foreach ( $opening_day_labels as $day_key => $day_label ) : ?><label style="display:inline-block;margin-inline-end:12px"><input type="checkbox" name="seo[opening_hours_days][]" value="<?php echo esc_attr( $day_key ); ?>" <?php checked( in_array( $day_key, (array) ( $seo['opening_hours_days'] ?? array() ), true ) ); ?> /> <?php echo esc_html( $day_label ); ?></label><?php endforeach; ?></div>
+								<label>از <input type="time" name="seo[opening_hours_opens]" value="<?php echo esc_attr( (string) ( $seo['opening_hours_opens'] ?? '' ) ); ?>" /></label>
+								<label>تا <input type="time" name="seo[opening_hours_closes]" value="<?php echo esc_attr( (string) ( $seo['opening_hours_closes'] ?? '' ) ); ?>" /></label>
+								<p class="description">فقط وقتی حداقل یک روز و هر دو ساعت معتبر ثبت شوند در اسکیما نمایش داده می‌شود؛ ساعت پیش‌فرضی ساخته نمی‌شود.</p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row">بودجهٔ خزش robots.txt</th>
+							<td><input type="hidden" name="seo[robots_crawl_budget_enabled]" value="0" /><label><input type="checkbox" name="seo[robots_crawl_budget_enabled]" value="1" <?php checked( $seo['robots_crawl_budget_enabled'] ?? true ); ?> /> مسدودکردن تله‌های پارامتری فیلتر، مرتب‌سازی و عملیات سبد در robots.txt</label><p class="description">فقط پارامترهای فیلتر ووکامرس محدود می‌شوند؛ فایل‌های استاتیک، تصاویر، CSS/JS و admin-ajax مسدود نمی‌شوند.</p></td>
+			</tr>
+						<tr>
+							<th scope="row">مجوز ربات‌های جستجو و استناد هوش مصنوعی</th>
+							<td><input type="hidden" name="seo[robots_ai_search_allow]" value="0" /><label><input type="checkbox" name="seo[robots_ai_search_allow]" value="1" <?php checked( $seo['robots_ai_search_allow'] ?? true ); ?> /> افزودن Allow: / برای OAI-SearchBot، ChatGPT-User، PerplexityBot و Claude-SearchBot</label></td>
+						</tr>
+						<tr>
 							<th scope="row">مهلت مرجوعی در اسکیما</th>
 								<td><label for="jluxe-return-policy-days">تعداد روزهای مجاز مرجوعی (۰ تا ۹۰؛ صفر یعنی مرجوعی مجاز نیست)</label> <input id="jluxe-return-policy-days" type="number" min="0" max="90" step="1" name="seo[return_policy_days]" value="<?php echo esc_attr( (string) ( $seo['return_policy_days'] ?? 7 ) ); ?>" class="small-text" /></td>
 							</tr>

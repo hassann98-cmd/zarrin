@@ -1233,6 +1233,13 @@ function jluxe_theme_settings_defaults(): array {
 			'schema_currency_irr_explicit' => false,
 			'return_policy_days'        => 7,
 			'default_shipping_rate'     => '',
+			'store_schema_subtype'      => '',
+			'entity_same_as_urls'       => array(),
+			'opening_hours_days'        => array(),
+			'opening_hours_opens'       => '',
+			'opening_hours_closes'      => '',
+			'robots_crawl_budget_enabled' => true,
+			'robots_ai_search_allow'    => true,
 			'torob_emalls_meta_enabled' => true,
 			'auto_image_alt'            => true,
 			'rankmath_sync_custom_data' => true,
@@ -4473,86 +4480,15 @@ function jluxe_schema_telephone( $telephone ): string {
  * second, potentially conflicting Organization entity.
  */
 function jluxe_output_organization_schema(): void {
-	if ( is_admin() || jluxe_seo_plugin_is_active() ) {
-		return;
-	}
-	$settings  = jluxe_get_theme_settings();
-	$site_name = $settings['identity']['site_name'] ?: get_bloginfo( 'name' );
-	$site_url  = home_url( '/' );
-
-	$markup = array(
-		'@context' => 'https://schema.org',
-		'@type'    => array( 'Organization', 'OnlineStore' ),
-		'@id'      => $site_url . '#organization',
-		'name'     => $site_name,
-		'url'      => $site_url,
-	);
-
-	$description = jluxe_seo_plain_text( (string) ( $settings['identity']['short_description'] ?? '' ) );
-	if ( '' !== $description ) {
-		$markup['description'] = $description;
-	}
-
+	if ( is_admin() || jluxe_seo_plugin_is_active() ) { return; }
+	$settings = jluxe_get_theme_settings();
+	$site_name = trim( (string) ( $settings['identity']['site_name'] ?? '' ) ) ?: get_bloginfo( 'name' );
+	$site_url = home_url( '/' );
+	$markup = array( '@context' => 'https://schema.org', '@type' => array( 'Organization', 'OnlineStore' ), '@id' => $site_url . '#organization', 'name' => $site_name, 'url' => $site_url );
 	$logo_url = function_exists( 'jluxe_get_logo_url' ) ? jluxe_get_logo_url() : '';
-	if ( $logo_url ) {
-		$markup['logo'] = array(
-			'@type' => 'ImageObject',
-			'@id'   => $logo_url . '#logo',
-			'url'   => $logo_url,
-		);
-	}
-
-	$phones = array_filter(
-		array_unique(
-				array_map(
-					'jluxe_schema_telephone',
-					array( $settings['contact']['phone'] ?? '', $settings['contact']['phone_secondary'] ?? '' )
-				)
-		)
-	);
-	$email   = sanitize_email( (string) ( $settings['contact']['email'] ?? '' ) );
-	$contact = array( '@type' => 'ContactPoint', 'contactType' => 'customer service' );
-	if ( ! empty( $phones ) ) {
-		$contact['telephone'] = 1 === count( $phones ) ? reset( $phones ) : array_values( $phones );
-	}
-	if ( is_email( $email ) ) {
-		$contact['email'] = $email;
-	}
-	if ( count( $contact ) > 2 ) {
-		$contact['availableLanguage'] = array( 'Persian', 'fa' );
-		$support_hours = jluxe_seo_plain_text( (string) ( $settings['footer']['support_hours'] ?? '' ) );
-		if ( '' !== $support_hours ) { $contact['description'] = $support_hours; }
-		$markup['contactPoint'] = $contact;
-	}
-
-	$address = jluxe_seo_plain_text( (string) ( $settings['contact']['address'] ?? '' ) );
-	if ( '' !== $address ) {
-		// Only the entered public address is emitted; no city, region or country is inferred.
-		$markup['address'] = array(
-			'@type'         => 'PostalAddress',
-			'streetAddress' => $address,
-			'addressCountry' => 'IR',
-		);
-	}
-	$markup['areaServed'] = array( '@type' => 'Country', 'name' => 'IR' );
-
-	$same_as = array();
-	foreach ( (array) ( $settings['social'] ?? array() ) as $row ) {
-		if ( ! empty( $row['enabled'] ) && ! empty( $row['url'] ) ) {
-			$url = esc_url_raw( (string) $row['url'] );
-			if ( '' !== $url ) {
-				$same_as[] = $url;
-			}
-		}
-	}
-	if ( ! empty( $same_as ) ) {
-		$markup['sameAs'] = array_values( array_unique( $same_as ) );
-	}
-
-	printf(
-		'<script type="application/ld+json">%s</script>' . "\n",
-		jluxe_jsonld_encode( $markup )
-	);
+	if ( $logo_url ) { $markup['logo'] = array( '@type' => 'ImageObject', '@id' => $logo_url . '#logo', 'url' => $logo_url ); }
+	if ( function_exists( 'jluxe_seo_enrich_organization_node' ) ) { $markup = jluxe_seo_enrich_organization_node( $markup, $settings ); }
+	printf( '<script type="application/ld+json">%s</script>' . "\n", jluxe_jsonld_encode( $markup ) );
 }
 add_action( 'wp_head', 'jluxe_output_organization_schema', 6 );
 
