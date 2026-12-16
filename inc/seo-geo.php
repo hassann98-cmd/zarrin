@@ -436,40 +436,145 @@ function jluxe_seo_product_delivery_schema( WC_Product $product ): ?array {
 	);
 }
 
-/** Enrich Offer nodes (never AggregateOffer) with valid return, shipping and price validity data. */
-function jluxe_seo_enrich_offer_data( $offers, WC_Product $product, array $policy ): array {
+/** Resolve an actual configured WooCommerce shipping charge for the product. */
+function jluxe_seo_resolve_shipping_rate_schema( WC_Product $product, array $seo_settings ): ?array {
+	$price = $product->get_price();
+	static $free_shipping_rules = null;
+	if ( null === $free_shipping_rules ) {
+		$free_shipping_rules = array();
+		if ( class_exists( 'WC_Shipping_Zones' ) && method_exists( 'WC_Shipping_Zones', 'get_zones' ) ) {
+			$zone_objects = array();
+			foreach ( (array) WC_Shipping_Zones::get_zones() as $zone ) {
+				if ( $zone instanceof WC_Shipping_Zone ) { $zone_objects[] = $zone; }
+				elseif ( is_array( $zone ) && isset( $zone['zone_id'] ) && method_exists( 'WC_Shipping_Zones', 'get_zone' ) ) { $zone_objects[] = WC_Shipping_Zones::get_zone( absint( $zone['zone_id'] ) ); }
+			}
+			if ( method_exists( 'WC_Shipping_Zones', 'get_zone' ) ) { $zone_objects[] = WC_Shipping_Zones::get_zone( 0 ); }
+			foreach ( $zone_objects as $zone ) {
+				if ( ! $zone instanceof WC_Shipping_Zone || ! method_exists( $zone, 'get_shipping_methods' ) ) { continue; }
+				foreach ( (array) $zone->get_shipping_methods( true ) as $method ) {
+					if ( ! is_object( $method ) || 'free_shipping' !== ( $method->id ?? '' ) || 'yes' !== ( $method->enabled ?? '' ) ) { continue; }
+					$settings = isset( $method->instance_settings ) && is_array( $method->instance_settings ) ? $method->instance_settings : array();
+					if ( empty( $settings ) && method_exists( $method, 'get_option' ) ) { $settings = array( 'requires' => $method->get_option( 'requires', '' ), 'min_amount' => $method->get_option( 'min_amount', '' ) ); }
+					$free_shipping_rules[] = array( (string) ( $settings['requires'] ?? '' ), $settings['min_amount'] ?? '' );
+				}
+			}
+		}
+	}
+	if ( is_numeric( $price ) ) {
+		foreach ( $free_shipping_rules as $rule ) {
+			if ( '' === $rule[0] || ( 'min_amount' === $rule[0] && is_numeric( $rule[1] ) && (float) $price >= (float) $rule[1] ) ) {
+				$amount = 0.0;
+				$currency = function_exists( 'get_woocommerce_currency' ) ? (string) get_woocommerce_currency() : '';
+				if ( ! empty( $seo_settings['schema_currency_irr'] ) && 'IRT' === $currency ) { $amount *= 10; $currency = 'IRR'; }
+				return array( '@type' => 'MonetaryAmount', 'value' => $amount, 'currency' => $currency );
+			}
+		}
+	}
+	$default = $seo_settings['default_shipping_rate'] ?? '';
+	if ( ! is_scalar( $default ) || '' === trim( (string) $default ) || ! is_numeric( $default ) || (float) $default < 0 ) { return null; }
+	$amount = (float) $default;
+	$currency = function_exists( 'get_woocommerce_currency' ) ? (string) get_woocommerce_currency() : '';
+	if ( ! empty( $seo_settings['schema_currency_irr'] ) && 'IRT' === $currency ) { $amount *= 10; $currency = 'IRR'; }
+	return array( '@type' => 'MonetaryAmount', 'value' => $amount, 'currency' => $currency );
+}
+
+/** Build bounded Offer nodes for published, priced variations without triggering stock/visibility hooks. */
+function jluxe_seo_build_variation_offer_nodes( WC_Product $product, array $policy, array $seo_settings ): array {
+	if ( ! $product->is_type( 'variable' ) || ! method_exists( $product, 'get_children' ) ) { return array(); }
+	$nodes = array();
+	$currency = function_exists( 'get_woocommerce_currency' ) ? (string) get_woocommerce_currency() : 'IRT';
+	foreach ( array_slice( (array) $product->get_children(), 0, 30 ) as $variation_id ) {
+		$variation_id = absint( $variation_id );
+		$variation = wc_get_product( $variation_id );
+		if ( ! $variation instanceof WC_Product_Variation || 'publish' !== $variation->get_status() ) { continue; }
+		$price = $variation->get_price();
+		if ( '' === $price || ! is_numeric( $price ) || (float) $price < 0 ) { continue; }
+		$stock = function_exists( 'jluxe_variation_raw_is_in_stock' ) ? jluxe_variation_raw_is_in_stock( $variation_id, (int) $product->get_id(), $variation ) : $variation->is_in_stock();
+		$stock_status = method_exists( $variation, 'get_stock_status' ) ? $variation->get_stock_status() : '';
+		$availability = 'onbackorder' === $stock_status ? 'https://schema.org/PreOrder' : ( $stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' );
+		$schema_price = (float) $price;
+		$schema_currency = $currency;
+		if ( ! empty( $seo_settings['schema_currency_irr'] ) && 'IRT' === $schema_currency ) { $schema_price *= 10; $schema_currency = 'IRR'; }
+		$url = (string) get_permalink( $product->get_id() );
+		$attributes = method_exists( $variation, 'get_variation_attributes' ) ? (array) $variation->get_variation_attributes() : array();
+		if ( $attributes && function_exists( 'add_query_arg' ) ) { $url = add_query_arg( array_filter( $attributes, 'is_scalar' ), $url ); }
+		$offer = array( '@type' => 'Offer', 'price' => $schema_price, 'priceCurrency' => $schema_currency, 'availability' => $availability, 'url' => $url );
+		$sku = trim( (string) $variation->get_sku() );
+		if ( '' !== $sku && ( ! function_exists( 'wc_get_product_id_by_sku' ) || (int) wc_get_product_id_by_sku( $sku ) === $variation_id ) ) { $offer['sku'] = $sku; }
+		$offer['hasMerchantReturnPolicy'] = $policy;
+		$shipping = array( '@type' => 'OfferShippingDetails', 'shippingDestination' => array( '@type' => 'DefinedRegion', 'addressCountry' => 'IR' ) );
+		$rate = jluxe_seo_resolve_shipping_rate_schema( $variation, $seo_settings );
+		if ( $rate ) { $shipping['shippingRate'] = $rate; }
+		$delivery = jluxe_seo_product_delivery_schema( $product );
+		if ( $delivery ) { $shipping['deliveryTime'] = $delivery; }
+		$offer['shippingDetails'] = $shipping;
+		$sale_to = $variation->get_date_on_sale_to();
+		$offer['priceValidUntil'] = ( $variation->is_on_sale() && $sale_to instanceof WC_DateTime ) ? $sale_to->date( 'Y-m-d' ) : gmdate( 'Y-m-d', strtotime( '+6 months' ) );
+		$nodes[] = $offer;
+	}
+	return $nodes;
+}
+
+/** Enrich Offer/AggregateOffer nodes with truthful return, shipping and price validity data. */
+function jluxe_seo_enrich_offer_data( $offers, WC_Product $product, array $policy, array $seo_settings = array() ): array {
 	if ( ! is_array( $offers ) ) { return array(); }
 	$is_list = empty( $offers ) || array_keys( $offers ) === range( 0, count( $offers ) - 1 );
 	if ( $is_list ) {
-		foreach ( $offers as $index => $offer ) {
-			if ( is_array( $offer ) ) { $offers[ $index ] = jluxe_seo_enrich_offer_data( $offer, $product, $policy ); }
-		}
+		foreach ( $offers as $index => $offer ) { if ( is_array( $offer ) ) { $offers[ $index ] = jluxe_seo_enrich_offer_data( $offer, $product, $policy, $seo_settings ); } }
 		return $offers;
 	}
 	$type = $offers['@type'] ?? '';
 	$is_aggregate = 'AggregateOffer' === $type || ( is_array( $type ) && in_array( 'AggregateOffer', $type, true ) );
 	if ( $is_aggregate ) {
-		if ( isset( $offers['offers'] ) && is_array( $offers['offers'] ) ) { $offers['offers'] = jluxe_seo_enrich_offer_data( $offers['offers'], $product, $policy ); }
+		$offers['hasMerchantReturnPolicy'] = array_merge( is_array( $offers['hasMerchantReturnPolicy'] ?? null ) ? $offers['hasMerchantReturnPolicy'] : array(), $policy );
+		$shipping = is_array( $offers['shippingDetails'] ?? null ) ? $offers['shippingDetails'] : array( '@type' => 'OfferShippingDetails', 'shippingDestination' => array( '@type' => 'DefinedRegion', 'addressCountry' => 'IR' ) );
+		if ( empty( $shipping['shippingRate'] ) ) { $rate = jluxe_seo_resolve_shipping_rate_schema( $product, $seo_settings ); if ( $rate ) { $shipping['shippingRate'] = $rate; } }
+		$delivery = jluxe_seo_product_delivery_schema( $product );
+		if ( $delivery && empty( $shipping['deliveryTime'] ) ) { $shipping['deliveryTime'] = $delivery; }
+		$offers['shippingDetails'] = $shipping;
+		if ( $product->is_type( 'variable' ) && ( empty( $offers['offers'] ) || ! is_array( $offers['offers'] ) ) ) {
+			$offers['offers'] = jluxe_seo_build_variation_offer_nodes( $product, $policy, $seo_settings );
+		} elseif ( isset( $offers['offers'] ) && is_array( $offers['offers'] ) ) { $offers['offers'] = jluxe_seo_enrich_offer_data( $offers['offers'], $product, $policy, $seo_settings ); }
 		return $offers;
 	}
-	if ( ! empty( $offers['offers'] ) && is_array( $offers['offers'] ) ) { $offers['offers'] = jluxe_seo_enrich_offer_data( $offers['offers'], $product, $policy ); }
+	if ( ! empty( $offers['offers'] ) && is_array( $offers['offers'] ) ) { $offers['offers'] = jluxe_seo_enrich_offer_data( $offers['offers'], $product, $policy, $seo_settings ); }
 	$is_offer = 'Offer' === $type || isset( $offers['price'] ) || isset( $offers['priceCurrency'] );
 	if ( ! $is_offer ) { return $offers; }
-	$existing_policy = is_array( $offers['hasMerchantReturnPolicy'] ?? null ) ? $offers['hasMerchantReturnPolicy'] : array();
-	$offers['hasMerchantReturnPolicy'] = array_merge( $existing_policy, $policy );
-	if ( empty( $offers['shippingDetails'] ) ) {
-		$shipping = array( '@type' => 'OfferShippingDetails', 'shippingDestination' => array( '@type' => 'DefinedRegion', 'addressCountry' => 'IR' ) );
-		$delivery = jluxe_seo_product_delivery_schema( $product );
-		if ( $delivery ) { $shipping['deliveryTime'] = $delivery; }
-		$offers['shippingDetails'] = $shipping;
-	}
+	$offers['hasMerchantReturnPolicy'] = array_merge( is_array( $offers['hasMerchantReturnPolicy'] ?? null ) ? $offers['hasMerchantReturnPolicy'] : array(), $policy );
+	$shipping = is_array( $offers['shippingDetails'] ?? null ) ? $offers['shippingDetails'] : array( '@type' => 'OfferShippingDetails', 'shippingDestination' => array( '@type' => 'DefinedRegion', 'addressCountry' => 'IR' ) );
+	if ( empty( $shipping['shippingRate'] ) ) { $rate = jluxe_seo_resolve_shipping_rate_schema( $product, $seo_settings ); if ( $rate ) { $shipping['shippingRate'] = $rate; } }
+	$delivery = jluxe_seo_product_delivery_schema( $product );
+	if ( $delivery && empty( $shipping['deliveryTime'] ) ) { $shipping['deliveryTime'] = $delivery; }
+	$offers['shippingDetails'] = $shipping;
 	if ( empty( $offers['priceValidUntil'] ) ) {
 		$sale_to = $product->get_date_on_sale_to();
-		$offers['priceValidUntil'] = ( $product->is_on_sale() && $sale_to instanceof WC_DateTime )
-			? $sale_to->date( 'Y-m-d' )
-			: gmdate( 'Y-m-d', strtotime( '+6 months' ) );
+		$offers['priceValidUntil'] = ( $product->is_on_sale() && $sale_to instanceof WC_DateTime ) ? $sale_to->date( 'Y-m-d' ) : gmdate( 'Y-m-d', strtotime( '+6 months' ) );
 	}
 	return $offers;
+}
+
+/** Extract a product GTIN from WooCommerce's native field, falling back to legacy theme metadata. */
+function jluxe_seo_extract_product_gtin( WC_Product $product ): array {
+	$value = method_exists( $product, 'get_global_unique_id' ) ? (string) $product->get_global_unique_id() : '';
+	if ( '' === trim( $value ) ) { $value = (string) get_post_meta( (int) $product->get_id(), '_jluxe_product_gtin', true ); }
+	$value = strtr( trim( $value ), array( '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9' ) );
+	$value = preg_replace( '/[\s\-‐‑‒–—]+/u', '', $value );
+	if ( '' === $value ) { return array(); }
+	$key = ctype_digit( $value ) ? ( array( 8 => 'gtin8', 12 => 'gtin12', 13 => 'gtin13', 14 => 'gtin14' )[ strlen( $value ) ] ?? 'gtin' ) : 'gtin';
+	return array( $key => $value );
+}
+
+/** Build a VideoObject only when both the real media URL and required thumbnail exist. */
+function jluxe_seo_build_product_video_schema( WC_Product $product ): ?array {
+	$video = function_exists( 'jluxe_product_gallery_video' ) ? jluxe_product_gallery_video( (int) $product->get_id() ) : ( function_exists( 'jluxe_get_product_gallery_video' ) ? jluxe_get_product_gallery_video( (int) $product->get_id() ) : null );
+	if ( ! is_array( $video ) || empty( $video['video_url'] ) || empty( $video['poster_url'] ) ) { return null; }
+	$url = (string) get_permalink( $product->get_id() );
+	$name = wp_strip_all_tags( $product->get_name() );
+	$description = function_exists( 'jluxe_seo_plain_text' ) ? jluxe_seo_plain_text( (string) ( $product->get_short_description() ?: $name ) ) : $name;
+	$video_id = absint( $video['video_id'] ?? 0 );
+	$upload = $video_id && function_exists( 'get_post_time' ) ? get_post_time( 'c', true, $video_id ) : '';
+	if ( ! $upload ) { $upload = get_post_time( 'c', true, $product->get_id() ); }
+	return array( '@type' => 'VideoObject', '@id' => trailingslashit( $url ) . '#video', 'name' => $name, 'description' => $description, 'thumbnailUrl' => array( esc_url_raw( (string) $video['poster_url'] ) ), 'contentUrl' => esc_url_raw( (string) $video['video_url'] ), 'encodingFormat' => sanitize_mime_type( (string) ( $video['mime'] ?? '' ) ), 'uploadDate' => $upload, 'mainEntityOfPage' => array( '@id' => $url . '#webpage' ) );
 }
 
 /** Enrich a single Schema.org Product entity with Zarrin specifications, brand, badges, and ISO currency option. */
@@ -496,6 +601,12 @@ function jluxe_seo_enrich_product_node( array $node, WC_Product $product, array 
 		if ( is_string( $node['brand'] ?? null ) && '' !== $node['brand'] ) { $node['brand'] = array( '@type' => 'Brand', 'name' => $node['brand'], 'url' => $brand_url ); }
 		elseif ( is_array( $node['brand'] ?? null ) && empty( $node['brand']['url'] ) ) { $node['brand']['url'] = $brand_url; }
 	}
+
+	$has_gtin = false;
+	foreach ( array( 'gtin', 'gtin8', 'gtin12', 'gtin13', 'gtin14' ) as $gtin_key ) { if ( ! empty( $node[ $gtin_key ] ) ) { $has_gtin = true; break; } }
+	if ( ! $has_gtin ) { $node = array_merge( $node, jluxe_seo_extract_product_gtin( $product ) ); }
+	$mpn = trim( (string) get_post_meta( (int) $product->get_id(), '_jluxe_product_mpn', true ) );
+	if ( '' !== $mpn && empty( $node['mpn'] ) ) { $node['mpn'] = sanitize_text_field( $mpn ); }
 
 	$sku = trim( (string) $product->get_sku() );
 	if ( '' !== $sku && empty( $node['sku'] ) ) {
@@ -528,7 +639,7 @@ function jluxe_seo_enrich_product_node( array $node, WC_Product $product, array 
 		}
 		$returns_url = jluxe_seo_get_returns_page_url();
 		if ( '' !== $returns_url ) { $policy['url'] = $returns_url; }
-		$node['offers'] = jluxe_seo_enrich_offer_data( $node['offers'], $product, $policy );
+		$node['offers'] = jluxe_seo_enrich_offer_data( $node['offers'], $product, $policy, $seo_settings );
 	}
 
 	return $node;
@@ -543,32 +654,51 @@ function jluxe_seo_marketplace_raw_price( $price ): string {
 	return $value;
 }
 
+/** Return the explicit warranty copy or the actual enabled trust badge labels. */
+function jluxe_seo_get_product_guarantee_text( WC_Product $product ): string {
+	$text = trim( (string) get_post_meta( (int) $product->get_id(), '_jluxe_guarantee_text', true ) );
+	if ( '' !== $text ) { return sanitize_text_field( $text ); }
+	$badges = function_exists( 'jluxe_get_product_trust_badges' ) ? jluxe_get_product_trust_badges( (int) $product->get_id() ) : array();
+	$labels = array();
+	foreach ( (array) $badges as $badge ) { if ( is_array( $badge ) && ! empty( $badge['label'] ) ) { $labels[] = sanitize_text_field( (string) $badge['label'] ); } }
+	return implode( ' + ', array_unique( $labels ) );
+}
+
+/** Detect the official Torob integration's wp_head metadata callback. */
+function jluxe_seo_torob_plugin_outputs_meta(): bool {
+	$active = class_exists( 'Torob_Woocommerce' ) || class_exists( 'Torob_Woocommerce_Plugin' ) || function_exists( 'torob_meta_tags' ) || function_exists( 'torob_woocommerce' );
+	if ( ! $active ) { return false; }
+	if ( function_exists( 'has_action' ) && has_action( 'wp_head', 'torob_meta_tags' ) ) { return true; }
+	global $wp_filter;
+	$callbacks = $wp_filter['wp_head']->callbacks ?? array();
+	foreach ( (array) $callbacks as $priority_callbacks ) { foreach ( (array) $priority_callbacks as $entry ) {
+		$callback = $entry['function'] ?? null;
+		if ( is_array( $callback ) && is_object( $callback[0] ?? null ) && false !== stripos( get_class( $callback[0] ), 'torob' ) ) { return true; }
+		if ( is_array( $callback ) && is_string( $callback[0] ?? null ) && false !== stripos( $callback[0], 'torob' ) ) { return true; }
+		if ( is_string( $callback ) && false !== stripos( $callback, 'torob' ) ) { return true; }
+	} }
+	return false;
+}
+
 /** Select the lowest currently purchasable variation price and its matching regular price. */
 function jluxe_seo_marketplace_product_prices( WC_Product $product ): array {
-	$price = $product->get_price();
-	$regular = $product->get_regular_price();
-	$in_stock = $product->is_in_stock();
-	if ( ! $product->is_type( 'variable' ) || ! method_exists( $product, 'get_children' ) ) {
-		return array( 'price' => $price, 'regular' => $regular, 'in_stock' => $in_stock );
-	}
-	$best_in_stock = null;
-	$best_any = null;
+	$price = $product->get_price(); $regular = $product->get_regular_price();
+	if ( ! $product->is_type( 'variable' ) || ! method_exists( $product, 'get_children' ) ) { return array( 'price' => $price, 'regular' => $regular, 'in_stock' => $product->is_in_stock() ); }
+	$best_in_stock = null; $best_any = null; $default = function_exists( 'jluxe_default_variation_pick' ) ? jluxe_default_variation_pick( $product ) : array();
+	$default_match = null;
 	foreach ( (array) $product->get_children() as $variation_id ) {
-		$variation = wc_get_product( absint( $variation_id ) );
-		if ( ! $variation instanceof WC_Product_Variation ) { continue; }
-		if ( 'publish' !== $variation->get_status() ) { continue; }
-		$variation_price = $variation->get_price();
-		if ( '' === $variation_price || ! is_numeric( $variation_price ) ) { continue; }
-		$row = array( 'price' => $variation_price, 'regular' => $variation->get_regular_price() );
+		$variation_id = absint( $variation_id ); $variation = wc_get_product( $variation_id );
+		if ( ! $variation instanceof WC_Product_Variation || 'publish' !== $variation->get_status() ) { continue; }
+		$variation_price = $variation->get_price(); if ( '' === $variation_price || ! is_numeric( $variation_price ) ) { continue; }
+		$raw_stock = function_exists( 'jluxe_variation_raw_is_in_stock' ) ? jluxe_variation_raw_is_in_stock( $variation_id, (int) $product->get_id(), $variation ) : $variation->is_in_stock();
+		$row = array( 'price' => $variation_price, 'regular' => $variation->get_regular_price(), 'in_stock' => $raw_stock && $variation->is_purchasable() );
 		if ( null === $best_any || (float) $variation_price < (float) $best_any['price'] ) { $best_any = $row; }
-		if ( $variation->is_in_stock() && $variation->is_purchasable() && ( null === $best_in_stock || (float) $variation_price < (float) $best_in_stock['price'] ) ) { $best_in_stock = $row; }
+		if ( $row['in_stock'] && ( null === $best_in_stock || (float) $variation_price < (float) $best_in_stock['price'] ) ) { $best_in_stock = $row; }
+		if ( $default && method_exists( $variation, 'get_variation_attributes' ) && $default === (array) $variation->get_variation_attributes() ) { $default_match = $row; }
 	}
 	$chosen = $best_in_stock ?: $best_any;
-	return array(
-		'price' => $chosen['price'] ?? '',
-		'regular' => $chosen['regular'] ?? '',
-		'in_stock' => null !== $best_in_stock,
-	);
+	if ( $default_match && $default_match['in_stock'] && ( ! $chosen || (float) $default_match['price'] < (float) $chosen['price'] ) ) { $chosen = $default_match; }
+	return array( 'price' => $chosen['price'] ?? '', 'regular' => $chosen['regular'] ?? '', 'in_stock' => ! empty( $chosen['in_stock'] ) );
 }
 
 /** Emit Torob/Emalls product metadata using actual WooCommerce product/variation pricing. */
@@ -584,11 +714,16 @@ function jluxe_output_product_marketplace_meta(): void {
 	$regular_price = jluxe_seo_marketplace_raw_price( $prices['regular'] );
 	$old_price = ( '' !== $regular_price && '' !== $current_price && (float) $regular_price > (float) $current_price ) ? $regular_price : $current_price;
 	$availability = ! empty( $prices['in_stock'] ) ? 'instock' : 'outofstock';
+	$torob_meta_owned = jluxe_seo_torob_plugin_outputs_meta();
+	if ( ! $torob_meta_owned ) {
 	printf( '<meta name="product_id" content="%s">' . "\n", esc_attr( (string) $product->get_id() ) );
 	printf( '<meta name="product_name" content="%s">' . "\n", esc_attr( wp_strip_all_tags( $product->get_name() ) ) );
 	printf( '<meta name="product_price" content="%s">' . "\n", esc_attr( $current_price ) );
 	printf( '<meta name="product_old_price" content="%s">' . "\n", esc_attr( $old_price ) );
 	printf( '<meta name="availability" content="%s">' . "\n", esc_attr( $availability ) );
+	$guarantee = jluxe_seo_get_product_guarantee_text( $product );
+	if ( '' !== $guarantee ) { printf( '<meta name="guarantee" content="%s">' . "\n", esc_attr( $guarantee ) ); }
+	}
 	if ( ! function_exists( 'jluxe_seo_plugin_is_active' ) || ! jluxe_seo_plugin_is_active() ) {
 		$currency = function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'IRT';
 		printf( '<meta property="product:price:amount" content="%s">' . "\n", esc_attr( $current_price ) );
@@ -732,6 +867,8 @@ function jluxe_rankmath_enrich_json_ld( $data, $jsonld = null ) {
 	$product_faq_entities     = array();
 	$page_faq_entities        = array();
 	$has_item_list            = false;
+	$has_video_object         = false;
+	$product_video_schema     = $product ? jluxe_seo_build_product_video_schema( $product ) : null;
 
 	if ( $product ) {
 		$product_faq_entities = jluxe_seo_faq_items_to_schema_entities( jluxe_seo_get_product_merged_faq_items( (int) $product->get_id() ) );
@@ -746,7 +883,8 @@ function jluxe_rankmath_enrich_json_ld( $data, $jsonld = null ) {
 		$product_faq_entities,
 		$page_faq_entities,
 		&$faq_merged_into_existing,
-		&$has_item_list
+		&$has_item_list,
+		&$has_video_object
 	): array {
 		if ( jluxe_seo_entity_has_type( $node, 'Organization' ) || jluxe_seo_entity_has_type( $node, 'LocalBusiness' ) || jluxe_seo_entity_has_type( $node, 'Store' ) ) {
 			$node = $enrich_org( $node );
@@ -774,6 +912,7 @@ function jluxe_rankmath_enrich_json_ld( $data, $jsonld = null ) {
 				$faq_merged_into_existing = true;
 			}
 		}
+		if ( jluxe_seo_entity_has_type( $node, 'VideoObject' ) ) { $has_video_object = true; }
 		if ( jluxe_seo_entity_has_type( $node, 'ItemList' ) ) {
 			$has_item_list = true;
 		}
@@ -792,6 +931,20 @@ function jluxe_rankmath_enrich_json_ld( $data, $jsonld = null ) {
 			}
 		} else {
 			$data[ $key ] = $visit_node( $value );
+		}
+	}
+
+	if ( $product_video_schema && ! $has_video_object ) {
+		$contains_video = static function ( $value ) use ( &$contains_video ): bool {
+			if ( ! is_array( $value ) ) { return false; }
+			if ( jluxe_seo_entity_has_type( $value, 'VideoObject' ) ) { return true; }
+			foreach ( $value as $child ) { if ( is_array( $child ) && $contains_video( $child ) ) { return true; } }
+			return false;
+		};
+		$has_video_object = $contains_video( $data );
+		if ( ! $has_video_object ) {
+			if ( isset( $data['@graph'] ) && is_array( $data['@graph'] ) ) { $data['@graph'][] = $product_video_schema; }
+			else { $data['jluxeVideoObject'] = $product_video_schema; }
 		}
 	}
 
@@ -893,6 +1046,10 @@ function jluxe_output_standalone_page_schemas(): void {
 			);
 			echo '<script type="application/ld+json">' . jluxe_jsonld_encode( $schema ) . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
+	}
+	if ( function_exists( 'is_product' ) && is_product() && function_exists( 'wc_get_product' ) && function_exists( 'jluxe_jsonld_encode' ) ) {
+		$video_product = wc_get_product( get_queried_object_id() );
+		if ( $video_product instanceof WC_Product ) { $video_schema = jluxe_seo_build_product_video_schema( $video_product ); if ( $video_schema ) { $video_schema['@context'] = 'https://schema.org'; echo '<script type="application/ld+json">' . jluxe_jsonld_encode( $video_schema ) . '</script>' . "\n"; } }
 	}
 }
 add_action( 'wp_head', 'jluxe_output_standalone_page_schemas', 24 );

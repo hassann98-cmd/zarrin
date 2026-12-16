@@ -3132,6 +3132,11 @@ function jluxe_render_advanced_page(): void {
 							</td>
 						</tr>
 						<tr>
+							<th scope="row"><label for="jluxe-default-shipping-rate">هزینهٔ ارسال پایه در اسکیما (اختیاری)</label></th>
+							<td><input id="jluxe-default-shipping-rate" type="number" min="0" step="any" name="seo[default_shipping_rate]" value="<?php echo esc_attr( (string) ( $seo['default_shipping_rate'] ?? '' ) ); ?>" class="small-text" />
+								<p class="description">اگر خالی بماند نرخ ساختگی چاپ نمی‌شود؛ فقط برای کالاهایی که قیمتشان به حد نصاب ارسال رایگان ووکامرس برسد، مقدار ۰ ثبت می‌شود. مبلغ به واحد پول فروشگاه است.</p></td>
+						</tr>
+						<tr>
 							<th scope="row">مهلت مرجوعی در اسکیما</th>
 								<td><label for="jluxe-return-policy-days">تعداد روزهای مجاز مرجوعی (۰ تا ۹۰؛ صفر یعنی مرجوعی مجاز نیست)</label> <input id="jluxe-return-policy-days" type="number" min="0" max="90" step="1" name="seo[return_policy_days]" value="<?php echo esc_attr( (string) ( $seo['return_policy_days'] ?? 7 ) ); ?>" class="small-text" /></td>
 							</tr>

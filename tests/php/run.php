@@ -14205,6 +14205,76 @@ $GLOBALS['variation_attributes'] = $invoice_saved_variation_attrs;
 $GLOBALS['taxonomies'] = $invoice_saved_taxonomies;
 $GLOBALS['wc'] = $invoice_saved_wc;
 
+
+// Phase 1 merchant listing, product identifiers, marketplace metadata and video schema regressions.
+$phase1_saved_products = $GLOBALS['products'] ?? array();
+$phase1_saved_meta = $GLOBALS['post_meta'] ?? array();
+$phase1_saved_prices = $GLOBALS['product_prices'] ?? array();
+$phase1_saved_global_ids = $GLOBALS['product_global_unique_ids'] ?? array();
+$phase1_saved_currency = $GLOBALS['currency'] ?? null;
+$phase1_saved_query = $GLOBALS['query_kind'] ?? null;
+$phase1_saved_queried = $GLOBALS['queried_object_id'] ?? null;
+$phase1_saved_actions = $GLOBALS['actions'] ?? array();
+$phase1_defaults = jluxe_theme_settings_defaults();
+check( '' === $phase1_defaults['seo']['default_shipping_rate'] && '1250' === jluxe_sanitize_seo( array( 'default_shipping_rate' => '1250' ), $phase1_defaults['seo'] )['default_shipping_rate'] && '' === jluxe_sanitize_seo( array( 'default_shipping_rate' => '-1' ), $phase1_defaults['seo'] )['default_shipping_rate'], 'R1 shipping schema setting defaults blank and accepts only nonnegative numeric rates' );
+
+$phase1_parent = new WC_Product( 881100 ); $phase1_parent->type = 'variable'; $phase1_parent->children = array( 881101, 881102 );
+$phase1_in = new WC_Product_Variation( 881101 ); $phase1_out = new WC_Product_Variation( 881102 );
+$GLOBALS['products'][881100] = $phase1_parent; $GLOBALS['products'][881101] = $phase1_in; $GLOBALS['products'][881102] = $phase1_out;
+$GLOBALS['product_prices'][881101] = array( 'price' => 120, 'regular' => 150 ); $GLOBALS['product_prices'][881102] = array( 'price' => 100, 'regular' => 140 );
+$GLOBALS['post_meta'][881101] = array( '_stock_status' => 'instock', '_manage_stock' => 'no' );
+$GLOBALS['post_meta'][881102] = array( '_stock_status' => 'outofstock', '_manage_stock' => 'no' );
+$GLOBALS['currency'] = 'IRT';
+$phase1_policy = array( '@type' => 'MerchantReturnPolicy', 'applicableCountry' => 'IR' );
+$phase1_aggregate = jluxe_seo_enrich_product_node( array( '@type' => 'Product', 'offers' => array( '@type' => 'AggregateOffer', 'priceCurrency' => 'IRT', 'offers' => array() ) ), $phase1_parent, array( 'schema_currency_irr' => true, 'default_shipping_rate' => '' ) );
+$phase1_agg = $phase1_aggregate['offers'];
+check( 'Product' === $phase1_aggregate['@type'] && 'AggregateOffer' === $phase1_agg['@type'] && isset( $phase1_agg['hasMerchantReturnPolicy'], $phase1_agg['shippingDetails'] ) && ! isset( $phase1_agg['shippingDetails']['shippingRate'] ) && count( $phase1_agg['offers'] ) === 2 && 1200.0 === $phase1_agg['offers'][0]['price'] && 'IRR' === $phase1_agg['offers'][0]['priceCurrency'] && 'https://schema.org/InStock' === $phase1_agg['offers'][0]['availability'] && 'https://schema.org/OutOfStock' === $phase1_agg['offers'][1]['availability'], 'R1 AggregateOffer preserves the Product type, return/shipping data, omits invented rates and creates bounded variation Offers with IRT-to-IRR prices and truthful stock' );
+$phase1_offer_with_rate = jluxe_seo_enrich_offer_data( array( '@type' => 'Offer', 'price' => 1, 'priceCurrency' => 'IRT' ), $phase1_in, $phase1_policy, array( 'schema_currency_irr' => true, 'default_shipping_rate' => '1250' ) );
+check( 12500.0 === $phase1_offer_with_rate['shippingDetails']['shippingRate']['value'] && 'IRR' === $phase1_offer_with_rate['shippingDetails']['shippingRate']['currency'], 'R1 configured default shipping rate is included as MonetaryAmount in ISO IRR when conversion is enabled' );
+
+$GLOBALS['product_global_unique_ids'][881100] = '۴۰۰۶۳۸۱۳۳۳۹۳۱';
+$GLOBALS['post_meta'][881100]['_jluxe_product_mpn'] = '2022';
+$phase1_gtin = jluxe_seo_enrich_product_node( array( '@type' => 'Product' ), $phase1_parent, array() );
+$GLOBALS['product_global_unique_ids'][881100] = '۱۲۳۴۵۶۷۸';
+$phase1_gtin8 = jluxe_seo_extract_product_gtin( $phase1_parent );
+unset( $GLOBALS['product_global_unique_ids'][881100] ); $GLOBALS['post_meta'][881100]['_jluxe_product_gtin'] = '۰۰۱۲-۳۴۵۶-۷۸۹۰';
+$phase1_legacy_gtin = jluxe_seo_extract_product_gtin( $phase1_parent );
+check( '4006381333931' === ( $phase1_gtin['gtin13'] ?? '' ) && '2022' === ( $phase1_gtin['mpn'] ?? '' ) && '12345678' === ( $phase1_gtin8['gtin8'] ?? '' ) && '001234567890' === ( $phase1_legacy_gtin['gtin12'] ?? '' ), 'R1 native GTINs normalize to gtin13/gtin8, legacy metadata is fallback only, and MPN is injected into Product schema' );
+
+$GLOBALS['post_meta'][881100]['_jluxe_guarantee_text'] = 'ضمانت ۱۸ ماهه';
+check( 'ضمانت ۱۸ ماهه' === jluxe_seo_get_product_guarantee_text( $phase1_parent ), 'R1 explicit custom guarantee text takes priority' );
+unset( $GLOBALS['post_meta'][881100]['_jluxe_guarantee_text'] );
+$GLOBALS['post_meta'][881100]['_jluxe_badge_authenticity'] = 'yes'; $GLOBALS['post_meta'][881100]['_jluxe_badge_warranty'] = 'yes';
+check( 'گارانتی اصالت کالا + کالای دارای ضمانت' === jluxe_seo_get_product_guarantee_text( $phase1_parent ), 'R1 guarantee falls back to the active trust badge labels' );
+$GLOBALS['product_prices'][881101]['regular'] = 100;
+$GLOBALS['query_kind'] = 'product'; $GLOBALS['queried_object_id'] = 881100;
+ob_start(); jluxe_output_product_marketplace_meta(); $phase1_guarantee_output = ob_get_clean();
+check( false !== strpos( $phase1_guarantee_output, 'name="guarantee" content="گارانتی اصالت کالا + کالای دارای ضمانت"' ) && 1 === preg_match( '/<meta name="product_old_price" content="[0-9]+">/', $phase1_guarantee_output ), 'R1 guarantee metadata uses the active badges and old-price output remains plain numeric even when it is not greater than current price' );
+if ( ! function_exists( 'torob_meta_tags' ) ) { function torob_meta_tags() {} }
+if ( ! class_exists( 'Torob_Woocommerce' ) ) { class Torob_Woocommerce {} }
+$GLOBALS['actions'] = array(); add_action( 'wp_head', 'torob_meta_tags', 10 );
+$GLOBALS['query_kind'] = 'product'; $GLOBALS['queried_object_id'] = 881100;
+ob_start(); jluxe_output_product_marketplace_meta(); $phase1_torob_output = ob_get_clean();
+check( jluxe_seo_torob_plugin_outputs_meta() && false === strpos( $phase1_torob_output, 'name="product_id"' ) && false === strpos( $phase1_torob_output, 'name="guarantee"' ) && false !== strpos( $phase1_torob_output, 'product:price:amount' ), 'R1 official Torob wp_head integration suppresses duplicate marketplace metadata while standalone OpenGraph price tags remain' );
+
+$GLOBALS['post_meta'][881100]['_jluxe_product_video_id'] = 881110; $GLOBALS['post_meta'][881100]['_jluxe_product_video_poster_id'] = 881111;
+$GLOBALS['post_types'][881110] = 'attachment'; $GLOBALS['attachment_mimes'][881110] = 'video/mp4'; $GLOBALS['attachment_urls'][881110] = 'https://shop.test/video.mp4'; $GLOBALS['attachment_mimes'][881111] = 'image/jpeg'; $GLOBALS['attachment_image_urls'][881111] = array( 'large' => 'https://shop.test/poster.jpg' );
+$phase1_video = jluxe_seo_build_product_video_schema( $phase1_parent );
+$phase1_rankmath = jluxe_rankmath_enrich_json_ld( array( '@graph' => array( array( '@type' => 'Product' ) ) ) );
+$phase1_video_count = count( array_filter( $phase1_rankmath['@graph'], static fn( $entity ) => is_array( $entity ) && jluxe_seo_entity_has_type( $entity, 'VideoObject' ) ) );
+$phase1_rankmath_again = jluxe_rankmath_enrich_json_ld( array( '@graph' => array( $phase1_video ) ) );
+$phase1_video_count_again = count( array_filter( $phase1_rankmath_again['@graph'], static fn( $entity ) => is_array( $entity ) && jluxe_seo_entity_has_type( $entity, 'VideoObject' ) ) );
+check( is_array( $phase1_video ) && 'VideoObject' === $phase1_video['@type'] && isset( $phase1_video['thumbnailUrl'][0], $phase1_video['uploadDate'] ) && 1 === $phase1_video_count && 1 === $phase1_video_count_again, 'R1 valid media and poster create one VideoObject in Rank Math graph without duplicates' );
+ob_start(); jluxe_output_standalone_page_schemas(); $phase1_standalone_video = ob_get_clean();
+check( 1 === substr_count( $phase1_standalone_video, '"@type":"VideoObject"' ), 'R1 standalone mode emits a single VideoObject script for a product with video and poster' );
+$GLOBALS['post_meta'][881100]['_jluxe_product_video_poster_id'] = 0;
+check( null === jluxe_seo_build_product_video_schema( $phase1_parent ), 'R1 VideoObject is omitted when no valid poster thumbnail exists' );
+
+$GLOBALS['products'] = $phase1_saved_products; $GLOBALS['post_meta'] = $phase1_saved_meta; $GLOBALS['product_prices'] = $phase1_saved_prices; $GLOBALS['product_global_unique_ids'] = $phase1_saved_global_ids; $GLOBALS['actions'] = $phase1_saved_actions;
+if ( null === $phase1_saved_currency ) { unset( $GLOBALS['currency'] ); } else { $GLOBALS['currency'] = $phase1_saved_currency; }
+if ( null === $phase1_saved_query ) { unset( $GLOBALS['query_kind'] ); } else { $GLOBALS['query_kind'] = $phase1_saved_query; }
+if ( null === $phase1_saved_queried ) { unset( $GLOBALS['queried_object_id'] ); } else { $GLOBALS['queried_object_id'] = $phase1_saved_queried; }
+
 $_POST = $phase_old_post;
 if ( null === $phase_old_settings ) { unset($GLOBALS['options'][ JLUXE_SETTINGS_OPTION ]); } else { $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = $phase_old_settings; }
 $GLOBALS['wc'] = $phase_old_wc;

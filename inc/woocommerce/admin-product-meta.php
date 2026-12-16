@@ -198,6 +198,13 @@ function jluxe_render_product_badge_fields(): void {
 		)
 	);
 
+	woocommerce_wp_text_input(
+		array( 'id' => '_jluxe_product_mpn', 'value' => get_post_meta( $post->ID, '_jluxe_product_mpn', true ), 'label' => 'کد مدل کارخانه (MPN)', 'description' => 'کد مدل سازنده برای تطبیق در گوگل، ترب، ایمالز و سامانه‌های هوش مصنوعی.', 'desc_tip' => true )
+	);
+	woocommerce_wp_text_input(
+		array( 'id' => '_jluxe_guarantee_text', 'value' => get_post_meta( $post->ID, '_jluxe_guarantee_text', true ), 'label' => 'متن اختصاصی گارانتی (برای ترب، ایمالز و اسکیما)', 'description' => 'اگر خالی باشد و تیک «کالای دارای ضمانت» یا «گارانتی اصالت کالا» روشن باشد، برچسب همان بج استفاده می‌شود.', 'desc_tip' => true )
+	);
+
 	echo '</div>';
 
 	$video_id  = absint( get_post_meta( $post->ID, '_jluxe_product_video_id', true ) );
@@ -388,6 +395,11 @@ function jluxe_save_product_badge_fields( int $post_id ): void {
 
 	update_post_meta( $post_id, '_jluxe_badge_authenticity', isset( $_POST['_jluxe_badge_authenticity'] ) ? 'yes' : 'no' );
 	update_post_meta( $post_id, '_jluxe_badge_warranty', isset( $_POST['_jluxe_badge_warranty'] ) ? 'yes' : 'no' );
+	foreach ( array( '_jluxe_product_mpn', '_jluxe_guarantee_text' ) as $text_meta_key ) {
+		$text_value = isset( $_POST[ $text_meta_key ] ) && is_scalar( $_POST[ $text_meta_key ] ) ? sanitize_text_field( wp_unslash( (string) $_POST[ $text_meta_key ] ) ) : '';
+		if ( '' === trim( $text_value ) ) { delete_post_meta( $post_id, $text_meta_key ); }
+		else { update_post_meta( $post_id, $text_meta_key, $text_value ); }
+	}
 	$video_id = isset( $_POST['_jluxe_product_video_id'] ) && is_scalar( $_POST['_jluxe_product_video_id'] ) ? absint( wp_unslash( $_POST['_jluxe_product_video_id'] ) ) : 0;
 	$video_mime = $video_id ? (string) get_post_mime_type( $video_id ) : '';
 	if ( $video_id && in_array( strtolower( $video_mime ), array( 'video/mp4', 'video/webm' ), true ) && get_post( $video_id ) instanceof WP_Post && 'attachment' === get_post_type( $video_id ) ) {

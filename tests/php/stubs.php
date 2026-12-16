@@ -516,6 +516,7 @@ class WC_Product {
  function get_variation_prices($for_display=false){return $GLOBALS['variation_prices'][$this->id]??array('regular_price'=>array(),'sale_price'=>array(),'price'=>array());}
  function get_name(){return 'Public product';}
  function get_sku(){return (string)($GLOBALS['product_skus'][$this->id]??'');}
+ function get_global_unique_id(){return (string)($GLOBALS['product_global_unique_ids'][$this->id]??'');}
  function get_attributes(){return $GLOBALS['product_attributes'][$this->id]??[];}
  function get_price_html(){return $GLOBALS['product_price_html'][$this->id]??'100';}
  function is_on_sale(){return true;}
@@ -772,3 +773,7 @@ if(!function_exists('wp_delete_attachment')){function wp_delete_attachment($id,$
 if(!function_exists('get_post_field')){function get_post_field($field,$id){return $GLOBALS['posts'][(int)$id][$field]??'';}}
 if(!function_exists('sanitize_file_name')){function sanitize_file_name($name){return preg_replace('/[^A-Za-z0-9._-]/','-',basename((string)$name));}}
 if(!function_exists('get_attached_file')){function get_attached_file($id){return $GLOBALS['attached_files'][(int)$id]??'';}}
+
+if(!function_exists('sanitize_mime_type')){function sanitize_mime_type($mime){return preg_replace('/[^a-zA-Z0-9.+\/-]/','',(string)$mime);}}
+if(!function_exists('get_post_time')){function get_post_time($format='U',$gmt=false,$post=null){$id=is_object($post)?($post->ID??0):(int)$post;return $GLOBALS['post_times'][$id]??'2025-04-03T02:01:00+00:00';}}
+if(!function_exists('is_page_template')){function is_page_template($template=''){return false;}}

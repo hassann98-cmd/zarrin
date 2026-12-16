@@ -1232,6 +1232,7 @@ function jluxe_theme_settings_defaults(): array {
 			'schema_currency_irr'       => true,
 			'schema_currency_irr_explicit' => false,
 			'return_policy_days'        => 7,
+			'default_shipping_rate'     => '',
 			'torob_emalls_meta_enabled' => true,
 			'auto_image_alt'            => true,
 			'rankmath_sync_custom_data' => true,
@@ -2788,6 +2789,8 @@ function jluxe_migrate_settings_v30( array $settings ): array {
 		$seo['schema_currency_irr'] = true;
 	}
 	$seo['return_policy_days'] = array_key_exists( 'return_policy_days', $seo ) ? max( 0, min( 90, absint( $seo['return_policy_days'] ) ) ) : 7;
+	$shipping_rate = $seo['default_shipping_rate'] ?? '';
+	$seo['default_shipping_rate'] = is_scalar( $shipping_rate ) && '' !== trim( (string) $shipping_rate ) && is_numeric( $shipping_rate ) && (float) $shipping_rate >= 0 ? (string) $shipping_rate : '';
 	$seo['torob_emalls_meta_enabled'] = array_key_exists( 'torob_emalls_meta_enabled', $seo ) ? (bool) $seo['torob_emalls_meta_enabled'] : true;
 	return $settings;
 }
