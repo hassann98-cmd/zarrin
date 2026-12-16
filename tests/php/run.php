@@ -3383,8 +3383,8 @@ check(
 check(preg_match('/\.cp3-addrow \.single_add_to_cart_button,\.jluxe-cp3 \.cp3-addrow \.cp3-add-simple\{[^}]*border-radius:16px !important;/',$cp3)===1 && strpos($cp3,'.single_add_to_cart_button::after')!==false, 'R46 the add-to-cart button keeps the masked plus glyph');
 // 5) sticky navbar: reference label + arrows moved to the far end
 check(strpos($cp3,'پرش به قسمت')!==false && strpos($cp3,'بخش فعلی')===false && strpos($cp3,'cp3-nav-arrows"></span')===false && preg_match('/cp3-tabs.*cp3-nav-arrows/s',$cp3)===1, 'R46 the sticky navbar uses the reference label and keeps arrows at the far end');
-// 6) section numbers are plain red digits (no chip box)
-check(preg_match('/\.jluxe-cp3 \.cp3-num\{[^}]*color:hsl\(var\(--primary\)\);font-size:15px/',$cp3)===1 && preg_match('/\.jluxe-cp3 \.cp3-num\{[^}]*border-radius/',$cp3)!==1, 'R46 section numbers are plain red digits like the reference');
+// 6) desktop section numbers remain plain; mobile gets a compact readable marker.
+check(preg_match('/\.jluxe-cp3 \.cp3-num\{[^}]*color:hsl\(var\(--primary\)\);font-size:15px/',$cp3)===1 && preg_match('/@media \(min-width:360px\)[\s\S]*?\.jluxe-cp3 \.cp3-num\{box-sizing:border-box;min-width:24px;min-height:24px/',$cp3)===1, 'R46 section numbers preserve desktop styling and gain a readable mobile marker');
 // 7) spec rows push values to the far edge (label right, value left in RTL)
 check(preg_match('/\.jluxe-cp3 \.cp3-specrow\{display:flex;align-items:baseline;justify-content:space-between/',$cp3)===1 && strpos($cp3,'.cp3-specrow .v{color:hsl(var(--foreground));font-weight:500;text-align:end}')!==false, 'R46 spec rows use label/value justification with the value flush to the edge');
 // 8) rating card: bars first (right), cream score panel second (left), count inside the label, plain percent

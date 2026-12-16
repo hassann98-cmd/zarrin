@@ -436,6 +436,26 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 	.jluxe-cp3 .cp3-tarrow,.jluxe-cp3 .cp3-tarrow svg,.jluxe-cp3 .cp3-thumb,.jluxe-cp3-gallery-modal,.jluxe-cp3-gallery-modal__button,.jluxe-cp3-gallery-modal__track img{transition:none}
 	.jluxe-cp3 .cp3-tarrow:hover:not(:disabled),.jluxe-cp3 .cp3-tarrow:active:not(:disabled),.jluxe-cp3 .cp3-thumb:hover,.jluxe-cp3-gallery-modal__button:hover,.jluxe-cp3-gallery-modal__button:active,.jluxe-cp3-gallery-modal__close:hover,.jluxe-cp3-gallery-modal__close:active{transform:none}
 }
+
+/* R1.8.75 mobile CP3: compact, single-row tabs without active-state width shifts. */
+@media (min-width:360px) and (max-width:767.98px){
+ .jluxe-cp3 .cp3-nav{box-sizing:border-box;display:block;overflow:hidden;padding:5px}
+ .jluxe-cp3 .cp3-nav-cur,.jluxe-cp3 .cp3-nav-arrows{display:none!important}
+ .jluxe-cp3 .cp3-tabs{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:2px;width:100%;min-width:0;box-sizing:border-box;overflow:hidden;padding:0}
+ .jluxe-cp3 .cp3-tab{box-sizing:border-box;flex:1 1 0;min-width:0;max-width:100%;padding:6px clamp(1px,.35vw,2px);font-size:clamp(8.5px,2.5vw,10px);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:clip;border-width:1px;border-bottom-width:2px}
+ .jluxe-cp3 .cp3-tab.is-active{font-weight:700;}
+ .jluxe-cp3 .cp3-tabs{-webkit-overflow-scrolling:auto;scroll-behavior:auto}
+ .jluxe-cp3 .cp3-sechead{padding-inline:6px;gap:10px}
+ .jluxe-cp3 .cp3-num{box-sizing:border-box;min-width:24px;min-height:24px;justify-content:center;border:1px solid hsl(var(--primary)/.22);border-radius:8px;background:hsl(var(--primary)/.07);font-size:13px;font-variant-numeric:tabular-nums}
+}
+@media (max-width:359.98px){
+ .jluxe-cp3 .cp3-nav{box-sizing:border-box;display:block;overflow:hidden;padding:5px}
+ .jluxe-cp3 .cp3-nav-cur,.jluxe-cp3 .cp3-nav-arrows{display:none!important}
+ .jluxe-cp3 .cp3-tabs{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:auto;scroll-behavior:auto}
+ .jluxe-cp3 .cp3-tab{flex:0 0 auto;white-space:nowrap;padding:6px 9px;font-size:11px}
+}
+@media (max-width:319.98px){.jluxe-cp3 .cp3-tabs{-webkit-overflow-scrolling:touch;scroll-behavior:smooth;overscroll-behavior-x:contain}}
+
 </style>
 
 <div id="product-<?php the_ID(); ?>" <?php wc_product_class( 'jluxe-cp3', $product ); ?> data-jluxe-layout="classic" data-jluxe-mobile-layout="<?php echo esc_attr( ( jluxe_get_theme_settings()['product_page']['mobile_layout'] ?? 'standard' ) === 'layered' ? 'layered' : 'standard' ); ?>" data-jluxe-product-id="<?php echo esc_attr( (string) $product->get_id() ); ?>" data-jluxe-product-in-stock="<?php echo $cp3_is_in_stock ? 'true' : 'false'; ?>">

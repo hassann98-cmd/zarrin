@@ -49,8 +49,9 @@ test("account touch navigation, OTP profile phone, and iPhone input sizing are p
 
 test("AuthPage preserves deep links and uses the shorter OTP success transition", () => {
   const auth = read("src/islands/AuthPage.jsx");
-  assert.match(auth, /destinationPath\.startsWith\(`\$\{dashboardPath\}\/`\)/);
-  assert.match(auth, /accountRootWithoutUsefulQuery[\s\S]*?destination\.search === ""/);
+  assert.match(auth, /path\.startsWith\(`\$\{dashboardPath\}\/`\)/);
+  assert.match(auth, /bareAccountRoot[\s\S]*?!destination\.search && !destination\.hash/);
+  assert.match(auth, /sessionStorage\?\.setItem\(POST_AUTH_STORAGE_KEY, safe\)/);
   assert.match(auth, /successTimer\.current = window\.setTimeout\(completeAuth, 320\)/);
   const css = read("src/styles/auth-page.css");
   assert.match(css, /\.jluxe-auth-card input\s*\{[^}]*font-size: 16px;/);

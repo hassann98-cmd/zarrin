@@ -276,12 +276,13 @@ function jluxe_render_qa_section( array $args = array() ): void {
 			</h2>
 			<div class="jluxe-panel mt-4">
 	<?php endif; ?>
-				<form class="jluxe-qa-form<?php echo 'cp3' === $variant ? ' cp3-qa-form' : ' flex flex-col items-start gap-3'; ?>" data-jluxe-qa-form>
+				<details class="cp3-faq-item cp3-qa-ask">
+					<summary class="cp3-faq-head"><span class="q"><?php esc_html_e( 'پرسشی درباره این کالا دارید؟', 'jluxe' ); ?> <span class="text-small text-text-muted"><?php esc_html_e( 'ثبت پرسش جدید', 'jluxe' ); ?></span></span><span class="ic" aria-hidden="true">⌄</span></summary>
+				<form class="jluxe-qa-form cp3-qa-form" data-jluxe-qa-form>
 					<?php wp_nonce_field( 'jluxe_qa_submit', 'jluxe_qa_nonce' ); ?>
 					<input type="text" name="jluxe_qa_company" value="" tabindex="-1" aria-hidden="true" autocomplete="off" style="display:none" />
 					<input type="hidden" name="product_id" value="<?php echo esc_attr( (string) $product_id ); ?>" />
 
-					<p class="text-body font-medium text-foreground"><?php esc_html_e( 'پرسشی درباره این کالا دارید؟', 'jluxe' ); ?></p>
 					<textarea
 						name="question"
 						aria-label="متن پرسش"
@@ -291,7 +292,7 @@ function jluxe_render_qa_section( array $args = array() ): void {
 						class="w-full rounded-lg border border-foreground/25 bg-surface p-3 text-small text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none"
 						placeholder="<?php esc_attr_e( 'سوال خود را بنویسید…', 'jluxe' ); ?>"
 					></textarea>
-					<div class="jluxe-qa-form-row">
+					<div class="cp3-qa-form-row">
 						<input
 							type="text"
 							name="name"
@@ -301,13 +302,14 @@ function jluxe_render_qa_section( array $args = array() ): void {
 						/>
 						<button
 							type="submit"
-							class="jluxe-qa-submit w-fit rounded-lg bg-primary px-5 py-2.5 text-button text-primary-foreground transition-colors hover:bg-primary-hover"
+							class="jluxe-qa-submit cp3-qa-submit w-fit rounded-lg bg-primary px-5 py-2.5 text-button text-primary-foreground transition-colors hover:bg-primary-hover"
 						>
 							<?php esc_html_e( 'ثبت پرسش', 'jluxe' ); ?>
 						</button>
 					</div>
 					<p class="jluxe-qa-form-message hidden text-small" data-jluxe-qa-message role="status" aria-live="polite"></p>
 				</form>
+				</details>
 
 				<div class="jluxe-qa-list mt-6 flex flex-col divide-y divide-border">
 					<?php if ( empty( $questions ) ) : ?>
@@ -319,19 +321,16 @@ function jluxe_render_qa_section( array $args = array() ): void {
 							$answer = get_post_meta( $q->ID, '_jluxe_qa_answer', true );
 							$name   = get_post_meta( $q->ID, '_jluxe_qa_author_name', true );
 							?>
-							<div class="py-4 first:pt-0">
-								<p class="text-small font-medium text-foreground">
-									<?php echo esc_html( $name ? $name : __( 'کاربر زرین', 'jluxe' ) ); ?>
-									<span class="text-caption font-normal text-text-muted"><?php echo esc_html( get_the_date( '', $q ) ); ?></span>
-								</p>
-								<p class="mt-1 text-body text-text-secondary"><?php echo esc_html( $q->post_content ); ?></p>
-								<?php if ( $answer ) : ?>
-									<div class="mt-2 rounded-lg bg-muted/60 p-3">
-										<p class="text-caption font-medium text-primary"><?php esc_html_e( 'پاسخ زرین', 'jluxe' ); ?></p>
-										<p class="mt-1 text-small text-text-secondary"><?php echo esc_html( $answer ); ?></p>
-									</div>
-								<?php endif; ?>
-							</div>
+							<details class="cp3-faq-item cp3-qa-item">
+								<summary class="cp3-faq-head"><span class="q"><?php echo esc_html( $q->post_content ); ?><small><?php echo esc_html( $name ? $name : __( 'کاربر زرین', 'jluxe' ) ); ?> · <?php echo esc_html( get_the_date( '', $q ) ); ?></small></span><span class="ic" aria-hidden="true">⌄</span></summary>
+								<div class="a">
+									<?php if ( $answer ) : ?>
+										<p class="text-caption font-medium text-primary"><?php esc_html_e( 'پاسخ زرین', 'jluxe' ); ?></p><p><?php echo esc_html( $answer ); ?></p>
+									<?php else : ?>
+										<p><?php esc_html_e( 'پاسخ این پرسش پس از بررسی منتشر می‌شود.', 'jluxe' ); ?></p>
+									<?php endif; ?>
+								</div>
+							</details>
 						<?php endforeach; ?>
 					<?php endif; ?>
 				</div>

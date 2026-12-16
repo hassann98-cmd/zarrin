@@ -61,6 +61,23 @@ function jluxe_checkout_login_redirect_needed(): bool {
 	return true;
 }
 
+/** Build the local checkout request URL, retaining WooCommerce query arguments. */
+function jluxe_checkout_current_url(): string {
+	$fallback = function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : home_url( '/checkout/' );
+	$request_uri = isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+	if ( '' === $request_uri || '/' !== $request_uri[0] || str_starts_with( $request_uri, '//' ) ) {
+		return $fallback;
+	}
+	$home_parts = wp_parse_url( home_url( '/' ) );
+	if ( empty( $home_parts['host'] ) ) {
+		return $fallback;
+	}
+	$scheme = is_ssl() ? 'https' : ( $home_parts['scheme'] ?? 'https' );
+	$port = isset( $home_parts['port'] ) ? ':' . (int) $home_parts['port'] : '';
+	$candidate = $scheme . '://' . $home_parts['host'] . $port . $request_uri;
+	return wp_validate_redirect( $candidate, $fallback );
+}
+
 /**
  * ریدایرکت مستقیم مهمان (با لاگین اجباری) به صفحهٔ ورود OTP پوسته.
  */
@@ -70,7 +87,8 @@ function jluxe_checkout_redirect_to_otp_login(): void {
 	}
 	$account_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/my-account/' );
 	$checkout_url = function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : home_url( '/checkout/' );
-	$login_url = add_query_arg( 'redirect_to', $checkout_url, $account_url );
+	$current_checkout = jluxe_checkout_current_url();
+	$login_url = add_query_arg( 'redirect_to', $current_checkout ?: $checkout_url, $account_url );
 	wp_safe_redirect( $login_url );
 	exit;
 }

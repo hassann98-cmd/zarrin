@@ -248,6 +248,13 @@ export function setupAuthNavigation(
 
     if (!matchesRoute(destination.href, resolvedLoginUrl, win)) return;
 
+    // Keep the current deep link (including query/hash) through OTP refreshes and
+    // cached/mobile account entry points. Never overwrite an explicit target.
+    if (!destination.searchParams.has("redirect_to") && !destination.searchParams.has("redirect")) {
+      const current = new win.URL(win.location.href);
+      destination.searchParams.set("redirect_to", current.href);
+    }
+
     const state = win.history.state;
     const nextState =
       state && typeof state === "object" && !Array.isArray(state)

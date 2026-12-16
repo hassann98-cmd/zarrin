@@ -56,7 +56,7 @@ test("desktop and mobile guest-login links open the React screen without documen
   const startingUrl = win.location.href;
   const desktop = win.document.getElementById("desktop-login");
   assert.equal(click(win, desktop), true);
-  assert.equal(win.location.href, loginUrl);
+  assert.equal(win.location.href, `${loginUrl}?redirect_to=https%3A%2F%2Fshop.test%2Fstore%2F`);
   assert.equal(win.history.state.__jluxeAuthRoute, true);
   const loginState = win.history.state;
   assert.equal(renders.at(-1), true);
@@ -87,7 +87,7 @@ test("desktop and mobile guest-login links open the React screen without documen
 
   const mobile = win.document.getElementById("mobile-login");
   assert.equal(click(win, mobile), true);
-  assert.equal(win.location.href, loginUrl);
+  assert.equal(win.location.href, `${loginUrl}?redirect_to=https%3A%2F%2Fshop.test%2Fstore%2F`);
   assert.equal(renders.at(-1), true);
   const escape = new win.KeyboardEvent("keydown", {
     bubbles: true,
@@ -116,6 +116,16 @@ test("query-string login routes work, while modified, external, and logged-in cl
   assert.equal(click(win, win.document.getElementById("external")), false);
   assert.equal(click(win, win.document.getElementById("modified")), false);
   assert.equal(click(win, win.document.getElementById("home"), { ctrlKey: true }), false);
+});
+
+test("SPA login carries the full product URL, including query and hash, as its return destination", () => {
+  const current = "https://shop.test/store/product/کیف/?attribute=آبی#sec-reviews";
+  const { win } = page(current, {
+    markup: `<a id="login" href="${loginUrl}">login</a>`,
+  });
+  assert.equal(click(win, win.document.getElementById("login")), true);
+  const target = new URL(win.location.href).searchParams.get("redirect_to");
+  assert.equal(target, new URL(current).href);
 });
 
 test("authenticated users and the standalone React login document are not intercepted", () => {

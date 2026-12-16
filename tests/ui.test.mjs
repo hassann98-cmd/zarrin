@@ -155,6 +155,33 @@ test("R98 post-login redirect defaults to home, preserves safe checkout, and rej
   );
 });
 
+test("post-login destination persists through refresh, keeps Persian query/hash, and rejects external referrers", () => {
+  const values = new Map();
+  const target = "/store/محصول/?راهنما=فارسی#sec-reviews";
+  globalThis.window = {
+    location: {
+      href: `https://shop.test/store/customer-zone/?redirect_to=${encodeURIComponent(target)}`,
+      search: `?redirect_to=${encodeURIComponent(target)}`,
+    },
+    sessionStorage: {
+      setItem: (key, value) => values.set(key, value),
+      getItem: (key) => values.get(key) || null,
+      removeItem: (key) => values.delete(key),
+    },
+    JLuxeThemeSettings: { urls: { home: "https://shop.test/store/", dashboard: "https://shop.test/store/customer-zone/" } },
+  };
+  globalThis.document = { referrer: "https://evil.test/steal" };
+  assert.equal(resolvePostAuthUrl(), new URL(target, "https://shop.test/store/").href);
+  assert.equal(values.get("jluxePostAuthDestination"), new URL(target, "https://shop.test/store/").href);
+  globalThis.window.location.search = "";
+  assert.equal(resolvePostAuthUrl(), new URL(target, "https://shop.test/store/").href, "saved intent survives a page reload or tab switch");
+  values.clear();
+  assert.equal(resolvePostAuthUrl(), "https://shop.test/store/", "external referrer is rejected safely");
+  globalThis.document = { referrer: "https://shop.test/store/product/?variant=آبی#sec-reviews" };
+  assert.equal(resolvePostAuthUrl(), new URL("/store/product/?variant=آبی#sec-reviews", "https://shop.test/store/").href, "same-origin referrer keeps query and anchor");
+  delete globalThis.document;
+});
+
 for (const sessionAccepted of [true, false]) {
 test(`R98 OTP retry and autofill with cookie session ${sessionAccepted ? "accepted" : "rejected"}`, async () => {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {

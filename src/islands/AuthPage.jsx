@@ -11,45 +11,51 @@ import { supportsWebOtp } from "../lib/web-otp.js";
 // older Android/iOS autofill services may update the input without an event.
 const OTP_AUTOFILL_SYNC_WINDOW_MS = 120_000;
 
-export function resolvePostAuthUrl() {
-  const fallback = siteUrl("home");
+const POST_AUTH_STORAGE_KEY = "jluxePostAuthDestination";
+
+function safePostAuthCandidate(candidate) {
+  if (!candidate || typeof window === "undefined") return "";
   try {
-    const query = new URLSearchParams(window.location.search);
-    const requested = query.get("redirect_to") || query.get("redirect");
-    if (!requested) return fallback;
     const home = new URL(siteUrl("home"), window.location.href);
-    const destination = new URL(requested, home);
-    const sitePath = home.pathname.replace(/\/+$/, "") || "/";
+    const destination = new URL(candidate, home);
+    const installPath = home.pathname.replace(/\/+$/, "") || "/";
     const dashboard = new URL(siteUrl("dashboard"), home);
     const dashboardPath = dashboard.pathname.replace(/\/+$/, "") || "/";
-    const insideSite =
-      sitePath === "/" ||
-      destination.pathname === sitePath ||
-      destination.pathname.startsWith(`${sitePath}/`);
-    const destinationPath = destination.pathname.replace(/\/+$/, "") || "/";
-    const accountPath =
-      dashboard.origin === home.origin &&
-      dashboardPath !== sitePath &&
-      (destinationPath === dashboardPath ||
-        destinationPath.startsWith(`${dashboardPath}/`));
-    const accountRootWithoutUsefulQuery =
-      accountPath &&
-      destinationPath === dashboardPath &&
-      destination.search === "" &&
-      destination.hash === "";
-    if (
-      destination.origin !== home.origin ||
-      destination.username ||
-      destination.password ||
-      !insideSite ||
-      accountRootWithoutUsefulQuery
-    ) {
-      return fallback;
-    }
+    const path = destination.pathname.replace(/\/+$/, "") || "/";
+    const insideInstall = installPath === "/" || path === installPath || path.startsWith(`${installPath}/`);
+    const accountRoute = dashboard.origin === home.origin && dashboardPath !== installPath &&
+      (path === dashboardPath || path.startsWith(`${dashboardPath}/`));
+    const bareAccountRoot = accountRoute && path === dashboardPath && !destination.search && !destination.hash;
+    if (destination.origin !== home.origin || destination.username || destination.password || !insideInstall || bareAccountRoot) return "";
     return destination.href;
-  } catch {
-    return fallback;
-  }
+  } catch { return ""; }
+}
+
+function storePostAuthDestination() {
+  if (typeof window === "undefined") return;
+  try {
+    const params = new URLSearchParams(window.location.search || "");
+    const hasExplicitTarget = params.has("redirect_to") || params.has("redirect");
+    const candidate = params.get("redirect_to") || params.get("redirect");
+    const safe = safePostAuthCandidate(candidate);
+    if (safe) window.sessionStorage?.setItem(POST_AUTH_STORAGE_KEY, safe);
+    else if (hasExplicitTarget) window.sessionStorage?.removeItem(POST_AUTH_STORAGE_KEY);
+  } catch { /* storage may be disabled; URL parameters remain available */ }
+}
+
+export function resolvePostAuthUrl() {
+  const fallback = siteUrl("home");
+  if (typeof window === "undefined") return fallback;
+  storePostAuthDestination();
+  try {
+    const params = new URLSearchParams(window.location.search || "");
+    const queryTarget = safePostAuthCandidate(params.get("redirect_to") || params.get("redirect"));
+    if (queryTarget) return queryTarget;
+    const storedTarget = safePostAuthCandidate(window.sessionStorage?.getItem(POST_AUTH_STORAGE_KEY));
+    if (storedTarget) return storedTarget;
+    const referrer = safePostAuthCandidate(document.referrer || "");
+    return referrer || fallback;
+  } catch { return fallback; }
 }
 
 export default function AuthPage() {
@@ -88,7 +94,9 @@ export default function AuthPage() {
       if (session?.auth?.isLoggedIn !== true) {
         throw new Error("نشست ورود برقرار نشد. لطفاً کوکی‌های مرورگر را فعال کنید و دوباره وارد شوید.");
       }
-      window.location.assign(resolvePostAuthUrl());
+      const destination = resolvePostAuthUrl();
+      try { window.sessionStorage?.removeItem(POST_AUTH_STORAGE_KEY); } catch { /* private mode */ }
+      window.location.assign(destination);
     } catch (cause) {
       // Reloading remounts this component and resets its refs, so a local ref
       // cannot limit a document-level login loop. Stay here and allow a new OTP.
@@ -379,7 +387,7 @@ export default function AuthPage() {
   return (
     <main className="jluxe-auth-screen" dir="rtl">
       <section className="jluxe-auth-card" aria-labelledby="jluxe-auth-title">
-        <a className="jluxe-auth-back" href={siteUrl("home")}>
+        <a className="jluxe-auth-back" href={resolvePostAuthUrl()}>
           <ChevronRight size={16} aria-hidden="true" /> بازگشت به فروشگاه
         </a>
         <div className="jluxe-auth-brand">

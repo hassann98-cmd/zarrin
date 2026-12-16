@@ -92,6 +92,12 @@ function jluxe_review_form_criteria( array $args ): array {
 		$field .= '<input type="file" id="jluxe-review-photos" name="jluxe_review_photos[]" accept="image/jpeg,image/png,image/webp" multiple data-max-count="' . esc_attr( (string) $max_count ) . '" data-max-bytes="' . esc_attr( (string) $max_bytes ) . '" />';
 		$field .= '<div class="jluxe-review-upload-previews" aria-live="polite"></div><p class="jluxe-review-upload-error" role="alert" hidden></p></div>';
 	}
+	$product_id = function_exists( 'get_queried_object_id' ) ? (int) get_queried_object_id() : 0;
+	if ( $product_id && function_exists( 'get_permalink' ) ) {
+		$review_target = get_permalink( $product_id ) . '#sec-reviews';
+		$account_url   = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url();
+		$args['must_log_in'] = '<p class="must-log-in">برای ثبت دیدگاه، <a href="' . esc_url( add_query_arg( 'redirect_to', $review_target, $account_url ) ) . '">وارد حساب کاربری</a> شوید.</p>';
+	}
 	$args['comment_field'] = $field;
 	$args['enctype'] = 'multipart/form-data';
 	/* R73: فرم داخلِ پاپ‌آپِ «ثبت دیدگاه» باز می‌شود — عنوانِ کارت و

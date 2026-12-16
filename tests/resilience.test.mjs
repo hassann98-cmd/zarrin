@@ -584,7 +584,7 @@ test("R21 phone-matched tracking shows timeline and limited shipment data while 
     result.querySelector(".jto-captcha-note a").href,
     "https://tracking.post.ir/",
   );
-  assert.equal(result.querySelector("a").href, base + "native-account/");
+  assert.equal(result.querySelector("a").href, base + "native-account/?redirect_to=" + encodeURIComponent(base));
   assert.equal(win.localStorage.length, 0);
 });
 

@@ -16,6 +16,7 @@ wp_add_inline_script( 'jluxe-order-tracking', 'window.JLuxeOrderTracking = ' . w
 	'sessionUrl' => admin_url( 'admin-ajax.php' ),
 	'storeUrl'   => jluxe_shop_url(),
 	'accountUrl' => function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url(),
+	'loginUrl'   => function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url(),
 ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';', 'before' );
 get_header();
 $jluxe_to_settings = function_exists( 'jluxe_get_theme_settings' ) ? jluxe_get_theme_settings() : array();

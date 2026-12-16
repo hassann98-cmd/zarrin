@@ -16,6 +16,25 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/** Keep valid same-site redirect targets across native/WooCommerce login handlers. */
+function jluxe_validate_login_redirect( $redirect_to, $requested_redirect_to = '', $user = null ): string {
+	$redirect = is_string( $redirect_to ) ? $redirect_to : '';
+	$fallback = home_url( '/' );
+	$home_host = strtolower( (string) wp_parse_url( $fallback, PHP_URL_HOST ) );
+	$target_host = strtolower( (string) wp_parse_url( $redirect, PHP_URL_HOST ) );
+	if ( $target_host && $home_host && $target_host !== $home_host ) {
+		return $fallback;
+	}
+	if ( function_exists( 'wp_validate_redirect' ) ) {
+		$validated = wp_validate_redirect( $redirect, $fallback );
+		return is_string( $validated ) && '' !== $validated ? $validated : $fallback;
+	}
+	return $fallback;
+}
+add_filter( 'woocommerce_login_redirect', 'jluxe_validate_login_redirect', 99, 2 );
+add_filter( 'login_redirect', 'jluxe_validate_login_redirect', 99, 3 );
+
+
 function jluxe_register_auth_rest_routes(): void {
 	register_rest_route(
 		'jluxe/v1',
