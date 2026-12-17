@@ -1969,7 +1969,7 @@ body.woocommerce-checkout [data-jluxe-checkout-root][data-jluxe-current-step="ad
   }
 }
 
-/* 1.8.85 cart and checkout surfaces: standard skin only, with accessible white fields. */
+/* 1.8.85 cart and checkout surfaces: standard-only muted panels, white fields, and visible focus rings. */
 body.woocommerce-cart:not(.jluxe-design-neumorphism) :is(.woocommerce-cart-form,.cart_totals,.jluxe-cart-panel,.jluxe-cart-summary),
 body.woocommerce-checkout:not(.jluxe-design-neumorphism) :is(.jluxe-checkout-panel,.jluxe-checkout-summary) { border:0!important;background:hsl(var(--muted)/.48)!important;box-shadow:none!important; }
 body.woocommerce-cart:not(.jluxe-design-neumorphism) .jluxe-cart-item-thumbnail { border:0!important; }
