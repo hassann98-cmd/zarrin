@@ -31,7 +31,7 @@ jluxe_render_checkout_stepper( 'cart' );
 			<form class="woocommerce-cart-form" action="<?php echo esc_url( wc_get_cart_url() ); ?>" method="post">
 				<?php do_action( 'woocommerce_before_cart_table' ); ?>
 
-				<div class="overflow-hidden rounded-2xl border border-border">
+				<div class="jluxe-cart-panel overflow-hidden rounded-2xl border border-border">
 					<div class="hidden items-center gap-4 border-b border-border bg-muted/60 p-4 text-label text-text-secondary sm:grid sm:grid-cols-[1fr_8rem_8rem]">
 						<span><?php echo esc_html( jluxe_cart_checkout_copy( 'cart_column_product', 'محصول' ) ); ?></span>
 						<span class="text-center"><?php echo esc_html( jluxe_cart_checkout_copy( 'cart_column_total', 'جمع قیمت' ) ); ?></span>
@@ -148,7 +148,7 @@ jluxe_render_checkout_stepper( 'cart' );
 			</form>
 		</div>
 
-		<div class="flex h-fit flex-col gap-3 rounded-2xl border border-border p-5 lg:sticky lg:top-24">
+		<div class="jluxe-cart-summary flex h-fit flex-col gap-3 rounded-2xl border border-border p-5 lg:sticky lg:top-24">
 			<?php do_action( 'woocommerce_before_cart_collaterals' ); ?>
 			<?php
 				/**

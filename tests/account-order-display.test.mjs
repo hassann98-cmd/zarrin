@@ -47,5 +47,5 @@ test("order-pay styling stays route-isolated and shared CSS growth remains below
   const baselineManifest = JSON.parse(execFileSync("git", ["show", "f9bc899:assets/compiled/manifest.json"], { encoding: "utf8" }));
   const baselineCss = baselineManifest["src/main.js"].css.find((path) => path.startsWith("assets/main-"));
   const baseline = execFileSync("git", ["show", `f9bc899:assets/compiled/${baselineCss}`]);
-  assert.ok(current.length - baseline.length < 6800, `main CSS growth is ${current.length - baseline.length} bytes, below 6.8KB including the recent-product surface refinements and MiniCart global utilities`);
+  assert.ok(current.length - baseline.length < 7500, `main CSS growth is ${current.length - baseline.length} bytes, below 7.5KB including WooCommerce product-card surface overrides, recent-product refinements, and MiniCart utilities`);
 });

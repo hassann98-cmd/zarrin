@@ -1,9 +1,9 @@
 /*
 Theme Name: زرین
-Build: JLUXE 1.8.85 — VISUAL REFINEMENTS
+Build: JLUXE 1.8.86 — VISUAL REFINEMENTS
 Author: زرین
 Description: پوسته‌ی اختصاصی زرین — وردپرس/WooCommerce با جزیره‌های React.
-Version: 1.8.85
+Version: 1.8.86
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
@@ -424,9 +424,10 @@ html.jluxe-lite #bottom-navigation #tabs {
 @keyframes jluxeBannerShine{from{transform:skewX(-18deg) translateX(-180%)}to{transform:skewX(-18deg) translateX(520%)}}
 @media (prefers-reduced-motion:reduce){.jluxe-banner-shine:hover::after,.jluxe-banner-shine:focus-visible::after{animation:none;opacity:0}.jluxe-home-banner .jluxe-home-media{transition:none!important}}
 
-/* Product cards stay flat in the default skin; only a restrained neutral desktop hover remains. */
+/* Product cards use the standard muted surface without a residual WooCommerce frame. */
 body:not(.jluxe-design-neumorphism) .woocommerce ul.products li.product.jluxe-product-card {
-  border: 1px solid hsl(var(--border));
+  border: 0;
+  background: hsl(var(--muted) / .48);
   box-shadow: none;
 }
 body:not(.jluxe-design-neumorphism) .woocommerce ul.products li.product.jluxe-product-card [data-jluxe-card-main-img] {
@@ -436,16 +437,18 @@ body:not(.jluxe-design-neumorphism) .woocommerce ul.products li.product.jluxe-pr
 body:not(.jluxe-design-neumorphism) .jluxe-product-card-sale-badge { box-shadow: none !important; }
 @media (hover: hover) {
   body:not(.jluxe-design-neumorphism) .woocommerce ul.products li.product.jluxe-product-card:hover {
+    border: 0;
+    background: hsl(var(--muted) / .72);
     transform: translateY(-2px);
-    border-color: hsl(var(--foreground) / .22);
-    box-shadow: 0 10px 24px -16px rgba(15, 23, 42, .16);
+    box-shadow: none;
   }
 }
 @media (hover: none), (pointer: coarse) {
   body:not(.jluxe-design-neumorphism) .woocommerce ul.products li.product.jluxe-product-card:hover {
-    transform: none;
-    border-color: hsl(var(--border));
+    border: 0;
+    background: hsl(var(--muted) / .48);
     box-shadow: none;
+    transform: none;
   }
 }
 
