@@ -3825,7 +3825,7 @@ $pa_r50_out = jluxe_amount_first_wc_price( $pa_r50_input );
 check(strpos($pa_r50_out,'100,000 <span class="woocommerce-Price-currencySymbol"')!==false && strpos($pa_r50_out,'1,500,000 <span class="woocommerce-Price-currencySymbol"')!==false && strpos($pa_r50_out,'"><span class="woocommerce-Price-currencySymbol">')===false, 'R50 the amount-first reorder survives the aria-hidden amount markup (symbol never leads, both range amounts fixed)');
 check(jluxe_amount_first_wc_price( $pa_r50_out ) === $pa_r50_out, 'R50 the reorder is idempotent');
 check(strpos($cp3,'.cp3-zoom::after')!==false && strpos($cp3,'img.is-loaded')!==false && strpos($cp3,"zoomImg.addEventListener( 'load', cp3MarkLoaded )")!==false && strpos($cp3,'scroll-snap-type:x mandatory')!==false && strpos($cp3,'.cp3-thumb:hover{background:hsl(var(--muted-foreground)/.15);transform:translateY(-2px)}')!==false, 'R50 the gallery ships the polished presentation: framed zoom box, load fade, snapped thumb strip with hover lift');
-check(strpos($cp3,'.cp3-thumb img{width:100%;height:100%;object-fit:contain')!==false && strpos($cp3,"'jluxe-uncropped-320', '96px'")!==false && strpos($cp3,'jluxe_responsive_image_attributes( $cp3_thumb_image )')!==false && strpos($cp3,'data-cp3-thumb-index=')!==false && strpos($cp3,'data-jluxe-gallery-open-current')!==false && strpos($cp3,'data-jluxe-gallery-modal-prev')!==false && strpos($cp3,'data-jluxe-gallery-modal-next')!==false, 'R152 classic thumbnails use uncropped responsive sizes and only the main image opens the accessible gallery');
+check(strpos($cp3,'.cp3-thumb img{width:100%;height:100%;object-fit:cover')!==false && strpos($cp3,"'jluxe-uncropped-320', '96px'")!==false && strpos($cp3,'jluxe_responsive_image_attributes( $cp3_thumb_image )')!==false && strpos($cp3,'data-cp3-thumb-index=')!==false && strpos($cp3,'data-jluxe-gallery-open-current')!==false && strpos($cp3,'data-jluxe-gallery-modal-prev')!==false && strpos($cp3,'data-jluxe-gallery-modal-next')!==false, 'R152 classic thumbnails use uncropped responsive sizes and only the main image opens the accessible gallery');
 check(strpos($cp3,'.cp3-fabs{display:flex;gap:10px;margin-top:16px}')!==false && strpos($cp3,'position:absolute;bottom:23px')===false, 'R49 the gallery action buttons sit in flow so they can never overlap the buy box');
 check(strpos($cp3,'.cp3-gallery{flex:none;width:460px;')!==false && strpos($cp3,'.cp3-info{flex:1 1 0;min-width:min(250px,100%)')!==false, 'R49 the gallery column has explicit reference width and the info column can never be crushed');
 check(strpos($cp3,'background:hsl(var(--primary)) !important')!==false && strpos($cp3,'border-radius:16px !important')!==false && strpos($cp3,'width:100% !important;max-width:100%')!==false, 'R48 the add-to-cart button beats WooCommerce ID-based styles and can never collapse');
@@ -5751,12 +5751,13 @@ check(
 	strpos( $r152_card_template, "'square'  => 'aspect-square'" ) !== false &&
 	strpos( $r152_card_template, "'classic' => 'aspect-[3/4]'" ) !== false &&
 	strpos( $r152_card_template, "'portrait' => 'aspect-[4/5]'" ) !== false &&
-		strpos( $r152_card_template, 'size-full object-contain' ) !== false &&
+		strpos( $r152_card_template, 'aspect-square' ) !== false &&
+		strpos( $r152_card_template, 'size-full object-cover' ) !== false &&
 		strpos( $r152_card_template, 'bg-success ring-2 ring-surface' ) !== false &&
 		strpos( $r152_card_template, 'mix-blend-mode' ) === false &&
 		strpos( $r152_card_template, 'jluxe_product_card_grid_image_sizes' ) !== false &&
 		strpos( $r152_card_template, 'jluxe_product_card_image_sizes' ) !== false,
-		'R152 product cards use uncropped responsive candidates, preserve all configured aspect ratios, show the whole item, avoid blend modes, and derive srcset sizes from the real card slot'
+		'R152 product cards render square cover-cropped media with responsive sources, retain image-ratio settings for compatibility, avoid blend modes, and derive srcset sizes from the real card slot'
 );
 $r152_default_grid_sizes = jluxe_product_card_grid_image_sizes( 2, 3, 4, false, 640 );
 $r152_highlight_grid_sizes = jluxe_product_card_grid_image_sizes( 2, 3, 4, true, 640 );
@@ -5797,9 +5798,9 @@ check(
 	strpos( $r152_home_cards, "wp_get_attachment_image_srcset( \$image_id, 'large' )" ) !== false &&
 	strpos( $r152_home_cards, 'sizes="65px"' ) !== false &&
 	strpos( $r152_home_cards, 'sizes="(max-width:639px) 96px, (max-width:1023px) 112px, 240px"' ) !== false &&
-	strpos( $r152_home_cards, 'size-full object-contain transition-transform' ) !== false &&
+	strpos( $r152_home_cards, 'size-full object-cover transition-transform' ) !== false &&
 	strpos( $r152_home_cards, 'mix-blend-multiply' ) === false,
-	'R152 homepage product cards also use uncropped responsive images, contain the full item, and preserve its colors'
+	'R152 homepage product cards use square cover-cropped media and preserve source colors'
 );
 check(
 	strpos( $r152_home_cards, 'jluxe_product_card_grid_image_sizes( $cols_m, $cols_t, $cols_d, $highlight, 640 )' ) !== false &&

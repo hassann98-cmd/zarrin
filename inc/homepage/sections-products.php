@@ -734,7 +734,7 @@ function jluxe_render_homepage_brick_card( WC_Product $product ): void {
 					alt="<?php echo esc_attr( $product->get_name() ); ?>"
 					loading="lazy"
 					data-jluxe-no-skeleton
-					class="size-full object-contain transition-transform duration-300 group-hover:scale-105"
+					class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
 				/>
 			</div>
 			<h3 class="line-clamp-2 min-w-0 flex-1 pt-1 text-[12.5px] leading-5 text-text-secondary sm:text-[13px]"><?php echo esc_html( $product->get_name() ); ?></h3>
@@ -977,7 +977,7 @@ function jluxe_render_homepage_recommended_card( WC_Product $product, bool $bord
 			<?php endif; ?>
 		</div>
 
-		<div class="my-2 flex h-24 items-center justify-center sm:h-28">
+		<div class="my-2 aspect-square w-full overflow-hidden rounded-[15px]">
 			<img
 				src="<?php echo esc_url( $image_url ); ?>"
 				<?php if ( $image_width > 0 && $image_height > 0 ) : ?>width="<?php echo esc_attr( (string) $image_width ); ?>" height="<?php echo esc_attr( (string) $image_height ); ?>"<?php endif; ?>
@@ -985,7 +985,7 @@ function jluxe_render_homepage_recommended_card( WC_Product $product, bool $bord
 				alt="<?php echo esc_attr( $product->get_name() ); ?>"
 				loading="lazy"
 				data-jluxe-no-skeleton
-				class="max-h-full max-w-full rounded-[15px] object-contain transition-transform duration-300 group-hover:scale-105"
+				class="size-full rounded-[15px] object-cover transition-transform duration-300 group-hover:scale-105"
 			/>
 		</div>
 

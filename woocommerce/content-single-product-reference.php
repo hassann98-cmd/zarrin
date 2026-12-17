@@ -159,7 +159,7 @@ foreach ( (array) $product->get_rating_counts() as $cp3_stars => $cp3_c ) {
 .jluxe-cp3 .cp3-zoom{appearance:none;position:relative;height:344px;width:100%;border:0;padding:0;color:inherit;font:inherit;text-align:inherit;border-radius:30px;background:linear-gradient(180deg,hsl(var(--surface-elevated)),hsl(var(--muted)));margin-bottom:16px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-in;box-shadow:0 1px 2px rgba(16,24,40,.05)}
 .jluxe-cp3 .cp3-zoom::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(16,24,40,.04);pointer-events:none}
 @media(min-width:768px){.jluxe-cp3 .cp3-zoom{height:420px;width:420px;max-width:100%}}
-.jluxe-cp3 .cp3-zoom img{width:100%;height:100%;object-fit:contain;transition:opacity .45s ease,transform .3s ease-out;opacity:0}
+.jluxe-cp3 .cp3-zoom img{width:100%;height:100%;object-fit:cover;transition:opacity .45s ease,transform .3s ease-out;opacity:0}
 .jluxe-cp3 .cp3-zoom .cp3-zoom-lens{position:absolute;inset:0;z-index:1;pointer-events:none;background-repeat:no-repeat;background-position:50% 50%;opacity:0;transition:opacity .15s ease}
 @media (hover:hover) and (pointer:fine){.jluxe-cp3 .cp3-zoom.is-zoom-ready .cp3-zoom-lens{opacity:1}.jluxe-cp3 .cp3-zoom.is-zoom-ready img{opacity:0!important}}
 .jluxe-cp3 .cp3-zoom img.is-loaded{opacity:1}
@@ -167,7 +167,7 @@ foreach ( (array) $product->get_rating_counts() as $cp3_stars => $cp3_c ) {
 .jluxe-cp3 .cp3-thumbs{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;padding:2px;scroll-snap-type:x mandatory}
 .jluxe-cp3 .cp3-thumbs::-webkit-scrollbar{display:none}
 .jluxe-cp3 .cp3-thumb{scroll-snap-align:start;flex:none;width:96px;height:96px;border-radius:15px;background:hsl(var(--muted));padding:4px;overflow:hidden;cursor:pointer;border:2px solid transparent;transition:border-color .15s,background .15s,transform .15s,box-shadow .15s}
-.jluxe-cp3 .cp3-thumb img{width:100%;height:100%;object-fit:contain;border-radius:11px}
+.jluxe-cp3 .cp3-thumb img{width:100%;height:100%;object-fit:cover;border-radius:11px}
 .jluxe-cp3 .cp3-thumb:hover{background:hsl(var(--muted-foreground)/.15);transform:translateY(-2px)}
 .jluxe-cp3 .cp3-thumb.is-active{border-color:hsl(var(--primary));box-shadow:0 4px 12px rgba(16,24,40,.07)}
 .jluxe-cp3 .cp3-thumbsrow{display:flex;align-items:center;gap:8px}
@@ -1342,7 +1342,7 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 		function applyNativeZoomImage( image, x, y ) {
 			if ( ! zoomLens || ! image || ! image.naturalWidth || ! image.naturalHeight ) { return; }
 			var rect = zoomBox.getBoundingClientRect();
-			var fit = Math.min( rect.width / image.naturalWidth, rect.height / image.naturalHeight );
+			var fit = Math.max( rect.width / image.naturalWidth, rect.height / image.naturalHeight );
 			var nativeFits = image.naturalWidth <= rect.width && image.naturalHeight <= rect.height;
 			var factor = nativeFits ? 1.4 : 2;
 			var base = nativeFits ? 1 : fit;

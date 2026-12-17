@@ -2815,4 +2815,26 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-
 .jluxe-cp3 .cp3-qa .cp3-qa-ask { margin-bottom:0; }
 .jluxe-qa .cp3-qa-ask { margin-bottom:8px;border:1px solid hsl(var(--panel-border));border-radius:14px;padding-inline:12px; }
 .jluxe-qa .cp3-qa-ask summary { padding-block:12px; }
-:root { --jluxe-product-route-release: "1.8.81"; }
+:root { --jluxe-product-route-release: "1.8.83"; }
+
+/* Product route visual cleanup: quiet surfaces and cover-cropped product media. */
+body.single-product:not(.jluxe-design-neumorphism) .woocommerce-product-gallery__image img,
+body.single-product:not(.jluxe-design-neumorphism) .woocommerce-product-gallery .flex-control-thumbs img { object-fit: cover; }
+body.single-product:not(.jluxe-design-neumorphism) .woocommerce-product-gallery__image a { overflow: hidden; }
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-thumb img { object-fit: cover; }
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-card,
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-panelcard,
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-faq,
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-specgroup { border: 0; box-shadow: none; background: hsl(var(--muted) / .48); }
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-specgroup-head,
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-faq-list { background: hsl(var(--muted) / .72); }
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-qty .quantity input,
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-addrow.is-simple form.cart .jluxe-simple-qty-row,
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-mobile-quantity { border: 0; background: hsl(var(--muted)); box-shadow: none; }
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .variations select,
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .variations_form select { border-color: transparent; background-color: hsl(var(--muted)); }
+body.single-product:not(.jluxe-design-neumorphism) [data-jluxe-buybox-surface] > div,
+body.single-product:not(.jluxe-design-neumorphism) #specs > div,
+body.single-product:not(.jluxe-design-neumorphism) #reviews > div { border-color: transparent; background-color: hsl(var(--muted) / .48); box-shadow: none; }
+body.single-product:not(.jluxe-design-neumorphism) form.cart .quantity input,
+body.single-product:not(.jluxe-design-neumorphism) .variations_form select { border-color: transparent; background-color: hsl(var(--muted)); }

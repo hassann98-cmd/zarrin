@@ -363,3 +363,7 @@ body:not(.jluxe-design-neumorphism) .jluxe-home-trust-icon {
   background: hsl(var(--muted));
   color: hsl(var(--foreground));
 }
+
+/* Standard homepage cards: favor clean surfaces without extra framing. */
+body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-card,.jluxe-home-panel,.jluxe-home-blog-card,.jluxe-home-trust-card) { border-color: transparent; box-shadow: none; }
+body:not(.jluxe-design-neumorphism) .jluxe-home-section .jluxe-product-card{border-color:transparent;box-shadow:none}

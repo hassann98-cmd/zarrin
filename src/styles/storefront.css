@@ -8065,9 +8065,9 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
 .jluxe-recent-products__list::-webkit-scrollbar-thumb { border-radius: 999px; background: hsl(var(--primary) / .28); }
 .jluxe-recent-card { box-sizing: border-box; display: flex; flex: 0 0 clamp(200px, 22vw, 248px); min-width: 0; overflow: hidden; border: 1px solid hsl(var(--border) / .82); border-radius: 18px; background: hsl(var(--surface)); box-shadow: 0 4px 14px hsl(var(--foreground) / .035); scroll-snap-align: start; transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
 .jluxe-recent-card__link { display: flex; flex: 1; min-width: 0; flex-direction: column; color: inherit; text-decoration: none; }
-.jluxe-recent-card__media { position: relative; display: grid; place-items: center; aspect-ratio: 1 / 1; margin: 10px; overflow: hidden; border-radius: 14px; background: radial-gradient(circle at 50% 35%, hsl(var(--surface)) 0%, hsl(var(--muted) / .78) 100%); }
+.jluxe-recent-card__media { position: relative; display: grid; place-items: center; aspect-ratio: 1 / 1; margin: 0; overflow: hidden; border-radius: inherit; background: hsl(var(--muted)); }
 .jluxe-recent-card__media[data-empty-image="true"]::after { color: hsl(var(--primary) / .42); content: "◇"; font-size: 38px; font-weight: 300; }
-.jluxe-recent-card__image { display: block; width: 100%; height: 100%; aspect-ratio: 1 / 1; object-fit: contain; padding: 13px; transition: transform .25s ease; }
+.jluxe-recent-card__image { display: block; width: 100%; height: 100%; aspect-ratio: 1 / 1; object-fit: cover; padding: 0; border-radius: inherit; transition: transform .25s ease; }
 .jluxe-recent-card__image[hidden] { display: none; }
 .jluxe-recent-card__stock { position: absolute; inset-block-start: 9px; inset-inline-start: 9px; display: inline-flex; align-items: center; gap: 5px; min-height: 25px; border: 1px solid hsl(var(--border) / .72); border-radius: 999px; background: hsl(var(--surface) / .94); color: hsl(var(--text-muted)); padding: 4px 9px; font-size: 10px; font-weight: 700; line-height: 1.4; }
 .jluxe-recent-card__stock::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
@@ -9433,3 +9433,5 @@ html.jluxe-lite .jluxe-product-card,html.jluxe-lite .jluxe-product-card:hover,ht
 html,body{font-synthesis:none}
 
 .jluxe-product-card-heading{margin:0;font:inherit;line-height:inherit}
+
+body:not(.jluxe-design-neumorphism) .jluxe-recent-card{border-color:transparent;box-shadow:none}

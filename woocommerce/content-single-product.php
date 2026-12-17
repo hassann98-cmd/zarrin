@@ -277,17 +277,17 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 
 			<div class="lg:sticky lg:top-24 lg:self-start" data-jluxe-product-buybox>
 				<div data-jluxe-buybox-surface>
-				<div class="rounded-2xl border border-border bg-muted/40 p-3.5">
+				<div class="rounded-2xl bg-muted/40 p-3.5">
 					<?php // تک‌فروشنده‌ست (نه مارکت‌پلیس) — کارت فروشگاه/فروشنده عمداً حذف شده. ?>
 					<?php if ( $jluxe_delivery_time_visible && '' !== $jluxe_delivery_time ) : ?>
-						<div class="mb-3 flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2.5" data-jluxe-delivery-time-row>
+						<div class="mb-3 flex items-center justify-between gap-3 rounded-xl bg-muted px-3 py-2.5" data-jluxe-delivery-time-row>
 							<span class="inline-flex items-center gap-2 text-small text-text-secondary"><svg class="size-4 shrink-0 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v11H3zM14 11h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/></svg>زمان ارسال</span>
 							<span class="text-small font-bold text-primary" data-jluxe-delivery-time><?php echo esc_html( $jluxe_delivery_time ); ?></span>
 						</div>
 					<?php endif; ?>
 					<?php wc_get_template_part( 'single-product/price' ); ?>
 					<?php if ( null !== $jluxe_simple_stock_qty && $product->is_in_stock() ) : ?>
-						<div class="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2 text-small" data-jluxe-stock-count>
+						<div class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-muted px-3 py-2 text-small" data-jluxe-stock-count>
 							<span class="text-text-secondary">موجودی انبار</span>
 							<strong class="font-bold text-primary"><bdi data-jluxe-stock-quantity><?php echo esc_html( jluxe_fa_digits( (string) $jluxe_simple_stock_qty ) ); ?></bdi> عدد</strong>
 						</div>

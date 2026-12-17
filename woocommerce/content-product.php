@@ -51,9 +51,9 @@ $image_id      = $product->get_image_id();
  * src اصلیِ کارت همچنان از سایزِ uncropped «large» می‌آید: woocommerce_thumbnail
  * و jluxe-product-thumb-sm می‌توانند hard-crop شده باشند؛ در آن صورت
  * object-fit:contain هم محتوای بریده‌شده را برنمی‌گرداند. srcset یک کاندیدِ
- * uncropped با عرضِ 480px هم دارد تا تصویرِ ۲۲۱px در نمایشگر Retina مجبور
- * به انتخابِ فایلِ ۶۰۰px نشود؛ همهٔ کاندیدها نسبتِ ذاتی را حفظ می‌کنند و
- * نسبتِ قابِ کارت همچنان از تنظیمِ square / classic / portrait می‌آید.
+ * uncropped با عرضِ 480px هم دارد تا تصویرِ کارتِ ۱:۱ در نمایشگر Retina
+ * مجبور به انتخابِ فایلِ ۶۰۰px نشود. تنظیم‌های قدیمیِ نسبت تصویر برای
+ * سازگاری ذخیره می‌مانند، اما قابِ فرانت‌اند در این نسخه همیشه مربع است.
  */
 $image_data = $image_id ? wp_get_attachment_image_src( $image_id, 'jluxe-uncropped-480' ) : false;
 if ( $image_id && ! $image_data ) { $image_data = wp_get_attachment_image_src( $image_id, 'medium_large' ); }
@@ -224,8 +224,8 @@ $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounde
 	 */
 	?>
 	<div class="relative">
-		<a data-jluxe-product-link href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="jluxe-card-shine relative flex <?php echo esc_attr( $jluxe_ratio ); ?> overflow-hidden <?php echo esc_attr( $jluxe_radius['image'] ); ?>">
-			<div class="absolute inset-4">
+		<a data-jluxe-product-link href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="jluxe-card-shine relative flex aspect-square overflow-hidden <?php echo esc_attr( $jluxe_radius['image'] ); ?>">
+			<div class="absolute inset-4 overflow-hidden <?php echo esc_attr( $jluxe_image_inner_class ); ?>">
 				<img
 					data-jluxe-card-main-img
 					src="<?php echo esc_url( $image_url ); ?>"
@@ -237,11 +237,11 @@ $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounde
 					<?php echo $jluxe_card_is_lcp_candidate ? ' fetchpriority="high"' : ''; ?>
 					<?php
 					/*
-					 * قابِ aspect-* نسبتِ تنظیم‌شده را نگه می‌دارد؛ خودِ منبع uncropped
-					 * است و object-contain کلِ کالا را بدونِ تغییرِ رنگ نمایش می‌دهد.
+					 * قاب همیشه مربع است؛ عکس با cover پر می‌شود و تنظیم‌های قدیمیِ
+					 * image_ratio در پنل صرفاً برای سازگاری نگه داشته شده‌اند.
 					 */
 					?>
-					class="size-full object-contain <?php echo esc_attr( $jluxe_image_inner_class ); ?><?php echo $out_of_stock ? ' opacity-60 grayscale' : ''; ?>"
+					class="size-full object-cover <?php echo esc_attr( $jluxe_image_inner_class ); ?><?php echo $out_of_stock ? ' opacity-60 grayscale' : ''; ?>"
 				/>
 			</div>
 
