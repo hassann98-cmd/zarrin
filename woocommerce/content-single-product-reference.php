@@ -156,7 +156,7 @@ foreach ( (array) $product->get_rating_counts() as $cp3_stars => $cp3_c ) {
 @media(min-width:768px){.jluxe-cp3 .cp3-grid{flex-direction:row}}
 .jluxe-cp3 .cp3-gallery{padding-inline-end:0}
 @media(min-width:768px){.jluxe-cp3 .cp3-gallery{flex:none;width:460px;padding-inline-end:40px;border-inline-end:1px dashed hsl(var(--panel-border))}}
-.jluxe-cp3 .cp3-zoom{appearance:none;position:relative;height:344px;width:100%;border:0;padding:0;color:inherit;font:inherit;text-align:inherit;border-radius:30px;background:linear-gradient(180deg,hsl(var(--surface-elevated)),hsl(var(--muted)));margin-bottom:16px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-in;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.jluxe-cp3 .cp3-zoom{appearance:none;position:relative;height:auto;aspect-ratio:1/1;width:100%;border:0;padding:0;color:inherit;font:inherit;text-align:inherit;border-radius:30px;background:linear-gradient(180deg,hsl(var(--surface-elevated)),hsl(var(--muted)));margin-bottom:16px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-in;box-shadow:0 1px 2px rgba(16,24,40,.05)}
 .jluxe-cp3 .cp3-zoom::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(16,24,40,.04);pointer-events:none}
 @media(min-width:768px){.jluxe-cp3 .cp3-zoom{height:420px;width:420px;max-width:100%}}
 .jluxe-cp3 .cp3-zoom img{width:100%;height:100%;object-fit:cover;transition:opacity .45s ease,transform .3s ease-out;opacity:0}
@@ -1344,8 +1344,8 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 			var rect = zoomBox.getBoundingClientRect();
 			var fit = Math.max( rect.width / image.naturalWidth, rect.height / image.naturalHeight );
 			var nativeFits = image.naturalWidth <= rect.width && image.naturalHeight <= rect.height;
-			var factor = nativeFits ? 1.4 : 2;
-			var base = nativeFits ? 1 : fit;
+			var factor = nativeFits ? 1.35 : 2;
+			var base = fit;
 			var source = image.currentSrc || image.src;
 			var safeSource = source.replace( /["()]/g, function ( character ) { return encodeURIComponent( character ); } );
 			zoomLens.style.backgroundImage = 'url("' + safeSource + '")';

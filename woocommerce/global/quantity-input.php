@@ -22,7 +22,7 @@ $label = ! empty( $args['product_name'] ) ? sprintf( esc_html__( '%s quantity', 
 $jluxe_bare = ! empty( $args['jluxe_bare'] );
 if ( ! $jluxe_bare ) :
 	?>
-<div class="quantity jluxe-qty flex h-11 w-fit items-center rounded-full border border-border">
+<div class="quantity jluxe-qty flex h-11 w-fit items-center rounded-full border-0 bg-muted">
 	<?php do_action( 'woocommerce_before_quantity_input_field' ); ?>
 
 	<button type="button" data-jluxe-qty-step="decrease" aria-label="کم کردن تعداد" class="flex size-11 shrink-0 items-center justify-center text-text-secondary transition-all hover:text-foreground active:scale-90">

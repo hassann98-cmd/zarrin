@@ -32,7 +32,7 @@ $is_in_stock = $product->is_in_stock();
 		$jluxe_qty_max   = apply_filters( 'woocommerce_quantity_input_max', $product->get_max_purchase_quantity(), $product );
 		$jluxe_qty_fixed = $jluxe_qty_min > 0 && $jluxe_qty_min === $jluxe_qty_max;
 		?>
-		<div class="jluxe-simple-qty-row flex items-center justify-between gap-2 rounded-xl bg-surface px-2 py-1.5">
+		<div class="jluxe-simple-qty-row flex items-center justify-between gap-2 rounded-xl bg-muted px-2 py-1.5">
 			<span class="jluxe-simple-qty-label ps-1 text-[12px] text-text-muted">تعداد</span>
 			<div class="quantity jluxe-simple-qty-controls flex items-center gap-1">
 				<?php if ( ! $jluxe_qty_fixed ) : ?>

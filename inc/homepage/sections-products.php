@@ -1409,7 +1409,7 @@ function jluxe_render_homepage_countdown_deal( array $section ): void {
 	.jluxe-cd-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px -10px rgba(0,0,0,.22)}
 	.jluxe-cd-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:1;padding:3px 8px;border-radius:999px;background:hsl(var(--primary));color:#fff;font-size:10.5px;font-weight:700}
 	.jluxe-cd-card-img{aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden;border-radius:10px;background:#fff}
-	.jluxe-cd-card-img img{width:100%;height:100%;object-fit:contain;display:block}
+	.jluxe-cd-card-img img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
 	.jluxe-cd-card-body h3{margin:0;font-size:12.5px;font-weight:600;line-height:1.6;color:#1f2937;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:40px}
 	.jluxe-cd-card-price{margin-top:4px;font-size:13px;font-weight:800;color:#111827}
 	.jluxe-cd-card-price del{font-size:11px;font-weight:400;color:#71717a;margin-inline-end:6px}

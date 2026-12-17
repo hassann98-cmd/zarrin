@@ -1156,3 +1156,6 @@ html.dark body.jluxe-design-neumorphism {
   color: var(--neu-ink);
   color-scheme: dark;
 }
+
+body.jluxe-design-neumorphism .jluxe-qty{border:1px solid var(--neu-border-subtle)!important;background:var(--neu-surface)!important;box-shadow:var(--neu-inset)}
+body.jluxe-design-neumorphism .jluxe-simple-qty-row{background:var(--neu-surface)!important}

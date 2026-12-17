@@ -305,7 +305,8 @@ body:not(.jluxe-design-neumorphism) .jluxe-home-section-heading .jluxe-home-sect
   box-shadow: none;
 }
 body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-card,.jluxe-home-panel,.jluxe-home-blog-card,.jluxe-home-trust-card) {
-  border: 1px solid hsl(var(--border));
+  border: 0;
+  background: hsl(var(--muted) / .42);
   box-shadow: none;
 }
 body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-scroll-arrow,.jluxe-banner-slider-arrow) {
@@ -322,7 +323,7 @@ body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-scroll-a
   color: hsl(var(--foreground));
 }
 body:not(.jluxe-design-neumorphism) .jluxe-home-special-band {
-  border: 1px solid hsl(var(--border));
+  border: 0;
   background: hsl(var(--muted) / .55);
   box-shadow: none;
 }
@@ -365,5 +366,6 @@ body:not(.jluxe-design-neumorphism) .jluxe-home-trust-icon {
 }
 
 /* Standard homepage cards: favor clean surfaces without extra framing. */
-body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-card,.jluxe-home-panel,.jluxe-home-blog-card,.jluxe-home-trust-card) { border-color: transparent; box-shadow: none; }
-body:not(.jluxe-design-neumorphism) .jluxe-home-section .jluxe-product-card{border-color:transparent;box-shadow:none}
+body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-card,.jluxe-home-panel,.jluxe-home-blog-card,.jluxe-home-trust-card) { border: 0; background: hsl(var(--muted) / .42); box-shadow: none; }
+body:not(.jluxe-design-neumorphism) .jluxe-home-section .jluxe-product-card{border:0;background:hsl(var(--muted) / .42);box-shadow:none}
+body:not(.jluxe-design-neumorphism) .jluxe-home-special-band .jluxe-product-card{background:hsl(var(--surface))}

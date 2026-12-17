@@ -15,7 +15,8 @@ test('layered composition is isolated to explicit setting and mobile media query
  assert.match(block,/position:sticky;top:var\(--jluxe-product-nav-top,0px\);z-index:0/);
  assert.match(block,/position:relative;z-index:1/);
  assert.doesNotMatch(block,/position:fixed|overflow:auto|overflow:scroll|392px/);
- assert.match(block,/48svh/);
+ assert.match(block,/\.cp3-zoom\{width:100%;height:auto;aspect-ratio:1\/1/);
+ assert.match(block,/woocommerce-product-gallery__image img\{width:100%;height:auto;aspect-ratio:1\/1;object-fit:cover;object-position:center/);
 });
 for(const template of ['content-single-product.php','content-single-product-classic.php','content-single-product-reference.php']){
  test(`layered hooks preserve native gallery and forms in ${template}`,()=>{
@@ -41,5 +42,5 @@ test('mobile gallery sticky offset no longer follows scrolling announcement geom
  assert.match(fix,/announcement-bar--sticky:not\(\[hidden\]\)/);
  assert.match(fix,/max-width:600px/);
  assert.match(fix,/justify-content:flex-start;text-align:right/);
- assert.match(fix,/border:1px solid hsl\(var\(--foreground\) \/ .18\)/);
+ assert.match(fix,/body\.single-product:not\(\.jluxe-design-neumorphism\)[^}]*\.jluxe-mobile-quantity[^}]*border:0/);
 });

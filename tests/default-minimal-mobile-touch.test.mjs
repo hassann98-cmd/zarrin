@@ -65,7 +65,8 @@ test("default product controls and selected states use neutral borders without g
   assert.match(productCss, /cp3-pill\.is-active[\s\S]{0,500}border: 2px solid hsl\(var\(--foreground\)\) !important/);
   assert.match(productCss, /cp3-tarrow[\s\S]{0,500}box-shadow: none !important/);
   assert.match(productCss, /reference-mobile-gallery-button[\s\S]{0,500}box-shadow: none !important/);
-  assert.match(productCss, /\.cp3-card,[\s\S]*?\.cp3-panelcard[\s\S]*?box-shadow: none !important/);
+  assert.match(productCss, /body\.single-product:not\(\.jluxe-design-neumorphism\) \.jluxe-cp3 \.cp3-card\s*\{\s*border: 0 !important;[\s\S]*?background: hsl\(var\(--surface\)\) !important;[\s\S]*?box-shadow: none !important;/);
+  assert.match(productCss, /body\.single-product:not\(\.jluxe-design-neumorphism\) \.jluxe-cp3 \.cp3-panelcard[\s\S]*?border: 0 !important;[\s\S]*?background: hsl\(var\(--muted\) \/ \.45\) !important;/);
   assert.match(productCss, /jluxe-sticky-cta-mode-toggle[\s\S]*?border: 1px solid hsl\(var\(--border\)\) !important/);
   assert.doesNotMatch(classic, /Minimal current\/default product skin/);
   assert.doesNotMatch(reference, /Minimal current\/default product skin/);

@@ -8107,7 +8107,7 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
   .jluxe-recent-card { flex-basis: min(78vw, 296px); border-radius: 16px; }
   .jluxe-recent-card__link { display: grid; grid-template-columns: 98px minmax(0, 1fr); align-items: stretch; }
   .jluxe-recent-card__media { align-self: center; width: 78px; height: 78px; aspect-ratio: 1; margin: 10px; border-radius: 13px; }
-  .jluxe-recent-card__image { padding: 5px; }
+  .jluxe-recent-card__image { padding: 0; }
   .jluxe-recent-card__stock { inset-block-start: 5px; inset-inline-start: 5px; min-height: 22px; padding: 3px 7px; font-size: 9px; }
   .jluxe-recent-card__body { gap: 7px; padding: 11px 6px 11px 12px; }
   .jluxe-recent-card__name { min-height: 0; font-size: 13px; font-weight: 700; line-height: 1.7; }
@@ -9434,4 +9434,5 @@ html,body{font-synthesis:none}
 
 .jluxe-product-card-heading{margin:0;font:inherit;line-height:inherit}
 
-body:not(.jluxe-design-neumorphism) .jluxe-recent-card{border-color:transparent;box-shadow:none}
+body:not(.jluxe-design-neumorphism) .jluxe-recent-card{border:0;background:hsl(var(--muted)/.45);box-shadow:none}
+body:not(.jluxe-design-neumorphism) .jluxe-recent-card:hover{background:hsl(var(--muted)/.72)}
