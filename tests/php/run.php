@@ -3163,6 +3163,33 @@ check(
 	'R169 the shared responsive-image helper returns escaped uncropped srcset/sizes data'
 );
 
+$GLOBALS['attachment_generated_sizes'][9901] = array( 'jluxe-uncropped-320' => false, 'woocommerce_thumbnail' => true, 'thumbnail' => true );
+$GLOBALS['attachment_image_urls'][9901] = array(
+	'jluxe-uncropped-320' => 'https://shop.test/store/legacy-full-instead.jpg',
+	'woocommerce_thumbnail' => 'https://shop.test/store/legacy-woocommerce-thumb.jpg',
+	'thumbnail' => 'https://shop.test/store/legacy-thumbnail.jpg',
+	'full' => 'https://shop.test/store/legacy-original.jpg',
+);
+$GLOBALS['attachment_urls'][9901] = 'https://shop.test/store/legacy-original.jpg';
+$GLOBALS['attachment_srcsets'][9901] = array( 'woocommerce_thumbnail' => 'https://shop.test/store/legacy-woocommerce-thumb.jpg 300w' );
+$GLOBALS['attachment_generated_sizes'][9902] = array( 'jluxe-uncropped-320' => false, 'woocommerce_thumbnail' => false, 'thumbnail' => true );
+$GLOBALS['attachment_image_urls'][9902] = array(
+	'jluxe-uncropped-320' => 'https://shop.test/store/legacy-full-instead.jpg',
+	'woocommerce_thumbnail' => 'https://shop.test/store/full-fallback.jpg',
+	'thumbnail' => 'https://shop.test/store/legacy-thumbnail-only.jpg',
+);
+$GLOBALS['attachment_urls'][9902] = 'https://shop.test/store/legacy-original.jpg';
+$r169_old_image_responsive = jluxe_get_responsive_attachment_image_fallback( 9901, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ), '96px' );
+check(
+	'woocommerce_thumbnail' === jluxe_attachment_image_size_fallback( 9901, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) &&
+	'https://shop.test/store/legacy-woocommerce-thumb.jpg' === jluxe_attachment_image_url_fallback( 9901, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) &&
+	'https://shop.test/store/legacy-woocommerce-thumb.jpg' === $r169_old_image_responsive['src'] &&
+	'96px' === $r169_old_image_responsive['sizes'] &&
+	'thumbnail' === jluxe_attachment_image_size_fallback( 9902, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) &&
+	'https://shop.test/store/legacy-thumbnail-only.jpg' === jluxe_attachment_image_url_fallback( 9902, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ),
+	'R681 old attachments skip missing generated uncropped intermediates and fall back to the first real Woo/thumbnail size instead of the original file'
+);
+
 $GLOBALS['attachment_image_urls'][902] = array( 'jluxe-uncropped-320' => 'https://shop.test/store/static-frame.gif' );
 $GLOBALS['attachment_srcsets'][902] = array( 'jluxe-uncropped-320' => 'https://shop.test/store/static-frame.gif 320w' );
 $GLOBALS['attachment_urls'][902] = 'https://shop.test/store/animated-original.gif';
@@ -3173,6 +3200,9 @@ $r169_gif_downsize = jluxe_keep_animated_gif_original( array( 'https://shop.test
 check(
 	'https://shop.test/store/animated-original.gif' === $r169_gif['src'] &&
 	'' === $r169_gif['srcset'] &&
+	'full' === jluxe_attachment_image_size_fallback( 902, array( 'jluxe-uncropped-320', 'thumbnail' ) ) &&
+	'https://shop.test/store/animated-original.gif' === jluxe_attachment_image_url_fallback( 902, array( 'jluxe-uncropped-320', 'thumbnail' ) ) &&
+	'https://shop.test/store/animated-original.gif' === jluxe_get_responsive_attachment_image_fallback( 902, array( 'jluxe-uncropped-320', 'thumbnail' ), '96px' )['src'] &&
 	'https://shop.test/store/animated-original.gif' === $r169_gif_downsize[0] &&
 	false === $r169_gif_downsize[3] &&
 	false === jluxe_disable_animated_gif_srcset( array( '320w' => array() ), array( 320, 240 ), '', array(), 902 ),

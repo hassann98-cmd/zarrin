@@ -91,6 +91,7 @@ $jluxe_reading_mins = max( 1, (int) ceil( $jluxe_word_count / 150 ) );
 								'alt'     => function_exists( 'jluxe_attachment_alt_text' ) ? jluxe_attachment_alt_text( (int) get_post_thumbnail_id(), get_the_title() ) : get_the_title(),
 								'loading' => 'eager',
 								'fetchpriority' => 'high',
+								'sizes' => '(max-width: 1320px) calc(100vw - 24px), 1288px',
 							)
 						);
 						?>

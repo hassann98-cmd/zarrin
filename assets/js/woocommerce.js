@@ -1242,7 +1242,6 @@ function jluxeBindClassicVariationGallery(form) {
 		setOrRemove(modalImage, "data-src", fullSrc);
 		setOrRemove(modalImage, "data-srcset", "");
 		setOrRemove(modalImage, "data-sizes", "95vw");
-		if (modalImage.hasAttribute("src")) { setOrRemove(modalImage, "src", fullSrc); modalImage.removeAttribute("srcset"); setOrRemove(modalImage, "sizes", "95vw"); }
 		setOrRemove(modalImage, "alt", image.alt || original.modal.alt || "");
 		// showImage() lazy-loads from data-src, but keep an already-open/loaded
 		// first slide in sync as well, without eagerly loading an unopened modal.

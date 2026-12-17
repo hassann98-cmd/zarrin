@@ -1325,8 +1325,20 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 	}
 	if ( zoomBox && zoomImg && motionOk && window.matchMedia && window.matchMedia( '(hover: hover) and (pointer: fine)' ).matches ) {
 		var zoomLens = zoomBox.querySelector( '.cp3-zoom-lens' );
+		var activeFullUrl = '';
 		var fullImage = null;
+		var fullReady = false;
+		var zoomToken = 0;
 		var zoomPosition = { x: 50, y: 50 };
+		function getZoomPos( e ) {
+			var rect = zoomBox.getBoundingClientRect();
+			var width = rect.width || 1;
+			var height = rect.height || 1;
+			return {
+				x: Math.max( 0, Math.min( 100, ( ( e.clientX - rect.left ) / width ) * 100 ) ),
+				y: Math.max( 0, Math.min( 100, ( ( e.clientY - rect.top ) / height ) * 100 ) )
+			};
+		}
 		function applyNativeZoomImage( image, x, y ) {
 			if ( ! zoomLens || ! image || ! image.naturalWidth || ! image.naturalHeight ) { return; }
 			var rect = zoomBox.getBoundingClientRect();
@@ -1334,30 +1346,64 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 			var nativeFits = image.naturalWidth <= rect.width && image.naturalHeight <= rect.height;
 			var factor = nativeFits ? 1.4 : 2;
 			var base = nativeFits ? 1 : fit;
-			zoomLens.style.backgroundImage = 'url("' + image.src.replace(/"/g, '%22') + '")';
+			var source = image.currentSrc || image.src;
+			var safeSource = source.replace( /["()]/g, function ( character ) { return encodeURIComponent( character ); } );
+			zoomLens.style.backgroundImage = 'url("' + safeSource + '")';
 			zoomLens.style.backgroundSize = ( image.naturalWidth * base * factor ) + 'px ' + ( image.naturalHeight * base * factor ) + 'px';
 			zoomLens.style.backgroundPosition = x + '% ' + y + '%';
 			zoomBox.classList.add( 'is-zoom-ready' );
 		}
-		function preloadFullImage( x, y ) {
-			var fullUrl = zoomImg.getAttribute( 'data-full' ) || zoomImg.currentSrc || zoomImg.src;
-			if ( ! fullUrl ) { return; }
+		function ensureZoomSource( x, y ) {
+			var currentFullUrl = zoomImg.getAttribute( 'data-full' ) || zoomImg.currentSrc || zoomImg.src;
+			if ( ! currentFullUrl ) { return; }
 			zoomPosition = { x: x, y: y };
-			var fallback = new Image();
-			fallback.onload = function () { if ( zoomBox.classList.contains( 'is-zooming' ) ) { applyNativeZoomImage( fallback, zoomPosition.x, zoomPosition.y ); } };
-			fallback.src = zoomImg.currentSrc || zoomImg.src;
-			applyNativeZoomImage( fallback, x, y );
-			if ( fullImage && fullImage.src === fullUrl && fullImage.complete && fullImage.naturalWidth ) { applyNativeZoomImage( fullImage, x, y ); return; }
-			fullImage = new Image();
-			fullImage.onload = function () { if ( zoomBox.classList.contains( 'is-zooming' ) ) { applyNativeZoomImage( fullImage, zoomPosition.x, zoomPosition.y ); } };
-			fullImage.src = fullUrl;
-			if ( fullImage.complete && fullImage.naturalWidth ) { applyNativeZoomImage( fullImage, x, y ); }
+			if ( activeFullUrl === currentFullUrl && fullImage ) {
+				if ( fullReady && fullImage.naturalWidth ) {
+					applyNativeZoomImage( fullImage, x, y );
+				} else if ( zoomBox.classList.contains( 'is-zoom-ready' ) && zoomLens ) {
+					zoomLens.style.backgroundPosition = x + '% ' + y + '%';
+				}
+				return;
+			}
+			if ( activeFullUrl !== currentFullUrl || ! fullImage ) {
+				zoomToken += 1;
+				var token = zoomToken;
+				activeFullUrl = currentFullUrl;
+				fullReady = false;
+				if ( zoomImg.complete && zoomImg.naturalWidth ) { applyNativeZoomImage( zoomImg, x, y ); }
+				var nextImg = new Image();
+				fullImage = nextImg;
+				nextImg.onload = function () {
+					var displayedFullUrl = zoomImg.getAttribute( 'data-full' );
+					if ( token !== zoomToken || activeFullUrl !== currentFullUrl || ( displayedFullUrl && displayedFullUrl !== currentFullUrl ) ) { return; }
+					fullReady = true;
+					if ( zoomBox.classList.contains( 'is-zooming' ) && nextImg.naturalWidth ) { applyNativeZoomImage( nextImg, zoomPosition.x, zoomPosition.y ); }
+				};
+				nextImg.onerror = function () {
+					if ( token === zoomToken ) { fullImage = null; fullReady = false; }
+				};
+				nextImg.src = currentFullUrl;
+				if ( nextImg.complete && nextImg.naturalWidth ) {
+					fullReady = true;
+					applyNativeZoomImage( nextImg, x, y );
+				}
+			}
 		}
-		zoomBox.addEventListener( 'mouseenter', function ( e ) { var r = zoomBox.getBoundingClientRect(); zoomBox.classList.add( 'is-zooming' ); preloadFullImage( Math.max( 0, Math.min( 100, ( ( e.clientX - r.left ) / r.width ) * 100 ) ), Math.max( 0, Math.min( 100, ( ( e.clientY - r.top ) / r.height ) * 100 ) ) ); } );
-		zoomBox.addEventListener( 'mousemove', function ( e ) { var r = zoomBox.getBoundingClientRect(); var x = Math.max( 0, Math.min( 100, ( ( e.clientX - r.left ) / r.width ) * 100 ) ); var y = Math.max( 0, Math.min( 100, ( ( e.clientY - r.top ) / r.height ) * 100 ) ); zoomPosition = { x: x, y: y }; if ( fullImage && fullImage.complete && fullImage.naturalWidth ) { applyNativeZoomImage( fullImage, x, y ); } else { preloadFullImage( x, y ); } } );
-		zoomBox.addEventListener( 'mouseleave', function () { zoomBox.classList.remove( 'is-zooming', 'is-zoom-ready' ); if ( zoomLens ) { zoomLens.style.backgroundImage = ''; zoomLens.style.backgroundSize = ''; } } );
+		zoomBox.addEventListener( 'mouseenter', function ( e ) {
+			var pos = getZoomPos( e );
+			zoomBox.classList.add( 'is-zooming' );
+			ensureZoomSource( pos.x, pos.y );
+		} );
+		zoomBox.addEventListener( 'mousemove', function ( e ) {
+			if ( ! zoomBox.classList.contains( 'is-zooming' ) ) { zoomBox.classList.add( 'is-zooming' ); }
+			var pos = getZoomPos( e );
+			ensureZoomSource( pos.x, pos.y );
+		} );
+		zoomBox.addEventListener( 'mouseleave', function () {
+			zoomBox.classList.remove( 'is-zooming', 'is-zoom-ready' );
+			if ( zoomLens ) { zoomLens.style.backgroundImage = ''; zoomLens.style.backgroundSize = ''; }
+		} );
 	}
-
 	/* قرص‌های تنوع ↔ سلکتِ واقعی ووکامرس */
 	root.querySelectorAll( '[data-cp3-pills]' ).forEach( function ( pillGroup ) {
 		var slug = pillGroup.getAttribute( 'data-cp3-pills' );
