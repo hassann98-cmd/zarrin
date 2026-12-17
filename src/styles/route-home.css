@@ -322,17 +322,6 @@ body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-scroll-a
   background: hsl(var(--surface));
   color: hsl(var(--foreground));
 }
-body:not(.jluxe-design-neumorphism) .jluxe-home-special-band {
-  border: 0;
-  background: hsl(var(--muted) / .55);
-  box-shadow: none;
-}
-body:not(.jluxe-design-neumorphism) .jluxe-home-special-band::before,
-body:not(.jluxe-design-neumorphism) .jluxe-home-special-band .jluxe-home-section-heading h2::after {
-  display: none !important;
-  content: none !important;
-  animation: none !important;
-}
 body:not(.jluxe-design-neumorphism) .jluxe-home-panel::before {
   background: hsl(var(--border));
 }
@@ -368,4 +357,26 @@ body:not(.jluxe-design-neumorphism) .jluxe-home-trust-icon {
 /* Standard homepage cards: favor clean surfaces without extra framing. */
 body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-card,.jluxe-home-panel,.jluxe-home-blog-card,.jluxe-home-trust-card) { border: 0; background: hsl(var(--muted) / .42); box-shadow: none; }
 body:not(.jluxe-design-neumorphism) .jluxe-home-section .jluxe-product-card{border:0;background:hsl(var(--muted) / .42);box-shadow:none}
-body:not(.jluxe-design-neumorphism) .jluxe-home-special-band .jluxe-product-card{background:hsl(var(--surface))}
+body:not(.jluxe-design-neumorphism) .jluxe-home-special-band .jluxe-product-card{border:0;background:#fff;box-shadow:none}
+
+/* 1.8.85: preserve the native colored special-sale treatment; quiet only adjacent controls. */
+body:not(.jluxe-design-neumorphism) .jluxe-home-special-band {
+  border: 1.5px solid hsl(var(--primary) / .24);
+  background: linear-gradient(135deg,hsl(var(--primary) / .14) 0%,hsl(var(--accent) / .11) 48%,hsl(var(--surface)) 100%);
+  box-shadow: 0 12px 32px -12px hsl(var(--primary) / .18);
+}
+body:not(.jluxe-design-neumorphism) .jluxe-home-special-band::before { display:block!important; content:""!important; }
+body:not(.jluxe-design-neumorphism) .jluxe-home-special-band .jluxe-home-section-heading h2::after { display:block!important; content:""!important; animation:jluxe-sale-pulse 2.4s ease-in-out infinite!important; }
+body:not(.jluxe-design-neumorphism) .jluxe-home-special-band :is(.jluxe-product-card,.jluxe-home-product-card,.jluxe-home-special-card) { border:0;background:#fff;box-shadow:none; }
+body:not(.jluxe-design-neumorphism) .jluxe-home-section-view-all,
+body:not(.jluxe-design-neumorphism) .jluxe-home-section-heading .jluxe-home-section-view-all--inverse { border:0!important;background:hsl(var(--muted)/.72)!important;color:hsl(var(--foreground))!important;box-shadow:none!important; }
+body:not(.jluxe-design-neumorphism) .jluxe-home-section-view-all:hover,
+body:not(.jluxe-design-neumorphism) .jluxe-home-section-heading .jluxe-home-section-view-all--inverse:hover { border:0!important;background:hsl(var(--muted))!important;color:hsl(var(--foreground))!important; }
+body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-scroll-arrow,.jluxe-banner-slider-arrow) { border:0!important;background:hsl(var(--muted)/.72)!important;color:hsl(var(--foreground))!important;box-shadow:none!important;backdrop-filter:none!important; }
+body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-scroll-arrow,.jluxe-banner-slider-arrow):hover { border:0!important;background:hsl(var(--muted))!important;color:hsl(var(--foreground))!important; }
+body:not(.jluxe-design-neumorphism) .jluxe-home-showcase img,body:not(.jluxe-design-neumorphism) .jluxe-home-media { border:0!important; }
+body:not(.jluxe-design-neumorphism) .jluxe-home-panel__category-arrow { border:0!important;background:hsl(var(--muted)/.72)!important;box-shadow:none!important; }
+
+body:not(.jluxe-design-neumorphism) .jluxe-category-showcase-image { border:0!important;background:hsl(var(--muted)/.72)!important; }
+body:not(.jluxe-design-neumorphism) .jluxe-category-showcase-scroll-wrap>[data-jluxe-scroll-prev],
+body:not(.jluxe-design-neumorphism) .jluxe-category-showcase-scroll-wrap>[data-jluxe-scroll-next] { border:0!important;background:hsl(var(--muted)/.72)!important;color:hsl(var(--foreground))!important;box-shadow:none!important; }

@@ -25,8 +25,8 @@ $jluxe_cat_link    = ! empty( $jluxe_categories ) ? get_category_link( $jluxe_ca
 $jluxe_word_count   = str_word_count( wp_strip_all_tags( get_the_content() ) );
 $jluxe_reading_mins = max( 1, (int) ceil( $jluxe_word_count / 150 ) );
 ?>
-
 <style>
+body:not(.jluxe-design-neumorphism) .jluxe-comments-panel,body:not(.jluxe-design-neumorphism) .jluxe-related-card{border:0;background:hsl(var(--muted)/.5);box-shadow:none}
 .jluxe-hover-primary:hover{color:hsl(var(--primary))}
 .jluxe-article-hero{width:min(100%,920px);max-height:420px;aspect-ratio:16/9;margin-inline:auto;overflow:hidden;border-radius:18px;background:hsl(var(--muted) / .4)}
 .jluxe-article-hero img{display:block;width:100%;height:100%;object-fit:cover}
@@ -124,7 +124,7 @@ $jluxe_reading_mins = max( 1, (int) ceil( $jluxe_word_count / 150 ) );
 			</article>
 			<?php if ( has_tag() ) : ?><div class="jluxe-post-tags" aria-label="برچسب‌های نوشته"><?php the_tags( '<span>برچسب‌ها:</span> ', ' ', '' ); ?></div><?php endif; ?>
 			<nav class="jluxe-post-navigation" aria-label="پیمایش نوشته‌ها"><?php previous_post_link( '<span class="prev">%link</span>', 'نوشتهٔ قبلی: %title' ); ?><?php next_post_link( '<span class="next">%link</span>', 'نوشتهٔ بعدی: %title' ); ?></nav>
-			<?php if ( comments_open() || get_comments_number() ) : ?><section class="mt-8 rounded-2xl border border-border bg-surface p-5 sm:p-8"><?php comments_template(); ?></section><?php endif; ?>
+			<?php if ( comments_open() || get_comments_number() ) : ?><section class="jluxe-comments-panel mt-8 rounded-2xl border border-border bg-surface p-5 sm:p-8"><?php comments_template(); ?></section><?php endif; ?>
 
 			<?php
 			/*

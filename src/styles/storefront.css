@@ -7696,23 +7696,24 @@ ul.products li.product a.jluxe-product-card-cta:focus-visible {
 @media (min-width: 1024px) {
   .jluxe-blog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 }
-.jluxe-blog-card {
+body:not(.jluxe-design-neumorphism) .jluxe-blog-card {
   display: flex;
   min-width: 0;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid hsl(var(--border));
+  border: 0;
   border-radius: 20px;
-  background: hsl(var(--surface));
-  box-shadow: 0 6px 22px -17px rgba(0, 0, 0, .3);
+  background: hsl(var(--muted) / .5);
+  box-shadow: none;
   transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
   direction: rtl;
   text-align: right;
 }
-.jluxe-blog-card:hover {
+body:not(.jluxe-design-neumorphism) .jluxe-blog-card:hover {
   transform: translateY(-3px);
-  border-color: hsl(var(--primary) / .24);
-  box-shadow: 0 14px 34px -20px rgba(0, 0, 0, .38);
+  border: 0;
+  background: hsl(var(--muted) / .72);
+  box-shadow: none;
 }
 .jluxe-blog-card__media {
   position: relative;
@@ -9372,9 +9373,9 @@ body .jluxe-add-progress [data-state="success"]::before{content:'✓';display:in
 .jluxe-product-card .jluxe-product-card-cta.is-available,.woocommerce ul.products li.product.jluxe-product-card a.jluxe-product-card-cta.is-available{border:1px solid hsl(var(--primary)/.28);background-color:hsl(var(--primary)/.13);color:hsl(var(--primary));box-shadow:none;transition:transform .2s ease}
 :is(.jluxe-product-card .jluxe-product-card-cta.is-available,.woocommerce ul.products li.product.jluxe-product-card a.jluxe-product-card-cta.is-available):is(:hover,:focus-visible,:active,.loading,.added,.jluxe-btn-added){background-color:hsl(var(--primary));color:hsl(var(--primary-foreground));box-shadow:0 6px 14px -4px hsl(var(--primary)/.45)}
 .jluxe-product-card .jluxe-product-card-cta.is-available:active{transform:scale(.92)}
-body:not(.jluxe-design-neumorphism) .jluxe-product-card{border:1px solid hsl(var(--border));box-shadow:none;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+body:not(.jluxe-design-neumorphism) .jluxe-product-card{border:0;background:hsl(var(--muted)/.48);box-shadow:none;transition:transform .2s ease,background-color .2s ease}
 body:not(.jluxe-design-neumorphism) .jluxe-product-card-sale-badge{box-shadow:none!important}
-@media(hover:hover) and (pointer:fine){body:not(.jluxe-design-neumorphism) .jluxe-product-card:hover{transform:translateY(-2px);border-color:hsl(var(--foreground)/.22);box-shadow:0 10px 24px -16px rgba(15,23,42,.16)}}
+@media(hover:hover) and (pointer:fine){body:not(.jluxe-design-neumorphism) .jluxe-product-card:hover{transform:translateY(-2px);background:hsl(var(--muted)/.72)}}
 @media(hover:none),(pointer:coarse){body:not(.jluxe-design-neumorphism) .jluxe-product-card:active{transform:none!important;box-shadow:none!important}}
 .jluxe-product-card [data-jluxe-card-thumbs]{pointer-events:none;opacity:0}
 @media(hover:hover) and (pointer:fine){body:not(.jluxe-design-neumorphism) .jluxe-product-card:hover [data-jluxe-card-thumbs]{pointer-events:auto;opacity:1}}

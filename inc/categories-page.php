@@ -487,6 +487,8 @@ function jluxe_print_categories_page_css(): void {
 	@media (max-width:420px){.jluxe-cats-card__name{font-size:16px}}
 	@media (hover:hover) and (pointer:fine){.jluxe-cats-card:hover{box-shadow:0 8px 24px rgba(16,24,40,.08);transform:translateY(-2px)}}
 	@media (prefers-reduced-motion:reduce){.jluxe-cats-card{transition:none}.jluxe-cats-card:hover{transform:none}}
+	body:not(.jluxe-design-neumorphism) .jluxe-cats-card{border:0;background:hsl(var(--muted)/.5);box-shadow:none}
+	body:not(.jluxe-design-neumorphism) .jluxe-cats-card:hover{border:0;background:hsl(var(--muted)/.8);box-shadow:none}
 	/* R92 — مرورِ اپ‌گونه */
 	.jc-island [hidden]{display:none!important}
 	.jc-browser{--jc-rail-top:12px;box-sizing:border-box}

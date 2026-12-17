@@ -91,3 +91,11 @@
 .jluxe-key-feature-link{color:inherit;text-decoration:none;text-decoration-color:hsl(var(--primary)/.45);text-underline-offset:3px}
 .jluxe-key-feature-link:hover{color:hsl(var(--primary));text-decoration:underline}
 @media(max-width:639px){.jluxe-archive-subterms{align-items:flex-start;flex-direction:column;gap:.35rem}.jluxe-archive-subterms__list{width:100%}}
+
+/* 1.8.85 neutral catalog context surfaces for the standard skin only. */
+body:not(.jluxe-design-neumorphism) .jluxe-archive-description { border:0;background:hsl(var(--muted)/.48);box-shadow:none; }
+body:not(.jluxe-design-neumorphism) :is(.jluxe-filter-chip,.jluxe-filter-chip__clear,.jluxe-archive-subterms__chip) { border:0;background:hsl(var(--muted)/.72);box-shadow:none; }
+body:not(.jluxe-design-neumorphism) :is(.jluxe-filter-chip,.jluxe-archive-subterms__chip):hover { border:0;background:hsl(var(--muted));color:hsl(var(--foreground)); }
+
+body:not(.jluxe-design-neumorphism) .jluxe-shop-toolbar-filter{border:0;background:hsl(var(--muted)/.72);box-shadow:none}
+body:not(.jluxe-design-neumorphism) .jluxe-shop-toolbar-filter:hover{background:hsl(var(--muted))}

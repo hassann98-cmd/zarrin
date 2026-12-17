@@ -586,7 +586,11 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 	@keyframes jluxe-bvc-media-in{from{opacity:0;transform:scale(.975)}to{opacity:1;transform:scale(1)}}
 	@keyframes jluxe-bvc-card-in{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
 	@media(max-width:767px){.jluxe-brand-campaigns{width:100%;margin:20px auto 24px;padding:0 0 16px;border:0;border-radius:0;box-shadow:none}.jluxe-bvc-header{align-items:stretch;flex-direction:column;gap:8px;padding:12px 12px 0}.jluxe-bvc-heading{flex:0 1 auto;justify-content:flex-start;flex-wrap:wrap}.jluxe-bvc-header h2{display:block;max-width:68vw;font-size:13px}.jluxe-bvc-tabs{width:100%;gap:6px}.jluxe-bvc-tab{height:40px;padding:4px 10px;font-size:11px}.jluxe-bvc-tab-link{width:44px;height:44px;min-width:44px;min-height:44px}.jluxe-bvc-products-rail{margin-top:8px}.jluxe-bvc-item{height:292px}.jluxe-bvc-item:first-child{margin-inline-start:16px}.jluxe-bvc-item:last-child{margin-inline-end:16px}.jluxe-bvc-media-item{width:clamp(220px,68vw,260px)}.jluxe-bvc-product-item,.jluxe-bvc-see-all-item{width:148px}.jluxe-bvc-product,.jluxe-bvc-see-all{padding:10px}.jluxe-bvc-products{gap:12px}}
-	@media(prefers-reduced-motion:reduce){.jluxe-brand-campaigns,.jluxe-bvc-tab,.jluxe-bvc-panel.is-entering .jluxe-bvc-media-content,.jluxe-bvc-panel.is-entering .jluxe-bvc-product-item,.jluxe-bvc-panel.is-entering .jluxe-bvc-see-all-item{scroll-behavior:auto!important;transition:none!important;animation:none!important;transform:none!important}}
+	body:not(.jluxe-design-neumorphism) .jluxe-bvc-product{border:0!important;background:#fff!important;box-shadow:none!important}
+	body:not(.jluxe-design-neumorphism) .jluxe-bvc-see-all{border:0!important;background:hsl(var(--muted)/.72)!important;color:hsl(var(--foreground))!important;box-shadow:none!important}
+	body:not(.jluxe-design-neumorphism) .jluxe-bvc-products-rail>[data-jluxe-scroll-prev],
+	body:not(.jluxe-design-neumorphism) .jluxe-bvc-products-rail>[data-jluxe-scroll-next]{border:0!important;background:hsl(var(--muted)/.72)!important;color:hsl(var(--foreground))!important;box-shadow:none!important}
+		@media(prefers-reduced-motion:reduce){.jluxe-brand-campaigns,.jluxe-bvc-tab,.jluxe-bvc-panel.is-entering .jluxe-bvc-media-content,.jluxe-bvc-panel.is-entering .jluxe-bvc-product-item,.jluxe-bvc-panel.is-entering .jluxe-bvc-see-all-item{scroll-behavior:auto!important;transition:none!important;animation:none!important;transform:none!important}}
 	</style>
 	<?php endif;
 }

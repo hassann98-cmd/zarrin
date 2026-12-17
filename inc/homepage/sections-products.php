@@ -684,6 +684,8 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 				.<?php echo esc_attr( $grid_class ); ?>>*:not(:nth-child(<?php echo esc_attr( (string) $cols_d ); ?>n)){border-inline-end-width:1px!important}
 			}
 			.<?php echo esc_attr( $grid_class ); ?>>*{border-color:hsl(var(--border))}
+			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>{border:0!important;background:hsl(var(--muted)/.45)!important}
+			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>>*{border-color:transparent!important}
 		</style>
 		<div class="<?php echo esc_attr( $grid_class ); ?> grid grid-cols-<?php echo esc_attr( (string) $cols_m ); ?> overflow-hidden rounded-2xl border border-border bg-surface [&>*]:border-b [&>*]:border-border [&>*:last-child]:border-b-0">
 			<?php foreach ( $products as $product ) : ?>
@@ -1239,6 +1241,8 @@ function jluxe_render_homepage_tabbed_products( array $section ): void {
 	.jluxe-tp-tabs::-webkit-scrollbar{display:none}
 	.jluxe-tp-tab{appearance:none;border:1px solid hsl(var(--border));background:hsl(var(--surface));color:hsl(var(--text-secondary));border-radius:999px;padding:8px 16px;min-height:38px;font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease}
 	.jluxe-tp-tab:hover{border-color:hsl(var(--foreground) / .45);color:hsl(var(--foreground))}
+	body:not(.jluxe-design-neumorphism) .jluxe-tp-tab:not(.is-active){border:0;background:hsl(var(--muted)/.72)}
+	body:not(.jluxe-design-neumorphism) .jluxe-tp-tab:not(.is-active):hover{border:0;background:hsl(var(--muted))}
 	.jluxe-tp-tab.is-active{background:hsl(var(--foreground));border-color:hsl(var(--foreground));color:hsl(var(--surface));box-shadow:none}
 	.jluxe-tp-panel[hidden]{display:none!important}
 	.jluxe-tp-panel.is-active{animation:jluxe-tp-fade .22s ease both}
@@ -1386,6 +1390,7 @@ function jluxe_render_homepage_countdown_deal( array $section ): void {
 	.jluxe-countdown--brand .jluxe-cd-wrap{background:linear-gradient(135deg,hsl(var(--primary)) 0%,hsl(var(--primary-active)) 100%);color:hsl(var(--primary-foreground))}
 	.jluxe-countdown--dark .jluxe-cd-wrap{background:linear-gradient(135deg,#18181b 0%,#27272a 100%);color:#fafafa}
 	.jluxe-countdown--soft .jluxe-cd-wrap{background:hsl(var(--surface));border:1px solid hsl(var(--border));color:hsl(var(--foreground));box-shadow:0 6px 24px -10px rgba(15,23,42,.08)}
+	body:not(.jluxe-design-neumorphism) .jluxe-countdown--soft .jluxe-cd-wrap{background:hsl(var(--muted)/.55);border:0;box-shadow:none}
 	.jluxe-cd-wrap{display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr);gap:24px;padding:clamp(20px,3vw,32px);align-items:center}
 	.jluxe-cd-eyebrow{display:inline-flex;align-items:center;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.16);font-size:11.5px;font-weight:700;margin-bottom:10px}
 	.jluxe-countdown--soft .jluxe-cd-eyebrow{background:hsl(var(--primary) / .1);color:hsl(var(--primary))}
@@ -1394,6 +1399,8 @@ function jluxe_render_homepage_countdown_deal( array $section ): void {
 	.jluxe-cd-timer{display:flex;align-items:center;gap:6px;margin-top:16px;direction:ltr;justify-content:flex-end;flex-wrap:wrap}
 	.jluxe-cd-unit{min-width:56px;padding:8px 6px;border-radius:12px;background:rgba(255,255,255,.94);color:#111827;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.08)}
 	.jluxe-countdown--soft .jluxe-cd-unit{background:hsl(var(--muted) / .7);border:1px solid hsl(var(--border))}
+	body:not(.jluxe-design-neumorphism) .jluxe-countdown--soft .jluxe-cd-unit{background:#fff;border:0;box-shadow:none}
+	body:not(.jluxe-design-neumorphism) .jluxe-cd-card{border:0;box-shadow:none}
 	.jluxe-cd-unit strong{display:block;font-size:18px;font-weight:800;line-height:1.2}
 	.jluxe-cd-unit span{display:block;font-size:10.5px;color:#52525b;margin-top:2px}
 	.jluxe-cd-sep{font-size:18px;font-weight:800;opacity:.75}
