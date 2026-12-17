@@ -72,9 +72,11 @@ test("default product controls and selected states use neutral borders without g
   assert.doesNotMatch(reference, /Minimal current\/default product skin/);
 });
 
-test("home and checkout use flat neutral selected states and controls", () => {
+test("home and checkout use the restored colorful sale band and flat neutral controls", () => {
   assert.match(homeCss, /jluxe-home-section-view-all:hover[\s\S]*?background: hsl\(var\(--foreground\)\)[\s\S]*?box-shadow: none/);
-  assert.match(homeCss, /jluxe-home-special-band[\s\S]*?background: hsl\(var\(--muted\) \/ \.55\)[\s\S]*?box-shadow: none/);
+  assert.match(homeCss, /body:not\(\.jluxe-design-neumorphism\) \.jluxe-home-special-band \{[\s\S]*?border: 1\.5px solid hsl\(var\(--primary\) \/ \.24\);[\s\S]*?background: linear-gradient\(135deg,hsl\(var\(--primary\) \/ \.14\)[\s\S]*?box-shadow: 0 12px 32px -12px hsl\(var\(--primary\) \/ \.18\)/);
+  assert.match(homeCss, /body:not\(\.jluxe-design-neumorphism\) \.jluxe-home-special-band::before \{ display:block!important; content:""!important; \}/);
+  assert.match(homeCss, /jluxe-home-special-band \.jluxe-product-card\{border:0;background:#fff;box-shadow:none\}/);
   assert.match(homeCss, /jluxe-home-scroll-arrow[\s\S]*?box-shadow: none/);
   assert.match(cartCss, /input\.payment_method:checked \+ label\.jluxe-payment-card[\s\S]*?border: 1\.5px solid hsl\(var\(--foreground\)\)[\s\S]*?box-shadow: none/);
   assert.match(cartCss, /input\.shipping_method:checked \+ \.jluxe-shipping-card[\s\S]*?border: 1\.5px solid hsl\(var\(--foreground\)\)/);
