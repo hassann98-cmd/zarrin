@@ -83,8 +83,9 @@ $jluxe_reading_mins = max( 1, (int) ceil( $jluxe_word_count / 150 ) );
 				<?php if ( has_post_thumbnail() ) : ?>
 					<div class="jluxe-article-hero w-full overflow-hidden">
 						<?php
+						$jluxe_hero_image_size = jluxe_attachment_image_size_fallback( (int) get_post_thumbnail_id(), array( 'jluxe-uncropped-1280', 'large' ) );
 						the_post_thumbnail(
-							'large',
+							$jluxe_hero_image_size,
 							array(
 								'class'   => 'size-full object-cover',
 								'alt'     => function_exists( 'jluxe_attachment_alt_text' ) ? jluxe_attachment_alt_text( (int) get_post_thumbnail_id(), get_the_title() ) : get_the_title(),

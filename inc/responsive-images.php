@@ -168,6 +168,37 @@ function jluxe_get_responsive_attachment_image( int $attachment_id, string $size
 	);
 }
 
+/** Resolve the first available registered image size and preserve responsive candidates. */
+function jluxe_get_responsive_attachment_image_fallback( int $attachment_id, array $sizes, string $slot_sizes = '100vw' ): array {
+	foreach ( $sizes as $size ) {
+		$size = is_string( $size ) ? trim( $size ) : '';
+		if ( '' === $size ) { continue; }
+		$src = function_exists( 'wp_get_attachment_image_url' ) ? wp_get_attachment_image_url( $attachment_id, $size ) : false;
+		if ( $src ) { return jluxe_get_responsive_attachment_image( $attachment_id, $size, $slot_sizes ); }
+	}
+	return jluxe_get_responsive_attachment_image( $attachment_id, 'full', $slot_sizes );
+}
+
+/** Resolve an attachment URL using ordered available registered image-size candidates. */
+function jluxe_attachment_image_url_fallback( int $attachment_id, array $sizes ): string {
+	foreach ( $sizes as $size ) {
+		$size = is_string( $size ) ? trim( $size ) : '';
+		if ( '' === $size ) { continue; }
+		$url = function_exists( 'wp_get_attachment_image_url' ) ? wp_get_attachment_image_url( $attachment_id, $size ) : false;
+		if ( $url ) { return (string) $url; }
+	}
+	return function_exists( 'wp_get_attachment_url' ) ? (string) wp_get_attachment_url( $attachment_id ) : '';
+}
+
+/** Select the first registered image size that has an actual generated intermediate. */
+function jluxe_attachment_image_size_fallback( int $attachment_id, array $sizes ): string {
+	foreach ( $sizes as $size ) {
+		$size = is_string( $size ) ? trim( $size ) : '';
+		if ( '' !== $size && function_exists( 'wp_get_attachment_image_url' ) && wp_get_attachment_image_url( $attachment_id, $size ) ) { return $size; }
+	}
+	return 'full';
+}
+
 /**
  * Build escaped srcset/sizes HTML attributes for an image or its data-* fields.
  *

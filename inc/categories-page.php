@@ -424,9 +424,9 @@ function jluxe_render_categories_grid( array $cfg, array $rows, int $limit = 0 )
 				<a class="jluxe-cats-card" href="<?php echo esc_url( $row['url'] ); ?>">
 					<span class="jluxe-cats-card__media" aria-hidden="true">
 						<?php
-						$src = $row['image_id'] ? wp_get_attachment_image_url( $row['image_id'], 'thumbnail' ) : '';
+						$src = $row['image_id'] ? jluxe_attachment_image_url_fallback( (int) $row['image_id'], array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) : '';
 						if ( $src ) :
-							$srcset = function_exists( 'wp_get_attachment_image_srcset' ) ? (string) wp_get_attachment_image_srcset( $row['image_id'], 'thumbnail' ) : '';
+							$srcset = function_exists( 'wp_get_attachment_image_srcset' ) ? (string) wp_get_attachment_image_srcset( $row['image_id'], jluxe_attachment_image_size_fallback( (int) $row['image_id'], array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) ) : '';
 							?>
 							<img src="<?php echo esc_url( $src ); ?>"<?php echo '' !== $srcset ? ' srcset="' . esc_attr( $srcset ) . '" sizes="' . esc_attr( $size . 'px' ) . '"' : ''; ?> width="<?php echo (int) $size; ?>" height="<?php echo (int) $size; ?>" alt="" decoding="async"<?php echo $i < 6 ? '' : ' loading="lazy"'; ?> />
 						<?php else : ?>
@@ -595,11 +595,12 @@ function jluxe_categories_page_image_data( int $image_id ): ?array {
 	if ( ! $image_id || ! function_exists( 'wp_get_attachment_image_url' ) ) {
 		return null;
 	}
-	$src = (string) wp_get_attachment_image_url( $image_id, 'thumbnail' );
+	$size = jluxe_attachment_image_size_fallback( $image_id, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) );
+	$src = (string) jluxe_attachment_image_url_fallback( $image_id, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) );
 	if ( '' === $src ) {
 		return null;
 	}
-	$srcset = function_exists( 'wp_get_attachment_image_srcset' ) ? (string) wp_get_attachment_image_srcset( $image_id, 'thumbnail' ) : '';
+	$srcset = function_exists( 'wp_get_attachment_image_srcset' ) ? (string) wp_get_attachment_image_srcset( $image_id, $size ) : '';
 	return array(
 		'src'    => $src,
 		'srcset' => $srcset,

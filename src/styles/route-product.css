@@ -521,7 +521,6 @@ body.single-product .jluxe-description-gallery-modal__track img {
   transform: scale(0.96);
   transform-origin: center center;
   transition: opacity 0.18s ease, transform 0.15s ease-out;
-  will-change: transform;
 }
 body.single-product .jluxe-description-gallery-modal__track img[aria-hidden="false"] {
   opacity: 1;
@@ -2336,7 +2335,7 @@ html[data-jluxe-mobile-drawer] body .jluxe-sticky-cta-mode-toggle{visibility:hid
  body.single-product .jluxe-product-reference .jluxe-mobile-gallery-slide:only-child{flex-basis:min(82%,320px);width:min(82%,320px);}
 }
 @media(max-width:767.98px){
- body.single-product .jluxe-product-reference .jluxe-mobile-gallery-slide img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center;}
+ body.single-product .jluxe-product-reference .jluxe-mobile-gallery-slide img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;object-position:center;}
 }
 @media(max-width:767.98px){
  body.single-product .jluxe-product-reference .jluxe-mobile-gallery-slide:focus-visible{outline:2px solid hsl(var(--primary));outline-offset:-3px;}
@@ -2816,4 +2815,4 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-
 .jluxe-cp3 .cp3-qa .cp3-qa-ask { margin-bottom:0; }
 .jluxe-qa .cp3-qa-ask { margin-bottom:8px;border:1px solid hsl(var(--panel-border));border-radius:14px;padding-inline:12px; }
 .jluxe-qa .cp3-qa-ask summary { padding-block:12px; }
-:root { --jluxe-product-route-release: "1.8.76"; }
+:root { --jluxe-product-route-release: "1.8.81"; }

@@ -416,8 +416,8 @@ function jluxe_render_homepage_brand_video_campaigns( array $section ): void {
 		if ( $media_id ) {
 			$mime = (string) get_post_mime_type( $media_id );
 			if ( 'image' === $media_type && 0 !== strpos( $mime, 'image/gif' ) ) {
-				$desktop_media_url = wp_get_attachment_image_url( $media_id, 'large' ) ?: wp_get_attachment_url( $media_id );
-				$desktop_media_srcset = function_exists( 'wp_get_attachment_image_srcset' ) ? (string) wp_get_attachment_image_srcset( $media_id, 'large' ) : '';
+				$desktop_media_url = jluxe_attachment_image_url_fallback( $media_id, array( 'jluxe-uncropped-1280', 'large' ) ) ?: wp_get_attachment_url( $media_id );
+				$desktop_media_srcset = function_exists( 'wp_get_attachment_image_srcset' ) ? (string) wp_get_attachment_image_srcset( $media_id, jluxe_attachment_image_size_fallback( $media_id, array( 'jluxe-uncropped-1280', 'large' ) ) ) : '';
 			} else {
 				$desktop_media_url = wp_get_attachment_url( $media_id );
 			}
@@ -965,7 +965,8 @@ function jluxe_render_homepage_stories( array $section ): void {
 		<div class="jluxe-scroll-x jluxe-hide-scrollbar flex gap-4 overflow-x-auto scroll-smooth pb-1" data-jluxe-stories id="<?php echo esc_attr( $uid ); ?>">
 			<?php foreach ( $items as $item ) :
 				$thumb_url = wp_get_attachment_image_url( (int) $item['thumb_id'], 'thumbnail' );
-				$media_url = wp_get_attachment_image_url( (int) $item['media_id'], 'large' );
+				$media_image = jluxe_get_responsive_attachment_image_fallback( (int) $item['media_id'], array( 'jluxe-uncropped-1280', 'large' ), '100vw' );
+				$media_url = $media_image['src'];
 				$media_type = ( $item['media_type'] ?? 'image' ) === 'video' ? 'video' : 'image';
 				if ( 'video' === $media_type ) {
 					$media_url = wp_get_attachment_url( (int) $item['media_id'] );
@@ -978,6 +979,7 @@ function jluxe_render_homepage_stories( array $section ): void {
 					type="button"
 					data-jluxe-story-avatar
 					data-src="<?php echo esc_url( $media_url ); ?>"
+					<?php if ( 'image' === $media_type ) : ?>data-srcset="<?php echo esc_attr( $media_image['srcset'] ); ?>" data-sizes="<?php echo esc_attr( $media_image['sizes'] ); ?>"<?php endif; ?>
 					data-media-type="<?php echo esc_attr( $media_type ); ?>"
 					data-title="<?php echo esc_attr( $item['title'] ?? '' ); ?>"
 					data-link="<?php echo esc_url( $item['link'] ?? '' ); ?>"
@@ -1163,7 +1165,8 @@ function jluxe_resolve_homepage_hero_slides( array $section, array $sizes ): arr
 
 	foreach ( $items as $item ) {
 		$desktop_id = absint( $item['image_id'] );
-		$desktop    = jluxe_get_responsive_attachment_image( $desktop_id, 'large', $sizes['desktop'] ?? '100vw' );
+		$desktop_size = jluxe_attachment_image_size_fallback( $desktop_id, array( 'jluxe-uncropped-1280', 'large' ) );
+		$desktop    = jluxe_get_responsive_attachment_image( $desktop_id, $desktop_size, $sizes['desktop'] ?? '100vw' );
 		if ( empty( $desktop['src'] ) ) {
 			continue;
 		}

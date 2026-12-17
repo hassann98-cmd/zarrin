@@ -254,8 +254,8 @@ function jluxe_render_review_photo_thumbnails( $comment ): void {
 	echo '<div class="jluxe-review-photo-thumbnails" role="group" aria-label="تصاویر این دیدگاه">';
 	foreach ( $ids as $index => $id ) {
 		if ( '1' !== (string) get_post_meta( $id, '_jluxe_review_photo', true ) || (int) get_post_meta( $id, '_jluxe_review_comment_id', true ) !== (int) $comment->comment_ID || ! wp_attachment_is_image( $id ) ) { continue; }
-		$url = wp_get_attachment_image_url( $id, 'large' );
-		$thumb = wp_get_attachment_image_url( $id, 'thumbnail' );
+		$url = wp_get_attachment_image_url( $id, 'full' );
+		$thumb = jluxe_attachment_image_url_fallback( (int) $id, array( 'jluxe-uncropped-320', 'medium', 'thumbnail' ) );
 		if ( ! $url || ! $thumb ) { continue; }
 		printf( '<button type="button" class="jluxe-review-photo-thumb" data-jluxe-review-photo data-photo-src="%s" data-photo-caption="%s" data-photo-index="%d" aria-label="نمایش تصویر %d از دیدگاه %s"><img src="%s" alt="تصویر ارسالی خریدار" width="72" height="72" loading="lazy" decoding="async" /></button>', esc_url( $url ), esc_attr( (string) $comment->comment_author ), (int) $index, (int) $index + 1, esc_attr( (string) $comment->comment_author ), esc_url( $thumb ) );
 	}
@@ -275,8 +275,8 @@ function jluxe_get_review_photo_gallery( int $product_id ): array {
 		foreach ( is_array( $ids ) ? array_reverse( $ids ) : array() as $id ) {
 			$id = absint( $id );
 			if ( ! $id || '1' !== (string) get_post_meta( $id, '_jluxe_review_photo', true ) || (int) get_post_meta( $id, '_jluxe_review_comment_id', true ) !== (int) $comment->comment_ID || ! wp_attachment_is_image( $id ) ) { continue; }
-			$src = wp_get_attachment_image_url( $id, 'large' );
-			$thumb = wp_get_attachment_image_url( $id, 'thumbnail' );
+			$src = wp_get_attachment_image_url( $id, 'full' );
+			$thumb = jluxe_attachment_image_url_fallback( (int) $id, array( 'jluxe-uncropped-320', 'medium', 'thumbnail' ) );
 			if ( ! $src || ! $thumb ) { continue; }
 			$items[] = array( 'id' => $id, 'src' => $src, 'thumb' => $thumb, 'author' => (string) $comment->comment_author );
 			if ( count( $items ) >= 12 ) { break 2; }

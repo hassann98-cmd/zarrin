@@ -24,6 +24,8 @@
 			var items = Array.prototype.slice.call(bar.querySelectorAll("[data-jluxe-story-avatar]")).map(function (btn) {
 				return {
 					src: btn.getAttribute("data-src") || "",
+					srcset: btn.getAttribute("data-srcset") || "",
+					sizes: btn.getAttribute("data-sizes") || "",
 					type: btn.getAttribute("data-media-type") || "image",
 					title: btn.getAttribute("data-title") || "",
 					link: btn.getAttribute("data-link") || "",
@@ -56,6 +58,8 @@
 				} else {
 					var img = document.createElement("img");
 					img.src = item.src;
+					if (item.srcset) img.srcset = item.srcset;
+					if (item.sizes) img.sizes = item.sizes;
 					img.alt = item.title;
 					img.className = "max-h-[80vh] max-w-full rounded-xl object-contain";
 					media.appendChild(img);

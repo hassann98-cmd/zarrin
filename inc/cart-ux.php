@@ -84,7 +84,7 @@ function jluxe_ajax_variation_picker(): void {
 		array(
 			'html'  => $html,
 			'name'  => $product->get_name(),
-			'image' => $image_id ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : wc_placeholder_img_src( 'thumbnail' ),
+			'image' => $image_id ? jluxe_attachment_image_url_fallback( (int) $image_id, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) : wc_placeholder_img_src( 'thumbnail' ),
 			'url'   => get_permalink( $product->get_id() ),
 		)
 	);
@@ -141,7 +141,7 @@ function jluxe_cart_snapshot(): array {
 			'productId'     => $cart_item['product_id'],
 			'name'          => $product->get_name(),
 			'url'           => get_permalink( $cart_item['product_id'] ),
-			'image'         => $image_id ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : wc_placeholder_img_src( 'thumbnail' ),
+			'image'         => $image_id ? jluxe_attachment_image_url_fallback( (int) $image_id, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) : wc_placeholder_img_src( 'thumbnail' ),
 			'variation'     => implode( '، ', $variation ),
 			'qty'           => $cart_item['quantity'],
 			// get_product_subtotal() برخلاف get_subtotal() یک HTML آماده (با

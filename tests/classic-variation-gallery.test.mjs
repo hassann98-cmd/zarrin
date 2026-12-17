@@ -81,8 +81,9 @@ test("classic variation selection updates the main image, first thumbnail, and f
   assert.equal(main.getAttribute("height"), "900");
   assert.equal(main.getAttribute("alt"), "Selected variation image");
   assert.equal(thumbs[0].getAttribute("data-full"), "/variation-full.jpg");
-  assert.equal(firstThumbImage.getAttribute("src"), "/variation-thumb.jpg");
-  assert.equal(firstThumbImage.hasAttribute("srcset"), false, "the parent thumbnail srcset cannot override the variation image");
+  assert.equal(firstThumbImage.getAttribute("src"), "/variation-thumb-small.jpg");
+  assert.equal(firstThumbImage.getAttribute("srcset"), variation.image.srcset, "variation thumbnails retain retina candidates");
+  assert.equal(firstThumbImage.getAttribute("sizes"), "96px");
   assert.equal(thumbs[0].classList.contains("is-active"), true);
   assert.equal(thumbs[1].classList.contains("is-active"), false);
   assert.equal(thumbs[0].getAttribute("aria-pressed"), "true");
@@ -93,10 +94,11 @@ test("classic variation selection updates the main image, first thumbnail, and f
   assert.equal(mobileDots[1].getAttribute("aria-pressed"), "false");
   assert.equal(gallery.getAttribute("data-jluxe-gallery-current"), "0");
   assert.equal(modalImage.getAttribute("data-src"), "/variation-full.jpg");
-  assert.equal(modalImage.getAttribute("data-srcset"), variation.image.srcset);
-  assert.equal(modalImage.getAttribute("data-sizes"), variation.image.sizes);
+  assert.equal(modalImage.hasAttribute("data-srcset"), false, "the full modal image does not retain responsive preview candidates");
+  assert.equal(modalImage.getAttribute("data-sizes"), "95vw");
   assert.equal(modalImage.getAttribute("src"), "/variation-full.jpg", "an already-loaded modal image changes immediately");
-  assert.equal(modalImage.getAttribute("srcset"), variation.image.srcset);
+  assert.equal(modalImage.hasAttribute("srcset"), false);
+  assert.equal(modalImage.getAttribute("sizes"), "95vw");
   assert.equal(modalImage.getAttribute("alt"), "Selected variation image");
 
   $(form).trigger("reset_data");

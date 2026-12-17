@@ -51,8 +51,11 @@ test("brand video campaign section is registered, editable, sanitized, and rende
     homepage.indexOf("function jluxe_render_homepage_brand_marquee"),
   );
   assert.match(homepage, /<picture class="jluxe-bvc-picture" data-media-fit=/);
-  assert.match(homepage, /wp_get_attachment_image_srcset\( \$media_id, 'large' \)/);
+  assert.match(homepage, /jluxe_attachment_image_url_fallback\( \$media_id, array\( 'jluxe-uncropped-1280', 'large' \) \)/);
   assert.match(homepage, /wp_get_attachment_image_srcset\( \$mobile_media_id, 'large' \)/);
+  assert.match(homepage, /jluxe_get_responsive_attachment_image_fallback\( \(int\) \$item\['media_id'\], array\( 'jluxe-uncropped-1280', 'large' \), '100vw' \)/);
+  assert.match(homepage, /data-srcset="<\?php echo esc_attr\( \$media_image\['srcset'\] \); \?>" data-sizes=/);
+  assert.match(source, /if \(item\.srcset\) img\.srcset = item\.srcset;/);
   assert.match(homepage, /sizes="68vw" srcset=/);
   assert.match(homepage, /sizes="\(max-width: 767px\) 68vw, 340px"/);
   assert.match(homepage, /mobile_media_id/);

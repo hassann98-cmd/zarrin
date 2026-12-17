@@ -126,7 +126,9 @@ foreach ( (array) $product->get_rating_counts() as $cp3_stars => $cp3_c ) {
 .jluxe-cp3 .cp3-zoom{appearance:none;position:relative;height:344px;width:100%;border:0;padding:0;color:inherit;font:inherit;text-align:inherit;border-radius:30px;background:linear-gradient(180deg,hsl(var(--surface-elevated)),hsl(var(--muted)));margin-bottom:16px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-in;box-shadow:0 1px 2px rgba(16,24,40,.05)}
 .jluxe-cp3 .cp3-zoom::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(16,24,40,.04);pointer-events:none}
 @media(min-width:768px){.jluxe-cp3 .cp3-zoom{height:420px;width:420px;max-width:100%}}
-.jluxe-cp3 .cp3-zoom img{width:100%;height:100%;object-fit:contain;transition:opacity .45s ease,transform .3s ease-out;will-change:transform;opacity:0}
+.jluxe-cp3 .cp3-zoom img{width:100%;height:100%;object-fit:contain;transition:opacity .45s ease,transform .3s ease-out;opacity:0}
+.jluxe-cp3 .cp3-zoom .cp3-zoom-lens{position:absolute;inset:0;z-index:1;pointer-events:none;background-repeat:no-repeat;background-position:50% 50%;opacity:0;transition:opacity .15s ease}
+@media (hover:hover) and (pointer:fine){.jluxe-cp3 .cp3-zoom.is-zoom-ready .cp3-zoom-lens{opacity:1}.jluxe-cp3 .cp3-zoom.is-zoom-ready img{opacity:0!important}}
 .jluxe-cp3 .cp3-zoom img.is-loaded{opacity:1}
 @media (prefers-reduced-motion: reduce){.jluxe-cp3 .cp3-zoom img{transition:none;opacity:1}}
 .jluxe-cp3 .cp3-thumbs{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;padding:2px;scroll-snap-type:x mandatory}
@@ -151,7 +153,7 @@ foreach ( (array) $product->get_rating_counts() as $cp3_stars => $cp3_c ) {
 .jluxe-cp3-gallery-modal__counter{font-size:13px;font-variant-numeric:tabular-nums;color:hsl(var(--surface)/.82)}
 .jluxe-cp3-gallery-modal__stage{display:flex;flex-direction:row;direction:ltr;align-items:center;justify-content:center;gap:12px;width:min(100%,1280px);height:min(82vh,900px);min-height:0}
 .jluxe-cp3-gallery-modal__track{position:relative;display:flex;flex:1 1 auto;align-items:center;justify-content:center;align-self:stretch;min-width:0;overflow:hidden;touch-action:none}
-.jluxe-cp3-gallery-modal__track img{position:absolute;inset:0;display:block;width:auto;height:auto;max-width:100%;max-height:100%;margin:auto;object-fit:contain;opacity:0;pointer-events:none;user-select:none;-webkit-user-drag:none;transform:scale(.96);transform-origin:center center;transition:opacity .18s ease,transform .15s ease-out;will-change:transform}
+.jluxe-cp3-gallery-modal__track img{position:absolute;inset:0;display:block;width:auto;height:auto;max-width:100%;max-height:100%;margin:auto;object-fit:contain;opacity:0;pointer-events:none;user-select:none;-webkit-user-drag:none;transform:scale(.96);transform-origin:center center;transition:opacity .18s ease,transform .15s ease-out;}
 .jluxe-cp3-gallery-modal__track img[aria-hidden="false"]{opacity:1;pointer-events:auto;transform:translate3d(0,0,0) scale(1);cursor:zoom-in}
 .jluxe-cp3-gallery-modal__track img[aria-hidden="false"][data-jluxe-zoom-scale]:not([data-jluxe-zoom-scale="1"]){cursor:grab}
 .jluxe-cp3-gallery-modal__button{display:inline-flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid hsl(var(--surface)/.24);border-radius:14px;background:hsl(var(--surface)/.1);color:inherit;cursor:pointer;transition:background .15s ease,color .15s ease}
@@ -487,7 +489,8 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 						$cp3_main_image  = jluxe_get_responsive_attachment_image( (int) $jluxe_gallery_ids[0], $cp3_main_size, $cp3_main_sizes );
 						$cp3_main_url    = $cp3_main_image['src'];
 						?>
-						<img src="<?php echo esc_url( $cp3_main_url ?: wc_placeholder_img_src( $cp3_main_size ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_main_image ); ?> alt="<?php echo esc_attr( jluxe_attachment_alt_text( (int) $jluxe_gallery_ids[0], $product->get_name() ) ); ?>" data-cp3-zoom-img data-no-lazy="1" loading="eager" fetchpriority="high" />
+						<img src="<?php echo esc_url( $cp3_main_url ?: wc_placeholder_img_src( $cp3_main_size ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_main_image ); ?><?php if ( ! empty( $cp3_main_image['width'] ) && ! empty( $cp3_main_image['height'] ) ) : ?> width="<?php echo absint( $cp3_main_image['width'] ); ?>" height="<?php echo absint( $cp3_main_image['height'] ); ?>"<?php endif; ?> alt="<?php echo esc_attr( jluxe_attachment_alt_text( (int) $jluxe_gallery_ids[0], $product->get_name() ) ); ?>" data-cp3-zoom-img data-full="<?php echo esc_url( wp_get_attachment_image_url( (int) $jluxe_gallery_ids[0], 'full' ) ?: $cp3_main_url ); ?>" data-no-lazy="1" loading="eager" fetchpriority="high" />
+						<span class="cp3-zoom-lens" aria-hidden="true"></span>
 					</button>
 					<?php if ( $cp3_product_video ) : ?>
 						<button type="button" class="jluxe-product-video-pill" data-jluxe-product-video-trigger data-video-src="<?php echo esc_url( $cp3_product_video['video_url'] ); ?>" data-video-type="<?php echo esc_attr( $cp3_product_video['mime'] ); ?>" data-video-poster="<?php echo esc_url( $cp3_product_video['poster_url'] ); ?>" data-video-title="<?php echo esc_attr( $product->get_name() ); ?>"><span aria-hidden="true">▶</span> ویدیو</button>
@@ -498,7 +501,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 							<div class="cp3-thumbs">
 							<?php foreach ( $jluxe_gallery_ids as $cp3_i => $cp3_att ) : ?>
 								<?php $cp3_thumb_image = jluxe_get_responsive_attachment_image( (int) $cp3_att, 'jluxe-uncropped-320', '96px' ); ?>
-								<button type="button" class="cp3-thumb<?php echo 0 === $cp3_i ? ' is-active' : ''; ?>" data-cp3-thumb data-jluxe-gallery-open="<?php echo esc_attr( (string) $cp3_i ); ?>" data-full="<?php echo esc_url( wp_get_attachment_image_url( $cp3_att, 'full' ) ?: '' ); ?>" aria-label="نمایش عکس <?php echo esc_attr( (string) ( $cp3_i + 1 ) ); ?>">
+								<button type="button" class="cp3-thumb<?php echo 0 === $cp3_i ? ' is-active' : ''; ?>" data-cp3-thumb data-cp3-thumb-index="<?php echo esc_attr( (string) $cp3_i ); ?>" data-full="<?php echo esc_url( wp_get_attachment_image_url( $cp3_att, 'full' ) ?: '' ); ?>" aria-label="نمایش عکس <?php echo esc_attr( (string) ( $cp3_i + 1 ) ); ?>">
 									<img src="<?php echo esc_url( $cp3_thumb_image['src'] ?: wc_placeholder_img_src( 'medium' ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_thumb_image ); ?> alt="" loading="lazy" />
 								</button>
 							<?php endforeach; ?>
@@ -1029,10 +1032,11 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 		thumb.addEventListener( 'click', function () {
 			root.querySelectorAll( '[data-cp3-thumb]' ).forEach( function ( t ) { t.classList.remove( 'is-active' ); } );
 			thumb.classList.add( 'is-active' );
-			var galleryIndex = parseInt( thumb.getAttribute( 'data-jluxe-gallery-open' ), 10 );
-			if ( ! isNaN( galleryIndex ) ) { root.setAttribute( 'data-jluxe-gallery-current', String( galleryIndex ) ); }
+			var galleryIndex = parseInt( thumb.getAttribute( 'data-cp3-thumb-index' ), 10 );
+			if ( ! isNaN( galleryIndex ) ) { var gallery = root.querySelector( '[data-cp3-gallery]' ); if ( gallery ) { gallery.setAttribute( 'data-jluxe-gallery-current', String( galleryIndex ) ); } }
 			thumb.scrollIntoView( { behavior: motionOk ? 'smooth' : 'auto', block: 'nearest', inline: 'nearest' } );
 			if ( zoomImg && thumb.getAttribute( 'data-full' ) ) {
+				zoomImg.setAttribute( 'data-full', thumb.getAttribute( 'data-full' ) );
 				zoomImg.classList.remove( 'is-loaded' );
 				zoomImg.removeAttribute( 'srcset' );
 				zoomImg.removeAttribute( 'sizes' );
@@ -1041,17 +1045,39 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 			}
 		} );
 	} );
-	if ( zoomBox && zoomImg && motionOk ) {
-		zoomBox.addEventListener( 'mousemove', function ( e ) {
+	if ( zoomBox && zoomImg && motionOk && window.matchMedia && window.matchMedia( '(hover: hover) and (pointer: fine)' ).matches ) {
+		var zoomLens = zoomBox.querySelector( '.cp3-zoom-lens' );
+		var fullImage = null;
+		var zoomPosition = { x: 50, y: 50 };
+		function applyNativeZoomImage( image, x, y ) {
+			if ( ! zoomLens || ! image || ! image.naturalWidth || ! image.naturalHeight ) { return; }
 			var rect = zoomBox.getBoundingClientRect();
-			var x = ( ( e.clientX - rect.left ) / rect.width ) * 100;
-			var y = ( ( e.clientY - rect.top ) / rect.height ) * 100;
-			zoomImg.style.transformOrigin = x + '% ' + y + '%';
-			zoomImg.style.transform = 'scale(1.8)';
-		} );
-		zoomBox.addEventListener( 'mouseleave', function () {
-			zoomImg.style.transform = 'scale(1)';
-		} );
+			var fit = Math.min( rect.width / image.naturalWidth, rect.height / image.naturalHeight );
+			var nativeFits = image.naturalWidth <= rect.width && image.naturalHeight <= rect.height;
+			var factor = nativeFits ? 1.4 : 2;
+			var base = nativeFits ? 1 : fit;
+			zoomLens.style.backgroundImage = 'url("' + image.src.replace(/"/g, '%22') + '")';
+			zoomLens.style.backgroundSize = ( image.naturalWidth * base * factor ) + 'px ' + ( image.naturalHeight * base * factor ) + 'px';
+			zoomLens.style.backgroundPosition = x + '% ' + y + '%';
+			zoomBox.classList.add( 'is-zoom-ready' );
+		}
+		function preloadFullImage( x, y ) {
+			var fullUrl = zoomImg.getAttribute( 'data-full' ) || zoomImg.currentSrc || zoomImg.src;
+			if ( ! fullUrl ) { return; }
+			zoomPosition = { x: x, y: y };
+			var fallback = new Image();
+			fallback.onload = function () { if ( zoomBox.classList.contains( 'is-zooming' ) ) { applyNativeZoomImage( fallback, zoomPosition.x, zoomPosition.y ); } };
+			fallback.src = zoomImg.currentSrc || zoomImg.src;
+			applyNativeZoomImage( fallback, x, y );
+			if ( fullImage && fullImage.src === fullUrl && fullImage.complete && fullImage.naturalWidth ) { applyNativeZoomImage( fullImage, x, y ); return; }
+			fullImage = new Image();
+			fullImage.onload = function () { if ( zoomBox.classList.contains( 'is-zooming' ) ) { applyNativeZoomImage( fullImage, zoomPosition.x, zoomPosition.y ); } };
+			fullImage.src = fullUrl;
+			if ( fullImage.complete && fullImage.naturalWidth ) { applyNativeZoomImage( fullImage, x, y ); }
+		}
+		zoomBox.addEventListener( 'mouseenter', function ( e ) { var r = zoomBox.getBoundingClientRect(); zoomBox.classList.add( 'is-zooming' ); preloadFullImage( Math.max( 0, Math.min( 100, ( ( e.clientX - r.left ) / r.width ) * 100 ) ), Math.max( 0, Math.min( 100, ( ( e.clientY - r.top ) / r.height ) * 100 ) ) ); } );
+		zoomBox.addEventListener( 'mousemove', function ( e ) { var r = zoomBox.getBoundingClientRect(); var x = Math.max( 0, Math.min( 100, ( ( e.clientX - r.left ) / r.width ) * 100 ) ); var y = Math.max( 0, Math.min( 100, ( ( e.clientY - r.top ) / r.height ) * 100 ) ); zoomPosition = { x: x, y: y }; if ( fullImage && fullImage.complete && fullImage.naturalWidth ) { applyNativeZoomImage( fullImage, x, y ); } else { preloadFullImage( x, y ); } } );
+		zoomBox.addEventListener( 'mouseleave', function () { zoomBox.classList.remove( 'is-zooming', 'is-zoom-ready' ); if ( zoomLens ) { zoomLens.style.backgroundImage = ''; zoomLens.style.backgroundSize = ''; } } );
 	}
 
 	/* قرص‌های تنوع ↔ سلکتِ واقعی ووکامرس */

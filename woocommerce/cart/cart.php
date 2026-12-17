@@ -56,7 +56,7 @@ jluxe_render_checkout_stepper( 'cart' );
 								: $_product->get_name();
 							$product_name      = apply_filters( 'woocommerce_cart_item_name', $cart_item_name, $cart_item, $cart_item_key );
 							$product_permalink = apply_filters( 'woocommerce_cart_item_permalink', $_product->is_visible() ? $_product->get_permalink( $cart_item ) : '', $cart_item, $cart_item_key );
-							$thumbnail         = apply_filters( 'woocommerce_cart_item_thumbnail', $_product->get_image( 'thumbnail' ), $cart_item, $cart_item_key );
+							$thumbnail         = apply_filters( 'woocommerce_cart_item_thumbnail', $_product->get_image( jluxe_attachment_image_size_fallback( (int) $_product->get_image_id(), array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) ), $cart_item, $cart_item_key );
 
 							if ( $_product->is_sold_individually() ) {
 								$min_quantity = 1;

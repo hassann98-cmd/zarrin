@@ -1127,7 +1127,7 @@ function jluxeBindClassicVariationGallery(form) {
 
 	var firstThumb = gallery.querySelector("[data-cp3-thumb]");
 	var firstThumbImage = firstThumb && firstThumb.querySelector("img");
-	var imageAttributes = ["src", "srcset", "sizes", "width", "height", "alt"];
+	var imageAttributes = ["src", "srcset", "sizes", "width", "height", "alt", "data-full"];
 	var thumbAttributes = ["data-full"];
 	var thumbImageAttributes = ["src", "srcset", "sizes", "alt"];
 	var modalAttributes = ["data-src", "data-srcset", "data-sizes", "src", "srcset", "sizes", "alt"];
@@ -1183,7 +1183,7 @@ function jluxeBindClassicVariationGallery(form) {
 			return;
 		}
 		thumbs.forEach(function (thumb, fallbackIndex) {
-			var rawIndex = thumb.getAttribute("data-reference-gallery-index") || thumb.getAttribute("data-jluxe-gallery-open");
+			var rawIndex = thumb.getAttribute("data-reference-gallery-index") || thumb.getAttribute("data-cp3-thumb-index");
 			var thumbIndex = parseInt(rawIndex, 10);
 			if (isNaN(thumbIndex)) { thumbIndex = fallbackIndex; }
 			var selected = thumbIndex === activeIndex;
@@ -1228,28 +1228,28 @@ function jluxeBindClassicVariationGallery(form) {
 		setOrRemove(mainImage, "width", image.src_w);
 		setOrRemove(mainImage, "height", image.src_h);
 		setOrRemove(mainImage, "alt", image.alt || original.main.alt || "");
+		setOrRemove(mainImage, "data-full", fullSrc);
 		updateMainImageLoadedState(previousSource);
 
 		if (firstThumb) {
 			setOrRemove(firstThumb, "data-full", fullSrc);
 		}
 		if (firstThumbImage) {
-			setOrRemove(firstThumbImage, "src", image.gallery_thumbnail_src || image.thumb_src || image.src);
-			// The parent's srcset can otherwise win over the selected variation's thumbnail.
-			firstThumbImage.removeAttribute("srcset");
-			firstThumbImage.removeAttribute("sizes");
+			setOrRemove(firstThumbImage, "src", image.thumb_src || image.gallery_thumbnail_src || image.src);
+			if (image.srcset) { setOrRemove(firstThumbImage, "srcset", image.srcset); setOrRemove(firstThumbImage, "sizes", "96px"); } else { firstThumbImage.removeAttribute("srcset"); firstThumbImage.removeAttribute("sizes"); }
 		}
 
 		setOrRemove(modalImage, "data-src", fullSrc);
-		setOrRemove(modalImage, "data-srcset", image.srcset);
-		setOrRemove(modalImage, "data-sizes", image.sizes);
+		setOrRemove(modalImage, "data-srcset", "");
+		setOrRemove(modalImage, "data-sizes", "95vw");
+		if (modalImage.hasAttribute("src")) { setOrRemove(modalImage, "src", fullSrc); modalImage.removeAttribute("srcset"); setOrRemove(modalImage, "sizes", "95vw"); }
 		setOrRemove(modalImage, "alt", image.alt || original.modal.alt || "");
 		// showImage() lazy-loads from data-src, but keep an already-open/loaded
 		// first slide in sync as well, without eagerly loading an unopened modal.
 		if (modalImage.hasAttribute("src")) {
 			setOrRemove(modalImage, "src", fullSrc);
-			setOrRemove(modalImage, "srcset", image.srcset);
-			setOrRemove(modalImage, "sizes", image.sizes);
+			modalImage.removeAttribute("srcset");
+			setOrRemove(modalImage, "sizes", "95vw");
 		}
 		selectFirstGalleryImage();
 	}
@@ -8087,8 +8087,17 @@ document.addEventListener("click", function (event) {
 		};
 	}
 
+	function promoteGalleryImageForZoom(img) {
+		var full = img && img.getAttribute("data-src");
+		if (!full) return;
+		if (img.getAttribute("src") !== full) img.setAttribute("src", full);
+		img.removeAttribute("srcset");
+		img.removeAttribute("sizes");
+	}
+
 	function setImageZoom(img, scale, x, y) {
 		scale = Math.max(1, Math.min(3.5, scale));
+		if (scale > 1.01) promoteGalleryImageForZoom(img);
 		var width = img.offsetWidth || img.clientWidth || 0;
 		var height = img.offsetHeight || img.clientHeight || 0;
 		var maxX = Math.max(0, (width * (scale - 1)) / 2);
@@ -8123,7 +8132,7 @@ document.addEventListener("click", function (event) {
 			if (active) {
 				var src = img.getAttribute("data-src");
 				var srcset = img.getAttribute("data-srcset");
-				var sizes = img.getAttribute("data-sizes");
+				var sizes = img.getAttribute("data-sizes") || "95vw";
 				if (src && !img.getAttribute("src")) {
 					img.setAttribute("src", src);
 				}

@@ -4566,6 +4566,12 @@ function jluxe_generated_image_sizes_as_webp( array $formats ): array {
 }
 add_filter( 'image_editor_output_format', 'jluxe_generated_image_sizes_as_webp' );
 
+/** Keep generated WebP intermediates crisp without altering JPEG/PNG editor quality. */
+function jluxe_webp_editor_quality( int $quality, string $mime_type = '' ): int {
+	return 'image/webp' === $mime_type ? 86 : $quality;
+}
+add_filter( 'wp_editor_set_quality', 'jluxe_webp_editor_quality', 10, 2 );
+
 /**
  * تمپلیت‌های خودِ JLuxe (content-product.php، بخش‌های صفحه اصلی) به‌جای
  * wp_get_attachment_image() یک <img> خام می‌سازن، پس فیلتر wp_lazy_loading_enabled
