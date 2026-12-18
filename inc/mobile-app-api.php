@@ -125,7 +125,7 @@ function jluxe_rest_update_announcement_bar( WP_REST_Request $request ): WP_REST
 		$params = $request->get_params();
 	}
 
-	$option_key = defined( 'JLUXE_THEME_SETTINGS_OPTION' ) ? JLUXE_THEME_SETTINGS_OPTION : 'jluxe_theme_settings';
+	$option_key = defined( 'JLUXE_SETTINGS_OPTION' ) ? JLUXE_SETTINGS_OPTION : 'jluxe_theme_settings';
 	$settings   = get_option( $option_key, array() );
 	if ( ! is_array( $settings ) ) {
 		$settings = array();
@@ -155,6 +155,9 @@ function jluxe_rest_update_announcement_bar( WP_REST_Request $request ): WP_REST
 
 	$settings['announcement_bar'] = $bar;
 	update_option( $option_key, $settings, false );
+	if ( function_exists( 'jluxe_get_theme_settings' ) ) {
+		jluxe_get_theme_settings( true );
+	}
 
 	if ( function_exists( 'jluxe_store_closure_purge_caches' ) ) {
 		jluxe_store_closure_purge_caches();
