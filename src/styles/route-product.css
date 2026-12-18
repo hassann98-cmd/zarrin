@@ -2398,13 +2398,13 @@ body.single-product:has(#masthead .jluxe-header-bar-sticky) {
  body.single-product .jluxe-product-reference .reference-mobile-taxonomy{flex-wrap:nowrap;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:thin;}
 }
 @media(max-width:767.98px){
- body.single-product .jluxe-product-reference .reference-mobile-taxonomy__pill{flex:none;font-size:10px;font-weight:500;min-height:24px;padding:3px 6px;white-space:nowrap;}
+ body.single-product .jluxe-product-reference .reference-mobile-taxonomy__pill{flex:none;font-size:11px;font-weight:500;min-height:24px;padding:3px 6px;white-space:nowrap;}
 }
 @media(max-width:767.98px){
  body.single-product .jluxe-product-reference .reference-mobile-taxonomy>[data-jluxe-trust-badges]{display:flex;flex-wrap:nowrap;justify-content:flex-end;flex:none;margin:0;margin-inline-start:auto;text-align:left;gap:4px;}
 }
 @media(max-width:767.98px){
- body.single-product .jluxe-product-reference .reference-mobile-taxonomy>[data-jluxe-trust-badges]>*{font-size:9px;white-space:nowrap;padding:3px 4px;gap:3px;}
+ body.single-product .jluxe-product-reference .reference-mobile-taxonomy>[data-jluxe-trust-badges]>*{font-size:11px;white-space:nowrap;padding:3px 4px;gap:3px;}
 }
 @media(max-width:767.98px){
  body.single-product .jluxe-product-reference .reference-mobile-taxonomy>[data-jluxe-trust-badges] svg{width:12px;height:12px;flex:none;}
@@ -2428,7 +2428,7 @@ body.single-product:has(#masthead .jluxe-header-bar-sticky) {
  body .jluxe-sticky-cta-mode-toggle[hidden]{display:none;}
 }
 @media(max-width:767.98px){
- body .jluxe-mobile-price-card>.jluxe-mobile-quantity, body .jluxe-sticky-cta>.jluxe-mobile-quantity{min-height:38px;padding:1px;gap:0;border-radius:10px;}
+ body .jluxe-mobile-price-card>.jluxe-mobile-quantity, body .jluxe-sticky-cta>.jluxe-mobile-quantity{min-height:44px;padding:1px;gap:0;border-radius:10px;}
 }
 @media(max-width:767.98px){
  body .jluxe-mobile-quantity-step{width:26px;min-width:26px;height:34px;min-height:34px;}
@@ -2887,7 +2887,7 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-qty .quantity
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-mobile-quantity-value{background:hsl(var(--muted)/.75)!important;box-shadow:none!important}
 
 /* Zarrin 1.8.85: final standard-skin product surfaces and controls. */
-:root { --jluxe-product-route-release: "1.8.90"; }
+:root { --jluxe-product-route-release: "1.8.91"; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-active) { border:0!important;border-color:transparent!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-active):hover { border:0!important;border-color:transparent!important;background:hsl(var(--muted)/.72)!important;color:hsl(var(--foreground))!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox,
@@ -2911,7 +2911,7 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .ref
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .reference-mobile-variation-options { border:0!important;background:hsl(var(--muted)/.45)!important;box-shadow:none!important; }
 
 
-/* Zarrin 1.8.90: borderless neutral buy surfaces and resilient mobile purchase controls. */
+/* Zarrin 1.8.91: borderless neutral buy surfaces and resilient mobile purchase controls. */
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox,
 body.single-product:not(.jluxe-design-neumorphism) [data-jluxe-buybox-surface] > div {
   border: 0 !important;
@@ -2929,4 +2929,22 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-dashed { disp
   body.single-product:not(.jluxe-design-neumorphism) form.cart .quantity.jluxe-qty { box-sizing: border-box; min-width: 0; max-width: 100%; }
   body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-qty .quantity input,
   body.single-product:not(.jluxe-design-neumorphism) form.cart .quantity.jluxe-qty input { box-sizing: border-box; min-height: 44px; }
+}
+
+
+/* Zarrin 1.8.91: mobile touch targets, dock clearance, and compact viewport safety. */
+@media (max-width: 767.98px) {
+  body.single-product .jluxe-mobile-price-card > .jluxe-mobile-quantity,
+  body.single-product .jluxe-sticky-cta > .jluxe-mobile-quantity { box-sizing: border-box; min-height: 44px !important; }
+  body.single-product #bottom-navigation { z-index: 150 !important; }
+  body.single-product .jluxe-sticky-cta { z-index: 160; }
+  body.single-product .jluxe-sticky-cta-mode-toggle { z-index: 170; bottom: calc(var(--jluxe-active-dock-height, 76px) + env(safe-area-inset-bottom, 0px) + 12px); }
+  body.single-product:has([data-jluxe-mobile-price-bar]) { padding-bottom: calc(var(--jluxe-active-dock-height, 76px) + env(safe-area-inset-bottom, 0px) + 10px) !important; }
+}
+@media (min-width: 360px) and (max-width: 430px) {
+  html, body.single-product { max-width: 100%; overflow-x: clip; }
+}
+@media (max-width: 767.98px) {
+  body.single-product .jluxe-product-reference .reference-mobile-taxonomy__pill,
+  body.single-product .jluxe-product-reference .reference-mobile-taxonomy > [data-jluxe-trust-badges] > * { font-size: 11px; }
 }
