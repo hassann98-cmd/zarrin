@@ -2672,8 +2672,7 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-panelcard,
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox,
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-rate,
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-faq,
-body.single-product:not(.jluxe-design-neumorphism) #specs > div,
-body.single-product:not(.jluxe-design-neumorphism) #reviews > div {
+body.single-product:not(.jluxe-design-neumorphism) #specs > div {
   border: 0 !important;
   background: hsl(var(--muted) / .45) !important;
   box-shadow: none !important;
@@ -2844,9 +2843,7 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-addrow.is-sim
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-mobile-quantity { border: 0 !important; background: hsl(var(--muted) / .75) !important; box-shadow: none !important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .variations select,
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .variations_form select { border-color: transparent; background-color: hsl(var(--muted)); }
-body.single-product:not(.jluxe-design-neumorphism) [data-jluxe-buybox-surface] > div,
-body.single-product:not(.jluxe-design-neumorphism) #specs > div,
-body.single-product:not(.jluxe-design-neumorphism) #reviews > div { border-color: transparent; background-color: hsl(var(--muted) / .48); box-shadow: none; }
+body.single-product:not(.jluxe-design-neumorphism) #specs > div { border-color: transparent; background-color: hsl(var(--muted) / .48); box-shadow: none; }
 body.single-product:not(.jluxe-design-neumorphism) form.cart .quantity input,
 body.single-product:not(.jluxe-design-neumorphism) .variations_form select { border-color: transparent; background-color: hsl(var(--muted)); }
 
@@ -2856,8 +2853,7 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-panelcard,
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox,
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-rate,
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-faq,
-body.single-product:not(.jluxe-design-neumorphism) #specs>div,
-body.single-product:not(.jluxe-design-neumorphism) #reviews>div{border:0!important;background:hsl(var(--muted)/.45)!important;box-shadow:none!important}
+body.single-product:not(.jluxe-design-neumorphism) #specs>div{border:0!important;background:hsl(var(--muted)/.45)!important;box-shadow:none!important}
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-chip,
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .reference-key-feature{border:0!important;background:hsl(var(--muted)/.65)!important;border-radius:12px}
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-specgroup{border:0!important;background:transparent!important}
@@ -2887,11 +2883,10 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-qty .quantity
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-mobile-quantity-value{background:hsl(var(--muted)/.75)!important;box-shadow:none!important}
 
 /* Zarrin 1.8.85: final standard-skin product surfaces and controls. */
-:root { --jluxe-product-route-release: "1.8.91"; }
+:root { --jluxe-product-route-release: "1.8.92"; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-active) { border:0!important;border-color:transparent!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-active):hover { border:0!important;border-color:transparent!important;background:hsl(var(--muted)/.72)!important;color:hsl(var(--foreground))!important;box-shadow:none!important; }
-body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox,
-body.single-product:not(.jluxe-design-neumorphism) [data-jluxe-buybox-surface] > div { border:1px solid hsl(var(--panel-border)/.75)!important;border-radius:20px!important;background:hsl(var(--panel))!important;box-shadow:none!important; }
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox { border:0!important;border-radius:20px!important;background:hsl(var(--panel))!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-panelcard { border:0!important;background:hsl(var(--surface))!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-faq { border:0!important;background:hsl(var(--surface))!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-faq-list,
@@ -2911,9 +2906,8 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .ref
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .reference-mobile-variation-options { border:0!important;background:hsl(var(--muted)/.45)!important;box-shadow:none!important; }
 
 
-/* Zarrin 1.8.91: borderless neutral buy surfaces and resilient mobile purchase controls. */
-body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox,
-body.single-product:not(.jluxe-design-neumorphism) [data-jluxe-buybox-surface] > div {
+/* Zarrin 1.8.92: borderless neutral buy surfaces and resilient mobile purchase controls. */
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox {
   border: 0 !important;
   border-radius: 20px !important;
   background: hsl(var(--panel)) !important;
@@ -2922,7 +2916,6 @@ body.single-product:not(.jluxe-design-neumorphism) [data-jluxe-buybox-surface] >
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-dashed { display: none !important; }
 @media (max-width: 767.98px) {
   body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox { box-sizing: border-box; width: 100%; padding: 14px; }
-  body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-addrow { display: flex; align-items: stretch; gap: 8px; width: 100%; min-width: 0; }
   body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-addrow .single_add_to_cart_button,
   body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-addrow .cp3-add-simple { min-height: 48px; min-width: 0; }
   body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-qty,
@@ -2932,7 +2925,7 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-dashed { disp
 }
 
 
-/* Zarrin 1.8.91: mobile touch targets, dock clearance, and compact viewport safety. */
+/* Zarrin 1.8.92: mobile touch targets, dock clearance, and compact viewport safety. */
 @media (max-width: 767.98px) {
   body.single-product .jluxe-mobile-price-card > .jluxe-mobile-quantity,
   body.single-product .jluxe-sticky-cta > .jluxe-mobile-quantity { box-sizing: border-box; min-height: 44px !important; }
@@ -2947,4 +2940,29 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-dashed { disp
 @media (max-width: 767.98px) {
   body.single-product .jluxe-product-reference .reference-mobile-taxonomy__pill,
   body.single-product .jluxe-product-reference .reference-mobile-taxonomy > [data-jluxe-trust-badges] > * { font-size: 11px; }
+}
+
+
+/* Zarrin 1.8.92: keep panel fill scoped to the specification box only. */
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-price,
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-addrow,
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-fabs,
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .single_variation_wrap {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+body.single-product .jluxe-product-reference .reference-mobile-variation-options {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+@media (max-width: 767.98px) {
+  body.single-product .jluxe-product-reference .reference-mobile-variation-options {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
 }
