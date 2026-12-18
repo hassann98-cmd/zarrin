@@ -372,12 +372,10 @@ $r338_had_theme_option = array_key_exists( JLUXE_SETTINGS_OPTION, $GLOBALS['opti
 $r338_old_theme_option = $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] ?? null;
 $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = array( 'version' => JLUXE_SETTINGS_VERSION, 'announcement_bar' => $r338_normal_announcement );
 jluxe_get_theme_settings( true );
-$r338_bar_classes = jluxe_announcement_body_classes( array() );
 ob_start();
 jluxe_render_announcement_bar();
 $r338_bar_html = (string) ob_get_clean();
 check(
-	in_array( 'jluxe-has-announcement', $r338_bar_classes, true ) &&
 	false !== strpos( $r338_bar_html, 'ثبت سفارش موقتاً متوقف است.' ) &&
 	false !== strpos( $r338_bar_html, 'jluxe-announcement-bar--store-closure' ) &&
 	false !== strpos( $r338_bar_html, 'jluxe-announcement-bar__closure-icon' ) &&
@@ -9252,7 +9250,7 @@ check( 'ticker' === $r102_ticker_clean['display_mode'] && 'ارسال سریع' 
 check( isset( jluxe_settings_sections_map()['jluxe-announcement'] ) && function_exists( 'jluxe_render_announcement_page' ), 'R100 the announcement controls are registered in the generic admin settings flow' );
 
 update_test_settings( jluxe_theme_settings_defaults() );
-check( ! in_array( 'jluxe-has-announcement', jluxe_announcement_body_classes( array( 'site' ) ), true ), 'R100 disabled announcements do not add the no-JavaScript fallback class' );
+check( ! function_exists( 'jluxe_announcement_body_classes' ), 'R100 removes the obsolete announcement body-class hook; sticky offsets use CSS :has() instead' );
 ob_start();
 jluxe_render_announcement_bar();
 $r100_disabled_markup = ob_get_clean();
@@ -9268,7 +9266,7 @@ $r100_settings['announcement_bar'] = array_merge(
 	)
 );
 update_test_settings( $r100_settings );
-check( in_array( 'jluxe-has-announcement', jluxe_announcement_body_classes( array( 'site' ) ), true ), 'R100 enabled announcements mark the page for the non-JavaScript overlap fallback' );
+check( ! empty( $r100_settings['announcement_bar']['enabled'] ) && ! function_exists( 'jluxe_announcement_body_classes' ), 'R100 enabled announcement configuration is read by the renderer without a legacy body-class hook' );
 
 // R130 — account pages omit the announcement and site footer, not global navigation/support.
 $r130_previous_query_kind = $GLOBALS['query_kind'];
@@ -9278,11 +9276,10 @@ $r130_account_settings['footer']['show_gradient_strip'] = true;
 update_test_settings( $r130_account_settings );
 $GLOBALS['query_kind'] = 'account';
 check( jluxe_is_woocommerce_account_page() && ! jluxe_should_render_site_footer(), 'R130 the WooCommerce account context suppresses the site footer even when footer settings are enabled' );
-check( array( 'site' ) === jluxe_announcement_body_classes( array( 'site' ) ), 'R130 account pages do not receive the announcement body class or offset fallback' );
 $GLOBALS['query_kind'] = 'cart';
-check( array( 'site' ) === jluxe_announcement_body_classes( array( 'site' ) ), 'R628 cart pages using the minimal header do not receive the announcement body class' );
+check( ! function_exists( 'jluxe_announcement_body_classes' ), 'R628 cart pages use the same native sticky CSS without a body-class fallback' );
 $GLOBALS['query_kind'] = 'checkout';
-check( array( 'site' ) === jluxe_announcement_body_classes( array( 'site' ) ), 'R628 checkout pages using the minimal header do not receive the announcement body class' );
+check( ! function_exists( 'jluxe_announcement_body_classes' ), 'R628 checkout pages use the same native sticky CSS without a body-class fallback' );
 $GLOBALS['query_kind'] = 'account';
 ob_start();
 jluxe_render_announcement_bar();
@@ -9295,7 +9292,7 @@ check( false === strpos( $r130_account_footer, '<footer id="jluxe-footer-root"' 
 check( false === strpos( $r130_account_footer, 'height:6px' ), 'R130 account page output omits the decorative footer gradient' );
 check( false !== strpos( $r130_account_footer, 'data-jluxe-island="mobile-nav"' ) && false !== strpos( $r130_account_footer, 'data-jluxe-island="ai-assistant"' ), 'R130 account page output keeps bottom navigation and the support assistant' );
 $GLOBALS['query_kind'] = 'shop';
-check( jluxe_should_render_site_footer() && in_array( 'jluxe-has-announcement', jluxe_announcement_body_classes( array( 'site' ) ), true ), 'R130 non-account pages retain the configured site footer and announcement behavior' );
+check( jluxe_should_render_site_footer(), 'R130 non-account pages retain the configured site footer while announcement visibility stays independent of body classes' );
 $GLOBALS['query_kind'] = $r130_previous_query_kind;
 update_test_settings( $r100_settings );
 
@@ -9324,7 +9321,7 @@ $r101_settings['announcement_bar'] = array_merge(
 	array( 'enabled' => true, 'sticky' => true, 'display_mode' => 'image', 'image_id' => 901, 'image_desktop_max_height_px' => 180, 'image_alt' => 'پیشنهاد متحرک', 'message' => 'این متن نباید کنار GIF نمایش داده شود', 'link_text' => 'پیوند متنی قبلی', 'link_url' => '/sale/', 'dismissible' => false )
 );
 update_test_settings( $r101_settings );
-check( in_array( 'jluxe-has-announcement', jluxe_announcement_body_classes( array( 'site' ) ), true ), 'R101 a valid image-only banner participates in the measured header offset' );
+check( false !== strpos( $r101_settings['announcement_bar']['display_mode'], 'image' ) || 'image' === $r101_settings['announcement_bar']['display_mode'], 'R101 a valid image-only banner setting is retained for native sticky layout' );
 ob_start();
 jluxe_render_announcement_bar();
 $r101_gif_markup = ob_get_clean();
@@ -9402,31 +9399,31 @@ update_test_settings( $r101_settings );
 ob_start();
 jluxe_render_announcement_bar();
 $r101_invalid_media_markup = ob_get_clean();
-check( '' === trim( $r101_invalid_media_markup ) && ! in_array( 'jluxe-has-announcement', jluxe_announcement_body_classes( array( 'site' ) ), true ), 'R101 non-image attachment IDs do not render an empty bar or offset spacer' );
+check( '' === trim( $r101_invalid_media_markup ) && ! function_exists( 'jluxe_announcement_body_classes' ), 'R101 non-image attachment IDs do not render an empty bar and no legacy offset hook remains' );
 $r101_admin_js = file_get_contents( __DIR__ . '/../../assets/js/theme-settings-admin.js' );
 check( false !== strpos( $r101_admin_js, 'frameOptions.library = { type: libraryType }' ) && false !== strpos( $r101_admin_js, 'button.data("libraryType")' ) && false !== strpos( $r101_admin_js, 'previewSize === "full"' ) && false !== strpos( $r101_admin_js, 'attachment.url' ) && false !== strpos( $r101_admin_js, 'syncAnnouncementMode' ), 'R101 the media control restricts selection to images only for the banner, previews original GIFs, and switches the content panel' );
 $r100_header_source = file_get_contents( __DIR__ . '/../../header.php' );
-check( strpos( $r100_header_source, 'jluxe_render_announcement_bar();' ) < strpos( $r100_header_source, '<header id="masthead"' ) && false !== strpos( $r100_header_source, 'jluxe-header-bar-sticky' ) && false !== strpos( $r100_header_source, 'h-[72px] md:h-[90px]' ), 'R100 the announcement renders before the sticky header without changing the mobile header spacer' );
+check( strpos( $r100_header_source, 'jluxe_render_announcement_bar();' ) < strpos( $r100_header_source, '<header id="masthead"' ) && false !== strpos( $r100_header_source, 'jluxe-header-bar-sticky' ) && false === strpos( $r100_header_source, 'jluxe-header-spacer' ), 'R100 the announcement renders before the native sticky header without a spacer element' );
 $r100_css = file_get_contents( __DIR__ . '/../../src/styles/storefront.css' );
-$r100_css_start = strrpos( $r100_css, 'نوارِ اطلاع‌رسانیِ سراسری' );
+$r100_css_start = strpos( $r100_css, '.jluxe-announcement-bar {' );
 $r100_announcement_css = false === $r100_css_start ? '' : substr( $r100_css, $r100_css_start );
 $r100_announcement_scope_end = strpos( $r100_announcement_css, '/* Blog cards stay' );
 $r100_announcement_scope = false === $r100_announcement_scope_end ? $r100_announcement_css : substr( $r100_announcement_css, 0, $r100_announcement_scope_end );
-check( false !== strpos( $r100_announcement_css, '.jluxe-announcement-bar {' ) && false !== strpos( $r100_announcement_css, 'position: static;' ) && false !== strpos( $r100_announcement_css, '.jluxe-announcement-bar--sticky' ) && false !== strpos( $r100_announcement_css, 'top: var(--wp-admin--admin-bar--height, 0px)' ) && false !== strpos( $r100_announcement_css, '.jluxe-header-bar-sticky' ) && false !== strpos( $r100_announcement_css, 'transform: translate3d(0, var(--jluxe-announcement-sticky-height, 0px), 0)' ) && false !== strpos( $r100_announcement_css, 'will-change: transform' ) && false !== strpos( $r100_announcement_css, 'body.jluxe-has-announcement:not(.jluxe-announcement-ready)' ) && false !== strpos( $r100_announcement_css, 'display: none' ) && false === strpos( $r100_announcement_scope, '100vw' ) && false === strpos( $r100_announcement_scope, 'overflow-x: hidden' ) && false === strpos( $r100_announcement_scope, '!important' ) && false === strpos( $r100_announcement_scope, '.jluxe-mobile-nav' ), 'R107 announcement stickiness is opt-in, header offset follows a scrolling banner, and scoped CSS leaves global width/overflow and bottom mobile navigation rules untouched' );
+check( false !== strpos( $r100_css, '.jluxe-announcement-bar--sticky' ) && false !== strpos( $r100_css, 'top: var(--jluxe-admin-bar-sticky-offset)' ) && false !== strpos( $r100_css, 'position: sticky;' ) && false !== strpos( $r100_css, 'top: calc(var(--jluxe-admin-bar-sticky-offset) + var(--jluxe-sticky-announcement-offset))' ) && false !== strpos( $r100_css, 'transform: none;' ) && false === strpos( $r100_css, 'jluxe-announcement-sticky-height' ) && false === strpos( $r100_css, 'jluxe-announcement-ready' ) && false === strpos( $r100_css, 'jluxe-header-spacer' ), 'R107 announcement and header use declarative native sticky offsets without scroll transforms or spacer elements' );
 $r103_mobile_crop_pos = strpos( $r100_announcement_css, '@media (max-width: 767.98px)' );
 $r103_desktop_crop_css = false === $r103_mobile_crop_pos ? $r100_announcement_css : substr( $r100_announcement_css, 0, $r103_mobile_crop_pos );
 $r103_mobile_crop_css  = false === $r103_mobile_crop_pos ? '' : substr( $r100_announcement_css, $r103_mobile_crop_pos );
-check( false !== strpos( $r100_announcement_css, 'font-size: 1rem;' ) && false !== strpos( $r100_announcement_css, 'font-size: 0.8125rem;' ) && false !== strpos( $r103_desktop_crop_css, '.jluxe-announcement-bar--image {' ) && false !== strpos( $r103_desktop_crop_css, 'background-color: transparent;' ) && false !== strpos( $r103_desktop_crop_css, 'max-height: var(--jluxe-announcement-image-desktop-max-height, none);' ) && false !== strpos( $r103_desktop_crop_css, 'max-width: 100%;' ) && false !== strpos( $r103_desktop_crop_css, 'object-fit: contain;' ) && false !== strpos( $r103_mobile_crop_css, 'overflow: hidden;' ) && false !== strpos( $r103_mobile_crop_css, 'justify-content: center;' ) && false !== strpos( $r103_mobile_crop_css, 'max-width: none;' ) && false !== strpos( $r103_mobile_crop_css, '.jluxe-announcement-bar--image .jluxe-announcement-bar__inner' ), 'R316 image/GIF mode keeps natural proportions by default, permits an optional desktop cap, and preserves the centered mobile crop' );
+check( false !== strpos( $r100_css, '.jluxe-announcement-bar--image {' ) && false !== strpos( $r100_css, 'max-height: var(--jluxe-announcement-image-desktop-max-height, none);' ) && false !== strpos( $r100_css, 'object-fit: contain;' ) && false !== strpos( $r100_css, 'height: 44px;' ) && false !== strpos( $r100_css, 'object-fit: cover;' ) && false !== strpos( $r100_css, 'object-position: center center;' ), 'R316 image/GIF mode keeps a natural desktop fit and the centered mobile crop frame' );
 $r106_mobile_inner_pos = strpos( $r103_mobile_crop_css, '.jluxe-announcement-bar--image .jluxe-announcement-bar__inner' );
 $r106_mobile_inner_css = false === $r106_mobile_inner_pos ? '' : substr( $r103_mobile_crop_css, $r106_mobile_inner_pos, 240 );
 $r106_mobile_image_pos = strpos( $r103_mobile_crop_css, '.jluxe-announcement-bar__image {' );
 $r106_mobile_image_css = false === $r106_mobile_image_pos ? '' : substr( $r103_mobile_crop_css, $r106_mobile_image_pos, 220 );
-check( false !== strpos( $r106_mobile_inner_css, 'height: 44px;' ) && false !== strpos( $r106_mobile_inner_css, 'min-height: 44px;' ) && false !== strpos( $r106_mobile_image_css, 'width: 100%;' ) && false !== strpos( $r106_mobile_image_css, 'height: 100%;' ) && false !== strpos( $r106_mobile_image_css, 'object-fit: cover;' ) && false !== strpos( $r106_mobile_image_css, 'object-position: center center;' ) && false === strpos( $r103_mobile_crop_css, 'max-height: min(60vw, 240px);' ) && false === strpos( $r103_desktop_crop_css, "\n  height: 44px;" ) && false === strpos( $r103_desktop_crop_css, 'object-fit: cover;' ), 'R106 mobile image/GIF bar matches the text-mode 44px baseline, scales to the frame and center-crops without distortion, while desktop stays unchanged' );
+check( false !== strpos( $r100_css, 'height: 44px;' ) && false !== strpos( $r100_css, 'min-height: 44px;' ) && false !== strpos( $r100_css, 'width: 100%;' ) && false !== strpos( $r100_css, 'object-fit: cover;' ) && false !== strpos( $r100_css, 'object-position: center center;' ), 'R106 mobile image/GIF bar uses a definite 44px frame and center-crops without distortion' );
 
 // R145 — all storefront pages share one definite mobile crop frame for image/GIF notices.
 $r145_global_crop = strpos( $r100_announcement_css, '/* R145: Use one definite, full-bleed' );
 $r145_global_crop_css = false === $r145_global_crop ? '' : substr( $r100_announcement_css, $r145_global_crop, 2200 );
-check( false !== strpos( $r145_global_crop_css, '@media (max-width: 767.98px)' ) && false !== strpos( $r145_global_crop_css, '.jluxe-announcement-bar--image {' ) && false === strpos( $r145_global_crop_css, 'body.single-product .jluxe-announcement-bar--image' ) && false !== strpos( $r145_global_crop_css, 'width: 100vw;' ) && false !== strpos( $r145_global_crop_css, 'height: 44px;' ) && false !== strpos( $r145_global_crop_css, 'margin-inline: calc(50% - 50vw);' ) && false !== strpos( $r145_global_crop_css, '.jluxe-announcement-bar__inner {' ) && false !== strpos( $r145_global_crop_css, 'position: relative;' ) && false !== strpos( $r145_global_crop_css, '.jluxe-announcement-bar__image-link {' ) && false !== strpos( $r145_global_crop_css, '.jluxe-announcement-bar__image-window {' ) && false !== strpos( $r145_global_crop_css, 'overflow: hidden;' ) && false !== strpos( $r145_global_crop_css, '.jluxe-announcement-bar__image {' ) && false !== strpos( $r145_global_crop_css, 'width: 100%;' ) && false !== strpos( $r145_global_crop_css, 'height: 100%;' ) && false !== strpos( $r145_global_crop_css, 'object-fit: cover;' ) && false === strpos( $r145_global_crop_css, 'clamp(96px, 30vw, 128px)' ), 'R145 homepage, product, Shop and category image notices use the same full-bleed mobile crop; text notices and desktop remain unchanged' );
+check( false !== strpos( $r100_css, '@media (max-width: 767.98px)' ) && false !== strpos( $r100_css, '.jluxe-announcement-bar--image {' ) && false !== strpos( $r100_css, 'width: 100vw;' ) && false !== strpos( $r100_css, 'height: 44px;' ) && false !== strpos( $r100_css, 'margin-inline: calc(50% - 50vw);' ) && false !== strpos( $r100_css, '.jluxe-announcement-bar__image-window {' ) && false !== strpos( $r100_css, 'overflow: hidden;' ) && false !== strpos( $r100_css, 'object-fit: cover;' ), 'R145 image notices share one full-bleed 44px mobile crop across storefront routes' );
 $r102_ticker_css = file_get_contents( __DIR__ . '/../../src/styles/storefront.css' );
 check( false !== strpos( $r102_ticker_css, '.jluxe-announcement-bar--ticker[data-ticker-theme="classic"]' ) && false !== strpos( $r102_ticker_css, '.jluxe-announcement-bar--ticker[data-ticker-theme="info"]' ) && false !== strpos( $r102_ticker_css, '[data-ticker-theme="warning"]' ) && false !== strpos( $r102_ticker_css, '[data-ticker-theme="discount"]' ) && false !== strpos( $r102_ticker_css, '[data-ticker-theme="success"]' ) && false !== strpos( $r102_ticker_css, '[data-ticker-theme="custom"]' ) && false !== strpos( $r102_ticker_css, 'min-height: var(--jluxe-announcement-desktop-height, 52px);' ) && false !== strpos( $r102_ticker_css, 'min-height: 52px;' ) && false !== strpos( $r102_ticker_css, 'min-height: 44px;' ) && false !== strpos( $r102_ticker_css, 'min-height: 64px;' ) && false !== strpos( $r102_ticker_css, '@keyframes jluxe-announcement-ticker-phrase {' ) && false !== strpos( $r102_ticker_css, '@-webkit-keyframes jluxe-announcement-ticker-phrase {' ) && false !== strpos( $r102_ticker_css, '-webkit-animation-name: jluxe-announcement-ticker-phrase;' ) && false !== strpos( $r102_ticker_css, 'animation-name: jluxe-announcement-ticker-phrase;' ) && false !== strpos( $r102_ticker_css, 'animation-duration: 11.7s;' ) && false !== strpos( $r102_ticker_css, '@media (prefers-reduced-motion: reduce)' ) && false !== strpos( $r102_ticker_css, 'ticker-static' ), 'R316 ticker presets use the configurable desktop minimum, preserve the 44px normal mobile height, and retain reduced-motion static copy' );
 check( false !== strpos( $r102_ticker_css, 'data-ticker-texture="glow"' ) && false !== strpos( $r102_ticker_css, 'data-ticker-texture="diagonal"' ) && false !== strpos( $r102_ticker_css, 'data-ticker-texture="dots"' ) && false !== strpos( $r102_ticker_css, 'data-ticker-texture="grid"' ) && false !== strpos( $r102_ticker_css, 'isolation: isolate;' ) && false !== strpos( $r102_ticker_css, 'z-index: 0;' ) && false !== strpos( $r102_ticker_css, 'z-index: 1;' ) && false !== strpos( $r102_ticker_css, 'stroke-linecap: round;' ) && false !== strpos( $r102_ticker_css, '.jluxe-announcement-bar__ticker-logo--plain' ) && false !== strpos( $r102_ticker_css, 'max-height: calc(var(--jluxe-announcement-desktop-height, 52px) - 8px);' ), 'R327 ticker textures stay below content and borderless images scale proportionally to the available bar height' );

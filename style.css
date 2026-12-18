@@ -1,9 +1,9 @@
 /*
 Theme Name: زرین
-Build: JLUXE 1.8.86 — VISUAL REFINEMENTS
+Build: JLUXE 1.8.87 — HEADER & ANNOUNCEMENT
 Author: زرین
 Description: پوسته‌ی اختصاصی زرین — وردپرس/WooCommerce با جزیره‌های React.
-Version: 1.8.86
+Version: 1.8.87
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
@@ -366,14 +366,6 @@ Text Domain: jluxe
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
   }
-}
-
-body:not(.jluxe-design-neumorphism) #masthead .jluxe-header-bar-sticky {
-  border: 1px solid hsl(var(--border)) !important;
-  background: hsl(var(--surface) / .88) !important;
-  box-shadow: none !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  backdrop-filter: blur(12px) !important;
 }
 
 html.jluxe-lite #bottom-navigation #tabs {

@@ -34,13 +34,12 @@ test('layered text starts below the image without initial overlap, while gallery
  assert.match(block,/position:relative;z-index:1/);
 });
 
-test('mobile gallery sticky offset no longer follows scrolling announcement geometry',()=>{
- const fix=readStorefrontCss().split('/* Stable native-sticky geometry')[1] || '';
- assert.ok(fix);
- assert.doesNotMatch(fix,/announcement-sticky-height/);
- assert.match(fix,/jluxe-product-header-row-height,72px/);
- assert.match(fix,/announcement-bar--sticky:not\(\[hidden\]\)/);
- assert.match(fix,/max-width:600px/);
- assert.match(fix,/justify-content:flex-start;text-align:right/);
- assert.match(fix,/body\.single-product:not\(\.jluxe-design-neumorphism\)[^}]*\.jluxe-mobile-quantity[^}]*border:0/);
+test('mobile gallery uses the shared native sticky offsets rather than scroll-following geometry',()=>{
+ const css=readStorefrontCss();
+ assert.match(css,/--jluxe-admin-bar-sticky-offset/);
+ assert.match(css,/--jluxe-sticky-announcement-offset/);
+ assert.match(css,/--jluxe-product-nav-top: calc\(var\(--jluxe-admin-bar-sticky-offset\) \+ var\(--jluxe-sticky-announcement-offset\) \+ var\(--jluxe-product-header-row-height, 90px\)\)/);
+ assert.doesNotMatch(css,/announcement-sticky-height|jluxe-mobile-banner-offset/);
+ assert.match(css,/position:sticky;top:var\(--jluxe-product-nav-top,0px\)/);
+ assert.match(css,/body\.single-product:not\(\.jluxe-design-neumorphism\)[^}]*\.jluxe-mobile-quantity[^}]*border:0/);
 });

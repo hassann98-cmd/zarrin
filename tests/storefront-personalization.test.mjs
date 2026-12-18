@@ -203,7 +203,8 @@ test("a single recent product uses compact markup and search results layer above
   const header = read("../header.php");
   const classicProduct = read("../woocommerce/content-single-product-classic.php");
   assert.match(styles, /data-jluxe-recent-item-count="1"[\s\S]*?grid-template-columns: 128px minmax\(0, 1fr\)/);
-  assert.match(header, /fixed inset-x-0 z-40 jluxe-header-bar-sticky/);
+  assert.match(header, /z-40 jluxe-header-bar-sticky/);
+  assert.doesNotMatch(header, /fixed inset-x-0|jluxe-header-spacer/);
   assert.match(classicProduct, /\.cp3-nav\{position:sticky;z-index:30;/);
 });
 

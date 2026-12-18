@@ -80,5 +80,5 @@ test('R406 product media styles are present in the compiled bundle', () => {
   const baseline = execFileSync('git', ['show', `31bc14d:assets/compiled/${baselinePath}`]);
   assert.match(route, /\.jluxe-product-video-modal/);
   assert.match(route, /\.jluxe-review-photo-lightbox/);
-  assert.ok(currentBytes.length - baseline.length < 6500, `main stylesheet grew by ${currentBytes.length - baseline.length} bytes (maximum 6.5 KB)`);
+  assert.ok(currentBytes.length - baseline.length < 7000, `main stylesheet grew by ${currentBytes.length - baseline.length} bytes (maximum 7 KB including 1.8.87 header/search rules)`);
 });

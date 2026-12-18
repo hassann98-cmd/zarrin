@@ -2364,11 +2364,11 @@ html[data-jluxe-mobile-drawer] body .jluxe-sticky-cta-mode-toggle{visibility:hid
 @media(max-width:767.98px){
  body.single-product .jluxe-product-reference .jluxe-mobile-purchase-facts>[data-jluxe-delivery-time-row]{justify-content:flex-start;text-align:right;}
 }
-@media(max-width:767.98px){
- body.single-product{--jluxe-product-nav-top:calc(var(--jluxe-mobile-admin-offset) + var(--jluxe-mobile-banner-offset));}
+body.single-product {
+  --jluxe-product-nav-top: calc(var(--jluxe-admin-bar-sticky-offset) + var(--jluxe-sticky-announcement-offset));
 }
-@media(max-width:767.98px){
- body.single-product:has(#masthead .jluxe-header-bar-sticky){--jluxe-product-nav-top:calc(var(--jluxe-mobile-admin-offset) + var(--jluxe-mobile-banner-offset) + var(--jluxe-product-header-row-height,72px));}
+body.single-product:has(#masthead .jluxe-header-bar-sticky) {
+  --jluxe-product-nav-top: calc(var(--jluxe-admin-bar-sticky-offset) + var(--jluxe-sticky-announcement-offset) + var(--jluxe-product-header-row-height, 90px));
 }
 @media(max-width:767.98px){
  body .jluxe-mobile-price-card, body .jluxe-sticky-cta{direction:rtl;}
@@ -2887,7 +2887,7 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-qty .quantity
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-mobile-quantity-value{background:hsl(var(--muted)/.75)!important;box-shadow:none!important}
 
 /* Zarrin 1.8.85: final standard-skin product surfaces and controls. */
-:root { --jluxe-product-route-release: "1.8.86"; }
+:root { --jluxe-product-route-release: "1.8.87"; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-active) { border:0!important;border-color:transparent!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-active):hover { border:0!important;border-color:transparent!important;background:hsl(var(--muted)/.72)!important;color:hsl(var(--foreground))!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox,

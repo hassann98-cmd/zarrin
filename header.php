@@ -33,7 +33,7 @@
 <?php /* Theme-colored translucent surface; keep header controls and navigation as separate rows. */ ?>
 <a class="jluxe-skip-link" href="#primary">پرش به محتوای اصلی</a>
 <header id="masthead" class="site-header" data-jluxe-header-variant="<?php echo esc_attr( ( function_exists( 'jluxe_get_setting' ) && 'premium' === jluxe_get_setting( 'header.variant', 'current' ) ) ? 'premium' : 'current' ); ?>">
-<?php /* The action row may be fixed independently; the navigation row stays in normal document flow. */ ?>
+	<?php /* Native sticky keeps the action row in document flow; the navigation row scrolls beneath it. */ ?>
 	<?php
 	// header.sticky (JLuxe Theme → هدر) — وقتی خاموشه، ردیف اول یک بلوک عادی
 	// (static) می‌مونه، بدون fixed/spacer. پیش‌فرض روشنه (رفتار فعلی، بدون تغییر).
@@ -43,33 +43,36 @@
 	?>
 	<?php
 	/*
-	 * top-0 ساده وقتی نوار ادمین وردپرس نشون داده می‌شه (کاربر لاگین) اشتباهه:
-	 * نوار ادمین با z-index بالاتر روی ۳۲px بالای هدر fixed می‌شینه (نه هلش می‌ده)،
-	 * در حالی که spacer (چون در جریان عادی سنده) با margin-top:32px که خودِ وردپرس
-	 * روی <html> می‌ذاره هل می‌خوره — نتیجه‌ش یک فاصله‌ی خالی ۳۲پیکسلی بین ردیف اول
-	 * و ردیف منو می‌شه. راه‌حل استاندارد وردپرس (از نسخه‌ی ۶.۴) دقیقاً همین متغیره:
- * --wp-admin--admin-bar--height، که خودش با ریسپانسیو نوار ادمین (۳۲px دسکتاپ/
- * ۴۶px موبایل) هماهنگه؛ وقتی نوار ادمین نیست، مقدار پیش‌فرض ۰px استفاده می‌شه.
- * کلاس jluxe-header-bar-sticky در storefront.css فاصلهٔ باقی‌مانده تا خروجِ نوار
- * غیرچسبان را تا وقتی در دید است دنبال می‌کند؛ اگر خود نوار sticky باشد، کلِ
- * ارتفاعش همواره به offset اضافه می‌شود.
- * z-40 عمداً از نوارِ چسبانِ بخش‌های محصولِ کلاسیک (z-30) بالاتر است تا
- * پنلِ نتایجِ جست‌وجوی هدر پشتِ تب‌های مشخصات/دیدگاه‌ها پنهان نشود.
- */
+	 * Position:sticky keeps this row in document flow. Its top offset comes from
+	 * the admin bar and visible sticky announcement CSS tokens; no spacer/scroll JS.
+	 * The header root becomes display:contents only while this row is sticky so
+	 * existing #masthead navigation and category-panel selectors remain intact.
+	 */
 	?>
 	<?php
 	/*
-	 * ترتیبِ موبایل در RTL: لوگو، جستجو، سپس حساب و سبدی که در تنظیمات فعال‌اند.
-	 * جستجو فضای باقی‌مانده را می‌گیرد؛ اندازهٔ لوگو و کنترل‌ها ثابت می‌ماند.
+	 * ترتیب موبایل در RTL با Flex حفظ می‌شود؛ جستجو فضای آزاد می‌گیرد و کنترل‌های
+	 * فعال بدون track خالی کنار لوگو قرار می‌گیرند.
 	 */
 	?>
-	<div class="<?php echo $jluxe_header_sticky ? 'fixed inset-x-0 z-40 jluxe-header-bar-sticky' : 'relative'; ?> jluxe-header-bar border-b border-border bg-surface/60 shadow-sm backdrop-blur-xl">
-		<div class="jluxe-header-row mx-auto grid h-[72px] max-w-[1320px] items-center px-4 md:h-[90px]<?php echo $jluxe_header_has_mobile_search ? ' jluxe-header-row--has-mobile-search' : ''; ?>">
+	<div class="<?php echo $jluxe_header_sticky ? 'z-40 jluxe-header-bar-sticky' : 'relative'; ?> jluxe-header-bar border-b border-border bg-surface/60 shadow-sm backdrop-blur-xl">
+		<div class="jluxe-header-row mx-auto grid h-[72px] max-w-[1320px] items-center px-4 md:h-[90px]">
 			<?php /* The logo island owns its home link; this wrapper remains non-interactive for valid nested markup. */ ?>
 			<span class="site-title shrink-0" data-jluxe-island="header-logo" data-jluxe-header-grid="logo" data-jluxe-keep-ssr>
 				<a class="jluxe-header-logo-link" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?> — صفحهٔ اصلی">
-				<?php $jluxe_header_logo = function_exists( 'jluxe_get_logo_image_data' ) ? jluxe_get_logo_image_data() : array(); if ( ! empty( $jluxe_header_logo['src'] ) ) : ?>
-				<img src="<?php echo esc_url( $jluxe_header_logo['src'] ); ?>"<?php echo function_exists( 'jluxe_responsive_image_attributes' ) ? jluxe_responsive_image_attributes( $jluxe_header_logo ) : ''; ?> <?php if ( ! empty( $jluxe_header_logo['width'] ) && (int) $jluxe_header_logo['width'] > 0 ) : ?>width="<?php echo absint( $jluxe_header_logo['width'] ); ?>"<?php endif; ?> <?php if ( ! empty( $jluxe_header_logo['height'] ) && (int) $jluxe_header_logo['height'] > 0 ) : ?>height="<?php echo absint( $jluxe_header_logo['height'] ); ?>"<?php endif; ?> alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" />
+				<?php
+				$jluxe_header_logo        = function_exists( 'jluxe_get_logo_image_data' ) ? jluxe_get_logo_image_data() : array();
+				$jluxe_header_mobile_logo = function_exists( 'jluxe_get_mobile_logo_image_data' ) ? jluxe_get_mobile_logo_image_data() : array();
+				$jluxe_header_desktop_src = $jluxe_header_logo['src'] ?? '';
+				$jluxe_header_mobile_src  = $jluxe_header_mobile_logo['src'] ?? $jluxe_header_desktop_src;
+				if ( '' !== $jluxe_header_mobile_src || '' !== $jluxe_header_desktop_src ) :
+					$jluxe_header_mobile_src = '' !== $jluxe_header_mobile_src ? $jluxe_header_mobile_src : $jluxe_header_desktop_src;
+					$jluxe_header_desktop_src = '' !== $jluxe_header_desktop_src ? $jluxe_header_desktop_src : $jluxe_header_mobile_src;
+				?>
+				<picture>
+					<source media="(min-width: 768px)" srcset="<?php echo esc_attr( $jluxe_header_logo['srcset'] ?? $jluxe_header_desktop_src ); ?>" sizes="<?php echo esc_attr( $jluxe_header_logo['sizes'] ?? '240px' ); ?>" />
+					<img src="<?php echo esc_url( $jluxe_header_mobile_src ); ?>"<?php echo function_exists( 'jluxe_responsive_image_attributes' ) ? jluxe_responsive_image_attributes( $jluxe_header_mobile_logo ) : ''; ?> <?php if ( ! empty( $jluxe_header_mobile_logo['width'] ?? $jluxe_header_logo['width'] ?? 0 ) ) : ?>width="<?php echo absint( $jluxe_header_mobile_logo['width'] ?? $jluxe_header_logo['width'] ); ?>"<?php endif; ?> <?php if ( ! empty( $jluxe_header_mobile_logo['height'] ?? $jluxe_header_logo['height'] ?? 0 ) ) : ?>height="<?php echo absint( $jluxe_header_mobile_logo['height'] ?? $jluxe_header_logo['height'] ); ?>"<?php endif; ?> alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" data-no-lazy="1" data-jluxe-no-skeleton="1" />
+				</picture>
 				<?php else : echo esc_html( get_bloginfo( 'name' ) ); endif; ?>
 				</a>
 			</span>
@@ -81,12 +84,7 @@
 		<div data-jluxe-island="mini-cart"></div>
 		<div data-jluxe-island="category-drawer"></div>
 	</div>
-	<?php if ( $jluxe_header_sticky ) : ?>
-		<?php /* Reserve the fixed action row's space in normal document flow. */ ?>
-		<div class="jluxe-header-spacer h-[72px] md:h-[90px]<?php echo $jluxe_header_has_mobile_search ? ' jluxe-header-spacer--has-mobile-search' : ''; ?>" aria-hidden="true"></div>
-	<?php endif; ?>
-
-	<div class="hidden border-t border-border/60 md:block">
+	<div class="hidden border-t border-transparent border-b border-border/50 md:block">
 		<nav class="mx-auto flex h-16 max-w-[1320px] items-center gap-6 px-4 text-body">
 			<?php
 			/*
@@ -139,7 +137,7 @@
 							<?php echo esc_html( $jluxe_item['label'] ); ?>
 							<?php echo $jluxe_chevron; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 						</a>
-						<div class="invisible absolute start-0 top-full z-40 min-w-[240px] rounded-xl border border-border bg-surface/95 py-2 opacity-0 shadow-lg backdrop-blur-xl transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+						<div class="jluxe-header-submenu invisible absolute start-0 top-full z-40 min-w-[240px] rounded-xl border border-border bg-surface/95 py-2 opacity-0 shadow-lg backdrop-blur-xl transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
 							<?php foreach ( $jluxe_item['children'] as $jluxe_child ) :
 								$jluxe_child_icon = ! empty( $jluxe_child['svg'] )
 									? '<span class="inline-flex size-4 shrink-0 [&>svg]:size-full">' . $jluxe_child['svg'] . '</span>'

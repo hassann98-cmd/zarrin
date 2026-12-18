@@ -709,7 +709,7 @@ function jluxe_render_header_nav_form_fields( array $settings ): void {
 			<?php foreach ( array(
 				'panel_background_color' => 'پس‌زمینهٔ پنل',
 				'panel_border_color'     => 'کادر پنل',
-				'panel_text_color'       => 'متنِ دستهٔ انتخاب‌شده',
+				'panel_text_color'       => 'رنگ متن پنل زیرمنو',
 				'panel_accent_color'     => 'رنگِ انتخاب/تأکید در پنل',
 			) as $key => $label ) : ?>
 				<tr><th scope="row"><label for="jluxe-categories-menu-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label></th><td><input id="jluxe-categories-menu-<?php echo esc_attr( $key ); ?>" type="color" name="header_nav[categories_mega_menu][<?php echo esc_attr( $key ); ?>]" value="<?php echo esc_attr( $categories_menu[ $key ] ?? '#FFFFFF' ); ?>" /></td></tr>

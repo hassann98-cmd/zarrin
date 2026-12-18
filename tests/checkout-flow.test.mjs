@@ -1415,8 +1415,9 @@ test("cancelled thank-you actions have only one shop link and minimal chrome omi
   assert.equal((cancelledActions.match(/wc_get_page_permalink\( 'shop' \)/g) || []).length, 1);
   assert.match(cancelledActions, /wc_get_cart_url\(\)/);
   assert.match(cancelledActions, /\$jluxe_ty_track_url/);
-  assert.match(themeSettingsSource, /if \( ! \$is_minimal_checkout_context \) \{\s*\$chrome_header\['trending_searches'\]/s);
-  assert.match(themeSettingsSource, /if \( ! \$is_minimal_checkout_context \) \{\s*\$chrome_settings\['megaMenu'\]/s);
+  const minimalChrome = themeSettingsSource.slice(themeSettingsSource.indexOf("if ( $is_minimal_checkout_context ) {"), themeSettingsSource.indexOf("} else {", themeSettingsSource.indexOf("if ( $is_minimal_checkout_context ) {")));
+  assert.match(minimalChrome, /'header'\s*=>\s*\$chrome_header/);
+  assert.doesNotMatch(minimalChrome, /trending_searches|megaMenu|categories_menu/);
   assert.match(checkoutLoginScript, /if \(!target \|\| !target\.matches \|\| !target\.matches\(inputSelector\)\) return/);
   assert.match(checkoutLoginScript, /var delay = 250/);
 });

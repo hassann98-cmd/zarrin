@@ -75,7 +75,7 @@ test("R123 lets search absorb the narrow md-grid deficit instead of widening the
 });
 
 test("R122 keeps the existing desktop search, cart, account controls and responsive sizes", () => {
-  assert.match(headerIsland, /className: "relative h-10 w-full min-w-0 md:hidden"/);
+  assert.match(headerIsland, /className: "h-10 w-full min-w-0 md:hidden"/);
   assert.match(headerIsland, /className: "relative hidden w-full min-w-0 md:block"/);
   assert.match(headerIsland, /md:w-\[171px\]/);
   assert.match(headerIsland, /md:w-\[151px\]/);
@@ -112,41 +112,34 @@ test("desktop header content stays aligned to the storefront shell rather than s
   assert.match(headerTemplate, /<nav class="mx-auto flex h-16 max-w-\[1320px\]/);
 });
 
-test("R126 places the logo, editable mobile search, and enabled action controls in order", () => {
+test("R126 header controls stay aligned and mobile flex has no gaps when optional controls are disabled", () => {
   assert.match(headerIsland, /function MobileSearch\(\)/);
-  assert.match(headerIsland, /className:\s*"jluxe-header-search-field h-10 w-full rounded-2xl border border-border bg-surface/);
-  assert.match(headerIsland, /h-14 w-full rounded-2xl border border-transparent/);
-  assert.match(headerIsland, /className: `gap-1\.5 rounded-2xl px-3 md:h-\[58px\] md:w-\[171px\]/);
+  assert.match(headerIsland, /className:\s*"jluxe-header-search-field h-10 w-full rounded-2xl border border-transparent bg-muted[^"]*focus:bg-surface/);
+  assert.match(headerIsland, /h-14 w-full rounded-2xl border border-transparent bg-muted/);
+  assert.match(headerIsland, /className: `gap-1\.5 rounded-2xl px-3 md:h-14 md:w-\[171px\]/);
+  assert.match(headerIsland, /data-jluxe-header-desktop-search/);
   assert.match(headerIsland, /placeholder: searchPlaceholder/);
-  assert.match(headerIsland, /search_placeholder/);
   assert.match(headerIsland, /show_account_mobile/);
   assert.match(headerIsland, /show_cart_mobile/);
-  assert.match(headerIsland, /j \|\| v/);
-  assert.match(headerIsland, /N \|\| w/);
+  assert.match(headerIsland, /show_search_mobile/);
+  assert.match(headerIsland, /document\.addEventListener\("pointerdown", closeOutside, true\)/);
+  assert.match(headerIsland, /document\.addEventListener\("scroll", closeOnScroll, true\)/);
   assert.match(headerTemplate, /data-jluxe-island="header-mobile-search" data-jluxe-header-grid="search"/);
-  assert.match(headerTemplate, /jluxe-header-row--has-mobile-search/);
-  assert.match(headerTemplate, /jluxe-header-spacer--has-mobile-search/);
+  assert.doesNotMatch(headerTemplate, /jluxe-header-spacer|fixed inset-x-0/);
   assert.match(settingsDefaults, /'search_placeholder'\s*=>\s*'جستجو در فروشگاه'/);
   assert.match(settingsAdmin, /name="header\[search_placeholder\]"/);
   assert.match(settingsSanitize, /sanitize_text_field\( \(string\) \$posted\['search_placeholder'\] \)/);
+  assert.match(headerTemplate, /get_mobile_logo_image_data/);
+  assert.match(headerTemplate, /<picture>/);
+  assert.match(headerTemplate, /data-no-lazy="1" data-jluxe-no-skeleton="1"/);
 
-  const mobileHeader = storefrontStyles.slice(storefrontStyles.indexOf("/* R126 —"));
-  assert.match(mobileHeader, /grid-template-rows: 72px/);
-  assert.match(mobileHeader, /grid-template-columns: max-content minmax\(0, 1fr\) max-content max-content/);
-  assert.match(mobileHeader, /grid-template-areas: "logo search account cart"/);
-  assert.match(mobileHeader, /grid-template-areas: "logo \. account cart"/);
-  assert.match(mobileHeader, /column-gap: 0\.375rem/);
-  assert.match(mobileHeader, /jluxe-header-spacer--has-mobile-search\s*\{\s*height: 72px/);
-  assert.match(mobileHeader, /--jluxe-product-header-row-height: 72px/);
-  assert.doesNotMatch(mobileHeader, /grid-template-areas: "search search search"/);
-
-  // At 320px, the same-row search still has usable width without shrinking the controls.
-  const rowContent = 320 - 32;
-  const logo = Math.max(56, Math.min(104, 320 * 0.24));
-  const account = 44;
-  const cart = 70;
-  const gaps = 3 * 6;
-  assert.ok(rowContent - logo - account - cart - gaps >= 72);
+  assert.match(storefrontStyles, /#masthead \.jluxe-header-row\s*\{\s*display: flex;\s*align-items: center;\s*gap: \.5rem;\s*height: 72px;/);
+  assert.match(storefrontStyles, /\[data-jluxe-header-grid="search"\]\s*\{\s*flex: 1 1 auto;\s*min-width: 0;/);
+  assert.match(storefrontStyles, /\[data-jluxe-island="header-actions"\]\s*\{[^}]*margin-inline-start: auto;/s);
+  assert.match(storefrontStyles, /--jluxe-product-header-row-height: 72px/);
+  assert.match(storefrontStyles, /grid-template-areas: "logo spacer account cart"/);
+  assert.match(storefrontStyles, /:not\(:has\(\[data-jluxe-header-desktop-search\] \.jluxe-header-search-field\)\)[\s\S]*?grid-template-columns: max-content minmax\(0, 1fr\) max-content max-content/);
+  assert.match(headerTemplate, /class="hidden border-t border-transparent border-b border-border\/50 md:block"/);
 });
 
 test("live search prioritizes product suggestions, keeps category and brand groups, and surfaces spelling corrections", () => {
@@ -174,18 +167,21 @@ test("R342 desktop search results use native wheel scrolling and release it at t
   );
 });
 
-test("mobile live-search results are fixed to viewport gutters below the sticky header", () => {
+test("mobile live-search results are anchored directly under the header and close on outside click or scroll", () => {
   assert.match(
     storefrontStyles,
-    /\.jluxe-header-search-results--mobile\s*\{[^}]*position:\s*fixed;[^}]*inset-inline:\s*12px;[^}]*top:\s*calc\(var\(--jluxe-product-header-row-height,\s*72px\)\s*\+\s*var\(--jluxe-mobile-banner-offset,\s*0px\)\s*\+\s*6px\);[^}]*width:\s*auto;[^}]*max-width:\s*none;[^}]*left:\s*12px;[^}]*right:\s*12px;[^}]*transform:\s*none;[^}]*-webkit-overflow-scrolling:\s*touch;/s,
+    /\.jluxe-header-search-results--mobile\s*\{[^}]*position:\s*absolute;[^}]*inset-inline:\s*12px;[^}]*top:\s*calc\(100% \+ 6px\);[^}]*max-height:\s*min\(60dvh, calc\(100dvh - 140px\)\);[^}]*overscroll-behavior:\s*contain;/s,
   );
+  assert.match(headerIsland, /document\.addEventListener\("pointerdown", closeOutside, true\)/);
+  assert.match(headerIsland, /document\.addEventListener\("scroll", closeOnScroll, true\)/);
+  assert.match(storefrontStyles, /#masthead \.jluxe-header-bar:has\(\.jluxe-header-search-results--mobile\) \{ z-index: 165; \}/);
 });
 
-test("R152 Enter submits a full product search from desktop, mobile header, and mobile dialog", () => {
-  assert.equal((headerIsland.match(/action: siteUrl\("home"\)/g) ?? []).length, 3);
-  assert.equal((headerIsland.match(/method: "get"/g) ?? []).length, 3);
-  assert.equal((headerIsland.match(/name: "post_type", value: "product"/g) ?? []).length, 3);
-  assert.equal((headerIsland.match(/type: "search"/g) ?? []).length, 3);
+test("R152 Enter submits a full product search from desktop and inline mobile header", () => {
+  assert.equal((headerIsland.match(/action: siteUrl\("home"\)/g) ?? []).length, 2);
+  assert.equal((headerIsland.match(/method: "get"/g) ?? []).length, 2);
+  assert.equal((headerIsland.match(/name: "post_type", value: "product"/g) ?? []).length, 2);
+  assert.equal((headerIsland.match(/type: "search"/g) ?? []).length, 2);
   assert.doesNotMatch(headerIsland, /onSubmit: \(?(?:event|a)\)? ?=> ?[^\n]*preventDefault/);
   assert.match(headerIsland, /enterKeyHint: "search"/);
 });
@@ -199,12 +195,15 @@ test("R152 empty live-search state offers spelling guidance, full results, and t
   assert.match(headerIsland, /href: r\.viewAllUrl/);
 });
 
-test("R124 sticky banner offsets move the fixed header on a compositor transform", () => {
-  assert.match(
-    storefrontStyles,
-    /\.jluxe-header-bar-sticky\s*\{\s*top: var\(--wp-admin--admin-bar--height, 0px\);\s*transform: translate3d\(0, var\(--jluxe-announcement-sticky-height, 0px\), 0\);/,
-  );
-  assert.match(storefrontStyles, /#masthead \.jluxe-header-bar-sticky\s*\{\s*will-change: transform/);
+test("1.8.87 announcement and header offsets are native sticky tokens with no scroll transform", () => {
+  assert.match(storefrontStyles, /body\s*\{[^}]*--jluxe-admin-bar-sticky-offset: var\(--wp-admin--admin-bar--height, 0px\);[^}]*--jluxe-sticky-announcement-offset: 0px;/s);
+  assert.match(storefrontStyles, /@media \(width <= 600px\)\s*\{\s*body\.admin-bar \{ --jluxe-admin-bar-sticky-offset: 0px; \}/);
+  assert.match(storefrontStyles, /body:has\(\.jluxe-announcement-bar--sticky:not\(\[hidden\]\)\)\s*\{\s*--jluxe-sticky-announcement-offset: var\(--jluxe-announcement-height, 0px\);/);
+  assert.match(storefrontStyles, /#masthead:has\(> \.jluxe-header-bar-sticky\) \{ display: contents; \}/);
+  assert.match(storefrontStyles, /\.jluxe-header-bar-sticky\s*\{\s*position: sticky;\s*top: calc\(var\(--jluxe-admin-bar-sticky-offset\) \+ var\(--jluxe-sticky-announcement-offset\)\);\s*transform: none;\s*will-change: auto;/);
+  assert.doesNotMatch(storefrontStyles, /translate3d\(0, var\(--jluxe-announcement-sticky-height/);
+  assert.match(storefrontStyles, /#masthead \.jluxe-header-bar-sticky \{ z-index: 130; \}/);
+  assert.match(storefrontStyles, /#masthead \.jluxe-header-bar:has\(\.jluxe-header-search-results--mobile\) \{ z-index: 165; \}/);
 });
 
 test("R124 product breadcrumbs wrap and break unusually long category/product labels", () => {
