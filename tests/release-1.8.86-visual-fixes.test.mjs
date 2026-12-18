@@ -48,7 +48,13 @@ test("1.8.86 cart panel classes and one-layer surfaces exclude quantity and togg
 test("1.8.86 mobile reference pills stay frameless and product lightboxes retain contain", async () => {
   assert.match(productCss, /reference-mobile-taxonomy__pill\{background:hsl\(var\(--muted\)\/?\.72\)!important;border:0!important\}/);
   assert.match(productCss, /reference-mobile-taxonomy__pill--brand,body\.single-product:not\(\.jluxe-design-neumorphism\) \.jluxe-product-reference \.reference-mobile-meta-item--delivery\{background:hsl\(var\(--primary\)\/.09\)!important;border:0!important\}/);
-  assert.match(productCss, /reference-mobile-variation-options\{background:hsl\(var\(--muted\)\/?\.45\)!important;box-shadow:none!important;border:0!important\}/);
+  const variationSurfaceRules = [...productCss.matchAll(/body\.single-product:not\(\.jluxe-design-neumorphism\) \.jluxe-product-reference \.reference-mobile-variation-options\{([^}]*)\}/g)];
+  const variationSurfaceRule = variationSurfaceRules.at(-1);
+  assert.ok(variationSurfaceRule, "standard reference variation container has a compiled override");
+  assert.match(variationSurfaceRule[1], /background:0 0!important/);
+  assert.match(variationSurfaceRule[1], /border:0!important/);
+  assert.match(variationSurfaceRule[1], /box-shadow:none!important/);
+  assert.match(variationSurfaceRule[1], /padding:0!important/);
   const reference = await read("woocommerce/content-single-product-reference.php");
   const classic = await read("woocommerce/content-single-product-classic.php");
   assert.match(reference, /jluxe-cp3-gallery-modal__track img\{[^}]*object-fit:contain/);

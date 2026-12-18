@@ -2631,8 +2631,7 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-specgroup-hea
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-faq-head .ic,
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-relhead .ic,
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .reference-mobile-taxonomy__pill--brand,
-body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .reference-mobile-meta-item--delivery,
-body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .reference-mobile-variation-options {
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .reference-mobile-meta-item--delivery {
   border-color: hsl(var(--border)) !important;
   background: hsl(var(--muted)) !important;
   box-shadow: none !important;
@@ -2883,7 +2882,7 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-qty .quantity
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-mobile-quantity-value{background:hsl(var(--muted)/.75)!important;box-shadow:none!important}
 
 /* Zarrin 1.8.85: final standard-skin product surfaces and controls. */
-:root { --jluxe-product-route-release: "1.8.92"; }
+:root { --jluxe-product-route-release: "1.8.93"; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-active) { border:0!important;border-color:transparent!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-active):hover { border:0!important;border-color:transparent!important;background:hsl(var(--muted)/.72)!important;color:hsl(var(--foreground))!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox { border:0!important;border-radius:20px!important;background:hsl(var(--panel))!important;box-shadow:none!important; }
@@ -2903,10 +2902,9 @@ body.single-product:not(.jluxe-design-neumorphism) .woocommerce-product-gallery_
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .reference-mobile-taxonomy__pill { border:0!important;background:hsl(var(--muted)/.72)!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .reference-mobile-taxonomy__pill--brand { border:0!important;background:hsl(var(--primary)/.09)!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .reference-mobile-meta-item--delivery { border:0!important;background:hsl(var(--primary)/.09)!important; }
-body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .reference-mobile-variation-options { border:0!important;background:hsl(var(--muted)/.45)!important;box-shadow:none!important; }
 
 
-/* Zarrin 1.8.92: borderless neutral buy surfaces and resilient mobile purchase controls. */
+/* Zarrin 1.8.93: borderless neutral buy surfaces and resilient mobile purchase controls. */
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox {
   border: 0 !important;
   border-radius: 20px !important;
@@ -2925,7 +2923,7 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-dashed { disp
 }
 
 
-/* Zarrin 1.8.92: mobile touch targets, dock clearance, and compact viewport safety. */
+/* Zarrin 1.8.93: mobile touch targets, dock clearance, and compact viewport safety. */
 @media (max-width: 767.98px) {
   body.single-product .jluxe-mobile-price-card > .jluxe-mobile-quantity,
   body.single-product .jluxe-sticky-cta > .jluxe-mobile-quantity { box-sizing: border-box; min-height: 44px !important; }
@@ -2943,7 +2941,7 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-dashed { disp
 }
 
 
-/* Zarrin 1.8.92: keep panel fill scoped to the specification box only. */
+/* Zarrin 1.8.93: keep panel fill scoped to the specification box only. */
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-price,
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-addrow,
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-fabs,
@@ -2952,14 +2950,14 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .single_variation_
   border: 0 !important;
   box-shadow: none !important;
 }
-body.single-product .jluxe-product-reference .reference-mobile-variation-options {
+body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .reference-mobile-variation-options {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
   padding: 0 !important;
 }
 @media (max-width: 767.98px) {
-  body.single-product .jluxe-product-reference .reference-mobile-variation-options {
+  body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .reference-mobile-variation-options {
     background: transparent !important;
     border: 0 !important;
     box-shadow: none !important;
