@@ -210,7 +210,7 @@ foreach ( (array) $product->get_rating_counts() as $cp3_stars => $cp3_c ) {
 .jluxe-cp3 .cp3-stockwarn{display:flex;align-items:center;gap:10px;background:hsl(var(--primary)/.07);color:hsl(var(--primary));border:none;border-radius:12px;padding:10px 14px;font-size:12px;font-weight:600;margin-top:8px}
 .jluxe-cp3 [data-cp3-low-stock][hidden]{display:none!important}
 .jluxe-cp3 .cp3-sku{color:hsl(var(--text-muted));font-size:12px;margin:14px 0}
-.jluxe-cp3 .cp3-dashed{height:1px;border-bottom:1px dashed hsl(var(--panel-border));margin-bottom:12px}
+.jluxe-cp3 .cp3-dashed{display:none!important}
 .jluxe-cp3 .cp3-price{font-size:26px;font-weight:800;color:hsl(var(--foreground))}
 .jluxe-cp3 .cp3-price.is-placeholder{font-size:14px;font-weight:600;line-height:1.8;color:hsl(var(--text-muted))}
 .jluxe-cp3 .cp3-price del{font-size:18px;font-weight:500;color:hsl(var(--text-muted));margin-inline-end:8px;opacity:.85}
@@ -720,7 +720,6 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 					<?php if ( $product->get_sku() ) : ?>
 						<div class="cp3-sku">کد محصول: <?php echo esc_html( $product->get_sku() ); ?></div>
 					<?php endif; ?>
-					<div class="cp3-dashed max-md:hidden" aria-hidden="true"></div>
 
 					<div class="cp3-price<?php echo ( $jluxe_is_variable && '' === $cp3_default_variation_price_html ) ? ' is-placeholder' : ''; ?>" data-cp3-price<?php if ( $jluxe_is_variable ) : ?> data-cp3-empty-text="<?php echo esc_attr( $cp3_price_placeholder ); ?>" aria-live="polite" aria-atomic="true"<?php endif; ?>>
 						<?php if ( $jluxe_is_variable ) : ?>

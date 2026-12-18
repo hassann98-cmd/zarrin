@@ -380,3 +380,19 @@ body:not(.jluxe-design-neumorphism) .jluxe-home-panel__category-arrow { border:0
 body:not(.jluxe-design-neumorphism) .jluxe-category-showcase-image { border:0!important;background:hsl(var(--muted)/.72)!important; }
 body:not(.jluxe-design-neumorphism) .jluxe-category-showcase-scroll-wrap>[data-jluxe-scroll-prev],
 body:not(.jluxe-design-neumorphism) .jluxe-category-showcase-scroll-wrap>[data-jluxe-scroll-next] { border:0!important;background:hsl(var(--muted)/.72)!important;color:hsl(var(--foreground))!important;box-shadow:none!important; }
+
+
+/* Zarrin 1.8.90: unframed category tiles and balanced mobile marquee alignment. */
+body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-card,
+body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-item:hover .jluxe-category-grid-ref-card {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+@media (max-width: 767.98px) {
+  body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref { box-sizing: border-box; padding-inline: 16px; overflow: hidden; }
+  body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-scroll { gap: 12px; padding-inline: 0; }
+  body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-image { overflow: visible; }
+  body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-image img { object-fit: contain; }
+  body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: center; min-height: 2.9em; }
+}

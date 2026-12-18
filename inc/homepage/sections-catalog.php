@@ -313,14 +313,17 @@ function jluxe_render_homepage_category_grid( array $section ): void {
 	body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-icon{border:0;background:hsl(var(--muted) / .75)}
 	body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-scroll,
 	body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-scroll.is-grid{padding:16px 4px 12px 16px}
-	body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-card{border:0!important;box-shadow:none;background:hsl(var(--muted) / .55)}
+	body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-card{background:transparent!important;border:0!important;box-shadow:none!important}
 	body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-image{border:0;background:hsl(var(--surface))}
-	body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-item:hover .jluxe-category-grid-ref-card{background:hsl(var(--muted))}
+	body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-item:hover .jluxe-category-grid-ref-card{background:transparent!important;border:0!important;box-shadow:none!important}
 	@media(max-width:767px){
-		body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref{padding:6px 0 0;margin:8px auto 6px}
-		body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-scroll{padding:12px 12px 10px}
-		body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-carousel[data-mobile-layout="grid"] .jluxe-category-grid-ref-scroll{padding:10px 6px 10px}
+		body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref{box-sizing:border-box;width:100%;padding:6px 16px 0;margin:8px auto 6px;overflow:hidden}
+		body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-scroll{gap:12px;padding:12px 0 10px}
+		body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-carousel[data-mobile-layout="grid"] .jluxe-category-grid-ref-scroll{gap:12px;padding:10px 0 10px}
 	}
+	body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-card,
+	body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-item:hover .jluxe-category-grid-ref-card{background:transparent!important;border:0!important;box-shadow:none!important}
+	@media(max-width:767.98px){.jluxe-category-grid-ref-image{overflow:visible}.jluxe-category-grid-ref-image img{object-fit:contain}.jluxe-category-grid-ref-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-align:center;min-height:2.9em}}
 	</style><?php endif; ?>
 	<?php
 }

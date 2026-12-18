@@ -130,15 +130,15 @@ test("homepage frame widths, transparent showcase images and trust icon alias st
   assert.doesNotMatch(php, /@media\(max-width:767\.98px\)\{\.jluxe-home-section\{margin-block:12px;padding-block:8px/);
   assert.match(routeHomeCss, /@media \(max-width: 767\.98px\)[\s\S]*body\.home \.jluxe-home-section[\s\S]*margin-block: 1rem; padding-block: \.25rem/);
   assert.match(php, /\.jluxe-brand-campaigns\{[^}]*width:min\(calc\(100% - 32px\),1288px\)[^}]*padding:0 0 24px/);
-  assert.match(php, /\.jluxe-brand-strip\{[^}]*width:min\(calc\(100% - 32px\),1288px\)/);
+  assert.match(php, /\.jluxe-brand-strip\{[^}]*width:100%;max-width:min\(var\(--jluxe-container-max,1320px\),1462px\);margin:24px auto;padding-inline:16px/);
   assert.match(php, /\.jluxe-category-grid-ref\{[^}]*width:min\(100%,var\(--jluxe-container-max,1320px\)\)/);
   assert.match(php, /\.jluxe-brand-campaigns\{width:100%;[^}]*padding:0 0 16px/);
-  assert.match(php, /\.jluxe-brand-strip\{width:calc\(100% - 24px\)/);
+  assert.match(php, /@media\(max-width:767\.98px\)\{\.jluxe-brand-strip\{box-sizing:border-box;width:calc\(100% - 32px\);max-width:none;padding:12px;margin:16px auto/);
   assert.match(php, /\.jluxe-bvc-header\{align-items:stretch;flex-direction:column;gap:8px;padding:12px 12px 0\}/);
   assert.match(php, /\.jluxe-bvc-header h2\{display:block;max-width:68vw;font-size:13px\}/);
   assert.match(php, /\.jluxe-category-grid-ref-head\{padding:0 12px\}/);
   assert.match(php, /\.jluxe-category-grid-ref-scroll\{gap:8px;padding:20px 12px 24px\}/);
-  assert.match(php, /\.jluxe-brand-strip\{width:calc\(100% - 24px\);padding-inline:0/);
+  assert.match(php, /\.jluxe-brand-strip\{box-sizing:border-box;width:100%;max-width:min\(var\(--jluxe-container-max,1320px\),1462px\);margin:24px auto;padding-inline:16px/);
   assert.match(routeHomeCss, /\.jluxe-brand-strip-link:hover \.jluxe-brand-strip-logo img \{ opacity: 1; \}/);
   assert.doesNotMatch(routeHomeCss, /\.jluxe-brand-strip-link:hover \.jluxe-brand-strip-logo img \{[^}]*transform:/);
   assert.match(php, /\.jluxe-category-grid-ref\{[^}]*width:100%;padding-inline:0/);
