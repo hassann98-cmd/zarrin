@@ -32,7 +32,7 @@ test('out-of-stock visibility settings are opt-in, versioned, and connected to s
   assert.match(js, /pill\.hidden = !selectable/);
 });
 
-test('1.8.93 gives the standard product buy box a distinct TFT-safe panel surface', () => {
+test('1.8.94 gives the standard product buy box a distinct TFT-safe panel surface', () => {
   const css = read('src/styles/route-product.css');
   const finalStandardSurface = css.slice(css.lastIndexOf(':root { --jluxe-product-route-release'));
   assert.ok(css.includes('body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox {\n  border: 0 !important;\n  border-radius: 20px !important;\n  background: hsl(var(--panel)) !important;\n  box-shadow: none !important;'), 'only the specifications box receives the panel surface');
@@ -42,7 +42,7 @@ test('1.8.93 gives the standard product buy box a distinct TFT-safe panel surfac
   assert.match(read('src/styles/route-home.css'), /body:not\(\.jluxe-design-neumorphism\) \.jluxe-category-grid-ref-card[\s\S]*?background: transparent !important;[\s\S]*?border: 0 !important;[\s\S]*?box-shadow: none !important;/);
 });
 
-test('1.8.93 removes dashed buy-box dividers and unframed category cards while aligning the brand strip', () => {
+test('1.8.94 removes dashed buy-box dividers and unframed category cards while aligning the brand strip', () => {
   for (const file of ['woocommerce/content-single-product-classic.php', 'woocommerce/content-single-product-reference.php']) {
     const template = read(file);
     assert.doesNotMatch(template, /<div class="cp3-dashed max-md:hidden"/);
@@ -55,7 +55,7 @@ test('1.8.93 removes dashed buy-box dividers and unframed category cards while a
   assert.match(media, /@media\(max-width:767\.98px\)\{\.jluxe-brand-strip\{box-sizing:border-box;width:calc\(100% - 32px\);max-width:none;padding:12px;margin:16px auto/);
 });
 
-test('1.8.93 applies accessible mobile dock targets, readable labels, and viewport-safe spacing', () => {
+test('1.8.94 applies accessible mobile dock targets, readable labels, and viewport-safe spacing', () => {
   const productCss = read('src/styles/route-product.css');
   const mainCss = read('src/styles/storefront.css');
   const themeCss = read('style.css');
@@ -68,7 +68,7 @@ test('1.8.93 applies accessible mobile dock targets, readable labels, and viewpo
   assert.match(productCss, /body\.single-product #bottom-navigation \{ z-index: 150 !important; \}/);
 });
 
-test('1.8.93 keeps purchase siblings and reference variation options visually unframed', () => {
+test('1.8.94 keeps purchase siblings and reference variation options visually unframed', () => {
   const css = read('src/styles/route-product.css');
   for (const selector of ['.cp3-price', '.cp3-addrow', '.cp3-fabs', '.single_variation_wrap']) {
     assert.ok(css.includes(`body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 ${selector},`)
@@ -81,7 +81,7 @@ test('1.8.93 keeps purchase siblings and reference variation options visually un
   assert.match(css, /@media \(max-width: 767\.98px\) \{[\s\S]*?body\.single-product:not\(\.jluxe-design-neumorphism\) \.jluxe-product-reference \.reference-mobile-variation-options\s*\{\s*background: transparent !important;\s*border: 0 !important;\s*box-shadow: none !important;\s*padding: 0 !important;/);
 });
 
-test('1.8.93 retains variation safety, product UI, and current release metadata', () => {
+test('1.8.94 retains variation safety, product UI, and current release metadata', () => {
   const frontend = read('inc/woocommerce/product-single.php');
   const classic = read('woocommerce/content-single-product-classic.php');
   const reference = read('woocommerce/content-single-product-reference.php');
@@ -117,9 +117,9 @@ test('1.8.93 retains variation safety, product UI, and current release metadata'
   assert.match(css, /:is\(\[hidden\], \.cp3-pill\.is-disabled, \.jluxe-swatch-disabled\)\s*\{\s*display:\s*none\s*!important;/);
   assert.match(product, /\$jluxe_mobile_stock_status\['state'\].*\$jluxe_has_initial_variation/s);
   assert.match(product, /! \$jluxe_is_variable && '' !== trim\( \(string\) \$product->get_price_html\(\) \)/);
-  assert.match(style, /^Version: 1\.8\.93$/m);
-  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.93\*\*/);
-  assert.match(css, /--jluxe-product-route-release: \"1\.8\.93\"/, 'the product route CSS release token matches this release');
+  assert.match(style, /^Version: 1\.8\.94$/m);
+  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.94\*\*/);
+  assert.match(css, /--jluxe-product-route-release: \"1\.8\.94\"/, 'the product route CSS release token matches this release');
   assert.match(responsiveImages, /add_filter\( 'wp_img_tag_add_auto_sizes', '__return_false' \);/);
   assert.match(js, /mobileAddButton\.hidden = unavailable/);
   assert.match(js, /mobileOutButton\.hidden = !unavailable/);
@@ -142,9 +142,9 @@ test('1.8.93 retains variation safety, product UI, and current release metadata'
     assert.match(source, /scrollIntoView\( \{ behavior: 'smooth'/);
     assert.match(source, /is-open \.cp3-descfade\{position:static;height:auto;margin-top:16px;background:none;padding:0/);
   }
-  assert.equal(pkg.version, '1.8.93');
-  assert.equal(lock.version, '1.8.93');
-  assert.equal(lock.packages[''].version, '1.8.93');
+  assert.equal(pkg.version, '1.8.94');
+  assert.equal(lock.version, '1.8.94');
+  assert.equal(lock.packages[''].version, '1.8.94');
 });
 
 test('1.8.84 product description images keep their HTML medium width', () => {

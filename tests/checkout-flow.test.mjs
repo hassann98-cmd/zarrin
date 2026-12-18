@@ -1676,6 +1676,107 @@ test("checkout renders four isolated panels, keeps cart controls out of POST fie
   }
 });
 
+
+function bootPendingCheckout(initialStep = "cart") {
+  const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout">
+    <nav class="jluxe-checkout-stepper"><ol>${["cart", "address", "shipping", "payment"].map((step) => `<li data-jluxe-step="${step}"><button type="button" data-jluxe-step-back="${step}">${step}</button></li>`).join("")}</ol></nav>
+    <form class="checkout" name="checkout"><div data-jluxe-checkout-root data-jluxe-initial-step="${initialStep}">
+      <section data-jluxe-step-panel="cart"><h1 class="jluxe-checkout-step-title">سبد خرید</h1><div data-jluxe-checkout-cart-stage>
+        <article data-jluxe-step-cart-item data-jluxe-cart-item-key="line-1">
+          <button type="button" data-jluxe-step-qty="minus" data-jluxe-cart-qty="1" data-jluxe-cart-item-key="line-1">−</button>
+          <span data-jluxe-step-qty-value>۱</span>
+          <button type="button" data-jluxe-step-qty="plus" data-jluxe-cart-qty="1" data-jluxe-cart-item-key="line-1" data-jluxe-cart-max-qty="5">+</button>
+        </article>
+      </div><input data-jluxe-step-coupon></section>
+      <section data-jluxe-step-panel="address" hidden><h1 class="jluxe-checkout-step-title">آدرس</h1></section>
+      <section data-jluxe-step-panel="shipping" hidden><h1 class="jluxe-checkout-step-title">ارسال</h1><div id="jluxe-shipping-section"><input class="shipping_method" type="radio" name="shipping_method[0]" value="flat_rate:1" checked></div></section>
+      <section data-jluxe-step-panel="payment" hidden><h1 class="jluxe-checkout-step-title">پرداخت</h1><div id="payment"><input class="payment_method" type="radio" name="payment_method" value="cod"></div></section>
+      <input id="billing_postcode" name="billing_postcode" value="">
+      <aside><div id="order_review"><div data-jluxe-order-total-value>۱۰۰ تومان</div></div><div data-jluxe-mobile-step-total><strong data-jluxe-step-total></strong></div>
+        <div data-jluxe-step-actions="cart"><button type="button" data-jluxe-step-next="address">ادامه</button></div>
+        <div data-jluxe-step-actions="address" hidden><button type="button" data-jluxe-step-next="shipping">ادامه</button><button type="button" data-jluxe-step-back-to="cart">بازگشت</button></div>
+        <div data-jluxe-step-actions="shipping" hidden><button type="button" data-jluxe-step-next="payment">ادامه</button><button type="button" data-jluxe-step-back-to="address">بازگشت</button></div>
+        <div id="jluxe-payment-submit" data-jluxe-step-actions="payment" hidden><button type="button" data-jluxe-checkout-back data-jluxe-step-back-to="shipping">بازگشت</button><button id="place_order" type="submit">پرداخت</button></div>
+        <button type="button" data-jluxe-step-go="cart">رفتن به سبد</button>
+      </aside>
+    </div></form>
+  </body></html>`, { url: `https://shop.test/checkout/?step=${initialStep}`, runScripts: "outside-only", pretendToBeVisual: true });
+  const { window } = dom;
+  window.jQuery = jqueryFactory(window);
+  window.jQuery.expr.pseudos.visible = (el) => { for (let node = el; node && node.nodeType === 1; node = node.parentElement) if (node.hidden || node.style.display === "none") return false; return true; };
+  window.JLuxeThemeSettings = { cartCheckout: { copy: {} }, cart: { ajaxUrl: "/wp-admin/admin-ajax.php", nonce: "test" } };
+  window.scrollTo = () => {};
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+  window.eval(checkoutScript);
+  const panel = (step) => window.document.querySelector(`[data-jluxe-step-panel="${step}"]`);
+  return { dom, window, panel };
+}
+
+test("the first next click is queued through update_order_review and advances automatically when AJAX completes", (t) => {
+  const { dom, window, panel } = bootPendingCheckout("cart");
+  t.after(() => window.close());
+  const request = { url: "https://shop.test/?wc-ajax=update_order_review" };
+  window.jQuery(window.document).trigger("ajaxSend", [{}, request]);
+  const next = window.document.querySelector('[data-jluxe-step-actions="cart"] [data-jluxe-step-next]');
+  next.click();
+  assert.equal(panel("address").hidden, true, "the step does not advance while totals are updating");
+  assert.equal(next.getAttribute("aria-busy"), "true", "the first click gets immediate loading feedback");
+  assert.equal(next.classList.contains("is-loading"), true);
+  window.jQuery(window.document.body).trigger("updated_checkout");
+  assert.equal(panel("address").hidden, true, "updated_checkout does not race an unfinished update_order_review request");
+  window.jQuery(window.document).trigger("ajaxComplete", [{}, request]);
+  assert.equal(panel("address").hidden, false, "the saved first click advances after the request completes");
+  assert.equal(next.hasAttribute("aria-busy"), false);
+  assert.equal(next.classList.contains("is-loading"), false);
+});
+
+test("a queued first next click waits for both cart quantity AJAX and update_order_review", async (t) => {
+  const { window, panel } = bootPendingCheckout("cart");
+  t.after(() => window.close());
+  let resolveQuantity;
+  window.jluxeCartPost = () => new Promise((resolve) => { resolveQuantity = resolve; });
+  const delay = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+  window.document.querySelector('[data-jluxe-step-qty="minus"]').click();
+  const next = window.document.querySelector('[data-jluxe-step-actions="cart"] [data-jluxe-step-next]');
+  next.click();
+  assert.equal(panel("address").hidden, true);
+  assert.equal(next.getAttribute("aria-busy"), "true");
+  await delay(170);
+  assert.equal(typeof resolveQuantity, "function", "the checkout cart quantity request is in flight");
+  const orderReviewRequest = { url: "https://shop.test/?wc-ajax=update_order_review" };
+  window.jQuery(window.document).trigger("ajaxSend", [{}, orderReviewRequest]);
+  resolveQuantity({
+    success: true,
+    data: {
+      items: [{ key: "line-1", qty: 0 }],
+      checkoutCartHtml: '<div data-jluxe-checkout-cart-stage><article data-jluxe-step-cart-item data-jluxe-cart-item-key="line-1"><button data-jluxe-step-qty="minus" data-jluxe-cart-qty="1" data-jluxe-cart-item-key="line-1">−</button></article></div>',
+    },
+  });
+  await delay(0);
+  await Promise.resolve();
+  window.jQuery(window.document.body).trigger("updated_checkout");
+  assert.equal(panel("address").hidden, true, "the click stays queued until the review refresh also ends");
+  window.jQuery(window.document).trigger("ajaxComplete", [{}, orderReviewRequest]);
+  assert.equal(panel("address").hidden, false, "the saved click runs once both asynchronous operations are idle");
+  assert.equal(next.hasAttribute("aria-busy"), false);
+});
+
+test("back or step navigation cancels a queued next click", (t) => {
+  const { window, panel } = bootPendingCheckout("address");
+  t.after(() => window.close());
+  const request = { url: "https://shop.test/?wc-ajax=update_order_review" };
+  window.jQuery(window.document).trigger("ajaxSend", [{}, request]);
+  const next = window.document.querySelector('[data-jluxe-step-actions="address"] [data-jluxe-step-next]');
+  next.click();
+  assert.equal(next.getAttribute("aria-busy"), "true");
+  window.document.querySelector("[data-jluxe-step-go='cart']").click();
+  assert.equal(panel("cart").hidden, false, "the explicit step navigation wins over the queued next intent");
+  window.jQuery(window.document).trigger("ajaxComplete", [{}, request]);
+  assert.equal(panel("cart").hidden, false, "completion does not replay the canceled next click");
+  assert.equal(panel("shipping").hidden, true);
+  assert.equal(next.hasAttribute("aria-busy"), false);
+});
+
 test("four-stage checkout switches panels synchronously, updates the URL and honors browser Back without a reload", async (t) => {
   const stepButton = (name) => `<li data-jluxe-step="${name}" data-jluxe-step-state="pending"><button type="button" data-jluxe-step-back="${name}" disabled aria-disabled="true">${name}</button><span>${name}</span></li>`;
   const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout">

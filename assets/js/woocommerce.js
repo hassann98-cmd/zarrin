@@ -333,6 +333,7 @@ function jluxeHaptic() {
 		link.removeAttribute("data-jluxe-checkout-navigation-loading");
 		link.removeAttribute("aria-busy");
 		link.removeAttribute("aria-disabled");
+		link.removeAttribute("data-jluxe-checkout-navigation-queued");
 		link.classList.remove("is-loading");
 	}
 
@@ -373,7 +374,7 @@ function jluxeHaptic() {
 
 		// If another handler cancels navigation, do not leave the CTA stuck.
 		window.setTimeout(function () {
-			if (event.defaultPrevented) {
+			if (event.defaultPrevented && !link.hasAttribute("data-jluxe-checkout-navigation-queued")) {
 				reset(link);
 			}
 		}, 0);
@@ -404,6 +405,51 @@ function jluxeHaptic() {
 	var intentRevision = 0;
 	var queuedSnapshot = null;
 	var queuedMessages = [];
+	var pendingCheckoutUrl = "";
+	var pendingCheckoutLink = null;
+
+	function resetPendingCheckoutNavigation() {
+		var links = Array.prototype.slice.call(document.querySelectorAll("body.woocommerce-cart .jluxe-checkout-btn-wrap .checkout-button[data-jluxe-checkout-navigation-loading]"));
+		if (pendingCheckoutLink && links.indexOf(pendingCheckoutLink) < 0) links.push(pendingCheckoutLink);
+		links.forEach(function (link) {
+			link.textContent = link.getAttribute("data-jluxe-checkout-navigation-original-label") || "";
+			link.removeAttribute("data-jluxe-checkout-navigation-original-label");
+			link.removeAttribute("data-jluxe-checkout-navigation-loading");
+			link.removeAttribute("data-jluxe-checkout-navigation-queued");
+			link.removeAttribute("aria-busy");
+			link.removeAttribute("aria-disabled");
+			link.classList.remove("is-loading");
+		});
+		pendingCheckoutLink = null;
+	}
+
+	function setPendingCheckoutNavigationBusy(link) {
+		if (!link) return;
+		if (!link.hasAttribute("data-jluxe-checkout-navigation-original-label")) {
+			link.setAttribute("data-jluxe-checkout-navigation-original-label", link.textContent.trim());
+		}
+		link.textContent = "در حال انتقال";
+		link.setAttribute("data-jluxe-checkout-navigation-loading", "");
+		link.setAttribute("data-jluxe-checkout-navigation-queued", "");
+		link.setAttribute("aria-busy", "true");
+		link.setAttribute("aria-disabled", "true");
+		link.classList.add("is-loading");
+		pendingCheckoutLink = link;
+	}
+
+	function finishPendingCheckoutNavigation(canNavigate) {
+		if (!pendingCheckoutUrl) return;
+		var destination = pendingCheckoutUrl;
+		pendingCheckoutUrl = "";
+		resetPendingCheckoutNavigation();
+		if (canNavigate) window.location.assign(destination);
+	}
+
+	function hasPendingCartMutations() {
+		var busy = false;
+		lineStates.forEach(function (state) { if (state.pending || state.timer) busy = true; });
+		return busy;
+	}
 
 	function lineKey(row) {
 		return row && row.getAttribute("data-jluxe-cart-item-key");
@@ -521,6 +567,9 @@ function jluxeHaptic() {
 		var replacement = holder.querySelector(".cart_totals");
 		if (!replacement) { return false; }
 		current.replaceWith(replacement);
+		if (pendingCheckoutUrl) {
+			setPendingCheckoutNavigationBusy(replacement.querySelector(".jluxe-checkout-btn-wrap .checkout-button[href]"));
+		}
 		return true;
 	}
 
@@ -640,15 +689,20 @@ function jluxeHaptic() {
 	}
 
 	function flushCartQueue() {
-		var busy = false;
-		lineStates.forEach(function (state) { if (state.pending || state.timer) { busy = true; } });
-		if (busy) { return; }
+		if (hasPendingCartMutations()) { return; }
 		var latest = queuedSnapshot;
 		var messages = queuedMessages.join(" ");
 		queuedSnapshot = null;
 		queuedMessages = [];
-		if (latest) { applyCartSnapshot(latest); }
+		var applied = true;
+		if (latest) { applied = applyCartSnapshot(latest); }
 		if (messages) { showCartMessage(messages); }
+		if (pendingCheckoutUrl) {
+			var hasItems = latest
+				? latest.items.length > 0 && latest.cartPage && latest.cartPage.isEmpty !== true
+				: !!document.querySelector("body.woocommerce-cart .cart_totals");
+			finishPendingCheckoutNavigation(applied && !messages && hasItems);
+		}
 	}
 
 	function finishMutation(state) {
@@ -739,6 +793,18 @@ function jluxeHaptic() {
 	if (window.jQuery) {
 		window.jQuery(document.body).on("updated_wc_div", function () { seedConfirmedQuantities(document); });
 	}
+
+	document.addEventListener("click", function (event) {
+		if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		var link = event.target.closest && event.target.closest("body.woocommerce-cart .jluxe-checkout-btn-wrap .checkout-button[href]");
+		if (!link || (link.target && link.target !== "_self") || !hasPendingCartMutations()) return;
+		try {
+			if (new URL(link.href, window.location.href).origin !== window.location.origin) return;
+		} catch (error) { return; }
+		event.preventDefault();
+		pendingCheckoutUrl = link.href;
+		setPendingCheckoutNavigationBusy(link);
+	});
 
 	document.addEventListener("change", function (event) {
 		if (isCartQuantityInput(event.target)) { scheduleQuantity(event.target, false); }
@@ -6399,11 +6465,55 @@ function jluxeEnhanceShopSort(root) {
 	var checkoutCartDeferredMutations = [];
 	var checkoutCartQuantityQueues = new Map();
 	var checkoutCartQuantityRequestActive = false;
+	var pendingNext = false;
+	var pendingNextTimer = null;
+	var pendingNextButton = null;
 	var postcodeMirrorActive = false;
 
 	function getCheckoutCopy(key, fallback) {
 		var value = checkoutCopy[key];
 		return typeof value === "string" && value.trim() ? value : fallback;
+	}
+
+	function clearPendingCheckoutNext() {
+		pendingNext = false;
+		if (pendingNextTimer !== null) {
+			window.clearTimeout(pendingNextTimer);
+			pendingNextTimer = null;
+		}
+		var buttons = document.querySelectorAll("[data-jluxe-step-next-pending]");
+		Array.prototype.forEach.call(buttons, function (button) {
+			button.removeAttribute("data-jluxe-step-next-pending");
+			button.removeAttribute("aria-busy");
+			button.classList.remove("is-loading");
+		});
+		if (pendingNextButton && pendingNextButton.isConnected) {
+			pendingNextButton.removeAttribute("data-jluxe-step-next-pending");
+			pendingNextButton.removeAttribute("aria-busy");
+			pendingNextButton.classList.remove("is-loading");
+		}
+		pendingNextButton = null;
+	}
+
+	function queuePendingCheckoutNext() {
+		pendingNext = true;
+		var actions = checkoutRoot && checkoutRoot.querySelector('[data-jluxe-step-actions="' + currentCheckoutStep + '"]');
+		var button = actions && actions.querySelector("[data-jluxe-step-next]");
+		if (button) {
+			button.setAttribute("data-jluxe-step-next-pending", "");
+			button.setAttribute("aria-busy", "true");
+			button.classList.add("is-loading");
+			pendingNextButton = button;
+		}
+		if (pendingNextTimer === null) {
+			pendingNextTimer = window.setTimeout(clearPendingCheckoutNext, 6000);
+		}
+	}
+
+	function tryRunPendingCheckoutNext() {
+		if (!pendingNext || checkoutRefreshPending || checkoutCartHasPendingMutation()) return;
+		clearPendingCheckoutNext();
+		nextCheckoutStep();
 	}
 
 
@@ -6418,6 +6528,7 @@ function jluxeEnhanceShopSort(root) {
 	function setCheckoutRefreshPending(pending) {
 		checkoutRefreshPending = !!pending;
 		applyStepVisibility();
+		if (!checkoutRefreshPending) tryRunPendingCheckoutNext();
 	}
 
 	// Shipping rates are rendered in #jluxe-shipping-fragment from PHP; never move
@@ -7113,6 +7224,7 @@ function jluxeEnhanceShopSort(root) {
 	function navigateBackToCheckoutStep(step) {
 		var targetIndex = checkoutStepNames.indexOf(step);
 		if (targetIndex < 0) return;
+		clearPendingCheckoutNext();
 		setCheckoutStep(step, true);
 	}
 
@@ -7193,7 +7305,10 @@ function jluxeEnhanceShopSort(root) {
 	}
 
 	function nextCheckoutStep() {
-		if (checkoutRefreshPending || checkoutCartHasPendingMutation()) return;
+		if (checkoutRefreshPending || checkoutCartHasPendingMutation()) {
+			queuePendingCheckoutNext();
+			return;
+		}
 		if (currentCheckoutStep === "cart") {
 			var items = document.querySelectorAll("[data-jluxe-step-cart-item]");
 			if (!items.length) {
@@ -7224,7 +7339,7 @@ function jluxeEnhanceShopSort(root) {
 	}
 
 	function checkoutCartHasPendingMutation() {
-		return checkoutCartMutationPending || hasPendingCheckoutCartQuantities();
+		return checkoutCartMutationPending || checkoutCartDeferredMutations.length > 0 || hasPendingCheckoutCartQuantities();
 	}
 
 	function checkoutCartStageStatus() {
@@ -7349,6 +7464,7 @@ function jluxeEnhanceShopSort(root) {
 			cleanupCheckoutCartQuantityState(key, state);
 			flushCheckoutCartQuantityQueue();
 			drainCheckoutCartDeferredMutations();
+			tryRunPendingCheckoutNext();
 		});
 	}
 
@@ -7456,6 +7572,7 @@ function jluxeEnhanceShopSort(root) {
 			if (panel && panel.isConnected) panel.removeAttribute("aria-busy");
 			flushCheckoutCartQuantityQueue();
 			drainCheckoutCartDeferredMutations();
+			tryRunPendingCheckoutNext();
 		});
 	}
 	if (checkoutRoot) {
@@ -7718,6 +7835,7 @@ function jluxeEnhanceShopSort(root) {
 		} else {
 			applyStepVisibility();
 		}
+		tryRunPendingCheckoutNext();
 	});
 })();
 
