@@ -1447,9 +1447,9 @@ check( count( $mobile_closure_route ) === 2 && array( 'GET', 'POST' ) === array_
 check( count( $mobile_bar_route ) === 2 && array( 'GET', 'POST' ) === array_column( $mobile_bar_route, 'methods' ) && array( 'jluxe_mobile_app_can_manage', 'jluxe_mobile_app_can_manage' ) === array_column( $mobile_bar_route, 'permission_callback' ), 'Mobile Admin API registers GET/POST announcement-bar routes behind manager permissions' );
 $mobile_api_denied_caps = $GLOBALS['denied_caps'] ?? array();
 $GLOBALS['denied_caps'] = array( 'manage_woocommerce' );
-$mobile_api_woocommerce_manager = jluxe_mobile_app_can_manage();
+$mobile_api_woocommerce_manager = jluxe_mobile_app_can_manage( new WP_REST_Request( array() ) );
 $GLOBALS['denied_caps'] = array( 'manage_woocommerce', 'manage_options' );
-$mobile_api_non_manager = jluxe_mobile_app_can_manage();
+$mobile_api_non_manager = jluxe_mobile_app_can_manage( new WP_REST_Request( array() ) );
 $GLOBALS['denied_caps'] = $mobile_api_denied_caps;
 check( $mobile_api_woocommerce_manager && ! $mobile_api_non_manager, 'Mobile Admin API grants WooCommerce managers access and rejects users lacking both management capabilities' );
 $mobile_bar_response = jluxe_rest_get_announcement_bar();

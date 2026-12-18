@@ -139,6 +139,7 @@ class WP_REST_Request {
  private $p;
  function __construct($p){$this->p=$p;}
  function get_param($k){return $this->p[$k]??null;}
+ function get_header($k){return $this->p['_headers'][strtolower($k)]??'';}
  function get_method(){return $this->p['_method']??'POST';}
  function get_route(){return $this->p['_route']??'/jluxe/v1/order-track';}
 }

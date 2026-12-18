@@ -8,8 +8,61 @@
 
 defined( 'ABSPATH' ) || exit;
 
-function jluxe_mobile_app_can_manage(): bool {
-	return current_user_can( 'manage_woocommerce' ) || current_user_can( 'manage_options' );
+function jluxe_mobile_app_can_manage( WP_REST_Request $request ): bool {
+	if ( current_user_can( 'manage_woocommerce' ) || current_user_can( 'manage_options' ) ) {
+		return true;
+	}
+
+	$consumer_key    = trim( (string) $request->get_param( 'consumer_key' ) );
+	$consumer_secret = trim( (string) $request->get_param( 'consumer_secret' ) );
+
+	if ( '' === $consumer_key || '' === $consumer_secret ) {
+		$auth_header = (string) $request->get_header( 'authorization' );
+		if ( '' === $auth_header && ! empty( $_SERVER['HTTP_AUTHORIZATION'] ) ) {
+			$auth_header = (string) wp_unslash( $_SERVER['HTTP_AUTHORIZATION'] );
+		}
+		if ( 0 === stripos( $auth_header, 'Basic ' ) ) {
+			$decoded = base64_decode( substr( $auth_header, 6 ), true );
+			if ( is_string( $decoded ) && false !== strpos( $decoded, ':' ) ) {
+				list( $consumer_key, $consumer_secret ) = explode( ':', $decoded, 2 );
+				$consumer_key    = trim( $consumer_key );
+				$consumer_secret = trim( $consumer_secret );
+			}
+		} elseif ( ! empty( $_SERVER['PHP_AUTH_USER'] ) && ! empty( $_SERVER['PHP_AUTH_PW'] ) ) {
+			$consumer_key    = trim( (string) wp_unslash( $_SERVER['PHP_AUTH_USER'] ) );
+			$consumer_secret = trim( (string) wp_unslash( $_SERVER['PHP_AUTH_PW'] ) );
+		}
+	}
+
+	if ( '' === $consumer_key || '' === $consumer_secret || ! function_exists( 'wc_api_hash' ) ) {
+		return false;
+	}
+
+	global $wpdb;
+	$key_row = $wpdb->get_row(
+		$wpdb->prepare(
+			"SELECT user_id, permissions, consumer_secret FROM {$wpdb->prefix}woocommerce_api_keys WHERE consumer_key = %s LIMIT 1",
+			wc_api_hash( $consumer_key )
+		)
+	);
+
+	if ( ! $key_row || empty( $key_row->consumer_secret ) || ! hash_equals( (string) $key_row->consumer_secret, $consumer_secret ) ) {
+		return false;
+	}
+
+	$is_write = 'GET' !== strtoupper( (string) $request->get_method() );
+	$perms    = (string) ( $key_row->permissions ?? '' );
+	if ( $is_write && ! in_array( $perms, array( 'write', 'read_write' ), true ) ) {
+		return false;
+	}
+
+	$user_id = (int) $key_row->user_id;
+	if ( $user_id <= 0 || ( ! user_can( $user_id, 'manage_woocommerce' ) && ! user_can( $user_id, 'manage_options' ) ) ) {
+		return false;
+	}
+
+	wp_set_current_user( $user_id );
+	return true;
 }
 
 add_action( 'rest_api_init', static function (): void {
