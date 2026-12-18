@@ -65,12 +65,14 @@
 				$jluxe_header_mobile_logo = function_exists( 'jluxe_get_mobile_logo_image_data' ) ? jluxe_get_mobile_logo_image_data() : array();
 				$jluxe_header_desktop_src = $jluxe_header_logo['src'] ?? '';
 				$jluxe_header_mobile_src  = $jluxe_header_mobile_logo['src'] ?? $jluxe_header_desktop_src;
+				$jluxe_header_desktop_srcset = ! empty( $jluxe_header_logo['srcset'] ) ? $jluxe_header_logo['srcset'] : $jluxe_header_desktop_src;
+				$jluxe_header_desktop_sizes  = ! empty( $jluxe_header_logo['sizes'] ) ? $jluxe_header_logo['sizes'] : '240px';
 				if ( '' !== $jluxe_header_mobile_src || '' !== $jluxe_header_desktop_src ) :
 					$jluxe_header_mobile_src = '' !== $jluxe_header_mobile_src ? $jluxe_header_mobile_src : $jluxe_header_desktop_src;
 					$jluxe_header_desktop_src = '' !== $jluxe_header_desktop_src ? $jluxe_header_desktop_src : $jluxe_header_mobile_src;
 				?>
 				<picture>
-					<source media="(min-width: 768px)" srcset="<?php echo esc_attr( $jluxe_header_logo['srcset'] ?? $jluxe_header_desktop_src ); ?>" sizes="<?php echo esc_attr( $jluxe_header_logo['sizes'] ?? '240px' ); ?>" />
+					<source media="(min-width: 768px)" srcset="<?php echo esc_attr( $jluxe_header_desktop_srcset ); ?>" sizes="<?php echo esc_attr( $jluxe_header_desktop_sizes ); ?>" />
 					<img src="<?php echo esc_url( $jluxe_header_mobile_src ); ?>"<?php echo function_exists( 'jluxe_responsive_image_attributes' ) ? jluxe_responsive_image_attributes( $jluxe_header_mobile_logo ) : ''; ?> <?php if ( ! empty( $jluxe_header_mobile_logo['width'] ?? $jluxe_header_logo['width'] ?? 0 ) ) : ?>width="<?php echo absint( $jluxe_header_mobile_logo['width'] ?? $jluxe_header_logo['width'] ); ?>"<?php endif; ?> <?php if ( ! empty( $jluxe_header_mobile_logo['height'] ?? $jluxe_header_logo['height'] ?? 0 ) ) : ?>height="<?php echo absint( $jluxe_header_mobile_logo['height'] ?? $jluxe_header_logo['height'] ); ?>"<?php endif; ?> alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" data-no-lazy="1" data-jluxe-no-skeleton="1" />
 				</picture>
 				<?php else : echo esc_html( get_bloginfo( 'name' ) ); endif; ?>

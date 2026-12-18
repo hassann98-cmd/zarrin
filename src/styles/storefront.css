@@ -7453,6 +7453,9 @@ body:not(.jluxe-design-neumorphism):not(.jluxe-design-canva-home):not(.jluxe-des
     gap: .5rem;
     margin-inline-start: auto;
   }
+  #masthead .jluxe-header-row > [data-jluxe-island="header-actions"]:not(:has([data-jluxe-header-grid="account"]:not(.hidden), [data-jluxe-header-grid="cart"]:not(.hidden))) {
+    display: none;
+  }
   #masthead .jluxe-header-row > [data-jluxe-island="header-actions"] > .jluxe-header-actions-layout {
     display: contents;
   }

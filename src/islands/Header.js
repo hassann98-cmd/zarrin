@@ -460,12 +460,12 @@ function MobileSearch() {
     const closeOutside = (event) => {
       if (!searchRoot.current?.contains(event.target)) setFocused(false);
     };
-    const closeOnScroll = () => setFocused(false);
+    const onWindowScroll = () => setFocused(false);
     document.addEventListener("pointerdown", closeOutside, true);
-    document.addEventListener("scroll", closeOnScroll, true);
+    window.addEventListener("scroll", onWindowScroll, { passive: true });
     return () => {
       document.removeEventListener("pointerdown", closeOutside, true);
-      document.removeEventListener("scroll", closeOnScroll, true);
+      window.removeEventListener("scroll", onWindowScroll);
     };
   }, [focused]);
   return enabled

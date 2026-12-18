@@ -123,7 +123,8 @@ test("R126 header controls stay aligned and mobile flex has no gaps when optiona
   assert.match(headerIsland, /show_cart_mobile/);
   assert.match(headerIsland, /show_search_mobile/);
   assert.match(headerIsland, /document\.addEventListener\("pointerdown", closeOutside, true\)/);
-  assert.match(headerIsland, /document\.addEventListener\("scroll", closeOnScroll, true\)/);
+  assert.match(headerIsland, /window\.addEventListener\("scroll", onWindowScroll, \{ passive: true \}\)/);
+  assert.doesNotMatch(headerIsland, /document\.addEventListener\("scroll"/);
   assert.match(headerTemplate, /data-jluxe-island="header-mobile-search" data-jluxe-header-grid="search"/);
   assert.doesNotMatch(headerTemplate, /jluxe-header-spacer|fixed inset-x-0/);
   assert.match(settingsDefaults, /'search_placeholder'\s*=>\s*'جستجو در فروشگاه'/);
@@ -136,10 +137,19 @@ test("R126 header controls stay aligned and mobile flex has no gaps when optiona
   assert.match(storefrontStyles, /#masthead \.jluxe-header-row\s*\{\s*display: flex;\s*align-items: center;\s*gap: \.5rem;\s*height: 72px;/);
   assert.match(storefrontStyles, /\[data-jluxe-header-grid="search"\]\s*\{\s*flex: 1 1 auto;\s*min-width: 0;/);
   assert.match(storefrontStyles, /\[data-jluxe-island="header-actions"\]\s*\{[^}]*margin-inline-start: auto;/s);
+  assert.match(storefrontStyles, /#masthead \.jluxe-header-row > \[data-jluxe-island="header-actions"\]:not\(:has\(\[data-jluxe-header-grid="account"\]:not\(\.hidden\), \[data-jluxe-header-grid="cart"\]:not\(\.hidden\)\)\)\s*\{\s*display: none;/);
   assert.match(storefrontStyles, /--jluxe-product-header-row-height: 72px/);
   assert.match(storefrontStyles, /grid-template-areas: "logo spacer account cart"/);
   assert.match(storefrontStyles, /:not\(:has\(\[data-jluxe-header-desktop-search\] \.jluxe-header-search-field\)\)[\s\S]*?grid-template-columns: max-content minmax\(0, 1fr\) max-content max-content/);
   assert.match(headerTemplate, /class="hidden border-t border-transparent border-b border-border\/50 md:block"/);
+});
+
+test("1.8.88 SSR desktop logo always supplies a nonempty source srcset and preserves eager image guards", () => {
+  assert.ok(headerTemplate.includes("$jluxe_header_desktop_srcset = ! empty( $jluxe_header_logo['srcset'] ) ? $jluxe_header_logo['srcset'] : $jluxe_header_desktop_src;"));
+  assert.ok(headerTemplate.includes("$jluxe_header_desktop_sizes  = ! empty( $jluxe_header_logo['sizes'] ) ? $jluxe_header_logo['sizes'] : '240px';"));
+  assert.ok(headerTemplate.includes('srcset="<?php echo esc_attr( $jluxe_header_desktop_srcset ); ?>" sizes="<?php echo esc_attr( $jluxe_header_desktop_sizes ); ?>"'));
+  assert.doesNotMatch(headerTemplate, /\$jluxe_header_logo\['srcset'\]\s*\?\?/);
+  assert.match(headerTemplate, /data-no-lazy="1" data-jluxe-no-skeleton="1"/);
 });
 
 test("live search prioritizes product suggestions, keeps category and brand groups, and surfaces spelling corrections", () => {
@@ -173,7 +183,8 @@ test("mobile live-search results are anchored directly under the header and clos
     /\.jluxe-header-search-results--mobile\s*\{[^}]*position:\s*absolute;[^}]*inset-inline:\s*12px;[^}]*top:\s*calc\(100% \+ 6px\);[^}]*max-height:\s*min\(60dvh, calc\(100dvh - 140px\)\);[^}]*overscroll-behavior:\s*contain;/s,
   );
   assert.match(headerIsland, /document\.addEventListener\("pointerdown", closeOutside, true\)/);
-  assert.match(headerIsland, /document\.addEventListener\("scroll", closeOnScroll, true\)/);
+  assert.match(headerIsland, /window\.addEventListener\("scroll", onWindowScroll, \{ passive: true \}\)/);
+  assert.doesNotMatch(headerIsland, /document\.addEventListener\("scroll"/);
   assert.match(storefrontStyles, /#masthead \.jluxe-header-bar:has\(\.jluxe-header-search-results--mobile\) \{ z-index: 165; \}/);
 });
 
@@ -204,6 +215,19 @@ test("1.8.87 announcement and header offsets are native sticky tokens with no sc
   assert.doesNotMatch(storefrontStyles, /translate3d\(0, var\(--jluxe-announcement-sticky-height/);
   assert.match(storefrontStyles, /#masthead \.jluxe-header-bar-sticky \{ z-index: 130; \}/);
   assert.match(storefrontStyles, /#masthead \.jluxe-header-bar:has\(\.jluxe-header-search-results--mobile\) \{ z-index: 165; \}/);
+});
+
+test("1.8.88 compiled header and main CSS contain the requested mobile regressions fixes", async () => {
+  const manifest = JSON.parse(await readFile(new URL("assets/compiled/manifest.json", root), "utf8"));
+  const headerBundle = await readFile(new URL(`assets/compiled/${manifest["src/islands/Header.js"].file}`, root), "utf8");
+  const mainCssFile = manifest["src/main.js"].css.find((file) => file.startsWith("assets/main-"));
+  const mainCss = await readFile(new URL(`assets/compiled/${mainCssFile}`, root), "utf8");
+
+  assert.match(headerBundle, /window\.addEventListener\(`scroll`,[^,]+,\{passive:!0\}\)/);
+  assert.doesNotMatch(headerBundle, /document\.addEventListener\(`scroll`/);
+  assert.match(mainCss, /#masthead \.jluxe-header-row>\[data-jluxe-island=header-actions\]:not\(:has\(\[data-jluxe-header-grid=account\]:not\(\.hidden\),\[data-jluxe-header-grid=cart\]:not\(\.hidden\)\)\)\{display:none\}/);
+  assert.ok(mainCss.includes("--jluxe-sticky-announcement-offset"));
+  assert.ok(mainCss.includes("--jluxe-categories-panel-accent"));
 });
 
 test("R124 product breadcrumbs wrap and break unusually long category/product labels", () => {
