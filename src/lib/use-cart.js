@@ -24,6 +24,7 @@ let cartAddEventsBound = false;
 let readFlight;
 let writeEpoch = 0;
 let loaded = false;
+let lastSuccessfulReadAt = 0;
 let revision = 0;
 let initialRequest;
 let queue = Promise.resolve();
@@ -76,7 +77,7 @@ function bindCartAddEvents() {
       pendingAdds.set(id, qty);
     } else {
       if (!pendingAdds.delete(id)) return;
-      if (isCartSnapshot(next)) { publish(next); return; }
+      if (isCartSnapshot(next)) { lastSuccessfulReadAt = Date.now(); publish(next); return; }
     }
     snapshot = applyPendingRemovals(authoritativeSnapshot);
     subscribers.forEach((subscriber) => subscriber(snapshot));
@@ -167,8 +168,10 @@ export function cartRequest(operation, values = {}) {
           error:
             result.data?.message || "درخواست انجام نشد؛ صفحه را تازه کنید.",
         };
-      if (result.data && (operation !== "get" || startedAt === revision))
+      if (result.data && (operation !== "get" || startedAt === revision)) {
         publish(result.data);
+        lastSuccessfulReadAt = Date.now();
+      }
       return { snapshot };
     } catch {
       // Reconcile in this queue slot (never enqueue a nested read behind ourselves).
@@ -179,6 +182,7 @@ export function cartRequest(operation, values = {}) {
         try {
           const { response, result } = await send("get", {});
           if (response.ok && result?.success === true && isCartSnapshot(result.data)) {
+            lastSuccessfulReadAt = Date.now();
             if (revision === beforeRead) publish(result.data);
             return { snapshot, uncertain: true, error: "نتیجهٔ درخواست قبلی تأیید نشد؛ آخرین وضعیت سبد دریافت شد. پیش از ادامه، سبد را بررسی کنید." };
           }
@@ -219,7 +223,7 @@ export function updateCartQuantity(key, qty) {
     const result = await cartRequest("update_qty", { key, qty: String(sent) });
     entry.inFlight = false;
     if (!result.error && entry.qty !== sent) {
-      entry.timer = setTimeout(flush, 50);
+      entry.timer = setTimeout(flush, 200);
       return;
     }
     pendingQuantities.delete(key);
@@ -228,7 +232,7 @@ export function updateCartQuantity(key, qty) {
   };
   if (!entry.inFlight) {
     clearTimeout(entry.timer);
-    entry.timer = setTimeout(flush, 50);
+    entry.timer = setTimeout(flush, 200);
   }
   return promise;
 }
@@ -241,9 +245,11 @@ function useCart() {
   const [error, setError] = useState(null);
   const [couponError, setCouponError] = useState(null);
   const refresh = useCallback(() => {
-    setLoading(true);
+    if (lastSuccessfulReadAt && Date.now() - lastSuccessfulReadAt < 5000) {
+      return Promise.resolve({ snapshot, cached: true });
+    }
+    // Keep the rendered snapshot interactive while the background read runs.
     return cartRequest("get").then((result) => {
-      setLoading(false);
       setError(result.error ?? null);
       return result;
     });
@@ -271,6 +277,7 @@ function useCart() {
         // Events from other theme components/plugins cross the same trust
         // boundary as HTTP replies. Partial/invalid data is only a refresh hint.
         if (isCartSnapshot(next)) {
+          lastSuccessfulReadAt = Date.now();
           publish(next);
           refreshEvents.set(event, Promise.resolve({ snapshot }));
         } else {
@@ -326,9 +333,17 @@ function useCart() {
   return {
     snapshot: current,
     refresh,
-    loading: loading || pendingRemovals.size > 0 || pendingQuantities.size > 0,
+    loading: loading || pendingRemovals.size > 0,
     quantityPending: pendingQuantities.size > 0,
     quantityKeys: [...pendingQuantities.keys()],
+    waitForQuantityUpdates: () => {
+      const wait = () => Promise.all([...pendingQuantities.entries()].map(([key]) => new Promise(resolve => {
+        const entry = pendingQuantities.get(key);
+        if (!entry) { resolve(true); return; }
+        entry.waiters.push(resolve);
+      }))).then(() => pendingQuantities.size ? wait() : undefined);
+      return wait();
+    },
     error,
     couponLoading,
     couponError,

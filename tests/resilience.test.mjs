@@ -961,7 +961,7 @@ test("R26 classic product and picker requests strip the native auto-add flag wit
     assert.equal(result.has("add-to-cart"), false);
     assert.equal(result.get("action"), "jluxe_cart");
     assert.equal(result.get("product_id"), "51");
-    assert.equal(result.get("include_suggested"), start === positions[0] ? "1" : "0");
+    assert.equal(result.get("include_suggested"), "0", "suggestions load on a separate background snapshot so product-add responses stay fast");
     assert.equal(result.get("variation_id"), "52");
     assert.equal(result.get("attribute_color"), "red");
     assert.equal(result.get("engraving"), "custom text");

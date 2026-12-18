@@ -120,7 +120,7 @@ test("cart checkout navigation waits for quantity debounce and the AJAX fragment
       const qty = window.document.querySelector("input.qty");
       qty.value = "2";
       qty.dispatchEvent(new window.Event("change", { bubbles: true }));
-      if (clickDuring === "request") await delay(70);
+      if (clickDuring === "request") await delay(240);
       const link = window.document.querySelector(".checkout-button");
       const click = new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
       link.dispatchEvent(click);
@@ -130,7 +130,7 @@ test("cart checkout navigation waits for quantity debounce and the AJAX fragment
       assert.equal(link.classList.contains("is-loading"), true);
       await delay(0);
       assert.equal(link.textContent, "در حال انتقال", "the navigation module's canceled-click fallback does not clear the queued spinner");
-      if (clickDuring === "debounce") await delay(70);
+      if (clickDuring === "debounce") await delay(240);
       assert.equal(typeof resolveCartRequest, "function", "the debounced jluxe_cart mutation started");
       assert.equal(assignedUrl, "", "checkout remains on the cart until the server mutation completes");
       resolveCartRequest({
@@ -186,7 +186,7 @@ test("a queued cart checkout click is canceled and its spinner reset after error
       const click = new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
       link.dispatchEvent(click);
       assert.equal(click.defaultPrevented, true);
-      await delay(70);
+      await delay(240);
       if (outcome === "error") {
         resolveCartRequest({ success: false, data: { message: "تغییر تعداد ناموفق بود." } });
       } else {

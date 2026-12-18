@@ -91,6 +91,7 @@ function jluxeHaptic() {
 	var queue = Promise.resolve();
 	var sequence = 0;
 	var descriptions = new WeakMap();
+	var originalButtonHtml = new WeakMap();
 	function notifyCartAdd(eventName, detail) {
 		try { window.dispatchEvent(new CustomEvent(eventName, { detail: detail })); }
 		catch (error) { /* Cart previews are optional; never block WooCommerce mutations. */ }
@@ -164,9 +165,19 @@ function jluxeHaptic() {
 		if (Number.isFinite(requestedQuantity) && requestedQuantity > 0) {
 			notifyCartAdd('jluxe:cart-add-pending', { id: row.id, quantity: requestedQuantity });
 		}
-		if (button) { button.dataset.jluxeCompactAdd = '1'; }
+		if (button) {
+			button.dataset.jluxeCompactAdd = '1';
+			if (!originalButtonHtml.has(button)) originalButtonHtml.set(button, button.innerHTML);
+		}
 		var controls = [button].concat(Array.from(document.querySelectorAll('[data-jluxe-mobile-bar-add], [data-jluxe-sticky-add]'))).filter(Boolean);
-		controls.forEach(function (control) { control.dataset.jluxeAddOperation = row.id; control.dataset.jluxeAddState = 'pending'; control.setAttribute('aria-busy', 'true'); });
+		controls.forEach(function (control) {
+			if (!originalButtonHtml.has(control)) originalButtonHtml.set(control, control.innerHTML);
+			control.dataset.jluxeAddOperation = row.id;
+			control.dataset.jluxeAddState = 'pending';
+			control.classList.add('is-loading');
+			control.setAttribute('aria-busy', 'true');
+			control.textContent = 'در حال افزودن…';
+		});
 		if (button && !descriptions.has(button)) { descriptions.set(button, button.getAttribute('aria-describedby')); }
 		if (button) { button.setAttribute('aria-describedby', row.id); }
 		row.textContent = 'در حال افزودن…';
@@ -196,8 +207,15 @@ function jluxeHaptic() {
 			controls.forEach(function (control) {
 				if (control.dataset.jluxeAddOperation !== row.id) { return; }
 				control.removeAttribute('aria-busy');
+				control.classList.remove('is-loading');
 				control.dataset.jluxeAddState = state;
-				window.setTimeout(function () { if (control.dataset.jluxeAddState === state) { delete control.dataset.jluxeAddState; } }, 1600);
+				control.textContent = state === 'success' ? 'به سبد اضافه شد ✓' : 'افزودن ناموفق بود';
+				window.setTimeout(function () {
+					if (control.dataset.jluxeAddState === state) {
+						delete control.dataset.jluxeAddState;
+						if (originalButtonHtml.has(control)) control.innerHTML = originalButtonHtml.get(control);
+					}
+				}, 1600);
 			});
 			if (button && button.dataset.jluxeAddOperation === row.id) {
 				var original = descriptions.get(button);
@@ -398,7 +416,7 @@ function jluxeHaptic() {
 		return;
 	}
 
-	var quantityDebounceMs = 50;
+	var quantityDebounceMs = 200;
 	var quantityTimers = new WeakMap();
 	var lineStates = new Map();
 	var requestQueue = Promise.resolve();
@@ -4970,7 +4988,7 @@ function jluxeEnhanceShopSort(root) {
 		formData.set("action", "jluxe_cart");
 		formData.set("nonce", cartCfg.nonce);
 		formData.set("op", "add");
-		formData.set("include_suggested", document.body.classList.contains("single-product") ? "1" : "0");
+		formData.set("include_suggested", "0");
 		formData.set("product_id", (button && button.value) || form.dataset.product_id || "");
 
 		var operation = window.jluxeBeginProductAdd(form, button, formData);

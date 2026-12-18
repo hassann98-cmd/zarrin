@@ -47,12 +47,12 @@ test('1.8.94 release metadata is aligned and the blog template emits semantic pu
   const lock = JSON.parse(read('package-lock.json'));
   const single = read('single.php');
 
-  assert.match(style, /^Build: JLUXE 1\.8\.94/m);
-  assert.match(style, /^Version: 1\.8\.94/m);
-  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.94\*\*/);
-  assert.equal(pkg.version, '1.8.94');
-  assert.equal(lock.version, '1.8.94');
-  assert.equal(lock.packages[''].version, '1.8.94');
+  assert.match(style, /^Build: JLUXE 1\.8\.95/m);
+  assert.match(style, /^Version: 1\.8\.95/m);
+  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.95\*\*/);
+  assert.equal(pkg.version, '1.8.95');
+  assert.equal(lock.version, '1.8.95');
+  assert.equal(lock.packages[''].version, '1.8.95');
   assert.match(single, /<time datetime="<\?php echo esc_attr\( get_the_date\( 'c' \) \); \?>">/);
   assert.match(single, /get_the_modified_time\( 'U' \) > \(int\) get_the_time\( 'U' \) \+ DAY_IN_SECONDS/);
 });

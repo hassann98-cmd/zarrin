@@ -539,7 +539,7 @@ function jluxe_ajax_cart(): void {
 			jluxe_cart_error( 'کد تخفیف در سبد نیست.' );
 		}
 	} elseif ( 'add' === $op ) {
-		jluxe_ajax_cart_add();
+		$cart_totals_are_current = jluxe_ajax_cart_add();
 	} elseif ( 'gift_wrap' === $op ) {
 		$config = jluxe_get_gift_wrap_config();
 		if ( ! $config['enabled'] ) { jluxe_cart_error( 'بسته‌بندی هدیه در دسترس نیست.', 403 ); }
@@ -608,10 +608,9 @@ function jluxe_ajax_cart(): void {
 		$snapshot['checkoutCartHtml'] = (string) ob_get_clean();
 		$snapshot['checkoutCartEmptyHtml'] = $cart->is_empty() && function_exists( 'jluxe_checkout_cart_empty_html' ) ? jluxe_checkout_cart_empty_html() : '';
 	}
-	if ( in_array( $op, array( 'add', 'get' ), true ) && ( $include_suggested || $pa_context_id > 0 ) ) {
-		/* Build suggestion markup only for an explicitly approved product-page
-		 * flow or a suggestion-modal request carrying its originating context.
-		 * Ordinary archive/home add and get requests do no recommendation query. */
+	if ( 'get' === $op && jluxe_get_setting( 'purchase_addons.enabled', false ) && ( $include_suggested || $pa_context_id > 0 ) ) {
+		/* Build suggestions only on the follow-up read request. Successful product
+		 * adds return without running the recommendation query or renderer. */
 		$modal_product = wc_get_product( absint( jluxe_cart_post_string( 'product_id' ) ) );
 		if ( $modal_product instanceof WC_Product && $modal_product->is_type( 'variation' ) ) {
 			$modal_product = wc_get_product( $modal_product->get_parent_id() );
@@ -626,7 +625,12 @@ function jluxe_ajax_cart(): void {
 			}
 		}
 		if ( $modal_product instanceof WC_Product && function_exists( 'jluxe_product_is_public' ) && jluxe_product_is_public( $modal_product ) && function_exists( 'jluxe_suggested_modal_html_for' ) ) {
-			$snapshot['suggested_html'] = jluxe_suggested_modal_html_for( $modal_product );
+			// Suggestions are fetched by a separate background op=get after a
+			// successful add; the mutation response never waits for this renderer.
+			$suggested_html = jluxe_suggested_modal_html_for( $modal_product );
+			if ( '' !== $suggested_html ) {
+				$snapshot['suggested_html'] = $suggested_html;
+			}
 		}
 	}
 	wp_send_json_success( $snapshot );
@@ -660,7 +664,7 @@ function jluxe_cart_variation_attributes_from_request( WC_Product $product ): ar
 	return $variations;
 }
 
-function jluxe_ajax_cart_add(): void {
+function jluxe_ajax_cart_add(): bool {
 	$product_id = absint( jluxe_cart_post_string( 'product_id' ) );
 	$variation_id = absint( jluxe_cart_post_string( 'variation_id' ) );
 	$quantity = jluxe_cart_quantity( jluxe_cart_post_string( 'quantity', '1' ) );
@@ -708,4 +712,5 @@ function jluxe_ajax_cart_add(): void {
 	}
 	wc_clear_notices();
 	do_action( 'woocommerce_ajax_added_to_cart', $product_id );
+	return true;
 }
