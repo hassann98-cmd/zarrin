@@ -3161,7 +3161,12 @@ function jluxe_generate_color_variables( array $colors ): string {
 
 	$neutral_ink   = jluxe_hsl_css_value( jluxe_hex_to_hsl( '#1F2937' ) );
 	$neutral_muted = jluxe_hsl_css_value( jluxe_hex_to_hsl( '#475569' ) );
-	$background_hsl = jluxe_hsl_css_value( jluxe_hex_to_hsl( $colors['background'] ) );
+	$background_components = jluxe_hex_to_hsl( $colors['background'] );
+	$background_hsl = jluxe_hsl_css_value( $background_components );
+	$use_light_neutral_surfaces = $background_components[2] >= 96;
+	$muted_hsl = $use_light_neutral_surfaces ? '214 24% 94%' : $background_hsl;
+	$panel_hsl = $use_light_neutral_surfaces ? '210 25% 95%' : $background_hsl;
+	$panel_border_hsl = $use_light_neutral_surfaces ? '214 22% 86%' : jluxe_hsl_css_value( jluxe_hex_to_hsl( $border_hex ) );
 	$border_hsl = jluxe_hsl_css_value( jluxe_hex_to_hsl( $border_hex ) );
 	$vars['--foreground']        = $neutral_ink;
 	$vars['--surface']           = jluxe_hsl_css_value( jluxe_hex_to_hsl( '#FFFFFF' ) );
@@ -3169,13 +3174,13 @@ function jluxe_generate_color_variables( array $colors ): string {
 	$vars['--surface-elevated']  = $background_hsl;
 	$vars['--text-secondary']    = $neutral_muted;
 	$vars['--text-muted']        = $neutral_muted;
-	$vars['--muted']             = $background_hsl;
+	$vars['--muted']             = $muted_hsl;
 	$vars['--muted-foreground']  = $neutral_muted;
 	$vars['--border']            = $border_hsl;
 	$vars['--ring']              = jluxe_hsl_css_value( $primary_hsl );
 	$vars['--background']        = $background_hsl;
-	$vars['--panel']              = $background_hsl;
-	$vars['--panel-border']       = $border_hsl;
+	$vars['--panel']              = $panel_hsl;
+	$vars['--panel-border']       = $panel_border_hsl;
 	$info_hsl = jluxe_hex_to_hsl( '#2563EB' );
 	$vars['--info']              = jluxe_hsl_css_value( $info_hsl );
 	$vars['--info-foreground']   = jluxe_auto_foreground( '#2563EB' );

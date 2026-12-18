@@ -32,7 +32,14 @@ test('out-of-stock visibility settings are opt-in, versioned, and connected to s
   assert.match(js, /pill\.hidden = !selectable/);
 });
 
-test('1.8.88 retains variation safety, product UI, and current release metadata', () => {
+test('1.8.89 gives the standard product buy box a distinct TFT-safe panel surface', () => {
+  const css = read('src/styles/route-product.css');
+  const finalStandardSurface = css.slice(css.lastIndexOf(':root { --jluxe-product-route-release'));
+  assert.match(finalStandardSurface, /body\.single-product:not\(\.jluxe-design-neumorphism\) \.jluxe-cp3 \.cp3-sidebox,[\s\S]*?body\.single-product:not\(\.jluxe-design-neumorphism\) \[data-jluxe-buybox-surface\] > div \{ border:1px solid hsl\(var\(--panel-border\)\/.75\)!important;border-radius:20px!important;background:hsl\(var\(--panel\)\)!important;box-shadow:none!important; \}/);
+  assert.doesNotMatch(finalStandardSurface, /\.cp3-sidebox,[\s\S]*?background:hsl\(var\(--muted\)\/\.62\)!important/);
+});
+
+test('1.8.89 retains variation safety, product UI, and current release metadata', () => {
   const frontend = read('inc/woocommerce/product-single.php');
   const classic = read('woocommerce/content-single-product-classic.php');
   const reference = read('woocommerce/content-single-product-reference.php');
@@ -68,9 +75,9 @@ test('1.8.88 retains variation safety, product UI, and current release metadata'
   assert.match(css, /:is\(\[hidden\], \.cp3-pill\.is-disabled, \.jluxe-swatch-disabled\)\s*\{\s*display:\s*none\s*!important;/);
   assert.match(product, /\$jluxe_mobile_stock_status\['state'\].*\$jluxe_has_initial_variation/s);
   assert.match(product, /! \$jluxe_is_variable && '' !== trim\( \(string\) \$product->get_price_html\(\) \)/);
-  assert.match(style, /^Version: 1\.8\.88$/m);
-  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.88\*\*/);
-  assert.match(css, /--jluxe-product-route-release: \"1\.8\.88\"/, 'the product route CSS release token matches this release');
+  assert.match(style, /^Version: 1\.8\.89$/m);
+  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.89\*\*/);
+  assert.match(css, /--jluxe-product-route-release: \"1\.8\.89\"/, 'the product route CSS release token matches this release');
   assert.match(responsiveImages, /add_filter\( 'wp_img_tag_add_auto_sizes', '__return_false' \);/);
   assert.match(js, /mobileAddButton\.hidden = unavailable/);
   assert.match(js, /mobileOutButton\.hidden = !unavailable/);
@@ -93,9 +100,9 @@ test('1.8.88 retains variation safety, product UI, and current release metadata'
     assert.match(source, /scrollIntoView\( \{ behavior: 'smooth'/);
     assert.match(source, /is-open \.cp3-descfade\{position:static;height:auto;margin-top:16px;background:none;padding:0/);
   }
-  assert.equal(pkg.version, '1.8.88');
-  assert.equal(lock.version, '1.8.88');
-  assert.equal(lock.packages[''].version, '1.8.88');
+  assert.equal(pkg.version, '1.8.89');
+  assert.equal(lock.version, '1.8.89');
+  assert.equal(lock.packages[''].version, '1.8.89');
 });
 
 test('1.8.84 product description images keep their HTML medium width', () => {

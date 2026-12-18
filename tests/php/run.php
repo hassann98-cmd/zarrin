@@ -4037,6 +4037,22 @@ check(
 	false !== strpos( $r51_css, 'var(--jluxe-variation-label-color, hsl(var(--primary)))' ),
 	'R326/R333 settings expose editable product colors while selected variation labels default to the live theme-primary color'
 );
+$r889_white_colors = $r326_theme_settings['colors'];
+$r889_white_colors['background'] = '#FFFFFF';
+$r889_white_variables = jluxe_generate_color_variables( $r889_white_colors );
+$r889_colored_colors = $r326_theme_settings['colors'];
+$r889_colored_background = jluxe_hsl_css_value( jluxe_hex_to_hsl( $r889_colored_colors['background'] ) );
+$r889_colored_border = jluxe_hsl_css_value( jluxe_hex_to_hsl( jluxe_royal_orchid_palette()['100'] ) );
+$r889_colored_variables = jluxe_generate_color_variables( $r889_colored_colors );
+check(
+	false !== strpos( $r889_white_variables, '--muted:214 24% 94%' ) &&
+	false !== strpos( $r889_white_variables, '--panel:210 25% 95%' ) &&
+	false !== strpos( $r889_white_variables, '--panel-border:214 22% 86%' ) &&
+	false !== strpos( $r889_colored_variables, '--muted:' . $r889_colored_background ) &&
+	false !== strpos( $r889_colored_variables, '--panel:' . $r889_colored_background ) &&
+	false !== strpos( $r889_colored_variables, '--panel-border:' . $r889_colored_border ),
+	'R889 pure-white backgrounds receive light neutral muted/panel surfaces and TFT borders, while colored backgrounds preserve their existing tokens'
+);
 $r376_border_css = jluxe_hsl_css_value( jluxe_hex_to_hsl( '#E2E8F0' ) );
 $r376_custom_borders_pass = true;
 foreach ( array( '#ED1A45', '#D9143C' ) as $r376_primary ) {
