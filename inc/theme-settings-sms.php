@@ -661,8 +661,19 @@ function jluxe_send_free_text_sms( string $phone, string $message ) {
 	if ( '' === $api_key || '' === $message || '' === $phone ) {
 		return new WP_Error( 'jluxe_sms_incomplete', 'تنظیمات یا اطلاعات ارسال پیامک کامل نیست.', array( 'status' => 503 ) );
 	}
-	if ( 0 === strpos( $phone, '98' ) ) $phone = '0' . substr( $phone, 2 );
-	elseif ( 0 !== strpos( $phone, '0' ) && 9 === strlen( $phone ) ) $phone = '0' . $phone;
+	if ( 0 === strpos( $phone, '0098' ) ) {
+		$phone = '0' . substr( $phone, 4 );
+	}
+	if ( 0 === strpos( $phone, '98' ) && 12 === strlen( $phone ) ) {
+		$phone = '0' . substr( $phone, 2 );
+	}
+	if ( 10 === strlen( $phone ) && '9' === $phone[0] ) {
+		$phone = '0' . $phone;
+	}
+	// Retain compatibility with older callers that supply the national number without its leading zero.
+	elseif ( 0 !== strpos( $phone, '0' ) && 9 === strlen( $phone ) ) {
+		$phone = '0' . $phone;
+	}
 	if ( ! preg_match( '/^0[0-9]{9,14}$/D', $phone ) ) {
 		return new WP_Error( 'jluxe_sms_bad_phone', 'شمارهٔ موبایل معتبر نیست.', array( 'status' => 400 ) );
 	}

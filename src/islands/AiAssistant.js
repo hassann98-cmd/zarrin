@@ -586,6 +586,7 @@ function Assistant() {
       } catch { /* retry on the next interval */ }
       finally { requestPending = false; }
     };
+    poll();
     const timer = window.setInterval(poll, liveMode === "human" || liveMode === "waiting_human" ? 3500 : 8000);
     return () => { active = false; window.clearInterval(timer); };
   }, [open, liveMode, chatHasMessages]);

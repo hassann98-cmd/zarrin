@@ -48,7 +48,7 @@
     "src": "src/assets/fonts/IRANYekanMobileRegular.woff2"
   },
   "src/islands/AiAssistant.js": {
-    "file": "assets/AiAssistant-CoIcvmKJ.js",
+    "file": "assets/AiAssistant-BSkEOy2I.js",
     "name": "AiAssistant",
     "src": "src/islands/AiAssistant.js",
     "isDynamicEntry": true,
@@ -191,7 +191,7 @@
     ]
   },
   "src/main.js": {
-    "file": "assets/main-Cld5s7zK.js",
+    "file": "assets/main-CsKlvW89.js",
     "name": "main",
     "src": "src/main.js",
     "isEntry": true,
@@ -279,7 +279,7 @@
     "isEntry": true
   },
   "src/styles/route-product.css": {
-    "file": "assets/route-product-BBblwK4Z.css",
+    "file": "assets/route-product-Ck9xIfwR.css",
     "name": "route-product",
     "names": [
       "route-product.css"

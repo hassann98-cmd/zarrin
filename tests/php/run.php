@@ -9627,6 +9627,19 @@ $r101_sms_settings['sms']['provider'] = 'kavenegar'; $r101_sms_settings['sms']['
 $GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => '{"return":{"status":200}}' );
 $r101_kavenegar_sent = jluxe_send_free_text_sms( '09120000000', 'پاسخ مشتری' );
 check( true === $r101_kavenegar_sent && str_contains( $GLOBALS['http_posts'][count($GLOBALS['http_posts'])-1]['url'] ?? '', '/sms/send.json' ) && '10004321' === ( $GLOBALS['http_posts'][count($GLOBALS['http_posts'])-1]['args']['body']['sender'] ?? '' ), 'R1.8.101 Kavenegar free-text SMS uses its send.json endpoint and configured sender line');
+$r104_phone_formats = array(
+	'00989120000000' => '09120000000',
+	'989120000000'   => '09120000000',
+	'9120000000'     => '09120000000',
+	'0989120000000'  => '0989120000000',
+);
+$r104_phone_results = array();
+foreach ( $r104_phone_formats as $r104_input => $r104_expected ) {
+	$r104_result = jluxe_send_free_text_sms( $r104_input, 'نرمال‌سازی شماره' );
+	$r104_last_sms = end( $GLOBALS['http_posts'] );
+	$r104_phone_results[] = true === $r104_result && $r104_expected === ( $r104_last_sms['args']['body']['receptor'] ?? '' );
+}
+check( ! in_array( false, $r104_phone_results, true ), 'R1.8.104 free-text SMS correctly normalizes 0098, 98, and 10-digit mobiles without damaging the 098 prefix');
 $r101_sms_settings['sms']['sender'] = ''; update_option( JLUXE_SETTINGS_OPTION, $r101_sms_settings ); jluxe_get_theme_settings( true );
 $r101_kavenegar_failed_config = jluxe_send_free_text_sms( '09120000000', 'متن' );
 check( is_wp_error( $r101_kavenegar_failed_config ), 'R1.8.101 free-text SMS returns WP_Error when required sender configuration is incomplete');

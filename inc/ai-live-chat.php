@@ -137,7 +137,7 @@ function jluxe_live_chat_store( int $session_id, string $role, string $content, 
 	) );
 	$message_id = (int) $wpdb->insert_id;
 	$now = current_time( 'mysql', true );
-	$unread_increment = 'user' === $role ? ', unread_admin = unread_admin + 1' : '';
+	$unread_increment = ( $unread && 'user' === $role ) ? ', unread_admin = unread_admin + 1' : '';
 	$wpdb->query( $wpdb->prepare(
 		"UPDATE " . jluxe_live_chat_table( 'sessions' ) . " SET last_message_at = %s, last_activity = %s, unread = %d $unread_increment WHERE id = %d",
 		$now,
@@ -404,7 +404,7 @@ function jluxe_live_chat_mobile_reply( WP_REST_Request $request ) {
 	$sms_sent = false;
 	$phone = function_exists( 'jluxe_normalize_phone' ) ? jluxe_normalize_phone( (string) $session['phone'] ) : '';
 	if ( $sms_requested && ! $is_online && '' !== $phone && function_exists( 'jluxe_send_free_text_sms' ) ) {
-		$sms_sent = true === jluxe_send_free_text_sms( $phone, $text );
+		$sms_sent = true === jluxe_send_free_text_sms( '0' . ltrim( $phone, '0' ), $text );
 	}
 	$updated = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table WHERE id = %d", $id ), ARRAY_A );
 	$updated['last_message'] = $text;
