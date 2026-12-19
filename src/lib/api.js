@@ -209,6 +209,7 @@ export async function restStreamRequest(
   const contentType = response.headers?.get?.("content-type")?.toLowerCase() || "";
   if (contentType.includes("application/json")) {
     const data = await response.json().catch(() => ({}));
+    if (data.stored === true && typeof data.mode === "string") return data;
     if (typeof data.reply === "string") {
       if (data.reply) onEvent({ type: "delta", text: data.reply });
       return {

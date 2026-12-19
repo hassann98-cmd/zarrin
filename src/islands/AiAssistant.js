@@ -414,7 +414,14 @@ function Assistant() {
   const [error, setError] = useState(null);
   const [messages, setMessages] = useState([]);
   const [liveMode, setLiveMode] = useState("ai");
+  const [chatHasMessages, setChatHasMessages] = useState(false);
+  const [handoffFormOpen, setHandoffFormOpen] = useState(false);
+  const [handoffPhone, setHandoffPhone] = useState("");
+  const [handoffLoading, setHandoffLoading] = useState(false);
   const sessionTokenRef = useRef("");
+  const lastMessageIdRef = useRef(0);
+  const chatHasMessagesRef = useRef(false);
+  const lastChatActivityRef = useRef(0);
   const [contactOpen, setContactOpen] = useState(false);
   const [ticketMode, setTicketMode] = useState(false);
   const [name, setName] = useState(auth.displayName || "");
@@ -461,6 +468,53 @@ function Assistant() {
     return token;
   }
 
+  function markChatStarted() {
+    const token = getLiveChatToken();
+    chatHasMessagesRef.current = true;
+    setChatHasMessages(true);
+    lastChatActivityRef.current = Date.now();
+    try { window.localStorage.setItem(`jluxe_ai_chat_has_messages:${token}`, "1"); } catch { /* storage unavailable */ }
+  }
+
+  function startNewLiveChat() {
+    const previousToken = sessionTokenRef.current;
+    try { if (previousToken) window.localStorage.removeItem(`jluxe_ai_chat_has_messages:${previousToken}`); } catch { /* storage unavailable */ }
+    getLiveChatToken(true);
+    lastMessageIdRef.current = 0;
+    lastChatActivityRef.current = 0;
+    chatHasMessagesRef.current = false;
+    setChatHasMessages(false);
+    setMessages([]);
+    setLiveMode("ai");
+    setHandoffFormOpen(false);
+    setError(null);
+  }
+
+  async function submitLiveHandoff() {
+    if (handoffLoading) return;
+    setHandoffLoading(true);
+    setError(null);
+    try {
+      const result = await restRequest("live-chat/handoff", {
+        session_token: getLiveChatToken(),
+        customer_name: name.trim(),
+        customer_phone: handoffPhone.trim(),
+        page_url: window.location.href.slice(0, 512),
+        page_title: String(document.title || "").slice(0, 200),
+      }, { authenticated: false });
+      const messageId = Number(result.message_id) || 0;
+      if (messageId) lastMessageIdRef.current = Math.max(lastMessageIdRef.current, messageId);
+      markChatStarted();
+      setLiveMode(result.mode || "waiting_human");
+      setHandoffFormOpen(false);
+      setContactOpen(false);
+    } catch (handoffError) {
+      setError(handoffError.message || "ارتباط با پشتیبانی برقرار نشد.");
+    } finally {
+      setHandoffLoading(false);
+    }
+  }
+
   function openAssistant() {
     getLiveChatToken();
     if (closeTimerRef.current !== null) {
@@ -475,6 +529,7 @@ function Assistant() {
     if (!open || closing) return;
     setClosing(true);
     setContactOpen(false);
+    setHandoffFormOpen(false);
     const prefersReducedMotion = typeof window.matchMedia === "function"
       && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     closeTimerRef.current = window.setTimeout(() => {
@@ -485,32 +540,55 @@ function Assistant() {
     }, prefersReducedMotion ? 0 : 180);
   }
 
-  useEffect(() => { getLiveChatToken(); }, []);
+  useEffect(() => {
+    const token = getLiveChatToken();
+    let hasMessages = false;
+    try { hasMessages = window.localStorage.getItem(`jluxe_ai_chat_has_messages:${token}`) === "1"; } catch { /* storage unavailable */ }
+    chatHasMessagesRef.current = hasMessages;
+    setChatHasMessages(hasMessages);
+  }, []);
 
   useEffect(() => {
-    if (!open || typeof document === "undefined") return undefined;
+    if (!open || !chatHasMessages || typeof document === "undefined") return undefined;
     let active = true;
+    let requestPending = false;
     const poll = async () => {
-      if (!active || document.visibilityState !== "visible") return;
-      const after = Math.max(0, ...messages.map((message) => Number(message.id) || 0));
+      if (!active || requestPending || document.visibilityState !== "visible") return;
+      const isHumanMode = liveMode === "human" || liveMode === "waiting_human";
+      if (!isHumanMode && lastChatActivityRef.current && Date.now() - lastChatActivityRef.current >= 120000) return;
+      requestPending = true;
       try {
-        const result = await restRequest("live-chat/poll", { session_token: getLiveChatToken(), after }, { authenticated: false });
+        const result = await restRequest("live-chat/poll", {
+          session_token: getLiveChatToken(),
+          after_id: lastMessageIdRef.current,
+        }, { authenticated: false });
         if (!active) return;
         if (result.mode) setLiveMode(result.mode);
-        if (liveMode === "ai" && result.last_activity && Date.now() - new Date(`${result.last_activity.replace(" ", "T")}Z`).getTime() > 120000) return;
+        if (result.last_message_at || result.last_activity) {
+          const timestamp = Date.parse(`${String(result.last_message_at || result.last_activity).replace(" ", "T")}Z`);
+          if (Number.isFinite(timestamp)) lastChatActivityRef.current = timestamp;
+        }
         if (Array.isArray(result.messages) && result.messages.length) {
+          const incoming = result.messages.map((message) => {
+            const sender = message.sender || message.role;
+            const role = sender === "customer" || sender === "user" ? "user"
+              : sender === "admin" ? "admin"
+                : sender === "system" ? "system" : "assistant";
+            return { id: Number(message.id) || 0, role, text: String(message.body ?? message.content ?? "") };
+          });
+          lastMessageIdRef.current = Math.max(lastMessageIdRef.current, ...incoming.map((message) => message.id));
           setMessages((current) => {
-            const known = new Set(current.map((message) => Number(message.id)).filter(Boolean));
+            const knownIds = new Set(current.map((message) => Number(message.id)).filter(Boolean));
             const knownText = new Set(current.map((message) => `${message.role}:${message.text}`));
-            return [...current, ...result.messages.filter((message) => !known.has(Number(message.id)) && !knownText.has(`${message.role === "admin" ? "admin" : message.role === "user" ? "user" : "assistant"}:${message.content}`)).map((message) => ({ id: Number(message.id), role: message.role === "admin" ? "admin" : message.role === "user" ? "user" : "assistant", text: message.content }))];
+            return [...current, ...incoming.filter((message) => !knownIds.has(message.id) && !knownText.has(`${message.role}:${message.text}`))];
           });
         }
-      } catch { /* retry on next visible poll */ }
+      } catch { /* retry on the next interval */ }
+      finally { requestPending = false; }
     };
-    poll();
-    const timer = window.setInterval(poll, liveMode === "human" ? 3500 : 8000);
+    const timer = window.setInterval(poll, liveMode === "human" || liveMode === "waiting_human" ? 3500 : 8000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [open, liveMode, messages]);
+  }, [open, liveMode, chatHasMessages]);
 
   useDialog(open && !lightbox, dialogRef, closeAssistant);
   useDialog(!!lightbox, lightboxRef, () => setLightbox(null));
@@ -873,6 +951,21 @@ function Assistant() {
     setError(null);
     try {
       let result;
+      if (liveMode === "human" || liveMode === "waiting_human") {
+        result = await restRequest("live-chat/send", {
+          session_token: requestBody.session_token,
+          message: prompt,
+        }, { authenticated: false });
+        if (result?.stored === true && result.message_id) {
+          const messageId = Number(result.message_id);
+          lastMessageIdRef.current = Math.max(lastMessageIdRef.current, messageId);
+          setMessages((current) => current.map((message, index) => index === current.length - 1 && message.role === "user" ? { ...message, id: messageId } : message));
+          markChatStarted();
+          setLiveMode(result.mode || liveMode);
+        }
+        return;
+      }
+      markChatStarted();
       try {
         result = await restStreamRequest("assistant/stream", requestBody, handleStreamEvent);
       } catch (streamError) {
@@ -886,9 +979,12 @@ function Assistant() {
       }
       clearFlushTimer();
       pendingDelta = "";
-      if (result?.mode === "human" && result.stored) {
-        setLiveMode("human");
-        setLoading(false);
+      if (result?.stored === true && ["human", "waiting_human"].includes(result.mode)) {
+        const messageId = Number(result.message_id) || 0;
+        if (messageId) lastMessageIdRef.current = Math.max(lastMessageIdRef.current, messageId);
+        setMessages((current) => current.map((message, index) => index === current.length - 1 && message.role === "user" ? { ...message, ...(messageId ? { id: messageId } : {}) } : message));
+        markChatStarted();
+        setLiveMode(result.mode);
         return;
       }
       const finalText = typeof result.reply === "string" ? result.reply : streamedText;
@@ -960,7 +1056,7 @@ function Assistant() {
                   h("strong", { key: "title", className: "jluxe-ai-title", children: assistant.name }),
                   h("span", { key: "subtitle", className: "jluxe-ai-subtitle", children: [
                     h("span", { key: "dot", className: "jluxe-ai-live-dot", "aria-hidden": true }),
-                    liveMode === "human" ? "گفتگو با کارشناس" : "دستیار هوشمند فروشگاه",
+                    liveMode === "waiting_human" ? "در انتظار پاسخ کارشناس..." : liveMode === "human" ? "متصل به کارشناس فروشگاه" : "دستیار هوشمند فروشگاه",
                   ] }),
                 ] }),
                 handoffEnabled
@@ -971,16 +1067,26 @@ function Assistant() {
                             assistant.handoffWhatsapp ? h("a", { key: "wa", href: assistant.handoffWhatsapp, target: "_blank", rel: "noopener noreferrer", className: "jluxe-ai-handoff-item block rounded-lg px-2 py-2 text-small", children: "واتساپ" }) : null,
                             assistant.handoffTelegram ? h("a", { key: "tg", href: assistant.handoffTelegram, target: "_blank", rel: "noopener noreferrer", className: "jluxe-ai-handoff-item block rounded-lg px-2 py-2 text-small", children: "تلگرام" }) : null,
                             !assistant.enableTicketForm && assistant.handoffFormUrl ? h("a", { key: "form", href: assistant.handoffFormUrl, target: "_blank", rel: "noopener noreferrer", className: "jluxe-ai-handoff-item block rounded-lg px-2 py-2 text-small", children: "فرم تماسِ وب‌سایت" }) : null,
-                            h("button", { key: "live-human", type: "button", onClick: async () => { setContactOpen(false); setLiveMode("human"); try { await restRequest("live-chat/handoff", { session_token: getLiveChatToken(), name, phone: window.prompt("شماره موبایل برای پیامک اختیاری است", "") || "" }, { authenticated: false }); } catch (handoffError) { setError(handoffError.message || "ارتباط با پشتیبانی برقرار نشد."); } }, className: "jluxe-ai-handoff-item block w-full rounded-lg px-2 py-2 text-start text-small", children: "گفتگو با کارشناس" }),
+                            h("button", { key: "live-human", type: "button", onClick: () => { setContactOpen(false); setHandoffPhone(""); setHandoffFormOpen(true); }, className: "jluxe-ai-handoff-item block w-full rounded-lg px-2 py-2 text-start text-small", children: "گفتگو با کارشناس" }),
                             assistant.enableTicketForm ? h("button", { key: "ticket", type: "button", onClick: () => { setTicketMode(true); setContactOpen(false); setTicketSent(false); setTicketError(null); }, className: "jluxe-ai-handoff-item block w-full rounded-lg px-2 py-2 text-start text-small", children: "فرم تماس با پشتیبانی" }) : null,
                           ] })
                         : null,
                     ] })
                   : null,
-                h("button", { key: "new-chat", type: "button", onClick: () => { getLiveChatToken(true); setMessages([]); setLiveMode("ai"); setError(null); }, "aria-label": "شروع گفتگوی جدید", title: "گفتگوی جدید", className: "jluxe-ai-header-action flex size-9 items-center justify-center rounded-full text-xs", children: "+" }),
+                h("button", { key: "new-chat", type: "button", onClick: startNewLiveChat, "aria-label": "شروع گفتگوی جدید", title: "گفتگوی جدید", className: "jluxe-ai-header-action flex size-9 items-center justify-center rounded-full text-xs", children: "+" }),
                 h("button", { key: "close", type: "button", onClick: closeAssistant, "aria-label": "بستن گفتگو", className: "jluxe-ai-header-action flex size-9 items-center justify-center rounded-full", children: h(CloseIcon, { className: "size-4", "aria-hidden": true }) }),
               ],
             }),
+            handoffFormOpen && !ticketMode
+              ? h("form", { key: "live-handoff-form", className: "flex flex-col gap-2 border-b border-border bg-surface p-3 text-foreground", onSubmit: (event) => { event.preventDefault(); submitLiveHandoff(); }, children: [
+                  h("p", { key: "handoff-copy", className: "text-caption text-text-secondary", children: "شماره موبایل اختیاری است؛ برای دریافت پاسخ پیامکی می‌توانی آن را وارد کنی." }),
+                  h("input", { key: "handoff-phone", type: "tel", inputMode: "tel", autoComplete: "tel", value: handoffPhone, onChange: (event) => setHandoffPhone(event.target.value), placeholder: "شماره موبایل (اختیاری)", maxLength: 24, disabled: handoffLoading, className: "rounded-lg border border-border bg-surface px-3 py-2 text-small outline-none focus:border-primary disabled:opacity-60" }),
+                  h("div", { key: "handoff-actions", className: "flex gap-2", children: [
+                    h("button", { key: "handoff-submit", type: "submit", disabled: handoffLoading, className: "flex-1 rounded-lg bg-primary py-2 text-small font-medium text-primary-foreground disabled:opacity-50", style: { background: assistantAccent }, children: handoffLoading ? "در حال ثبت…" : "شروع گفتگو با کارشناس" }),
+                    h("button", { key: "handoff-cancel", type: "button", onClick: () => setHandoffFormOpen(false), disabled: handoffLoading, className: "rounded-lg border border-border px-3 py-2 text-small", children: "انصراف" }),
+                  ] }),
+                ] })
+              : null,
             ticketMode
               ? h("div", { key: "ticket", className: "flex flex-1 flex-col gap-3 overflow-y-auto p-3", children: [
                   h("button", { key: "back", type: "button", onClick: () => setTicketMode(false), className: "jluxe-ai-back-button w-fit text-caption text-text-muted", children: "← بازگشت به گفتگو" }),
