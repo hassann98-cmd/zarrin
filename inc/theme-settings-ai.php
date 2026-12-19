@@ -687,7 +687,7 @@ function jluxe_ai_incomplete_reply_error( string $partial_reply ): WP_Error {
 function jluxe_ai_response_payload( $reply ) {
 	$incomplete = is_wp_error( $reply ) && 'jluxe_ai_incomplete_reply' === $reply->get_error_code();
 	if ( is_wp_error( $reply ) ) {
-		$data = $reply->data ?? null;
+		$data = $reply->get_error_data();
 		$partial = is_array( $data ) ? ( $data['partial_reply'] ?? '' ) : '';
 		if ( ! $incomplete || ! is_string( $partial ) || '' === trim( $partial ) ) return $reply;
 		$reply = rtrim( $partial ) . "\n\nپاسخ به‌دلیل محدودیت طول مدل ناتمام ماند؛ برای ادامه بپرسید.";
@@ -3077,26 +3077,39 @@ function jluxe_ai_quote_set( string $token, array $quote, int $ttl = 48 * HOUR_I
 	return is_array( get_transient( 'jluxe_ai_q_' . $token ) );
 }
 
+/** Avoid duplicate quote notices and persist guest session data before a redirect. */
+function jluxe_ai_quote_add_notice( string $message, string $type = 'notice' ): void {
+	if ( function_exists( 'wc_add_notice' ) && ( ! function_exists( 'wc_has_notice' ) || ! wc_has_notice( $message, $type ) ) ) wc_add_notice( $message, $type );
+}
+function jluxe_ai_quote_safe_redirect( string $url ): void {
+	if ( function_exists( 'WC' ) && isset( WC()->session ) && method_exists( WC()->session, 'save_data' ) ) WC()->session->save_data();
+	wp_safe_redirect( esc_url_raw( $url ) );
+}
+
 /** Apply signed AI proforma invoice items into visitor's live WooCommerce cart using PRG pattern & safe availability pre-checks. */
 function jluxe_handle_ai_quote_cart_redirect(): void {
 	if ( is_admin() || ! isset( $_GET['jluxe_ai_quote'] ) || ! function_exists( 'WC' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		return;
 	}
+	if ( ! defined( 'DONOTCACHEPAGE' ) ) define( 'DONOTCACHEPAGE', true );
+	nocache_headers();
+	if ( function_exists( 'wc_load_cart' ) && ( ! WC()->cart || ! WC()->session ) ) wc_load_cart();
+	if ( isset( WC()->session ) && method_exists( WC()->session, 'set_customer_session_cookie' ) ) WC()->session->set_customer_session_cookie( true );
 	$raw_token = strtolower( sanitize_text_field( wp_unslash( (string) $_GET['jluxe_ai_quote'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	$clean_url = remove_query_arg( 'jluxe_ai_quote' );
 	if ( ! preg_match( '/^[a-f0-9]{16,40}$/', $raw_token ) ) {
 		if ( function_exists( 'wc_add_notice' ) ) {
-			wc_add_notice( 'لینک پیش‌فاکتور معتبر نیست.', 'error' );
+			jluxe_ai_quote_add_notice( 'لینک پیش‌فاکتور معتبر نیست.', 'error' );
 		}
-		wp_safe_redirect( esc_url_raw( $clean_url ) );
+		jluxe_ai_quote_safe_redirect( $clean_url );
 		exit;
 	}
 	$quote = jluxe_ai_quote_get( $raw_token );
 	if ( ! is_array( $quote ) || empty( $quote['items'] ) ) {
 		if ( function_exists( 'wc_add_notice' ) ) {
-			wc_add_notice( 'مهلت اعتبار این پیش‌فاکتور تمام شده است؛ لطفاً از دستیار فروش درخواست پیش‌فاکتور تازه کنید.', 'notice' );
+			jluxe_ai_quote_add_notice( 'مهلت اعتبار این پیش‌فاکتور تمام شده است؛ لطفاً از دستیار فروش درخواست پیش‌فاکتور تازه کنید.', 'notice' );
 		}
-		wp_safe_redirect( esc_url_raw( function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : $clean_url ) );
+		jluxe_ai_quote_safe_redirect( function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : $clean_url );
 		exit;
 	}
 
@@ -3116,9 +3129,9 @@ function jluxe_handle_ai_quote_cart_redirect(): void {
 		: array();
 	if ( isset( $applied_quotes[ $raw_token ] ) && ! WC()->cart->is_empty() ) {
 		if ( function_exists( 'wc_add_notice' ) ) {
-			wc_add_notice( 'اقلام این پیش‌فاکتور قبلاً به سبد خرید شما اضافه شده‌اند؛ می‌توانید تعداد را همین‌جا ویرایش کرده یا ادامه پرداخت را بزنید.', 'notice' );
+			jluxe_ai_quote_add_notice( 'اقلام این پیش‌فاکتور قبلاً به سبد خرید شما اضافه شده‌اند؛ می‌توانید تعداد را همین‌جا ویرایش کرده یا ادامه پرداخت را بزنید.', 'notice' );
 		}
-		wp_safe_redirect( esc_url_raw( $clean_url ) );
+		jluxe_ai_quote_safe_redirect( $clean_url );
 		exit;
 	}
 
@@ -3169,9 +3182,9 @@ function jluxe_handle_ai_quote_cart_redirect(): void {
 			$msg = ! empty( $unavailable_names )
 				? ( 'متأسفانه موجودی اقلام این پیش‌فاکتور به اتمام رسیده است: ' . implode( '، ', $unavailable_names ) )
 				: 'اقلام این پیش‌فاکتور در حال حاضر قابل خرید نیستند.';
-			wc_add_notice( $msg, 'error' );
+			jluxe_ai_quote_add_notice( $msg, 'error' );
 		}
-		wp_safe_redirect( esc_url_raw( function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : $clean_url ) );
+		jluxe_ai_quote_safe_redirect( function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : $clean_url );
 		exit;
 	}
 
@@ -3218,14 +3231,14 @@ function jluxe_handle_ai_quote_cart_redirect(): void {
 			WC()->session->set( 'jluxe_ai_applied_quote_keys', $quote_keys_map );
 		}
 		if ( function_exists( 'wc_add_notice' ) ) {
-			wc_add_notice(
+			jluxe_ai_quote_add_notice(
 				'پیش‌فاکتور شما با موفقیت به سبد خرید اضافه شد: ' . implode( '، ', $added_names ),
 				'success'
 			);
 		}
 	}
 	if ( ! empty( $unavailable_names ) && function_exists( 'wc_add_notice' ) ) {
-		wc_add_notice(
+		jluxe_ai_quote_add_notice(
 			'توجه: این موارد به دلیل تغییر موجودی به سبد خرید اضافه نشدند: ' . implode( '، ', $unavailable_names ),
 			'notice'
 		);
@@ -3233,10 +3246,10 @@ function jluxe_handle_ai_quote_cart_redirect(): void {
 	$redirect_target = WC()->cart->is_empty() && function_exists( 'wc_get_cart_url' )
 		? wc_get_cart_url()
 		: $clean_url;
-	wp_safe_redirect( esc_url_raw( $redirect_target ) );
+	jluxe_ai_quote_safe_redirect( $redirect_target );
 	exit;
 }
-add_action( 'template_redirect', 'jluxe_handle_ai_quote_cart_redirect', 5 );
+add_action( 'template_redirect', 'jluxe_handle_ai_quote_cart_redirect', 2 );
 
 /** Token-authorized AJAX apply: JSON response with cart/checkout URLs, no redirect. */
 function jluxe_ajax_apply_ai_quote(): void {
@@ -3244,23 +3257,59 @@ function jluxe_ajax_apply_ai_quote(): void {
 	$quote = preg_match( '/^[a-f0-9]{16,40}$/', $token ) ? jluxe_ai_quote_get( $token ) : null;
 	if ( ! is_array( $quote ) || empty( $quote['items'] ) || ! function_exists( 'WC' ) ) wp_send_json_error( array( 'message' => 'پیش‌فاکتور معتبر نیست یا منقضی شده است.' ), 404 );
 	if ( function_exists( 'wc_load_cart' ) && ( ! WC()->cart || ! WC()->session ) ) wc_load_cart();
+	if ( isset( WC()->session ) && method_exists( WC()->session, 'set_customer_session_cookie' ) ) WC()->session->set_customer_session_cookie( true );
 	if ( ! WC()->cart ) wp_send_json_error( array( 'message' => 'سبد خرید در دسترس نیست.' ), 503 );
-	$applied = isset( WC()->session ) ? (array) WC()->session->get( 'jluxe_ai_ajax_applied_quotes', array() ) : array();
-	if ( isset( $applied[ $token ] ) ) wp_send_json_success( array( 'already_applied' => true, 'cart_url' => wc_get_cart_url(), 'checkout_url' => wc_get_checkout_url() ) );
-	$added = array();
+	$applied = isset( WC()->session ) ? (array) WC()->session->get( 'jluxe_ai_applied_quotes', array() ) : array();
+	$ajax_applied = isset( WC()->session ) ? (array) WC()->session->get( 'jluxe_ai_ajax_applied_quotes', array() ) : array();
+	if ( isset( $applied[ $token ] ) || isset( $ajax_applied[ $token ] ) ) wp_send_json_success( array( 'already_applied' => true, 'cart_url' => wc_get_cart_url(), 'checkout_url' => wc_get_checkout_url() ) );
+
+	$ready_items = array();
 	foreach ( (array) $quote['items'] as $row ) {
 		if ( ! is_array( $row ) ) continue;
 		$pid = absint( $row['product_id'] ?? 0 ); $vid = absint( $row['variation_id'] ?? 0 );
-		$product = wc_get_product( $vid ?: $pid ); $parent = wc_get_product( $pid );
-		if ( ! $product instanceof WC_Product || ! $parent instanceof WC_Product || ! jluxe_product_is_public( $parent ) || ! $product->is_purchasable() || ! $product->is_in_stock() ) continue;
-		$key = WC()->cart->add_to_cart( $pid, max( 1, min( 50, absint( $row['quantity'] ?? 1 ) ) ), $vid, (array) ( $row['variation'] ?? array() ) );
-		if ( $key ) $added[] = $product->get_name();
+		$qty = max( 1, min( 50, absint( $row['quantity'] ?? 1 ) ) );
+		$parent = $pid > 0 ? wc_get_product( $pid ) : null; $product = $vid > 0 ? wc_get_product( $vid ) : $parent;
+		$snapshot = $product instanceof WC_Product ? jluxe_ai_stock_snapshot( $product, $parent instanceof WC_Product ? $parent : null ) : array( 'in_stock' => false, 'manage_stock' => false, 'backorders_allowed' => false, 'stock_quantity' => null );
+		if ( ! $parent instanceof WC_Product || ! jluxe_product_is_public( $parent ) || ! $product instanceof WC_Product || ! $product->is_purchasable() || empty( $snapshot['in_stock'] ) ) continue;
+		if ( ! empty( $snapshot['manage_stock'] ) && empty( $snapshot['backorders_allowed'] ) && null !== ( $snapshot['stock_quantity'] ?? null ) ) $qty = min( $qty, max( 0, (int) $snapshot['stock_quantity'] ) );
+		if ( $qty < 1 ) continue;
+		$ready_items[] = array( 'pid' => $pid, 'vid' => $vid, 'qty' => $qty, 'variation' => is_array( $row['variation'] ?? null ) ? $row['variation'] : array(), 'name' => $product->get_name() );
 	}
+	if ( empty( $ready_items ) ) wp_send_json_error( array( 'message' => 'هیچ‌یک از اقلام پیش‌فاکتور اکنون قابل افزودن نیست.' ), 409 );
+
+	if ( ! empty( $quote['replace_cart'] ) ) {
+		WC()->cart->empty_cart();
+	} elseif ( ! empty( $quote['replaces_quote_id'] ) && isset( WC()->session ) ) {
+		$previous_id = (string) $quote['replaces_quote_id'];
+		$keys_map = (array) WC()->session->get( 'jluxe_ai_applied_quote_keys', array() );
+		if ( ! empty( $keys_map[ $previous_id ] ) && is_array( $keys_map[ $previous_id ] ) ) {
+			foreach ( $keys_map[ $previous_id ] as $previous_key ) WC()->cart->remove_cart_item( (string) $previous_key );
+			unset( $keys_map[ $previous_id ] );
+			WC()->session->set( 'jluxe_ai_applied_quote_keys', $keys_map );
+		}
+	}
+
+	$added_names = array(); $added_cart_keys = array();
+	foreach ( $ready_items as $item ) {
+		$key = WC()->cart->add_to_cart( $item['pid'], $item['qty'], $item['vid'], $item['variation'] );
+		if ( $key ) { $added_names[] = $item['name'] . ( $item['qty'] > 1 ? ' × ' . $item['qty'] : '' ); $added_cart_keys[] = (string) $key; }
+	}
+	if ( empty( $added_names ) ) wp_send_json_error( array( 'message' => 'افزودن اقلام پیش‌فاکتور به سبد خرید انجام نشد.' ), 409 );
 	WC()->cart->calculate_totals();
-	if ( empty( $added ) ) wp_send_json_error( array( 'message' => 'هیچ‌یک از اقلام پیش‌فاکتور اکنون قابل افزودن نیست.' ), 409 );
-	$applied[ $token ] = time(); if ( count( $applied ) > 20 ) $applied = array_slice( $applied, -20, 20, true );
-	if ( isset( WC()->session ) ) WC()->session->set( 'jluxe_ai_ajax_applied_quotes', $applied );
-	wp_send_json_success( array( 'added' => $added, 'cart_url' => wc_get_cart_url(), 'checkout_url' => wc_get_checkout_url() ) );
+	$applied[ $token ] = $ajax_applied[ $token ] = time();
+	if ( count( $applied ) > 20 ) $applied = array_slice( $applied, -20, 20, true );
+	if ( count( $ajax_applied ) > 20 ) $ajax_applied = array_slice( $ajax_applied, -20, 20, true );
+	if ( isset( WC()->session ) ) {
+		WC()->session->set( 'jluxe_ai_applied_quotes', $applied );
+		WC()->session->set( 'jluxe_ai_ajax_applied_quotes', $ajax_applied );
+		$keys_map = (array) WC()->session->get( 'jluxe_ai_applied_quote_keys', array() );
+		$keys_map[ $token ] = $added_cart_keys;
+		if ( count( $keys_map ) > 20 ) $keys_map = array_slice( $keys_map, -20, 20, true );
+		WC()->session->set( 'jluxe_ai_applied_quote_keys', $keys_map );
+	}
+	if ( method_exists( WC()->cart, 'maybe_set_cart_cookies' ) ) WC()->cart->maybe_set_cart_cookies();
+	if ( isset( WC()->session ) && method_exists( WC()->session, 'save_data' ) ) WC()->session->save_data();
+	wp_send_json_success( array( 'added' => $added_names, 'cart_url' => wc_get_cart_url(), 'checkout_url' => wc_get_checkout_url() ) );
 }
 add_action( 'wp_ajax_jluxe_ai_apply_quote', 'jluxe_ajax_apply_ai_quote' );
 add_action( 'wp_ajax_nopriv_jluxe_ai_apply_quote', 'jluxe_ajax_apply_ai_quote' );
@@ -4172,6 +4221,7 @@ function jluxe_generate_ai_review_summary( int $product_id ): void {
 		$fresh = jluxe_ai_review_context( $product_id );
 		if ( $fresh && hash_equals( $context['signature'], $fresh['signature'] ) ) {
 			set_transient( $key, $record, '' === $record['text'] ? 15 * MINUTE_IN_SECONDS : 7 * DAY_IN_SECONDS );
+			if ( '' !== $record['text'] ) update_post_meta( $product_id, '_jluxe_ai_review_summary_cache', $record );
 		}
 	} finally {
 		jluxe_security_unlock( $lock );

@@ -9580,6 +9580,8 @@ $r116_ticket = jluxe_handle_ai_ticket_submit( new WP_REST_Request( array(
 ) ) );
 $r116_ticket_id = count( $GLOBALS['inserted_posts'] );
 check( ! is_wp_error( $r116_ticket ) && ! empty( $r116_ticket['success'] ) && 'https://shop.test/store/product/ring/' === $GLOBALS['post_meta'][ $r116_ticket_id ]['_jluxe_ticket_page_url'], 'R116 valid ticket stores a same-origin path but drops query/fragment secrets' );
+$r116_push = array_values( array_filter( $GLOBALS['action_args'] ?? array(), static fn( $args ) => 'jluxe_mobile_app_push_notification' === ( $args[0] ?? '' ) ) );
+check( 'support_ticket' === ( $r116_push[count($r116_push)-1][1] ?? '' ) && 'Test Customer' === ( $r116_push[count($r116_push)-1][2]['customer_name'] ?? '' ) && 'Please help with my order.' === ( $r116_push[count($r116_push)-1][2]['message'] ?? '' ), 'R116 ticket creation pushes the Firebase support_ticket event with customer name and message' );
 check( ! jluxe_ticket_contact_is_valid( 'not an email or telephone' ) && jluxe_ticket_contact_is_valid( '۰۹۱۲-۳۴۵-۶۷۸۹' ), 'R116 support contact must be a valid email or a digit-normalized telephone number' );
 check( '' === jluxe_ticket_page_url( 'https://attacker.test/fake-login/' ) && '' === jluxe_ticket_page_url( 'https://shop.test:8443/store/admin/' ), 'R116 external and alternate-port ticket links are never exposed in the admin table' );
 reset_security();
@@ -9603,6 +9605,35 @@ $r116_blocked_ticket = jluxe_handle_ai_ticket_submit( new WP_REST_Request( array
 	'name' => 'Test Customer', 'contact' => 'support@example.test', 'message' => 'Please help.',
 ) ) );
 check( is_wp_error( $r116_blocked_ticket ) && 'jluxe_ticket_rate_limited' === $r116_blocked_ticket->get_error_code() && 5 === count( $GLOBALS['inserted_posts'] ), 'R116 the atomic shared limiter blocks a sixth ticket without storing it' );
+
+// R1.8.100 mobile tickets API contract: stable DTO, filters, read-only GET, reply and optional notification.
+jluxe_register_mobile_ticket_routes();
+$r100_get_route = $GLOBALS['routes']['jluxe/v1/tickets'] ?? array();
+$r100_post_route = $GLOBALS['routes']['jluxe/v1/tickets/(?P<id>\d+)'] ?? array();
+check( ($r100_get_route['methods'] ?? '') === 'GET' && ($r100_post_route['methods'] ?? '') === 'POST' && ($r100_get_route['permission_callback'] ?? '') === 'jluxe_mobile_app_can_manage' && ($r100_post_route['permission_callback'] ?? '') === 'jluxe_mobile_app_can_manage', 'R1.8.100 mobile ticket REST registers the exact GET/POST routes behind app authorization' );
+$r100_ticket_source=file_get_contents(ABSPATH.'inc/ai-tickets.php');
+check(false!==strpos($r100_ticket_source, "'support_ticket', array( 'ticket_id'") && false!==strpos($r100_ticket_source, "'customer_name' => \$name, 'message' => \$message"), 'R1.8.100 ticket push uses the app event name and Firebase DTO customer/message fields');
+$r100_quote_source=file_get_contents(ABSPATH.'inc/theme-settings-ai.php');
+check(false!==strpos($r100_quote_source, "add_action( 'template_redirect', 'jluxe_handle_ai_quote_cart_redirect', 2 )") && false!==strpos($r100_quote_source, "define( 'DONOTCACHEPAGE', true )") && false!==strpos($r100_quote_source, 'WC()->session->save_data()') && false!==strpos($r100_quote_source, 'maybe_set_cart_cookies()') && false!==strpos($r100_quote_source, "'replace_cart'"), 'R1.8.100 quote redirect/AJAX paths bypass cache and persist guest sessions/cookies with replacement support');
+$r100_bulk_source=file_get_contents(ABSPATH.'inc/ai-product-writer.php');
+$r100_bulk_js=file_get_contents(ABSPATH.'assets/js/ai-product-writer-bulk.js');
+check(false!==strpos($r100_bulk_source, 'تکمیل دسته‌ای محصولات ناقص با هوش مصنوعی') && false!==strpos($r100_bulk_source, 'jluxe_ai_writer_bulk_queue') && false!==strpos($r100_bulk_js, 'done + " از " + total'), 'R1.8.100 product manager exposes the bulk queue card, endpoint runner, and x-of-y progress');
+$GLOBALS['sites_posts'] = array(
+	array('ID'=>301,'post_type'=>'jluxe_ai_ticket','post_status'=>'publish'),
+	array('ID'=>302,'post_type'=>'jluxe_ai_ticket','post_status'=>'publish'),
+	array('ID'=>303,'post_type'=>'jluxe_ai_ticket','post_status'=>'publish'),
+);
+$GLOBALS['post_types'][301] = $GLOBALS['post_types'][302] = $GLOBALS['post_types'][303] = 'jluxe_ai_ticket';
+$GLOBALS['post_meta'][301] = array('_jluxe_ticket_name'=>'A','_jluxe_ticket_contact'=>'a@example.test','_jluxe_ticket_message'=>'hello','_jluxe_ticket_page_url'=>'https://shop.test/a','_jluxe_ticket_context'=>array(array('role'=>'user','content'=>'Need help')),'_jluxe_ticket_status'=>'new','_jluxe_ticket_reply'=>'','_jluxe_ticket_replied_at'=>'','_jluxe_ticket_read'=>0);
+$GLOBALS['post_meta'][302] = array('_jluxe_ticket_name'=>'B','_jluxe_ticket_contact'=>'b@example.test','_jluxe_ticket_message'=>'question','_jluxe_ticket_status'=>'in_progress','_jluxe_ticket_read'=>0);
+$GLOBALS['post_meta'][303] = array('_jluxe_ticket_name'=>'C','_jluxe_ticket_contact'=>'c@example.test','_jluxe_ticket_message'=>'done','_jluxe_ticket_status'=>'resolved','_jluxe_ticket_read'=>1);
+$r100_before_read = array( $GLOBALS['post_meta'][301]['_jluxe_ticket_read'], $GLOBALS['post_meta'][302]['_jluxe_ticket_read'], $GLOBALS['post_meta'][303]['_jluxe_ticket_read'] );
+$r100_list = jluxe_mobile_get_tickets(new WP_REST_Request(array('status'=>'new','since_id'=>300,'per_page'=>1)));
+check( $r100_list['ok'] === true && $r100_list['unread_count'] === 2 && count($r100_list['tickets']) === 1 && $r100_list['tickets'][0]['id'] === 301 && "مشتری: Need help" === $r100_list['tickets'][0]['context'] && $r100_before_read === array($GLOBALS['post_meta'][301]['_jluxe_ticket_read'],$GLOBALS['post_meta'][302]['_jluxe_ticket_read'],$GLOBALS['post_meta'][303]['_jluxe_ticket_read']), 'R1.8.100 GET tickets filters and formats the app DTO without mutating read metadata');
+$GLOBALS['mail_calls'] = array();
+$r100_updated = jluxe_mobile_update_ticket(new WP_REST_Request(array('id'=>302,'_json'=>array('status'=>'resolved','admin_reply'=>'We have fixed it.','notify_customer'=>true))));
+check( $r100_updated['ok'] === true && $r100_updated['customer_notified'] === true && $r100_updated['ticket']['status'] === 'resolved' && $r100_updated['ticket']['admin_reply'] === 'We have fixed it.' && $GLOBALS['post_meta'][302]['_jluxe_ticket_read'] === 1 && count($GLOBALS['mail_calls']) === 1, 'R1.8.100 POST updates ticket status/reply timestamps, marks read, and notifies the customer on request');
+
 // R160 — first-party guest-wishlist reconciliation, recently-viewed panels, and opt-in stock alerts.
 $GLOBALS['products'] = array();
 $GLOBALS['products'][314] = new WC_Product( 314 );

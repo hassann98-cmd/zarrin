@@ -629,14 +629,14 @@ function jluxe_ai_writer_bulk_queue_ajax(): void {
 	$queue = get_option( 'jluxe_ai_writer_bulk_queue', array() ); $queue = is_array( $queue ) ? array_values( array_unique( array_merge( $queue, $incoming ) ) ) : $incoming;
 	$id = (int) array_shift( $queue ); update_option( 'jluxe_ai_writer_bulk_queue', $queue, false );
 	if ( ! $id ) wp_send_json_success( array( 'done' => true, 'remaining' => count( $queue ) ) );
-	if ( ! current_user_can( 'edit_post', $id ) ) wp_send_json_error( array( 'message' => 'اجازهٔ ویرایش محصول #' . $id . ' را ندارید.', 'product_id' => $id ), 403 );
+	if ( ! current_user_can( 'edit_post', $id ) ) wp_send_json_success( array( 'failed' => true, 'product_id' => $id, 'message' => 'اجازهٔ ویرایش این محصول را ندارید.', 'remaining' => count( $queue ) ) );
 	$product = wc_get_product( $id ); if ( ! $product instanceof WC_Product ) wp_send_json_success( array( 'skipped' => true, 'product_id' => $id, 'remaining' => count( $queue ) ) );
 	$sections = array(); if ( '' === trim( wp_strip_all_tags( (string) $product->get_short_description() ) ) ) $sections[] = 'short_description';
 	if ( '' === trim( wp_strip_all_tags( (string) $product->get_description() ) ) ) $sections[] = 'description';
-	if ( '' === trim( (string) get_post_meta( $id, 'rank_math_title', true ) ) || '' === trim( (string) get_post_meta( $id, 'rank_math_description', true ) ) ) $sections[] = 'seo';
+	if ( '' === trim( (string) get_post_meta( $id, 'rank_math_title', true ) ) || '' === trim( (string) get_post_meta( $id, 'rank_math_description', true ) ) || '' === trim( (string) get_post_meta( $id, 'rank_math_focus_keyword', true ) ) ) $sections[] = 'seo';
 	if ( empty( $sections ) ) wp_send_json_success( array( 'skipped' => true, 'product_id' => $id, 'remaining' => count( $queue ) ) );
 	$generated = jluxe_ai_writer_generate_for_product( $product, array( 'sections' => $sections, 'tone' => 'luxury_trust' ) );
-	if ( is_wp_error( $generated ) ) wp_send_json_error( array( 'message' => $generated->get_error_message(), 'product_id' => $id ), 502 );
+	if ( is_wp_error( $generated ) ) wp_send_json_success( array( 'failed' => true, 'message' => $generated->get_error_message(), 'product_id' => $id, 'remaining' => count( $queue ) ) );
 	$data = jluxe_ai_writer_sanitize_output( is_array( $generated ) ? $generated : array() );
 	if ( in_array( 'short_description', $sections, true ) && '' !== $data['short_description'] && '' === trim( wp_strip_all_tags( (string) $product->get_short_description() ) ) ) $product->set_short_description( $data['short_description'] );
 	if ( in_array( 'description', $sections, true ) && '' !== $data['description_html'] && '' === trim( wp_strip_all_tags( (string) $product->get_description() ) ) ) $product->set_description( $data['description_html'] );
@@ -646,6 +646,47 @@ function jluxe_ai_writer_bulk_queue_ajax(): void {
 	wp_send_json_success( array( 'done' => false, 'processed' => $id, 'remaining' => count( $queue ) ) );
 }
 add_action( 'wp_ajax_jluxe_ai_writer_bulk_queue', 'jluxe_ai_writer_bulk_queue_ajax' );
+
+/** Count and list public products missing content or any standard Rank Math field. */
+function jluxe_ai_writer_bulk_candidates( bool $count_only = false ): array|int {
+	global $wpdb;
+	$condition = "p.post_type = 'product' AND p.post_status = 'publish' AND (
+		TRIM(COALESCE(p.post_excerpt,'')) = '' OR TRIM(COALESCE(p.post_content,'')) = '' OR
+		NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} rm1 WHERE rm1.post_id=p.ID AND rm1.meta_key='rank_math_title' AND TRIM(rm1.meta_value)<>'') OR
+		NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} rm2 WHERE rm2.post_id=p.ID AND rm2.meta_key='rank_math_description' AND TRIM(rm2.meta_value)<>'') OR
+		NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} rm3 WHERE rm3.post_id=p.ID AND rm3.meta_key='rank_math_focus_keyword' AND TRIM(rm3.meta_value)<>'')
+	)";
+	if ( $count_only ) return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} p WHERE {$condition}" );
+	return array_map( 'intval', (array) $wpdb->get_col( "SELECT p.ID FROM {$wpdb->posts} p WHERE {$condition} ORDER BY p.ID ASC" ) );
+}
+function jluxe_ai_writer_register_bulk_page(): void {
+	add_submenu_page( 'edit.php?post_type=product', 'تکمیل دسته‌ای با هوش مصنوعی', 'تکمیل دسته‌ای AI', 'edit_products', 'jluxe-ai-bulk-writer', 'jluxe_ai_writer_render_bulk_page' );
+}
+add_action( 'admin_menu', 'jluxe_ai_writer_register_bulk_page', 40 );
+function jluxe_ai_writer_render_bulk_page(): void {
+	if ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) ) wp_die( 'دسترسی غیرمجاز.' );
+	$count = (int) jluxe_ai_writer_bulk_candidates( true );
+	?>
+	<div class="wrap" dir="rtl" id="jluxe-ai-bulk-writer">
+		<h1>تکمیل دسته‌ای محصولات با هوش مصنوعی</h1>
+		<div style="max-width:820px;background:#fff;border:1px solid #dcdcde;border-radius:12px;padding:22px;margin-top:18px">
+			<p>محصولات منتشرشده‌ای که توضیح کوتاه، توضیحات کامل یا یکی از متادیتاهای استاندارد Rank Math آن‌ها ناقص است شناسایی می‌شوند. تولید بر پایهٔ اطلاعات واقعی هر محصول انجام می‌شود و هر درخواست فقط یک محصول را پردازش می‌کند.</p>
+			<p><strong>محصولات ناقص: <span id="jluxe-ai-bulk-total"><?php echo esc_html( number_format_i18n( $count ) ); ?></span></strong></p>
+			<button type="button" class="button button-primary button-hero" id="jluxe-ai-bulk-start" <?php disabled( 0 === $count ); ?>>تکمیل دسته‌ای محصولات ناقص با هوش مصنوعی</button>
+			<p id="jluxe-ai-bulk-progress" role="status" aria-live="polite" style="margin-top:14px"></p>
+		</div>
+	</div>
+	<?php
+}
+function jluxe_ai_writer_enqueue_bulk_page( string $hook ): void {
+	if ( 'product_page_jluxe-ai-bulk-writer' !== $hook || ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) ) ) return;
+	$ids = jluxe_ai_writer_bulk_candidates();
+	$path = JLUXE_THEME_DIR . '/assets/js/ai-product-writer-bulk.js';
+	wp_enqueue_script( 'jluxe-ai-writer-bulk', JLUXE_THEME_URI . '/assets/js/ai-product-writer-bulk.js', array(), (string) filemtime( $path ), true );
+	wp_localize_script( 'jluxe-ai-writer-bulk', 'jluxeAiWriterBulk', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( JLUXE_AI_WRITER_NONCE ), 'productIds' => $ids, 'total' => count( $ids ) ) );
+}
+add_action( 'admin_enqueue_scripts', 'jluxe_ai_writer_enqueue_bulk_page' );
+
 
 
 /** Register WooCommerce Product Editor Metabox for AI SEO & Content Studio. */

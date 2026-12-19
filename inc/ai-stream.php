@@ -500,9 +500,8 @@ function jluxe_ai_stream_response( array $context ): void {
 		);
 		$payload = jluxe_ai_response_payload( $reply );
 		if ( is_wp_error( $payload ) ) {
-			$data = $payload->data ?? null; $partial = is_array( $data ) ? ( $data['partial_reply'] ?? '' ) : '';
-			if ( 'jluxe_ai_incomplete_reply' === $payload->get_error_code() && is_string( $partial ) && '' !== trim( $partial ) ) $payload = jluxe_ai_response_payload( $payload );
-			else { jluxe_ai_sse_send_event( 'error', array( 'code' => $payload->get_error_code(), 'message' => $payload->get_error_message() ) ); return; }
+			jluxe_ai_sse_send_event( 'error', array( 'code' => $payload->get_error_code(), 'message' => $payload->get_error_message() ) );
+			return;
 		}
 		jluxe_ai_sse_send_event( 'done', array( 'reply' => $payload['reply'], 'products' => $payload['products'] ) );
 	} catch ( Throwable $error ) {

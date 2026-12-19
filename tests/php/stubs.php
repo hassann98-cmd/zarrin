@@ -32,7 +32,7 @@ function add_image_size($name,$width=0,$height=0,$crop=false){$GLOBALS['register
 function remove_action(...$a){$GLOBALS['removed_actions'][]=$a;return true;}
 function has_action($hook,$callback=false){foreach($GLOBALS['actions']??array() as $registered){if(($registered[0]??'')!==$hook)continue;if(false!==$callback&&($registered[1]??null)!==$callback)continue;return $registered[2]??10;}return false;}
 function PW(){return $GLOBALS['test_pw_instance']??null;}
-function do_action(...$a){$hook=(string)($a[0]??'');$GLOBALS['fired'][]=$hook;if(!in_array($hook,array('comment_form_before','comment_form_after','comment_form'),true))return;foreach($GLOBALS['actions']??array() as $registered){if(($registered[0]??'')!==$hook||!is_callable($registered[1]??null))continue;$accepted=max(0,(int)($registered[3]??1));call_user_func_array($registered[1],array_slice($a,1,$accepted));}}
+function do_action(...$a){$hook=(string)($a[0]??'');$GLOBALS['action_args'][]=$a;$GLOBALS['fired'][]=$hook;if(!in_array($hook,array('comment_form_before','comment_form_after','comment_form'),true))return;foreach($GLOBALS['actions']??array() as $registered){if(($registered[0]??'')!==$hook||!is_callable($registered[1]??null))continue;$accepted=max(0,(int)($registered[3]??1));call_user_func_array($registered[1],array_slice($a,1,$accepted));}}
 function wp_footer(){do_action('wp_footer');}
 function apply_filters($hook,$value,...$a){$GLOBALS['filtered'][]=$hook; return isset($GLOBALS['test_filters'][$hook]) ? $GLOBALS['test_filters'][$hook]($value,...$a) : $value;}
 function get_bloginfo($k){if('language'===$k)return $GLOBALS['blog_language']??'fa-IR';if('charset'===$k)return 'UTF-8';return 'Audit shop';}
@@ -134,11 +134,13 @@ function wp_register_script($h,$src,...$a){$GLOBALS['registered_scripts'][$h]=ar
 function wp_register_style($h,$src,...$a){$GLOBALS['registered_styles'][$h]=array_merge(array($src),$a);}
 function wp_add_inline_style($h,$css){$GLOBALS['inline_styles'][$h][]=$css;return true;}
 function is_wp_error($e){return $e instanceof WP_Error;}
-class WP_Error {public $code; public $data; public $message; public function __construct($code='',$message='',$data=[]){$this->code=$code;$this->data=$data;$this->message=$message;} public function get_error_code(){return $this->code;} public function get_error_message(){return $this->message;} public function has_errors(){return (bool)$this->code;}}
+class WP_Error {public $code; public $data; public $message; public function __construct($code='',$message='',$data=[]){$this->code=$code;$this->data=$data;$this->message=$message;} public function get_error_code(){return $this->code;} public function get_error_message(){return $this->message;} public function get_error_data(){return $this->data;} public function has_errors(){return (bool)$this->code;}}
 class WP_REST_Request {
  private $p;
  function __construct($p){$this->p=$p;}
  function get_param($k){return $this->p[$k]??null;}
+ function get_json_params(){return $this->p['_json']??array_diff_key($this->p,array('_headers'=>true,'_method'=>true,'_route'=>true));}
+ function get_params(){return $this->p;}
  function get_header($k){return $this->p['_headers'][strtolower($k)]??'';}
  function get_method(){return $this->p['_method']??'POST';}
  function get_route(){return $this->p['_route']??'/jluxe/v1/order-track';}
@@ -276,6 +278,8 @@ function get_the_excerpt($id=0){return (string)get_post_field('post_excerpt',$id
 function has_post_thumbnail($id=0){return !empty($GLOBALS['post_thumbnail_ids'][$id]??false);}
 function get_the_post_thumbnail_url($id=0,$size='post-thumbnail'){return $GLOBALS['post_thumbnail_urls'][$id]??home_url('/post-thumbnail.jpg');}
 function get_the_date($format='',$id=0){return $GLOBALS['post_dates'][$id]['published']??'2026-01-02T03:04:05+00:00';}
+function get_post_timestamp($id=0){return (int)($GLOBALS['post_timestamps'][$id]??1760000000);}
+function wp_mail($to,$subject,$message,$headers=array(),$attachments=array()){ $GLOBALS['mail_calls'][]=array($to,$subject,$message); return $GLOBALS['wp_mail_result']??true; }
 function get_the_modified_date($format='',$id=0){return $GLOBALS['post_dates'][$id]['modified']??'2026-02-03T04:05:06+00:00';}
 function get_the_author_meta($field,$user_id=0){return $GLOBALS['author_meta'][$user_id][$field]??('display_name'===$field?'Test author':'');}
 function get_author_posts_url($author_id,$author_nicename=''){return home_url('/author/author-'.(int)$author_id.'/');}
@@ -725,7 +729,7 @@ function is_multisite(){return $GLOBALS['multisite']??false;}
 class WP_Comment { public $comment_ID=1; public $comment_post_ID=1; public $comment_parent=0; public $comment_approved="1"; public $comment_type="comment"; public $comment_author=""; public $comment_author_email=""; public $comment_author_url=""; public $comment_content=""; public $comment_date=""; public $comment_date_gmt=""; public $user_id=0; }
 function get_post($id=0){ $id=(int)$id; $data=$GLOBALS['posts'][$id]??null; if(!$data){return null;} $post=new WP_Post(); foreach($data as $k=>$v){$post->$k=$v;} return $post; }
 function get_the_title($id=0){ return get_post_field('post_title',$id); }
-function get_posts($args=[]){ $GLOBALS['post_queries'][]=$args; $out=[]; foreach(($GLOBALS['sites_posts']??[]) as $p){ if(($args['post_type']??'post')!==($p['post_type']??'post')) continue; if(($args['post_status']??'publish')!==($p['post_status']??'publish')) continue; $out[]=(int)$p['ID']; } if(in_array($args['orderby']??'',array('ID','id'),true))sort($out,SORT_NUMERIC);return array_slice($out,max(0,(int)($args['offset']??0)),max(0,(int)($args['posts_per_page']??5))); }
+function get_posts($args=[]){ $GLOBALS['post_queries'][]=$args; $out=[]; foreach(($GLOBALS['sites_posts']??[]) as $p){ if(($args['post_type']??'post')!==($p['post_type']??'post')) continue; if(($args['post_status']??'publish')!==($p['post_status']??'publish')) continue; $out[]=(int)$p['ID']; } if(in_array($args['orderby']??'',array('ID','id'),true))sort($out,SORT_NUMERIC); $limit=(int)($args['posts_per_page']??$args['numberposts']??5);return array_slice($out,max(0,(int)($args['offset']??0)),$limit<0?null:max(0,$limit)); }
 function wp_insert_comment($data){ static $next=5000; $id=$next++; $comment=new WP_Comment(); foreach(array('comment_ID'=>$id,'comment_parent'=>0,'comment_author'=>'','comment_author_email'=>'','comment_content'=>'','comment_approved'=>1,'comment_type'=>'comment') as $k=>$v){$comment->$k=$v;} foreach($data as $k=>$v){$comment->$k=$v;} $GLOBALS['comments'][$id]=$comment; $GLOBALS['comment_objects'][$id]=$comment; $GLOBALS['inserted_comments'][]=$comment; return $id; }
 function delete_post_meta($id,$key){ unset($GLOBALS['post_meta'][$id][$key]); return true; }
 function wp_schedule_event($time,$recurrence,$hook,$args=[]){$GLOBALS['scheduled'][$hook.'|'.json_encode($args)]=[$time,$hook,$args,$recurrence];return true;}
