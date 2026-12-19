@@ -832,6 +832,7 @@ require_once JLUXE_THEME_DIR . '/inc/checkout-login.php';
 require_once JLUXE_THEME_DIR . '/inc/dsn-address-flow/dsn-address-flow.php';
 require_once JLUXE_THEME_DIR . '/inc/store-closure.php';
 require_once JLUXE_THEME_DIR . '/inc/mobile-app-api.php';
+require_once JLUXE_THEME_DIR . '/inc/ai-live-chat.php';
 require_once JLUXE_THEME_DIR . '/inc/storefront-personalization.php';
 require_once JLUXE_THEME_DIR . '/inc/stock-alert.php';
 require_once JLUXE_THEME_DIR . '/inc/announcement-bar.php';

@@ -413,6 +413,8 @@ function Assistant() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [messages, setMessages] = useState([]);
+  const [liveMode, setLiveMode] = useState("ai");
+  const sessionTokenRef = useRef("");
   const [contactOpen, setContactOpen] = useState(false);
   const [ticketMode, setTicketMode] = useState(false);
   const [name, setName] = useState(auth.displayName || "");
@@ -438,7 +440,29 @@ function Assistant() {
   const rootRef = useRef(null);
   const closeTimerRef = useRef(null);
 
+  function getLiveChatToken(reset = false) {
+    if (typeof window === "undefined") return "";
+    if (!reset && sessionTokenRef.current) return sessionTokenRef.current;
+    let token = "";
+    try { token = reset ? "" : window.localStorage.getItem("jluxe_ai_chat_session") || ""; } catch { /* private browsing */ }
+    if (!/^[a-f0-9]{32}$/.test(token)) {
+      const bytes = new Uint8Array(16);
+      if (window.crypto?.getRandomValues) {
+        window.crypto.getRandomValues(bytes);
+        token = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      } else if (window.crypto?.randomUUID) {
+        token = window.crypto.randomUUID().replaceAll("-", "");
+      } else {
+        throw new Error("مرورگر شما امکان ساخت نشست امن گفتگو را ندارد.");
+      }
+    }
+    sessionTokenRef.current = token;
+    try { window.localStorage.setItem("jluxe_ai_chat_session", token); } catch { /* storage unavailable */ }
+    return token;
+  }
+
   function openAssistant() {
+    getLiveChatToken();
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
@@ -460,6 +484,33 @@ function Assistant() {
       setTicketMode(false);
     }, prefersReducedMotion ? 0 : 180);
   }
+
+  useEffect(() => { getLiveChatToken(); }, []);
+
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return undefined;
+    let active = true;
+    const poll = async () => {
+      if (!active || document.visibilityState !== "visible") return;
+      const after = Math.max(0, ...messages.map((message) => Number(message.id) || 0));
+      try {
+        const result = await restRequest("live-chat/poll", { session_token: getLiveChatToken(), after }, { authenticated: false });
+        if (!active) return;
+        if (result.mode) setLiveMode(result.mode);
+        if (liveMode === "ai" && result.last_activity && Date.now() - new Date(`${result.last_activity.replace(" ", "T")}Z`).getTime() > 120000) return;
+        if (Array.isArray(result.messages) && result.messages.length) {
+          setMessages((current) => {
+            const known = new Set(current.map((message) => Number(message.id)).filter(Boolean));
+            const knownText = new Set(current.map((message) => `${message.role}:${message.text}`));
+            return [...current, ...result.messages.filter((message) => !known.has(Number(message.id)) && !knownText.has(`${message.role === "admin" ? "admin" : message.role === "user" ? "user" : "assistant"}:${message.content}`)).map((message) => ({ id: Number(message.id), role: message.role === "admin" ? "admin" : message.role === "user" ? "user" : "assistant", text: message.content }))];
+          });
+        }
+      } catch { /* retry on next visible poll */ }
+    };
+    poll();
+    const timer = window.setInterval(poll, liveMode === "human" ? 3500 : 8000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [open, liveMode, messages]);
 
   useDialog(open && !lightbox, dialogRef, closeAssistant);
   useDialog(!!lightbox, lightboxRef, () => setLightbox(null));
@@ -738,7 +789,7 @@ function Assistant() {
     bottom: isMobile && open ? "auto" : `${launcherBottom}px`,
     [configuredSide]: isMobile && open ? `max(8px, env(safe-area-inset-${safeAreaSide}))` : `${offset}px`,
   };
-  const handoffEnabled = !!(assistant.handoffWhatsapp || assistant.handoffTelegram || assistant.handoffFormUrl || assistant.enableTicketForm);
+  const handoffEnabled = true;
   const productLauncher = isMobile && isProductPage;
   const customLauncherImage = !!assistant.buttonUrl && !productLauncher;
   const hasStreamingReply = messages.some((message) => message.role === "assistant" && message.streaming);
@@ -774,6 +825,7 @@ function Assistant() {
     const next = [...messages.filter((message) => !message.incomplete), { role: "user", text: prompt }];
     const requestBody = {
       messages: next.slice(-12).map((message) => ({ role: message.role, content: message.text.slice(0, 1000) })),
+      session_token: getLiveChatToken(),
       page: pageContext(),
     };
     let streamedText = "";
@@ -834,6 +886,11 @@ function Assistant() {
       }
       clearFlushTimer();
       pendingDelta = "";
+      if (result?.mode === "human" && result.stored) {
+        setLiveMode("human");
+        setLoading(false);
+        return;
+      }
       const finalText = typeof result.reply === "string" ? result.reply : streamedText;
       setMessages((current) => {
         const last = current[current.length - 1];
@@ -903,7 +960,7 @@ function Assistant() {
                   h("strong", { key: "title", className: "jluxe-ai-title", children: assistant.name }),
                   h("span", { key: "subtitle", className: "jluxe-ai-subtitle", children: [
                     h("span", { key: "dot", className: "jluxe-ai-live-dot", "aria-hidden": true }),
-                    "دستیار هوشمند فروشگاه",
+                    liveMode === "human" ? "گفتگو با کارشناس" : "دستیار هوشمند فروشگاه",
                   ] }),
                 ] }),
                 handoffEnabled
@@ -914,11 +971,13 @@ function Assistant() {
                             assistant.handoffWhatsapp ? h("a", { key: "wa", href: assistant.handoffWhatsapp, target: "_blank", rel: "noopener noreferrer", className: "jluxe-ai-handoff-item block rounded-lg px-2 py-2 text-small", children: "واتساپ" }) : null,
                             assistant.handoffTelegram ? h("a", { key: "tg", href: assistant.handoffTelegram, target: "_blank", rel: "noopener noreferrer", className: "jluxe-ai-handoff-item block rounded-lg px-2 py-2 text-small", children: "تلگرام" }) : null,
                             !assistant.enableTicketForm && assistant.handoffFormUrl ? h("a", { key: "form", href: assistant.handoffFormUrl, target: "_blank", rel: "noopener noreferrer", className: "jluxe-ai-handoff-item block rounded-lg px-2 py-2 text-small", children: "فرم تماسِ وب‌سایت" }) : null,
+                            h("button", { key: "live-human", type: "button", onClick: async () => { setContactOpen(false); setLiveMode("human"); try { await restRequest("live-chat/handoff", { session_token: getLiveChatToken(), name, phone: window.prompt("شماره موبایل برای پیامک اختیاری است", "") || "" }, { authenticated: false }); } catch (handoffError) { setError(handoffError.message || "ارتباط با پشتیبانی برقرار نشد."); } }, className: "jluxe-ai-handoff-item block w-full rounded-lg px-2 py-2 text-start text-small", children: "گفتگو با کارشناس" }),
                             assistant.enableTicketForm ? h("button", { key: "ticket", type: "button", onClick: () => { setTicketMode(true); setContactOpen(false); setTicketSent(false); setTicketError(null); }, className: "jluxe-ai-handoff-item block w-full rounded-lg px-2 py-2 text-start text-small", children: "فرم تماس با پشتیبانی" }) : null,
                           ] })
                         : null,
                     ] })
                   : null,
+                h("button", { key: "new-chat", type: "button", onClick: () => { getLiveChatToken(true); setMessages([]); setLiveMode("ai"); setError(null); }, "aria-label": "شروع گفتگوی جدید", title: "گفتگوی جدید", className: "jluxe-ai-header-action flex size-9 items-center justify-center rounded-full text-xs", children: "+" }),
                 h("button", { key: "close", type: "button", onClick: closeAssistant, "aria-label": "بستن گفتگو", className: "jluxe-ai-header-action flex size-9 items-center justify-center rounded-full", children: h(CloseIcon, { className: "size-4", "aria-hidden": true }) }),
               ],
             }),
@@ -951,13 +1010,13 @@ function Assistant() {
                     ] }) : null,
                     ...messages.map((message, index) => h("div", {
                       key: `${message.role}-${index}`,
-                      className: ["jluxe-ai-bubble max-w-[92%] rounded-xl p-2.5 text-small leading-6", message.role === "user" ? "jluxe-ai-bubble--user text-primary-foreground" : "jluxe-ai-bubble--assistant text-foreground", message.incomplete ? "jluxe-ai-bubble--incomplete" : ""].filter(Boolean).join(" "),
+                      className: ["jluxe-ai-bubble max-w-[92%] rounded-xl p-2.5 text-small leading-6", message.role === "user" ? "jluxe-ai-bubble--user text-primary-foreground" : message.role === "admin" ? "jluxe-ai-bubble--admin text-foreground" : "jluxe-ai-bubble--assistant text-foreground", message.incomplete ? "jluxe-ai-bubble--incomplete" : ""].filter(Boolean).join(" "),
                       "data-incomplete": message.incomplete ? "true" : undefined,
-                      style: { background: message.role === "user" ? assistant.bgUserColor || assistantAccent : assistant.bgBotColor || "hsl(var(--muted))" },
+                      style: { background: message.role === "user" ? assistant.bgUserColor || assistantAccent : message.role === "admin" ? "#e0f2fe" : assistant.bgBotColor || "hsl(var(--muted))" },
                       children: message.role === "assistant" ? [
                         renderReply(message.text, { ...assistant, products: message.products || [] }, (src, alt) => setLightbox({ src, alt })),
                         message.incomplete ? h("small", { key: "incomplete-note", className: "jluxe-ai-incomplete-note", role: "note", children: "پاسخ ناقص است و در ادامهٔ گفتگو لحاظ نمی‌شود." }) : null,
-                      ] : message.text,
+                      ] : message.role === "admin" ? h("div", { className: "jluxe-ai-admin-message", children: [h("strong", { className: "block text-caption", children: "کارشناس پشتیبانی" }), h("span", { children: message.text })] }) : message.text,
                     })),
                     loading && !hasStreamingReply ? h("div", { key: "typing", className: "jluxe-ai-typing", role: "status", children: [
                       h("span", { key: "typing-avatar", className: "jluxe-ai-typing-avatar", "aria-hidden": true, children: h(MessageIcon, { className: "size-4" }) }),

@@ -504,6 +504,10 @@ function jluxe_ai_stream_response( array $context ): void {
 			return;
 		}
 		jluxe_ai_sse_send_event( 'done', array( 'reply' => $payload['reply'], 'products' => $payload['products'] ) );
+		if ( ! empty( $GLOBALS['jluxe_live_chat_pending']['id'] ) ) {
+			jluxe_live_chat_store( (int) $GLOBALS['jluxe_live_chat_pending']['id'], 'assistant', (string) $payload['reply'] );
+			unset( $GLOBALS['jluxe_live_chat_pending'] );
+		}
 	} catch ( Throwable $error ) {
 		jluxe_ai_log_error( $context['settings'], 'stream handler exception: ' . $error->getMessage() );
 		jluxe_ai_sse_send_event( 'error', array( 'code' => 'jluxe_ai_stream_error', 'message' => 'در پاسخ‌گویی خطایی پیش آمد؛ دوباره تلاش کن.' ) );
