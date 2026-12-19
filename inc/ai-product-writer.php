@@ -568,15 +568,16 @@ function jluxe_ajax_ai_apply_product_content(): void {
 			update_post_meta( $product_id, $meta_key, $new_val );
 			$seo_written = true;
 		};
-		if ( class_exists( 'RankMath\\Helper' ) || defined( 'RANK_MATH_VERSION' ) || ( function_exists( 'metadata_exists' ) && metadata_exists( 'post', $product_id, 'rank_math_title' ) ) ) {
+		{ // Rank Math standard post-meta keys are safe to persist even before plugin activation.
 			$write_meta_if( 'rank_math_focus_keyword', $seo['focus_keyword'] );
 			$write_meta_if( 'rank_math_title', $seo['title'] );
 			$write_meta_if( 'rank_math_description', $seo['description'] );
-		} elseif ( class_exists( 'WPSEO_Options' ) || defined( 'WPSEO_VERSION' ) ) {
+		}
+		if ( ! class_exists( 'RankMath\\Helper' ) && ! defined( 'RANK_MATH_VERSION' ) && ( class_exists( 'WPSEO_Options' ) || defined( 'WPSEO_VERSION' ) ) ) {
 			$write_meta_if( '_yoast_wpseo_focuskw', $seo['focus_keyword'] );
 			$write_meta_if( '_yoast_wpseo_title', $seo['title'] );
 			$write_meta_if( '_yoast_wpseo_metadesc', $seo['description'] );
-		} else {
+		} elseif ( ! class_exists( 'RankMath\\Helper' ) && ! defined( 'RANK_MATH_VERSION' ) ) {
 			$write_meta_if( '_jluxe_seo_title', $seo['title'] );
 			$write_meta_if( '_jluxe_seo_description', $seo['description'] );
 		}
@@ -596,6 +597,7 @@ function jluxe_ajax_ai_apply_product_content(): void {
 		}
 	}
 
+	clean_post_cache( $product_id );
 	if ( function_exists( 'jluxe_purge_product_related_caches' ) ) {
 		jluxe_purge_product_related_caches( $product_id );
 	}
@@ -616,6 +618,35 @@ function jluxe_ajax_ai_apply_product_content(): void {
 	wp_send_json_success( $result );
 }
 add_action( 'wp_ajax_jluxe_ai_apply_product_content', 'jluxe_ajax_ai_apply_product_content' );
+/**
+ * Lightweight admin bulk queue. Each authenticated AJAX call processes at most one
+ * incomplete product, keeping request time bounded and content grounded in product facts.
+ */
+function jluxe_ai_writer_bulk_queue_ajax(): void {
+	$nonce = isset( $_POST['nonce'] ) && is_scalar( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['nonce'] ) ) : '';
+	if ( ! wp_verify_nonce( $nonce, JLUXE_AI_WRITER_NONCE ) || ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) ) ) wp_send_json_error( array( 'message' => 'دسترسی یا نشست معتبر نیست.' ), 403 );
+	$incoming = isset( $_POST['product_ids'] ) && is_array( $_POST['product_ids'] ) ? array_slice( array_values( array_unique( array_filter( array_map( 'absint', wp_unslash( $_POST['product_ids'] ) ) ) ) ), 0, 100 ) : array();
+	$queue = get_option( 'jluxe_ai_writer_bulk_queue', array() ); $queue = is_array( $queue ) ? array_values( array_unique( array_merge( $queue, $incoming ) ) ) : $incoming;
+	$id = (int) array_shift( $queue ); update_option( 'jluxe_ai_writer_bulk_queue', $queue, false );
+	if ( ! $id ) wp_send_json_success( array( 'done' => true, 'remaining' => count( $queue ) ) );
+	if ( ! current_user_can( 'edit_post', $id ) ) wp_send_json_error( array( 'message' => 'اجازهٔ ویرایش محصول #' . $id . ' را ندارید.', 'product_id' => $id ), 403 );
+	$product = wc_get_product( $id ); if ( ! $product instanceof WC_Product ) wp_send_json_success( array( 'skipped' => true, 'product_id' => $id, 'remaining' => count( $queue ) ) );
+	$sections = array(); if ( '' === trim( wp_strip_all_tags( (string) $product->get_short_description() ) ) ) $sections[] = 'short_description';
+	if ( '' === trim( wp_strip_all_tags( (string) $product->get_description() ) ) ) $sections[] = 'description';
+	if ( '' === trim( (string) get_post_meta( $id, 'rank_math_title', true ) ) || '' === trim( (string) get_post_meta( $id, 'rank_math_description', true ) ) ) $sections[] = 'seo';
+	if ( empty( $sections ) ) wp_send_json_success( array( 'skipped' => true, 'product_id' => $id, 'remaining' => count( $queue ) ) );
+	$generated = jluxe_ai_writer_generate_for_product( $product, array( 'sections' => $sections, 'tone' => 'luxury_trust' ) );
+	if ( is_wp_error( $generated ) ) wp_send_json_error( array( 'message' => $generated->get_error_message(), 'product_id' => $id ), 502 );
+	$data = jluxe_ai_writer_sanitize_output( is_array( $generated ) ? $generated : array() );
+	if ( in_array( 'short_description', $sections, true ) && '' !== $data['short_description'] && '' === trim( wp_strip_all_tags( (string) $product->get_short_description() ) ) ) $product->set_short_description( $data['short_description'] );
+	if ( in_array( 'description', $sections, true ) && '' !== $data['description_html'] && '' === trim( wp_strip_all_tags( (string) $product->get_description() ) ) ) $product->set_description( $data['description_html'] );
+	$product->save();
+	if ( in_array( 'seo', $sections, true ) ) { if ( '' === get_post_meta( $id, 'rank_math_title', true ) ) update_post_meta( $id, 'rank_math_title', $data['seo']['title'] ); if ( '' === get_post_meta( $id, 'rank_math_description', true ) ) update_post_meta( $id, 'rank_math_description', $data['seo']['description'] ); if ( '' === get_post_meta( $id, 'rank_math_focus_keyword', true ) ) update_post_meta( $id, 'rank_math_focus_keyword', $data['seo']['focus_keyword'] ); }
+	clean_post_cache( $id ); if ( function_exists( 'jluxe_purge_product_related_caches' ) ) jluxe_purge_product_related_caches( $id );
+	wp_send_json_success( array( 'done' => false, 'processed' => $id, 'remaining' => count( $queue ) ) );
+}
+add_action( 'wp_ajax_jluxe_ai_writer_bulk_queue', 'jluxe_ai_writer_bulk_queue_ajax' );
+
 
 /** Register WooCommerce Product Editor Metabox for AI SEO & Content Studio. */
 function jluxe_ai_writer_register_metabox(): void {

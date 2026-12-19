@@ -104,7 +104,8 @@ function jluxe_ai_comments_process_queue(): array {
 add_action( JLUXE_AI_CRON_HOOK, 'jluxe_ai_comments_process_queue' );
 // Self-heal the recurring queue after either summary or comment-AI settings
 // are changed; do not rely on visiting the separate AI-comments admin screen.
-add_action( 'init', 'jluxe_ai_comments_schedule', 20 );
+add_action( 'admin_init', 'jluxe_ai_comments_schedule', 20 );
+add_action( 'after_switch_theme', 'jluxe_ai_comments_schedule', 20 );
 
 /** دیدگاه‌های تأییدشدهٔ بی‌پاسخ (بدون متای پاسخ/خطای دائم). */
 function jluxe_ai_pending_comment_ids( string $type, int $limit ): array {
@@ -227,6 +228,7 @@ function jluxe_ai_reply_to_comment( int $comment_id ): bool {
 			update_comment_meta( $comment_id, JLUXE_AI_REPLY_FAILS_META, (int) get_comment_meta( $comment_id, JLUXE_AI_REPLY_FAILS_META, true ) + 1 );
 			return false;
 		}
+		$reported = (bool) preg_match( '/(شکایت|خراب|خرابی|معیوب|کسری|کمبود|ناقص|آسیب.?دیده)/u', (string) $comment->comment_content );
 		$responder = '' !== trim( (string) $settings['responder_name'] ) ? trim( (string) $settings['responder_name'] ) : get_bloginfo( 'name' );
 		$reply_id  = wp_insert_comment( array(
 			'comment_post_ID'      => (int) $comment->comment_post_ID,
@@ -236,7 +238,7 @@ function jluxe_ai_reply_to_comment( int $comment_id ): bool {
 			'comment_author_url'   => '',
 			'comment_content'      => $text,
 			'comment_type'         => 'comment',
-			'comment_approved'     => 1,
+			'comment_approved'     => $reported ? 0 : 1,
 			'user_id'              => 0,
 		) );
 		if ( ! is_numeric( $reply_id ) || (int) $reply_id <= 0 ) {
@@ -244,6 +246,11 @@ function jluxe_ai_reply_to_comment( int $comment_id ): bool {
 			return false;
 		}
 		update_comment_meta( (int) $reply_id, JLUXE_AI_REPLY_FLAG_META, 1 );
+		if ( $reported ) {
+			update_comment_meta( (int) $reply_id, '_jluxe_ai_moderation_reason', 'customer_complaint' );
+			$admin_email = (string) get_option( 'admin_email' );
+			if ( is_email( $admin_email ) ) wp_mail( $admin_email, 'پاسخ AI نیازمند بررسی مدیر', 'پاسخ دیدگاه محصول به‌دلیل گزارش خرابی/کسری/شکایت در انتظار تأیید است. دیدگاه #' . (int) $comment_id . '، پاسخ #' . (int) $reply_id . '، محصول #' . (int) $comment->comment_post_ID );
+		}
 		update_comment_meta( $comment_id, JLUXE_AI_REPLIED_META, time() );
 		return true;
 	} finally {
@@ -335,6 +342,7 @@ function jluxe_ai_fill_missing_summaries( int $max ): int {
 					continue;
 				}
 				$cached = get_transient( 'jluxe_ai_review_summary_' . $product_id );
+	if ( ! is_array( $cached ) ) { $saved = get_post_meta( $product_id, '_jluxe_ai_review_summary_cache', true ); $cached = is_array( $saved ) ? $saved : null; }
 				$already_cached = is_array( $cached ) && isset( $cached['signature'], $cached['text'] )
 					&& hash_equals( $ctx['signature'], (string) $cached['signature'] )
 					&& '' !== trim( (string) $cached['text'] );

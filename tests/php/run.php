@@ -1897,6 +1897,16 @@ $r30_openai_settings=jluxe_theme_settings_defaults()['ai_assistant'];$r30_openai
 $GLOBALS['http_post_response']=array('response'=>array('code'=>200),'body'=>wp_json_encode(array('choices'=>array(array('message'=>array('content'=>'پاسخ ناتمام'),'finish_reason'=>'length')))));
 $r30_openai_truncated=jluxe_call_openai_compatible($r30_openai_settings,'unit-test-key','system',array(array('role'=>'user','content'=>'سلام')),array());
 check(is_wp_error($r30_openai_truncated)&&'jluxe_ai_incomplete_reply'===$r30_openai_truncated->get_error_code()&&'پاسخ ناتمام'===($r30_openai_truncated->data['partial_reply']??''), 'R30 OpenAI-compatible token-limit responses are not reported as complete and retain the partial text for the UI');
+$r30_partial_payload=jluxe_ai_response_payload($r30_openai_truncated);
+check(is_array($r30_partial_payload)&&strpos($r30_partial_payload['reply'],'پاسخ ناتمام')===0&&strpos($r30_partial_payload['reply'],'برای ادامه بپرسید')!==false, 'R30 partial provider text returns as a usable response with a continuation note rather than a REST 502');
+
+check(in_array('قیمت',jluxe_ai_tokenize('قیمت محصول'),true) && in_array('هزینه',jluxe_ai_tokenize('قیمت محصول'),true) && in_array('کالا',jluxe_ai_tokenize('محصول'),true), 'R30 Persian AI knowledge tokenization preserves product terms and expands common synonyms');
+$r30_quote_token='a1b2c3d4e5f607182930abcd';
+delete_option('jluxe_ai_q_'.$r30_quote_token); delete_transient('jluxe_ai_q_'.$r30_quote_token);
+$r30_quote_saved=jluxe_ai_quote_set($r30_quote_token,array('items'=>array(array('product_id'=>99,'quantity'=>2))));
+$r30_quote_loaded=jluxe_ai_quote_get($r30_quote_token);
+check($r30_quote_saved && ($r30_quote_loaded['items'][0]['quantity']??0)===2 && (int)(get_option('jluxe_ai_q_'.$r30_quote_token)['_expires']??0)>time()+47*HOUR_IN_SECONDS, 'R30 quotes persist for 48 hours in durable option storage with transient fallback available');
+delete_option('jluxe_ai_q_'.$r30_quote_token); delete_transient('jluxe_ai_q_'.$r30_quote_token);
 
 $r30_anthropic_settings=jluxe_theme_settings_defaults()['ai_assistant'];$r30_anthropic_settings['provider']='anthropic';$r30_anthropic_settings['model']='claude-sonnet-4-5';
 $GLOBALS['http_post_response']=array('response'=>array('code'=>200),'body'=>wp_json_encode(array('content'=>array(array('type'=>'text','text'=>'پاسخ آنتروپیک ناتمام')),'stop_reason'=>'max_tokens')));
@@ -2403,7 +2413,7 @@ $GLOBALS['attribute_labels'] = $r334_old_attribute_labels;
 reset_security();
 $defaults = jluxe_theme_settings_defaults();
 check(isset($defaults['ai_comments']['enabled']) && $defaults['ai_comments']['enabled']===false, 'R32 ai-comments defaults ship disabled with no hidden calls');
-check(in_array(array('init','jluxe_ai_comments_schedule',20), $GLOBALS['actions'], true), 'R32 the recurring summary queue self-schedules on regular requests without visiting its separate settings page');
+check(in_array(array('admin_init','jluxe_ai_comments_schedule',20), $GLOBALS['actions'], true) && in_array(array('after_switch_theme','jluxe_ai_comments_schedule',20), $GLOBALS['actions'], true) && !in_array(array('init','jluxe_ai_comments_schedule',20), $GLOBALS['actions'], true), 'R32 comment AI cron is attached only to admin/theme-change hooks, never regular public requests');
 $clean = jluxe_sanitize_ai_comments(array('enabled'=>'1','auto_reply_enabled'=>'1','cron_interval'=>'9','responder_avatar'=>'javascript:alert(1)','responder_name'=>' پشتیبان ','personality'=>str_repeat('م',2000),'max_replies_per_run'=>'99'),$defaults['ai_comments']);
 check($clean['enabled']===true && $clean['cron_interval']===30 && $clean['responder_avatar']==='' && $clean['responder_name']==='پشتیبان' && mb_strlen($clean['personality'])<=1000 && $clean['max_replies_per_run']===20, 'R32 sanitizer clamps interval/avatar/lengths/caps');
 check(jluxe_settings_sections_map()['jluxe-ai-comments']===array('ai_comments','jluxe_sanitize_ai_comments'), 'R32 ai-comments page saves through the generic settings pipeline');

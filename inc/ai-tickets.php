@@ -113,7 +113,8 @@ function jluxe_register_ai_ticket_rest_route(): void {
 					'validate_callback' => 'rest_validate_request_arg',
 					'sanitize_callback' => 'sanitize_textarea_field',
 				),
-				'page_url' => array(
+				'chat_context' => array( 'required' => false, 'type' => 'array' ),
+			'page_url' => array(
 					'required'          => false,
 					'type'              => 'string',
 					'maxLength'         => 2048,
@@ -125,6 +126,31 @@ function jluxe_register_ai_ticket_rest_route(): void {
 	);
 }
 add_action( 'rest_api_init', 'jluxe_register_ai_ticket_rest_route' );
+function jluxe_register_mobile_ticket_routes(): void {
+	register_rest_route( 'jluxe/v1', '/assistant/tickets', array(
+		array( 'methods' => WP_REST_Server::READABLE, 'callback' => 'jluxe_mobile_get_tickets', 'permission_callback' => 'jluxe_mobile_app_can_manage' ),
+		array( 'methods' => WP_REST_Server::CREATABLE, 'callback' => 'jluxe_mobile_reply_ticket', 'permission_callback' => 'jluxe_mobile_app_can_manage' ),
+	) );
+}
+add_action( 'rest_api_init', 'jluxe_register_mobile_ticket_routes' );
+function jluxe_mobile_get_tickets( WP_REST_Request $request ): WP_REST_Response {
+	$ids = get_posts( array( 'post_type' => 'jluxe_ai_ticket', 'post_status' => 'publish', 'numberposts' => 100, 'orderby' => 'date', 'order' => 'DESC', 'fields' => 'ids' ) );
+	$out = array(); foreach ( $ids as $id ) { update_post_meta( $id, '_jluxe_ticket_read', 1 ); $out[] = array( 'id' => (int) $id, 'number' => get_post_meta( $id, '_jluxe_ticket_tracking', true ), 'name' => get_post_meta( $id, '_jluxe_ticket_name', true ), 'contact' => get_post_meta( $id, '_jluxe_ticket_contact', true ), 'message' => get_post_meta( $id, '_jluxe_ticket_message', true ), 'context' => get_post_meta( $id, '_jluxe_ticket_context', true ), 'reply' => get_post_meta( $id, '_jluxe_ticket_reply', true ), 'status' => get_post_meta( $id, '_jluxe_ticket_status', true ) ); }
+	return new WP_REST_Response( $out, 200 );
+}
+function jluxe_mobile_reply_ticket( WP_REST_Request $request ) {
+	$id = absint( $request->get_param( 'ticket_id' ) ); $reply = trim( sanitize_textarea_field( (string) $request->get_param( 'reply' ) ) );
+	if ( ! $id || 'jluxe_ai_ticket' !== get_post_type( $id ) || '' === $reply || jluxe_strlen( $reply ) > 3000 ) return new WP_Error( 'jluxe_ticket_invalid_reply', 'شناسه یا متن پاسخ معتبر نیست.', array( 'status' => 400 ) );
+	jluxe_ticket_save_reply( $id, $reply ); return new WP_REST_Response( array( 'success' => true ), 200 );
+}
+function jluxe_ticket_save_reply( int $ticket_id, string $reply ): void {
+	update_post_meta( $ticket_id, '_jluxe_ticket_reply', $reply ); update_post_meta( $ticket_id, '_jluxe_ticket_read', 1 );
+	$contact = (string) get_post_meta( $ticket_id, '_jluxe_ticket_contact', true );
+	if ( is_email( $contact ) ) wp_mail( $contact, 'پاسخ پشتیبانی — ' . get_post_meta( $ticket_id, '_jluxe_ticket_tracking', true ), $reply );
+	$send_sms = (bool) apply_filters( 'jluxe_ai_ticket_sms_enabled', (bool) get_option( 'jluxe_ai_ticket_sms_enabled', false ), $ticket_id );
+	if ( $send_sms ) do_action( 'jluxe_ai_ticket_send_sms', $contact, $reply, $ticket_id );
+}
+
 
 function jluxe_handle_ai_ticket_submit( WP_REST_Request $request ) {
 	$settings = jluxe_get_theme_settings()['ai_assistant'];
@@ -179,8 +205,22 @@ function jluxe_handle_ai_ticket_submit( WP_REST_Request $request ) {
 	update_post_meta( $post_id, '_jluxe_ticket_page_url', $page_url );
 	update_post_meta( $post_id, '_jluxe_ticket_user_id', $user_id );
 	update_post_meta( $post_id, '_jluxe_ticket_status', 'new' );
-
-	return array( 'success' => true );
+	$context_raw = $request->get_param( 'chat_context' );
+	$context = array();
+	if ( is_array( $context_raw ) ) foreach ( array_slice( $context_raw, -10 ) as $line ) {
+		if ( ! is_array( $line ) || ! in_array( $line['role'] ?? '', array( 'user', 'assistant' ), true ) || ! is_scalar( $line['content'] ?? null ) ) continue;
+		$context[] = array( 'role' => $line['role'], 'content' => jluxe_substr( sanitize_textarea_field( (string) $line['content'] ), 0, 600 ) );
+	}
+	update_post_meta( $post_id, '_jluxe_ticket_context', $context );
+	update_post_meta( $post_id, '_jluxe_ticket_reply', '' );
+	update_post_meta( $post_id, '_jluxe_ticket_read', 0 );
+	$tracking = 'ZT-' . strtoupper( substr( hash( 'sha256', wp_generate_uuid4() . $post_id ), 0, 10 ) );
+	update_post_meta( $post_id, '_jluxe_ticket_tracking', $tracking );
+	$admin_email = (string) get_option( 'admin_email' );
+	if ( is_email( $admin_email ) ) wp_mail( $admin_email, 'تیکت جدید پشتیبانی ' . $tracking, $name . "\n" . $contact . "\n" . $message . "\n" . $page_url );
+	do_action( 'jluxe_ai_ticket_created', (int) $post_id, $tracking, $contact );
+	do_action( 'jluxe_mobile_app_push_notification', 'ai_ticket_new', array( 'ticket_id' => (int) $post_id, 'ticket_number' => $tracking, 'title' => 'تیکت پشتیبانی جدید' ) );
+	return array( 'success' => true, 'ticket_number' => $tracking );
 }
 
 /**
@@ -217,8 +257,16 @@ function jluxe_render_ai_tickets_page(): void {
 	<div class="wrap jluxe-settings" dir="rtl">
 		<h1><span class="dashicons dashicons-format-chat"></span> گزارش‌های دستیار</h1>
 		<p class="description">پیام‌هایی که کاربران از طریقِ دستیارِ هوش مصنوعی برایِ پشتیبانیِ انسانی ثبت کرده‌اند.</p>
+	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:12px 0 18px;">
+		<input type="hidden" name="action" value="jluxe_save_ticket_sms_setting" />
+		<?php wp_nonce_field( 'jluxe_ticket_sms_setting', 'jluxe_ticket_sms_nonce' ); ?>
+		<label><input type="checkbox" name="enabled" value="1" <?php checked( get_option( 'jluxe_ai_ticket_sms_enabled', false ) ); ?> /> فعال‌سازی پیامک اختیاری برای پاسخ تیکت‌ها (در صورت اتصال درگاه SMS)</label>
+		<button class="button button-secondary" type="submit">ذخیره تنظیم پیامک</button>
+	</form>
+	<?php
 
-		<?php if ( empty( $tickets ) ) : ?>
+
+		if ( empty( $tickets ) ) : ?>
 			<p style="margin-top:16px;">هنوز هیچ پیامی ثبت نشده است.</p>
 		<?php else : ?>
 			<table class="widefat striped" style="margin-top:14px;">
@@ -276,7 +324,7 @@ function jluxe_render_ai_tickets_page(): void {
 											<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $status, $key ); ?>><?php echo esc_html( $label ); ?></option>
 										<?php endforeach; ?>
 									</select>
-									<button type="submit" class="button button-small">ثبت</button>
+									<textarea name="ticket_reply" placeholder="پاسخ مشتری (اختیاری)" rows=2 style="min-width:180px"></textarea><button type="submit" class="button button-small">ثبت</button>
 								</form>
 							</td>
 						</tr>
@@ -287,6 +335,13 @@ function jluxe_render_ai_tickets_page(): void {
 	</div>
 	<?php
 }
+
+function jluxe_save_ticket_sms_setting(): void {
+	if ( ! current_user_can( 'manage_options' ) || ! isset( $_POST['jluxe_ticket_sms_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( (string) $_POST['jluxe_ticket_sms_nonce'] ) ), 'jluxe_ticket_sms_setting' ) ) wp_die( 'درخواست نامعتبر است.' );
+	update_option( 'jluxe_ai_ticket_sms_enabled', ! empty( $_POST['enabled'] ), false );
+	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-ai-tickets' ) ); exit;
+}
+add_action( 'admin_post_jluxe_save_ticket_sms_setting', 'jluxe_save_ticket_sms_setting' );
 
 function jluxe_handle_ai_ticket_status_update(): void {
 	if ( ! current_user_can( 'manage_options' ) ) {
@@ -305,6 +360,8 @@ function jluxe_handle_ai_ticket_status_update(): void {
 
 	if ( 'jluxe_ai_ticket' === get_post_type( $ticket_id ) ) {
 		update_post_meta( $ticket_id, '_jluxe_ticket_status', $new_status );
+		$reply = isset( $_POST['ticket_reply'] ) ? trim( sanitize_textarea_field( wp_unslash( (string) $_POST['ticket_reply'] ) ) ) : '';
+		if ( '' !== $reply ) jluxe_ticket_save_reply( $ticket_id, $reply );
 	}
 
 	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-ai-tickets' ) );

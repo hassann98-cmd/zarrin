@@ -48,7 +48,7 @@ function jluxe_ai_stopwords(): array {
 		$words = array_flip(
 			explode(
 				' ',
-				'و در به از که را رو با این ان اون برای یک یه تا هم چه چی چطور چطوری چگونه ایا هست است هستن هستند هستید می میشه شه شود بشه میخوام میخواستم خواستم لطفا سلام ممنون مرسی من ما شما تو دارید دارین داره دارد دارم کنم کنید کنین بکنم کنه بدید بدین باید اگر اگه یا ولی اما بر روی های ها ای کدوم کدام چند چقدر خیلی الان اینجا اونجا کجا کی وقتی بود شد شده میکنم میکنید میکنه بگید بگین بگو نه اره بله the a an is are of to for in on and or what how do does i you my me'
+				'و در به از که را رو با این ان اون برای یک یه تا هم چه چی چطور چطوری چگونه ایا هست است هستن هستند هستید می میشه شه شود بشه میخوام میخواستم خواستم لطفا سلام ممنون مرسی من ما شما تو دارید دارین داره دارد دارم کنم کنید کنین بکنم کنه بدید بدین باید اگر اگه یا ولی اما بر روی های ها ای کدوم کدام چند چقدر خیلی الان اینجا اونجا کجا کی وقتی بود شد شده میکنم میکنید میکنه بگید بگین بگو نه اره بله دارن داری داشته نیاز دنبال میگردم خواهان the a an is are of to for in on and or what how do does i you my me'
 			)
 		);
 	}
@@ -64,10 +64,18 @@ function jluxe_ai_tokenize( string $text, bool $unique = true ): array {
 	$stop = jluxe_ai_stopwords();
 	$out  = array();
 	foreach ( explode( ' ', $normalized ) as $token ) {
-		if ( '' === $token || isset( $stop[ $token ] ) || jluxe_strlen( $token ) < 2 ) {
-			continue;
-		}
+		if ( '' === $token || isset( $stop[ $token ] ) || jluxe_strlen( $token ) < 2 ) continue;
 		$out[] = $token;
+	}
+	if ( $unique ) {
+		$equivalents = array(
+			'قیمت' => array( 'بها', 'مبلغ', 'نرخ', 'هزینه' ), 'بها' => array( 'قیمت', 'مبلغ' ), 'هزینه' => array( 'قیمت', 'مبلغ' ),
+			'موجودی' => array( 'انبار', 'موجود', 'باقی', 'مانده' ), 'کالا' => array( 'محصول', 'جنس' ), 'محصول' => array( 'کالا', 'جنس' ),
+			'سایز' => array( 'اندازه' ), 'اندازه' => array( 'سایز' ), 'ارسال' => array( 'تحویل', 'پست' ), 'تحویل' => array( 'ارسال', 'پست' ),
+		);
+		$expanded = $out;
+		foreach ( $out as $token ) if ( isset( $equivalents[ $token ] ) ) $expanded = array_merge( $expanded, $equivalents[ $token ] );
+		$out = array_values( array_unique( $expanded ) );
 	}
 	return $unique ? array_values( array_unique( $out ) ) : $out;
 }
@@ -353,6 +361,10 @@ function jluxe_ai_flush_knowledge(): void {
 }
 add_action( 'save_post_page', 'jluxe_ai_flush_knowledge' );
 add_action( 'save_post_post', 'jluxe_ai_flush_knowledge' );
+add_action( 'save_post_product', 'jluxe_ai_flush_knowledge' );
+add_action( 'woocommerce_product_set_stock', 'jluxe_ai_flush_knowledge' );
+add_action( 'woocommerce_variation_set_stock', 'jluxe_ai_flush_knowledge' );
+add_action( 'woocommerce_product_set_stock_status', 'jluxe_ai_flush_knowledge' );
 add_action( 'deleted_post', 'jluxe_ai_flush_knowledge' );
 add_action( 'trashed_post', 'jluxe_ai_flush_knowledge' );
 add_action( 'update_option_' . JLUXE_SETTINGS_OPTION, 'jluxe_ai_flush_knowledge' );

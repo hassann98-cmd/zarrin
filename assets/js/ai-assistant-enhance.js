@@ -147,7 +147,34 @@
 		enhanceCardCopyButtons(root);
 	}
 
+	function handleQuoteLinks() {
+		if (document.documentElement.dataset.jluxeQuoteAjax === "1") return;
+		document.documentElement.dataset.jluxeQuoteAjax = "1";
+		document.addEventListener("click", function (event) {
+			var link = event.target && event.target.closest ? event.target.closest("a.jluxe-ai-link-btn[href*='jluxe_ai_quote=']") : null;
+			if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			var href;
+			try { href = new URL(link.href, window.location.href); } catch (_) { return; }
+			var token = href.searchParams.get("jluxe_ai_quote");
+			var ajaxUrl = window.JLuxeThemeSettings && window.JLuxeThemeSettings.cart && window.JLuxeThemeSettings.cart.ajaxUrl;
+			if (!token || !ajaxUrl || !/^[a-f0-9]{16,40}$/i.test(token) || typeof window.fetch !== "function") return;
+			event.preventDefault();
+			link.setAttribute("aria-busy", "true");
+			var body = new URLSearchParams({ action: "jluxe_ai_apply_quote", quote_id: token });
+			window.fetch(ajaxUrl, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: body.toString() })
+				.then(function (response) { return response.json(); })
+				.then(function (result) {
+					if (!result || result.success !== true || !result.data) throw new Error("Quote could not be applied");
+					var target = href.pathname === new URL(result.data.checkout_url, window.location.href).pathname ? result.data.checkout_url : result.data.cart_url;
+					window.location.assign(target);
+				})
+				.catch(function () { window.location.assign(href.href); })
+				.finally(function () { link.removeAttribute("aria-busy"); });
+		}, true);
+	}
+
 	function initObserver() {
+		handleQuoteLinks();
 		var target = document.querySelector(".jluxe-ai-root") || document.body;
 		if (!target) return;
 		processRoot(target);

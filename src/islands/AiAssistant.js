@@ -421,6 +421,7 @@ function Assistant() {
   const [ticketLoading, setTicketLoading] = useState(false);
   const [ticketError, setTicketError] = useState(null);
   const [ticketSent, setTicketSent] = useState(false);
+  const [ticketNumber, setTicketNumber] = useState("");
   const [lightbox, setLightbox] = useState(null);
   const [viewportWidth, setViewportWidth] = useState(() => typeof window === "undefined" ? 1024 : window.innerWidth);
   const [dockClearance, setDockClearance] = useState(0);
@@ -750,13 +751,15 @@ function Assistant() {
     setTicketLoading(true);
     setTicketError(null);
     try {
-      await restRequest("assistant/ticket", {
+      const ticketResult = await restRequest("assistant/ticket", {
         name: cleanName,
         contact: cleanEmail,
         message: body,
         page_url: window.location.href,
+        chat_context: messages.slice(-10).map((item) => ({ role: item.role, content: String(item.text || '').slice(0, 600) })),
       });
       setTicketSent(true);
+      setTicketNumber(ticketResult?.ticket_number || "");
       setTicketMessage("");
     } catch (requestError) {
       setTicketError(requestError.message || "ارتباط با سرور برقرار نشد.");
@@ -925,7 +928,7 @@ function Assistant() {
                   ticketSent
                     ? h("div", { key: "ticket-sent", className: "flex flex-1 flex-col items-center justify-center gap-2 text-center", children: [
                         h("span", { key: "ticket-success-icon", className: "grid size-12 place-items-center rounded-full bg-success/10 text-success", children: h(CheckIcon, { className: "size-6", "aria-hidden": true }) }),
-                        h("p", { key: "ticket-success-title", className: "text-small font-bold text-foreground", children: "پیامت ثبت شد." }),
+                        h("p", { key: "ticket-success-title", className: "text-small font-bold text-foreground", children: ticketNumber ? `پیامت ثبت شد. کد پیگیری: ${ticketNumber}` : "پیامت ثبت شد." }),
                         h("p", { key: "ticket-success-copy", className: "text-caption text-text-muted", children: "همکارانِ ما به‌زودی باهات تماس می‌گیرن." }),
                       ] })
                     : h("form", { key: "ticket-form", className: "jluxe-ai-ticket-form flex flex-1 flex-col gap-2.5", onSubmit: (event) => { event.preventDefault(); submitTicket(); }, children: [

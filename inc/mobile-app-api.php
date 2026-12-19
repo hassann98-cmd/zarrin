@@ -18,9 +18,8 @@ function jluxe_mobile_app_can_manage( WP_REST_Request $request ): bool {
 
 	if ( '' === $consumer_key || '' === $consumer_secret ) {
 		$auth_header = (string) $request->get_header( 'authorization' );
-		if ( '' === $auth_header && ! empty( $_SERVER['HTTP_AUTHORIZATION'] ) ) {
-			$auth_header = (string) wp_unslash( $_SERVER['HTTP_AUTHORIZATION'] );
-		}
+		if ( '' === $auth_header && ! empty( $_SERVER['HTTP_AUTHORIZATION'] ) ) $auth_header = (string) wp_unslash( $_SERVER['HTTP_AUTHORIZATION'] );
+		if ( '' === $auth_header && ! empty( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ) $auth_header = (string) wp_unslash( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] );
 		if ( 0 === stripos( $auth_header, 'Basic ' ) ) {
 			$decoded = base64_decode( substr( $auth_header, 6 ), true );
 			if ( is_string( $decoded ) && false !== strpos( $decoded, ':' ) ) {

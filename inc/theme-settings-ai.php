@@ -685,10 +685,18 @@ function jluxe_ai_incomplete_reply_error( string $partial_reply ): WP_Error {
 }
 
 function jluxe_ai_response_payload( $reply ) {
+	$incomplete = is_wp_error( $reply ) && 'jluxe_ai_incomplete_reply' === $reply->get_error_code();
 	if ( is_wp_error( $reply ) ) {
-		return $reply;
+		$data = $reply->data ?? null;
+		$partial = is_array( $data ) ? ( $data['partial_reply'] ?? '' ) : '';
+		if ( ! $incomplete || ! is_string( $partial ) || '' === trim( $partial ) ) return $reply;
+		$reply = rtrim( $partial ) . "\n\nپاسخ به‌دلیل محدودیت طول مدل ناتمام ماند؛ برای ادامه بپرسید.";
 	}
 	$reply = trim( (string) $reply );
+	$active_token = (string) ( $GLOBALS['jluxe_ai_active_quote_token'] ?? '' );
+	if ( preg_match( '/^[a-f0-9]{16,40}$/', $active_token ) ) {
+		$reply = (string) preg_replace( '/([?&]jluxe_ai_quote=)[a-f0-9]{16,40}/i', '$1' . $active_token, $reply );
+	}
 	if ( '' === $reply ) {
 		return new WP_Error( 'jluxe_ai_empty_reply', 'دستیار پاسخی تولید نکرد؛ لطفاً دوباره بپرس.', array( 'status' => 502 ) );
 	}
@@ -1001,9 +1009,6 @@ function jluxe_ai_effective_tools( array $settings ): array {
 	if ( empty( $knowledge['categories'] ) ) {
 		$tools['get_categories'] = false;
 	}
-	// A quote can never place an order; this retired tool stays unavailable even
-	// if a legacy option or a fabricated provider call tries to enable it.
-	$tools['create_order_from_quote'] = false;
 	// Invoice workflows are unsafe without live stock knowledge, even when a
 	// legacy saved flag or client request says the tool is enabled.
 	if ( empty( $knowledge['stock'] ) ) {
@@ -1126,27 +1131,6 @@ function jluxe_ai_tool_specs( array $enabled_tools ): array {
 			'description' => 'دریافت درگاه‌های پرداخت فعال ووکامرس (آنلاین، کارت‌به‌کارت، پرداخت در محل)، مشخصات واقعی حساب کارت‌به‌کارت فروشگاه و لیست فیلدهای مورد نیاز برای ثبت سفارش.',
 			'parameters'  => array( 'type' => 'object', 'properties' => new stdClass(), 'required' => array() ),
 		),
-		'create_order_from_quote'     => array(
-			'description' => 'ثبت نهایی سفارش واقعی ووکامرس با محاسبه دقیق ارسال، تخفیف و روش پرداخت انتخابی مشتری، و دریافت لینک مستقیم پرداخت آنلاین (order_pay_url) یا فاکتور نهایی کارت‌به‌کارت.',
-			'parameters'  => array(
-				'type'       => 'object',
-				'properties' => array(
-					'quote_id'           => array( 'type' => 'string', 'description' => 'شناسه پیش‌فاکتور صادرشده از create_cart_invoice' ),
-					'first_name'         => array( 'type' => 'string', 'description' => 'نام خریدار' ),
-					'last_name'          => array( 'type' => 'string', 'description' => 'نام خانوادگی خریدار' ),
-					'full_name'          => array( 'type' => 'string', 'description' => 'نام و نام خانوادگی یکجا در صورت جدا نبودن' ),
-					'phone'              => array( 'type' => 'string', 'description' => 'شماره موبایل ۱۱ رقمی خریدار (۰۹...)' ),
-					'province'           => array( 'type' => 'string', 'description' => 'نام استان مقصد (مثلاً تهران)' ),
-					'city'               => array( 'type' => 'string', 'description' => 'نام شهر مقصد' ),
-					'address'            => array( 'type' => 'string', 'description' => 'نشانی کامل پستی و پلاک/واحد' ),
-					'postcode'           => array( 'type' => 'string', 'description' => 'کد پستی ۱۰ رقمی (در صورت نیاز)' ),
-					'payment_preference' => array( 'type' => 'string', 'description' => 'online | card_to_card | cod یا شناسه دقیق درگاه' ),
-					'shipping_method_id' => array( 'type' => 'string', 'description' => 'شناسه نرخ ارسال انتخاب‌شده اگر چند روش وجود داشت' ),
-					'note'               => array( 'type' => 'string', 'description' => 'یادداشت اختیاری سفارش' ),
-				),
-				'required'   => array( 'phone', 'province', 'city', 'address' ),
-			),
-		),
 		'submit_card_to_card_tracking' => array(
 			'description' => 'ثبت شماره پیگیری تراکنش و ۴ رقم آخر کارت واریزی مشتری روی سفارش کارت‌به‌کارت موجود پس از احراز تطابق شماره سفارش و موبایل.',
 			'parameters'  => array(
@@ -1164,7 +1148,7 @@ function jluxe_ai_tool_specs( array $enabled_tools ): array {
 
 	$out = array();
 	foreach ( $all as $name => $spec ) {
-		if ( 'create_order_from_quote' !== $name && ! empty( $enabled_tools[ $name ] ) ) {
+		if ( ! empty( $enabled_tools[ $name ] ) ) {
 			$out[ $name ] = $spec;
 		}
 	}
@@ -1226,7 +1210,7 @@ function jluxe_ai_has_explicit_quote_request( array $messages ): bool {
 		return false;
 	}
 
-	$positive_request = '/(?:' . $quote_terms . ').{0,64}(?:کن(?:ید|ی)?|بده|بدید|بدین|بدی|بگیر(?:ید)?|ثبت(?:ش)?|بنویس(?:ید)?|بشه|بشود|بزن|صادر|تهیه|درست|آماده|بساز|بفرست|حساب\s*کن|محاسبه\s*کن|می\s*خواستم|می\s*خوام|لازم\s*دارم|لطفا|ممنون|برام)|(?:کن(?:ید|ی)?|بده|بدید|بدین|بدی|بگیر(?:ید)?|ثبت(?:ش)?|بنویس(?:ید)?|بشه|بشود|بزن|صادر|تهیه|درست|آماده|بساز|بفرست|حساب\s*کن|محاسبه\s*کن|می\s*خواستم|می\s*خوام|لازم\s*دارم|لطفا|برام).{0,64}(?:' . $quote_terms . ')/u';
+	$positive_request = '/(?:' . $quote_terms . ').{0,64}(?:کن(?:ید|ی)?|بده|بدید|بدین|بدی|بگیر(?:ید)?|ثبت(?:ش)?|بنویس(?:ید)?|بشه|بشود|بزن|صادر|تهیه|درست|آماده|بساز|بفرست|حساب\s*کن|محاسبه\s*کن|می\s*خواستم|می\s*خوام|لازم\s*دارم|لطفا|ممنون|برام|واسم|یه\s*(?:دونه\s*)?(?:پیش\s*)?فاکتور|جمع\s*بزن|حساب\s*کن\s*ببین)|(?:کن(?:ید|ی)?|بده|بدید|بدین|بدی|بگیر(?:ید)?|ثبت(?:ش)?|بنویس(?:ید)?|بشه|بشود|بزن|صادر|تهیه|درست|آماده|بساز|بفرست|حساب\s*کن|محاسبه\s*کن|می\s*خواستم|می\s*خوام|لازم\s*دارم|لطفا|برام|واسم|یه\s*(?:دونه\s*)?(?:پیش\s*)?فاکتور|جمع\s*بزن|حساب\s*کن\s*ببین).{0,64}(?:' . $quote_terms . ')/u';
 	foreach ( $user_texts as $content ) {
 		if ( false !== strpos( $content, 'صدور فاکتور کالای مدنظرم' ) || preg_match( $positive_request, $content ) ) {
 			return true;
@@ -1264,9 +1248,6 @@ function jluxe_ai_execute_tool( string $name, array $args, array $enabled_tools,
 	if ( 'create_cart_invoice' === $name && ! $explicit_quote_request ) {
 		return $log_result( array( 'error' => 'صدور پیش‌فاکتور فقط پس از درخواست صریح مشتری مجاز است؛ لطفاً از مشتری تأیید کوتاه بگیرید: «آیا مایلید پیش‌فاکتور صادر شود؟»' ) );
 	}
-	if ( 'create_order_from_quote' === $name ) {
-		return $log_result( array( 'error' => 'پیش‌فاکتور سفارش یا پرداخت ایجاد نمی‌کند.' ) );
-	}
 	if ( empty( $enabled_tools[ $name ] ) ) {
 		return $log_result( array( 'error' => 'این ابزار غیرفعال است.' ) );
 	}
@@ -1301,8 +1282,6 @@ function jluxe_ai_run_tool( string $name, array $args ): array {
 			return jluxe_ai_tool_create_cart_invoice( $args );
 		case 'get_payment_options':
 			return jluxe_ai_tool_get_payment_options();
-		case 'create_order_from_quote':
-			return array( 'error' => 'صدور پیش‌فاکتور سفارش یا پرداخت ایجاد نمی‌کند و ثبت سفارش از این مسیر انجام نمی‌شود.' );
 		case 'submit_card_to_card_tracking':
 			return jluxe_ai_tool_submit_card_to_card_tracking( $args );
 		default:
@@ -3051,16 +3030,7 @@ function jluxe_ai_tool_create_cart_invoice( array $args ): array {
 	} catch ( Throwable $error ) {
 		$token = substr( hash( 'sha256', wp_generate_password( 32, true, true ) . microtime( true ) ), 0, 24 );
 	}
-	set_transient(
-		'jluxe_ai_q_' . $token,
-		array(
-			'items'             => $storage_items,
-			'replace_cart'      => ! empty( $args['replace_cart'] ),
-			'replaces_quote_id' => $replaces_quote_id,
-			'created_at'        => time(),
-		),
-		24 * HOUR_IN_SECONDS
-	);
+	jluxe_ai_quote_set( $token, array( 'items' => $storage_items, 'replace_cart' => ! empty( $args['replace_cart'] ), 'replaces_quote_id' => $replaces_quote_id, 'created_at' => time() ) );
 
 	$cart_base     = function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : home_url( '/cart/' );
 	$checkout_base = function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : home_url( '/checkout/' );
@@ -3074,7 +3044,7 @@ function jluxe_ai_tool_create_cart_invoice( array $args ): array {
 		'out_of_stock'      => $out_of_stock,
 		'cart_url'          => add_query_arg( 'jluxe_ai_quote', $token, $cart_base ),
 		'checkout_url'      => add_query_arg( 'jluxe_ai_quote', $token, $checkout_base ),
-		'valid_hours'       => 24,
+		'valid_hours'       => 48,
 	);
 	if ( $show_prices ) {
 		$out['items_subtotal_formatted'] = jluxe_ai_price_label( $subtotal );
@@ -3091,6 +3061,22 @@ function jluxe_ai_tool_create_cart_invoice( array $args ): array {
 	return $out;
 }
 
+/** Durable quote persistence (48 hours) with transient fallback. */
+function jluxe_ai_quote_get( string $token ) {
+	$key = 'jluxe_ai_q_' . $token;
+	$stored = get_option( $key, null );
+	if ( is_array( $stored ) && (int) ( $stored['_expires'] ?? 0 ) > time() ) { unset( $stored['_expires'] ); return $stored; }
+	if ( is_array( $stored ) ) delete_option( $key );
+	return get_transient( $key );
+}
+function jluxe_ai_quote_set( string $token, array $quote, int $ttl = 48 * HOUR_IN_SECONDS ): bool {
+	$ttl = max( 60, $ttl ); $stored = $quote; $stored['_expires'] = time() + $ttl;
+	$GLOBALS['jluxe_ai_active_quote_token'] = $token;
+	if ( update_option( 'jluxe_ai_q_' . $token, $stored, false ) ) { set_transient( 'jluxe_ai_q_' . $token, $quote, $ttl ); return true; }
+	set_transient( 'jluxe_ai_q_' . $token, $quote, $ttl );
+	return is_array( get_transient( 'jluxe_ai_q_' . $token ) );
+}
+
 /** Apply signed AI proforma invoice items into visitor's live WooCommerce cart using PRG pattern & safe availability pre-checks. */
 function jluxe_handle_ai_quote_cart_redirect(): void {
 	if ( is_admin() || ! isset( $_GET['jluxe_ai_quote'] ) || ! function_exists( 'WC' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -3105,7 +3091,7 @@ function jluxe_handle_ai_quote_cart_redirect(): void {
 		wp_safe_redirect( esc_url_raw( $clean_url ) );
 		exit;
 	}
-	$quote = get_transient( 'jluxe_ai_q_' . $raw_token );
+	$quote = jluxe_ai_quote_get( $raw_token );
 	if ( ! is_array( $quote ) || empty( $quote['items'] ) ) {
 		if ( function_exists( 'wc_add_notice' ) ) {
 			wc_add_notice( 'مهلت اعتبار این پیش‌فاکتور تمام شده است؛ لطفاً از دستیار فروش درخواست پیش‌فاکتور تازه کنید.', 'notice' );
@@ -3251,6 +3237,33 @@ function jluxe_handle_ai_quote_cart_redirect(): void {
 	exit;
 }
 add_action( 'template_redirect', 'jluxe_handle_ai_quote_cart_redirect', 5 );
+
+/** Token-authorized AJAX apply: JSON response with cart/checkout URLs, no redirect. */
+function jluxe_ajax_apply_ai_quote(): void {
+	$token = isset( $_REQUEST['quote_id'] ) && is_scalar( $_REQUEST['quote_id'] ) ? strtolower( sanitize_text_field( wp_unslash( (string) $_REQUEST['quote_id'] ) ) ) : '';
+	$quote = preg_match( '/^[a-f0-9]{16,40}$/', $token ) ? jluxe_ai_quote_get( $token ) : null;
+	if ( ! is_array( $quote ) || empty( $quote['items'] ) || ! function_exists( 'WC' ) ) wp_send_json_error( array( 'message' => 'پیش‌فاکتور معتبر نیست یا منقضی شده است.' ), 404 );
+	if ( function_exists( 'wc_load_cart' ) && ( ! WC()->cart || ! WC()->session ) ) wc_load_cart();
+	if ( ! WC()->cart ) wp_send_json_error( array( 'message' => 'سبد خرید در دسترس نیست.' ), 503 );
+	$applied = isset( WC()->session ) ? (array) WC()->session->get( 'jluxe_ai_ajax_applied_quotes', array() ) : array();
+	if ( isset( $applied[ $token ] ) ) wp_send_json_success( array( 'already_applied' => true, 'cart_url' => wc_get_cart_url(), 'checkout_url' => wc_get_checkout_url() ) );
+	$added = array();
+	foreach ( (array) $quote['items'] as $row ) {
+		if ( ! is_array( $row ) ) continue;
+		$pid = absint( $row['product_id'] ?? 0 ); $vid = absint( $row['variation_id'] ?? 0 );
+		$product = wc_get_product( $vid ?: $pid ); $parent = wc_get_product( $pid );
+		if ( ! $product instanceof WC_Product || ! $parent instanceof WC_Product || ! jluxe_product_is_public( $parent ) || ! $product->is_purchasable() || ! $product->is_in_stock() ) continue;
+		$key = WC()->cart->add_to_cart( $pid, max( 1, min( 50, absint( $row['quantity'] ?? 1 ) ) ), $vid, (array) ( $row['variation'] ?? array() ) );
+		if ( $key ) $added[] = $product->get_name();
+	}
+	WC()->cart->calculate_totals();
+	if ( empty( $added ) ) wp_send_json_error( array( 'message' => 'هیچ‌یک از اقلام پیش‌فاکتور اکنون قابل افزودن نیست.' ), 409 );
+	$applied[ $token ] = time(); if ( count( $applied ) > 20 ) $applied = array_slice( $applied, -20, 20, true );
+	if ( isset( WC()->session ) ) WC()->session->set( 'jluxe_ai_ajax_applied_quotes', $applied );
+	wp_send_json_success( array( 'added' => $added, 'cart_url' => wc_get_cart_url(), 'checkout_url' => wc_get_checkout_url() ) );
+}
+add_action( 'wp_ajax_jluxe_ai_apply_quote', 'jluxe_ajax_apply_ai_quote' );
+add_action( 'wp_ajax_nopriv_jluxe_ai_apply_quote', 'jluxe_ajax_apply_ai_quote' );
 
 /** Read active Card-to-Card bank details from Theme Settings with BACS option fallback. */
 function jluxe_ai_card_to_card_account(): array {
@@ -3411,332 +3424,6 @@ function jluxe_ai_calculate_shipping_rates_for_destination( array $ready_items, 
 		);
 	}
 	return $out;
-}
-
-/** Tool: create real WooCommerce order from a chat quote with shipping calculation & direct pay / Card-to-Card output. */
-function jluxe_ai_tool_create_order_from_quote( array $args ): array {
-	if ( ! class_exists( 'WooCommerce' ) || ! function_exists( 'wc_create_order' ) ) {
-		return array( 'created' => false, 'message' => 'سرویس سفارش ووکامرس در دسترس نیست.' );
-	}
-	$ai_knowledge = (array) ( jluxe_get_theme_settings()['ai_assistant']['knowledge'] ?? array() );
-	if ( empty( $ai_knowledge['products'] ) ) {
-		return array( 'created' => false, 'message' => 'ثبت سفارش در تنظیمات دستیار غیرفعال است.' );
-	}
-	if ( ! jluxe_security_rate_limit( 'ai_order_create', jluxe_theme_get_client_ip(), 5, 10 * MINUTE_IN_SECONDS ) ) {
-		return array( 'created' => false, 'message' => 'تعداد درخواست ثبت سفارش زیاد بوده است؛ لطفاً چند دقیقه دیگر دوباره تلاش کنید.' );
-	}
-
-	$quote_id = strtolower( sanitize_text_field( (string) ( $args['quote_id'] ?? '' ) ) );
-	$quote    = preg_match( '/^[a-f0-9]{16,40}$/', $quote_id ) ? get_transient( 'jluxe_ai_q_' . $quote_id ) : null;
-	if ( ! is_array( $quote ) || empty( $quote['items'] ) ) {
-		return array( 'created' => false, 'message' => 'پیش‌فاکتور معتبری پیدا نشد یا منقضی شده است؛ لطفاً ابتدا پیش‌فاکتور جدید بسازید.' );
-	}
-	if ( ! empty( $quote['converted_order_id'] ) ) {
-		$existing_order = wc_get_order( absint( $quote['converted_order_id'] ) );
-		if ( $existing_order instanceof WC_Order && in_array( $existing_order->get_status(), array( 'pending', 'on-hold' ), true ) ) {
-			$raw_p  = trim( sanitize_text_field( (string) ( $args['phone'] ?? '' ) ) );
-			$n_last = function_exists( 'jluxe_normalize_phone_last10' ) ? jluxe_normalize_phone_last10( $raw_p ) : '';
-			$o_last = function_exists( 'jluxe_normalize_phone_last10' ) ? jluxe_normalize_phone_last10( $existing_order->get_billing_phone() ) : '';
-			if ( '' !== $n_last && '' !== $o_last && hash_equals( $o_last, $n_last ) ) {
-				$is_c2c = 'bacs' === $existing_order->get_payment_method() || false !== strpos( strtolower( $existing_order->get_payment_method() ), 'card' );
-				$dup_res = array(
-					'created'        => true,
-					'already_created' => true,
-					'order_id'       => $existing_order->get_id(),
-					'order_number'   => $existing_order->get_order_number(),
-					'payment_type'   => $is_c2c ? 'card_to_card' : 'online',
-					'payment_title'  => $existing_order->get_payment_method_title(),
-					'track_url'      => function_exists( 'jluxe_route_url' ) ? (string) jluxe_route_url( 'track_order' ) : home_url( '/track-order/' ),
-				);
-				if ( ! empty( $ai_knowledge['prices'] ) ) {
-					$dup_res['order_total_formatted'] = jluxe_ai_price_label( (float) $existing_order->get_total() );
-				}
-				if ( $is_c2c ) {
-					$dup_res['card_to_card_account'] = jluxe_ai_card_to_card_account();
-					$dup_res['order_received_url']   = $existing_order->get_checkout_order_received_url();
-				} else {
-					$dup_res['order_pay_url'] = $existing_order->get_checkout_payment_url();
-				}
-				return $dup_res;
-			}
-		}
-	}
-
-	$first_name = trim( sanitize_text_field( (string) ( $args['first_name'] ?? '' ) ) );
-	$last_name  = trim( sanitize_text_field( (string) ( $args['last_name'] ?? '' ) ) );
-	$full_name  = trim( sanitize_text_field( (string) ( $args['full_name'] ?? '' ) ) );
-	if ( ( '' === $first_name || '' === $last_name ) && '' !== $full_name ) {
-		$name_parts = preg_split( '/\s+/u', $full_name, 2 );
-		$first_name = '' !== $first_name ? $first_name : (string) ( $name_parts[0] ?? '' );
-		$last_name  = '' !== $last_name ? $last_name : (string) ( $name_parts[1] ?? $first_name );
-	}
-
-	$raw_phone = trim( sanitize_text_field( (string) ( $args['phone'] ?? '' ) ) );
-	$phone     = function_exists( 'jluxe_normalize_checkout_mobile' )
-		? jluxe_normalize_checkout_mobile( $raw_phone )
-		: ( function_exists( 'jluxe_convert_digits_to_en' ) ? jluxe_convert_digits_to_en( $raw_phone ) : $raw_phone );
-	if ( ! preg_match( '/^09\d{9}$/', (string) $phone ) ) {
-		$phone = '';
-	}
-
-	$province_in = trim( sanitize_text_field( (string) ( $args['province'] ?? '' ) ) );
-	$state_code  = jluxe_ai_resolve_iran_state_code( $province_in );
-	$city        = trim( sanitize_text_field( (string) ( $args['city'] ?? '' ) ) );
-	$address     = trim( sanitize_textarea_field( (string) ( $args['address'] ?? '' ) ) );
-	$postcode    = function_exists( 'jluxe_convert_digits_to_en' ) ? jluxe_convert_digits_to_en( trim( sanitize_text_field( (string) ( $args['postcode'] ?? '' ) ) ) ) : '';
-	$postcode    = (string) preg_replace( '/\D+/', '', $postcode );
-	$note        = trim( sanitize_textarea_field( (string) ( $args['note'] ?? '' ) ) );
-
-	$missing = array();
-	if ( '' === $first_name || '' === $last_name ) {
-		$missing[] = 'نام و نام خانوادگی کامل';
-	}
-	if ( '' === $phone ) {
-		$missing[] = 'شماره موبایل معتبر (۱۱ رقمی با ۰۹)';
-	}
-	if ( '' === $state_code ) {
-		$missing[] = 'نام استان معتبر (مثلاً تهران، فارس، خراسان رضوی)';
-	}
-	if ( '' === $city ) {
-		$missing[] = 'نام شهر';
-	}
-	if ( jluxe_strlen( $address ) < 6 ) {
-		$missing[] = 'آدرس کامل پستی و پلاک';
-	}
-	if ( ! empty( $missing ) ) {
-		return array(
-			'created'        => false,
-			'missing_fields' => $missing,
-			'message'        => 'برای ثبت نهایی سفارش، لطفاً این موارد را وارد کنید: ' . implode( '، ', $missing ),
-		);
-	}
-
-	if ( function_exists( 'jluxe_pws_location_city_map' ) && function_exists( 'jluxe_iran_city_name_key' ) ) {
-		$known = jluxe_pws_location_city_map();
-		$ckey  = jluxe_iran_city_name_key( $city );
-		if ( '' !== $ckey && isset( $known[ $ckey ] ) && ! isset( $known[ $ckey ][ $state_code ] ) ) {
-			return array(
-				'created' => false,
-				'message' => 'شهر «' . $city . '» با استان انتخاب‌شده هم‌خوانی ندارد؛ لطفاً نام دقیق استان و شهر را اصلاح کنید.',
-			);
-		}
-	}
-
-	$ready_items = array();
-	foreach ( (array) $quote['items'] as $row ) {
-		if ( ! is_array( $row ) ) {
-			continue;
-		}
-		$pid    = absint( $row['product_id'] ?? 0 );
-		$vid    = absint( $row['variation_id'] ?? 0 );
-		$qty    = max( 1, min( 50, absint( $row['quantity'] ?? 1 ) ) );
-		$var    = isset( $row['variation'] ) && is_array( $row['variation'] ) ? $row['variation'] : array();
-		$parent = wc_get_product( $pid );
-		$target = $vid > 0 ? wc_get_product( $vid ) : $parent;
-		$snap = $target instanceof WC_Product ? jluxe_ai_stock_snapshot( $target, $parent instanceof WC_Product ? $parent : null ) : array( 'in_stock' => false, 'manage_stock' => false, 'backorders_allowed' => false, 'stock_quantity' => null );
-		if ( ! $parent instanceof WC_Product || ! jluxe_product_is_public( $parent ) || ! $target instanceof WC_Product || ! $target->is_purchasable() || ! $snap['in_stock'] ) {
-			return array( 'created' => false, 'message' => 'یکی از اقلام پیش‌فاکتور دیگر در دسترس نیست؛ لطفاً ابتدا پیش‌فاکتور را به‌روز کنید.' );
-		}
-		if ( $snap['manage_stock'] && ! $snap['backorders_allowed'] ) {
-			$avail = $snap['stock_quantity'];
-			if ( null !== $avail && $qty > (int) $avail ) {
-				return array( 'created' => false, 'message' => sprintf( 'از «%s» فقط %d عدد در انبار باقی مانده است؛ لطفاً پیش‌فاکتور را اصلاح کنید.', $parent->get_name(), max( 0, (int) $avail ) ) );
-			}
-		}
-		$ready_items[] = array( 'pid' => $pid, 'vid' => $vid, 'qty' => $qty, 'var' => $var, 'parent' => $parent, 'target' => $target );
-	}
-	if ( empty( $ready_items ) ) {
-		return array( 'created' => false, 'message' => 'هیچ قلم قابل ثبت در پیش‌فاکتور پیدا نشد.' );
-	}
-
-	$rates          = jluxe_ai_calculate_shipping_rates_for_destination( $ready_items, $state_code, $city, $address, $postcode );
-	$chosen_rate    = null;
-	$requested_ship = trim( sanitize_text_field( (string) ( $args['shipping_method_id'] ?? '' ) ) );
-	if ( ! empty( $rates ) ) {
-		if ( '' !== $requested_ship && isset( $rates[ $requested_ship ] ) ) {
-			$chosen_rate = $rates[ $requested_ship ];
-		} elseif ( '' !== $requested_ship ) {
-			foreach ( $rates as $r_row ) {
-				if ( jluxe_ai_hint_matches_haystack( $requested_ship, $r_row['label'] . ' ' . $r_row['id'] ) ) {
-					$chosen_rate = $r_row;
-					break;
-				}
-			}
-		}
-		if ( null === $chosen_rate ) {
-			if ( 1 === count( $rates ) ) {
-				$chosen_rate = reset( $rates );
-			} else {
-				foreach ( $rates as $r_row ) {
-					if ( false !== strpos( $r_row['id'], 'free_shipping' ) ) {
-						$chosen_rate = $r_row;
-						break;
-					}
-				}
-				if ( null === $chosen_rate ) {
-					$rate_choices = array_values( array_map( static fn( $r ): array => array( 'id' => $r['id'], 'label' => $r['label'], 'cost' => $r['cost_formatted'] ), $rates ) );
-					return array(
-						'created'               => false,
-						'needs_shipping_choice' => true,
-						'shipping_options'      => $rate_choices,
-						'message'               => 'برای نشانی شما چند روش ارسال فعال است؛ لطفاً از مشتری بپرسید کدام روش را انتخاب می‌کند.',
-					);
-				}
-			}
-		}
-	}
-
-	$pref      = strtolower( trim( sanitize_text_field( (string) ( $args['payment_preference'] ?? '' ) ) ) );
-	$gw_data   = jluxe_ai_tool_get_payment_options();
-	$gateways  = (array) ( $gw_data['gateways'] ?? array() );
-	$chosen_gw = null;
-	if ( '' !== $pref ) {
-		foreach ( $gateways as $gw ) {
-			if ( strtolower( $gw['id'] ) === $pref ) {
-				$chosen_gw = $gw;
-				break;
-			}
-		}
-		if ( ! $chosen_gw ) {
-			$want_c2c    = false !== strpos( $pref, 'card' ) || false !== strpos( $pref, 'کارت' ) || false !== strpos( $pref, 'bacs' );
-			$want_cod    = 'cod' === $pref || false !== strpos( $pref, 'محل' );
-			$target_type = $want_c2c ? 'card_to_card' : ( $want_cod ? 'cod' : 'online' );
-			foreach ( $gateways as $gw ) {
-				if ( $gw['type'] === $target_type ) {
-					$chosen_gw = $gw;
-					break;
-				}
-			}
-		}
-	} elseif ( ! empty( $gateways ) ) {
-		foreach ( $gateways as $gw ) {
-			if ( 'online' === $gw['type'] ) {
-				$chosen_gw = $gw;
-				break;
-			}
-		}
-		if ( ! $chosen_gw ) {
-			$chosen_gw = $gateways[0];
-		}
-	}
-
-	$want_card_to_card = ( $chosen_gw && 'card_to_card' === $chosen_gw['type'] ) || ( '' !== $pref && ( false !== strpos( $pref, 'card' ) || false !== strpos( $pref, 'کارت' ) ) );
-	$c2c_account       = $want_card_to_card ? (array) ( $gw_data['card_to_card_account'] ?? array() ) : array();
-	if ( ! $chosen_gw && ! ( $want_card_to_card && ! empty( $c2c_account['card_number'] ) ) ) {
-		return array( 'created' => false, 'message' => 'روش پرداخت معتبری برای ثبت سفارش یافت نشد.' );
-	}
-
-	try {
-		$order = wc_create_order(
-			array(
-				'customer_id'   => get_current_user_id(),
-				'created_via'   => 'jluxe_ai_assistant',
-				'customer_note' => $note,
-			)
-		);
-		if ( is_wp_error( $order ) || ! $order instanceof WC_Order ) {
-			return array( 'created' => false, 'message' => 'ساخت سفارش انجام نشد؛ لطفاً از صفحه تسویه حساب اقدام کنید.' );
-		}
-
-		foreach ( $ready_items as $entry ) {
-			$order->add_product(
-				$entry['target'],
-				$entry['qty'],
-				array( 'variation' => $entry['var'] )
-			);
-		}
-
-		$billing = array(
-			'first_name' => $first_name,
-			'last_name'  => $last_name,
-			'phone'      => $phone,
-			'country'    => 'IR',
-			'state'      => $state_code,
-			'city'       => $city,
-			'address_1'  => $address,
-			'postcode'   => $postcode,
-		);
-		$order->set_address( $billing, 'billing' );
-		$order->set_address( $billing, 'shipping' );
-
-		if ( $chosen_rate && is_object( $chosen_rate['rate'] ?? null ) && class_exists( 'WC_Order_Item_Shipping' ) ) {
-			$ship_item = new WC_Order_Item_Shipping();
-			$ship_item->set_shipping_rate( $chosen_rate['rate'] );
-			$order->add_item( $ship_item );
-		}
-
-		if ( $chosen_gw ) {
-			$order->set_payment_method( $chosen_gw['id'] );
-			$order->set_payment_method_title( $chosen_gw['title'] );
-		} else {
-			$order->set_payment_method( 'bacs' );
-			$order->set_payment_method_title( 'کارت به کارت' );
-		}
-
-		// Match theme gateway fee/discount rules (cart_checkout.payment_adjustments) cleanly on AI-created orders.
-		$gateway_key = $order->get_payment_method();
-		$adjustments = function_exists( 'jluxe_get_setting' ) ? jluxe_get_setting( 'cart_checkout.payment_adjustments', array() ) : array();
-		$gw_cfg      = is_array( $adjustments ) && isset( $adjustments[ $gateway_key ] ) && is_array( $adjustments[ $gateway_key ] ) ? $adjustments[ $gateway_key ] : array();
-		if ( ! empty( $gw_cfg['enabled'] ) && class_exists( 'WC_Order_Item_Fee' ) ) {
-			$order->calculate_totals();
-			$basis     = max( 0.0, (float) $order->get_subtotal() );
-			$adj_type  = in_array( $gw_cfg['type'] ?? '', array( 'fixed', 'percent' ), true ) ? $gw_cfg['type'] : 'fixed';
-			$adj_dir   = in_array( $gw_cfg['direction'] ?? '', array( 'charge', 'discount' ), true ) ? $gw_cfg['direction'] : 'charge';
-			$adj_raw   = is_numeric( $gw_cfg['amount'] ?? null ) ? (float) $gw_cfg['amount'] : 0.0;
-			if ( is_finite( $adj_raw ) && $adj_raw > 0 && $basis > 0 ) {
-				$adj_raw    = min( $adj_raw, 'percent' === $adj_type ? 100.0 : 999999999.0 );
-				$adj_amount = 'percent' === $adj_type ? $basis * ( $adj_raw / 100 ) : $adj_raw;
-				if ( 'discount' === $adj_dir ) {
-					$adj_amount = -min( $adj_amount, $basis );
-				}
-				$decimals   = function_exists( 'wc_get_price_decimals' ) ? max( 0, min( 6, (int) wc_get_price_decimals() ) ) : 2;
-				$adj_amount = round( $adj_amount, $decimals );
-				if ( 0.0 !== $adj_amount ) {
-					$adj_label = isset( $gw_cfg['label'] ) && is_scalar( $gw_cfg['label'] ) ? trim( jluxe_substr( sanitize_text_field( (string) $gw_cfg['label'] ), 0, 80 ) ) : '';
-					$fee_item  = new WC_Order_Item_Fee();
-					$fee_item->set_name( '' !== $adj_label ? $adj_label : ( 'discount' === $adj_dir ? 'تخفیف پرداخت' : 'هزینه خدمات' ) );
-					$fee_item->set_total( (string) $adj_amount );
-					$fee_item->set_tax_status( 'none' );
-					$order->add_item( $fee_item );
-				}
-			}
-		}
-
-		$order->calculate_totals();
-		$order->update_meta_data( '_jluxe_ai_quote_id', $quote_id );
-		$order->set_status(
-			$want_card_to_card ? 'on-hold' : 'pending',
-			'سفارش از طریق دستیار هوشمند فروشگاه ثبت شد.'
-		);
-		$order->save();
-
-		$quote['converted_order_id'] = $order->get_id();
-		set_transient( 'jluxe_ai_q_' . $quote_id, $quote, 24 * HOUR_IN_SECONDS );
-
-		$show_prices = ! empty( $ai_knowledge['prices'] );
-		$res         = array(
-			'created'        => true,
-			'order_id'       => $order->get_id(),
-			'order_number'   => $order->get_order_number(),
-			'payment_type'   => $want_card_to_card ? 'card_to_card' : ( $chosen_gw['type'] ?? 'online' ),
-			'payment_title'  => $order->get_payment_method_title(),
-			'shipping_label' => $chosen_rate ? $chosen_rate['label'] : '',
-			'track_url'      => function_exists( 'jluxe_route_url' ) ? (string) jluxe_route_url( 'track_order' ) : home_url( '/track-order/' ),
-		);
-		if ( $show_prices ) {
-			$res['order_total_formatted'] = jluxe_ai_price_label( (float) $order->get_total() );
-			$res['shipping_cost']         = $chosen_rate ? $chosen_rate['cost_formatted'] : 'رایگان / نامشخص';
-		}
-		if ( $want_card_to_card ) {
-			$res['card_to_card_account'] = $c2c_account;
-			$res['order_received_url']   = $order->get_checkout_order_received_url();
-		} else {
-			$res['order_pay_url'] = $order->get_checkout_payment_url();
-		}
-		return $res;
-	} catch ( Throwable $err ) {
-		return array( 'created' => false, 'message' => 'در ثبت سفارش خطایی رخ داد: ' . wp_strip_all_tags( $err->getMessage() ) );
-	}
 }
 
 /** Tool: attach verified customer Card-to-Card transfer tracking info onto matching on-hold/pending WooCommerce order. */
@@ -4432,6 +4119,7 @@ function jluxe_get_ai_review_summary( int $product_id ): string {
 		return '';
 	}
 	$cached = get_transient( 'jluxe_ai_review_summary_' . $product_id );
+	if ( ! is_array( $cached ) ) { $saved = get_post_meta( $product_id, '_jluxe_ai_review_summary_cache', true ); $cached = is_array( $saved ) ? $saved : null; }
 	if ( is_array( $cached ) && hash_equals( $context['signature'], $cached['signature'] ) ) {
 		return $cached['text'];
 	}
