@@ -94,7 +94,7 @@ function jluxe_render_sms_page(): void {
 							<option value="pattern" <?php selected( $sms['otp_mode'] ?? 'pattern', 'pattern' ); ?>>پترن خدماتی / Body ID (پیش‌فرض و روش فعلی)</option>
 							<option value="dedicated" <?php selected( $sms['otp_mode'] ?? 'pattern', 'dedicated' ); ?>>خط اختصاصی / متن آزاد</option>
 						</select>
-						<p class="description">این انتخاب فقط برای ملی‌پیامک است؛ کاوه‌نگار همچنان از Verify Lookup خودش استفاده می‌کند. در حالت خط اختصاصی، شمارهٔ خطِ تنظیم‌شده در ادامه باید مجاز به ارسال عادی از وب‌سرویس باشد.</p>
+						<p class="description">این انتخاب فقط روش OTP ملی‌پیامک را کنترل می‌کند؛ پیامک‌های متنی پشتیبانی برای هر دو درگاه از خط ارسال تنظیم‌شده در ادامه فرستاده می‌شوند. خط اختصاصی باید مجاز به ارسال عادی از وب‌سرویس باشد.</p>
 					</td>
 				</tr>
 				<tr>
@@ -123,8 +123,8 @@ function jluxe_render_sms_page(): void {
 				<tr>
 					<th scope="row"><label for="jluxe-sms-sender">شماره خط ارسال</label></th>
 					<td>
-						<input type="text" id="jluxe-sms-sender" name="sms[sender]" value="<?php echo esc_attr( $sms['sender'] ); ?>" class="regular-text" dir="ltr" placeholder="فقط برای ملی‌پیامک — شماره خط اختصاصی" />
-						<p class="description">در حالت خط اختصاصی OTP، این شماره در پارامتر <code>from</code> فرستاده می‌شود؛ در حالت پترن استفاده نمی‌شود.</p>
+						<input type="text" id="jluxe-sms-sender" name="sms[sender]" value="<?php echo esc_attr( $sms['sender'] ); ?>" class="regular-text" dir="ltr" placeholder="خط اختصاصی ارسال پیامک" />
+						<p class="description">برای پیامک متن آزاد پشتیبانی در هر دو درگاه لازم است؛ در OTP ملی‌پیامکِ خط اختصاصی نیز این شماره در پارامتر <code>from</code> فرستاده می‌شود.</p>
 					</td>
 				</tr>
 				<tr>
@@ -648,4 +648,53 @@ function jluxe_send_otp_sms( array $settings, string $api_key, string $phone, st
 	}
 
 	return new WP_Error( 'jluxe_sms_unknown_provider', 'ارائه‌دهنده‌ی پیامک نامعتبر است.', array( 'status' => 500 ) );
+}
+
+
+/** Send an arbitrary support reply through the configured free-text SMS line. */
+function jluxe_send_free_text_sms( string $phone, string $message ) {
+	$settings = jluxe_get_theme_settings()['sms'] ?? array();
+	$provider = sanitize_key( (string) ( $settings['provider'] ?? '' ) );
+	$api_key  = (string) jluxe_get_sms_api_key();
+	$message  = trim( sanitize_textarea_field( $message ) );
+	$phone    = preg_replace( '/[^0-9]/', '', jluxe_ascii_digits( $phone ) );
+	if ( '' === $api_key || '' === $message || '' === $phone ) {
+		return new WP_Error( 'jluxe_sms_incomplete', 'تنظیمات یا اطلاعات ارسال پیامک کامل نیست.', array( 'status' => 503 ) );
+	}
+	if ( 0 === strpos( $phone, '98' ) ) $phone = '0' . substr( $phone, 2 );
+	elseif ( 0 !== strpos( $phone, '0' ) && 9 === strlen( $phone ) ) $phone = '0' . $phone;
+	if ( ! preg_match( '/^0[0-9]{9,14}$/D', $phone ) ) {
+		return new WP_Error( 'jluxe_sms_bad_phone', 'شمارهٔ موبایل معتبر نیست.', array( 'status' => 400 ) );
+	}
+	if ( 'melipayamak' === $provider ) {
+		$username = trim( (string) ( $settings['username'] ?? '' ) );
+		$sender = trim( (string) ( $settings['sender'] ?? '' ) );
+		if ( '' === $username || '' === $sender ) return new WP_Error( 'jluxe_sms_incomplete', 'نام کاربری و خط اختصاصی ملی‌پیامک را تنظیم کنید.', array( 'status' => 503 ) );
+		$response = wp_remote_post( 'https://rest.payamak-panel.com/api/SendSMS/SendSMS', array(
+			'timeout' => 20,
+			'headers' => array( 'Content-Type' => 'application/x-www-form-urlencoded; charset=UTF-8' ),
+			'body' => array( 'username' => $username, 'password' => $api_key, 'to' => $phone, 'from' => $sender, 'text' => $message ),
+		) );
+		if ( is_wp_error( $response ) ) return new WP_Error( 'jluxe_sms_upstream', 'ارسال پیامک از ملی‌پیامک ناموفق بود.', array( 'status' => 502 ) );
+		$http = (int) wp_remote_retrieve_response_code( $response );
+		$raw = trim( (string) wp_remote_retrieve_body( $response ) );
+		$body = json_decode( $raw, true );
+		if ( $http >= 200 && $http < 300 && is_array( $body ) && isset( $body['Value'] ) && (int) $body['Value'] > 0 ) return true;
+		if ( $http >= 200 && $http < 300 && ctype_digit( $raw ) && (int) $raw > 0 ) return true;
+		return new WP_Error( 'jluxe_sms_upstream', 'ملی‌پیامک ارسال پیام را تأیید نکرد.', array( 'status' => 502 ) );
+	}
+	if ( 'kavenegar' === $provider ) {
+		$sender = trim( (string) ( $settings['sender'] ?? '' ) );
+		if ( '' === $sender ) return new WP_Error( 'jluxe_sms_incomplete', 'خط ارسال کاوه‌نگار تنظیم نشده است.', array( 'status' => 503 ) );
+		$response = wp_remote_post( sprintf( 'https://api.kavenegar.com/v1/%s/sms/send.json', rawurlencode( $api_key ) ), array(
+			'timeout' => 20,
+			'body' => array( 'receptor' => $phone, 'sender' => $sender, 'message' => $message ),
+		) );
+		if ( is_wp_error( $response ) ) return new WP_Error( 'jluxe_sms_upstream', 'ارسال پیامک از کاوه‌نگار ناموفق بود.', array( 'status' => 502 ) );
+		$http = (int) wp_remote_retrieve_response_code( $response );
+		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		if ( $http >= 200 && $http < 300 && is_array( $body ) && 200 === (int) ( $body['return']['status'] ?? 0 ) ) return true;
+		return new WP_Error( 'jluxe_sms_upstream', 'کاوه‌نگار ارسال پیام را تأیید نکرد.', array( 'status' => 502 ) );
+	}
+	return new WP_Error( 'jluxe_sms_incomplete', 'ارائه‌دهندهٔ پیامک معتبر یا تنظیم‌شده نیست.', array( 'status' => 503 ) );
 }

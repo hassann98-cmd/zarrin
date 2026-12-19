@@ -1634,8 +1634,6 @@ function jluxe_sanitize_ai_assistant( array $posted, array $defaults ): array {
 	foreach ( array_keys( $defaults['tools'] ) as $key ) {
 		$tools[ $key ] = ! empty( $posted['tools'][ $key ] );
 	}
-	// A quote is an explicit, read-only pre-order workflow; direct order creation is not offered.
-	$tools['create_order_from_quote'] = false;
 	$quote_tools_enabled = ! empty( $tools['create_cart_invoice'] );
 	if ( $quote_tools_enabled ) {
 		$knowledge['products'] = true;
@@ -1710,7 +1708,7 @@ function jluxe_sanitize_ai_assistant( array $posted, array $defaults ): array {
 		'avatar_id'        => isset( $posted['avatar_id'] ) ? absint( $posted['avatar_id'] ) : 0,
 		'button_id'        => isset( $posted['button_id'] ) ? absint( $posted['button_id'] ) : 0,
 		'show_desktop'     => ! empty( $posted['show_desktop'] ),
-		'show_mobile'      => ! empty( $posted['show_mobile'] ), // legacy
+		'show_mobile'      => ! ( isset( $posted['hide_mobile_launcher'] ) ? ! empty( $posted['hide_mobile_launcher'] ) : (bool) ( $defaults['hide_mobile_launcher'] ?? false ) ), // legacy mirror
 		'hide_mobile_launcher' => isset( $posted['hide_mobile_launcher'] ) ? ! empty( $posted['hide_mobile_launcher'] ) : (bool) ( $defaults['hide_mobile_launcher'] ?? false ),
 		'provider'         => in_array( $provider, array( '', 'openai', 'anthropic', 'gapgpt', 'custom' ), true ) ? $provider : '',
 		'base_url'         => isset( $posted['base_url'] ) ? esc_url_raw( trim( (string) $posted['base_url'] ) ) : '',

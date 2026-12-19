@@ -29,5 +29,6 @@ test('announcement-bar REST updates use the canonical theme option and clear the
 
   assert.match(updater, /\$option_key\s*=\s*defined\( 'JLUXE_SETTINGS_OPTION' \) \? JLUXE_SETTINGS_OPTION : 'jluxe_theme_settings';/);
   assert.doesNotMatch(updater, /JLUXE_THEME_SETTINGS_OPTION/);
-  assert.match(updater, /update_option\( \$option_key, \$settings, false \);\s*if \( function_exists\( 'jluxe_get_theme_settings' \) \) \{\s*jluxe_get_theme_settings\( true \);\s*\}/);
+  assert.match(updater, /jluxe_update_settings_section\( 'announcement_bar', \$bar \);/);
+  assert.match(updater, /update_option\( \$option_key, \$settings, false \);/, 'the legacy fallback remains available when the standard settings writer is absent');
 });

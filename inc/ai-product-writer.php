@@ -625,26 +625,92 @@ add_action( 'wp_ajax_jluxe_ai_apply_product_content', 'jluxe_ajax_ai_apply_produ
 function jluxe_ai_writer_bulk_queue_ajax(): void {
 	$nonce = isset( $_POST['nonce'] ) && is_scalar( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['nonce'] ) ) : '';
 	if ( ! wp_verify_nonce( $nonce, JLUXE_AI_WRITER_NONCE ) || ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) ) ) wp_send_json_error( array( 'message' => 'دسترسی یا نشست معتبر نیست.' ), 403 );
-	$incoming = isset( $_POST['product_ids'] ) && is_array( $_POST['product_ids'] ) ? array_slice( array_values( array_unique( array_filter( array_map( 'absint', wp_unslash( $_POST['product_ids'] ) ) ) ) ), 0, 100 ) : array();
-	$queue = get_option( 'jluxe_ai_writer_bulk_queue', array() ); $queue = is_array( $queue ) ? array_values( array_unique( array_merge( $queue, $incoming ) ) ) : $incoming;
-	$id = (int) array_shift( $queue ); update_option( 'jluxe_ai_writer_bulk_queue', $queue, false );
-	if ( ! $id ) wp_send_json_success( array( 'done' => true, 'remaining' => count( $queue ) ) );
-	if ( ! current_user_can( 'edit_post', $id ) ) wp_send_json_success( array( 'failed' => true, 'product_id' => $id, 'message' => 'اجازهٔ ویرایش این محصول را ندارید.', 'remaining' => count( $queue ) ) );
-	$product = wc_get_product( $id ); if ( ! $product instanceof WC_Product ) wp_send_json_success( array( 'skipped' => true, 'product_id' => $id, 'remaining' => count( $queue ) ) );
-	$sections = array(); if ( '' === trim( wp_strip_all_tags( (string) $product->get_short_description() ) ) ) $sections[] = 'short_description';
-	if ( '' === trim( wp_strip_all_tags( (string) $product->get_description() ) ) ) $sections[] = 'description';
-	if ( '' === trim( (string) get_post_meta( $id, 'rank_math_title', true ) ) || '' === trim( (string) get_post_meta( $id, 'rank_math_description', true ) ) || '' === trim( (string) get_post_meta( $id, 'rank_math_focus_keyword', true ) ) ) $sections[] = 'seo';
-	if ( empty( $sections ) ) wp_send_json_success( array( 'skipped' => true, 'product_id' => $id, 'remaining' => count( $queue ) ) );
-	$generated = jluxe_ai_writer_generate_for_product( $product, array( 'sections' => $sections, 'tone' => 'luxury_trust' ) );
-	if ( is_wp_error( $generated ) ) wp_send_json_success( array( 'failed' => true, 'message' => $generated->get_error_message(), 'product_id' => $id, 'remaining' => count( $queue ) ) );
-	$data = jluxe_ai_writer_sanitize_output( is_array( $generated ) ? $generated : array() );
-	if ( in_array( 'short_description', $sections, true ) && '' !== $data['short_description'] && '' === trim( wp_strip_all_tags( (string) $product->get_short_description() ) ) ) $product->set_short_description( $data['short_description'] );
-	if ( in_array( 'description', $sections, true ) && '' !== $data['description_html'] && '' === trim( wp_strip_all_tags( (string) $product->get_description() ) ) ) $product->set_description( $data['description_html'] );
-	$product->save();
-	if ( in_array( 'seo', $sections, true ) ) { if ( '' === get_post_meta( $id, 'rank_math_title', true ) ) update_post_meta( $id, 'rank_math_title', $data['seo']['title'] ); if ( '' === get_post_meta( $id, 'rank_math_description', true ) ) update_post_meta( $id, 'rank_math_description', $data['seo']['description'] ); if ( '' === get_post_meta( $id, 'rank_math_focus_keyword', true ) ) update_post_meta( $id, 'rank_math_focus_keyword', $data['seo']['focus_keyword'] ); }
-	clean_post_cache( $id ); if ( function_exists( 'jluxe_purge_product_related_caches' ) ) jluxe_purge_product_related_caches( $id );
-	wp_send_json_success( array( 'done' => false, 'processed' => $id, 'remaining' => count( $queue ) ) );
+	if ( empty( $_POST['clear_only'] ) && isset( $_POST['sections'] ) && ( ! is_array( $_POST['sections'] ) || empty( $_POST['sections'] ) ) ) wp_send_json_error( array( 'message' => 'حداقل یک بخش را برای تکمیل انتخاب کنید.' ), 400 );
+	$lock = function_exists( 'jluxe_security_lock' ) ? jluxe_security_lock( 'ai_writer_bulk_queue', 300 ) : null;
+	if ( function_exists( 'jluxe_security_lock' ) && ! $lock ) wp_send_json_error( array( 'message' => 'صف هم‌اکنون در حال پردازش است؛ لحظه‌ای دیگر تلاش کنید.' ), 409 );
+	$response = array( 'done' => true, 'remaining' => 0 );
+	try {
+		if ( ! empty( $_POST['clear_only'] ) ) {
+			update_option( 'jluxe_ai_writer_bulk_queue', array(), false );
+			$response = array( 'done' => true, 'cleared' => true, 'remaining' => 0 );
+		} else {
+			$incoming = isset( $_POST['product_ids'] ) && is_array( $_POST['product_ids'] ) ? array_slice( array_values( array_unique( array_filter( array_map( 'absint', wp_unslash( $_POST['product_ids'] ) ) ) ) ), 0, 100 ) : array();
+			$queue = get_option( 'jluxe_ai_writer_bulk_queue', array() );
+			$queue = is_array( $queue ) ? array_values( array_unique( array_map( 'absint', $queue ) ) ) : array();
+			if ( ! empty( $_POST['reset_queue'] ) ) $queue = array();
+			$queue = array_values( array_unique( array_merge( $queue, $incoming ) ) );
+			$allowed = array( 'short_description', 'description', 'seo', 'specs', 'faq' );
+			$raw_sections = isset( $_POST['sections'] ) && is_array( $_POST['sections'] ) ? array_map( static fn( $section ): string => is_scalar( $section ) ? sanitize_key( (string) $section ) : '', wp_unslash( $_POST['sections'] ) ) : $allowed;
+			$selected = array_values( array_intersect( $allowed, array_unique( $raw_sections ) ) );
+			if ( empty( $selected ) && ! isset( $_POST['sections'] ) ) $selected = $allowed;
+			$id = (int) array_shift( $queue );
+			update_option( 'jluxe_ai_writer_bulk_queue', $queue, false );
+			if ( ! $id ) {
+				$response = array( 'done' => true, 'remaining' => 0 );
+			} elseif ( ! current_user_can( 'edit_post', $id ) ) {
+				$response = array( 'done' => empty( $queue ), 'failed' => true, 'product_id' => $id, 'message' => 'اجازهٔ ویرایش این محصول را ندارید.', 'remaining' => count( $queue ) );
+			} else {
+				$product = wc_get_product( $id );
+				if ( ! $product instanceof WC_Product ) {
+					$response = array( 'done' => empty( $queue ), 'skipped' => true, 'product_id' => $id, 'remaining' => count( $queue ) );
+				} else {
+					$missing = array();
+					if ( in_array( 'short_description', $selected, true ) && '' === trim( wp_strip_all_tags( (string) $product->get_short_description() ) ) ) $missing[] = 'short_description';
+					if ( in_array( 'description', $selected, true ) && '' === trim( wp_strip_all_tags( (string) $product->get_description() ) ) ) $missing[] = 'description';
+					if ( in_array( 'seo', $selected, true ) && ( '' === trim( (string) get_post_meta( $id, 'rank_math_title', true ) ) || '' === trim( (string) get_post_meta( $id, 'rank_math_description', true ) ) || '' === trim( (string) get_post_meta( $id, 'rank_math_focus_keyword', true ) ) ) ) $missing[] = 'seo';
+						$existing_specs = function_exists( 'jluxe_get_product_advanced_attribute_groups' ) ? (array) jluxe_get_product_advanced_attribute_groups( $id ) : array();
+						$existing_specs_present = ! empty( $existing_specs ) || ! empty( get_post_meta( $id, '_jluxe_product_advanced_attributes', true ) ) || ! empty( get_post_meta( $id, '_jluxe_product_specs_export_snapshot', true ) ) || ! empty( get_post_meta( $id, '_product_attributes', true ) ) || ! empty( get_post_meta( $id, '_boom_advanced_attributes', true ) );
+						if ( in_array( 'specs', $selected, true ) && ! $existing_specs_present ) $missing[] = 'specs';
+					$existing_faq = function_exists( 'jluxe_get_product_faq_items' ) ? (array) jluxe_get_product_faq_items( $id ) : (array) get_post_meta( $id, '_jluxe_product_faq_override_items', true );
+					if ( in_array( 'faq', $selected, true ) && empty( $existing_faq ) ) $missing[] = 'faq';
+					if ( empty( $missing ) ) {
+						$response = array( 'done' => empty( $queue ), 'skipped' => true, 'product_id' => $id, 'remaining' => count( $queue ) );
+					} else {
+						$generated = jluxe_ai_writer_generate_for_product( $product, array( 'sections' => $missing, 'tone' => 'luxury_trust' ) );
+						if ( is_wp_error( $generated ) ) {
+							$response = array( 'done' => empty( $queue ), 'failed' => true, 'message' => $generated->get_error_message(), 'product_id' => $id, 'remaining' => count( $queue ) );
+						} else {
+							$data = jluxe_ai_writer_sanitize_output( is_array( $generated ) ? $generated : array() );
+							clean_post_cache( $id );
+							$fresh_product = wc_get_product( $id );
+							if ( $fresh_product instanceof WC_Product ) $product = $fresh_product;
+							$specs_now = function_exists( 'jluxe_get_product_advanced_attribute_groups' ) ? (array) jluxe_get_product_advanced_attribute_groups( $id ) : array();
+							$specs_now = $specs_now || ! empty( get_post_meta( $id, '_jluxe_product_advanced_attributes', true ) ) || ! empty( get_post_meta( $id, '_jluxe_product_specs_export_snapshot', true ) ) || ! empty( get_post_meta( $id, '_product_attributes', true ) ) || ! empty( get_post_meta( $id, '_boom_advanced_attributes', true ) );
+							$faq_now = function_exists( 'jluxe_get_product_faq_items' ) ? (array) jluxe_get_product_faq_items( $id ) : array();
+							$faq_now = $faq_now || ! empty( get_post_meta( $id, '_jluxe_product_faq_override_items', true ) ) || ! empty( get_post_meta( $id, '_jluxe_product_faq', true ) ) || ! empty( get_post_meta( $id, '_boom_product_faq', true ) );
+							$changed = false;
+						if ( in_array( 'short_description', $missing, true ) && '' !== $data['short_description'] && '' === trim( wp_strip_all_tags( (string) $product->get_short_description() ) ) ) { $product->set_short_description( $data['short_description'] ); $changed = true; }
+						if ( in_array( 'description', $missing, true ) && '' !== $data['description_html'] && '' === trim( wp_strip_all_tags( (string) $product->get_description() ) ) ) { $product->set_description( $data['description_html'] ); $changed = true; }
+						if ( $changed ) $product->save();
+						if ( in_array( 'seo', $missing, true ) ) {
+							foreach ( array( 'rank_math_title' => $data['seo']['title'], 'rank_math_description' => $data['seo']['description'], 'rank_math_focus_keyword' => $data['seo']['focus_keyword'] ) as $meta_key => $meta_value ) {
+								if ( '' === trim( (string) get_post_meta( $id, $meta_key, true ) ) && '' !== trim( (string) $meta_value ) ) update_post_meta( $id, $meta_key, $meta_value );
+							}
+						}
+						if ( in_array( 'specs', $missing, true ) && empty( $specs_now ) && ! empty( $data['specs'] ) ) {
+							update_post_meta( $id, '_jluxe_product_advanced_attributes', $data['specs'] );
+							update_post_meta( $id, '_jluxe_product_advanced_attributes_override', '1' );
+							if ( method_exists( $product, 'update_meta_data' ) ) { $product->update_meta_data( '_jluxe_product_advanced_attributes', $data['specs'] ); $product->update_meta_data( '_jluxe_product_advanced_attributes_override', '1' ); $product->save(); }
+							if ( function_exists( 'jluxe_sync_product_specifications_to_wc_attributes' ) ) jluxe_sync_product_specifications_to_wc_attributes( $product, $data['specs'] );
+						}
+						if ( in_array( 'faq', $missing, true ) && empty( $faq_now ) && ! empty( $data['faq'] ) ) {
+							update_post_meta( $id, '_jluxe_product_faq_override_items', $data['faq'] );
+							update_post_meta( $id, '_jluxe_product_faq_override', '1' );
+						}
+						clean_post_cache( $id );
+						if ( function_exists( 'jluxe_purge_product_related_caches' ) ) jluxe_purge_product_related_caches( $id );
+						$response = array( 'done' => empty( $queue ), 'processed' => $id, 'remaining' => count( $queue ) );
+					}
+				}
+			}
+		}
+		}
+	} finally {
+		if ( is_array( $lock ) && function_exists( 'jluxe_security_unlock' ) ) jluxe_security_unlock( $lock );
+	}
+	wp_send_json_success( $response );
 }
+
 add_action( 'wp_ajax_jluxe_ai_writer_bulk_queue', 'jluxe_ai_writer_bulk_queue_ajax' );
 
 /** Count and list public products missing content or any standard Rank Math field. */
@@ -654,7 +720,9 @@ function jluxe_ai_writer_bulk_candidates( bool $count_only = false ): array|int 
 		TRIM(COALESCE(p.post_excerpt,'')) = '' OR TRIM(COALESCE(p.post_content,'')) = '' OR
 		NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} rm1 WHERE rm1.post_id=p.ID AND rm1.meta_key='rank_math_title' AND TRIM(rm1.meta_value)<>'') OR
 		NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} rm2 WHERE rm2.post_id=p.ID AND rm2.meta_key='rank_math_description' AND TRIM(rm2.meta_value)<>'') OR
-		NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} rm3 WHERE rm3.post_id=p.ID AND rm3.meta_key='rank_math_focus_keyword' AND TRIM(rm3.meta_value)<>'')
+		NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} rm3 WHERE rm3.post_id=p.ID AND rm3.meta_key='rank_math_focus_keyword' AND TRIM(rm3.meta_value)<>'') OR
+		(NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} sm WHERE sm.post_id=p.ID AND sm.meta_key='_jluxe_product_advanced_attributes' AND sm.meta_value NOT IN ('','a:0:{}')) AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} se WHERE se.post_id=p.ID AND se.meta_key='_jluxe_product_specs_export_snapshot' AND se.meta_value NOT IN ('','a:0:{}','[]','{}')) AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} wa WHERE wa.post_id=p.ID AND wa.meta_key='_product_attributes' AND wa.meta_value NOT IN ('','a:0:{}'))) OR
+		(NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} fm WHERE fm.post_id=p.ID AND fm.meta_key='_jluxe_product_faq_override_items' AND fm.meta_value NOT IN ('','a:0:{}')) AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} fl WHERE fl.post_id=p.ID AND fl.meta_key='_jluxe_product_faq' AND fl.meta_value NOT IN ('','a:0:{}')) AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} fb WHERE fb.post_id=p.ID AND fb.meta_key='_boom_product_faq' AND fb.meta_value NOT IN ('','a:0:{}')))
 	)";
 	if ( $count_only ) return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} p WHERE {$condition}" );
 	return array_map( 'intval', (array) $wpdb->get_col( "SELECT p.ID FROM {$wpdb->posts} p WHERE {$condition} ORDER BY p.ID ASC" ) );
@@ -672,7 +740,15 @@ function jluxe_ai_writer_render_bulk_page(): void {
 		<div style="max-width:820px;background:#fff;border:1px solid #dcdcde;border-radius:12px;padding:22px;margin-top:18px">
 			<p>محصولات منتشرشده‌ای که توضیح کوتاه، توضیحات کامل یا یکی از متادیتاهای استاندارد Rank Math آن‌ها ناقص است شناسایی می‌شوند. تولید بر پایهٔ اطلاعات واقعی هر محصول انجام می‌شود و هر درخواست فقط یک محصول را پردازش می‌کند.</p>
 			<p><strong>محصولات ناقص: <span id="jluxe-ai-bulk-total"><?php echo esc_html( number_format_i18n( $count ) ); ?></span></strong></p>
+			<fieldset style="margin:16px 0"><legend><strong>بخش‌های تکمیل‌شونده</strong></legend>
+				<label><input type="checkbox" name="jluxe-ai-bulk-sections[]" value="short_description" checked> توضیح کوتاه</label> &nbsp;
+				<label><input type="checkbox" name="jluxe-ai-bulk-sections[]" value="description" checked> توضیحات کامل</label> &nbsp;
+				<label><input type="checkbox" name="jluxe-ai-bulk-sections[]" value="seo" checked> سئوی Rank Math</label> &nbsp;
+				<label><input type="checkbox" name="jluxe-ai-bulk-sections[]" value="specs" checked> مشخصات فنی</label> &nbsp;
+				<label><input type="checkbox" name="jluxe-ai-bulk-sections[]" value="faq" checked> FAQ</label>
+			</fieldset>
 			<button type="button" class="button button-primary button-hero" id="jluxe-ai-bulk-start" <?php disabled( 0 === $count ); ?>>تکمیل دسته‌ای محصولات ناقص با هوش مصنوعی</button>
+			<button type="button" class="button" id="jluxe-ai-bulk-stop">توقف و پاک‌سازی صف</button>
 			<p id="jluxe-ai-bulk-progress" role="status" aria-live="polite" style="margin-top:14px"></p>
 		</div>
 	</div>

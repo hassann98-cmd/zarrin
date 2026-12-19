@@ -87,6 +87,7 @@ function jluxe_settings_nav_groups(): array {
 			array( 'jluxe-ai-assistant#jluxe-sec-ai-model', 'تنظیمات دستیار و مدل AI', 'admin-site-alt3', 'اتصال API، انتخاب مدل، پایگاه دانش و ظاهر چت‌بات فروشگاهی.' ),
 			array( 'jluxe-ai-comments', 'مدیریت خودکار دیدگاه (AI)', 'admin-comments', 'خلاصه‌سازی نظرات و پاسخ هوشمند خودکار به دیدگاه‌های مشتریان.' ),
 			array( 'jluxe-ai-tickets', 'گزارش‌های دستیار', 'feedback', 'پیگیری پیام‌ها و درخواست‌های پشتیبانی ارسالی از دستیار.' ),
+			array( 'wp:edit.php?post_type=product&page=jluxe-ai-bulk-writer', 'تکمیل دسته‌ای محصولات AI', 'edit', 'تولید ایمن و مرحله‌ای توضیحات، سئو، مشخصات و FAQ محصولات ناقص.' ),
 		),
 		'سئو، GEO و ابزارهای فنی' => array(
 			array( 'jluxe-advanced#jluxe-sec-seo', 'سئو و جئو (Rank Math & AI)', 'search', 'همگام‌سازی Rank Math PRO، فایل /llms.txt، Alt تصاویر و اسکیما.' ),

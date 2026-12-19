@@ -182,9 +182,8 @@ function jluxe_rest_update_announcement_bar( WP_REST_Request $request ): WP_REST
 	if ( ! is_array( $settings ) ) {
 		$settings = array();
 	}
-	$bar = isset( $settings['announcement_bar'] ) && is_array( $settings['announcement_bar'] )
-		? $settings['announcement_bar']
-		: array();
+	$theme_settings = function_exists( 'jluxe_get_theme_settings' ) ? jluxe_get_theme_settings() : $settings;
+	$bar = is_array( $theme_settings['announcement_bar'] ?? null ) ? $theme_settings['announcement_bar'] : ( is_array( $settings['announcement_bar'] ?? null ) ? $settings['announcement_bar'] : array() );
 
 	if ( array_key_exists( 'enabled', $params ) ) {
 		$bar['enabled'] = ! empty( $params['enabled'] );
@@ -205,14 +204,12 @@ function jluxe_rest_update_announcement_bar( WP_REST_Request $request ): WP_REST
 		$bar['ticker_messages'] = sanitize_textarea_field( (string) $params['ticker_messages'] );
 	}
 
-	$settings['announcement_bar'] = $bar;
-	update_option( $option_key, $settings, false );
-	if ( function_exists( 'jluxe_get_theme_settings' ) ) {
-		jluxe_get_theme_settings( true );
-	}
-
-	if ( function_exists( 'jluxe_store_closure_purge_caches' ) ) {
-		jluxe_store_closure_purge_caches();
+	if ( function_exists( 'jluxe_update_settings_section' ) ) {
+		jluxe_update_settings_section( 'announcement_bar', $bar );
+	} else {
+		$settings['announcement_bar'] = $bar;
+		update_option( $option_key, $settings, false );
+		if ( function_exists( 'jluxe_get_theme_settings' ) ) jluxe_get_theme_settings( true );
 	}
 
 	return jluxe_rest_get_announcement_bar();

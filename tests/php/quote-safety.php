@@ -14,12 +14,12 @@ function jluxe_quote_safety_check( bool $condition, string $message ): void {
 
 $ai_defaults = jluxe_theme_settings_defaults()['ai_assistant'];
 jluxe_quote_safety_check( false === $ai_defaults['tools']['create_cart_invoice'], 'proforma invoice tool defaults to disabled' );
-jluxe_quote_safety_check( false === $ai_defaults['tools']['create_order_from_quote'], 'direct order-from-quote tool defaults to disabled' );
+jluxe_quote_safety_check( ! array_key_exists( 'create_order_from_quote', $ai_defaults['tools'] ), 'retired direct order-from-quote tool is absent from defaults' );
 
 $legacy_ai = $ai_defaults;
 $legacy_ai['tools']['create_order_from_quote'] = true;
-$effective_tools = jluxe_ai_effective_tools( $legacy_ai );
-jluxe_quote_safety_check( false === $effective_tools['create_order_from_quote'], 'legacy settings cannot enable direct order creation' );
+$migrated_legacy = jluxe_migrate_settings_v33( array( 'ai_assistant' => $legacy_ai ) );
+jluxe_quote_safety_check( ! isset( $migrated_legacy['ai_assistant']['tools']['create_order_from_quote'] ), 'version 33 migration removes the legacy direct order tool from saved settings' );
 jluxe_quote_safety_check( ! isset( jluxe_ai_tool_specs( array( 'create_order_from_quote' => true ) )['create_order_from_quote'] ), 'direct order tool is never exposed to the AI provider' );
 jluxe_quote_safety_check(
 	isset( jluxe_ai_execute_tool( 'create_order_from_quote', array(), array( 'create_order_from_quote' => true ), true )['error'] ),
@@ -48,11 +48,11 @@ jluxe_quote_safety_check(
 );
 
 $posted_ai = jluxe_sanitize_ai_assistant(
-	array( 'tools' => array( 'create_cart_invoice' => '1', 'create_order_from_quote' => '1' ) ),
+	array( 'tools' => array( 'create_cart_invoice' => '1' ) ),
 	$ai_defaults
 );
 jluxe_quote_safety_check(
-	true === $posted_ai['tools']['create_cart_invoice'] && false === $posted_ai['tools']['create_order_from_quote'],
+	true === $posted_ai['tools']['create_cart_invoice'] && ! array_key_exists( 'create_order_from_quote', $posted_ai['tools'] ),
 	'settings save allows opt-in quoting but always disables direct order creation'
 );
 jluxe_quote_safety_check(
@@ -60,8 +60,8 @@ jluxe_quote_safety_check(
 	'legacy settings migration does not silently enable quoting'
 );
 jluxe_quote_safety_check(
-	false === jluxe_migrate_settings_v27( array( 'ai_assistant' => array( 'tools' => array() ) ) )['ai_assistant']['tools']['create_order_from_quote'],
-	'legacy settings migration does not silently enable order creation'
+	! isset( jluxe_migrate_settings_v33( array( 'ai_assistant' => array( 'tools' => array( 'create_order_from_quote' => true ) ) ) )['ai_assistant']['tools']['create_order_from_quote'] ),
+	'legacy settings migration removes direct order creation'
 );
 
 $prompt = jluxe_ai_product_copy_rule();

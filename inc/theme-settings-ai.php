@@ -27,6 +27,9 @@ function jluxe_render_ai_assistant_page(): void {
 			$status = 'reset';
 		} else {
 			$defaults = jluxe_theme_settings_defaults();
+			if ( isset( $_POST['ai_assistant'] ) && ! is_array( $_POST['ai_assistant'] ) ) {
+				$status = 'error';
+			} else {
 			$posted   = wp_unslash( $_POST['ai_assistant'] ?? array() );
 			$clean    = jluxe_sanitize_ai_assistant( $posted, $defaults['ai_assistant'] );
 			// همان autofill گاهی نامِ کاربریِ وردپرس را هم در فیلدِ متنیِ قبل از
@@ -44,6 +47,7 @@ function jluxe_render_ai_assistant_page(): void {
 			// توضیح در inc/theme-settings-secrets.php.
 			$warnings[] = jluxe_apply_posted_secret( 'ai_api_key', jluxe_get_ai_api_key(), 'jluxe_set_ai_api_key', 'کلید API' );
 			$status = 'saved';
+			}
 		}
 	}
 
@@ -626,6 +630,7 @@ function jluxe_extract_ai_messages( WP_REST_Request $request ): array {
 }
 
 function jluxe_prepare_ai_request_context( WP_REST_Request $request ) {
+	$GLOBALS['jluxe_ai_active_quote_token'] = '';
 	$settings = jluxe_get_theme_settings()['ai_assistant'];
 	$api_key  = jluxe_get_ai_api_key();
 
@@ -952,25 +957,6 @@ function jluxe_ai_default_system_prompt( array $settings ): string {
 		. '- ' . jluxe_ai_injection_rule();
 
 	return implode( "\n\n", $lines );
-}
-
-/**
- * فقط داده‌ی واقعی از WooCommerce/دیتابیس — بر اساس منابع فعال‌شده در
- * تنظیمات. هیچ محتوای فرضی/mock تولید نمی‌شه. (جستجوی محصول بر اساس متن
- * پیام کاربر دیگه این‌جا انجام نمی‌شه — اون کار حالا با ابزار
- * search_products/get_product_info به‌صورت دقیق‌تر و لحظه‌ای انجام می‌شه.)
- */
-function jluxe_build_ai_context( array $knowledge ): string {
-	$parts = array();
-
-	if ( ! empty( $knowledge['categories'] ) && class_exists( 'WooCommerce' ) ) {
-		$cats = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => true, 'number' => 15 ) );
-		if ( ! is_wp_error( $cats ) && ! empty( $cats ) ) {
-			$parts[] = 'دسته‌بندی‌های فروشگاه: ' . implode( '، ', wp_list_pluck( $cats, 'name' ) );
-		}
-	}
-
-	return implode( "\n\n", $parts );
 }
 
 // =====================================================================
@@ -3061,6 +3047,29 @@ function jluxe_ai_tool_create_cart_invoice( array $args ): array {
 	return $out;
 }
 
+/** Prune a bounded batch of expired durable quote options. */
+function jluxe_ai_cleanup_expired_quotes(): int {
+	global $wpdb;
+	if ( ! isset( $wpdb->options ) || ! method_exists( $wpdb, 'prepare' ) || ! method_exists( $wpdb, 'get_results' ) ) return 0;
+	$prefix = 'jluxe_ai_q_';
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id ASC LIMIT 500", ( method_exists( $wpdb, 'esc_like' ) ? $wpdb->esc_like( $prefix ) : addcslashes( $prefix, '_%\\' ) ) . '%' ) );
+	$deleted = 0;
+	foreach ( (array) $rows as $row ) {
+		$name = is_object( $row ) ? (string) ( $row->option_name ?? '' ) : (string) ( $row['option_name'] ?? '' );
+		$value = is_object( $row ) ? maybe_unserialize( $row->option_value ?? '' ) : maybe_unserialize( $row['option_value'] ?? '' );
+		if ( 0 !== strpos( $name, $prefix ) || ! is_array( $value ) || (int) ( $value['_expires'] ?? 0 ) >= time() ) continue;
+		delete_option( $name );
+		delete_transient( $name );
+		++$deleted;
+	}
+	return $deleted;
+}
+function jluxe_ai_schedule_quote_cleanup(): void {
+	if ( ! wp_next_scheduled( 'jluxe_ai_cleanup_expired_quotes' ) ) wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'jluxe_ai_cleanup_expired_quotes' );
+}
+add_action( 'init', 'jluxe_ai_schedule_quote_cleanup', 20 );
+add_action( 'jluxe_ai_cleanup_expired_quotes', 'jluxe_ai_cleanup_expired_quotes' );
+
 /** Durable quote persistence (48 hours) with transient fallback. */
 function jluxe_ai_quote_get( string $token ) {
 	$key = 'jluxe_ai_q_' . $token;
@@ -3379,100 +3388,6 @@ function jluxe_ai_tool_get_payment_options(): array {
 			'آدرس کامل و کد پستی (در صورت ارسال پستی)',
 		),
 	);
-}
-
-/** Map Persian Iranian province name to WooCommerce 'IR' state code cleanly. */
-function jluxe_ai_resolve_iran_state_code( string $province_input ): string {
-	$norm = jluxe_ai_normalize_variation_text( $province_input );
-	if ( '' === $norm ) {
-		return '';
-	}
-	$norm            = preg_replace( '/^(?:استان|province)\s+/u', '', $norm );
-	$states          = ( function_exists( 'WC' ) && WC()->countries ) ? (array) WC()->countries->get_states( 'IR' ) : array();
-	$fallback_states = array(
-		'THR' => 'تهران', 'ABZ' => 'البرز', 'EAZ' => 'آذربایجان شرقی', 'WAZ' => 'آذربایجان غربی',
-		'ADL' => 'اردبیل', 'ESF' => 'اصفهان', 'ILM' => 'ایلام', 'BHR' => 'بوشهر',
-		'CHB' => 'چهارمحال و بختیاری', 'KHZ' => 'خوزستان', 'FRS' => 'فارس', 'GZN' => 'قزوین',
-		'GIL' => 'گیلان', 'GLS' => 'گلستان', 'LRS' => 'لرستان', 'MKZ' => 'مرکزی',
-		'MZN' => 'مازندران', 'HRZ' => 'هرمزگان', 'HDN' => 'همدان', 'YZD' => 'یزد',
-		'KRH' => 'کرمانشاه', 'KRN' => 'کرمان', 'KRD' => 'کردستان', 'KBD' => 'کهگیلویه و بویراحمد',
-		'SKH' => 'خراسان جنوبی', 'RKH' => 'خراسان رضوی', 'NKH' => 'خراسان شمالی', 'SMN' => 'سمنان',
-		'SBN' => 'سیستان و بلوچستان', 'ZJN' => 'زنجان', 'QHM' => 'قم',
-	);
-	$candidates = ! empty( $states ) ? $states : $fallback_states;
-	$upper_in   = strtoupper( trim( $province_input ) );
-	if ( isset( $candidates[ $upper_in ] ) ) {
-		return $upper_in;
-	}
-	foreach ( $candidates as $code => $label ) {
-		$norm_label = jluxe_ai_normalize_variation_text( (string) $label );
-		if ( $norm_label === $norm || ( '' !== $norm && false !== strpos( $norm_label, $norm ) ) ) {
-			return (string) $code;
-		}
-	}
-	return '';
-}
-
-/** Calculate real WooCommerce shipping rates for destination without mutating live visitor cart. */
-function jluxe_ai_calculate_shipping_rates_for_destination( array $ready_items, string $state_code, string $city, string $address, string $postcode ): array {
-	if ( ! function_exists( 'WC' ) || ! WC()->shipping() ) {
-		return array();
-	}
-	$contents      = array();
-	$contents_cost = 0.0;
-	foreach ( $ready_items as $idx => $entry ) {
-		/** @var WC_Product $target */
-		$target = $entry['target'];
-		$qty    = (int) $entry['qty'];
-		if ( ! $target->needs_shipping() ) {
-			continue;
-		}
-		$line_price     = (float) wc_get_price_excluding_tax( $target, array( 'qty' => $qty ) );
-		$contents_cost += $line_price;
-		$contents[ 'item_' . $idx ] = array(
-			'product_id'    => $entry['pid'],
-			'variation_id'  => $entry['vid'],
-			'variation'     => $entry['var'],
-			'quantity'      => $qty,
-			'line_total'    => $line_price,
-			'line_subtotal' => $line_price,
-			'data'          => $target,
-		);
-	}
-	if ( empty( $contents ) ) {
-		return array();
-	}
-	$package = array(
-		'contents'        => $contents,
-		'contents_cost'   => $contents_cost,
-		'applied_coupons' => array(),
-		'user'            => array( 'ID' => get_current_user_id() ),
-		'destination'     => array(
-			'country'   => 'IR',
-			'state'     => $state_code,
-			'postcode'  => $postcode,
-			'city'      => $city,
-			'address'   => $address,
-			'address_1' => $address,
-		),
-	);
-	$calculated = WC()->shipping()->calculate_shipping_for_package( $package );
-	$rates      = is_array( $calculated['rates'] ?? null ) ? $calculated['rates'] : array();
-	$out        = array();
-	foreach ( $rates as $rate_id => $rate ) {
-		if ( ! is_object( $rate ) || ! method_exists( $rate, 'get_cost' ) ) {
-			continue;
-		}
-		$cost                     = (float) $rate->get_cost();
-		$out[ (string) $rate_id ] = array(
-			'rate'           => $rate,
-			'id'             => (string) $rate_id,
-			'label'          => wp_strip_all_tags( (string) $rate->get_label() ),
-			'cost'           => $cost,
-			'cost_formatted' => $cost > 0 ? jluxe_ai_price_label( $cost ) : 'رایگان',
-		);
-	}
-	return $out;
 }
 
 /** Tool: attach verified customer Card-to-Card transfer tracking info onto matching on-hold/pending WooCommerce order. */

@@ -629,6 +629,7 @@ class FakeWpdb {
  }
  function get_results($prepared,$output=null){
   [$sql,$args]=unserialize($prepared);
+  if(strpos($sql,'SELECT option_name, option_value FROM wp_options')===0){$rows=[];foreach($GLOBALS['options']??[] as $name=>$value){if(strpos((string)$name,'jluxe_ai_q_')===0)$rows[]=['option_name'=>$name,'option_value'=>maybe_serialize($value)];}return array_slice($rows,0,500);}
   if(strpos($sql,'SELECT id, phone_cipher FROM wp_jluxe_stock_alerts')===0){
    if(!empty($GLOBALS['stock_alert_db_error']))return null;
    $rows=[];foreach($GLOBALS['stock_alert_rows']??[] as $row){if($row['product_id']===(int)$args[0]&&$row['variation_id']===(int)$args[1]&&$row['notification_sent_at']===null){$rows[]=['id'=>$row['id'],'phone_cipher'=>$row['phone_cipher']];if(count($rows)>=100)break;}}

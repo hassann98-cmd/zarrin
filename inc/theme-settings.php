@@ -15,7 +15,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLUXE_SETTINGS_OPTION = 'jluxe_theme_settings';
-const JLUXE_SETTINGS_VERSION = 32;
+const JLUXE_SETTINGS_VERSION = 33;
 
 /**
  * مهاجرت سبک: گزینه‌های اختصاصی پوسته لازم نیست در alloptions لود شوند.
@@ -1080,7 +1080,7 @@ function jluxe_theme_settings_defaults(): array {
 			'avatar_id'        => 0,
 			'button_id'        => 0,
 			'show_desktop'     => true,
-			'show_mobile'      => true, // legacy
+			'show_mobile'      => true, // legacy mirror; kept for older integrations
 			'hide_mobile_launcher' => false, // R96 — launcher موبایل پیش‌فرض دیده می‌شود؛ مخفی‌سازی اختیاری است.
 			'provider'         => '', // '' یعنی هنوز پیکربندی نشده — قصداً بدون مقدار پیش‌فرض ساختگی.
 			'base_url'         => '', // خالی = آدرس رسمی provider؛ برای providerهای سازگار با OpenAI (مثلاً پروکسی داخلی) قابل بازنویسیه.
@@ -1123,7 +1123,6 @@ function jluxe_theme_settings_defaults(): array {
 				'search_site_content'  => true, // R94 — جستجو در برگه‌ها/راهنماها/FAQ سایت.
 				'create_cart_invoice'         => false, // فقط پس از درخواست صریح مشتری و فعال‌سازی آگاهانه مدیر.
 				'get_payment_options'         => true, // دریافت روش‌های پرداخت فعال، شماره کارت‌به‌کارت و فیلدهای ارسال.
-				'create_order_from_quote'     => false, // ثبت سفارش از پیش‌فاکتور مجاز نیست.
 				'submit_card_to_card_tracking' => true, // ثبت شماره پیگیری / ۴ رقم آخر کارت واریزی مشتری روی سفارش.
 			),
 			// ویجت‌های تصویری‌ای که دستیار مجازه در جواب رندر کنه (کارت محصول،
@@ -1482,7 +1481,6 @@ function jluxe_get_theme_settings( bool $refresh = false ): array {
 	$cached = jluxe_array_merge_deep( jluxe_theme_settings_defaults(), $stored );
 	// Keep quote creation opt-in, normalize its catalog dependencies, and never
 	// expose direct order creation from a quote.
-	$cached['ai_assistant']['tools']['create_order_from_quote'] = false;
 	$quote_tools_enabled = ! empty( $cached['ai_assistant']['tools']['create_cart_invoice'] );
 	if ( $quote_tools_enabled ) {
 		$cached['ai_assistant']['knowledge']['products'] = true;
@@ -2714,9 +2712,6 @@ function jluxe_migrate_settings_v27( array $settings ): array {
 				$settings['ai_assistant']['tools'][ $new_tool ] = true;
 			}
 		}
-		if ( ! array_key_exists( 'create_order_from_quote', $settings['ai_assistant']['tools'] ) ) {
-			$settings['ai_assistant']['tools']['create_order_from_quote'] = false;
-		}
 		$current_qr = is_array( $settings['ai_assistant']['quick_replies'] ?? null ) ? $settings['ai_assistant']['quick_replies'] : array();
 		$cleaned_qr = array();
 		$has_invoice_chip = false;
@@ -2838,6 +2833,13 @@ function jluxe_migrate_settings_v32( array $settings ): array {
 	return $settings;
 }
 
+function jluxe_migrate_settings_v33( array $settings ): array {
+	if ( isset( $settings['ai_assistant']['tools'] ) && is_array( $settings['ai_assistant']['tools'] ) ) {
+		unset( $settings['ai_assistant']['tools']['create_order_from_quote'] );
+	}
+	return $settings;
+}
+
 function jluxe_migrate_settings_to_current_version( array $settings, int $stored_version ): array {
 	$migrations = array(
 		2 => 'jluxe_migrate_settings_v2',
@@ -2871,6 +2873,7 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
 		30 => 'jluxe_migrate_settings_v30',
 		31 => 'jluxe_migrate_settings_v31',
 		32 => 'jluxe_migrate_settings_v32',
+		33 => 'jluxe_migrate_settings_v33',
 	);
 	foreach ( $migrations as $target_version => $migration ) {
 		if ( $stored_version < $target_version ) {
@@ -2887,14 +2890,6 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
  * پیاده‌سازی کنه؛ فقط روی همون jluxe_get_theme_settings() / jluxe_update_settings_section()
  * (در theme-settings-admin.php) که از قبل منبع واقعیِ خواندن/نوشتن هستن لفاف می‌کشه.
  */
-
-/**
- * کل درخت تنظیمات (alias صریح روی jluxe_get_theme_settings برای هم‌خوانی
- * با نام‌گذاری خواسته‌شده — چیز جدیدی محاسبه نمی‌کنه).
- */
-function jluxe_get_settings(): array {
-	return jluxe_get_theme_settings();
-}
 
 /**
  * یک مقدار تکی با مسیر نقطه‌دار، مثل jluxe_get_setting('header.sticky')
@@ -2936,25 +2931,6 @@ add_filter( 'body_class', 'jluxe_visual_design_body_classes', 20, 1 );
  */
 function jluxe_update_setting( string $section_key, array $sanitized_section_value ): void {
 	jluxe_update_settings_section( $section_key, $sanitized_section_value );
-}
-
-/**
- * بازگردانی یک بخش به مقدار پیش‌فرض (یا کل تنظیمات وقتی $section null باشه).
- * از همون jluxe_theme_settings_defaults() که همه‌جای پروژه منبع پیش‌فرض‌هاست
- * استفاده می‌کنه — چیزی جداگانه تعریف نمی‌کنه.
- */
-function jluxe_reset_settings( ?string $section = null ): bool {
-	$defaults = jluxe_theme_settings_defaults();
-	if ( null === $section ) {
-		delete_option( JLUXE_SETTINGS_OPTION );
-		wp_cache_delete( 'alloptions', 'options' );
-		return true;
-	}
-	if ( ! array_key_exists( $section, $defaults ) ) {
-		return false;
-	}
-	jluxe_update_settings_section( $section, $defaults[ $section ] );
-	return true;
 }
 
 /**
@@ -4630,7 +4606,7 @@ function jluxe_get_ai_public_settings(): array {
 		'avatarUrl'          => $ai['avatar_id'] ? wp_get_attachment_image_url( (int) $ai['avatar_id'], 'thumbnail' ) : '',
 		'buttonUrl'          => $ai['button_id'] ? wp_get_attachment_image_url( (int) $ai['button_id'], 'thumbnail' ) : '',
 		'showDesktop'        => (bool) $ai['show_desktop'],
-		'showMobile'         => (bool) $ai['show_mobile'], // legacy
+		'showMobile'         => ! $hide_mobile_launcher, // legacy mirror of the current launcher visibility
 		'hideMobileLauncher' => $hide_mobile_launcher,
 		// Floating launcher stays out of the cart/category UI; explicit support links can still open chat.
 		'hideLauncherOnPage' => ( function_exists( 'is_cart' ) && is_cart() ) || ( function_exists( 'is_product_category' ) && is_product_category() ),

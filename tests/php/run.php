@@ -2672,7 +2672,7 @@ $r30_defaults = jluxe_theme_settings_defaults();
 $r30_legacy_default = jluxe_migrate_settings_v30( array( 'seo' => array( 'schema_currency_irr' => false, 'schema_currency_irr_explicit' => false ) ) );
 $r30_explicit_off = jluxe_migrate_settings_v30( array( 'seo' => array( 'schema_currency_irr' => false, 'schema_currency_irr_explicit' => true ) ) );
 $r30_sanitized_seo = jluxe_sanitize_seo( array( 'return_policy_days' => 120, 'torob_emalls_meta_enabled' => '1' ), $r30_defaults['seo'] );
-check( 32 === JLUXE_SETTINGS_VERSION && true === $r30_defaults['seo']['schema_currency_irr'] && 7 === $r30_defaults['seo']['return_policy_days'] && true === $r30_defaults['seo']['torob_emalls_meta_enabled'], 'R185.56 SEO defaults enable IRR, seven-day return policy and Iranian marketplace metadata under settings v30' );
+check( 33 === JLUXE_SETTINGS_VERSION && true === $r30_defaults['seo']['schema_currency_irr'] && 7 === $r30_defaults['seo']['return_policy_days'] && true === $r30_defaults['seo']['torob_emalls_meta_enabled'], 'R185.56 SEO defaults enable IRR, seven-day return policy and Iranian marketplace metadata under settings v30' );
 check( true === $r30_legacy_default['seo']['schema_currency_irr'] && false === $r30_explicit_off['seo']['schema_currency_irr'] && 90 === $r30_sanitized_seo['return_policy_days'] && true === $r30_sanitized_seo['torob_emalls_meta_enabled'], 'R185.56 v30 migration upgrades legacy defaults but retains an explicitly saved IRR opt-out and clamps policy days' );
 $r31_defaults = jluxe_theme_settings_defaults();
 $r31_migrated = jluxe_migrate_settings_v31( array( 'cart_checkout' => array( 'copy' => array( 'checkout_step_shipping' => 'تکمیل اطلاعات و پرداخت', 'checkout_back_button' => 'بازگشت', 'checkout_step_cart' => 'عنوان دلخواه' ) ) ) );
@@ -2684,9 +2684,15 @@ $r32_defaults = jluxe_theme_settings_defaults();
 $r32_legacy = jluxe_migrate_settings_v32( array( 'shop' => array( 'out_of_stock_last' => true ) ) );
 $r32_explicit = jluxe_migrate_settings_v32( array( 'shop' => array( 'hide_out_of_stock_price' => true, 'hide_out_of_stock_variations' => true ) ) );
 $r32_sanitized = jluxe_sanitize_shop( array( 'hide_out_of_stock_price' => '1' ), $r32_defaults['shop'] );
-check( 32 === JLUXE_SETTINGS_VERSION && false === $r32_defaults['shop']['hide_out_of_stock_price'] && false === $r32_defaults['shop']['hide_out_of_stock_variations'], 'R32 both out-of-stock visibility settings default off' );
+check( 33 === JLUXE_SETTINGS_VERSION && false === $r32_defaults['shop']['hide_out_of_stock_price'] && false === $r32_defaults['shop']['hide_out_of_stock_variations'], 'R32 both out-of-stock visibility settings default off' );
 check( false === $r32_legacy['shop']['hide_out_of_stock_price'] && false === $r32_legacy['shop']['hide_out_of_stock_variations'] && true === $r32_explicit['shop']['hide_out_of_stock_price'] && true === $r32_explicit['shop']['hide_out_of_stock_variations'], 'R32 migration initializes missing flags without overwriting saved choices' );
 check( true === $r32_sanitized['hide_out_of_stock_price'] && false === $r32_sanitized['hide_out_of_stock_variations'], 'R32 shop sanitizer accepts checked setting and clears an unchecked checkbox' );
+$r101_migration = jluxe_migrate_settings_v33( array( 'ai_assistant' => array( 'tools' => array( 'create_order_from_quote' => true, 'create_cart_invoice' => true ) ) ) );
+check( 33 === JLUXE_SETTINGS_VERSION && ! isset( $r101_migration['ai_assistant']['tools']['create_order_from_quote'] ) && true === $r101_migration['ai_assistant']['tools']['create_cart_invoice'], 'R1.8.101 settings migration removes only the retired direct-order AI tool' );
+$r101_ai_defaults = jluxe_theme_settings_defaults()['ai_assistant'];
+$r101_ai_clean = jluxe_sanitize_ai_assistant( array( 'hide_mobile_launcher' => '1' ), $r101_ai_defaults );
+$r101_ai_visible = jluxe_sanitize_ai_assistant( array(), $r101_ai_defaults );
+check( false === $r101_ai_clean['show_mobile'] && true === $r101_ai_visible['show_mobile'] && ! array_key_exists( 'create_order_from_quote', $r101_ai_clean['tools'] ), 'R1.8.101 assistant sanitizer mirrors mobile launcher visibility and omits retired settings fields' );
 $r32_woo_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/product-single.php' );
 $r32_hooks_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/hooks.php' );
 $r32_card_source = (string) file_get_contents( ABSPATH . 'woocommerce/content-product.php' );
@@ -4401,31 +4407,7 @@ $r360_old_post = $_POST;
 $r360_draft_option = $GLOBALS['options'][JLUXE_VISUAL_BUILDER_DRAFT_OPTION] ?? null;
 $r360_live_option = $GLOBALS['options'][JLUXE_SETTINGS_OPTION] ?? null;
 unset( $GLOBALS['options'][JLUXE_VISUAL_BUILDER_DRAFT_OPTION] );
-ob_start();
-jluxe_render_visual_builder_legacy_page();
-$r360_builder_html = (string) ob_get_clean();
-check(
-	count( jluxe_homepage_section_types() ) === count( jluxe_visual_builder_section_types() ) &&
-	false !== strpos( $r360_builder_html, 'صفحه‌ساز بصری' ) &&
-	false !== strpos( $r360_builder_html, 'name="homepage[sections][0][type]"' ) &&
-		count( jluxe_homepage_section_types() ) === substr_count( $r360_builder_html, 'data-hb-template=' ) &&
-		false !== strpos( $r360_builder_html, 'data-hb-template="cta"' ) &&
-		false !== strpos( $r360_builder_html, 'متنِ دکمه' ) &&
-		false !== strpos( $r360_builder_html, 'name="homepage[mobile_category_swipe_hint_enabled]"' ) &&
-		false !== strpos( $r360_builder_html, 'data-jvb-preview-frame' ) &&
-		false !== strpos( $r360_builder_html, 'data-jvb-preview-drop-overlay' ) &&
-		5 === substr_count( $r360_builder_html, 'data-jvb-tab=' ) &&
-		false !== strpos( $r360_builder_html, 'data-jvb-tab="settings"' ) &&
-		false !== strpos( $r360_builder_html, 'data-jvb-tab="history"' ) &&
-		false !== strpos( $r360_builder_html, 'data-jvb-panel="page"' ) &&
-		false !== strpos( $r360_builder_html, 'data-jvb-undo' ) &&
-		false !== strpos( $r360_builder_html, 'data-jvb-redo' ) &&
-		false !== strpos( $r360_builder_html, 'پیش‌نمایش خصوصی و زنده است' ) &&
-	false === strpos( $r360_builder_html, 'id="jluxe-homepage-form"' ) &&
-	! array_key_exists( JLUXE_VISUAL_BUILDER_DRAFT_OPTION, $GLOBALS['options'] ) &&
-	( $r360_live_option === ( $GLOBALS['options'][JLUXE_SETTINGS_OPTION] ?? null ) ),
-	'R361 the independent visual builder renders all native section templates on a separate screen without writing either the draft or active homepage on first view'
-);
+check( count( jluxe_homepage_section_types() ) === count( jluxe_visual_builder_section_types() ) && ! function_exists( 'jluxe_render_visual_builder_legacy_page' ), 'R361 the retired duplicate visual-builder renderer is removed while shared section types remain aligned' );
 $_POST['homepage'] = array(
 	'sections_present' => '1',
 	'mobile_category_swipe_hint_enabled' => '0',
@@ -4514,22 +4496,6 @@ check(
 	'R361 anonymous, unauthorized, invalid-nonce, or non-home requests keep the published settings'
 );
 $GLOBALS['valid_wp_nonce'] = true;
-ob_start();
-jluxe_render_visual_builder_legacy_page();
-$r361_saved_preview_html = (string) ob_get_clean();
-check(
-	false !== strpos( $r361_saved_preview_html, 'data-preview-kind="draft"' ) &&
-	false !== strpos( $r361_saved_preview_html, 'data-jvb-preview-frame src="about:blank"' ) &&
-	false !== strpos( $r361_saved_preview_html, 'data-jvb-open-preview href="#" aria-disabled="true" tabindex="-1"' ) &&
-	false === strpos( $r361_saved_preview_html, 'data-src=' ) &&
-	false === strpos( $r361_saved_preview_html, 'data-preview-url=' ) &&
-	false === strpos( $r361_saved_preview_html, 'jluxe_builder_preview=draft' ) &&
-	false === strpos( $r361_saved_preview_html, 'jvb_nonce=nonce-jluxe_visual_builder_preview' ) &&
-	false !== strpos( $r361_saved_preview_html, 'بازدیدکنندگان تا زمان انتشار همان صفحهٔ فعلی را می‌بینند' ) &&
-	false !== strpos( $r361_saved_preview_html, 'data-jvb-preview-status' ),
-	'R370 the builder keeps one blank-until-ready preview iframe, removes duplicate URL markup, and enables its private-preview link only after AJAX returns a current snapshot'
-);
-
 $r361_live_preview_prefix = jluxe_visual_builder_live_preview_transient_key( 77 );
 $r361_old_live_preview_transients = array();
 foreach ( $GLOBALS['transients'] as $r361_transient_key => $r361_transient_value ) {
@@ -7595,7 +7561,7 @@ $r528_palette_migrated = jluxe_migrate_settings_to_current_version(
 	27
 );
 check(
-	32 === $r528_palette_migrated['version'] &&
+	33 === $r528_palette_migrated['version'] &&
 	'#FFFBEB' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
 	'#D97706' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_border_color'] &&
 	'#FEF3C7' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['note_background_color'] &&
@@ -9606,18 +9572,18 @@ $r116_blocked_ticket = jluxe_handle_ai_ticket_submit( new WP_REST_Request( array
 ) ) );
 check( is_wp_error( $r116_blocked_ticket ) && 'jluxe_ticket_rate_limited' === $r116_blocked_ticket->get_error_code() && 5 === count( $GLOBALS['inserted_posts'] ), 'R116 the atomic shared limiter blocks a sixth ticket without storing it' );
 
-// R1.8.100 mobile tickets API contract: stable DTO, filters, read-only GET, reply and optional notification.
+// R1.8.101 mobile tickets API contract: stable DTO, filters, read-only GET, reply and optional notification.
 jluxe_register_mobile_ticket_routes();
 $r100_get_route = $GLOBALS['routes']['jluxe/v1/tickets'] ?? array();
 $r100_post_route = $GLOBALS['routes']['jluxe/v1/tickets/(?P<id>\d+)'] ?? array();
-check( ($r100_get_route['methods'] ?? '') === 'GET' && ($r100_post_route['methods'] ?? '') === 'POST' && ($r100_get_route['permission_callback'] ?? '') === 'jluxe_mobile_app_can_manage' && ($r100_post_route['permission_callback'] ?? '') === 'jluxe_mobile_app_can_manage', 'R1.8.100 mobile ticket REST registers the exact GET/POST routes behind app authorization' );
+check( ($r100_get_route['methods'] ?? '') === 'GET' && ($r100_post_route['methods'] ?? '') === 'POST' && ($r100_get_route['permission_callback'] ?? '') === 'jluxe_mobile_app_can_manage' && ($r100_post_route['permission_callback'] ?? '') === 'jluxe_mobile_app_can_manage', 'R1.8.101 mobile ticket REST registers the exact GET/POST routes behind app authorization' );
 $r100_ticket_source=file_get_contents(ABSPATH.'inc/ai-tickets.php');
-check(false!==strpos($r100_ticket_source, "'support_ticket', array( 'ticket_id'") && false!==strpos($r100_ticket_source, "'customer_name' => \$name, 'message' => \$message"), 'R1.8.100 ticket push uses the app event name and Firebase DTO customer/message fields');
+check(false!==strpos($r100_ticket_source, "'support_ticket', array( 'ticket_id'") && false!==strpos($r100_ticket_source, "'customer_name' => \$name, 'message' => \$message"), 'R1.8.101 ticket push uses the app event name and Firebase DTO customer/message fields');
 $r100_quote_source=file_get_contents(ABSPATH.'inc/theme-settings-ai.php');
-check(false!==strpos($r100_quote_source, "add_action( 'template_redirect', 'jluxe_handle_ai_quote_cart_redirect', 2 )") && false!==strpos($r100_quote_source, "define( 'DONOTCACHEPAGE', true )") && false!==strpos($r100_quote_source, 'WC()->session->save_data()') && false!==strpos($r100_quote_source, 'maybe_set_cart_cookies()') && false!==strpos($r100_quote_source, "'replace_cart'"), 'R1.8.100 quote redirect/AJAX paths bypass cache and persist guest sessions/cookies with replacement support');
+check(false!==strpos($r100_quote_source, "add_action( 'template_redirect', 'jluxe_handle_ai_quote_cart_redirect', 2 )") && false!==strpos($r100_quote_source, "define( 'DONOTCACHEPAGE', true )") && false!==strpos($r100_quote_source, 'WC()->session->save_data()') && false!==strpos($r100_quote_source, 'maybe_set_cart_cookies()') && false!==strpos($r100_quote_source, "'replace_cart'"), 'R1.8.101 quote redirect/AJAX paths bypass cache and persist guest sessions/cookies with replacement support');
 $r100_bulk_source=file_get_contents(ABSPATH.'inc/ai-product-writer.php');
 $r100_bulk_js=file_get_contents(ABSPATH.'assets/js/ai-product-writer-bulk.js');
-check(false!==strpos($r100_bulk_source, 'تکمیل دسته‌ای محصولات ناقص با هوش مصنوعی') && false!==strpos($r100_bulk_source, 'jluxe_ai_writer_bulk_queue') && false!==strpos($r100_bulk_js, 'done + " از " + total'), 'R1.8.100 product manager exposes the bulk queue card, endpoint runner, and x-of-y progress');
+check(false!==strpos($r100_bulk_source, 'تکمیل دسته‌ای محصولات ناقص با هوش مصنوعی') && false!==strpos($r100_bulk_source, 'jluxe_ai_writer_bulk_queue') && false!==strpos($r100_bulk_js, 'done + " از " + total'), 'R1.8.101 product manager exposes the bulk queue card, endpoint runner, and x-of-y progress');
 $GLOBALS['sites_posts'] = array(
 	array('ID'=>301,'post_type'=>'jluxe_ai_ticket','post_status'=>'publish'),
 	array('ID'=>302,'post_type'=>'jluxe_ai_ticket','post_status'=>'publish'),
@@ -9628,11 +9594,67 @@ $GLOBALS['post_meta'][301] = array('_jluxe_ticket_name'=>'A','_jluxe_ticket_cont
 $GLOBALS['post_meta'][302] = array('_jluxe_ticket_name'=>'B','_jluxe_ticket_contact'=>'b@example.test','_jluxe_ticket_message'=>'question','_jluxe_ticket_status'=>'in_progress','_jluxe_ticket_read'=>0);
 $GLOBALS['post_meta'][303] = array('_jluxe_ticket_name'=>'C','_jluxe_ticket_contact'=>'c@example.test','_jluxe_ticket_message'=>'done','_jluxe_ticket_status'=>'resolved','_jluxe_ticket_read'=>1);
 $r100_before_read = array( $GLOBALS['post_meta'][301]['_jluxe_ticket_read'], $GLOBALS['post_meta'][302]['_jluxe_ticket_read'], $GLOBALS['post_meta'][303]['_jluxe_ticket_read'] );
+$GLOBALS['wp_query_found_posts'] = 2;
 $r100_list = jluxe_mobile_get_tickets(new WP_REST_Request(array('status'=>'new','since_id'=>300,'per_page'=>1)));
-check( $r100_list['ok'] === true && $r100_list['unread_count'] === 2 && count($r100_list['tickets']) === 1 && $r100_list['tickets'][0]['id'] === 301 && "مشتری: Need help" === $r100_list['tickets'][0]['context'] && $r100_before_read === array($GLOBALS['post_meta'][301]['_jluxe_ticket_read'],$GLOBALS['post_meta'][302]['_jluxe_ticket_read'],$GLOBALS['post_meta'][303]['_jluxe_ticket_read']), 'R1.8.100 GET tickets filters and formats the app DTO without mutating read metadata');
+unset( $GLOBALS['wp_query_found_posts'] );
+check( $r100_list['ok'] === true && $r100_list['unread_count'] === 2 && count($r100_list['tickets']) === 1 && $r100_list['tickets'][0]['id'] === 301 && "مشتری: Need help" === $r100_list['tickets'][0]['context'] && $r100_before_read === array($GLOBALS['post_meta'][301]['_jluxe_ticket_read'],$GLOBALS['post_meta'][302]['_jluxe_ticket_read'],$GLOBALS['post_meta'][303]['_jluxe_ticket_read']), 'R1.8.101 GET tickets filters and formats the app DTO without mutating read metadata');
 $GLOBALS['mail_calls'] = array();
 $r100_updated = jluxe_mobile_update_ticket(new WP_REST_Request(array('id'=>302,'_json'=>array('status'=>'resolved','admin_reply'=>'We have fixed it.','notify_customer'=>true))));
-check( $r100_updated['ok'] === true && $r100_updated['customer_notified'] === true && $r100_updated['ticket']['status'] === 'resolved' && $r100_updated['ticket']['admin_reply'] === 'We have fixed it.' && $GLOBALS['post_meta'][302]['_jluxe_ticket_read'] === 1 && count($GLOBALS['mail_calls']) === 1, 'R1.8.100 POST updates ticket status/reply timestamps, marks read, and notifies the customer on request');
+check( $r100_updated['ok'] === true && $r100_updated['customer_notified'] === true && $r100_updated['ticket']['status'] === 'resolved' && $r100_updated['ticket']['admin_reply'] === 'We have fixed it.' && $GLOBALS['post_meta'][302]['_jluxe_ticket_read'] === 1 && count($GLOBALS['mail_calls']) === 1, 'R1.8.101 POST updates ticket status/reply timestamps, marks read, and notifies the customer on request');
+$r101_ticket_query = end( $GLOBALS['post_queries'] );
+$r101_unread_query = end( $GLOBALS['wp_query_calls'] );
+check( (int) ( $r101_ticket_query['posts_per_page'] ?? 999 ) <= 200 && ! in_array( -1, array( $r101_ticket_query['posts_per_page'] ?? 0, $r101_ticket_query['numberposts'] ?? 0 ), true ) && 'ids' === ( $r101_unread_query['fields'] ?? '' ) && (int) ( $r101_unread_query['posts_per_page'] ?? 999 ) === 1, 'R1.8.101 ticket listing stays bounded and unread totals use an IDs-only count query');
+$r101_sms_old_settings = $GLOBALS['options'][JLUXE_SETTINGS_OPTION] ?? array(); $r101_sms_old_key = jluxe_get_sms_api_key();
+$r101_sms_settings = jluxe_theme_settings_defaults();
+$r101_sms_settings['sms']['provider'] = 'melipayamak'; $r101_sms_settings['sms']['username'] = 'sms-user'; $r101_sms_settings['sms']['sender'] = '10001234';
+update_option( JLUXE_SETTINGS_OPTION, $r101_sms_settings ); jluxe_get_theme_settings( true ); jluxe_set_sms_api_key( 'sms-test-key' );
+$GLOBALS['post_types'][304] = 'jluxe_ai_ticket'; $GLOBALS['post_meta'][304] = array( '_jluxe_ticket_contact' => '09120000000', '_jluxe_ticket_tracking' => 'ZT-304', '_jluxe_ticket_status' => 'new' );
+$r101_old_http_response = $GLOBALS['http_post_response'] ?? null;
+$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => '{"Value":123}' ); $GLOBALS['http_posts'] = array();
+$r101_sms_response = jluxe_mobile_update_ticket( new WP_REST_Request( array( 'id' => 304, '_json' => array( 'admin_reply' => 'پیام پاسخ', 'notify_customer' => true ) ) ) );
+check( true === $r101_sms_response['customer_notified'] && str_contains( $GLOBALS['http_posts'][0]['url'] ?? '', 'SendSMS' ) && 'پیام پاسخ' === ( $GLOBALS['http_posts'][0]['args']['body']['text'] ?? '' ), 'R1.8.101 mobile ticket notification sends free-text SMS through the configured dedicated provider line');
+update_option( 'jluxe_ai_ticket_sms_enabled', true ); $r101_sms_count_before_admin = count( $GLOBALS['http_posts'] ); jluxe_ticket_save_reply( 304, 'پاسخ از پیشخوان' ); delete_option( 'jluxe_ai_ticket_sms_enabled' );
+check( count( $GLOBALS['http_posts'] ) === $r101_sms_count_before_admin + 1 && 'پاسخ از پیشخوان' === ( $GLOBALS['http_posts'][count($GLOBALS['http_posts'])-1]['args']['body']['text'] ?? '' ), 'R1.8.101 admin ticket replies use the real SMS gateway rather than a success-only action');
+$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => '{"Value":-1}' );
+$r101_sms_fail = jluxe_mobile_update_ticket( new WP_REST_Request( array( 'id' => 304, '_json' => array( 'admin_reply' => 'پیام پاسخ', 'notify_customer' => true ) ) ) );
+check( false === $r101_sms_fail['customer_notified'], 'R1.8.101 ticket API never claims SMS notification success when the gateway rejects delivery');
+$GLOBALS['test_filters']['jluxe_ai_ticket_dispatch_sms'] = static fn( $sent, $phone, $reply, $id ) => true;
+$http_before_filter = count( $GLOBALS['http_posts'] );
+$r101_plugin_sms = jluxe_mobile_update_ticket( new WP_REST_Request( array( 'id' => 304, '_json' => array( 'admin_reply' => 'پاسخ افزونه', 'notify_customer' => true ) ) ) );
+unset( $GLOBALS['test_filters']['jluxe_ai_ticket_dispatch_sms'] );
+check( true === $r101_plugin_sms['customer_notified'] && $http_before_filter === count( $GLOBALS['http_posts'] ), 'R1.8.101 SMS dispatch filter can truthfully take ownership without duplicate gateway delivery');
+$r101_sms_settings['sms']['provider'] = 'kavenegar'; $r101_sms_settings['sms']['sender'] = '10004321'; update_option( JLUXE_SETTINGS_OPTION, $r101_sms_settings ); jluxe_get_theme_settings( true );
+$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => '{"return":{"status":200}}' );
+$r101_kavenegar_sent = jluxe_send_free_text_sms( '09120000000', 'پاسخ مشتری' );
+check( true === $r101_kavenegar_sent && str_contains( $GLOBALS['http_posts'][count($GLOBALS['http_posts'])-1]['url'] ?? '', '/sms/send.json' ) && '10004321' === ( $GLOBALS['http_posts'][count($GLOBALS['http_posts'])-1]['args']['body']['sender'] ?? '' ), 'R1.8.101 Kavenegar free-text SMS uses its send.json endpoint and configured sender line');
+$r101_sms_settings['sms']['sender'] = ''; update_option( JLUXE_SETTINGS_OPTION, $r101_sms_settings ); jluxe_get_theme_settings( true );
+$r101_kavenegar_failed_config = jluxe_send_free_text_sms( '09120000000', 'متن' );
+check( is_wp_error( $r101_kavenegar_failed_config ), 'R1.8.101 free-text SMS returns WP_Error when required sender configuration is incomplete');
+$GLOBALS['http_post_response'] = $r101_old_http_response;
+$GLOBALS['options'][JLUXE_SETTINGS_OPTION] = $r101_sms_old_settings; jluxe_get_theme_settings( true ); jluxe_set_sms_api_key( $r101_sms_old_key );
+$GLOBALS['jluxe_ai_active_quote_token'] = 'stale-token'; jluxe_prepare_ai_request_context( new WP_REST_Request( array() ) );
+check( '' === $GLOBALS['jluxe_ai_active_quote_token'], 'R1.8.101 assistant request context resets its per-request active quote token before validation');
+$GLOBALS['options']['jluxe_ai_q_expired'] = array( 'items' => array(), '_expires' => time() - 1 );
+$GLOBALS['options']['jluxe_ai_q_valid'] = array( 'items' => array(), '_expires' => time() + 3600 );
+$r101_pruned = jluxe_ai_cleanup_expired_quotes();
+check( 1 === $r101_pruned && ! isset( $GLOBALS['options']['jluxe_ai_q_expired'] ) && isset( $GLOBALS['options']['jluxe_ai_q_valid'] ), 'R1.8.101 quote cleanup removes expired durable quote records only');
+$r101_old_post = $_POST; $_POST = array( 'nonce' => 'nonce-' . JLUXE_AI_WRITER_NONCE, 'clear_only' => '1' ); update_option( 'jluxe_ai_writer_bulk_queue', array( 10, 11 ) );
+$r101_cleared_queue = json_call( 'jluxe_ai_writer_bulk_queue_ajax' ); $_POST = $r101_old_post;
+check( true === $r101_cleared_queue->data['cleared'] && array() === get_option( 'jluxe_ai_writer_bulk_queue' ), 'R1.8.101 bulk queue supports the authenticated clear-only stop action');
+$r101_bulk_source = file_get_contents( ABSPATH . 'inc/ai-product-writer.php' ); $r101_bulk_js = file_get_contents( ABSPATH . 'assets/js/ai-product-writer-bulk.js' ); $r101_nav_source = file_get_contents( ABSPATH . 'inc/theme-settings-render.php' );
+check( false !== strpos( $r101_bulk_source, "'reset_queue'" ) && false !== strpos( $r101_bulk_source, "'clear_only'" ) && false !== strpos( $r101_bulk_source, "'specs', 'faq'" ) && false !== strpos( $r101_bulk_source, 'rank_math_focus_keyword' ) && false !== strpos( $r101_bulk_js, 'توقف' ) && false !== strpos( $r101_bulk_js, 'sections[]' ) && false !== strpos( $r101_nav_source, 'page=jluxe-ai-bulk-writer' ), 'R1.8.101 bulk writer supports selected sections, safe Rank Math keys, reset/stop controls and dashboard navigation');
+$r101_ai_source = file_get_contents( ABSPATH . 'inc/theme-settings-ai.php' );
+check( false !== strpos( $r101_ai_source, "isset( \$_POST['ai_assistant'] ) && ! is_array( \$_POST['ai_assistant'] )" ) && false !== strpos( $r101_ai_source, "\$GLOBALS['jluxe_ai_active_quote_token'] = '';" ), 'R1.8.101 assistant settings reject malformed form shapes and quote state is request-local' );
+$r101_original_settings = get_option( JLUXE_SETTINGS_OPTION, array() ); $r101_original_ai_key = jluxe_get_ai_api_key();
+$r101_ai_config = jluxe_theme_settings_defaults()['ai_assistant']; $r101_ai_config['provider'] = 'openai'; $r101_ai_config['review_summary_enabled'] = true; jluxe_set_ai_api_key( 'test-ai-key' );
+$GLOBALS['action_args'] = array(); jluxe_update_settings_section( 'ai_assistant', $r101_ai_config );
+$r101_schedule_set = (bool) wp_next_scheduled( JLUXE_AI_CRON_HOOK );
+$r101_ai_cache_purged = (bool) array_filter( $GLOBALS['action_args'], static fn( $args ) => 'litespeed_purge_all' === ( $args[0] ?? '' ) );
+$r101_bar_response = jluxe_rest_update_announcement_bar( new WP_REST_Request( array( 'message' => 'به‌روزرسانی از اپ موبایل' ) ) );
+$r101_bar_saved = get_option( JLUXE_SETTINGS_OPTION, array() );
+$r101_bar_cache_purged = (bool) array_filter( $GLOBALS['action_args'], static fn( $args ) => 'litespeed_purge_all' === ( $args[0] ?? '' ) );
+check( $r101_schedule_set && $r101_ai_cache_purged && 33 === ( $r101_bar_saved['version'] ?? 0 ) && 'به‌روزرسانی از اپ موبایل' === ( $r101_bar_saved['announcement_bar']['message'] ?? '' ) && $r101_bar_cache_purged, 'R1.8.101 AI saves reschedule comment summaries and invalidate page caches; mobile announcement writes use the versioned settings path' );
+$GLOBALS['options'][JLUXE_SETTINGS_OPTION] = $r101_original_settings; jluxe_get_theme_settings( true ); jluxe_set_ai_api_key( $r101_original_ai_key ); wp_clear_scheduled_hook( JLUXE_AI_CRON_HOOK );
 
 // R160 — first-party guest-wishlist reconciliation, recently-viewed panels, and opt-in stock alerts.
 $GLOBALS['products'] = array();
@@ -13103,7 +13125,7 @@ $r422_featured_eligibility =
 	! jluxe_homepage_featured_product_is_available( $r422_backorder ) &&
 	! jluxe_homepage_featured_product_is_available( $r422_variable_without_available_option );
 check(
-	32 === JLUXE_SETTINGS_VERSION &&
+	33 === JLUXE_SETTINGS_VERSION &&
 	'product_grid' === ( $r422_default_featured['type'] ?? '' ) &&
 	'featured' === ( $r422_default_featured['query'] ?? '' ) &&
 	'grid' === ( $r422_default_featured['layout'] ?? '' ) &&

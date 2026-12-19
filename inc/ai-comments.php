@@ -455,6 +455,7 @@ function jluxe_ai_admin_regenerate_summary(): void {
 	}
 	delete_post_meta( $product_id, JLUXE_AI_SUMMARY_META );
 	delete_transient( 'jluxe_ai_review_summary_' . $product_id );
+	delete_post_meta( $product_id, '_jluxe_ai_review_summary_cache' );
 	jluxe_generate_ai_review_summary( $product_id );
 	$summary = jluxe_get_ai_review_summary( $product_id );
 	if ( '' === $summary ) {

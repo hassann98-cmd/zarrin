@@ -189,19 +189,36 @@ function jluxe_mobile_get_tickets( WP_REST_Request $request ): array {
 	if ( ! in_array( $status, array( 'new', 'in_progress', 'resolved' ), true ) ) $status = '';
 	$since_id = absint( $request->get_param( 'since_id' ) );
 	$per_page = max( 1, min( 50, absint( $request->get_param( 'per_page' ) ?: 40 ) ) );
-	$all_ids = get_posts( array( 'post_type' => 'jluxe_ai_ticket', 'post_status' => 'publish', 'numberposts' => -1, 'orderby' => 'ID', 'order' => 'DESC', 'fields' => 'ids' ) );
-	$unread_count = 0;
-	$matching = array();
-	foreach ( (array) $all_ids as $raw_id ) {
-		$id = (int) $raw_id;
-		$ticket_status = (string) ( get_post_meta( $id, '_jluxe_ticket_status', true ) ?: 'new' );
-		$read = (string) get_post_meta( $id, '_jluxe_ticket_read', true );
-		if ( 'new' === $ticket_status || '0' === $read ) ++$unread_count;
-		if ( $id <= $since_id || ( '' !== $status && $ticket_status !== $status ) ) continue;
-		$matching[] = $id;
+	$unread_query = new WP_Query( array(
+		'post_type' => 'jluxe_ai_ticket', 'post_status' => 'publish', 'posts_per_page' => 1,
+		'fields' => 'ids', 'no_found_rows' => false,
+		'meta_query' => array(
+			'relation' => 'OR',
+			array( 'key' => '_jluxe_ticket_status', 'value' => 'new', 'compare' => '=' ),
+			array( 'key' => '_jluxe_ticket_read', 'value' => '0', 'compare' => '=' ),
+			array( 'key' => '_jluxe_ticket_status', 'compare' => 'NOT EXISTS' ),
+		),
+	) );
+	$unread_count = (int) $unread_query->found_posts;
+	$meta_query = array();
+	if ( '' !== $status ) {
+		$meta_query = 'new' === $status
+			? array( 'relation' => 'OR', array( 'key' => '_jluxe_ticket_status', 'value' => 'new', 'compare' => '=' ), array( 'key' => '_jluxe_ticket_status', 'compare' => 'NOT EXISTS' ) )
+			: array( array( 'key' => '_jluxe_ticket_status', 'value' => $status, 'compare' => '=' ) );
 	}
-	$tickets = array_map( 'jluxe_mobile_format_ticket', array_slice( $matching, 0, $per_page ) );
-	return array( 'ok' => true, 'unread_count' => $unread_count, 'tickets' => $tickets );
+	// Hard cap even on legacy sites with large ticket archives.
+	$limit = min( 200, max( $per_page, 50 ) );
+	$ids = get_posts( array(
+		'post_type' => 'jluxe_ai_ticket', 'post_status' => 'publish', 'posts_per_page' => $limit,
+		'numberposts' => $limit, 'orderby' => 'ID', 'order' => 'DESC', 'fields' => 'ids', 'meta_query' => $meta_query,
+	) );
+	$matching = array();
+	foreach ( (array) $ids as $raw_id ) {
+		$id = (int) $raw_id;
+		if ( $id > $since_id ) $matching[] = $id;
+		if ( count( $matching ) >= $per_page ) break;
+	}
+	return array( 'ok' => true, 'unread_count' => $unread_count, 'tickets' => array_map( 'jluxe_mobile_format_ticket', $matching ) );
 }
 
 function jluxe_mobile_update_ticket( WP_REST_Request $request ) {
@@ -223,33 +240,34 @@ function jluxe_mobile_update_ticket( WP_REST_Request $request ) {
 	if ( true === ( $params['notify_customer'] ?? false ) && '' !== $reply ) {
 		$contact = trim( (string) get_post_meta( $id, '_jluxe_ticket_contact', true ) );
 		if ( is_email( $contact ) ) {
-			$notified = (bool) wp_mail( $contact, 'پاسخ پشتیبانی — ' . get_post_meta( $id, '_jluxe_ticket_tracking', true ), $reply );
+			$notified = true === wp_mail( $contact, 'پاسخ پشتیبانی — ' . get_post_meta( $id, '_jluxe_ticket_tracking', true ), $reply );
 		} else {
-			$phone = preg_replace( '/\D+/', '', jluxe_ascii_digits( $contact ) );
-			$sms_enabled = (bool) apply_filters( 'jluxe_ai_ticket_sms_enabled', (bool) get_option( 'jluxe_ai_ticket_sms_enabled', false ), $id );
-			if ( $sms_enabled && is_string( $phone ) && preg_match( '/^\+?[0-9]{7,24}$/', $phone ) ) {
-				do_action( 'jluxe_ai_ticket_send_sms', $phone, $reply, $id );
-				$notified = true;
+			$phone = preg_replace( '/[^0-9]/', '', jluxe_ascii_digits( $contact ) );
+			if ( is_string( $phone ) && preg_match( '/^[0-9]{7,24}$/D', $phone ) ) {
+				$sent = apply_filters( 'jluxe_ai_ticket_dispatch_sms', null, $phone, $reply, $id );
+				if ( null === $sent && function_exists( 'jluxe_send_free_text_sms' ) ) $sent = jluxe_send_free_text_sms( $phone, $reply );
+				$notified = true === $sent;
 			}
 		}
 	}
-	return array(
-		'ok'                => true,
-		'customer_notified' => $notified,
-		'ticket'            => jluxe_mobile_format_ticket( $id ),
-		'message'           => 'تیکت با موفقیت به‌روزرسانی شد.',
-	);
+	return array( 'ok' => true, 'customer_notified' => $notified, 'ticket' => jluxe_mobile_format_ticket( $id ), 'message' => 'تیکت با موفقیت به‌روزرسانی شد.' );
 }
 
 function jluxe_ticket_save_reply( int $ticket_id, string $reply ): void {
 	update_post_meta( $ticket_id, '_jluxe_ticket_reply', $reply );
 	update_post_meta( $ticket_id, '_jluxe_ticket_replied_at', '' !== $reply ? current_time( 'mysql' ) : '' );
 	update_post_meta( $ticket_id, '_jluxe_ticket_read', 1 );
-	$contact = (string) get_post_meta( $ticket_id, '_jluxe_ticket_contact', true );
-	if ( is_email( $contact ) ) wp_mail( $contact, 'پاسخ پشتیبانی — ' . get_post_meta( $ticket_id, '_jluxe_ticket_tracking', true ), $reply );
-	$send_sms = (bool) apply_filters( 'jluxe_ai_ticket_sms_enabled', (bool) get_option( 'jluxe_ai_ticket_sms_enabled', false ), $ticket_id );
-	$phone = preg_replace( '/\D+/', '', jluxe_ascii_digits( $contact ) );
-	if ( $send_sms && is_string( $phone ) && preg_match( '/^\+?[0-9]{7,24}$/', $phone ) ) do_action( 'jluxe_ai_ticket_send_sms', $phone, $reply, $ticket_id );
+	$contact = trim( (string) get_post_meta( $ticket_id, '_jluxe_ticket_contact', true ) );
+	if ( is_email( $contact ) ) {
+		wp_mail( $contact, 'پاسخ پشتیبانی — ' . get_post_meta( $ticket_id, '_jluxe_ticket_tracking', true ), $reply );
+		return;
+	}
+	$phone = preg_replace( '/[^0-9]/', '', jluxe_ascii_digits( $contact ) );
+	if ( ! is_string( $phone ) || ! preg_match( '/^[0-9]{7,24}$/D', $phone ) ) return;
+	$sent = apply_filters( 'jluxe_ai_ticket_dispatch_sms', null, $phone, $reply, $ticket_id );
+	if ( null === $sent && (bool) apply_filters( 'jluxe_ai_ticket_sms_enabled', (bool) get_option( 'jluxe_ai_ticket_sms_enabled', false ), $ticket_id ) && function_exists( 'jluxe_send_free_text_sms' ) ) {
+		$sent = jluxe_send_free_text_sms( $phone, $reply );
+	}
 }
 
 function jluxe_handle_ai_ticket_submit( WP_REST_Request $request ) {
@@ -387,6 +405,10 @@ function jluxe_render_ai_tickets_page(): void {
 						$name      = get_post_meta( $ticket->ID, '_jluxe_ticket_name', true );
 						$contact   = get_post_meta( $ticket->ID, '_jluxe_ticket_contact', true );
 						$message   = get_post_meta( $ticket->ID, '_jluxe_ticket_message', true );
+						$tracking  = (string) get_post_meta( $ticket->ID, '_jluxe_ticket_tracking', true );
+						$admin_reply = (string) get_post_meta( $ticket->ID, '_jluxe_ticket_reply', true );
+						$replied_at = (string) get_post_meta( $ticket->ID, '_jluxe_ticket_replied_at', true );
+						$context = jluxe_mobile_ticket_context_text( get_post_meta( $ticket->ID, '_jluxe_ticket_context', true ) );
 						$page_url  = get_post_meta( $ticket->ID, '_jluxe_ticket_page_url', true );
 						$user_id   = (int) get_post_meta( $ticket->ID, '_jluxe_ticket_user_id', true );
 						$status    = get_post_meta( $ticket->ID, '_jluxe_ticket_status', true ) ?: 'new';
@@ -398,6 +420,7 @@ function jluxe_render_ai_tickets_page(): void {
 							<td><?php echo esc_html( get_the_date( 'Y/m/d H:i', $ticket ) ); ?></td>
 							<td>
 								<?php echo esc_html( $name ); ?>
+								<?php if ( '' !== $tracking ) : ?><br><small>کد پیگیری: <code><?php echo esc_html( $tracking ); ?></code></small><?php endif; ?>
 								<?php if ( $user_id ) : ?>
 									<br><small>کاربر #<?php echo (int) $user_id; ?></small>
 								<?php endif; ?>
@@ -408,6 +431,8 @@ function jluxe_render_ai_tickets_page(): void {
 								<?php if ( $page_url ) : ?>
 									<br><a href="<?php echo esc_url( $page_url ); ?>" target="_blank" rel="noopener"><small>صفحه مرتبط</small></a>
 								<?php endif; ?>
+								<?php if ( '' !== $admin_reply ) : ?><div style="margin-top:8px;padding:8px;background:#f0f6fc;border-radius:6px"><strong>پاسخ مدیر<?php if ( '' !== $replied_at ) : ?> · <?php echo esc_html( $replied_at ); ?><?php endif; ?>:</strong><br><?php echo nl2br( esc_html( $admin_reply ) ); ?></div><?php endif; ?>
+								<?php if ( '' !== $context ) : ?><details style="margin-top:8px"><summary>گفتگوی مشتری با دستیار</summary><pre style="white-space:pre-wrap"><?php echo esc_html( $context ); ?></pre></details><?php endif; ?>
 							</td>
 							<td>
 								<span style="padding:2px 10px;border-radius:999px;font-size:12px;background:<?php echo esc_attr( $bg ); ?>;color:<?php echo esc_attr( $fg ); ?>;">
