@@ -94,7 +94,7 @@ function jluxe_render_sms_page(): void {
 							<option value="pattern" <?php selected( $sms['otp_mode'] ?? 'pattern', 'pattern' ); ?>>پترن خدماتی / Body ID (پیش‌فرض و روش فعلی)</option>
 							<option value="dedicated" <?php selected( $sms['otp_mode'] ?? 'pattern', 'dedicated' ); ?>>خط اختصاصی / متن آزاد</option>
 						</select>
-						<p class="description">این انتخاب فقط برای ملی‌پیامک است؛ کاوه‌نگار همچنان از Verify Lookup خودش استفاده می‌کند. در حالت خط اختصاصی، شمارهٔ خطِ تنظیم‌شده در ادامه باید مجاز به ارسال عادی از وب‌سرویس باشد.</p>
+						<p class="description">این انتخاب فقط روش OTP ملی‌پیامک را کنترل می‌کند؛ پیامک‌های متنی پشتیبانی برای هر دو درگاه از خط ارسال تنظیم‌شده در ادامه فرستاده می‌شوند. خط اختصاصی باید مجاز به ارسال عادی از وب‌سرویس باشد.</p>
 					</td>
 				</tr>
 				<tr>
@@ -123,8 +123,8 @@ function jluxe_render_sms_page(): void {
 				<tr>
 					<th scope="row"><label for="jluxe-sms-sender">شماره خط ارسال</label></th>
 					<td>
-						<input type="text" id="jluxe-sms-sender" name="sms[sender]" value="<?php echo esc_attr( $sms['sender'] ); ?>" class="regular-text" dir="ltr" placeholder="فقط برای ملی‌پیامک — شماره خط اختصاصی" />
-						<p class="description">در حالت خط اختصاصی OTP، این شماره در پارامتر <code>from</code> فرستاده می‌شود؛ در حالت پترن استفاده نمی‌شود.</p>
+						<input type="text" id="jluxe-sms-sender" name="sms[sender]" value="<?php echo esc_attr( $sms['sender'] ); ?>" class="regular-text" dir="ltr" placeholder="خط اختصاصی ارسال پیامک" />
+						<p class="description">برای پیامک متن آزاد پشتیبانی در هر دو درگاه لازم است؛ در OTP ملی‌پیامکِ خط اختصاصی نیز این شماره در پارامتر <code>from</code> فرستاده می‌شود.</p>
 					</td>
 				</tr>
 				<tr>
@@ -449,7 +449,7 @@ function jluxe_verify_otp( WP_REST_Request $request, bool $link ) {
 					'user_email' => '',
 					'display_name' => 'مشتری',
 					'role' => get_role( 'customer' ) ? 'customer' : 'subscriber',
-					'meta_input' => array( 'jluxe_phone' => $phone, 'billing_phone' => '0' . $phone ),
+					'meta_input' => array( 'jluxe_phone' => $phone, 'billing_phone' => '0' . $phone, '_jluxe_otp_account' => '1' ),
 				) );
 				if ( is_wp_error( $user_id ) ) {
 					return new WP_Error( 'jluxe_sms_user_create_failed', 'ساخت حساب ناموفق بود.', array( 'status' => 500 ) );
@@ -466,12 +466,48 @@ function jluxe_verify_otp( WP_REST_Request $request, bool $link ) {
 		if ( (string) get_user_meta( $user_id, 'jluxe_phone', true ) !== $phone ) {
 			return new WP_Error( 'jluxe_sms_phone_changed', 'شمارهٔ حساب تغییر کرده است؛ دوباره وارد شوید.', array( 'status' => 409 ) );
 		}
+		jluxe_claim_guest_orders_for_verified_phone( (int) $user_id, $phone );
 		wp_set_current_user( $user_id );
 		wp_set_auth_cookie( $user_id, true, is_ssl() );
 		do_action( 'wp_login', $user->user_login, $user );
 		return array( 'success' => true );
 	} finally {
 		jluxe_security_unlock( $lock );
+	}
+}
+
+/** Attach recent guest orders whose verified billing phone matches this OTP-authenticated customer. */
+function jluxe_claim_guest_orders_for_verified_phone( int $user_id, string $phone ): void {
+	if ( $user_id < 1 || '' === $phone || ! function_exists( 'wc_get_orders' ) || ! function_exists( 'jluxe_normalize_phone' ) ) {
+		return;
+	}
+	$seen = array();
+	foreach ( array( '0' . $phone, $phone, '+98' . $phone ) as $candidate ) {
+		$orders = wc_get_orders( array(
+			'customer_id'   => 0,
+			'billing_phone' => $candidate,
+			'limit'         => 15,
+			'orderby'       => 'date',
+			'order'         => 'DESC',
+			'return'        => 'objects',
+		) );
+		if ( ! is_array( $orders ) ) {
+			continue;
+		}
+		foreach ( $orders as $order ) {
+			if ( ! $order instanceof WC_Order ) {
+				continue;
+			}
+			$oid = (int) $order->get_id();
+			if ( isset( $seen[ $oid ] ) || 0 !== (int) $order->get_customer_id() ) {
+				continue;
+			}
+			$seen[ $oid ] = true;
+			if ( jluxe_normalize_phone( (string) $order->get_billing_phone() ) === $phone ) {
+				$order->set_customer_id( $user_id );
+				$order->save();
+			}
+		}
 	}
 }
 
@@ -612,4 +648,64 @@ function jluxe_send_otp_sms( array $settings, string $api_key, string $phone, st
 	}
 
 	return new WP_Error( 'jluxe_sms_unknown_provider', 'ارائه‌دهنده‌ی پیامک نامعتبر است.', array( 'status' => 500 ) );
+}
+
+
+/** Send an arbitrary support reply through the configured free-text SMS line. */
+function jluxe_send_free_text_sms( string $phone, string $message ) {
+	$settings = jluxe_get_theme_settings()['sms'] ?? array();
+	$provider = sanitize_key( (string) ( $settings['provider'] ?? '' ) );
+	$api_key  = (string) jluxe_get_sms_api_key();
+	$message  = trim( sanitize_textarea_field( $message ) );
+	$phone    = preg_replace( '/[^0-9]/', '', jluxe_ascii_digits( $phone ) );
+	if ( '' === $api_key || '' === $message || '' === $phone ) {
+		return new WP_Error( 'jluxe_sms_incomplete', 'تنظیمات یا اطلاعات ارسال پیامک کامل نیست.', array( 'status' => 503 ) );
+	}
+	if ( 0 === strpos( $phone, '0098' ) ) {
+		$phone = '0' . substr( $phone, 4 );
+	}
+	if ( 0 === strpos( $phone, '98' ) && 12 === strlen( $phone ) ) {
+		$phone = '0' . substr( $phone, 2 );
+	}
+	if ( 10 === strlen( $phone ) && '9' === $phone[0] ) {
+		$phone = '0' . $phone;
+	}
+	// Retain compatibility with older callers that supply the national number without its leading zero.
+	elseif ( 0 !== strpos( $phone, '0' ) && 9 === strlen( $phone ) ) {
+		$phone = '0' . $phone;
+	}
+	if ( ! preg_match( '/^0[0-9]{9,14}$/D', $phone ) ) {
+		return new WP_Error( 'jluxe_sms_bad_phone', 'شمارهٔ موبایل معتبر نیست.', array( 'status' => 400 ) );
+	}
+	if ( 'melipayamak' === $provider ) {
+		$username = trim( (string) ( $settings['username'] ?? '' ) );
+		$sender = trim( (string) ( $settings['sender'] ?? '' ) );
+		if ( '' === $username || '' === $sender ) return new WP_Error( 'jluxe_sms_incomplete', 'نام کاربری و خط اختصاصی ملی‌پیامک را تنظیم کنید.', array( 'status' => 503 ) );
+		$response = wp_remote_post( 'https://rest.payamak-panel.com/api/SendSMS/SendSMS', array(
+			'timeout' => 20,
+			'headers' => array( 'Content-Type' => 'application/x-www-form-urlencoded; charset=UTF-8' ),
+			'body' => array( 'username' => $username, 'password' => $api_key, 'to' => $phone, 'from' => $sender, 'text' => $message ),
+		) );
+		if ( is_wp_error( $response ) ) return new WP_Error( 'jluxe_sms_upstream', 'ارسال پیامک از ملی‌پیامک ناموفق بود.', array( 'status' => 502 ) );
+		$http = (int) wp_remote_retrieve_response_code( $response );
+		$raw = trim( (string) wp_remote_retrieve_body( $response ) );
+		$body = json_decode( $raw, true );
+		if ( $http >= 200 && $http < 300 && is_array( $body ) && isset( $body['Value'] ) && (int) $body['Value'] > 0 ) return true;
+		if ( $http >= 200 && $http < 300 && ctype_digit( $raw ) && (int) $raw > 0 ) return true;
+		return new WP_Error( 'jluxe_sms_upstream', 'ملی‌پیامک ارسال پیام را تأیید نکرد.', array( 'status' => 502 ) );
+	}
+	if ( 'kavenegar' === $provider ) {
+		$sender = trim( (string) ( $settings['sender'] ?? '' ) );
+		if ( '' === $sender ) return new WP_Error( 'jluxe_sms_incomplete', 'خط ارسال کاوه‌نگار تنظیم نشده است.', array( 'status' => 503 ) );
+		$response = wp_remote_post( sprintf( 'https://api.kavenegar.com/v1/%s/sms/send.json', rawurlencode( $api_key ) ), array(
+			'timeout' => 20,
+			'body' => array( 'receptor' => $phone, 'sender' => $sender, 'message' => $message ),
+		) );
+		if ( is_wp_error( $response ) ) return new WP_Error( 'jluxe_sms_upstream', 'ارسال پیامک از کاوه‌نگار ناموفق بود.', array( 'status' => 502 ) );
+		$http = (int) wp_remote_retrieve_response_code( $response );
+		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		if ( $http >= 200 && $http < 300 && is_array( $body ) && 200 === (int) ( $body['return']['status'] ?? 0 ) ) return true;
+		return new WP_Error( 'jluxe_sms_upstream', 'کاوه‌نگار ارسال پیام را تأیید نکرد.', array( 'status' => 502 ) );
+	}
+	return new WP_Error( 'jluxe_sms_incomplete', 'ارائه‌دهندهٔ پیامک معتبر یا تنظیم‌شده نیست.', array( 'status' => 503 ) );
 }

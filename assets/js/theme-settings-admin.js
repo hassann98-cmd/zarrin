@@ -8,8 +8,62 @@
 jQuery(function ($) {
 	"use strict";
 
-	// Color picker واقعی وردپرس
-	$(".jluxe-color-field").wpColorPicker();
+	function notifyFieldChange($el) {
+		if (!$el || !$el.length) {
+			return;
+		}
+		var el = $el[0];
+		if (el && typeof el.dispatchEvent === "function") {
+			el.dispatchEvent(new Event("change", { bubbles: true }));
+		}
+		$el.trigger("change");
+	}
+
+	function initColorPickers($scope) {
+		if (!$.fn.wpColorPicker) {
+			return;
+		}
+		var $targets = $scope && $scope.length ? $scope.find(".jluxe-color-field") : $(".jluxe-color-field");
+		$targets.each(function () {
+			var $input = $(this);
+			if ($input.closest(".wp-picker-container").length) {
+				return;
+			}
+			$input.wpColorPicker({
+				change: function () {
+					window.setTimeout(function () {
+						notifyFieldChange($input);
+					}, 0);
+				},
+				clear: function () {
+					window.setTimeout(function () {
+						notifyFieldChange($input);
+					}, 0);
+				},
+			});
+		});
+	}
+
+	function initSelectWidgets($scope) {
+		var $root = $scope && $scope.length ? $scope : $(document);
+		if ($.fn.selectWoo) {
+			$root.find(".jluxe-select2-search").each(function () {
+				var $sel = $(this);
+				if (!$sel.hasClass("select2-hidden-accessible")) {
+					$sel.selectWoo({ width: "100%", dir: "rtl" });
+				}
+			});
+		}
+		if ($root.find(".wc-product-search").length) {
+			$(document.body).trigger("wc-enhanced-select-init");
+		}
+	}
+
+	$(document).on("select2:select select2:unselect", ".jluxe-select2-search, .wc-product-search", function () {
+		notifyFieldChange($(this));
+	});
+
+	initColorPickers($(document));
 
 	// دکمه‌های «رنگِ پیشنهادی» (مثلاً پس‌زمینه‌ی فوتر) — کلیک روی هرکدوم
 	// رنگِ inputِ متنیِ قبل از خودش رو با API واقعیِ wp-color-picker ست
@@ -96,6 +150,7 @@ jQuery(function ($) {
 		frame.on("select", function () {
 			var attachment = frame.state().get("selection").first().toJSON();
 			targetInput.val(attachment.id);
+			notifyFieldChange(targetInput);
 			// برای بنر previewSize برابر full است: GIF با فایل اصلی لود می‌شود
 			// تا thumbnail ثابتِ وردپرس، انیمیشن را از بین نبرد.
 			var previewUrl = previewSize === "full" || !attachment.sizes || !attachment.sizes[previewSize]
@@ -123,6 +178,7 @@ jQuery(function ($) {
 		var button = $(this);
 		var targetInput = $("#" + button.data("target"));
 		targetInput.val(0);
+		notifyFieldChange(targetInput);
 		var emptyLabel = button.data("empty-label") || "از پیش‌فرض تم استفاده می‌شه.";
 		button
 			.closest(".jluxe-media-field")
@@ -210,7 +266,7 @@ jQuery(function ($) {
 			$field.find(".jluxe-media-select, .jluxe-media-remove").attr("data-target", uniqueId);
 		});
 		$list.append($newItem);
-		syncCategoryShowcaseFields($newItem);
+		initAdminSection($newItem);
 		renumberRepeater($list);
 		// اگه این ریپیتر داخلِ یک بخشِ صفحه‌ی اصلیه که همین الان (بدون رفرش)
 		// اضافه شده، تمپلیتِ ردیفِ جدید هنوز placeholder ایندکسِ بخش رو داره
@@ -224,15 +280,24 @@ jQuery(function ($) {
 		if (typeof renumberHomepageSections === "function") {
 			renumberHomepageSections();
 		}
+		notifyFieldChange($list);
 	});
 
-	$(document).on("click", ".jluxe-repeater-remove", function () {
+	$(document).on("click", ".jluxe-repeater-remove", function (event) {
+		event.preventDefault();
+		var $repeater = $(this).closest(".jluxe-repeater");
+		var $list = $(this).closest(".jluxe-repeater-list");
+		var min = parseInt($repeater.data("min"), 10) || 0;
+		if (min && $list.children(".jluxe-repeater-item").length <= min) {
+			window.alert("حداقل " + min + " ردیف برای این بخش لازم است.");
+			return;
+		}
 		if (!confirm("این ردیف حذف بشه؟")) {
 			return;
 		}
-		var $list = $(this).closest(".jluxe-repeater-list");
 		$(this).closest(".jluxe-repeater-item").remove();
 		renumberRepeater($list);
+		notifyFieldChange($list);
 	});
 
 	$(".jluxe-repeater-list").each(function () {
@@ -378,8 +443,24 @@ jQuery(function ($) {
 	// نمایش‌داده‌شده یکی بمونه (وگرنه بعد از جابه‌جایی، ترتیبِ ذخیره‌شده
 	// همون ترتیب قدیمی می‌مونه چون ایندکس در name عوض نشده).
 	// ===================================================================
+	function syncBannerCustomAspectFields($root) {
+		var $scope = $root && $root.length ? $root : $(document);
+		$scope.find("[data-jluxe-custom-aspect]").each(function () {
+			var $fields = $(this);
+			var modeKey = $fields.attr("data-jluxe-custom-aspect") === "mobile" ? "mobile_aspect" : "desktop_aspect";
+			var $item = $fields.closest(".jluxe-hb-banner-item, .jluxe-hb-section, .jvb-section, form");
+			var mode = $item.find('select[name$="[' + modeKey + ']"]').val();
+			$fields.prop("hidden", mode !== "custom");
+		});
+	}
+	$(document).on("change", 'select[name$="[desktop_aspect]"], select[name$="[mobile_aspect]"]', function () {
+		syncBannerCustomAspectFields($(this).closest(".jluxe-hb-banner-item, .jluxe-hb-section, .jvb-section, form"));
+	});
+	syncBannerCustomAspectFields($(document));
+
 	var $hbList = $("#jluxe-hb-sections");
 	if ($hbList.length) {
+
 		$hbList.sortable({
 			handle: ".jluxe-hb-handle",
 			axis: "y",
@@ -642,13 +723,17 @@ jQuery(function ($) {
 		syncBrandCampaignEditors($(this).closest(".jluxe-brand-video-campaign-admin"));
 	});
 	$(document).on("input change", "[data-jluxe-bvc-bg-picker]", function () {
-		$(this).closest(".jluxe-brand-video-campaign-admin").find("[data-jluxe-bvc-bg-value]").val($(this).val());
+		var $valueInput = $(this).closest(".jluxe-brand-video-campaign-admin").find("[data-jluxe-bvc-bg-value]");
+		$valueInput.val($(this).val());
+		notifyFieldChange($valueInput);
 	});
 	$(document).on("click", "[data-jluxe-bvc-bg-reset]", function () {
 		var $card = $(this).closest(".jluxe-brand-video-campaign-admin");
 		var sectionColor = $card.closest(".jluxe-hb-section").find('input[name$="[background_color]"]').first().val();
-		$card.find("[data-jluxe-bvc-bg-value]").val("");
+		var $valueInput = $card.find("[data-jluxe-bvc-bg-value]");
+		$valueInput.val("");
 		$card.find("[data-jluxe-bvc-bg-picker]").val(sectionColor || $(this).attr("data-section-color") || "#7E0820");
+		notifyFieldChange($valueInput);
 	});
 	syncBrandCampaignEditors($(document));
 
@@ -700,26 +785,58 @@ jQuery(function ($) {
 	syncCategoryShowcaseFields($(document));
 
 	// ===================================================================
-	// تست اتصالِ دستیار هوش مصنوعی (inc/theme-settings-ai.php) — یک
-	// درخواستِ ساده به provider/کلیدِ همین‌الان‌ذخیره‌شده می‌فرسته. عمداً از
-	// روی مقادیرِ فرمِ ذخیره‌نشده تست نمی‌کنه (طبق توضیحِ خودِ صفحه: «اول
-	// ذخیره کن، بعد تست بزن»)، پس فقط به ajaxurl + nonce نیاز داره.
+	// پیش‌تنظیم سریع ارائه‌دهندهٔ AI + تست زنده اتصال (حتی قبل از ذخیره)
 	// ===================================================================
+	$(document).on("change", "#jluxe-ai-preset", function () {
+		var preset = $(this).val();
+		if (!preset) {
+			return;
+		}
+		var presets = {
+			gapgpt:     { provider: "gapgpt",    baseUrl: "",                                                    model: "gpt-4o-mini" },
+			openai:     { provider: "openai",    baseUrl: "",                                                    model: "gpt-4o-mini" },
+			gemini:     { provider: "custom",    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash" },
+			openrouter: { provider: "custom",    baseUrl: "https://openrouter.ai/api/v1",                        model: "openai/gpt-4o-mini" },
+			avalai:     { provider: "custom",    baseUrl: "https://api.avalai.ir/v1",                            model: "gpt-4o-mini" },
+			anthropic:  { provider: "anthropic", baseUrl: "",                                                    model: "claude-sonnet-4-5" }
+		};
+		var cfg = presets[preset];
+		if (!cfg) {
+			return;
+		}
+		$("#jluxe-ai-provider").val(cfg.provider).trigger("change");
+		$("#jluxe-ai-baseurl").val(cfg.baseUrl);
+		$("#jluxe-ai-model").val(cfg.model);
+	});
+
 	$(document).on("click", "#jluxe-ai-test-conn", function () {
 		var $btn = $(this);
 		var $res = $("#jluxe-ai-test-res");
 		if (typeof window.jluxeSettingsAdmin === "undefined" || typeof window.ajaxurl === "undefined") {
 			return;
 		}
+		var payload = {
+			action: "jluxe_ai_test_connection",
+			nonce: window.jluxeSettingsAdmin.aiTestNonce,
+			provider: $("#jluxe-ai-provider").val() || "",
+			base_url: $("#jluxe-ai-baseurl").val() || "",
+			model: $("#jluxe-ai-model").val() || "",
+			max_tokens: $("#jluxe-ai-tokens").val() || "",
+			reasoning_effort: $('select[name="ai_assistant[reasoning_effort]"]').val() || ""
+		};
+		var $keyInput = $("#jluxe-ai-key");
+		if ($keyInput.length && !$keyInput.prop("disabled")) {
+			var enteredKey = $.trim($keyInput.val() || "");
+			if (enteredKey) {
+				payload.api_key = enteredKey;
+			}
+		}
 		$btn.prop("disabled", true);
 		$res.css("color", "#1d2327").text("⏳ در حال تست…");
 		$.ajax({
 			url: window.ajaxurl,
 			method: "POST",
-			data: {
-				action: "jluxe_ai_test_connection",
-				nonce: window.jluxeSettingsAdmin.aiTestNonce,
-			},
+			data: payload,
 		})
 			.done(function (response) {
 				if (response && response.success) {
@@ -736,6 +853,18 @@ jQuery(function ($) {
 				$btn.prop("disabled", false);
 			});
 	});
+
+	function initAdminSection($scope) {
+		var $root = $scope && $scope.length ? $scope : $(document);
+		assignUniqueMediaFieldIds($root);
+		initColorPickers($root);
+		initSelectWidgets($root);
+		applyConditionalFields();
+		syncBannerCustomAspectFields($root);
+		syncCategoryShowcaseFields($root);
+		syncBrandCampaignEditors($root);
+	}
+	window.jluxeInitAdminSection = initAdminSection;
 
 });
 

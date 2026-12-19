@@ -22,6 +22,17 @@
 				<div data-jluxe-footer-slot="features"></div>
 				<div class="jluxe-footer-content-grid grid gap-8 p-5 sm:grid-cols-2 lg:grid-cols-4">
 					<div data-jluxe-footer-slot="columns" style="display:contents"></div>
+						<div data-jluxe-footer-ssr-columns style="display:contents">
+						<?php
+						$jluxe_footer_settings = jluxe_get_theme_settings()['footer'] ?? array();
+						$jluxe_footer_description = trim( (string) ( $jluxe_footer_settings['brand_description'] ?? '' ) );
+						if ( '' !== $jluxe_footer_description ) : ?>
+						<section class="jluxe-footer-brand-column"><h2 class="jluxe-footer-column-title"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></h2><p><?php echo esc_html( $jluxe_footer_description ); ?></p></section>
+						<?php endif; ?>
+						<?php foreach ( (array) ( $jluxe_footer_settings['link_columns'] ?? array() ) as $jluxe_footer_column ) : if ( ! is_array( $jluxe_footer_column ) || '' === trim( (string) ( $jluxe_footer_column['title'] ?? '' ) ) ) { continue; } ?>
+						<nav class="jluxe-footer-link-column" aria-label="<?php echo esc_attr( $jluxe_footer_column['title'] ); ?>"><h2 class="jluxe-footer-column-title"><?php echo esc_html( $jluxe_footer_column['title'] ); ?></h2><ul><?php foreach ( (array) ( $jluxe_footer_column['links'] ?? array() ) as $jluxe_footer_link ) : if ( ! is_array( $jluxe_footer_link ) || empty( $jluxe_footer_link['label'] ) || empty( $jluxe_footer_link['url'] ) ) { continue; } $jluxe_footer_url = function_exists( 'jluxe_resolve_site_link' ) ? jluxe_resolve_site_link( (string) $jluxe_footer_link['url'] ) : home_url( (string) $jluxe_footer_link['url'] ); ?><li><a href="<?php echo esc_url( $jluxe_footer_url ); ?>"><?php echo esc_html( $jluxe_footer_link['label'] ); ?></a></li><?php endforeach; ?></ul></nav>
+						<?php endforeach; ?>
+					</div>
 					<?php jluxe_render_site_trust_badges(); ?>
 				</div>
 				<div data-jluxe-footer-slot="bottom"></div>

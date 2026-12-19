@@ -2,7 +2,7 @@
 (function (win) {
  'use strict';
  function copy(value) { return JSON.parse(JSON.stringify(value)); }
- function uid() { return 'node-' + (win.crypto?.randomUUID ? win.crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)); }
+ function uid() { return ('node-' + (win.crypto?.randomUUID ? win.crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2))).toLowerCase(); }
  function walk(nodes, visit, parent) { (nodes || []).forEach(function (node, index) { visit(node, nodes, index, parent || null); if (node.type === 'container') walk(node.children || [], visit, node); }); }
  function find(doc, id) { var found; walk(doc.sections, function (node, list, index, parent) { if (node.id === id) found = { node: node, list: list, index: index, parent: parent }; }); return found; }
  function validate(doc, types) {
@@ -62,19 +62,37 @@
     else { if (!obj[key] || typeof obj[key] !== 'object') obj[key] = /^\d+$/.test(path[index + 1]) ? [] : {}; obj = obj[key]; }
    });
   }
-  // Reset repeaters represented in the inspector, including lists whose last row was deleted.
+  // Reset repeaters represented in the inspector (both top-level and nested paths),
+  // plus multi-select fields, even when their last row/option was removed.
   form.querySelectorAll('.jluxe-repeater-list[data-group]').forEach(function (list) {
-   var group = list.getAttribute('data-group');
-   if (group && Object.hasOwn(out, group) && Array.isArray(out[group])) out[group] = [];
+   var groupPath = list.getAttribute('data-group-path') || list.getAttribute('data-group');
+   if (!groupPath) return;
+   var resetKeys = groupPath.includes('[')
+    ? Array.from(('[' + groupPath).replace(/^\[([^\[\]]+)/, '[$1]').matchAll(/\[([^\]]+)\]/g), function (m) { return m[1]; })
+    : [groupPath];
+   if (!resetKeys.length) return;
+   var target = out;
+   for (var i = 0; i < resetKeys.length - 1; i++) {
+    if (!target || typeof target !== 'object') return;
+    target = target[resetKeys[i]];
+   }
+   var lastKey = resetKeys[resetKeys.length - 1];
+   if (target && typeof target === 'object' && Array.isArray(target[lastKey])) target[lastKey] = [];
   });
   Array.from(form.elements).forEach(function (field) {
    if (!field.name || field.disabled || /^(button|submit|file)$/.test(field.type)) return;
    if (field.type === 'radio' && !field.checked) return;
    var suffix = field.name.replace(/^homepage\[sections\]\[0\]/, '');
    if (suffix === field.name) return;
-   var path = Array.from(suffix.matchAll(/\[([^\]]+)\]/g), function (match) { return match[1]; });
+   var isMulti = field.tagName === 'SELECT' && field.multiple;
+   var cleanSuffix = isMulti ? suffix.replace(/\[\]$/, '') : suffix;
+   var path = Array.from(cleanSuffix.matchAll(/\[([^\]]+)\]/g), function (match) { return match[1]; });
    if (!path.length) return;
    paths.push(path);
+   if (isMulti) {
+    put(path, Array.from(field.selectedOptions || [], function (opt) { return opt.value; }));
+    return;
+   }
    put(path, field.type === 'checkbox' ? (field.checked ? '1' : '0') : field.value);
   });
   out.id = base.id; out.type = base.type;

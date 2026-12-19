@@ -51,7 +51,7 @@ test("logged-in checkout exposes native address fields when JavaScript is disabl
   const billing = read("woocommerce/checkout/form-billing.php");
   assert.match(php, /<noscript>[\s\S]*?jluxe-checkout-addresses__modal\[hidden\][\s\S]*?woocommerce-billing-fields/);
   assert.match(php, /مدیریت و ذخیرهٔ کارت‌های آدرس به جاوااسکریپت نیاز دارد/);
-  assert.match(billing, /is_user_logged_in\(\) && in_array\( \$key, array\( 'billing_state', 'billing_city' \)/);
+  assert.match(billing, /\$has_saved_addresses && in_array\( \$key, array\( 'billing_state', 'billing_city' \)/);
   assert.match(php, /woocommerce_form_field\( 'billing_state'/);
   assert.match(php, /woocommerce_form_field\( 'billing_city'/);
 });
@@ -107,7 +107,7 @@ test("saved-address dialog traps keyboard focus, restores its opener, and does n
   assert.equal(document.activeElement, document.body, "initializing a closed modal must not move focus");
   toggle.click();
   assert.equal(modal.hidden, false);
-  assert.equal(document.activeElement.id, "billing_state", "opening focuses the first relevant address field");
+  assert.equal(document.activeElement.getAttribute("data-jluxe-new-field"), "address_1", "opening focuses the first visible empty address field rather than a hidden province control");
   close.focus();
   const backwards = new window.KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true });
   document.dispatchEvent(backwards);
@@ -164,9 +164,11 @@ test("province and city are the real WooCommerce fields inside the accordion", (
 
 test("accordion collects landline (not email) and billing section is hidden for logged-in users", () => {
   const php = read("inc/checkout-login.php");
-  // 1.7.359: برچسب فیلد «تلفن» است (نه «تلفن ثابت») ولی نام فیلد landline می‌ماند.
-  assert.match(php, /<label for="jluxe-new-address-landline">تلفن<\/label>/);
-  assert.doesNotMatch(php, /<label for="jluxe-new-address-landline">تلفن ثابت<\/label>/);
+  // The landline field stays explicitly identified as optional fixed-line telephone.
+  assert.match(php, /<label for="jluxe-new-address-landline">تلفن ثابت<\/label>/);
+  assert.match(php, /\+ افزودن تلفن ثابت/);
+  assert.match(php, /data-jluxe-optional-group[^>]*hidden/);
+  assert.doesNotMatch(php, /<label for="jluxe-new-address-landline">تلفن<\/label>/);
   assert.match(php, /data-jluxe-new-field="landline"/);
   assert.match(php, /billing_landline/);
   assert.doesNotMatch(php, /jluxe-new-address-email/);
@@ -176,6 +178,46 @@ test("accordion collects landline (not email) and billing section is hidden for 
   const css = read("assets/css/checkout-login.css");
   assert.match(css, /woocommerce-billing-fields/);
   assert.match(css, /logged-in/);
+});
+
+test("postcode disclosure keeps its priority-39 form row before postcode across country changes", async (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body><form class="checkout">
+    <p class="form-row" id="billing_address_1_field" data-priority="30"><label>آدرس دقیق تحویل</label><textarea id="billing_address_1" name="billing_address_1"></textarea></p>
+    <p class="form-row" id="billing_postcode_field" data-priority="40"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode"></p>
+    <input id="post-rate" name="shipping_method[0]" type="radio" value="post" data-jluxe-shipping-kind="post">
+  </form></body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  window.jQuery = jqueryFactory(window);
+  window.eval(read("assets/js/checkout-login.js"));
+  if (document.readyState === "loading") {
+    await new Promise((resolve) => document.addEventListener("DOMContentLoaded", resolve, { once: true }));
+  }
+  const toggleRow = document.querySelector(".jluxe-checkout-postcode-toggle-row");
+  const postcodeRow = document.getElementById("billing_postcode_field");
+  assert.equal(toggleRow.tagName, "P");
+  assert.equal(toggleRow.className, "form-row form-row-wide jluxe-checkout-postcode-toggle-row");
+  assert.equal(toggleRow.getAttribute("data-priority"), "39");
+  assert.equal(toggleRow.nextElementSibling, postcodeRow);
+  assert.equal(toggleRow.previousElementSibling, document.getElementById("billing_address_1_field"));
+
+  document.querySelector("form.checkout").prepend(toggleRow);
+  window.jQuery(document.body).trigger("country_to_state_changing");
+  assert.equal(toggleRow.nextElementSibling, postcodeRow, "the country-to-state event restores the toggle directly before postcode");
+  document.getElementById("post-rate").checked = true;
+  document.getElementById("post-rate").dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(toggleRow.hidden, true, "postal service hides the containing priority row, not just its button");
+});
+
+test("checkout payment CTA falls back to the long default and the checkout stylesheet has no duplicate toggle selector", () => {
+  const hooks = read("inc/woocommerce/hooks.php");
+  assert.match(hooks, /'پرداخت' === \$button_text \? 'پرداخت و ثبت سفارش' : \$button_text/);
+  assert.match(hooks, /jluxe_cart_checkout_required_copy\( 'checkout_place_order_button', 'پرداخت' \)/);
+  const css = read("src/styles/route-cart-checkout.css");
+  assert.match(css, /body\.woocommerce-checkout \.jluxe-checkout-optional-toggle,\s*body\.woocommerce-checkout \.jluxe-checkout-postcode-toggle/);
+  assert.doesNotMatch(css, /\.jluxe-checkout-optional-toggle,\s*body\.woocommerce-checkout \.jluxe-checkout-optional-toggle/);
+  assert.match(css, /\.jluxe-checkout-postcode-toggle-row\[hidden\]\s*\{\s*display: none !important;/);
 });
 
 test("address selector renders saved addresses and identity from OTP", () => {
@@ -340,7 +382,10 @@ test("address list container always renders so a newly saved address is added an
 
 test("checkout login CSS matches theme tokens and keeps province/city SelectWoo dropdowns above the modal", () => {
   const css = read("assets/css/checkout-login.css");
-  assert.match(css, /hsl\(var\(--primary\)\)/);
+  assert.match(css, /\.jluxe-checkout-optional-toggle,[\s\S]*?\.jluxe-checkout-postcode-toggle\s*\{[\s\S]*?color: hsl\(var\(--text-secondary\)\)/);
+  assert.match(css, /\.jluxe-checkout-postcode-toggle:hover\s*\{\s*color: hsl\(var\(--foreground\)\)/);
+  assert.match(css, /border: 1px solid hsl\(var\(--foreground\) \/ \.35\)/);
+  assert.match(css, /background: hsl\(var\(--muted\) \/ \.5\)/);
   assert.match(css, /border-radius: 1\.375rem/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /jluxe-checkout-addresses__card/);
@@ -349,6 +394,11 @@ test("checkout login CSS matches theme tokens and keeps province/city SelectWoo 
   assert.match(css, /z-index: 100002 !important/);
   assert.match(css, /body\.woocommerce-checkout form\.checkout :is\(input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="hidden"\]\), select, textarea\)[\s\S]*?font-size: 16px !important/);
   assert.match(css, /body\.woocommerce-checkout \.select2-container--open \.select2-search__field\s*\{\s*font-size: 16px !important/);
+  const routeCss = read("src/styles/route-cart-checkout.css");
+  for (const stylesheet of [css, routeCss]) {
+    assert.match(stylesheet, /#billing_postcode_field,\s*(?:body\.woocommerce-checkout \.jluxe-billing-grid > )?\.jluxe-checkout-postcode-toggle-row\s*\{\s*flex: 1 1 100%;\s*min-width: 0;/);
+    assert.match(stylesheet, /\.jluxe-checkout-postcode-toggle-row\s*\{\s*margin: 0;/);
+  }
 });
 
 test("save AJAX handler forwards address_id so edits update in place instead of duplicating", () => {
@@ -370,7 +420,7 @@ test("guest checkout keeps province and city fields in the billing form", () => 
   const billing = read("woocommerce/checkout/form-billing.php");
   // فقط کاربر واردشده استان/شهر را در آکاردئون می‌بیند؛ مهمان باید آن‌ها را
   // در فرم صورتحساب ببیند، وگرنه چک‌اوت مهمان همیشه در اعتبارسنجی می‌خورد.
-  assert.match(billing, /is_user_logged_in\(\) && in_array\( \$key, array\( 'billing_state', 'billing_city' \), true \)/);
+  assert.match(billing, /\$has_saved_addresses && in_array\( \$key, array\( 'billing_state', 'billing_city' \), true \)/);
 });
 
 test("guest checkout without the saved-address selector keeps its WooCommerce fields intact", async (t) => {
@@ -405,15 +455,16 @@ test("the default saved address applies its province and city to checkout", () =
   assert.match(js, /jluxe:apply-saved-location/);
   assert.match(js, /function optionValueForLocation\(select, value, label\)/);
   assert.match(checkoutJs, /stateSelect\.addEventListener\("jluxe:apply-saved-location", function \(event\)/);
-  assert.match(js, /else if \(cards\(\)\.length === 0\)/, "only customers without saved addresses auto-open the new-address modal");
+  assert.match(js, /else if \(cards\(\)\.length === 0\)/, "the empty-card branch leaves first-address entry inline without opening the modal");
+  assert.doesNotMatch(js, /else if \(cards\(\)\.length === 0\) \{[\s\S]*?setFormOpen\(true\)/);
 });
 
-test("default-address initialization requests one order-review refresh after the full saved province/city is applied", (t) => {
+test("default-address initialization does not refresh order review when PHP already rendered the saved province/city", (t) => {
   const dom = new JSDOM(
     '<!doctype html><html><body><form class="checkout">' +
       '<input name="billing_first_name"><input name="billing_last_name"><input name="billing_phone"><input name="billing_address_1"><input name="billing_postcode">' +
-      '<select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR">تهران</option></select>' +
-      '<select id="billing_city" name="billing_city"><option value="">شهر</option><option value="تهران">تهران</option></select>' +
+      '<select id="billing_state" name="billing_state"><option value="">استان</option><option value="THR" selected>تهران</option></select>' +
+      '<select id="billing_city" name="billing_city"><option value="">شهر</option><option value="تهران" selected>تهران</option></select>' +
       '<section data-jluxe-address-selector><div data-jluxe-address-list><article data-jluxe-address-card>' +
       '<input type="radio" checked data-jluxe-address-option data-jluxe-address-type="billing"><span data-jluxe-address-data hidden></span>' +
       '</article></div><p data-jluxe-address-selection-status hidden></p></section></form></body></html>',
@@ -432,7 +483,7 @@ test("default-address initialization requests one order-review refresh after the
   document.dispatchEvent(new window.Event("DOMContentLoaded"));
   assert.equal(document.getElementById("billing_state").value, "THR");
   assert.equal(document.getElementById("billing_city").value, "تهران");
-  assert.equal(refreshes, 1, "checkout totals are recalculated once after the saved province/city cascade completes");
+  assert.equal(refreshes, 0, "an identical PHP-rendered province/city pair needs no extra order-review request");
 });
 
 test("repeated state changes with the same value still reach body-level shipping listeners", (t) => {
@@ -499,11 +550,13 @@ test("Persian and Arabic digits are converted before the address is saved", () =
   assert.match(js, /٠١٢٣٤٥٦٧٨٩/);
 });
 
-test("classic checkout hides the address selector on the payment step", () => {
+test("classic checkout keeps the address selector visible through payment in its one-page flow", () => {
   const js = read("assets/js/woocommerce.js");
-  // بخش «آدرس تحویل» بیرونِ #customer_details است؛ باید صراحتاً toggle شود.
-  assert.match(js, /data-jluxe-address-selector/);
-  assert.match(js, /addressSelector\.style\.display = showShipping \? "" : "none"/);
+  const template = read("woocommerce/checkout/form-checkout.php");
+  assert.match(template, /jluxe-checkout-panel/);
+  assert.match(template, /jluxe_render_checkout_shipping_fragment\(\)/);
+  assert.doesNotMatch(js, /addressSelector\.style\.display = showShipping/);
+  assert.doesNotMatch(js, /placeShippingMethodsBelowAddress/);
 });
 
 test("order-pay endpoint is excluded from the OTP login redirect", () => {
@@ -595,11 +648,63 @@ test("checkout buttons have press, hover-lift, disabled and loading-spinner effe
   assert.match(loginCss, /jluxe-checkout-addresses__action:focus-visible/);
 });
 
-test("first-time users with no saved address get the new-address accordion auto-opened", () => {
+test("first-time users with no saved address get an inline form and never an automatic modal", () => {
   const js = read("assets/js/checkout-login.js");
-  // فقط وقتی فهرست نشانی‌ها خالی است، modal افزودن آدرس خودکار باز می‌شود.
-  assert.match(js, /مشتریِ بدون آدرس ذخیره‌شده/);
-  assert.match(js, /setFormOpen\(true\)/);
+  const php = read("inc/checkout-login.php");
+  assert.match(php, /data-jluxe-inline-address-fields/);
+  assert.match(php, /jluxe_inline_address/);
+  assert.match(js, /hasSavedCardsAtLoad/);
+  assert.match(js, /inlineFields\.appendChild\(billingFieldWrapper\)/);
+  assert.doesNotMatch(js, /مشتریِ بدون آدرس ذخیره‌شده[\s\S]*?setFormOpen\(true\)/);
+});
+
+test("first-address login checkout stays inline, splits the visible full name, normalizes OTP phone and progressively reveals optional fields", (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout logged-in jluxe-checkout-no-saved-addresses"><form class="checkout">
+    <section data-jluxe-address-selector data-jluxe-has-saved-addresses="0">
+      <div data-jluxe-address-list></div><div data-jluxe-addresses-status></div>
+      <div data-jluxe-inline-address-fields><input type="hidden" name="jluxe_inline_address" value="1"></div>
+    </section>
+    <div id="customer_details"><div class="woocommerce-billing-fields"><div class="woocommerce-billing-fields__field-wrapper jluxe-billing-grid">
+      <p id="billing_full_name_field"><input id="jluxe_billing_full_name" name="jluxe_billing_full_name" data-jluxe-full-name="checkout"></p>
+      <input type="hidden" id="billing_first_name" name="billing_first_name"><input type="hidden" id="billing_last_name" name="billing_last_name">
+      <p id="billing_phone_field"><input id="billing_phone" name="billing_phone" value="۰۹۱۲۳۴۵۶۷۸۹"></p>
+      <p id="billing_state_field"><select id="billing_state" name="billing_state"><option value="THR" selected>تهران</option></select></p>
+      <p id="billing_city_field"><select id="billing_city" name="billing_city"><option value="تهران" selected>تهران</option></select></p>
+      <p id="billing_address_1_field"><textarea id="billing_address_1" name="billing_address_1"></textarea></p>
+      <p id="billing_postcode_field"><input id="billing_postcode" name="billing_postcode"></p>
+    </div></div></div>
+    <ul><li><input type="radio" name="shipping_method[0]" value="post:1" id="rate-post" checked><label for="rate-post">پست پیشتاز</label></li>
+    <li><input type="radio" name="shipping_method[0]" value="tipax:1" id="rate-tipax"><label for="rate-tipax">تیپاکس</label></li></ul>
+    <div class="woocommerce-additional-fields"><button type="button" data-jluxe-optional-toggle aria-expanded="false" aria-controls="optional-fields">+ افزودن تلفن ثابت یا توضیحات سفارش</button>
+      <div id="optional-fields" data-jluxe-optional-group hidden><p id="billing_landline_field"><input name="billing_landline"></p><p id="order_comments_field"><textarea name="order_comments"></textarea></p></div>
+    </div>
+  </form></body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  window.jQuery = jqueryFactory(window);
+  window.eval(read("assets/js/checkout-login.js"));
+  document.dispatchEvent(new window.Event("DOMContentLoaded"));
+  const section = document.querySelector("[data-jluxe-address-selector]");
+  const wrapper = document.querySelector(".woocommerce-billing-fields__field-wrapper");
+  assert.equal(section.querySelector("[data-jluxe-address-modal]"), null, "a first-time customer has no modal at all");
+  assert.equal(section.querySelector("[data-jluxe-inline-address-fields]").contains(wrapper), true, "real WooCommerce field rows are mounted in the inline address section");
+  assert.equal(document.getElementById("billing_phone").value, "09123456789", "the OTP phone is immediately converted to Latin digits");
+  const fullName = document.getElementById("jluxe_billing_full_name");
+  fullName.value = "سارا محمدی";
+  fullName.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(document.getElementById("billing_first_name").value, "سارا");
+  assert.equal(document.getElementById("billing_last_name").value, "محمدی");
+  const postcode = document.getElementById("billing_postcode_field");
+  assert.equal(postcode.hidden, false, "postal rate expands and highlights the postcode row");
+  document.getElementById("rate-tipax").checked = true;
+  document.getElementById("rate-tipax").dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(postcode.hidden, true, "a non-postal rate collapses an empty postcode behind its light toggle");
+  const optionalButton = document.querySelector("[data-jluxe-optional-toggle]");
+  const optionalGroup = document.querySelector("[data-jluxe-optional-group]");
+  assert.equal(optionalGroup.hidden, true, "empty landline/order notes start collapsed");
+  optionalButton.click();
+  assert.equal(optionalGroup.hidden, false, "the optional text control reveals both additional inputs");
 });
 
 test("province and city are validated before proceeding to payment in both layouts", () => {
@@ -669,9 +774,10 @@ test("checkout address changes are replayed once after the user pauses, includin
   const state = form.querySelector('[name="billing_state"]');
   const city = form.querySelector('[name="billing_city"]');
   const changes = [];
-  // WooCommerce delegates checkout refreshes above the form; local listeners
-  // inside the form still see dependent-field changes, but only one event
-  // should escape each coalesced address batch.
+  const localAddressChanges = [];
+  address.addEventListener("change", () => localAddressChanges.push(address.value));
+  // WooCommerce delegates order-review refreshes above the form. Text fields
+  // still notify their local validators but never bubble to those handlers.
   document.body.addEventListener("change", event => changes.push(event.target.name));
   state.addEventListener("change", () => {
     if (state.value === "THR" && !city.value) {
@@ -689,14 +795,15 @@ test("checkout address changes are replayed once after the user pauses, includin
   await new Promise(resolve => window.setTimeout(resolve, 100));
   assert.deepEqual(changes, [], "typing does not start checkout refreshes before the quiet period");
   await new Promise(resolve => window.setTimeout(resolve, 200));
-  assert.deepEqual(changes, ["billing_address_1"], "the latest address value is delivered in one trailing change");
+  assert.deepEqual(changes, [], "the trailing address change never reaches WooCommerce's body-level order-review handler");
+  assert.deepEqual(localAddressChanges, ["خیابان دوم"], "the field-level validator still receives the latest value once");
 
   phone.value = "09120000000";
   phone.dispatchEvent(new window.Event("input", { bubbles: true }));
   email.value = "person@example.test";
   email.dispatchEvent(new window.Event("input", { bubbles: true }));
   await new Promise(resolve => window.setTimeout(resolve, 280));
-  assert.deepEqual(changes, ["billing_address_1"], "typing phone/email does not synthesize change events or trigger early field errors");
+  assert.deepEqual(changes, [], "typing phone/email does not trigger checkout changes");
 
   state.value = "THR";
   state.dispatchEvent(new window.Event("change", { bubbles: true }));
@@ -704,9 +811,37 @@ test("checkout address changes are replayed once after the user pauses, includin
   city.dispatchEvent(new window.Event("change", { bubbles: true }));
   address.value = "نشانی تازه پس از تغییر استان";
   address.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.deepEqual(changes, ["billing_address_1", "billing_state", "billing_city"], "province and city changes bubble immediately for transport extensions; only typed address changes are throttled");
+  assert.deepEqual(changes, ["billing_state", "billing_city"], "province and city changes still bubble for transport integrations while text-address changes are stopped");
   await new Promise(resolve => window.setTimeout(resolve, 280));
-  assert.deepEqual(changes, ["billing_address_1", "billing_state", "billing_city", "billing_address_1"], "the final typed address value is coalesced separately");
+  assert.deepEqual(changes, ["billing_state", "billing_city"], "the final address value never triggers an order-review refresh");
+  assert.deepEqual(localAddressChanges, ["خیابان دوم", "نشانی تازه پس از تغییر استان"], "client-side address listeners continue receiving text changes");
+});
+
+test("input and textarea address/postcode changes never reach checkout update handlers", async (t) => {
+  const dom = new JSDOM('<form class="checkout"><textarea name="billing_address_1"></textarea><input name="shipping_address_1"><input name="billing_postcode"><input name="shipping_postcode"></form>', {
+    url: "https://shop.test/checkout/", runScripts: "outside-only",
+  });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  window.eval(read("assets/js/checkout-login.js"));
+  document.dispatchEvent(new window.Event("DOMContentLoaded"));
+  let bodyChanges = 0;
+  let localChanges = 0;
+  document.body.addEventListener("change", () => { bodyChanges += 1; });
+  document.querySelectorAll('form.checkout input, form.checkout textarea').forEach((input) => {
+    input.addEventListener("change", () => { localChanges += 1; });
+    input.value = "test";
+    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+  const billingAddress = document.querySelector('textarea[name="billing_address_1"]');
+  billingAddress.dispatchEvent(new window.Event("blur"));
+  // Browsers emit change when a modified text field loses focus; emulate it explicitly in JSDOM.
+  billingAddress.dispatchEvent(new window.Event("change", { bubbles: true }));
+  await new Promise((resolve) => window.setTimeout(resolve, 300));
+  assert.equal(localChanges, 5, "each field retains its local change event, including textarea blur and its settled input");
+  assert.equal(bodyChanges, 0, "no input or textarea address/postcode change reaches the delegated update_order_review handler");
+  assert.match(read("assets/js/checkout-login.js"), /form\.checkout :is\(input, textarea\)\[name="billing_address_1"\]/, "the capture selector includes textarea address fields");
 });
 
 test("postcode opt-out UI is removed and legacy sentinel addresses load as blank", async (t) => {
@@ -716,10 +851,10 @@ test("postcode opt-out UI is removed and legacy sentinel addresses load as blank
   assert.doesNotMatch(php, /jluxe_render_unknown_postcode_checkbox|jluxe_add_unknown_postcode_checkbox|jluxe-unknown-postcode-checkbox/);
   assert.doesNotMatch(checkoutTemplate, /data-jluxe-postcode-shortcuts/);
   assert.doesNotMatch(read("assets/css/checkout-login.css"), /jluxe-unknown-postcode/);
-  assert.match(fields, /\$fields\[ \$address_type \]\[ \$key \]\['label'\]\s*=\s*'کد پستی \(اختیاری — برای ارسال پستی کد پستی الزامی می‌باشد\)'/);
-  assert.match(fields, /\$fields\[ \$address_type \]\[ \$key \]\['placeholder'\]\s*=\s*\$postcode_placeholder/);
-  assert.match(php, /کد پستی <span class="jluxe-checkout-addresses__optional">\(اختیاری — برای ارسال پستی کد پستی الزامی می‌باشد\)<\/span>/);
-  assert.match(php, /placeholder="برای ارسال پستی کد پستی الزامی می‌باشد"/);
+  assert.match(fields, /\$fields\['billing'\]\['billing_postcode'\]\['label'\]\s*=\s*'کد پستی'/);
+  assert.match(fields, /\$fields\['billing'\]\['billing_postcode'\]\['placeholder'\]\s*=\s*'کد پستی'/);
+  assert.match(php, /<label for="jluxe-new-address-postcode">کد پستی<\/label>/);
+  assert.match(php, /placeholder="کد پستی \(اختیاری\)"/);
   assert.doesNotMatch(read("assets/js/checkout-login.js"), /syncUnknownPostcodeFor|installUnknownPostcodeShortcuts/);
 
   const dom = new JSDOM(
@@ -762,7 +897,7 @@ test("postcode opt-out UI is removed and legacy sentinel addresses load as blank
 
 test("saved-address radios have unique values and checked state wins over stale selected-card classes", async (t) => {
   const dom = new JSDOM(
-    '<form class="checkout"><input id="billing_address_1"><input id="billing_address_2"><input id="billing_postcode"><input id="billing_first_name"><input id="billing_last_name"><input id="billing_phone"><input id="billing_landline"><input id="billing_country">' +
+    '<form class="checkout"><input id="jluxe_billing_full_name" name="jluxe_billing_full_name" data-jluxe-full-name="checkout"><input id="billing_address_1"><input id="billing_address_2"><input id="billing_postcode"><input id="billing_first_name"><input id="billing_last_name"><input id="billing_phone"><input id="billing_landline"><input id="billing_country">' +
       '<select id="billing_state"><option value="">استان</option><option value="THR">تهران</option><option value="FAR">فارس</option></select>' +
       '<select id="billing_city"><option value="">شهر</option><option value="تهران">تهران</option><option value="شیراز">شیراز</option></select>' +
       '<section data-jluxe-address-selector><div data-jluxe-address-list>' +
@@ -775,8 +910,8 @@ test("saved-address radios have unique values and checked state wins over stale 
   const { window } = dom;
   const { document } = window;
   const cards = Array.from(document.querySelectorAll("[data-jluxe-address-card]"));
-  cards[0].querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({ id: "one", address_1: "آدرس اول", state: "THR", city: "تهران", country: "IR" });
-  cards[1].querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({ id: "two", address_1: "آدرس دوم", state: "FAR", city: "شیراز", country: "IR" });
+  cards[0].querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({ id: "one", first_name: "نام اول", last_name: "خانواده اول", address_1: "آدرس اول", state: "THR", city: "تهران", country: "IR" });
+  cards[1].querySelector("[data-jluxe-address-data]").textContent = JSON.stringify({ id: "two", first_name: "نام دوم", last_name: "خانواده دوم", address_1: "آدرس دوم", state: "FAR", city: "شیراز", country: "IR" });
   assert.notEqual(cards[0].querySelector("input").value, cards[1].querySelector("input").value);
 
   window.eval(read("assets/js/checkout-login.js"));
@@ -792,6 +927,12 @@ test("saved-address radios have unique values and checked state wins over stale 
   assert.equal(cards[0].classList.contains("is-selected"), false);
   assert.equal(cards[1].classList.contains("is-selected"), true);
   assert.equal(document.getElementById("billing_address_1").value, "آدرس دوم", "the second address is applied based on its explicit billing type, not its unique value");
+  const fullName = document.getElementById("jluxe_billing_full_name");
+  assert.equal(fullName.value, "نام دوم خانواده دوم", "selecting a saved card synchronizes its recipient name into the checkout full-name control");
+  fullName.value = "پروفایل قدیمی";
+  document.querySelector("form.checkout").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+  assert.equal(document.getElementById("billing_first_name").value, "نام دوم", "submit never overwrites a selected card's recipient first name with the stale hidden full-name control");
+  assert.equal(document.getElementById("billing_last_name").value, "خانواده دوم");
 });
 
 test("editing a non-selected saved address loads and saves that record's own province and city", async (t) => {

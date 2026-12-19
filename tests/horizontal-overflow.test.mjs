@@ -43,5 +43,5 @@ test("R176/R332 modal navigation stays physically LTR, removes the hint, and giv
   assert.doesNotMatch(classicProductSource, /jluxe-cp3-gallery-modal__hint|برای بزرگ‌نمایی دو بار بزنید/);
 
   const activePillRule = classicProductSource.match(/\.jluxe-cp3 \.cp3-pill\.is-active\{[^}]*\}/)?.[0];
-  assert.equal(activePillRule, ".jluxe-cp3 .cp3-pill.is-active{border-color:hsl(var(--primary));box-shadow:0 0 0 1px hsl(var(--primary)/.18),0 3px 9px hsl(var(--primary)/.13)}");
+  assert.equal(activePillRule, ".jluxe-cp3 .cp3-pill.is-active{border-width:2px;border-color:hsl(var(--primary));background:hsl(var(--primary)/.09);color:hsl(var(--primary));font-weight:700;box-shadow:0 3px 10px hsl(var(--primary)/.14)}");
 });

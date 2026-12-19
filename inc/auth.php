@@ -16,6 +16,103 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/** True for logout/login endpoints that must never become post-auth destinations. */
+function jluxe_auth_redirect_is_exit_target( string $url ): bool {
+	$path = wp_parse_url( $url, PHP_URL_PATH );
+	$path = is_string( $path ) ? strtolower( $path ) : '';
+	for ( $decode_pass = 0; $decode_pass < 3; $decode_pass++ ) {
+		$decoded = rawurldecode( $path );
+		if ( $decoded === $path ) { break; }
+		$path = strtolower( $decoded );
+	}
+	if ( false !== strpos( $path, 'wp-login.php' ) || false !== strpos( $path, 'customer-logout' ) ) {
+		return true;
+	}
+	$query = wp_parse_url( $url, PHP_URL_QUERY );
+	$args  = array();
+	if ( is_string( $query ) && '' !== $query ) {
+		parse_str( $query, $args );
+	}
+	$action = $args['action'] ?? '';
+	if ( is_array( $action ) ) {
+		$action = reset( $action );
+	}
+	return is_scalar( $action ) && 'logout' === strtolower( (string) $action );
+}
+
+/** Validate same-site return URLs while retaining useful paths, queries and hashes. */
+function jluxe_auth_validate_same_site_redirect( $candidate ): string {
+	if ( ! is_string( $candidate ) || '' === trim( $candidate ) ) {
+		return '';
+	}
+	$candidate = trim( $candidate );
+	if ( jluxe_auth_redirect_is_exit_target( $candidate ) ) {
+		return '';
+	}
+	$home_host   = strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) );
+	$target_host = strtolower( (string) wp_parse_url( $candidate, PHP_URL_HOST ) );
+	if ( $target_host && $home_host && $target_host !== $home_host ) {
+		return '';
+	}
+	$validated = wp_validate_redirect( $candidate, '' );
+	if ( ! is_string( $validated ) || '' === $validated || jluxe_auth_redirect_is_exit_target( $validated ) ) {
+		return '';
+	}
+	$validated_host = strtolower( (string) wp_parse_url( $validated, PHP_URL_HOST ) );
+	if ( $validated_host && $home_host && $validated_host !== $home_host ) {
+		return '';
+	}
+	return $validated;
+}
+
+/** Does this target point only at the account landing page, with no return intent? */
+function jluxe_auth_is_empty_account_root_redirect( string $url ): bool {
+	$account_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : '';
+	if ( ! is_string( $account_url ) || '' === $account_url ) {
+		return false;
+	}
+	$target_parts  = wp_parse_url( $url );
+	$account_parts = wp_parse_url( $account_url );
+	if ( ! is_array( $target_parts ) || ! is_array( $account_parts ) ) {
+		return false;
+	}
+	$target_path  = untrailingslashit( rawurldecode( (string) ( $target_parts['path'] ?? '/' ) ) );
+	$account_path = untrailingslashit( rawurldecode( (string) ( $account_parts['path'] ?? '/' ) ) );
+	if ( $target_path !== $account_path || ! empty( $target_parts['fragment'] ) ) {
+		return false;
+	}
+	$target_query  = array();
+	$account_query = array();
+	parse_str( (string) ( $target_parts['query'] ?? '' ), $target_query );
+	parse_str( (string) ( $account_parts['query'] ?? '' ), $account_query );
+	return $target_query == $account_query;
+}
+
+/** WooCommerce supplies both a calculated destination and a request return URL. */
+function jluxe_woocommerce_login_redirect( $redirect, $user = null ): string {
+	$request_target = isset( $_REQUEST['redirect_to'] ) && is_scalar( $_REQUEST['redirect_to'] )
+		? wp_unslash( (string) $_REQUEST['redirect_to'] )
+		: '';
+	$requested = jluxe_auth_validate_same_site_redirect( $request_target );
+	if ( '' !== $requested && ! jluxe_auth_is_empty_account_root_redirect( $requested ) ) {
+		return $requested;
+	}
+	$fallback = jluxe_auth_validate_same_site_redirect( is_string( $redirect ) ? $redirect : '' );
+	return '' !== $fallback ? $fallback : home_url( '/' );
+}
+add_filter( 'woocommerce_login_redirect', 'jluxe_woocommerce_login_redirect', 99, 2 );
+
+/** Preserve a validated WordPress login return path, including wp-admin for admins. */
+function jluxe_login_redirect( $redirect_to, $requested_redirect_to = '', $user = null ): string {
+	$requested = jluxe_auth_validate_same_site_redirect( is_string( $requested_redirect_to ) ? $requested_redirect_to : '' );
+	if ( '' !== $requested ) {
+		return $requested;
+	}
+	$fallback = jluxe_auth_validate_same_site_redirect( is_string( $redirect_to ) ? $redirect_to : '' );
+	return '' !== $fallback ? $fallback : home_url( '/' );
+}
+add_filter( 'login_redirect', 'jluxe_login_redirect', 99, 3 );
+
 function jluxe_register_auth_rest_routes(): void {
 	register_rest_route(
 		'jluxe/v1',
@@ -270,3 +367,103 @@ function jluxe_render_phone_link_form(): void {
 	<?php
 }
 add_action( 'woocommerce_after_edit_account_form', 'jluxe_render_phone_link_form' );
+
+/** True when the account relies on verified OTP login and has no email stored yet. */
+function jluxe_user_has_otp_only_profile( $user = null ): bool {
+	$user = $user instanceof WP_User ? $user : wp_get_current_user();
+	if ( ! $user instanceof WP_User || $user->ID < 1 ) {
+		return false;
+	}
+	$linked_phone = trim( (string) get_user_meta( (int) $user->ID, 'jluxe_phone', true ) );
+	$stored_email = trim( (string) $user->user_email );
+	return '' !== $linked_phone && '' === $stored_email;
+}
+
+/** Do not force an email address on mobile-only OTP customers editing their profile. */
+function jluxe_edit_account_required_fields_for_otp( array $fields ): array {
+	if ( jluxe_user_has_otp_only_profile() ) {
+		unset( $fields['account_email'] );
+	}
+	return $fields;
+}
+add_filter( 'woocommerce_save_account_details_required_fields', 'jluxe_edit_account_required_fields_for_otp' );
+
+/**
+ * Let email-less OTP customers save First Name / Last Name / Display Name without
+ * tripping WooCommerce core's mandatory email check when leaving email & password empty.
+ */
+function jluxe_handle_otp_profile_details_save(): void {
+	if ( ! isset( $_POST['action'] ) || 'save_account_details' !== sanitize_key( wp_unslash( (string) $_POST['action'] ) ) ) {
+		return;
+	}
+	if ( ! is_user_logged_in() || ! function_exists( 'wc_add_notice' ) ) {
+		return;
+	}
+	$nonce_value = '';
+	if ( isset( $_REQUEST['save-account-details-nonce'] ) && is_scalar( $_REQUEST['save-account-details-nonce'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$nonce_value = sanitize_text_field( wp_unslash( (string) $_REQUEST['save-account-details-nonce'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	} elseif ( isset( $_REQUEST['_wpnonce'] ) && is_scalar( $_REQUEST['_wpnonce'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$nonce_value = sanitize_text_field( wp_unslash( (string) $_REQUEST['_wpnonce'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	}
+	if ( ! is_string( $nonce_value ) || ! wp_verify_nonce( $nonce_value, 'save_account_details' ) ) {
+		return;
+	}
+	$current_user = wp_get_current_user();
+	if ( ! jluxe_user_has_otp_only_profile( $current_user ) ) {
+		return;
+	}
+
+	$posted_email = isset( $_POST['account_email'] ) && is_scalar( $_POST['account_email'] ) ? trim( (string) wp_unslash( $_POST['account_email'] ) ) : '';
+	$pass_cur     = isset( $_POST['password_current'] ) && is_scalar( $_POST['password_current'] ) ? (string) wp_unslash( $_POST['password_current'] ) : '';
+	$pass_1       = isset( $_POST['password_1'] ) && is_scalar( $_POST['password_1'] ) ? (string) wp_unslash( $_POST['password_1'] ) : '';
+	$pass_2       = isset( $_POST['password_2'] ) && is_scalar( $_POST['password_2'] ) ? (string) wp_unslash( $_POST['password_2'] ) : '';
+	if ( '' !== $posted_email || '' !== $pass_cur || '' !== $pass_1 || '' !== $pass_2 ) {
+		return;
+	}
+
+	$first_name   = isset( $_POST['account_first_name'] ) && is_scalar( $_POST['account_first_name'] ) ? wc_clean( wp_unslash( (string) $_POST['account_first_name'] ) ) : '';
+	$last_name    = isset( $_POST['account_last_name'] ) && is_scalar( $_POST['account_last_name'] ) ? wc_clean( wp_unslash( (string) $_POST['account_last_name'] ) ) : '';
+	$display_name = isset( $_POST['account_display_name'] ) && is_scalar( $_POST['account_display_name'] ) ? wc_clean( wp_unslash( (string) $_POST['account_display_name'] ) ) : '';
+
+	if ( '' === $first_name || '' === $last_name || '' === $display_name ) {
+		wc_add_notice( 'لطفاً نام، نام خانوادگی و نام نمایشی را وارد کنید.', 'error' );
+		unset( $_POST['action'] );
+		return;
+	}
+
+	$errors = new WP_Error();
+	$user   = new stdClass();
+	$user->ID           = (int) $current_user->ID;
+	$user->first_name   = $first_name;
+	$user->last_name    = $last_name;
+	$user->display_name = $display_name;
+	do_action_ref_array( 'woocommerce_save_account_details_errors', array( &$errors, &$user ) );
+	if ( $errors->has_errors() ) {
+		foreach ( $errors->get_error_messages() as $message ) {
+			wc_add_notice( $message, 'error' );
+		}
+		unset( $_POST['action'] );
+		return;
+	}
+
+	wp_update_user( $user );
+	$updated_customer = new WC_Customer( $user->ID );
+	if ( $updated_customer ) {
+		$updated_customer->set_first_name( $first_name );
+		$updated_customer->set_last_name( $last_name );
+		$updated_customer->set_display_name( $display_name );
+		if ( '' === trim( (string) $updated_customer->get_billing_first_name() ) ) {
+			$updated_customer->set_billing_first_name( $first_name );
+		}
+		if ( '' === trim( (string) $updated_customer->get_billing_last_name() ) ) {
+			$updated_customer->set_billing_last_name( $last_name );
+		}
+		$updated_customer->save();
+	}
+	do_action( 'woocommerce_save_account_details', $user->ID );
+	wc_add_notice( 'اطلاعات حساب کاربری با موفقیت ذخیره شد.', 'success' );
+	unset( $_POST['action'] );
+	wp_safe_redirect( wc_get_endpoint_url( 'edit-account', '', wc_get_page_permalink( 'myaccount' ) ) );
+	exit;
+}
+add_action( 'template_redirect', 'jluxe_handle_otp_profile_details_save', 5 );

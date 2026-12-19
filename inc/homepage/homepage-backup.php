@@ -45,7 +45,7 @@ function jluxe_handle_homepage_layout_backup_action(): ?string {
 	$action = isset( $_POST['jluxe_homepage_backup_action'] )
 		? sanitize_key( wp_unslash( $_POST['jluxe_homepage_backup_action'] ) )
 		: '';
-	if ( ! in_array( $action, array( 'save', 'restore', 'apply_redesign' ), true ) ) {
+	if ( ! in_array( $action, array( 'save', 'restore', 'apply_redesign', 'apply_preset' ), true ) ) {
 		return null;
 	}
 	if ( ! current_user_can( 'manage_options' ) ) {
@@ -65,7 +65,7 @@ function jluxe_handle_homepage_layout_backup_action(): ?string {
 	}
 
 	$backup = get_option( $backup_key, null );
-	if ( 'apply_redesign' === $action ) {
+	if ( in_array( $action, array( 'apply_redesign', 'apply_preset' ), true ) ) {
 		if ( null === $backup ) {
 			// First activation automatically captures the existing active layout.
 			jluxe_save_homepage_layout_backup_snapshot();
@@ -74,7 +74,10 @@ function jluxe_handle_homepage_layout_backup_action(): ?string {
 		if ( ! jluxe_homepage_layout_backup_is_valid( $backup ) ) {
 			return 'error';
 		}
-		$preset = jluxe_get_homepage_layout_presets();
+		$preset_id = isset( $_POST['jluxe_homepage_preset_id'] )
+			? sanitize_key( wp_unslash( $_POST['jluxe_homepage_preset_id'] ) )
+			: 'default_redesign';
+		$preset    = jluxe_get_homepage_layout_presets( $preset_id );
 		if ( empty( $preset['homepage']['sections'] ) ) {
 			return 'error';
 		}
@@ -105,27 +108,24 @@ function jluxe_handle_homepage_layout_backup_action(): ?string {
 }
 
 function jluxe_render_homepage_layout_backup_controls(): void {
-	$backup = get_option( jluxe_homepage_layout_backup_option(), array() );
-	$valid  = jluxe_homepage_layout_backup_is_valid( $backup );
+	$backup  = get_option( jluxe_homepage_layout_backup_option(), array() );
+	$valid   = jluxe_homepage_layout_backup_is_valid( $backup );
+	$catalog = function_exists( 'jluxe_get_homepage_layout_presets_catalog' ) ? jluxe_get_homepage_layout_presets_catalog() : array();
 	?>
-	<section class="notice notice-info" style="padding:12px 16px;margin:12px 0 20px" aria-labelledby="jluxe-homepage-backup-title">
+	<section class="notice notice-info" style="padding:12px 16px;margin:12px 0 18px" aria-labelledby="jluxe-homepage-backup-title">
 		<h2 id="jluxe-homepage-backup-title" style="margin:4px 0 8px">پشتیبانِ چیدمان صفحهٔ اصلی</h2>
-		<p>چیدمان فعلی و شناسهٔ تصاویرش در همین تنظیمات پوسته حفظ می‌شود. با انتخاب پریست جدید، اگر بکاپ نداشته باشید ابتدا خودکار ثبت می‌شود؛ بازگشت به چیدمان قبلی هم از همین‌جا ممکن است. پریست فعلیِ این مرحله فقط ساختار UI را می‌چیند و هیرو/بنر/برندِ بدون تصویر را خالی نشان نمی‌دهد.</p>
+		<p>چیدمان فعلی و شناسهٔ تصاویرش در همین تنظیمات پوسته حفظ می‌شود. پیش از اعمال هر مدل پیشنهادی، اگر بکاپ نداشته باشید نسخهٔ فعلی خودکار ذخیره می‌شود و با یک کلیک قابل بازیابی است.</p>
 		<?php if ( $valid ) : ?>
 			<p><strong><?php echo esc_html( (string) ( $backup['label'] ?? 'بکاپ چیدمان' ) ); ?></strong>
 				<?php if ( ! empty( $backup['created_at'] ) ) : ?> — زمان ثبت: <code><?php echo esc_html( (string) $backup['created_at'] ); ?></code><?php endif; ?>
 			</p>
 		<?php else : ?>
-			<p><strong>هنوز بکاپی ثبت نشده است.</strong> تا ثبت بکاپ، چیدمان فعال را تغییر ندهید.</p>
+			<p><strong>هنوز بکاپی ثبت نشده است.</strong> برای اطمینان بیشتر، ابتدا یک بکاپ دستی هم می‌توانید ثبت کنید.</p>
 		<?php endif; ?>
 		<div style="display:flex;gap:8px;flex-wrap:wrap">
 			<form method="post" onsubmit="return confirm('یک نسخهٔ تازه از تنظیمات فعال صفحهٔ اصلی ذخیره شود؟');">
 				<?php wp_nonce_field( 'jluxe_homepage_layout_backup', 'jluxe_homepage_backup_nonce' ); ?>
 				<button class="button" type="submit" name="jluxe_homepage_backup_action" value="save">ثبت/به‌روزرسانی بکاپِ چیدمان فعلی</button>
-			</form>
-			<form method="post" onsubmit="return confirm('پریست تازه فعال شود؟ اگر هنوز بکاپ ثبت نشده باشد، چیدمان فعلی پیش از اعمال خودکار حفظ می‌شود.');">
-				<?php wp_nonce_field( 'jluxe_homepage_layout_backup', 'jluxe_homepage_backup_nonce' ); ?>
-				<button class="button button-primary" type="submit" name="jluxe_homepage_backup_action" value="apply_redesign">فعال‌کردن «پریست پیش‌فرض جدید صفحه اصلی»</button>
 			</form>
 			<?php if ( $valid ) : ?>
 				<form method="post" onsubmit="return confirm('چیدمان صفحهٔ اصلی با نسخهٔ بکاپ جایگزین شود؟ این کار قابل بازگردانی نیست مگر بکاپ تازه‌ای بسازید.');">
@@ -135,5 +135,46 @@ function jluxe_render_homepage_layout_backup_controls(): void {
 			<?php endif; ?>
 		</div>
 	</section>
+
+	<?php if ( ! empty( $catalog ) ) : ?>
+		<details class="jluxe-preset-gallery-wrap" open>
+			<summary class="jluxe-preset-gallery-summary">
+				<span><strong>مدل‌های چیدمان پیشنهادی با پیش‌نمایش</strong> — ۴ ساختار استاندارد و آماده برای فروشگاه جهیزیه (با بکاپ خودکار و بدون تصاویر ساختگی)</span>
+			</summary>
+			<div class="jluxe-preset-gallery">
+				<?php foreach ( $catalog as $preset_id => $preset ) :
+					$active_count = count( array_filter( (array) ( $preset['homepage']['sections'] ?? array() ), static fn( $s ) => ! empty( $s['enabled'] ) ) );
+					?>
+					<article class="jluxe-preset-card">
+						<div class="jluxe-preset-wireframe" aria-hidden="true">
+							<div class="jluxe-preset-chrome"><span></span><span></span><span></span></div>
+							<div class="jluxe-preset-blocks">
+								<?php foreach ( (array) ( $preset['preview'] ?? array() ) as $block ) :
+									$bkind = sanitize_key( (string) ( $block['kind'] ?? 'carousel' ) );
+									$cls   = 'jluxe-pw-block jluxe-pw-block--' . $bkind . ( ! empty( $block['accent'] ) ? ' is-accent' : '' ) . ( ! empty( $block['dark'] ) ? ' is-dark' : '' );
+									?>
+									<div class="<?php echo esc_attr( $cls ); ?>"><span><?php echo esc_html( (string) ( $block['label'] ?? '' ) ); ?></span></div>
+								<?php endforeach; ?>
+							</div>
+						</div>
+						<div class="jluxe-preset-body">
+							<div class="jluxe-preset-meta">
+								<span class="jluxe-preset-badge"><?php echo esc_html( (string) ( $preset['badge'] ?? '' ) ); ?></span>
+								<span class="jluxe-preset-count"><?php echo esc_html( jluxe_fa_digits( (string) $active_count ) ); ?> سکشن فعال</span>
+							</div>
+							<h3><?php echo esc_html( (string) ( $preset['label'] ?? '' ) ); ?></h3>
+							<p class="jluxe-preset-audience"><?php echo esc_html( (string) ( $preset['audience'] ?? '' ) ); ?></p>
+							<p class="jluxe-preset-desc"><?php echo esc_html( (string) ( $preset['description'] ?? '' ) ); ?></p>
+							<form method="post" class="jluxe-preset-form" onsubmit="return confirm('چیدمان «<?php echo esc_js( (string) ( $preset['label'] ?? '' ) ); ?>» اعمال شود؟ اگر هنوز بکاپ ندارید، نسخهٔ فعلی پیش از اعمال خودکار ذخیره می‌شود.');">
+								<?php wp_nonce_field( 'jluxe_homepage_layout_backup', 'jluxe_homepage_backup_nonce' ); ?>
+								<input type="hidden" name="jluxe_homepage_preset_id" value="<?php echo esc_attr( (string) $preset_id ); ?>" />
+								<button class="button button-primary" type="submit" name="jluxe_homepage_backup_action" value="apply_preset">اعمال این چیدمان (با بکاپ خودکار)</button>
+							</form>
+						</div>
+					</article>
+				<?php endforeach; ?>
+			</div>
+		</details>
+	<?php endif; ?>
 	<?php
 }

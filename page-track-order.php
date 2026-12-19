@@ -16,6 +16,7 @@ wp_add_inline_script( 'jluxe-order-tracking', 'window.JLuxeOrderTracking = ' . w
 	'sessionUrl' => admin_url( 'admin-ajax.php' ),
 	'storeUrl'   => jluxe_shop_url(),
 	'accountUrl' => function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url(),
+	'loginUrl'   => function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url(),
 ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';', 'before' );
 get_header();
 $jluxe_to_settings = function_exists( 'jluxe_get_theme_settings' ) ? jluxe_get_theme_settings() : array();
@@ -26,6 +27,8 @@ $jluxe_to_note = $jluxe_to_guide['form_note'] ?? '';
 
 <main id="primary" class="site-main">
 	<style>
+		.jluxe-track-order-title{max-width:560px;margin:24px auto 0;padding:0 16px;font-size:1.35rem;font-weight:700;text-align:center;color:hsl(var(--foreground))}
+
 		#jluxe-track-order-app {
 			direction: rtl;
 			max-width: 560px;
@@ -115,15 +118,22 @@ $jluxe_to_note = $jluxe_to_guide['form_note'] ?? '';
 		}
 
 		.jto-field-box {
-			transition: box-shadow 0.2s;
+			border: 1px solid hsl(var(--foreground) / 0.16);
+			transition: border-color 0.2s, box-shadow 0.2s;
 		}
 
 		.jto-field-box:focus-within {
-			box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.14);
+			border-color: hsl(var(--primary));
+			box-shadow: 0 0 0 3px hsl(var(--primary) / 0.15);
+		}
+
+		.dark .jto-field-box {
+			border-color: rgba(255, 255, 255, 0.18);
 		}
 
 		.dark .jto-field-box:focus-within {
-			box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18);
+			border-color: hsl(var(--primary));
+			box-shadow: 0 0 0 3px hsl(var(--primary) / 0.28);
 		}
 
 		.jto-field-label {
@@ -362,6 +372,7 @@ $jluxe_to_note = $jluxe_to_guide['form_note'] ?? '';
 		@media (prefers-reduced-motion: reduce) { .jto-animate-in { animation: none; } }
 	</style>
 
+	<h1 class="jluxe-track-order-title"><?php echo esc_html( $jluxe_to_title ); ?></h1>
 	<div id="jluxe-track-order-app" class="jto-app" dir="rtl">
 		<noscript>
 			<p style="text-align:center;padding:40px 16px;font-family:tahoma,sans-serif;">

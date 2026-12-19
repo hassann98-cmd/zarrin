@@ -24,6 +24,8 @@
 			var items = Array.prototype.slice.call(bar.querySelectorAll("[data-jluxe-story-avatar]")).map(function (btn) {
 				return {
 					src: btn.getAttribute("data-src") || "",
+					srcset: btn.getAttribute("data-srcset") || "",
+					sizes: btn.getAttribute("data-sizes") || "",
 					type: btn.getAttribute("data-media-type") || "image",
 					title: btn.getAttribute("data-title") || "",
 					link: btn.getAttribute("data-link") || "",
@@ -56,6 +58,8 @@
 				} else {
 					var img = document.createElement("img");
 					img.src = item.src;
+					if (item.srcset) img.srcset = item.srcset;
+					if (item.sizes) img.sizes = item.sizes;
 					img.alt = item.title;
 					img.className = "max-h-[80vh] max-w-full rounded-xl object-contain";
 					media.appendChild(img);
@@ -313,6 +317,7 @@
 	 * درگِ ساده روی یک کارت باعثِ بازشدنِ لینکِ محصولِ زیرِ ماوس می‌شد.
 	 * ------------------------------------------------------------- */
 	function initDragScroll() {
+		if (window.matchMedia && !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
 		var drag = null;
 		var wasDragged = false;
 
@@ -484,10 +489,21 @@
 			function resume() {
 				paused = false;
 			}
-			scroller.addEventListener("mouseenter", pause);
-			scroller.addEventListener("mouseleave", resume);
-			scroller.addEventListener("touchstart", pause, { passive: true });
-			scroller.addEventListener("touchend", resume, { passive: true });
+			if (!window.matchMedia || window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+				scroller.addEventListener("mouseenter", pause);
+				scroller.addEventListener("mouseleave", resume);
+			}
+			scroller.addEventListener("touchstart", function () {
+				rewinding = false;
+				pause();
+				window.clearTimeout(resumeTimer);
+			}, { passive: true });
+			function scheduleTouchResume() {
+				window.clearTimeout(resumeTimer);
+				resumeTimer = window.setTimeout(resume, 3000);
+			}
+			scroller.addEventListener("touchend", scheduleTouchResume, { passive: true });
+			scroller.addEventListener("touchcancel", scheduleTouchResume, { passive: true });
 
 			wrapper.querySelectorAll("[data-jluxe-scroll-prev], [data-jluxe-scroll-next]").forEach(function (btn) {
 				btn.addEventListener("click", function () {
@@ -517,49 +533,82 @@
 		if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 		if (!("IntersectionObserver" in window)) return;
 
-		function easedScrollTo(scroller, target, duration, done) {
-			var start = scroller.scrollLeft;
-			var change = target - start;
-			var startTime = null;
-			function step(ts) {
-				if (!startTime) startTime = ts;
-				var t = Math.min((ts - startTime) / duration, 1);
-				var eased = 1 - Math.pow(1 - t, 3); // ease-out cubic
-				scroller.scrollLeft = start + change * eased;
-				if (t < 1) {
-					requestAnimationFrame(step);
-				} else if (done) {
-					done();
-				}
-			}
-			requestAnimationFrame(step);
-		}
-
 		document.querySelectorAll("[data-jluxe-peek-hint]").forEach(function (scroller) {
 			var done = false;
-			var observer = new IntersectionObserver(
-				function (entries) {
-					entries.forEach(function (entry) {
-						if (done || !entry.isIntersecting) return;
-						if (scroller.scrollWidth - scroller.clientWidth < 20) return;
-						done = true;
-						observer.disconnect();
-						window.setTimeout(function () {
-							var originalScrollBehavior = scroller.style.scrollBehavior;
-							scroller.style.scrollBehavior = "auto";
-							var peek = Math.min(56, scroller.clientWidth * 0.16);
-							easedScrollTo(scroller, -peek, 420, function () {
-								window.setTimeout(function () {
-									easedScrollTo(scroller, 0, 420, function () {
-										scroller.style.scrollBehavior = originalScrollBehavior;
-									});
-								}, 260);
-							});
-						}, 400);
-					});
-				},
-				{ threshold: 0.4 }
-			);
+			var finished = false;
+			var isAnimating = false;
+			var timer = 0;
+			var frame = 0;
+			var originalScrollBehavior = "";
+			var observer = null;
+
+			function removeInteractionListeners() {
+				["pointerdown", "touchstart", "wheel"].forEach(function (eventName) {
+					scroller.removeEventListener(eventName, cancelHint);
+				});
+			}
+
+			function finishHint() {
+				if (finished) return;
+				finished = true;
+				window.clearTimeout(timer);
+				if (frame) window.cancelAnimationFrame(frame);
+				if (isAnimating) scroller.style.scrollBehavior = originalScrollBehavior;
+				if (observer) observer.disconnect();
+				removeInteractionListeners();
+			}
+
+			function cancelHint() {
+				finishHint();
+			}
+
+			function animateTo(target, duration, complete) {
+				var start = scroller.scrollLeft;
+				var change = target - start;
+				var startTime = null;
+				function step(timestamp) {
+					if (finished) return;
+					if (startTime === null) startTime = timestamp;
+					var progress = Math.min((timestamp - startTime) / duration, 1);
+					var eased = 1 - Math.pow(1 - progress, 3);
+					scroller.scrollLeft = start + change * eased;
+					if (progress < 1) {
+						frame = window.requestAnimationFrame(step);
+					} else {
+						frame = 0;
+						if (complete) complete();
+					}
+				}
+				frame = window.requestAnimationFrame(step);
+			}
+
+			["pointerdown", "touchstart", "wheel"].forEach(function (eventName) {
+				scroller.addEventListener(eventName, cancelHint, { passive: true });
+			});
+
+			observer = new IntersectionObserver(function (entries) {
+				entries.forEach(function (entry) {
+					if (finished || done || !entry.isIntersecting) return;
+					if (scroller.scrollWidth - scroller.clientWidth < 20) {
+						finishHint();
+						return;
+					}
+					done = true;
+					observer.disconnect();
+					timer = window.setTimeout(function () {
+						if (finished) return;
+						originalScrollBehavior = scroller.style.scrollBehavior;
+						scroller.style.scrollBehavior = "auto";
+						isAnimating = true;
+						var peek = Math.min(56, scroller.clientWidth * 0.16);
+						animateTo(-peek, 420, function () {
+							timer = window.setTimeout(function () {
+								animateTo(0, 420, finishHint);
+							}, 260);
+						});
+					}, 400);
+				});
+			}, { threshold: 0.4 });
 			observer.observe(scroller);
 		});
 	}
@@ -857,6 +906,100 @@
 		});
 	}
 
+	function initTabbedProducts() {
+		document.querySelectorAll("[data-jluxe-tabbed-products]").forEach(function (root) {
+			var tabs = Array.prototype.slice.call(root.querySelectorAll("[data-jluxe-tp-tab]"));
+			var panels = Array.prototype.slice.call(root.querySelectorAll("[data-jluxe-tp-panel]"));
+			var viewAllLink = root.querySelector("[data-jluxe-tp-view-all]");
+			if (!tabs.length || !panels.length) return;
+
+			function activate(index, moveFocus) {
+				var activeIndex = Math.max(0, Math.min(tabs.length - 1, index));
+				tabs.forEach(function (tab, i) {
+					var isSelected = i === activeIndex;
+					tab.classList.toggle("is-active", isSelected);
+					tab.setAttribute("aria-selected", isSelected ? "true" : "false");
+					tab.setAttribute("tabindex", isSelected ? "0" : "-1");
+				});
+				panels.forEach(function (panel, i) {
+					var isActive = i === activeIndex;
+					panel.classList.toggle("is-active", isActive);
+					if (isActive) panel.removeAttribute("hidden");
+					else panel.setAttribute("hidden", "");
+				});
+				var activeTab = tabs[activeIndex];
+				if (viewAllLink && activeTab) {
+					var nextUrl = activeTab.getAttribute("data-view-all-url");
+					var nextLabel = activeTab.getAttribute("data-view-all-label");
+					if (nextUrl) viewAllLink.setAttribute("href", nextUrl);
+					if (nextLabel) viewAllLink.setAttribute("aria-label", nextLabel);
+				}
+				if (moveFocus && activeTab && activeTab.focus) activeTab.focus();
+				window.dispatchEvent(new Event("resize"));
+			}
+
+			tabs.forEach(function (tab, i) {
+				tab.addEventListener("click", function () { activate(i, false); });
+				tab.addEventListener("keydown", function (event) {
+					var next = null;
+					if (event.key === "ArrowLeft") next = (i + 1) % tabs.length;
+					else if (event.key === "ArrowRight") next = (i - 1 + tabs.length) % tabs.length;
+					else if (event.key === "Home") next = 0;
+					else if (event.key === "End") next = tabs.length - 1;
+					if (next !== null) {
+						event.preventDefault();
+						activate(next, true);
+					}
+				});
+			});
+		});
+	}
+
+	function initCountdownDeals() {
+		var faMap = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+		function toFaPad(num, minDigits) {
+			var str = String(Math.max(0, Math.floor(num)));
+			while (str.length < minDigits) str = "0" + str;
+			return str.replace(/\d/g, function (d) { return faMap[Number(d)]; });
+		}
+		document.querySelectorAll("[data-jluxe-countdown]").forEach(function (section) {
+			var endSec = parseInt(section.getAttribute("data-end-ts"), 10) || 0;
+			if (!endSec) return;
+			var timerEl = section.querySelector("[data-jluxe-cd-timer]");
+			var expiredEl = section.querySelector("[data-jluxe-cd-expired]");
+			var behavior = section.getAttribute("data-expire-behavior") || "hide";
+			var daysEl = section.querySelector("[data-cd-days]");
+			var hoursEl = section.querySelector("[data-cd-hours]");
+			var minsEl = section.querySelector("[data-cd-minutes]");
+			var secsEl = section.querySelector("[data-cd-seconds]");
+			var interval = 0;
+
+			function tick() {
+				var diff = Math.floor((endSec * 1000 - Date.now()) / 1000);
+				if (diff <= 0) {
+					if (interval) window.clearInterval(interval);
+					if (behavior === "hide") {
+						section.hidden = true;
+						return;
+					}
+					if (timerEl) timerEl.hidden = true;
+					if (expiredEl) expiredEl.hidden = false;
+					return;
+				}
+				var days = Math.floor(diff / 86400);
+				var hours = Math.floor((diff % 86400) / 3600);
+				var mins = Math.floor((diff % 3600) / 60);
+				var secs = diff % 60;
+				if (daysEl) daysEl.textContent = toFaPad(days, 1);
+				if (hoursEl) hoursEl.textContent = toFaPad(hours, 2);
+				if (minsEl) minsEl.textContent = toFaPad(mins, 2);
+				if (secsEl) secsEl.textContent = toFaPad(secs, 2);
+			}
+			tick();
+			interval = window.setInterval(tick, 1000);
+		});
+	}
+
 	function whenDocumentReady(callback) {
 		if ("loading" === document.readyState) {
 			document.addEventListener("DOMContentLoaded", callback, { once: true });
@@ -869,6 +1012,8 @@
 		initHomeReveal();
 		initStories();
 		initBrandVideoCampaigns();
+		initTabbedProducts();
+		initCountdownDeals();
 		initSliders("[data-jluxe-banner-slider]");
 		// R89 — هیرو حالا assets/js/hero-slider.js است (افکت‌ها، حلقه، کشیدن).
 		initScrollArrows();

@@ -15,7 +15,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLUXE_SETTINGS_OPTION = 'jluxe_theme_settings';
-const JLUXE_SETTINGS_VERSION = 25;
+const JLUXE_SETTINGS_VERSION = 33;
 
 /**
  * مهاجرت سبک: گزینه‌های اختصاصی پوسته لازم نیست در alloptions لود شوند.
@@ -326,6 +326,9 @@ function jluxe_theme_settings_defaults(): array {
 		),
 		'shop' => array(
 			'products_per_page'          => 12,
+			'archive_description_enabled' => true,
+			'archive_description_mode' => 'bottom_collapsed',
+			'allow_logged_in_non_buyer_reviews' => true,
 			'columns_desktop'            => 4,
 			'columns_tablet'             => 3,
 			'columns_mobile'             => 2,
@@ -333,6 +336,8 @@ function jluxe_theme_settings_defaults(): array {
 			// آرشیو اصلی فروشگاه/تاکسونومی محصول و محصولات مرتبط طبق R337
 			// همیشه موجودی و سپس post_date نزولی را رعایت می‌کنند، مستقل از این گزینه.
 			'out_of_stock_last'          => true,
+			'hide_out_of_stock_price'     => false,
+			'hide_out_of_stock_variations' => false,
 			// تبِ «دانلودها» توی سایدبارِ حساب کاربری همیشه از خودِ ووکامرس
 			// میاد، حتی وقتی سایت هیچ محصولِ دانلودی‌ای نمی‌فروشه — یعنی یک
 			// تبِ همیشه‌خالی/بی‌فایده (باگِ واقعیِ گزارش‌شده). این سوییچ
@@ -408,10 +413,11 @@ function jluxe_theme_settings_defaults(): array {
 				'cart_empty_title'              => 'سبد خرید شما خالی است',
 				'cart_empty_message'            => '',
 				'cart_empty_return'             => 'بازگشت به فروشگاه',
-				'checkout_step_cart'            => 'بررسی سبد خرید',
-				'checkout_step_shipping'        => 'اطلاعات ارسال',
+				'checkout_step_cart'            => 'سبد خرید',
+				'checkout_step_address'         => 'اطلاعات و آدرس',
+				'checkout_step_shipping'        => 'روش ارسال',
 				'checkout_step_payment'         => 'نحوه پرداخت',
-				'checkout_step_done'            => 'پایان خرید',
+				'checkout_step_done'            => 'تأیید سفارش',
 				'checkout_no_js_notice'         => 'جاوااسکریپت فعال نیست؛ فرم کامل به‌صورت یک‌صفحه‌ای نمایش داده شده است. پیش از ثبت سفارش، مبلغ را با دکمهٔ «به‌روزرسانی مبلغ» بررسی کنید.',
 				'checkout_no_js_back'           => 'بازگشت به سبد خرید',
 				'checkout_billing_heading'      => 'اطلاعات ارسال',
@@ -436,8 +442,8 @@ function jluxe_theme_settings_defaults(): array {
 				'checkout_payment_details_prompt' => 'برای مشاهدهٔ روش‌های پرداخت، اطلاعات خود را تکمیل کنید.',
 				'checkout_next_button'           => 'نهایی‌سازی سفارش',
 				'checkout_back_to_cart_button'  => 'بازگشت به سبد خرید',
-				'checkout_back_button'          => 'بازگشت',
-				'checkout_place_order_button'   => 'پرداخت',
+				'checkout_back_button'          => 'بازگشت به مرحله قبل',
+				'checkout_place_order_button'   => 'پرداخت مبلغ',
 				'checkout_order_notes_label'    => 'توضیحات سفارش',
 				'checkout_order_notes_placeholder' => 'توضیحی که نیاز است در رابطه با سفارش بیان کنید',
 				'checkout_no_shipping_options'  => 'برای این نشانی، روش ارسالی در دسترس نیست. آدرس را بررسی کنید یا با پشتیبانی تماس بگیرید.',
@@ -451,13 +457,13 @@ function jluxe_theme_settings_defaults(): array {
 					'icon_background_color'     => '#FACC15',
 					'icon_text_color'           => '#1E293B',
 					'card_background_color'     => '#FFFFFF',
-					'card_border_color'         => '#E2E8F0',
-					'selected_card_background_color' => '#F0FDF4',
-					'selected_card_border_color' => '#16A34A',
-					'note_background_color'     => '#1E293B',
-					'note_text_color'           => '#FFFFFF',
-					'details_background_color'  => '#FEFCE8',
-					'details_text_color'        => '#713F12',
+					'card_border_color'         => '#FDE68A',
+					'selected_card_background_color' => '#FFFBEB',
+					'selected_card_border_color' => '#D97706',
+					'note_background_color'     => '#FEF3C7',
+					'note_text_color'           => '#92400E',
+					'details_background_color'  => '#FFFBEB',
+					'details_text_color'        => '#92400E',
 				),
 				'tipax' => array(
 					'enabled'                   => true,
@@ -467,7 +473,7 @@ function jluxe_theme_settings_defaults(): array {
 					'icon_background_color'     => '#059669',
 					'icon_text_color'           => '#FFFFFF',
 					'card_background_color'     => '#FFFFFF',
-					'card_border_color'         => '#E2E8F0',
+					'card_border_color'         => '#A7F3D0',
 					'selected_card_background_color' => '#ECFDF5',
 					'selected_card_border_color' => '#059669',
 					'note_background_color'     => '#D1FAE5',
@@ -483,13 +489,13 @@ function jluxe_theme_settings_defaults(): array {
 					'icon_background_color'     => '#DC2626',
 					'icon_text_color'           => '#FFFFFF',
 					'card_background_color'     => '#FFFFFF',
-					'card_border_color'         => '#E2E8F0',
+					'card_border_color'         => '#FECACA',
 					'selected_card_background_color' => '#FEF2F2',
 					'selected_card_border_color' => '#DC2626',
 					'note_background_color'     => '#FEE2E2',
 					'note_text_color'           => '#991B1B',
-					'details_background_color'  => '#FFF1F2',
-					'details_text_color'        => '#881337',
+					'details_background_color'  => '#FEF2F2',
+					'details_text_color'        => '#991B1B',
 				),
 			),
 		),
@@ -1074,13 +1080,13 @@ function jluxe_theme_settings_defaults(): array {
 			'avatar_id'        => 0,
 			'button_id'        => 0,
 			'show_desktop'     => true,
-			'show_mobile'      => true, // legacy
+			'show_mobile'      => true, // legacy mirror; kept for older integrations
 			'hide_mobile_launcher' => false, // R96 — launcher موبایل پیش‌فرض دیده می‌شود؛ مخفی‌سازی اختیاری است.
 			'provider'         => '', // '' یعنی هنوز پیکربندی نشده — قصداً بدون مقدار پیش‌فرض ساختگی.
 			'base_url'         => '', // خالی = آدرس رسمی provider؛ برای providerهای سازگار با OpenAI (مثلاً پروکسی داخلی) قابل بازنویسیه.
 			'model'            => '',
 			'temperature'      => 0.4, // پاسخِ فروشگاهیِ دقیق‌تر و کم‌نوسان‌تر.
-			'max_tokens'       => 1200, // فضای کافی برای مشاوره/مقایسهٔ چند محصول.
+			'max_tokens'       => 1800, // فضای کافی برای مشاوره، مقایسه و صدور پیش‌فاکتور چندمحصولی.
 			'reasoning_effort' => 'low', // minimal | low | medium | high — فقط برای مدل‌های reasoning اعمال می‌شه.
 			'system_prompt'    => '', // خالی = پرامپت پیش‌فرض داخلی (jluxe_ai_default_system_prompt()).
 			// خلاصه‌ی هوشمندِ نظراتِ محصول — همون provider/کلید/مدلِ بالا رو
@@ -1109,13 +1115,15 @@ function jluxe_theme_settings_defaults(): array {
 				'get_order_status'     => true,
 				'search_products'      => true,
 				'get_product_info'     => true,
-				'create_cart_invoice' => false, // ایجاد سبد خرید اثر جانبی دارد؛ مدیر باید آگاهانه فعال کند.
 				'get_categories'       => true,
 				'recommend_products'   => true,
 				'get_product_reviews'  => true,
 				'get_customer_context' => false, // R86 — حریمِ خصوص: دادهٔ سفارشِ مشتری به سرویسِ بیرونی نرود مگر مدیر آگاهانه روشن کند.
 				'get_store_info'       => true,
 				'search_site_content'  => true, // R94 — جستجو در برگه‌ها/راهنماها/FAQ سایت.
+				'create_cart_invoice'         => false, // فقط پس از درخواست صریح مشتری و فعال‌سازی آگاهانه مدیر.
+				'get_payment_options'         => true, // دریافت روش‌های پرداخت فعال، شماره کارت‌به‌کارت و فیلدهای ارسال.
+				'submit_card_to_card_tracking' => true, // ثبت شماره پیگیری / ۴ رقم آخر کارت واریزی مشتری روی سفارش.
 			),
 			// ویجت‌های تصویری‌ای که دستیار مجازه در جواب رندر کنه (کارت محصول،
 			// مقایسه، وضعیت سفارش و ...) — مستقل از ابزارهای دیتا، چون یک
@@ -1136,7 +1144,12 @@ function jluxe_theme_settings_defaults(): array {
 				'support_ticket'         => true,
 				'buying_advisor'         => true,
 			),
-			'quick_replies'    => array(), // هر آیتم یک پیشنهادِ آماده (چیپ) بالای ورودی چت.
+			'quick_replies'    => array(
+				'صدور فاکتور کالای مدنظرم',
+				'پیشنهاد پرفروش‌ترین محصولات',
+				'هزینه ارسال و زمان تحویل چطوره؟',
+				'پیگیری سفارش قبلی من',
+			), // هر آیتم یک پیشنهادِ آماده (چیپ) بالای ورودی چت.
 			'primary_color'    => '', // خالی یعنی از --primary سراسری استفاده کن.
 			'text_color'       => '',
 			'bg_user_color'    => '', // پس‌زمینه‌ی حباب پیام کاربر.
@@ -1209,11 +1222,30 @@ function jluxe_theme_settings_defaults(): array {
 			'stock_alert_message'  => '', // متن آزادِ اختیاری با متغیرهایِ مجازِ محصول/سایت.
 		),
 		'seo' => array(
-			'default_meta_title'       => '',
-			'default_meta_description' => '',
-			'og_image_id'              => 0,
+			'default_meta_title'        => '',
+			'default_meta_description'  => '',
+			'og_image_id'               => 0,
 			// Verification tags are stored as structured name/content pairs; only approved meta names are emitted.
-			'verification_meta_tags'   => array(),
+			'verification_meta_tags'    => array(),
+			'llms_txt_enabled'          => true,
+			'schema_currency_irr'       => true,
+			'schema_currency_irr_explicit' => false,
+			'return_policy_days'        => 7,
+			'default_shipping_rate'     => '',
+			'default_handling_max_days' => '',
+			'default_delivery_min_days' => '',
+			'default_delivery_max_days' => '',
+			'store_schema_subtype'      => '',
+			'entity_same_as_urls'       => array(),
+			'opening_hours_days'        => array(),
+			'opening_hours_opens'       => '',
+			'opening_hours_closes'      => '',
+			'robots_crawl_budget_enabled' => true,
+			'robots_ai_search_allow'    => true,
+			'torob_emalls_meta_enabled' => true,
+			'marketplace_feed_enabled' => true,
+			'auto_image_alt'            => true,
+			'rankmath_sync_custom_data' => true,
 		),
 		'faq' => array(
 			// ده پرسش نمونهٔ قابل‌ویرایش؛ مواردِ وابسته به شرایط فروشگاه
@@ -1447,10 +1479,10 @@ function jluxe_get_theme_settings( bool $refresh = false ): array {
 	}
 
 	$cached = jluxe_array_merge_deep( jluxe_theme_settings_defaults(), $stored );
-	// Existing installations can have the invoice tool checked while its newer
-	// product/stock source flags are absent or disabled. Normalize that dependency
-	// on reads as well as saves so the provider never exposes a broken quote tool.
-	if ( ! empty( $cached['ai_assistant']['tools']['create_cart_invoice'] ) ) {
+	// Keep quote creation opt-in, normalize its catalog dependencies, and never
+	// expose direct order creation from a quote.
+	$quote_tools_enabled = ! empty( $cached['ai_assistant']['tools']['create_cart_invoice'] );
+	if ( $quote_tools_enabled ) {
 		$cached['ai_assistant']['knowledge']['products'] = true;
 		$cached['ai_assistant']['knowledge']['stock']    = true;
 		$cached['ai_assistant']['tools']['search_products']  = true;
@@ -2655,6 +2687,159 @@ function jluxe_migrate_settings_v25( array $settings ): array {
 	return $settings;
 }
 
+function jluxe_migrate_settings_v26( array $settings ): array {
+	if ( isset( $settings['ai_assistant'] ) && is_array( $settings['ai_assistant'] ) ) {
+		if ( ! isset( $settings['ai_assistant']['tools'] ) || ! is_array( $settings['ai_assistant']['tools'] ) ) {
+			$settings['ai_assistant']['tools'] = array();
+		}
+		if ( ! array_key_exists( 'create_cart_invoice', $settings['ai_assistant']['tools'] ) ) {
+			$settings['ai_assistant']['tools']['create_cart_invoice'] = false;
+		}
+		if ( 1200 === (int) ( $settings['ai_assistant']['max_tokens'] ?? 0 ) ) {
+			$settings['ai_assistant']['max_tokens'] = 1800;
+		}
+	}
+	return $settings;
+}
+
+function jluxe_migrate_settings_v27( array $settings ): array {
+	if ( isset( $settings['ai_assistant'] ) && is_array( $settings['ai_assistant'] ) ) {
+		if ( ! isset( $settings['ai_assistant']['tools'] ) || ! is_array( $settings['ai_assistant']['tools'] ) ) {
+			$settings['ai_assistant']['tools'] = array();
+		}
+		foreach ( array( 'get_payment_options', 'submit_card_to_card_tracking' ) as $new_tool ) {
+			if ( ! array_key_exists( $new_tool, $settings['ai_assistant']['tools'] ) ) {
+				$settings['ai_assistant']['tools'][ $new_tool ] = true;
+			}
+		}
+		$current_qr = is_array( $settings['ai_assistant']['quick_replies'] ?? null ) ? $settings['ai_assistant']['quick_replies'] : array();
+		$cleaned_qr = array();
+		$has_invoice_chip = false;
+		foreach ( $current_qr as $line ) {
+			$line = trim( (string) $line );
+			if ( '' === $line ) {
+				continue;
+			}
+			// Remove legacy payment method quick reply as requested.
+			if ( preg_match( '/روش(?:\s|‌)*پرداخت|چطور(?:\s|‌)*پرداخت|پرداخت(?:\s|‌)*چطور/u', $line ) ) {
+				continue;
+			}
+			if ( false !== jluxe_strpos( $line, 'فاکتور' ) ) {
+				$has_invoice_chip = true;
+			}
+			$cleaned_qr[] = $line;
+		}
+		if ( ! $has_invoice_chip ) {
+			array_unshift( $cleaned_qr, 'صدور فاکتور کالای مدنظرم' );
+		}
+		$settings['ai_assistant']['quick_replies'] = $cleaned_qr;
+	}
+	return $settings;
+}
+
+/**
+ * v27→v28: refresh only the released default carrier-card palette. Values
+ * changed by a store owner are retained; known pre-v28 defaults are replaced.
+ */
+function jluxe_migrate_settings_v28( array $settings ): array {
+	$defaults = jluxe_theme_settings_defaults();
+	if ( ! isset( $settings['cart_checkout']['shipping_methods'] ) || ! is_array( $settings['cart_checkout']['shipping_methods'] ) ) {
+		return $settings;
+	}
+	$known_defaults = array(
+		'post' => array(
+			'card_border_color' => array( '#E2E8F0', '#FDE68A' ),
+			'selected_card_background_color' => array( '#F0FDF4', '#FFFBEB' ),
+			'selected_card_border_color' => array( '#16A34A', '#D97706' ),
+			'note_background_color' => array( '#1E293B', '#FEF3C7' ),
+			'note_text_color' => array( '#FFFFFF', '#92400E' ),
+			'details_background_color' => array( '#FEFCE8', '#FFFBEB' ),
+			'details_text_color' => array( '#713F12', '#92400E' ),
+		),
+		'tipax' => array( 'card_border_color' => array( '#E2E8F0', '#A7F3D0' ) ),
+		'chapar' => array(
+			'card_border_color' => array( '#E2E8F0', '#FECACA' ),
+			'details_background_color' => array( '#FFF1F2', '#FEF2F2' ),
+			'details_text_color' => array( '#881337', '#991B1B' ),
+		),
+	);
+	foreach ( $known_defaults as $method => $fields ) {
+		if ( ! isset( $settings['cart_checkout']['shipping_methods'][ $method ] ) || ! is_array( $settings['cart_checkout']['shipping_methods'][ $method ] ) ) {
+			continue;
+		}
+		foreach ( $fields as $field => $colors ) {
+			$current = $settings['cart_checkout']['shipping_methods'][ $method ][ $field ] ?? null;
+			if ( is_string( $current ) && strtoupper( $current ) === $colors[0] ) {
+				$settings['cart_checkout']['shipping_methods'][ $method ][ $field ] = $defaults['cart_checkout']['shipping_methods'][ $method ][ $field ];
+			}
+		}
+	}
+	return $settings;
+}
+
+function jluxe_migrate_settings_v29( array $settings ): array {
+	$settings['shop']['archive_description_enabled'] = $settings['shop']['archive_description_enabled'] ?? true;
+	$settings['shop']['archive_description_mode'] = $settings['shop']['archive_description_mode'] ?? 'bottom_collapsed';
+	$settings['shop']['allow_logged_in_non_buyer_reviews'] = $settings['shop']['allow_logged_in_non_buyer_reviews'] ?? true;
+	return $settings;
+}
+
+
+function jluxe_migrate_settings_v30( array $settings ): array {
+	if ( ! isset( $settings['seo'] ) || ! is_array( $settings['seo'] ) ) {
+		$settings['seo'] = array();
+	}
+	$seo = &$settings['seo'];
+	// A previously explicit value is retained. Legacy unset/old-default values move to the safer IRR default.
+	if ( empty( $seo['schema_currency_irr_explicit'] ) && ( ! array_key_exists( 'schema_currency_irr', $seo ) || empty( $seo['schema_currency_irr'] ) ) ) {
+		$seo['schema_currency_irr'] = true;
+	}
+	$seo['return_policy_days'] = array_key_exists( 'return_policy_days', $seo ) ? max( 0, min( 90, absint( $seo['return_policy_days'] ) ) ) : 7;
+	$shipping_rate = $seo['default_shipping_rate'] ?? '';
+	$seo['default_shipping_rate'] = is_scalar( $shipping_rate ) && '' !== trim( (string) $shipping_rate ) && is_numeric( $shipping_rate ) && (float) $shipping_rate >= 0 ? (string) $shipping_rate : '';
+	$seo['torob_emalls_meta_enabled'] = array_key_exists( 'torob_emalls_meta_enabled', $seo ) ? (bool) $seo['torob_emalls_meta_enabled'] : true;
+	return $settings;
+}
+
+function jluxe_migrate_settings_v31( array $settings ): array {
+	if ( ! isset( $settings['cart_checkout'] ) || ! is_array( $settings['cart_checkout'] ) ) {
+		$settings['cart_checkout'] = array();
+	}
+	if ( ! isset( $settings['cart_checkout']['copy'] ) || ! is_array( $settings['cart_checkout']['copy'] ) ) {
+		$settings['cart_checkout']['copy'] = array();
+	}
+	$copy = &$settings['cart_checkout']['copy'];
+	if ( ! array_key_exists( 'checkout_step_address', $copy ) ) {
+		$copy['checkout_step_address'] = 'اطلاعات و آدرس';
+	}
+	if ( isset( $copy['checkout_step_shipping'] ) && 'تکمیل اطلاعات و پرداخت' === $copy['checkout_step_shipping'] ) {
+		$copy['checkout_step_shipping'] = 'روش ارسال';
+	}
+	if ( isset( $copy['checkout_back_button'] ) && 'بازگشت' === $copy['checkout_back_button'] ) {
+		$copy['checkout_back_button'] = 'بازگشت به مرحله قبل';
+	}
+	return $settings;
+}
+
+function jluxe_migrate_settings_v32( array $settings ): array {
+	if ( ! isset( $settings['shop'] ) || ! is_array( $settings['shop'] ) ) {
+		$settings['shop'] = array();
+	}
+	foreach ( array( 'hide_out_of_stock_price', 'hide_out_of_stock_variations' ) as $key ) {
+		if ( ! array_key_exists( $key, $settings['shop'] ) ) {
+			$settings['shop'][ $key ] = false;
+		}
+	}
+	return $settings;
+}
+
+function jluxe_migrate_settings_v33( array $settings ): array {
+	if ( isset( $settings['ai_assistant']['tools'] ) && is_array( $settings['ai_assistant']['tools'] ) ) {
+		unset( $settings['ai_assistant']['tools']['create_order_from_quote'] );
+	}
+	return $settings;
+}
+
 function jluxe_migrate_settings_to_current_version( array $settings, int $stored_version ): array {
 	$migrations = array(
 		2 => 'jluxe_migrate_settings_v2',
@@ -2681,6 +2866,14 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
 		23 => 'jluxe_migrate_settings_v23',
 		24 => 'jluxe_migrate_settings_v24',
 		25 => 'jluxe_migrate_settings_v25',
+		26 => 'jluxe_migrate_settings_v26',
+		27 => 'jluxe_migrate_settings_v27',
+		28 => 'jluxe_migrate_settings_v28',
+		29 => 'jluxe_migrate_settings_v29',
+		30 => 'jluxe_migrate_settings_v30',
+		31 => 'jluxe_migrate_settings_v31',
+		32 => 'jluxe_migrate_settings_v32',
+		33 => 'jluxe_migrate_settings_v33',
 	);
 	foreach ( $migrations as $target_version => $migration ) {
 		if ( $stored_version < $target_version ) {
@@ -2697,14 +2890,6 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
  * پیاده‌سازی کنه؛ فقط روی همون jluxe_get_theme_settings() / jluxe_update_settings_section()
  * (در theme-settings-admin.php) که از قبل منبع واقعیِ خواندن/نوشتن هستن لفاف می‌کشه.
  */
-
-/**
- * کل درخت تنظیمات (alias صریح روی jluxe_get_theme_settings برای هم‌خوانی
- * با نام‌گذاری خواسته‌شده — چیز جدیدی محاسبه نمی‌کنه).
- */
-function jluxe_get_settings(): array {
-	return jluxe_get_theme_settings();
-}
 
 /**
  * یک مقدار تکی با مسیر نقطه‌دار، مثل jluxe_get_setting('header.sticky')
@@ -2746,25 +2931,6 @@ add_filter( 'body_class', 'jluxe_visual_design_body_classes', 20, 1 );
  */
 function jluxe_update_setting( string $section_key, array $sanitized_section_value ): void {
 	jluxe_update_settings_section( $section_key, $sanitized_section_value );
-}
-
-/**
- * بازگردانی یک بخش به مقدار پیش‌فرض (یا کل تنظیمات وقتی $section null باشه).
- * از همون jluxe_theme_settings_defaults() که همه‌جای پروژه منبع پیش‌فرض‌هاست
- * استفاده می‌کنه — چیزی جداگانه تعریف نمی‌کنه.
- */
-function jluxe_reset_settings( ?string $section = null ): bool {
-	$defaults = jluxe_theme_settings_defaults();
-	if ( null === $section ) {
-		delete_option( JLUXE_SETTINGS_OPTION );
-		wp_cache_delete( 'alloptions', 'options' );
-		return true;
-	}
-	if ( ! array_key_exists( $section, $defaults ) ) {
-		return false;
-	}
-	jluxe_update_settings_section( $section, $defaults[ $section ] );
-	return true;
 }
 
 /**
@@ -2971,7 +3137,12 @@ function jluxe_generate_color_variables( array $colors ): string {
 
 	$neutral_ink   = jluxe_hsl_css_value( jluxe_hex_to_hsl( '#1F2937' ) );
 	$neutral_muted = jluxe_hsl_css_value( jluxe_hex_to_hsl( '#475569' ) );
-	$background_hsl = jluxe_hsl_css_value( jluxe_hex_to_hsl( $colors['background'] ) );
+	$background_components = jluxe_hex_to_hsl( $colors['background'] );
+	$background_hsl = jluxe_hsl_css_value( $background_components );
+	$use_light_neutral_surfaces = $background_components[2] >= 96;
+	$muted_hsl = $use_light_neutral_surfaces ? '214 24% 94%' : $background_hsl;
+	$panel_hsl = $use_light_neutral_surfaces ? '210 25% 95%' : $background_hsl;
+	$panel_border_hsl = $use_light_neutral_surfaces ? '214 22% 86%' : jluxe_hsl_css_value( jluxe_hex_to_hsl( $border_hex ) );
 	$border_hsl = jluxe_hsl_css_value( jluxe_hex_to_hsl( $border_hex ) );
 	$vars['--foreground']        = $neutral_ink;
 	$vars['--surface']           = jluxe_hsl_css_value( jluxe_hex_to_hsl( '#FFFFFF' ) );
@@ -2979,13 +3150,13 @@ function jluxe_generate_color_variables( array $colors ): string {
 	$vars['--surface-elevated']  = $background_hsl;
 	$vars['--text-secondary']    = $neutral_muted;
 	$vars['--text-muted']        = $neutral_muted;
-	$vars['--muted']             = $background_hsl;
+	$vars['--muted']             = $muted_hsl;
 	$vars['--muted-foreground']  = $neutral_muted;
 	$vars['--border']            = $border_hsl;
 	$vars['--ring']              = jluxe_hsl_css_value( $primary_hsl );
 	$vars['--background']        = $background_hsl;
-	$vars['--panel']              = $background_hsl;
-	$vars['--panel-border']       = $border_hsl;
+	$vars['--panel']              = $panel_hsl;
+	$vars['--panel-border']       = $panel_border_hsl;
 	$info_hsl = jluxe_hex_to_hsl( '#2563EB' );
 	$vars['--info']              = jluxe_hsl_css_value( $info_hsl );
 	$vars['--info-foreground']   = jluxe_auto_foreground( '#2563EB' );
@@ -3028,6 +3199,11 @@ function jluxe_output_color_variables(): void {
 	}
 	$settings = jluxe_get_theme_settings();
 	$css      = jluxe_generate_color_variables( $settings['colors'] );
+	$checkout = isset( $settings['cart_checkout'] ) && is_array( $settings['cart_checkout'] ) ? $settings['cart_checkout'] : array();
+	$selected_payment_background = isset( $checkout['payment_card_selected_background'] ) ? sanitize_hex_color( (string) $checkout['payment_card_selected_background'] ) : '';
+	if ( $selected_payment_background ) {
+		$css .= ':root{--jluxe-payment-card-selected-background:' . esc_attr( $selected_payment_background ) . ';}';
+	}
 	wp_add_inline_style( 'jluxe-main-0', $css );
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_output_color_variables', 20 );
@@ -3458,6 +3634,20 @@ function jluxe_categories_mega_menu_style( array $config ): string {
 
 function jluxe_localize_public_settings(): void {
 	$settings = jluxe_get_theme_settings();
+	$cart_checkout_public = is_array( $settings['cart_checkout'] ?? null ) ? $settings['cart_checkout'] : array();
+	$payment_adjustments = is_array( $cart_checkout_public['payment_adjustments'] ?? null ) ? $cart_checkout_public['payment_adjustments'] : array();
+	$has_payment_adjustments = false;
+	foreach ( $payment_adjustments as $payment_adjustment ) {
+		if ( ! is_array( $payment_adjustment ) || true !== ( $payment_adjustment['enabled'] ?? false ) ) {
+			continue;
+		}
+		$amount = $payment_adjustment['amount'] ?? 0;
+		if ( is_numeric( $amount ) && (float) $amount > 0 ) {
+			$has_payment_adjustments = true;
+			break;
+		}
+	}
+	$cart_checkout_public['hasPaymentAdjustments'] = $has_payment_adjustments;
 	// The complete list is fetched from the cacheable JSON source after the first paint.
 	// Keep the legacy inline contract empty on every route to avoid shipping dead payload.
 	$iran_cities = array();
@@ -3492,7 +3682,7 @@ function jluxe_localize_public_settings(): void {
 	$is_minimal_checkout_context = in_array( jluxe_page_context(), array( 'cart', 'checkout' ), true );
 	if ( $is_minimal_checkout_context ) {
 		$public_settings = array(
-			'cartCheckout' => $settings['cart_checkout'],
+			'cartCheckout' => $cart_checkout_public,
 			'iranCities'   => array(),
 			'locationDataUrl' => esc_url_raw( $location_data_url ),
 			'locationDataVersion' => $location_data_version,
@@ -3524,9 +3714,6 @@ function jluxe_localize_public_settings(): void {
 			'show_cart_desktop', 'show_cart_mobile', 'show_search_mobile',
 			'search_placeholder',
 		), true ) );
-		if ( ! $is_minimal_checkout_context ) {
-			$chrome_header['trending_searches'] = $header['trending_searches'] ?? array();
-		}
 		$chrome_settings = array(
 			'logoUrl' => jluxe_get_logo_url(),
 			'mobileLogoUrl' => jluxe_get_mobile_logo_url(),
@@ -3542,12 +3729,6 @@ function jluxe_localize_public_settings(): void {
 			'search' => array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'jluxe_search' ) ),
 			'navigation' => array( 'prefetch' => ! empty( $settings['performance']['page_prefetch'] ) ),
 		);
-		if ( ! $is_minimal_checkout_context ) {
-			$chrome_settings['megaMenu'] = array(
-				'categories' => function_exists( 'jluxe_get_mega_menu_categories' ) ? jluxe_get_mega_menu_categories() : array(),
-				'url' => function_exists( 'jluxe_header_categories_url' ) ? jluxe_header_categories_url() : jluxe_shop_url(),
-			);
-		}
 		wp_add_inline_script( 'jluxe-main', 'window.JLuxeCheckoutChromeSettings = ' . wp_json_encode( $chrome_settings ) . ';', 'before' );
 	} else {
 		$categories_menu = jluxe_categories_mega_menu_config();
@@ -3557,7 +3738,7 @@ function jluxe_localize_public_settings(): void {
 			'logoImage'        => jluxe_get_logo_image_data(),
 			'mobileLogoImage'  => jluxe_get_mobile_logo_image_data(),
 			'shopUrl'          => jluxe_shop_url(),
-			'cartCheckout'     => $settings['cart_checkout'],
+			'cartCheckout'     => $cart_checkout_public,
 			// The full map stays out of inline localization and is loaded through the versioned endpoint.
 			'iranCities'       => $iran_cities,
 			'locationDataUrl' => esc_url_raw( $location_data_url ),
@@ -3618,7 +3799,8 @@ function jluxe_localize_public_settings(): void {
 			),
 		);
 	}
-	wp_localize_script( 'jluxe-main', 'JLuxeThemeSettings', $public_settings );
+	$settings_script_handle = 'checkout' === jluxe_page_context() ? 'jluxe-woocommerce' : 'jluxe-main';
+	wp_localize_script( $settings_script_handle, 'JLuxeThemeSettings', $public_settings );
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_localize_public_settings', 21 );
 
@@ -3707,6 +3889,10 @@ function jluxe_paginated_canonical_url( string $base ): string {
 }
 
 function jluxe_current_canonical_url(): string {
+	if ( function_exists( 'jluxe_is_filtered_catalog_request' ) && jluxe_is_filtered_catalog_request() ) {
+		$clean_catalog_url = function_exists( 'jluxe_seo_clean_catalog_canonical' ) ? jluxe_seo_clean_catalog_canonical() : '';
+		return '' !== $clean_catalog_url ? $clean_catalog_url : '';
+	}
 	if ( is_search() || is_404() ) {
 		return '';
 	}
@@ -3809,18 +3995,25 @@ function jluxe_get_seo_post_field( string $field, int $post_id = 0 ): string {
 	return jluxe_seo_plain_text( (string) $value );
 }
 
-/** Add editable, page-specific search title and description fields in wp-admin. */
-function jluxe_add_seo_post_meta_box(): void {
+/** Add editable, page-specific search title and description fields when needed without duplicating Rank Math/Yoast UI. */
+function jluxe_add_seo_post_meta_box( string $post_type = '', $post = null ): void {
+	if ( jluxe_seo_plugin_is_active() ) {
+		$post_id     = $post instanceof WP_Post ? (int) $post->ID : 0;
+		$has_legacy  = $post_id > 0 && ( '' !== trim( (string) get_post_meta( $post_id, '_jluxe_seo_title', true ) ) || '' !== trim( (string) get_post_meta( $post_id, '_jluxe_seo_description', true ) ) );
+		if ( ! $has_legacy ) {
+			return;
+		}
+	}
 	add_meta_box(
 		'jluxe_seo_metadata',
-		'عنوان و توضیح سئو',
+		'عنوان و توضیح سئو (پشتیبان پوسته)',
 		'jluxe_render_seo_post_meta_box',
 		array( 'post', 'page', 'product' ),
 		'normal',
-		'default'
+		'low'
 	);
 }
-add_action( 'add_meta_boxes', 'jluxe_add_seo_post_meta_box' );
+add_action( 'add_meta_boxes', 'jluxe_add_seo_post_meta_box', 10, 2 );
 
 function jluxe_render_seo_post_meta_box( WP_Post $post ): void {
 	$title       = get_post_meta( $post->ID, '_jluxe_seo_title', true );
@@ -4040,6 +4233,17 @@ function jluxe_output_seo_meta(): void {
 
 	$og_title = wp_get_document_title();
 
+	if ( function_exists( 'is_singular' ) && is_singular( 'post' ) ) {
+		printf( '<meta property="article:published_time" content="%s">' . "\n", esc_attr( get_the_date( 'c', get_queried_object_id() ) ) );
+		printf( '<meta property="article:modified_time" content="%s">' . "\n", esc_attr( get_the_modified_date( 'c', get_queried_object_id() ) ) );
+	}
+	if ( function_exists( 'is_product' ) && is_product() && isset( $wc_product ) && $wc_product instanceof WC_Product ) {
+		$brand_names = function_exists( 'jluxe_seo_get_brand_names' ) ? jluxe_seo_get_brand_names( $wc_product ) : array();
+		if ( ! empty( $brand_names[0] ) ) { printf( '<meta property="product:brand" content="%s">' . "\n", esc_attr( $brand_names[0] ) ); }
+		$item_id = trim( (string) $wc_product->get_sku() );
+		if ( '' === $item_id ) { $item_id = (string) $wc_product->get_id(); }
+		printf( '<meta property="product:retailer_item_id" content="%s">' . "\n", esc_attr( $item_id ) );
+	}
 	printf( '<meta property="og:type" content="%s">' . "\n", esc_attr( $og_type ) );
 	printf( '<meta property="og:site_name" content="%s">' . "\n", esc_attr( $site_name ) );
 	printf( '<meta property="og:title" content="%s">' . "\n", esc_attr( $og_title ) );
@@ -4078,17 +4282,13 @@ function jluxe_noindex_utility_pages(): void {
 	if ( is_admin() ) {
 		return;
 	}
-	$should_noindex = false;
-
-	if ( function_exists( 'is_cart' ) && is_cart() ) {
-		$should_noindex = true;
-	} elseif ( function_exists( 'is_checkout' ) && is_checkout() ) {
-		$should_noindex = true;
-	} elseif ( function_exists( 'is_account_page' ) && is_account_page() ) {
-		$should_noindex = true;
-	} elseif ( is_search() ) {
-		$should_noindex = true;
+	// Rank Math (rank_math/frontend/robots) and modern WordPress (wp_robots) emit the canonical robots meta tag.
+	if ( jluxe_seo_plugin_is_active() || function_exists( 'wp_robots_noindex' ) ) {
+		return;
 	}
+	$should_noindex = function_exists( 'jluxe_is_utility_noindex_page' )
+		? jluxe_is_utility_noindex_page()
+		: ( ( function_exists( 'is_cart' ) && is_cart() ) || ( function_exists( 'is_checkout' ) && is_checkout() ) || ( function_exists( 'is_account_page' ) && is_account_page() ) || is_search() );
 
 	if ( $should_noindex ) {
 		echo '<meta name="robots" content="noindex, follow">' . "\n";
@@ -4177,9 +4377,19 @@ add_action( 'wp_head', 'jluxe_output_breadcrumb_schema', 6 );
  * real WordPress author. Supported SEO plugins retain ownership of their graph.
  */
 function jluxe_output_article_schema(): void {
-	if ( is_admin() || ! is_singular( 'post' ) || jluxe_seo_plugin_is_active() ) {
+	if ( is_admin() || jluxe_seo_plugin_is_active() ) {
 		return;
 	}
+	if ( function_exists( 'is_product' ) && is_product() ) {
+		$product = function_exists( 'wc_get_product' ) ? wc_get_product( get_queried_object_id() ) : null;
+		if ( $product instanceof WC_Product ) {
+			$url = (string) get_permalink( $product->get_id() );
+			$schema = array( '@context' => 'https://schema.org', '@type' => 'WebPage', '@id' => $url . '#webpage', 'url' => $url, 'name' => jluxe_seo_plain_text( (string) $product->get_name() ), 'speakable' => array( '@type' => 'SpeakableSpecification', 'cssSelector' => array( '.cp3-title', '[data-jluxe-product-title]', '.cp3-short-body', '[data-jluxe-short-desc-text]' ) ) );
+			echo '<script type="application/ld+json">' . jluxe_jsonld_encode( $schema ) . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
+		return;
+	}
+	if ( ! is_singular( 'post' ) ) { return; }
 
 	$settings       = jluxe_get_theme_settings();
 	$site_name      = $settings['identity']['site_name'] ?: get_bloginfo( 'name' );
@@ -4194,6 +4404,7 @@ function jluxe_output_article_schema(): void {
 	$markup = array(
 		'@context'         => 'https://schema.org',
 		'@type'            => 'Article',
+		'speakable'        => array( '@type' => 'SpeakableSpecification', 'cssSelector' => array( '.jluxe-article-header h1', '.jluxe-article-content > p:first-of-type' ) ),
 		'@id'              => $post_url . '#article',
 		'url'              => $post_url,
 		'headline'         => jluxe_seo_plain_text( (string) get_the_title( $post_id ) ),
@@ -4267,81 +4478,15 @@ function jluxe_schema_telephone( $telephone ): string {
  * second, potentially conflicting Organization entity.
  */
 function jluxe_output_organization_schema(): void {
-	if ( is_admin() || jluxe_seo_plugin_is_active() ) {
-		return;
-	}
-	$settings  = jluxe_get_theme_settings();
-	$site_name = $settings['identity']['site_name'] ?: get_bloginfo( 'name' );
-	$site_url  = home_url( '/' );
-
-	$markup = array(
-		'@context' => 'https://schema.org',
-		'@type'    => 'Organization',
-		'@id'      => $site_url . '#organization',
-		'name'     => $site_name,
-		'url'      => $site_url,
-	);
-
-	$description = jluxe_seo_plain_text( (string) ( $settings['identity']['short_description'] ?? '' ) );
-	if ( '' !== $description ) {
-		$markup['description'] = $description;
-	}
-
+	if ( is_admin() || jluxe_seo_plugin_is_active() ) { return; }
+	$settings = jluxe_get_theme_settings();
+	$site_name = trim( (string) ( $settings['identity']['site_name'] ?? '' ) ) ?: get_bloginfo( 'name' );
+	$site_url = home_url( '/' );
+	$markup = array( '@context' => 'https://schema.org', '@type' => array( 'Organization', 'OnlineStore' ), '@id' => $site_url . '#organization', 'name' => $site_name, 'url' => $site_url );
 	$logo_url = function_exists( 'jluxe_get_logo_url' ) ? jluxe_get_logo_url() : '';
-	if ( $logo_url ) {
-		$markup['logo'] = array(
-			'@type' => 'ImageObject',
-			'@id'   => $logo_url . '#logo',
-			'url'   => $logo_url,
-		);
-	}
-
-	$phones = array_filter(
-		array_unique(
-				array_map(
-					'jluxe_schema_telephone',
-					array( $settings['contact']['phone'] ?? '', $settings['contact']['phone_secondary'] ?? '' )
-				)
-		)
-	);
-	$email   = sanitize_email( (string) ( $settings['contact']['email'] ?? '' ) );
-	$contact = array( '@type' => 'ContactPoint', 'contactType' => 'customer service' );
-	if ( ! empty( $phones ) ) {
-		$contact['telephone'] = 1 === count( $phones ) ? reset( $phones ) : array_values( $phones );
-	}
-	if ( is_email( $email ) ) {
-		$contact['email'] = $email;
-	}
-	if ( count( $contact ) > 2 ) {
-		$markup['contactPoint'] = $contact;
-	}
-
-	$address = jluxe_seo_plain_text( (string) ( $settings['contact']['address'] ?? '' ) );
-	if ( '' !== $address ) {
-		// Only the entered public address is emitted; no city, region or country is inferred.
-		$markup['address'] = array(
-			'@type'        => 'PostalAddress',
-			'streetAddress' => $address,
-		);
-	}
-
-	$same_as = array();
-	foreach ( (array) ( $settings['social'] ?? array() ) as $row ) {
-		if ( ! empty( $row['enabled'] ) && ! empty( $row['url'] ) ) {
-			$url = esc_url_raw( (string) $row['url'] );
-			if ( '' !== $url ) {
-				$same_as[] = $url;
-			}
-		}
-	}
-	if ( ! empty( $same_as ) ) {
-		$markup['sameAs'] = array_values( array_unique( $same_as ) );
-	}
-
-	printf(
-		'<script type="application/ld+json">%s</script>' . "\n",
-		jluxe_jsonld_encode( $markup )
-	);
+	if ( $logo_url ) { $markup['logo'] = array( '@type' => 'ImageObject', '@id' => $logo_url . '#logo', 'url' => $logo_url ); }
+	if ( function_exists( 'jluxe_seo_enrich_organization_node' ) ) { $markup = jluxe_seo_enrich_organization_node( $markup, $settings ); }
+	printf( '<script type="application/ld+json">%s</script>' . "\n", jluxe_jsonld_encode( $markup ) );
 }
 add_action( 'wp_head', 'jluxe_output_organization_schema', 6 );
 
@@ -4392,6 +4537,12 @@ function jluxe_generated_image_sizes_as_webp( array $formats ): array {
 	return $formats;
 }
 add_filter( 'image_editor_output_format', 'jluxe_generated_image_sizes_as_webp' );
+
+/** Keep generated WebP intermediates crisp without altering JPEG/PNG editor quality. */
+function jluxe_webp_editor_quality( int $quality, string $mime_type = '' ): int {
+	return 'image/webp' === $mime_type ? 86 : $quality;
+}
+add_filter( 'wp_editor_set_quality', 'jluxe_webp_editor_quality', 10, 2 );
 
 /**
  * تمپلیت‌های خودِ JLuxe (content-product.php، بخش‌های صفحه اصلی) به‌جای
@@ -4455,7 +4606,7 @@ function jluxe_get_ai_public_settings(): array {
 		'avatarUrl'          => $ai['avatar_id'] ? wp_get_attachment_image_url( (int) $ai['avatar_id'], 'thumbnail' ) : '',
 		'buttonUrl'          => $ai['button_id'] ? wp_get_attachment_image_url( (int) $ai['button_id'], 'thumbnail' ) : '',
 		'showDesktop'        => (bool) $ai['show_desktop'],
-		'showMobile'         => (bool) $ai['show_mobile'], // legacy
+		'showMobile'         => ! $hide_mobile_launcher, // legacy mirror of the current launcher visibility
 		'hideMobileLauncher' => $hide_mobile_launcher,
 		// Floating launcher stays out of the cart/category UI; explicit support links can still open chat.
 		'hideLauncherOnPage' => ( function_exists( 'is_cart' ) && is_cart() ) || ( function_exists( 'is_product_category' ) && is_product_category() ),

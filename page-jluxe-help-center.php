@@ -284,6 +284,7 @@ get_header();
 		}
 	})();
 	</script>
+	<?php if ( function_exists( 'jluxe_render_info_page_editor_content' ) ) { jluxe_render_info_page_editor_content(); } ?>
 </main>
 
 <?php

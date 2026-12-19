@@ -32,10 +32,11 @@ function add_image_size($name,$width=0,$height=0,$crop=false){$GLOBALS['register
 function remove_action(...$a){$GLOBALS['removed_actions'][]=$a;return true;}
 function has_action($hook,$callback=false){foreach($GLOBALS['actions']??array() as $registered){if(($registered[0]??'')!==$hook)continue;if(false!==$callback&&($registered[1]??null)!==$callback)continue;return $registered[2]??10;}return false;}
 function PW(){return $GLOBALS['test_pw_instance']??null;}
-function do_action(...$a){$hook=(string)($a[0]??'');$GLOBALS['fired'][]=$hook;if(!in_array($hook,array('comment_form_before','comment_form_after','comment_form'),true))return;foreach($GLOBALS['actions']??array() as $registered){if(($registered[0]??'')!==$hook||!is_callable($registered[1]??null))continue;$accepted=max(0,(int)($registered[3]??1));call_user_func_array($registered[1],array_slice($a,1,$accepted));}}
+function do_action(...$a){$hook=(string)($a[0]??'');$GLOBALS['action_args'][]=$a;$GLOBALS['fired'][]=$hook;if(!in_array($hook,array('comment_form_before','comment_form_after','comment_form'),true))return;foreach($GLOBALS['actions']??array() as $registered){if(($registered[0]??'')!==$hook||!is_callable($registered[1]??null))continue;$accepted=max(0,(int)($registered[3]??1));call_user_func_array($registered[1],array_slice($a,1,$accepted));}}
 function wp_footer(){do_action('wp_footer');}
 function apply_filters($hook,$value,...$a){$GLOBALS['filtered'][]=$hook; return isset($GLOBALS['test_filters'][$hook]) ? $GLOBALS['test_filters'][$hook]($value,...$a) : $value;}
 function get_bloginfo($k){if('language'===$k)return $GLOBALS['blog_language']??'fa-IR';if('charset'===$k)return 'UTF-8';return 'Audit shop';}
+function number_format_i18n($number,$decimals=0){return number_format((float)$number,(int)$decimals,'.',',');}
 function home_url($p=''){return 'https://shop.test/store' . ($p ? '/'.ltrim($p,'/') : '');}
 function __($s,...$a){return $s;}
 function get_option($k,$default=false){
@@ -58,7 +59,7 @@ function update_option($k,$v,...$a){$GLOBALS['options'][$k]=$v;if($a)$GLOBALS['o
 function add_option($k,$v,$deprecated='',$autoload='yes'){if(array_key_exists($k,$GLOBALS['options']??[]))return false;$GLOBALS['options'][$k]=$v;$GLOBALS['option_autoload'][$k]=$autoload;return true;}
 function delete_option($k){unset($GLOBALS['options'][$k],$GLOBALS['option_autoload'][$k]);}
 function get_transient($k){return $GLOBALS['transients'][$k]??false;}
-function set_transient($k,$v,$ttl){$GLOBALS['transients'][$k]=$v; return true;}
+function set_transient($k,$v,$ttl){$GLOBALS['transients'][$k]=$v;$GLOBALS['transient_ttls'][$k]=$ttl;return true;}
 function delete_transient($k){unset($GLOBALS['transients'][$k]);}
 function get_user_meta($id,$key,...$a){return $GLOBALS['user_meta'][$id][$key]??'';}
 function metadata_exists($meta_type,$object_id,$meta_key){$store='user'===$meta_type?($GLOBALS['user_meta'][$object_id]??[]):($GLOBALS['post_meta'][$object_id]??[]);return array_key_exists($meta_key,$store);}
@@ -94,6 +95,17 @@ function esc_attr($s){return htmlspecialchars((string)$s,ENT_QUOTES);}
 function wp_http_validate_url($s){return filter_var($s,FILTER_VALIDATE_URL);}
 function wp_json_encode($v,...$a){return json_encode($v,...$a);}
 function wp_parse_url($v,$c=-1){return parse_url($v,$c);}
+function wp_validate_redirect($location,$default=''){
+ $location=is_string($location)?trim($location):'';
+ if(''===$location || preg_match('/[\r\n]/',$location))return $default;
+ $parts=wp_parse_url($location);
+ if(false===$parts)return $default;
+ $home_host=strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST));
+ $target_host=strtolower((string)($parts['host']??''));
+ if($target_host && $home_host && $target_host!==$home_host)return $default;
+ if(isset($parts['scheme']) && !in_array(strtolower($parts['scheme']),array('http','https'),true))return $default;
+ return $location;
+}
 function is_admin(){return (bool)($GLOBALS['is_admin']??false);}
 
 function current_user_can(...$a){return !in_array($a[0],$GLOBALS['denied_caps']??[],true) && ($GLOBALS['can_manage']??true);}
@@ -122,11 +134,14 @@ function wp_register_script($h,$src,...$a){$GLOBALS['registered_scripts'][$h]=ar
 function wp_register_style($h,$src,...$a){$GLOBALS['registered_styles'][$h]=array_merge(array($src),$a);}
 function wp_add_inline_style($h,$css){$GLOBALS['inline_styles'][$h][]=$css;return true;}
 function is_wp_error($e){return $e instanceof WP_Error;}
-class WP_Error {public $code; public $data; public $message; public function __construct($code='',$message='',$data=[]){$this->code=$code;$this->data=$data;$this->message=$message;} public function get_error_code(){return $this->code;} public function get_error_message(){return $this->message;} public function has_errors(){return (bool)$this->code;}}
+class WP_Error {public $code; public $data; public $message; public function __construct($code='',$message='',$data=[]){$this->code=$code;$this->data=$data;$this->message=$message;} public function get_error_code(){return $this->code;} public function get_error_message(){return $this->message;} public function get_error_data(){return $this->data;} public function has_errors(){return (bool)$this->code;}}
 class WP_REST_Request {
  private $p;
  function __construct($p){$this->p=$p;}
  function get_param($k){return $this->p[$k]??null;}
+ function get_json_params(){return $this->p['_json']??array_diff_key($this->p,array('_headers'=>true,'_method'=>true,'_route'=>true));}
+ function get_params(){return $this->p;}
+ function get_header($k){return $this->p['_headers'][strtolower($k)]??'';}
  function get_method(){return $this->p['_method']??'POST';}
  function get_route(){return $this->p['_route']??'/jluxe/v1/order-track';}
 }
@@ -253,7 +268,9 @@ function wp_schedule_single_event($time,$hook,$args=[]){$GLOBALS['scheduled'][$h
 function wp_next_scheduled($hook,$args=[]){return $GLOBALS['scheduled'][$hook.'|'.json_encode($args)][0]??false;}
 function maybe_serialize($value){return is_array($value)||is_object($value)?serialize($value):(string)$value;}
 function maybe_unserialize($value){$r=@unserialize($value);return $r!==false?$r:$value;}
-function get_post_field($field,$id=0){return $GLOBALS['post_fields'][$id][$field]??'';}
+function get_post_field($field,$id=0){return $GLOBALS['post_fields'][$id][$field]??$GLOBALS['posts'][$id][$field]??'';}
+function get_post_modified_time($format='U',$gmt=false,$post=null){return $GLOBALS['post_modified_times'][(int)($post instanceof WP_Post?$post->ID:$post)]??'2026-12-16T11:00:00+00:00';}
+function wc_get_product_visibility_term_ids(){return $GLOBALS['visibility_term_ids']??array('exclude-from-catalog'=>44,'exclude-from-search'=>45);}
 function get_post_status($id=0){return $GLOBALS['posts'][$id]['post_status']??$GLOBALS['post_fields'][$id]['post_status']??false;}
 function get_post_type($id=0){return $GLOBALS['post_types'][$id]??'product';}
 function has_excerpt($id=0){return ''!==(string)get_post_field('post_excerpt',$id);}
@@ -261,6 +278,8 @@ function get_the_excerpt($id=0){return (string)get_post_field('post_excerpt',$id
 function has_post_thumbnail($id=0){return !empty($GLOBALS['post_thumbnail_ids'][$id]??false);}
 function get_the_post_thumbnail_url($id=0,$size='post-thumbnail'){return $GLOBALS['post_thumbnail_urls'][$id]??home_url('/post-thumbnail.jpg');}
 function get_the_date($format='',$id=0){return $GLOBALS['post_dates'][$id]['published']??'2026-01-02T03:04:05+00:00';}
+function get_post_timestamp($id=0){return (int)($GLOBALS['post_timestamps'][$id]??1760000000);}
+function wp_mail($to,$subject,$message,$headers=array(),$attachments=array()){ $GLOBALS['mail_calls'][]=array($to,$subject,$message); return $GLOBALS['wp_mail_result']??true; }
 function get_the_modified_date($format='',$id=0){return $GLOBALS['post_dates'][$id]['modified']??'2026-02-03T04:05:06+00:00';}
 function get_the_author_meta($field,$user_id=0){return $GLOBALS['author_meta'][$user_id][$field]??('display_name'===$field?'Test author':'');}
 function get_author_posts_url($author_id,$author_nicename=''){return home_url('/author/author-'.(int)$author_id.'/');}
@@ -307,6 +326,8 @@ function wp_die($message){throw new RuntimeException($message);}
 function WC(){return $GLOBALS['wc'];}
 function esc_html($value){return htmlspecialchars((string)$value,ENT_QUOTES);}
 function esc_html__($value,...$args){return $value;}
+function esc_html_e($value,...$args){echo esc_html($value);}
+function esc_attr_e($value,...$args){echo esc_attr($value);}
 function wp_login_url(){return home_url('/wp-login.php');}
 function wp_lostpassword_url(){return home_url('/wp-login.php?action=lostpassword');}
 function wc_get_page_permalink($page){return home_url('/'.(['shop'=>'catalog','myaccount'=>'customer-zone'][$page]??$page).'/');}
@@ -317,10 +338,11 @@ function wc_lostpassword_url(){return wc_get_account_endpoint_url('lost-password
 function get_woocommerce_currency(){return $GLOBALS['currency']??'IRT';}
 function get_woocommerce_currency_symbol($currency=''){if(''===$currency)$currency=get_woocommerce_currency();return ['USD'=>'$','IRR'=>'ریال','IRT'=>'تومان'][$currency]??$currency;}
 function wc_get_price_decimals(){return 0;}
+function wc_get_price_to_display($product,$args=array()){return (float)(array_key_exists('price',$args)?$args['price']:$product->get_price());}
 function wc_get_price_decimal_separator(){return '.';}
 function wc_get_price_thousand_separator(){return ',';}
 function wc_price($amount,$args=array()){return '<span>'.(isset($args['currency'])?esc_html($args['currency']).' ':'').$amount.'</span>';}
-function get_permalink($id=0){return home_url('/product/'.$id.'/');}
+function get_permalink($id=0){if($id instanceof WP_Post){$id=$id->ID;}return home_url('/product/'.$id.'/');}
 function get_attachment_link($id){return $GLOBALS['attachment_links'][$id]??home_url('/attachment/'.$id.'/');}
 function wp_get_attachment_image_url(...$args){$id=(int)($args[0]??0);$size=$args[1]??'thumbnail';$images=$GLOBALS['attachment_image_urls']??[];if(array_key_exists($id,$images)){$value=$images[$id];if(is_array($value)){if(array_key_exists($size,$value))return $value[$size];if(array_key_exists('default',$value))return $value['default'];return false;}return $value;}return home_url('/image.jpg');}
 function attachment_url_to_postid($url){return $GLOBALS['attachment_id_by_url'][$url] ?? 0;}
@@ -329,6 +351,7 @@ function wp_get_attachment_url($id){if(array_key_exists($id,$GLOBALS['attachment
 function get_post_mime_type($id){return $GLOBALS['attachment_mimes'][$id]??'';}
 function wp_get_attachment_metadata($id){if(array_key_exists($id,$GLOBALS['attachment_metadata']??[]))return $GLOBALS['attachment_metadata'][$id];return ['width'=>1200,'height'=>300];}
 function wp_get_attachment_image_src($id,$size='thumbnail'){if(array_key_exists($id,$GLOBALS['attachment_image_sources']??[]))return $GLOBALS['attachment_image_sources'][$id];$url=wp_get_attachment_image_url($id,$size);return [$url,1200,300,true];}
+function image_get_intermediate_size($id,$size){$id=(int)$id;$generated=$GLOBALS['attachment_generated_sizes']??[];if(array_key_exists($id,$generated)){if(!array_key_exists($size,$generated[$id])||!$generated[$id][$size])return false;return ['file'=>is_string($generated[$id][$size])?$generated[$id][$size]:$size.'.jpg'];}$url=wp_get_attachment_image_url($id,$size);return $url?['file'=>basename((string)(parse_url($url,PHP_URL_PATH)?:$url))]:false;}
 function get_theme_mod($name,$default=false){return $GLOBALS['theme_mods'][$name]??$default;}
 function wp_remote_get($url,$args=[]){$GLOBALS['provider_calls']=($GLOBALS['provider_calls']??0)+1; $GLOBALS['provider_url']=$url;return $GLOBALS['provider_response']??['response'=>['code'=>200],'body'=>'{"return":{"status":200},"entries":[]}'];}
 function wp_remote_post($url,$args=[]){$GLOBALS['provider_args']=$args;$GLOBALS['http_posts'][]=['url'=>$url,'args'=>$args];$GLOBALS['provider_calls']=($GLOBALS['provider_calls']??0)+1;$GLOBALS['provider_url']=$url;if(!empty($GLOBALS['http_post_responses'])&&is_array($GLOBALS['http_post_responses'])){return array_shift($GLOBALS['http_post_responses']);}return $GLOBALS['http_post_response']??$GLOBALS['provider_response']??['response'=>['code'=>200],'body'=>''];}
@@ -468,7 +491,7 @@ class WC_Product_Attribute {
  function is_taxonomy(){return $this->id>0;}
 }
 class WC_Product {
- public $id;public $type='simple';public $status='publish';public $visibility='visible';public $sold=false;public $stock=20;public $stock_status=null;public $featured=false;public $manage_stock=false;public $parent=0;public $children=[];public $variationCalls=0;public $meta=[];public $image_id=0;public $attributes=[];public $save_count=0;
+ public $id;public $weight='';public $length='';public $width='';public $height='';public $type='simple';public $status='publish';public $visibility='visible';public $sold=false;public $stock=20;public $stock_status=null;public $featured=false;public $manage_stock=false;public $parent=0;public $children=[];public $variationCalls=0;public $meta=[];public $image_id=0;public $attributes=[];public $save_count=0;
  function __construct($id){$this->id=$id;}
  function exists(){return true;}
  function get_id(){return $this->id;}
@@ -479,6 +502,7 @@ class WC_Product {
  function save(){++$this->save_count;$GLOBALS['product_attributes'][$this->id]=$this->attributes?:($GLOBALS['product_attributes'][$this->id]??[]);foreach($this->meta as $key=>$value)$GLOBALS['post_meta'][$this->id][$key]=$value;return $this->id;}
  function set_attributes($attributes){$this->attributes=(array)$attributes;$GLOBALS['product_attributes'][$this->id]=$this->attributes;}
  function is_type($type){return is_array($type)?in_array($this->type,$type):$this->type===$type;}
+ function get_type(){return $this->type;}
  function get_status(){return $this->status;}
  function get_catalog_visibility(){return $this->visibility;}
  function get_featured(){return $this->featured;}
@@ -488,7 +512,7 @@ class WC_Product {
  function is_purchasable(){return $this->status==='publish';}
  function is_in_stock(){return $this->stock>0;}
  function managing_stock(){return $this->manage_stock;}
- function get_manage_stock($context='view'){return $this->manage_stock;}
+ function get_manage_stock($context='view'){return 'variation'===$this->type&&!$this->manage_stock&&$this->parent>0&&'view'===$context?'parent':$this->manage_stock;}
  function get_stock_quantity($context='view'){return $this->stock;}
  function backorders_allowed(){return false;}
  function get_max_purchase_quantity(){return $this->sold?1:$this->stock;}
@@ -500,10 +524,17 @@ class WC_Product {
  function get_image($size='woocommerce_thumbnail',$attr=array()){return '<img src="'.esc_url(home_url('/product-image-'.$this->id.'.jpg')).'" width="300" height="300" alt="" />';}
  function get_variation_prices($for_display=false){return $GLOBALS['variation_prices'][$this->id]??array('regular_price'=>array(),'sale_price'=>array(),'price'=>array());}
  function get_name(){return 'Public product';}
+ function get_weight(){return $this->weight;}
+ function get_length(){return $this->length;}
+ function get_width(){return $this->width;}
+ function get_height(){return $this->height;}
+ function get_sku(){return (string)($GLOBALS['product_skus'][$this->id]??'');}
+ function get_global_unique_id(){return (string)($GLOBALS['product_global_unique_ids'][$this->id]??'');}
  function get_attributes(){return $GLOBALS['product_attributes'][$this->id]??[];}
  function get_price_html(){return $GLOBALS['product_price_html'][$this->id]??'100';}
  function is_on_sale(){return true;}
- function get_price($context='view'){return $GLOBALS['product_prices'][$this->id]['price']??0.0;}
+ function get_date_on_sale_to(){return null;}
+ function get_price($context='view'){ return $GLOBALS['product_prices'][$this->id]['price']??0.0;}
  function get_regular_price($context='view'){return $GLOBALS['product_prices'][$this->id]['regular']??0.0;}
  function get_cross_sell_ids(){return $GLOBALS['product_cross_sells'][$this->id]??[];}
  function get_category_ids(){return $GLOBALS['product_category_ids'][$this->id]??[];}
@@ -520,10 +551,14 @@ class WC_Product {
  function get_variation_price($min_or_max='min',$for_display=false){$range=$GLOBALS['variation_price_ranges'][$this->id]['price']??null;if(is_array($range)&&array_key_exists($min_or_max,$range))return $range[$min_or_max];return $GLOBALS['product_prices'][$this->id]['price']??0.0;}
  function get_variation_regular_price($min_or_max='min',$for_display=false){$range=$GLOBALS['variation_price_ranges'][$this->id]['regular']??null;if(is_array($range)&&array_key_exists($min_or_max,$range))return $range[$min_or_max];return $GLOBALS['product_prices'][$this->id]['regular']??0.0;}
  function get_sale_price($context='view'){return ($GLOBALS['product_prices'][$this->id]['regular']??0.0)>($GLOBALS['product_prices'][$this->id]['price']??0.0)?($GLOBALS['product_prices'][$this->id]['price']??0.0):'';}
+ function get_total_sales(){return (int)($GLOBALS['product_sales'][$this->id]??0);}
  function get_review_count(){return (int)($GLOBALS['product_review_counts'][$this->id]??0);}
  function get_average_rating(){return (float)($GLOBALS['product_avg_ratings'][$this->id]??0.0);}
  function get_gallery_image_ids(){return (array)($GLOBALS['product_gallery_ids'][$this->id]??[]);}
  function add_to_cart_url(){return home_url('/?add-to-cart='.$this->id);}
+}
+class WC_Product_Variation extends WC_Product {
+ function __construct($id){parent::__construct($id);$this->type='variation';}
 }
 class WooCommerce {}
 class FakeSession { public $data=[]; public $sessionExists=false; public $customerCookieCalls=[];
@@ -555,11 +590,14 @@ class FakeCart {
  function get_discount_total(){return 0;}
 }
 class FakeWpdb {
- public $options='wp_options';public $posts='wp_posts';public $comments='wp_comments';public $postmeta='wp_postmeta';public $wc_product_meta_lookup='wp_wc_product_meta_lookup';public $prefix='wp_';
+ public $options='wp_options';public $posts='wp_posts';public $comments='wp_comments';public $postmeta='wp_postmeta';public $term_relationships='wp_term_relationships';public $term_taxonomy='wp_term_taxonomy';public $terms='wp_terms';public $wc_product_meta_lookup='wp_wc_product_meta_lookup';public $prefix='wp_';
  function prepare($sql,...$args){return serialize([$sql,$args]);}
  function get_charset_collate(){return '';}
  function get_var($prepared){
   [$sql,$args]=unserialize($prepared);
+  if(preg_match('~/\\* jluxe_diag:([^ ]+) \\*/~',$sql,$diagnostic_match)){ $GLOBALS['diagnosis_sql_queries'][$diagnostic_match[1]]=$sql; return (int)($GLOBALS['diagnosis_sql_counts'][$diagnostic_match[1]]??0); }
+  if(strpos($sql,'SELECT COUNT(*) FROM wp_posts p WHERE p.post_type = %s AND p.post_status = %s AND EXISTS (SELECT 1 FROM wp_postmeta stock')===0){$GLOBALS['llms_active_stock_sql']=$sql;return (int)($GLOBALS['llms_active_stock_count']??0);}
+  if(strpos($sql,'SHOW TABLES LIKE')===0)return !empty($GLOBALS['llms_lookup_table_exists'])?(string)($args[0]??''):null;
   if(strpos($sql,'SELECT option_value')===0)return isset($GLOBALS['options'][$args[0]])?maybe_serialize($GLOBALS['options'][$args[0]]):null;
   if(strpos($sql,'SELECT id FROM wp_jluxe_stock_alerts')===0){
    if(!empty($GLOBALS['stock_alert_db_error']))return false;
@@ -567,6 +605,10 @@ class FakeWpdb {
    return null;
   }
   if(strpos($sql,'SELECT COUNT(*) FROM wp_jluxe_stock_alerts')===0){return count($GLOBALS['stock_alert_rows']??[]);}
+  if(strpos($sql,'SELECT meta_value FROM wp_postmeta')===0){
+   $post_id=(int)($args[0]??0);$meta_key=(string)($args[1]??'');
+   return array_key_exists($meta_key,$GLOBALS['post_meta'][$post_id]??array())?maybe_serialize($GLOBALS['post_meta'][$post_id][$meta_key]):null;
+  }
   throw new RuntimeException('Unexpected SQL read: '.$sql);
  }
  function query($prepared){
@@ -580,8 +622,14 @@ class FakeWpdb {
   foreach($GLOBALS['stock_alert_rows']??[] as $row){if($row['product_id']===$data['product_id']&&$row['variation_id']===$data['variation_id']&&$row['phone_hash']===$data['phone_hash'])return false;}
   $id=count($GLOBALS['stock_alert_rows']??[])+1;$GLOBALS['stock_alert_rows'][$id]=array_merge(['id'=>$id],$data);return 1;
  }
+ function get_col($prepared){
+  [$sql,$args]=unserialize($prepared);
+  if(strpos($sql,'SELECT l.product_id FROM wp_wc_product_meta_lookup')===0){$GLOBALS['llms_bestseller_sql']=$sql;return (array)($GLOBALS['llms_bestseller_ids']??[]);}
+  throw new RuntimeException('Unexpected SQL column read: '.$sql);
+ }
  function get_results($prepared,$output=null){
   [$sql,$args]=unserialize($prepared);
+  if(strpos($sql,'SELECT option_name, option_value FROM wp_options')===0){$rows=[];foreach($GLOBALS['options']??[] as $name=>$value){if(strpos((string)$name,'jluxe_ai_q_')===0)$rows[]=['option_name'=>$name,'option_value'=>maybe_serialize($value)];}return array_slice($rows,0,500);}
   if(strpos($sql,'SELECT id, phone_cipher FROM wp_jluxe_stock_alerts')===0){
    if(!empty($GLOBALS['stock_alert_db_error']))return null;
    $rows=[];foreach($GLOBALS['stock_alert_rows']??[] as $row){if($row['product_id']===(int)$args[0]&&$row['variation_id']===(int)$args[1]&&$row['notification_sent_at']===null){$rows[]=['id'=>$row['id'],'phone_cipher'=>$row['phone_cipher']];if(count($rows)>=100)break;}}
@@ -614,6 +662,7 @@ $_SERVER['REMOTE_ADDR']='192.0.2.8';
 set_error_handler(function($severity,$message,$file,$line){if(error_reporting()&$severity)throw new ErrorException($message,0,$severity,$file,$line);return false;});
 
 function get_post_meta($id,$key,...$args){return $GLOBALS['post_meta'][$id][$key]??'';}
+function wp_get_post_parent_id($id){return absint($GLOBALS['post_parent_ids'][$id]??0);}
 
 function get_locale(){return 'fa_IR';}
 function untrailingslashit($text){return rtrim($text,'/');}
@@ -624,7 +673,11 @@ function do_shortcode($code){return '<form data-woo-account>Native Woo account r
 class WP_Query {
  public $args;
  public $posts=[];
+ public $found_posts=0;
+ public $max_num_pages=0;
  function __construct($args=[]){
+  $this->found_posts=(int)($GLOBALS['wp_query_found_posts']??0);
+  $this->max_num_pages=(int)($GLOBALS['wp_query_max_num_pages']??0);
   $this->args=$args;
   $GLOBALS['wp_query_calls'][]=$args;
   if(isset($GLOBALS['wp_query_handler']) && is_callable($GLOBALS['wp_query_handler'])){
@@ -663,7 +716,7 @@ function get_term_by($field,$value,$taxonomy){$terms=$GLOBALS['terms_by_slug'][$
 function wp_count_posts($type='post'){return (object)($GLOBALS['post_counts'][$type]??[]);}
 function wp_update_post($data,$errors=false){$GLOBALS['updated_posts'][]=$data;return $data['ID']??0;}
 function wp_safe_redirect($url,$status=302){$GLOBALS['redirects'][]=$url;if(!empty($GLOBALS['throw_redirect']))throw new RuntimeException('TEST_REDIRECT:'.$url);return true;}
-function wp_nonce_field(...$a){echo '';}
+function wp_nonce_field(...$a){if(isset($a[3])&&false===$a[3])return '<input type="hidden" name="'.esc_attr((string)($a[1]??'_wpnonce')).'" value="test" />';echo '';return '';}
 
 
 class WP_REST_Server { const READABLE='GET'; const CREATABLE='POST'; }
@@ -677,14 +730,14 @@ function is_multisite(){return $GLOBALS['multisite']??false;}
 class WP_Comment { public $comment_ID=1; public $comment_post_ID=1; public $comment_parent=0; public $comment_approved="1"; public $comment_type="comment"; public $comment_author=""; public $comment_author_email=""; public $comment_author_url=""; public $comment_content=""; public $comment_date=""; public $comment_date_gmt=""; public $user_id=0; }
 function get_post($id=0){ $id=(int)$id; $data=$GLOBALS['posts'][$id]??null; if(!$data){return null;} $post=new WP_Post(); foreach($data as $k=>$v){$post->$k=$v;} return $post; }
 function get_the_title($id=0){ return get_post_field('post_title',$id); }
-function get_posts($args=[]){ $GLOBALS['post_queries'][]=$args; $out=[]; foreach(($GLOBALS['sites_posts']??[]) as $p){ if(($args['post_type']??'post')!==($p['post_type']??'post')) continue; if(($args['post_status']??'publish')!==($p['post_status']??'publish')) continue; $out[]=(int)$p['ID']; } if(in_array($args['orderby']??'',array('ID','id'),true))sort($out,SORT_NUMERIC);return array_slice($out,max(0,(int)($args['offset']??0)),max(0,(int)($args['posts_per_page']??5))); }
+function get_posts($args=[]){ $GLOBALS['post_queries'][]=$args; $out=[]; foreach(($GLOBALS['sites_posts']??[]) as $p){ if(($args['post_type']??'post')!==($p['post_type']??'post')) continue; if(($args['post_status']??'publish')!==($p['post_status']??'publish')) continue; $out[]=(int)$p['ID']; } if(in_array($args['orderby']??'',array('ID','id'),true))sort($out,SORT_NUMERIC); $limit=(int)($args['posts_per_page']??$args['numberposts']??5);return array_slice($out,max(0,(int)($args['offset']??0)),$limit<0?null:max(0,$limit)); }
 function wp_insert_comment($data){ static $next=5000; $id=$next++; $comment=new WP_Comment(); foreach(array('comment_ID'=>$id,'comment_parent'=>0,'comment_author'=>'','comment_author_email'=>'','comment_content'=>'','comment_approved'=>1,'comment_type'=>'comment') as $k=>$v){$comment->$k=$v;} foreach($data as $k=>$v){$comment->$k=$v;} $GLOBALS['comments'][$id]=$comment; $GLOBALS['comment_objects'][$id]=$comment; $GLOBALS['inserted_comments'][]=$comment; return $id; }
 function delete_post_meta($id,$key){ unset($GLOBALS['post_meta'][$id][$key]); return true; }
 function wp_schedule_event($time,$recurrence,$hook,$args=[]){$GLOBALS['scheduled'][$hook.'|'.json_encode($args)]=[$time,$hook,$args,$recurrence];return true;}
 function wp_clear_scheduled_hook($hook){ $removed=0; foreach(array_keys($GLOBALS['scheduled']??[]) as $k){ if(strpos($k,$hook.'|')===0){ unset($GLOBALS['scheduled'][$k]); ++$removed; } } return $removed; }
 
 /* — R34..R39: طراحی/UX (۴۰۴، توکن‌ها، آیکون‌ها، بردکرامب، نوار چسبان، preload فونت) — */
-class WP_Term { public $term_id=7; public $name='دسته'; public $parent=0; public $slug='cat'; public $taxonomy='product_cat'; public $count=0; }
+class WP_Term { public $term_id=7; public $name='دسته'; public $parent=0; public $slug='cat'; public $taxonomy='product_cat'; public $count=0; public $description=''; }
 function wc_get_product_terms($id,$tax,$args=[]){
  $terms=$GLOBALS['product_terms'][$id]??[];
  if(is_array($terms)&&isset($terms[$tax])&&is_array($terms[$tax]))return $terms[$tax];
@@ -724,6 +777,11 @@ if(!function_exists('get_terms')){function get_terms($args=array()){
 }}
 if(!function_exists('term_exists')){function term_exists($id,$tax=''){return isset($GLOBALS['terms_by_id'][(int)$id])?array('term_id'=>(int)$id):null;}}
 if(!function_exists('get_term_meta')){function get_term_meta($id,$key='',$single=false){return $GLOBALS['term_meta'][(int)$id][$key]??'';}}
+if(!function_exists('update_term_meta')){function update_term_meta($id,$key,$value){$GLOBALS['term_meta'][(int)$id][$key]=$value;return true;}}
+if(!function_exists('delete_term_meta')){function delete_term_meta($id,$key){unset($GLOBALS['term_meta'][(int)$id][$key]);return true;}}
+if(!function_exists('get_the_terms')){function get_the_terms($id,$taxonomy){$terms=$GLOBALS['product_terms'][$id][$taxonomy]??[];return is_array($terms)?$terms:[];}}
+if(!function_exists('get_ancestors')){function get_ancestors($id,$taxonomy,$resource_type='taxonomy'){$term=$GLOBALS['terms_by_id'][(int)$id]??null;$out=[];while($term&&($parent=(int)($term->parent??0))>0){$out[]=$parent;$term=$GLOBALS['terms_by_id'][$parent]??null;}return $out;}}
+if(!function_exists('is_paged')){function is_paged(){return !empty($GLOBALS['is_paged']);}}
 if(!function_exists('wp_dropdown_pages')){function wp_dropdown_pages($a=array()){echo '<select name="'.htmlspecialchars((string)($a['name']??''),ENT_QUOTES).'"></select>';}}
 if(!function_exists('is_page')){function is_page(...$a){return !empty($GLOBALS['is_page']);}}
 
@@ -746,3 +804,7 @@ if(!function_exists('wp_delete_attachment')){function wp_delete_attachment($id,$
 if(!function_exists('get_post_field')){function get_post_field($field,$id){return $GLOBALS['posts'][(int)$id][$field]??'';}}
 if(!function_exists('sanitize_file_name')){function sanitize_file_name($name){return preg_replace('/[^A-Za-z0-9._-]/','-',basename((string)$name));}}
 if(!function_exists('get_attached_file')){function get_attached_file($id){return $GLOBALS['attached_files'][(int)$id]??'';}}
+
+if(!function_exists('sanitize_mime_type')){function sanitize_mime_type($mime){return preg_replace('/[^a-zA-Z0-9.+\/-]/','',(string)$mime);}}
+if(!function_exists('get_post_time')){function get_post_time($format='U',$gmt=false,$post=null){$id=is_object($post)?($post->ID??0):(int)$post;return $GLOBALS['post_times'][$id]??'2025-04-03T02:01:00+00:00';}}
+if(!function_exists('is_page_template')){function is_page_template($template=''){return false;}}

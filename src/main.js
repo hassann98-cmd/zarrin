@@ -6,6 +6,17 @@ import {
 } from "./lib/islands.js";
 import { setupAuthNavigation } from "./lib/auth-navigation.js";
 markLiteDevice(window);
+document.addEventListener("click", (event) => {
+  const button = event.target.closest(".jluxe-archive-description__toggle");
+  if (!button) return;
+  const box = button.closest(".jluxe-archive-description");
+  const expanded = button.getAttribute("aria-expanded") === "true";
+  box.classList.toggle("is-collapsed", expanded);
+  box.classList.toggle("is-open", !expanded);
+  button.setAttribute("aria-expanded", String(!expanded));
+  button.textContent = expanded ? "نمایش بیشتر" : "نمایش کمتر";
+});
+
 setupAuthNavigation(window);
 import "./styles/storefront.css";
 // Bundle the WordPress theme stylesheet here too, so it shares the compiled
@@ -74,11 +85,17 @@ const islands = {
 const whenIdle = window.requestIdleCallback
   ? (cb) => window.requestIdleCallback(cb, { timeout: 2500 })
   : (cb) => setTimeout(cb, 200);
-whenIdle(() =>
-  startSmoothScrolling(window, () =>
-    import("lenis").then((module) => module.default),
-  ),
-);
+const pageContext = window.JLUXEAssetConfig?.context || "";
+const isCartOrCheckout = ["cart", "checkout"].includes(pageContext)
+  || document.body.classList.contains("woocommerce-cart")
+  || document.body.classList.contains("woocommerce-checkout");
+if (!isCartOrCheckout) {
+  whenIdle(() =>
+    startSmoothScrolling(window, () =>
+      import("lenis").then((module) => module.default),
+    ),
+  );
+}
 for (const element of document.querySelectorAll("[data-jluxe-island]")) {
   const name = element.dataset.jluxeIsland;
   if (["cart", "checkout"].includes(window.JLUXEAssetConfig?.context) && name === "footer") continue;

@@ -13,9 +13,26 @@ function jluxe_builder2_enqueue(): void {
 		wp_enqueue_script( 'jluxe-' . $file, $base . 'js/' . $file . '.js', 'builder-tree' === $file ? array() : array( 'jluxe-builder-tree', 'jluxe-settings-admin' ), (string) filemtime( JLUXE_THEME_DIR . '/assets/js/' . $file . '.js' ), true );
 	}
 	wp_enqueue_style( 'jluxe-builder2', $base . 'css/visual-builder-v2.css', array(), (string) filemtime( JLUXE_THEME_DIR . '/assets/css/visual-builder-v2.css' ) );
+	$presets_js = array();
+	if ( function_exists( 'jluxe_get_homepage_layout_presets_catalog' ) ) {
+		foreach ( jluxe_get_homepage_layout_presets_catalog() as $pid => $pitem ) {
+			$presets_js[ $pid ] = array(
+				'id'          => (string) ( $pitem['id'] ?? $pid ),
+				'label'       => (string) ( $pitem['label'] ?? '' ),
+				'badge'       => (string) ( $pitem['badge'] ?? '' ),
+				'audience'    => (string) ( $pitem['audience'] ?? '' ),
+				'description' => (string) ( $pitem['description'] ?? '' ),
+				'preview'     => (array) ( $pitem['preview'] ?? array() ),
+				'homepage'    => (array) ( $pitem['homepage'] ?? array() ),
+			);
+		}
+	}
 	wp_localize_script( 'jluxe-visual-builder-v2', 'jluxeBuilder2', array(
 		'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'jluxe_builder2' ),
-		'homepage' => jluxe_visual_builder_get_homepage(), 'types' => jluxe_visual_builder_section_types(),
+		'homepage' => jluxe_visual_builder_get_homepage(),
+		'liveHomepage' => jluxe_get_theme_settings()['homepage'] ?? array(),
+		'presets' => $presets_js,
+		'types' => jluxe_visual_builder_section_types(),
 		'revision' => jluxe_builder2_revision(), 'previewOrigin' => wp_parse_url( home_url(), PHP_URL_SCHEME ) . '://' . wp_parse_url( home_url(), PHP_URL_HOST ) . ( wp_parse_url( home_url(), PHP_URL_PORT ) ? ':' . wp_parse_url( home_url(), PHP_URL_PORT ) : '' ),
 	) );
 }
@@ -36,14 +53,15 @@ function jluxe_render_visual_builder_page(): void {
 		<div class="jb-status" role="status" aria-live="polite" data-jb-status>در حال آماده‌سازی…</div>
 		<div class="jb-workspace">
 			<aside class="jb-sidebar" aria-label="المان‌ها و تنظیمات">
-				<nav class="jb-tabs" aria-label="پنل ویرایشگر"><button type="button" data-jb-tab="library" aria-pressed="true">المان‌ها</button><button type="button" data-jb-tab="inspector" aria-pressed="false">تنظیمات المان</button><button type="button" data-jb-tab="layers" aria-pressed="false">ساختار</button><button type="button" data-jb-tab="history" aria-pressed="false">تاریخچه</button><button type="button" data-jb-tab="page" aria-pressed="false">برگه</button></nav>
+				<nav class="jb-tabs" aria-label="پنل ویرایشگر"><button type="button" data-jb-tab="library" aria-pressed="true">المان‌ها</button><button type="button" data-jb-tab="presets" aria-pressed="false">چیدمان‌ها</button><button type="button" data-jb-tab="inspector" aria-pressed="false">تنظیمات</button><button type="button" data-jb-tab="layers" aria-pressed="false">ساختار</button><button type="button" data-jb-tab="history" aria-pressed="false">تاریخچه</button><button type="button" data-jb-tab="page" aria-pressed="false">برگه</button></nav>
 				<section data-jb-panel="library"><label class="jb-search">جست‌وجوی المان<input type="search" data-jb-search placeholder="تیتر، تصویر، محصول…" /></label><p>برای افزودن داخل کانتینر، ابتدا آن را انتخاب کنید. انتخاب سایر المان‌ها، درج بعد از همان المان را انجام می‌دهد.</p><button type="button" data-jb-action="root">درج در انتهای صفحه</button><div class="jb-library" data-jb-library></div></section>
+				<section data-jb-panel="presets" hidden><h2>مدل‌های چیدمان پیشنهادی</h2><p class="description">پیش‌نمایش ساختار هر مدل را ببینید و با یک کلیک در پیش‌نویس بارگذاری کنید (تا «انتشار»، سایت زنده تغییر نمی‌کند و واگرد همیشه در دسترس است).</p><div class="jb-presets-grid" data-jb-presets></div></section>
 				<section data-jb-panel="inspector" hidden><h2 data-jb-selected>المانی انتخاب نشده</h2><div class="jb-actions" data-jb-node-actions><button type="button" data-jb-action="parent">والد</button><button type="button" data-jb-action="up">بالا</button><button type="button" data-jb-action="down">پایین</button><button type="button" data-jb-action="duplicate">تکثیر</button><button type="button" data-jb-action="remove">حذف</button><button type="button" data-jb-tab="library">افزودن المان</button></div><div class="jb-inspector-tabs" role="group" aria-label="نوع تنظیمات"><button type="button" data-jb-inspector-tab="content" aria-pressed="true">محتوا و چیدمان</button><button type="button" data-jb-inspector-tab="advanced" aria-pressed="false">پیشرفته</button></div><form data-jb-inspector aria-label="مشخصات المان انتخاب‌شده"></form></section>
 				<section data-jb-panel="layers" hidden><p>المان را روی نام کانتینر رها کنید تا داخل آن قرار بگیرد؛ روی المان‌های دیگر، پیش از آن درج می‌شود. برای صفحه‌کلید از ابزار انتقال زیر استفاده کنید.</p><div data-jb-layers></div><label>انتقال انتخاب به کانتینر<select data-jb-destination></select></label><button type="button" data-jb-action="move">انتقال به انتهای مقصد</button></section>
 				<section data-jb-panel="history" hidden><h2>تاریخچهٔ این نشست</h2><p class="description">برای بازگشت به هر وضعیت روی آن کلیک کنید. تاریخچه پس از بستن صفحه حفظ نمی‌شود؛ بازگشت به گذشته سایت را منتشر نمی‌کند.</p><div data-jb-history></div></section>
-                <section data-jb-panel="page" hidden><h2>صفحهٔ اصلی</h2><div class="jb-page-notice">این ویرایشگر بدنهٔ صفحهٔ اصلی پوسته را می‌سازد. تغییرها فقط با انتشار در سایت نمایش داده می‌شوند.</div><p>برای تنظیم سئو و نام برگه، از ویرایشگر برگه و افزونهٔ سئوی سایت استفاده کنید؛ این پنل آن‌ها را بازنویسی نمی‌کند.</p><footer class="jb-document-tools"><button type="button" data-jb-action="export">خروجی پشتیبان JSON</button><label>ورود چیدمان<input type="file" data-jb-import accept="application/json,.json" /></label><button type="button" data-jb-action="preview">تلاش مجدد پیش‌نمایش</button><a data-jb-open target="_blank" rel="noopener" hidden>بازکردن پیش‌نمایش در تب جدید</a></footer></section>
+                <section data-jb-panel="page" hidden><h2>صفحهٔ اصلی</h2><div class="jb-page-notice">این ویرایشگر بدنهٔ صفحهٔ اصلی پوسته را می‌سازد. تغییرها فقط با انتشار در سایت نمایش داده می‌شوند.</div><p>برای تنظیم سئو و نام برگه، از ویرایشگر برگه و افزونهٔ سئوی سایت استفاده کنید؛ این پنل آن‌ها را بازنویسی نمی‌کند.</p><footer class="jb-document-tools"><button type="button" data-jb-action="sync-live">بارگذاری نسخهٔ فعال سایت در پیش‌نویس</button><button type="button" data-jb-action="export">خروجی پشتیبان JSON</button><label>ورود چیدمان<input type="file" data-jb-import accept="application/json,.json" /></label><button type="button" data-jb-action="preview">تلاش مجدد پیش‌نمایش</button><a data-jb-open target="_blank" rel="noopener" hidden>بازکردن پیش‌نمایش در تب جدید</a></footer></section>
 			</aside>
-			<main class="jb-stage" aria-label="بوم واقعی سایت"><div class="jb-stage-caption">پیش‌نمایش خصوصی — تا «انتشار» سایت تغییر نمی‌کند</div><div class="jb-frame-wrap" data-jb-viewport="desktop"><iframe title="پیش‌نمایش صفحهٔ اصلی" data-jb-frame></iframe></div><div class="jb-empty" data-jb-empty hidden>صفحه خالی است؛ از پنل المان‌ها شروع کنید.</div><p class="jb-preview-status" data-jb-preview-status role="status"></p></main>
+			<main class="jb-stage" aria-label="بوم واقعی سایت"><div class="jb-stage-bar"><div class="jb-stage-caption">پیش‌نمایش خصوصی — تا «انتشار» سایت تغییر نمی‌کند</div><a class="jb-stage-open" data-jb-open target="_blank" rel="noopener" hidden>پیش‌نمایش در تب جدید ↗</a></div><div class="jb-frame-wrap" data-jb-viewport="desktop"><iframe title="پیش‌نمایش صفحهٔ اصلی" data-jb-frame></iframe></div><div class="jb-empty" data-jb-empty hidden>صفحه خالی است؛ از پنل المان‌ها یا چیدمان‌ها شروع کنید.</div><p class="jb-preview-status" data-jb-preview-status role="status"></p></main>
 		</div>
 	</div>
 	<?php

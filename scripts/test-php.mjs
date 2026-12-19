@@ -25,7 +25,11 @@ function resolvePhp() {
 const { binary, prefix } = resolvePhp();
 for (const [file, marker] of [
   ["tests/php/lint.php", "PHP_LINT_OK:"],
+  ["tests/php/homepage-shadow.php", "HOMEPAGE_SHADOW_TESTS_PASSED:"],
+  ["tests/php/ai-regressions.php", "AI_REGRESSION_TESTS_PASSED:"],
+  ["tests/php/invoice-product-resolution.php", "INVOICE_PRODUCT_RESOLUTION_TESTS_PASSED:"],
   ["tests/php/run.php", "ALL_TESTS_PASSED:"],
+  ["tests/php/qa-render.php", "QA_RENDER_TESTS_PASSED:"],
   ["tests/php/product-manager.php", "PRODUCT_MANAGER_TESTS_PASSED:"],
 ]) {
   const result = spawnSync(binary, [...prefix, file], {

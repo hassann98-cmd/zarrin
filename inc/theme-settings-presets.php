@@ -146,76 +146,323 @@ function jluxe_get_design_presets(): array {
 }
 
 /**
- * «پریست پیش‌فرض جدید صفحه اصلی» — فقط ساختار/چیدمان؛ هیچ رسانهٔ خیالی
- * یا attachment ID ساختگی وارد نمی‌کند. بخش‌هایی که به عکس نیاز دارند تا
- * زمان فراهم‌شدن عکس‌های واقعی غیرفعال می‌مانند. دسته‌ها هنگام اعمال از
- * taxonomy واقعی WooCommerce بررسی می‌شوند و دستهٔ خالی از preset حذف می‌شود.
+ * یافتن دسته‌بندی‌های واقعی و دارای محصول برای چیدمان‌های پیشنهادی بدون تکیه بر شناسهٔ سخت‌کد،
+ * با اولویت شناسه‌های معتبر موجود و تطبیق کلیدواژه‌های تخصصی فروشگاه جهیزیه/لوازم خانگی.
  */
-function jluxe_get_homepage_layout_presets(): array {
-	$popular_categories = array( 925, 956, 971, 936, 927, 946, 941, 926, 977, 942 );
-	$showcase_categories = array( 970, 922, 937, 919 );
-	$recommended_categories = array(
-		array( 'category' => 932, 'title' => 'کتری و قوری' ),
-		array( 'category' => 940, 'title' => 'جا ظرفی و آبچکان' ),
-		array( 'category' => 972, 'title' => 'آباژور و اکسسوری دکوری' ),
-		array( 'category' => 920, 'title' => 'رنده و خردکن دستی' ),
-	);
-
-	$valid_category = static function ( int $term_id ): bool {
-		if ( ! $term_id || ! function_exists( 'get_term' ) || ! function_exists( 'term_exists' ) || ! term_exists( $term_id, 'product_cat' ) ) {
+function jluxe_preset_resolve_categories( array $preferred_ids = array(), array $keyword_groups = array(), int $limit = 8 ): array {
+	if ( ! function_exists( 'get_terms' ) || ! function_exists( 'get_term' ) || ! taxonomy_exists( 'product_cat' ) ) {
+		return array();
+	}
+	$resolved = array();
+	$seen     = array();
+	$add_term = static function ( $term ) use ( &$resolved, &$seen, $limit ): bool {
+		if ( count( $resolved ) >= $limit || ! $term || is_wp_error( $term ) || empty( $term->term_id ) || (int) ( $term->count ?? 0 ) <= 0 ) {
 			return false;
 		}
-		$term = get_term( $term_id, 'product_cat' );
-		return ! is_wp_error( $term ) && is_object( $term ) && (int) ( $term->count ?? 0 ) > 0;
+		$tid = (int) $term->term_id;
+		if ( isset( $seen[ $tid ] ) ) {
+			return false;
+		}
+		$seen[ $tid ] = true;
+		$resolved[]   = $term;
+		return true;
 	};
 
-	$popular_items = array();
-	foreach ( $popular_categories as $term_id ) {
-		if ( $valid_category( $term_id ) ) {
-			$popular_items[] = array( 'term_id' => $term_id, 'image_id' => 0, 'display_name' => '' );
+	foreach ( $preferred_ids as $pref_id ) {
+		$pref_id = absint( $pref_id );
+		if ( $pref_id ) {
+			$add_term( get_term( $pref_id, 'product_cat' ) );
 		}
+	}
+
+	$all_terms = get_terms(
+		array(
+			'taxonomy'   => 'product_cat',
+			'hide_empty' => true,
+			'orderby'    => 'count',
+			'order'      => 'DESC',
+			'number'     => 60,
+		)
+	);
+	if ( is_wp_error( $all_terms ) || ! is_array( $all_terms ) ) {
+		return $resolved;
+	}
+
+	foreach ( $keyword_groups as $keywords ) {
+		if ( count( $resolved ) >= $limit ) {
+			break;
+		}
+		foreach ( $all_terms as $term ) {
+			$tid = (int) $term->term_id;
+			if ( isset( $seen[ $tid ] ) ) {
+				continue;
+			}
+			$haystack = (string) $term->name . ' ' . urldecode( (string) $term->slug );
+			foreach ( (array) $keywords as $kw ) {
+				$matched = '' !== $kw && ( function_exists( 'mb_stripos' ) ? false !== mb_stripos( $haystack, $kw ) : false !== stripos( $haystack, $kw ) );
+				if ( $matched ) {
+					$add_term( $term );
+					break 2;
+				}
+			}
+		}
+	}
+
+	foreach ( $all_terms as $term ) {
+		if ( count( $resolved ) >= $limit ) {
+			break;
+		}
+		$add_term( $term );
+	}
+
+	return $resolved;
+}
+
+/**
+ * کاتالوگ ۴ چیدمان پیشنهادی صفحهٔ اصلی با پیش‌نمایش ساختاری برای «صفحه اصلی» و «صفحه‌ساز بصری».
+ * هیچ تصویر ساختگی یا attachment ID خیالی تزریق نمی‌شود؛ بخش‌های نیازمند بنر/لوگو آماده ولی غیرفعال می‌مانند.
+ */
+function jluxe_get_homepage_layout_presets_catalog(): array {
+	$popular_terms = jluxe_preset_resolve_categories(
+		array( 925, 956, 971, 936, 927, 946, 941, 926, 977, 942 ),
+		array(
+			array( 'آشپزخانه', 'آشپزی', 'پخت' ),
+			array( 'سرو', 'پذیرایی', 'سینی' ),
+			array( 'نظم', 'نگهداری', 'بانکه' ),
+			array( 'چای', 'قهوه', 'کتری' ),
+			array( 'دکور', 'آباژور', 'گلدان' ),
+			array( 'حمام', 'بهداشتی' ),
+			array( 'خواب', 'روتختی', 'پتو' ),
+			array( 'پیک‌نیک', 'مسافرت', 'فلاسک' ),
+		),
+		10
+	);
+	$showcase_terms = jluxe_preset_resolve_categories(
+		array( 970, 922, 937, 919 ),
+		array(
+			array( 'کتری', 'چای', 'قهوه' ),
+			array( 'دکور', 'آباژور', 'تزیین' ),
+			array( 'نظم', 'جاقاشقی', 'کشو' ),
+			array( 'سرو', 'ظروف', 'چوبی' ),
+		),
+		4
+	);
+	$panel_terms = jluxe_preset_resolve_categories(
+		array( 932, 940, 972, 920 ),
+		array(
+			array( 'کتری', 'قوری', 'لیوان' ),
+			array( 'آبچکان', 'ظرف', 'سبد' ),
+			array( 'آباژور', 'دکور', 'اکسسوری' ),
+			array( 'رنده', 'خردکن', 'ابزار' ),
+		),
+		4
+	);
+
+	$popular_items = array();
+	foreach ( $popular_terms as $term ) {
+		$popular_items[] = array( 'term_id' => (int) $term->term_id, 'image_id' => 0, 'display_name' => '' );
 	}
 	$showcase_items = array();
-	foreach ( $showcase_categories as $term_id ) {
-		if ( $valid_category( $term_id ) ) {
-			$showcase_items[] = array( 'term_id' => $term_id, 'image_id' => 0, 'display_name' => '', 'mode' => 'category' );
-		}
+	foreach ( $showcase_terms as $term ) {
+		$showcase_items[] = array( 'term_id' => (int) $term->term_id, 'image_id' => 0, 'display_name' => '', 'mode' => 'category' );
 	}
 	$panels = array();
-	foreach ( $recommended_categories as $panel ) {
-		if ( $valid_category( (int) $panel['category'] ) ) {
-			$panels[] = array(
-				'title'       => $panel['title'],
-				'subtitle'    => '',
-				'category'    => (int) $panel['category'],
-				'count'       => 4,
-				'sort'        => 'popularity',
-				'button_text' => 'مشاهدهٔ محصولات',
-				'button_link' => '',
-			);
+	foreach ( $panel_terms as $term ) {
+		$panels[] = array(
+			'title'       => (string) $term->name,
+			'subtitle'    => '',
+			'category'    => (int) $term->term_id,
+			'count'       => 4,
+			'sort'        => 'popularity',
+			'button_text' => 'مشاهدهٔ محصولات',
+			'button_link' => '',
+		);
+	}
+	$tabs_from_popular = array();
+	foreach ( array_slice( $popular_terms, 0, 5 ) as $idx => $term ) {
+		$tabs_from_popular[] = array(
+			'label'         => (string) $term->name,
+			'category'      => (int) $term->term_id,
+			'query'         => 0 === $idx ? 'bestseller' : 'newest',
+			'view_all_link' => '',
+		);
+	}
+	if ( empty( $tabs_from_popular ) ) {
+		$tabs_from_popular = array(
+			array( 'label' => 'پرفروش‌ترین‌ها', 'category' => 0, 'query' => 'bestseller', 'view_all_link' => '' ),
+			array( 'label' => 'جدیدترین‌ها', 'category' => 0, 'query' => 'newest', 'view_all_link' => '' ),
+			array( 'label' => 'فروش ویژه', 'category' => 0, 'query' => 'sale', 'view_all_link' => '' ),
+		);
+	}
+	$flash_tabs = array(
+		array( 'label' => 'حراج و تخفیف‌دارها', 'category' => 0, 'query' => 'sale', 'view_all_link' => '' ),
+		array( 'label' => 'پرفروش‌ترین‌ها', 'category' => 0, 'query' => 'bestseller', 'view_all_link' => '' ),
+		array( 'label' => 'محبوب‌ترین‌ها', 'category' => 0, 'query' => 'rating', 'view_all_link' => '' ),
+		array( 'label' => 'تازه‌رسیده‌ها', 'category' => 0, 'query' => 'newest', 'view_all_link' => '' ),
+	);
+
+	$special_cat_id = 0;
+	foreach ( jluxe_preset_resolve_categories( array( 4313 ), array( array( 'ویژه', 'حراج', 'تخفیف' ) ), 1 ) as $sc_term ) {
+		if ( 4313 === (int) $sc_term->term_id ) {
+			$special_cat_id = 4313;
 		}
 	}
-	$special_category = $valid_category( 4313 ) ? 4313 : 0;
+
+	$deadline_ts = time() + 3 * DAY_IN_SECONDS;
+	if ( function_exists( 'wp_date' ) ) {
+		$default_deadline = wp_date( 'Y-m-d H:i', $deadline_ts );
+	} elseif ( function_exists( 'wp_timezone' ) ) {
+		$default_deadline = ( new DateTimeImmutable( '@' . $deadline_ts ) )->setTimezone( wp_timezone() )->format( 'Y-m-d H:i' );
+	} else {
+		$tz_str = function_exists( 'get_option' ) ? (string) get_option( 'timezone_string', '' ) : '';
+		$tz_obj = null;
+		if ( '' !== $tz_str ) {
+			try {
+				$tz_obj = new DateTimeZone( $tz_str );
+			} catch ( Exception $e ) {
+				$tz_obj = null;
+			}
+		}
+		if ( $tz_obj ) {
+			$default_deadline = ( new DateTimeImmutable( '@' . $deadline_ts ) )->setTimezone( $tz_obj )->format( 'Y-m-d H:i' );
+		} else {
+			$offset           = function_exists( 'get_option' ) ? (int) round( (float) get_option( 'gmt_offset', 0 ) * HOUR_IN_SECONDS ) : 0;
+			$default_deadline = gmdate( 'Y-m-d H:i', $deadline_ts + $offset );
+		}
+	}
+	$shop_url         = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'shop' ) : '/shop/';
 
 	return array(
-		'label' => 'پریست پیش‌فرض جدید صفحه اصلی',
-		'description' => 'چیدمان تازهٔ JLuxe؛ بخش‌های وابسته به بنر/لوگو تا زمان آماده‌شدن تصاویر واقعی غیرفعال می‌مانند.',
-		'homepage' => array(
-			'mobile_category_swipe_hint_enabled' => true,
-			'sections' => array(
-				array( 'id' => 'jluxe-hero', 'type' => 'hero', 'enabled' => false, 'items' => array() ),
-				array( 'id' => 'jluxe-popular-categories', 'type' => 'category_grid', 'enabled' => ! empty( $popular_items ), 'title' => 'دسته‌بندی‌های محبوب', 'layout' => 'row', 'mobile_layout' => 'row', 'items' => $popular_items ),
-				array( 'id' => 'jluxe-special-products', 'type' => 'special_products', 'enabled' => true, 'title' => 'فروش ویژه', 'count' => 18, 'sort' => 'discount', 'category' => $special_category, 'hide_out_of_stock' => true ),
-				array( 'id' => 'jluxe-two-banners', 'type' => 'banner_two', 'enabled' => false, 'items' => array() ),
-				array( 'id' => 'jluxe-newest-products', 'type' => 'product_grid', 'enabled' => true, 'title' => 'جدیدترین محصولات', 'subtitle' => '', 'query' => 'newest', 'category' => '', 'count' => 8, 'columns_desktop' => 4, 'columns_tablet' => 3, 'columns_mobile' => 2, 'layout' => 'carousel', 'style' => 'plain' ),
-				array( 'id' => 'jluxe-category-showcase', 'type' => 'category_showcase', 'enabled' => ! empty( $showcase_items ), 'title' => 'دسته‌بندی‌های ویژه', 'layout' => 'grid', 'mobile_layout' => 'grid', 'items' => $showcase_items ),
-				array( 'id' => 'jluxe-bestsellers', 'type' => 'brick_products', 'enabled' => true, 'title' => 'پرفروش‌ترین‌ها', 'source' => 'bestsellers', 'category' => 0, 'brand' => 0, 'product_ids' => array(), 'columns_desktop' => 4, 'columns_tablet' => 3, 'columns_mobile' => 2, 'rows' => 2, 'hide_out_of_stock' => true ),
-				array( 'id' => 'jluxe-recommended-panels', 'type' => 'recommended_panels', 'enabled' => ! empty( $panels ), 'title' => 'پیشنهادهای منتخب', 'panels' => $panels ),
-				array( 'id' => 'jluxe-brand-marquee', 'type' => 'brand_marquee', 'enabled' => false, 'title' => 'برندهای منتخب', 'items' => array() ),
-				array( 'id' => 'jluxe-trust', 'type' => 'trust', 'enabled' => true, 'title' => 'خرید مطمئن از JLuxe' ),
-				array( 'id' => 'jluxe-blog', 'type' => 'blog', 'enabled' => true, 'title' => 'راهنمای خرید و مجله جهیزیه', 'count' => 3 ),
+		'default_redesign' => array(
+			'id'           => 'default_redesign',
+			'label'        => 'دیجی‌لوکس کلاسیک (پرفروش و متعادل)',
+			'badge'        => 'پیشنهادی برای فروشگاه جهیزیه',
+			'audience'     => 'مناسب تنوع بالای لوازم آشپزخانه، سرو و دکوراسیون',
+			'description'  => 'ساختار متعادل با دسته‌های سریع، شگفت‌انگیزها، ویترین تب‌دار دسته‌بندی‌ها، جدیدترین‌ها، گرید آجری پرفروش‌ها و راهنمای خرید.',
+			'preview'      => array(
+				array( 'kind' => 'hero', 'label' => 'اسلایدر هیرو (آماده تصویر)' ),
+				array( 'kind' => 'cats', 'label' => 'دسته‌های محبوب' ),
+				array( 'kind' => 'carousel', 'label' => 'فروش ویژه شگفت‌انگیز', 'accent' => true ),
+				array( 'kind' => 'tabs', 'label' => 'ویترین تب‌دار دسته‌بندی‌ها' ),
+				array( 'kind' => 'carousel', 'label' => 'جدیدترین محصولات' ),
+				array( 'kind' => 'showcase', 'label' => 'دسته‌های ویژه' ),
+				array( 'kind' => 'bricks', 'label' => 'پرفروش‌ترین‌های آجری' ),
+				array( 'kind' => 'panels', 'label' => 'پنل‌های پیشنهادی' ),
+				array( 'kind' => 'trust', 'label' => 'اعتماد و وبلاگ' ),
+			),
+			'homepage' => array(
+				'mobile_category_swipe_hint_enabled' => true,
+				'sections' => array(
+					array( 'id' => 'jluxe-hero', 'type' => 'hero', 'enabled' => false, 'items' => array() ),
+					array( 'id' => 'jluxe-popular-categories', 'type' => 'category_grid', 'enabled' => ! empty( $popular_items ), 'title' => 'دسته‌بندی‌های محبوب', 'layout' => 'row', 'mobile_layout' => 'row', 'items' => $popular_items ),
+					array( 'id' => 'jluxe-special-products', 'type' => 'special_products', 'enabled' => true, 'title' => 'فروش ویژه', 'count' => 18, 'sort' => 'discount', 'category' => $special_cat_id, 'hide_out_of_stock' => true ),
+					array( 'id' => 'jluxe-tabbed-categories', 'type' => 'tabbed_products', 'enabled' => true, 'title' => 'منتخب دسته‌بندی‌های جهیزیه', 'subtitle' => 'دسته‌بندی دلخواهتان را انتخاب کنید تا جدیدترین کالاها را یکجا ببینید', 'layout' => 'carousel', 'count' => 8, 'hide_out_of_stock' => true, 'tabs' => $tabs_from_popular ),
+					array( 'id' => 'jluxe-two-banners', 'type' => 'banner_two', 'enabled' => false, 'items' => array() ),
+					array( 'id' => 'jluxe-newest-products', 'type' => 'product_grid', 'enabled' => true, 'title' => 'جدیدترین محصولات', 'subtitle' => '', 'query' => 'newest', 'category' => '', 'count' => 8, 'columns_desktop' => 4, 'columns_tablet' => 3, 'columns_mobile' => 2, 'layout' => 'carousel', 'style' => 'plain', 'hide_out_of_stock' => true ),
+					array( 'id' => 'jluxe-category-showcase', 'type' => 'category_showcase', 'enabled' => ! empty( $showcase_items ), 'title' => 'دسته‌بندی‌های ویژه', 'layout' => 'grid', 'mobile_layout' => 'grid', 'items' => $showcase_items ),
+					array( 'id' => 'jluxe-bestsellers', 'type' => 'brick_products', 'enabled' => true, 'title' => 'پرفروش‌ترین‌ها', 'source' => 'bestsellers', 'category' => 0, 'brand' => 0, 'product_ids' => array(), 'columns_desktop' => 4, 'columns_tablet' => 3, 'columns_mobile' => 2, 'rows' => 2, 'hide_out_of_stock' => true ),
+					array( 'id' => 'jluxe-recommended-panels', 'type' => 'recommended_panels', 'enabled' => ! empty( $panels ), 'title' => 'پیشنهادهای منتخب', 'panels' => $panels ),
+					array( 'id' => 'jluxe-brand-marquee', 'type' => 'brand_marquee', 'enabled' => false, 'title' => 'برندهای منتخب', 'items' => array() ),
+					array( 'id' => 'jluxe-trust', 'type' => 'trust', 'enabled' => true, 'title' => 'خرید مطمئن از JLuxe' ),
+					array( 'id' => 'jluxe-blog', 'type' => 'blog', 'enabled' => true, 'title' => 'راهنمای خرید و مجله جهیزیه', 'count' => 3 ),
+				),
 			),
 		),
+		'editorial_luxe' => array(
+			'id'           => 'editorial_luxe',
+			'label'        => 'جهیزیه لوکس ادیتوریال (مدرن و لوکس)',
+			'badge'        => 'ظاهر لوکس و مجله‌ای',
+			'audience'     => 'مناسب برندینگ لوکس، نمایش کالکشن عروس و دکوراسیون',
+			'description'  => 'ترکیب ویترین دسته‌بندی‌ها، ویترین تب‌دار محصولات، شمارندهٔ لوکس تیره، گرید جدیدترین‌ها، دعوت به اقدام مشاوره خرید و مجله جهیزیه.',
+			'preview'      => array(
+				array( 'kind' => 'hero', 'label' => 'هیرو ادیتوریال تمام‌عرض (آماده تصویر)' ),
+				array( 'kind' => 'showcase', 'label' => 'کالکشن‌های ویژه دکوراسیون و آشپزخانه' ),
+				array( 'kind' => 'tabs', 'label' => 'ویترین تب‌دار کالکشن‌ها' ),
+				array( 'kind' => 'countdown', 'label' => 'پیشنهاد تایمردار لوکس (تیره)', 'dark' => true ),
+				array( 'kind' => 'bricks', 'label' => 'محبوب‌ترین انتخاب‌های عروس (آجری)' ),
+				array( 'kind' => 'cta', 'label' => 'دعوت به اقدام: مشاوره تخصصی جهیزیه', 'accent' => true ),
+				array( 'kind' => 'trust', 'label' => 'ضمانت اصالت و مجله' ),
+			),
+			'homepage' => array(
+				'mobile_category_swipe_hint_enabled' => true,
+				'sections' => array(
+					array( 'id' => 'jluxe-ed-hero', 'type' => 'hero', 'enabled' => false, 'width_mode' => 'full', 'items' => array() ),
+					array( 'id' => 'jluxe-ed-showcase', 'type' => 'category_showcase', 'enabled' => ! empty( $showcase_items ), 'title' => 'کالکشن‌های شاخص خانه و آشپزخانه', 'layout' => 'grid', 'mobile_layout' => 'grid', 'items' => $showcase_items ),
+					array( 'id' => 'jluxe-ed-tabs', 'type' => 'tabbed_products', 'enabled' => true, 'title' => 'انتخاب‌های منتخب بر اساس فضا', 'subtitle' => 'از ابزار آشپزی تا ظروف سرو و دکوراسیون لوکس', 'layout' => 'grid', 'count' => 8, 'columns_desktop' => 4, 'columns_tablet' => 3, 'columns_mobile' => 2, 'hide_out_of_stock' => true, 'tabs' => $tabs_from_popular ),
+					array( 'id' => 'jluxe-ed-countdown', 'type' => 'countdown_deal', 'enabled' => true, 'eyebrow' => 'فروش محدود کالکشن ویژه', 'title' => 'پیشنهادهای منتخب این هفته', 'description' => 'بهترین اقلام جهیزیه با تخفیف محدود و ارسال مطمئن به سراسر کشور', 'end_at' => $default_deadline, 'expire_behavior' => 'message', 'tone' => 'dark', 'source' => 'sale_strip', 'category' => 0, 'count' => 4, 'button_label' => 'مشاهده همه تخفیف‌ها', 'button_link' => '' ),
+					array( 'id' => 'jluxe-ed-bricks', 'type' => 'brick_products', 'enabled' => true, 'title' => 'پرفروش‌ترین‌های ماه', 'source' => 'bestsellers', 'columns_desktop' => 4, 'columns_tablet' => 3, 'columns_mobile' => 2, 'rows' => 2, 'hide_out_of_stock' => true ),
+					array( 'id' => 'jluxe-ed-cta', 'type' => 'cta', 'enabled' => true, 'eyebrow' => 'پیشنهاد اختصاصی عروس‌سرا', 'title' => 'چیدمان کامل جهیزیه را هوشمندانه انتخاب کنید', 'content' => 'اقلام اصلی آشپزخانه، سرو و پذیرایی، نظم‌دهنده‌ها و کالای خواب با ضمانت سلامت فیزیکی و بسته‌بندی اختصاصی.', 'button_label' => 'ورود به فروشگاه', 'button_url' => $shop_url, 'tone' => 'soft', 'alignment' => 'center' ),
+					array( 'id' => 'jluxe-ed-trust', 'type' => 'trust', 'enabled' => true, 'title' => 'مزیت خرید از JLuxe' ),
+					array( 'id' => 'jluxe-ed-blog', 'type' => 'blog', 'enabled' => true, 'title' => 'راهنمای انتخاب و نگهداری ظروف', 'count' => 3 ),
+				),
+			),
+		),
+		'flash_conversion' => array(
+			'id'           => 'flash_conversion',
+			'label'        => 'جشنواره و کمپین فروش سریع (تبدیل بالا)',
+			'badge'        => 'حداکثر نرخ تبدیل و حراجی',
+			'audience'     => 'مناسب کمپین‌های فروش ویژه، بلک‌فرایدی و تخفیف‌های دوره‌ای',
+			'description'  => 'شروع پرقدرت با تایمر شمارش معکوس و کاروسل فروش ویژه در اولین صفحه (Above the Fold)، همراه ویترین تب‌دار حراجی و دعوت به اقدام برند.',
+			'preview'      => array(
+				array( 'kind' => 'countdown', 'label' => 'تایمر فوری حراج + کالاهای منتخب', 'accent' => true ),
+				array( 'kind' => 'carousel', 'label' => 'کاروسل خودکار فروش ویژه' ),
+				array( 'kind' => 'cats', 'label' => 'نوار دسته‌بندی‌های سریع' ),
+				array( 'kind' => 'tabs', 'label' => 'فیلتر تب‌دار: حراجی / پرفروش / محبوب' ),
+				array( 'kind' => 'bricks', 'label' => 'گرید آجری پرفروش‌ها' ),
+				array( 'kind' => 'panels', 'label' => 'پنل‌های پیشنهادی' ),
+				array( 'kind' => 'cta', 'label' => 'دعوت به اقدام رنگی' ),
+			),
+			'homepage' => array(
+				'mobile_category_swipe_hint_enabled' => true,
+				'sections' => array(
+					array( 'id' => 'jluxe-fc-countdown', 'type' => 'countdown_deal', 'enabled' => true, 'eyebrow' => 'فروش شگفت‌انگیز', 'title' => 'تخفیف‌های زمان‌دار JLuxe', 'description' => 'پیش از پایان شمارنده، محصولات دارای بیشترین تخفیف را با ارسال سریع سفارش دهید.', 'end_at' => $default_deadline, 'expire_behavior' => 'message', 'tone' => 'brand', 'source' => 'sale_strip', 'category' => 0, 'count' => 4, 'button_label' => 'خرید کالاهای حراجی', 'button_link' => '' ),
+					array( 'id' => 'jluxe-fc-special', 'type' => 'special_products', 'enabled' => true, 'title' => 'بیشترین تخفیف‌های امروز', 'count' => 16, 'sort' => 'discount', 'category' => $special_cat_id, 'hide_out_of_stock' => true ),
+					array( 'id' => 'jluxe-fc-cats', 'type' => 'category_grid', 'enabled' => ! empty( $popular_items ), 'title' => 'دسترسی سریع به دسته‌ها', 'layout' => 'row', 'mobile_layout' => 'row', 'items' => $popular_items ),
+					array( 'id' => 'jluxe-fc-tabs', 'type' => 'tabbed_products', 'enabled' => true, 'title' => 'پیشنهادهای پرفروش و دارای تخفیف', 'layout' => 'carousel', 'count' => 8, 'hide_out_of_stock' => true, 'tabs' => $flash_tabs ),
+					array( 'id' => 'jluxe-fc-bricks', 'type' => 'brick_products', 'enabled' => true, 'title' => 'انتخاب خریداران (پرفروش‌ترین‌ها)', 'source' => 'bestsellers', 'columns_desktop' => 4, 'columns_tablet' => 3, 'columns_mobile' => 2, 'rows' => 2, 'hide_out_of_stock' => true ),
+					array( 'id' => 'jluxe-fc-panels', 'type' => 'recommended_panels', 'enabled' => ! empty( $panels ), 'title' => 'پیشنهاد بر اساس دسته', 'panels' => $panels ),
+					array( 'id' => 'jluxe-fc-cta', 'type' => 'cta', 'enabled' => true, 'eyebrow' => 'ارسال سریع و بسته‌بندی ایمن', 'title' => 'همهٔ محصولات تخفیف‌دار را یکجا ببینید', 'content' => 'فرصت محدود تکمیل لیست جهیزیه و لوازم آشپزخانه با قیمت ویژه.', 'button_label' => 'مشاهده همه محصولات', 'button_url' => $shop_url, 'tone' => 'brand', 'alignment' => 'start' ),
+					array( 'id' => 'jluxe-fc-trust', 'type' => 'trust', 'enabled' => true, 'title' => 'چرا JLuxe؟' ),
+				),
+			),
+		),
+		'minimal_fast' => array(
+			'id'           => 'minimal_fast',
+			'label'        => 'مینیمال سریع موبایل‌اول (سبک و پرسرعت)',
+			'badge'        => 'حداکثر سرعت سئو و موبایل',
+			'audience'     => 'مناسب ورودی بالای ترافیک موبایل، گوگل شاپینگ و کاربرانی که خرید سریع می‌خواهند',
+			'description'  => 'کمترین تعداد سکشن سنگین برای اسکرول کوتاه در موبایل: دسته‌بندی سریع، ویترین تب‌دار کامل با همه بخش‌ها، جدیدترین‌ها و پرفروش‌های فشرده.',
+			'preview'      => array(
+				array( 'kind' => 'cats', 'label' => 'دسته‌های سریع بالا' ),
+				array( 'kind' => 'tabs', 'label' => 'ویترین تب‌دار اصلی (دسته‌بندی‌ها در یک کادر)', 'accent' => true ),
+				array( 'kind' => 'carousel', 'label' => 'تازه‌رسیده‌ها' ),
+				array( 'kind' => 'bricks', 'label' => 'پرفروش‌ترین‌ها (فشرده ۱ یا ۲ ردیف)' ),
+				array( 'kind' => 'trust', 'label' => 'اعتماد مشتریان' ),
+			),
+			'homepage' => array(
+				'mobile_category_swipe_hint_enabled' => true,
+				'sections' => array(
+					array( 'id' => 'jluxe-min-cats', 'type' => 'category_grid', 'enabled' => ! empty( $popular_items ), 'title' => 'دسته‌بندی‌های فروشگاه', 'layout' => 'row', 'mobile_layout' => 'row', 'items' => $popular_items ),
+					array( 'id' => 'jluxe-min-tabs', 'type' => 'tabbed_products', 'enabled' => true, 'title' => 'مرور سریع محصولات بر اساس دسته', 'subtitle' => 'تغییر دسته بدون نیاز به بارگذاری صفحهٔ جدید', 'layout' => 'carousel', 'count' => 8, 'hide_out_of_stock' => true, 'tabs' => $tabs_from_popular ),
+					array( 'id' => 'jluxe-min-newest', 'type' => 'product_grid', 'enabled' => true, 'title' => 'جدیدترین کالاهای اضافه‌شده', 'query' => 'newest', 'category' => '', 'count' => 8, 'columns_desktop' => 4, 'columns_tablet' => 3, 'columns_mobile' => 2, 'layout' => 'carousel', 'style' => 'plain', 'hide_out_of_stock' => true ),
+					array( 'id' => 'jluxe-min-bricks', 'type' => 'brick_products', 'enabled' => true, 'title' => 'پرفروش‌ترین محصولات', 'source' => 'bestsellers', 'columns_desktop' => 4, 'columns_tablet' => 3, 'columns_mobile' => 2, 'rows' => 2, 'hide_out_of_stock' => true ),
+					array( 'id' => 'jluxe-min-trust', 'type' => 'trust', 'enabled' => true, 'title' => 'خرید آسان و مطمئن' ),
+				),
+			),
+		),
+	);
+}
+
+/**
+ * بازگرداندن یک پریست چیدمان صفحهٔ اصلی بر اساس شناسه (با سازگاری کامل برای فراخوانی‌های قبلی بدون آرگومان).
+ */
+function jluxe_get_homepage_layout_presets( string $preset_id = 'default_redesign' ): array {
+	$catalog = jluxe_get_homepage_layout_presets_catalog();
+	$preset  = $catalog[ $preset_id ] ?? $catalog['default_redesign'];
+	return array(
+		'label'       => $preset['label'],
+		'description' => $preset['description'],
+		'homepage'    => $preset['homepage'],
 	);
 }
 

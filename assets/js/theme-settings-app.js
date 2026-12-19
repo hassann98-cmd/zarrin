@@ -226,5 +226,63 @@
 				setMobileSidebarOpen(false, true);
 			}
 		});
+
+		function syncTargetedSection(shouldScroll) {
+			const hash = window.location.hash ? window.location.hash.slice(1) : "";
+			if (hash) {
+				const target = document.getElementById(hash);
+				if (target) {
+					const details = target.tagName === "DETAILS" ? target : target.closest("details");
+					if (details) details.open = true;
+					target.classList.remove("is-hash-targeted");
+					void target.offsetWidth;
+					target.classList.add("is-hash-targeted");
+					if (shouldScroll) {
+						window.setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
+					}
+				}
+			}
+
+			const currentParams = new URLSearchParams(window.location.search);
+			const currentPage = currentParams.get("page") || "";
+			if (!currentPage) return;
+
+			let exactMatched = false;
+			navItems.forEach((item) => {
+				try {
+					const u = new URL(item.href, window.location.href);
+					const itemPage = u.searchParams.get("page") || "";
+					const itemHash = u.hash || "";
+					if (itemPage === currentPage && window.location.hash && itemHash === window.location.hash) {
+						exactMatched = true;
+					}
+				} catch (_e) {}
+			});
+
+			if (exactMatched) {
+				navItems.forEach((item) => {
+					try {
+						const u = new URL(item.href, window.location.href);
+						const active = (u.searchParams.get("page") || "") === currentPage && u.hash === window.location.hash;
+						item.classList.toggle("jluxe-settings-nav-item-active", active);
+						if (active) item.setAttribute("aria-current", "page");
+						else item.removeAttribute("aria-current");
+					} catch (_e) {}
+				});
+			}
+		}
+
+		syncTargetedSection(Boolean(window.location.hash));
+		root.addEventListener("click", (event) => {
+			const link = event.target.closest('a[href*="#"]');
+			if (!link || !link.closest(".jluxe-settings-nav, .jluxe-settings-search-results")) return;
+			window.setTimeout(() => syncTargetedSection(true), 0);
+		});
+		window.addEventListener("hashchange", () => {
+			if (mobileQuery.matches && root.classList.contains("is-mobile-sidebar-open")) {
+				setMobileSidebarOpen(false, false);
+			}
+			syncTargetedSection(true);
+		});
 	});
 })();

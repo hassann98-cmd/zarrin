@@ -168,6 +168,66 @@ function jluxe_get_responsive_attachment_image( int $attachment_id, string $size
 	);
 }
 
+/** Determine whether an attachment has a real generated intermediate for a registered size. */
+function jluxe_attachment_has_generated_size( int $attachment_id, string $size ): bool {
+	$size = trim( $size );
+	if ( $attachment_id <= 0 || '' === $size ) { return false; }
+	if ( 'full' === $size ) {
+		return function_exists( 'wp_get_attachment_url' ) && (bool) wp_get_attachment_url( $attachment_id );
+	}
+	if ( function_exists( 'image_get_intermediate_size' ) ) {
+		return (bool) image_get_intermediate_size( $attachment_id, $size );
+	}
+	if ( function_exists( 'wp_get_attachment_image_src' ) ) {
+		$image = wp_get_attachment_image_src( $attachment_id, $size );
+		return is_array( $image ) && ! empty( $image[0] ) && ! empty( $image[3] );
+	}
+	return function_exists( 'wp_get_attachment_image_url' ) && (bool) wp_get_attachment_image_url( $attachment_id, $size );
+}
+
+/** Animated GIFs must keep their original file instead of a static generated frame. */
+function jluxe_attachment_is_animated_gif( int $attachment_id ): bool {
+	return function_exists( 'get_post_mime_type' ) && 'image/gif' === strtolower( (string) get_post_mime_type( $attachment_id ) );
+}
+
+/** Resolve the first available registered image size and preserve responsive candidates. */
+function jluxe_get_responsive_attachment_image_fallback( int $attachment_id, array $sizes, string $slot_sizes = '100vw' ): array {
+	if ( jluxe_attachment_is_animated_gif( $attachment_id ) ) {
+		return jluxe_get_responsive_attachment_image( $attachment_id, 'full', $slot_sizes );
+	}
+	foreach ( $sizes as $size ) {
+		$size = is_string( $size ) ? trim( $size ) : '';
+		if ( jluxe_attachment_has_generated_size( $attachment_id, $size ) ) {
+			return jluxe_get_responsive_attachment_image( $attachment_id, $size, $slot_sizes );
+		}
+	}
+	return jluxe_get_responsive_attachment_image( $attachment_id, 'full', $slot_sizes );
+}
+
+/** Resolve an attachment URL using ordered available registered image-size candidates. */
+function jluxe_attachment_image_url_fallback( int $attachment_id, array $sizes ): string {
+	if ( jluxe_attachment_is_animated_gif( $attachment_id ) ) {
+		return function_exists( 'wp_get_attachment_url' ) ? (string) wp_get_attachment_url( $attachment_id ) : '';
+	}
+	foreach ( $sizes as $size ) {
+		$size = is_string( $size ) ? trim( $size ) : '';
+		if ( ! jluxe_attachment_has_generated_size( $attachment_id, $size ) ) { continue; }
+		$url = function_exists( 'wp_get_attachment_image_url' ) ? wp_get_attachment_image_url( $attachment_id, $size ) : false;
+		if ( $url ) { return (string) $url; }
+	}
+	return function_exists( 'wp_get_attachment_url' ) ? (string) wp_get_attachment_url( $attachment_id ) : '';
+}
+
+/** Select the first registered image size that has an actual generated intermediate. */
+function jluxe_attachment_image_size_fallback( int $attachment_id, array $sizes ): string {
+	if ( jluxe_attachment_is_animated_gif( $attachment_id ) ) { return 'full'; }
+	foreach ( $sizes as $size ) {
+		$size = is_string( $size ) ? trim( $size ) : '';
+		if ( jluxe_attachment_has_generated_size( $attachment_id, $size ) ) { return $size; }
+	}
+	return 'full';
+}
+
 /**
  * Build escaped srcset/sizes HTML attributes for an image or its data-* fields.
  *
@@ -232,3 +292,12 @@ function jluxe_disable_animated_gif_srcset( $sources, $size_array, $image_src, $
 	return $sources;
 }
 add_filter( 'wp_calculate_image_srcset', 'jluxe_disable_animated_gif_srcset', 100, 5 );
+
+/** Resolve meaningful alt text from media metadata with a contextual product fallback. */
+function jluxe_attachment_alt_text( int $attachment_id, string $fallback = '' ): string {
+	$alt = $attachment_id ? trim( (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ) ) : '';
+	return '' !== $alt ? $alt : trim( $fallback );
+}
+
+// Keep explicit image dimensions authoritative; avoid WordPress auto sizes overriding them.
+add_filter( 'wp_img_tag_add_auto_sizes', '__return_false' );

@@ -246,6 +246,7 @@ function jluxe_private_rest_headers(): array {
 /** Include core validation/authentication/method errors, not just handler success. */
 function jluxe_protect_private_rest_responses( $response, $server, $request ) {
 	// Core route matching is case-insensitive; privacy must be as well.
+	if ( $response instanceof WP_REST_Response && 0 === strcasecmp( untrailingslashit( $request->get_route() ), '/jluxe/v1/marketplace-feed' ) ) { return $response; }
 	if ( 0 === stripos( $request->get_route(), '/jluxe/v1/' ) && $response instanceof WP_REST_Response ) {
 		foreach ( jluxe_private_rest_headers() as $name => $value ) {
 			$response->header( $name, $value );

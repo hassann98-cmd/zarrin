@@ -754,7 +754,7 @@ function jluxe_search_format_products( array $posts, array $query_tokens, int $l
 			'id'    => $row['id'],
 			'name'  => (string) $product->get_name(),
 			'price' => method_exists( $product, 'get_price_html' ) ? $product->get_price_html() : '',
-			'image' => $image_id ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : wc_placeholder_img_src( 'thumbnail' ),
+			'image' => $image_id ? jluxe_attachment_image_url_fallback( (int) $image_id, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) : wc_placeholder_img_src( 'thumbnail' ),
 			'url'   => get_permalink( $row['id'] ),
 		);
 	}

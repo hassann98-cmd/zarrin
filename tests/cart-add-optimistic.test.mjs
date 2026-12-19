@@ -91,11 +91,16 @@ test('product-add handler publishes the submitted quantity and settles only with
   w.addEventListener('jluxe:cart-add-pending', (event) => events.push(['pending', event.detail]));
   w.addEventListener('jluxe:cart-add-settled', (event) => events.push(['settled', event.detail]));
   const form = w.document.querySelector('form');
-  const operation = w.jluxeBeginProductAdd(form, form.querySelector('button'), new w.URLSearchParams({ quantity: '2' }));
+  const button = form.querySelector('button');
+  const operation = w.jluxeBeginProductAdd(form, button, new w.URLSearchParams({ quantity: '2' }));
+  assert.equal(button.classList.contains('is-loading'), true, 'the clicked button enters loading immediately');
+  assert.equal(button.textContent, 'در حال افزودن…');
   assert.equal(events[0][0], 'pending');
   assert.equal(events[0][1].quantity, 2);
   const snapshot = { items: [{ key: 'line', qty: 2 }], itemCount: 2, subtotalHtml: 'server-total' };
-  operation.finish('success', 'Added', snapshot);
+  operation.finish('success', 'به سبد اضافه شد ✓', snapshot);
+  assert.equal(button.classList.contains('is-loading'), false);
+  assert.equal(button.textContent, 'به سبد اضافه شد ✓');
   assert.equal(events[1][0], 'settled');
   assert.equal(events[1][1].id, events[0][1].id);
   assert.equal(events[1][1].snapshot, snapshot);

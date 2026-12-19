@@ -1,11 +1,9 @@
-import { useDialog } from "../lib/use-dialog.js";
 import { siteUrl } from "../lib/api.js";
 import { requestCartDrawerOpen } from "../lib/cart-drawer.js";
 import { fetchLiveSearch } from "../lib/live-search.js";
 import { addRecentSearch, readRecentSearches, removeRecentSearch, writeRecentSearches } from "../lib/recent-searches.js";
 import { j as e } from "../lib/jsx.js";
 import { r as c } from "../lib/icons.js";
-import { r as L } from "../lib/react-dom.js";
 import { L as U, B as g } from "../components/button.js";
 import { g as b } from "../lib/theme-settings.js";
 import { u as R } from "../lib/use-cart.js";
@@ -13,7 +11,6 @@ import { S as f } from "../icons/search.js";
 import { T } from "../icons/tag.js";
 import { S as $ } from "../icons/shopping-cart.js";
 import { U as A } from "../icons/user.js";
-import { X as D } from "../icons/x.js";
 import "../lib/utils.js";
 const p = {
   products: [],
@@ -285,42 +282,18 @@ function C({ query: l, results: r, loading: n, onSelect }) {
           ],
         });
 }
-const z = "jluxe:open-search";
 function J() {
   var _;
   const { snapshot: l } = R(),
     r = l.itemCount,
     [n, o] = c.useState(""),
     [t, d] = c.useState(!1),
-    [m, i] = c.useState(!1),
     { results: x, loading: h } = I(n),
-    s = b().header,
-    dialogRef = c.useRef(null);
+    s = b().header;
   const { recentSearches, loadRecentSearches, saveRecentSearch, removeRecentSearch: removeRecent, clearRecentSearches } = useRecentSearches();
   const trendingSearches = Array.isArray(s?.trending_searches) ? s.trending_searches.filter((term) => typeof term === "string" && term.trim()).slice(0, 10) : [];
   const discoveryAvailable = hasSearchDiscovery(recentSearches, trendingSearches);
   const chooseSearch = (term) => { o(term); d(true); saveRecentSearch(term); };
-  useDialog(m, dialogRef, () => i(!1));
-  (c.useEffect(() => {
-    function a() {
-      i(!0);
-    }
-    return (
-      window.addEventListener(z, a),
-      () => window.removeEventListener(z, a)
-    );
-  }, []),
-    c.useEffect(() => {
-      if (m) {
-        loadRecentSearches();
-        return (
-          (document.body.style.overflow = "hidden"),
-          () => {
-            document.body.style.overflow = "";
-          }
-        );
-      }
-    }, [m]));
   const u = (s == null ? void 0 : s.show_search_desktop) ?? !0,
     j = (s == null ? void 0 : s.show_account_desktop) ?? !0,
     v = (s == null ? void 0 : s.show_account_mobile) ?? !0,
@@ -342,6 +315,7 @@ function J() {
         ? e.jsxs("div", {
             className: "relative hidden w-full min-w-0 md:block",
             "data-jluxe-header-grid": "search",
+            "data-jluxe-header-desktop-search": "1",
             children: [
               e.jsxs("form", {
                 role: "search",
@@ -416,7 +390,7 @@ function J() {
       N || w
         ? e.jsx(g, {
             variant: "outline",
-            className: `gap-1.5 rounded-2xl px-3 md:h-[58px] md:w-[171px] ${S(N, w)}`,
+            className: `gap-1.5 rounded-2xl px-3 md:h-14 md:w-[171px] ${S(N, w)}`,
             "aria-label": `سبد خرید${r ? `، ${r} کالا` : ""}`,
             "data-jluxe-cart-icon-desktop": !0,
             "data-jluxe-header-grid": "cart",
@@ -460,87 +434,6 @@ function J() {
             }),
           })
         : null,
-      m
-        ? L.createPortal(
-            e.jsxs("div", {
-              className:
-                "jluxe-mobile-search-dialog fixed inset-0 flex flex-col bg-surface md:hidden",
-              role: "dialog",
-              "aria-modal": true,
-              "aria-label": "جستجو در فروشگاه",
-              ref: dialogRef,
-              children: [
-                e.jsxs("div", {
-                  className:
-                    "flex items-center gap-2 border-b border-border p-3",
-                  children: [
-                    e.jsxs("form", {
-                      role: "search",
-                      action: siteUrl("home"),
-                      method: "get",
-                      onSubmit: () => saveRecentSearch(n),
-                      className: "relative flex-1",
-                      children: [
-                        e.jsx(f, {
-                          className:
-                            "pointer-events-none absolute start-4 top-1/2 size-4 -translate-y-1/2 text-text-muted",
-                          "aria-hidden": !0,
-                        }),
-                        e.jsx("input", {
-                          autoFocus: !0,
-                          type: "search",
-                          name: "s",
-                          value: n,
-                          onChange: (a) => o(a.target.value),
-                          placeholder: searchPlaceholder,
-                          "aria-label": "جستجو در فروشگاه",
-                          enterKeyHint: "search",
-                          "data-dialog-initial-focus": "",
-                          className:
-                            "jluxe-header-search-field h-12 w-full rounded-2xl border border-transparent bg-muted ps-10 pe-4 text-small text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none",
-                        }),
-                        e.jsx("input", { type: "hidden", name: "post_type", value: "product" }),
-                        e.jsx("button", {
-                          type: "submit",
-                          className: "sr-only",
-                          children: "جستجوی محصولات",
-                        }),
-                      ],
-                    }),
-                    e.jsx("button", {
-                      type: "button",
-                      onClick: () => {
-                        (i(!1), o(""));
-                      },
-                      "aria-label": "بستن جستجو",
-                      className:
-                        "grid size-11 shrink-0 place-items-center rounded-xl text-text-muted transition-colors hover:bg-muted",
-                      children: e.jsx(D, {
-                        className: "size-5",
-                        "aria-hidden": !0,
-                      }),
-                    }),
-                  ],
-                }),
-                e.jsx("div", {
-                  className: "flex-1 overflow-y-auto p-4",
-                  children:
-                    n.trim().length >= 2
-                      ? e.jsx(C, { query: n, results: x, loading: h, onSelect: saveRecentSearch })
-                      : discoveryAvailable
-                        ? renderSearchDiscovery({ recent: recentSearches, trending: trendingSearches, onChoose: chooseSearch, onRemove: removeRecent, onClear: clearRecentSearches })
-                        : e.jsx("p", {
-                            className:
-                              "py-8 text-center text-small text-text-muted",
-                            children:
-                              "نام محصول، دسته‌بندی یا برند را جستجو کنید.",
-                          }),
-                }),
-              ],
-            }),
-            document.body,
-          )
-        : null,
     ],
   });
 }
@@ -560,10 +453,25 @@ function MobileSearch() {
   const { recentSearches, loadRecentSearches, saveRecentSearch, removeRecentSearch: removeRecent, clearRecentSearches } = useRecentSearches();
   const trendingSearches = Array.isArray(headerSettings?.trending_searches) ? headerSettings.trending_searches.filter((term) => typeof term === "string" && term.trim()).slice(0, 10) : [];
   const discoveryAvailable = hasSearchDiscovery(recentSearches, trendingSearches);
+  const searchRoot = c.useRef(null);
   const chooseSearch = (term) => { setQuery(term); setFocused(true); saveRecentSearch(term); };
+  c.useEffect(() => {
+    if (!focused) return;
+    const closeOutside = (event) => {
+      if (!searchRoot.current?.contains(event.target)) setFocused(false);
+    };
+    const onWindowScroll = () => setFocused(false);
+    document.addEventListener("pointerdown", closeOutside, true);
+    window.addEventListener("scroll", onWindowScroll, { passive: true });
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside, true);
+      window.removeEventListener("scroll", onWindowScroll);
+    };
+  }, [focused]);
   return enabled
     ? e.jsxs("div", {
-        className: "relative h-10 w-full min-w-0 md:hidden",
+        className: "h-10 w-full min-w-0 md:hidden",
+        ref: searchRoot,
         children: [
           e.jsxs("form", {
             role: "search",
@@ -588,7 +496,7 @@ function MobileSearch() {
                 "aria-label": "جستجو در فروشگاه",
                 enterKeyHint: "search",
                 className:
-                  "jluxe-header-search-field h-10 w-full rounded-2xl border border-border bg-surface ps-10 pe-3 text-small text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none",
+                  "jluxe-header-search-field h-10 w-full rounded-2xl border border-transparent bg-muted ps-10 pe-3 text-small text-foreground placeholder:text-text-muted focus:border-primary focus:bg-surface focus:outline-none",
               }),
               e.jsx("input", { type: "hidden", name: "post_type", value: "product" }),
               e.jsx("button", {
@@ -602,7 +510,7 @@ function MobileSearch() {
             ? e.jsx("div", {
                 onMouseDown: (event) => event.preventDefault(),
                 className:
-                  "jluxe-header-search-results--mobile absolute inset-x-0 top-full z-40 mt-2 overflow-y-auto rounded-2xl border border-border bg-surface p-3 shadow-lg",
+                  "jluxe-header-search-results--mobile absolute z-40 overflow-y-auto rounded-2xl border border-border bg-surface p-3 shadow-lg",
                 children: e.jsx(C, {
                   query,
                   results,
@@ -613,7 +521,7 @@ function MobileSearch() {
             : focused && query.trim().length < 2 && discoveryAvailable
               ? e.jsx("div", {
                   onMouseDown: (event) => event.preventDefault(),
-                  className: "jluxe-header-search-results--mobile jluxe-search-discovery-popup absolute inset-x-0 top-full z-40 mt-2 overflow-y-auto rounded-2xl border border-border bg-surface p-3 shadow-lg",
+                  className: "jluxe-header-search-results--mobile jluxe-search-discovery-popup z-40 overflow-y-auto rounded-2xl border border-border bg-surface p-3 shadow-lg",
                   children: renderSearchDiscovery({ recent: recentSearches, trending: trendingSearches, onChoose: chooseSearch, onRemove: removeRecent, onClear: clearRecentSearches }),
                 })
               : null,

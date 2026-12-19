@@ -21,6 +21,9 @@ if ( ! function_exists( 'get_edit_post_link' ) ) {
 if ( ! function_exists( 'add_menu_page' ) ) {
 	function add_menu_page( ...$args ) { $GLOBALS['product_manager_menu_page'] = $args; return 'toplevel_page_' . $args[3]; }
 }
+if ( ! function_exists( 'add_submenu_page' ) ) {
+	function add_submenu_page( ...$args ) { $GLOBALS['product_manager_menu_page'] = $args; return 'product_page_' . $args[4]; }
+}
 if ( ! function_exists( 'wp_set_object_terms' ) ) {
 	function wp_set_object_terms( $object_id, $terms, $taxonomy, $append = false ) {
 		$GLOBALS['product_manager_object_terms'][ (int) $object_id ][ $taxonomy ] = array_map( 'absint', (array) $terms );
@@ -260,8 +263,8 @@ $GLOBALS['inline_styles'] = array();
 $GLOBALS['product_manager_menu_page'] = array();
 jluxe_product_manager_register_page();
 product_manager_check(
-	isset( $GLOBALS['product_manager_menu_page'][3] ) && JLUXE_PRODUCT_MANAGER_PAGE === $GLOBALS['product_manager_menu_page'][3] && 'edit_products' === $GLOBALS['product_manager_menu_page'][2],
-	'product manager is registered as its own top-level admin page with product-edit permission'
+	isset( $GLOBALS['product_manager_menu_page'][4] ) && 'edit.php?post_type=product' === $GLOBALS['product_manager_menu_page'][0] && JLUXE_PRODUCT_MANAGER_PAGE === $GLOBALS['product_manager_menu_page'][4] && 'edit_products' === $GLOBALS['product_manager_menu_page'][3],
+	'product manager is registered under the WooCommerce products menu with product-edit permission'
 );
 ob_start();
 jluxe_product_manager_render_page();
@@ -291,7 +294,7 @@ product_manager_check(
 	isset( $GLOBALS['scripts']['jluxe-product-manager'], $GLOBALS['styles']['jluxe-product-manager'] ) &&
 	isset( $GLOBALS['inline_styles']['jluxe-product-manager'][0] ) &&
 	false !== strpos( $GLOBALS['inline_styles']['jluxe-product-manager'][0], '#jluxe-product-manager{' ) &&
-	false !== strpos( $GLOBALS['inline_styles']['jluxe-product-manager'][0], '--pm-primary:var(--jluxe-primary)' ) &&
+	false !== strpos( $GLOBALS['inline_styles']['jluxe-product-manager'][0], '--pm-primary:var(--jluxe-primary,#1d4ed8)' ) &&
 	isset( $GLOBALS['localized']['jluxeProductManager']['nonce'] ) &&
 	true === $GLOBALS['localized']['jluxeProductManager']['canUpload'] && ! empty( $GLOBALS['product_manager_media_enqueued'] ) &&
 	'product_brand' === $GLOBALS['localized']['jluxeProductManager']['brandTaxonomy'] &&
@@ -775,4 +778,15 @@ product_manager_check(
 	'variable-product synchronization uses WooCommerce CRUD even when no child variation changed'
 );
 
+$bulk_price_source = file_get_contents( dirname( __DIR__, 2 ) . '/inc/product-manager.php' );
+product_manager_check(
+	false !== strpos( $bulk_price_source, "add_action( 'wp_ajax_jluxe_product_manager_bulk_variation_price'" ) &&
+	false !== strpos( $bulk_price_source, '$ids = array_map( \'absint\', $parent->get_children() )' ) &&
+	false !== strpos( $bulk_price_source, 'WC_Product_Variation' ) &&
+	false !== strpos( $bulk_price_source, 'jluxe_product_manager_sync_variable_product( $parent )' ) &&
+	false !== strpos( $bulk_price_source, "'variations' => jluxe_product_manager_variation_payload( \$parent, \$page )" ) &&
+	false !== strpos( $bulk_price_source, "'parent' => jluxe_product_manager_product_payload( \$parent, \$page )" ) &&
+	false !== strpos( $bulk_price_source, 'قیمت ویژه باید از قیمت عادی هر تنوع کمتر باشد' ),
+	'bulk variation price endpoint validates and updates every parent child, syncs, purges, and returns current-page plus parent payloads'
+);
 echo 'PRODUCT_MANAGER_TESTS_PASSED: ' . $GLOBALS['product_manager_assertions'] . "\n";

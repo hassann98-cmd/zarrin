@@ -49,6 +49,16 @@ function jluxe_substr( string $value, int $start, ?int $length = null ): string 
 	return implode( '', $slice );
 }
 
+/** تبدیل به حروف کوچکِ UTF-8، با fallback امن برای هاست‌های بدون mbstring. */
+function jluxe_strtolower( string $value ): string {
+	return function_exists( 'mb_strtolower' ) ? (string) \mb_strtolower( $value, 'UTF-8' ) : strtolower( $value );
+}
+
+/** جست‌وجوی بدون حساسیت به حروف در UTF-8، با fallback برای هاست‌های ساده. */
+function jluxe_stripos( string $haystack, string $needle, int $offset = 0 ) {
+	return function_exists( 'mb_stripos' ) ? \mb_stripos( $haystack, $needle, $offset, 'UTF-8' ) : stripos( $haystack, $needle, $offset );
+}
+
 /** موقعیتِ کاراکتریِ یک زیررشته (int) یا false — مثلِ mb_strpos. */
 function jluxe_strpos( string $haystack, string $needle, int $offset = 0 ) {
 	if ( function_exists( 'mb_strpos' ) ) {

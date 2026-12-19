@@ -42,7 +42,7 @@ test("recent-search storage reads, writes and clears safely when localStorage th
   assert.deepEqual(writeRecentSearches(["کتاب"], blocked), ["کتاب"]);
 });
 
-test("all three header search surfaces expose zero-state discovery, submit/result tracking, and live chip selection", async () => {
+test("desktop and inline mobile header search expose discovery, submit tracking, and live chip selection", async () => {
   const discoverySource = await readFile(new URL("../src/islands/SearchDiscovery.js", import.meta.url), "utf8");
   const mainSource = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
   assert.match(headerSource, /c\.lazy\(\(\) => window\.JLuxeSearchDiscovery\(\)\)/);
@@ -52,11 +52,11 @@ test("all three header search surfaces expose zero-state discovery, submit/resul
   assert.match(headerSource, /saveRecentSearch: \(query\) => publish\(addRecentSearch\(readRecentSearches\(\), query\)\)/);
   assert.match(headerSource, /removeRecentSearch: \(query\) => publish\(removeRecentSearch\(readRecentSearches\(\), query\)\)/);
   assert.doesNotMatch(discoverySource, /recent-searches\.js/);
-  assert.equal((headerSource.match(/onSubmit: \(\) => saveRecentSearch\(/g) || []).length, 3);
+  assert.equal((headerSource.match(/onSubmit: \(\) => saveRecentSearch\(/g) || []).length, 2);
   assert.match(headerSource, /onFocus: \(\) => \{ d\(!0\); loadRecentSearches\(\); \}/);
   assert.match(headerSource, /onFocus: \(\) => \{ setFocused\(!0\); loadRecentSearches\(\); \}/);
-  assert.equal((headerSource.match(/onSelect: saveRecentSearch/g) || []).length, 3);
-  assert.equal((headerSource.match(/renderSearchDiscovery\(\{ recent:/g) || []).length, 3);
+  assert.equal((headerSource.match(/onSelect: saveRecentSearch/g) || []).length, 2);
+  assert.equal((headerSource.match(/renderSearchDiscovery\(\{ recent:/g) || []).length, 2);
   assert.match(headerSource, /onMouseDown: \(event\) => event\.preventDefault\(\)/);
   assert.match(headerSource, /focused && query\.trim\(\)\.length < 2 && discoveryAvailable/);
   assert.match(headerSource, /t && n\.trim\(\)\.length < 2 && discoveryAvailable/);

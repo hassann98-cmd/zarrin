@@ -117,9 +117,16 @@ $jluxe_delivery_time_visible = jluxe_is_product_delivery_time_enabled( $product 
 $jluxe_is_variable = $product->is_type( 'variable' );
 $jluxe_variation_attributes = array();
 $jluxe_available_variations = array();
+$jluxe_default_variation_price = '';
+$jluxe_has_initial_variation = false;
 if ( $jluxe_is_variable ) {
 	$jluxe_variation_attributes = $product->get_variation_attributes();
 	$jluxe_available_variations = jluxe_available_variations_for_form( $product );
+	$jluxe_default_pick_attrs   = function_exists( 'jluxe_default_variation_pick' ) ? jluxe_default_variation_pick( $product ) : array();
+	$jluxe_default_variation_price = ( ! empty( $jluxe_default_pick_attrs ) && function_exists( 'jluxe_default_variable_variation_price_html' ) )
+		? jluxe_default_variable_variation_price_html( $product, $jluxe_default_pick_attrs )
+		: '';
+	$jluxe_has_initial_variation = '' !== trim( $jluxe_default_variation_price );
 	// چون دیگه woocommerce_template_single_add_to_cart() (که خودش تویِ
 	// woocommerce_variable_add_to_cart() این اسکریپت رو enqueue می‌کرد)
 	// صدا زده نمی‌شه، باید دستی enqueue بشه — وگرنه با انتخاب سواچ هیچ
@@ -173,7 +180,7 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 			do_action( 'woocommerce_before_add_to_cart_form' );
 			$jluxe_variations_json = wc_esc_json( wp_json_encode( $jluxe_available_variations ) );
 			?>
-			<form class="variations_form cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype="multipart/form-data" data-product_id="<?php echo absint( $product->get_id() ); ?>" data-product_variations="<?php echo $jluxe_variations_json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>">
+			<form class="variations_form cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype="multipart/form-data" data-product_id="<?php echo absint( $product->get_id() ); ?>" data-product_variations="<?php echo $jluxe_variations_json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>" data-jluxe-hide-oos-variations="<?php echo jluxe_hide_out_of_stock_variations_enabled() ? '1' : '0'; ?>" data-jluxe-stock-variations="<?php echo esc_attr( jluxe_in_stock_variation_stock_map_json( $product ) ); ?>">
 				<?php do_action( 'woocommerce_before_variations_form' ); ?>
 			<?php
 		}
@@ -270,17 +277,17 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 
 			<div class="lg:sticky lg:top-24 lg:self-start" data-jluxe-product-buybox>
 				<div data-jluxe-buybox-surface>
-				<div class="rounded-2xl border border-border bg-muted/40 p-3.5">
+				<div class="rounded-2xl bg-muted/40 p-3.5">
 					<?php // تک‌فروشنده‌ست (نه مارکت‌پلیس) — کارت فروشگاه/فروشنده عمداً حذف شده. ?>
 					<?php if ( $jluxe_delivery_time_visible && '' !== $jluxe_delivery_time ) : ?>
-						<div class="mb-3 flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2.5" data-jluxe-delivery-time-row>
+						<div class="mb-3 flex items-center justify-between gap-3 rounded-xl bg-muted px-3 py-2.5" data-jluxe-delivery-time-row>
 							<span class="inline-flex items-center gap-2 text-small text-text-secondary"><svg class="size-4 shrink-0 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v11H3zM14 11h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/></svg>زمان ارسال</span>
 							<span class="text-small font-bold text-primary" data-jluxe-delivery-time><?php echo esc_html( $jluxe_delivery_time ); ?></span>
 						</div>
 					<?php endif; ?>
 					<?php wc_get_template_part( 'single-product/price' ); ?>
 					<?php if ( null !== $jluxe_simple_stock_qty && $product->is_in_stock() ) : ?>
-						<div class="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2 text-small" data-jluxe-stock-count>
+						<div class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-muted px-3 py-2 text-small" data-jluxe-stock-count>
 							<span class="text-text-secondary">موجودی انبار</span>
 							<strong class="font-bold text-primary"><bdi data-jluxe-stock-quantity><?php echo esc_html( jluxe_fa_digits( (string) $jluxe_simple_stock_qty ) ); ?></bdi> عدد</strong>
 						</div>
@@ -446,8 +453,9 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 		<?php if ( function_exists( 'jluxe_render_recent_products_panel' ) ) { jluxe_render_recent_products_panel( 'product' ); } ?>
 	</div>
 </div>
-<?php if ( $product->is_purchasable() ) : ?>
-	<?php $jluxe_mobile_stock_status = jluxe_sticky_stock_presentation( $product ); ?>
+<?php $jluxe_mobile_stock_status = jluxe_sticky_stock_presentation( $product ); ?>
+<?php $jluxe_mobile_in_stock = 'out-of-stock' !== $jluxe_mobile_stock_status['state'] && $product->is_purchasable(); ?>
+<?php if ( $product->is_purchasable() || 'out-of-stock' === $jluxe_mobile_stock_status['state'] ) : ?>
 	<?php
 	/*
 	 * نوارِ چسبانِ موبایلِ قیمت+وضعیت+افزودن‌به‌سبد — الگوی پوسته‌ی Boom (کاربر
@@ -480,7 +488,9 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 		<div class="m-2" style="margin-bottom: calc(0.5rem + env(safe-area-inset-bottom));">
 			<div class="jluxe-mobile-price-card flex items-center gap-1.5 rounded-2xl border border-border bg-surface/95 p-2 px-3 shadow-2xl">
 				<div class="min-w-0 flex-1">
-					<span class="block text-[10px] text-text-muted">قیمت</span>
+					<?php if ( ( ! $jluxe_is_variable && '' !== trim( (string) $product->get_price_html() ) ) || ( $jluxe_is_variable && ( 'out-of-stock' !== $jluxe_mobile_stock_status['state'] || $jluxe_has_initial_variation ) ) ) : ?>
+						<span class="block text-[10px] text-text-muted">قیمت</span>
+					<?php endif; ?>
 					<span
 						class="text-[15px] font-black text-foreground"
 						data-jluxe-mobile-bar-price
@@ -488,11 +498,14 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 					>
 						<?php if ( ! $jluxe_is_variable ) : ?>
 							<?php echo wp_kses_post( $product->get_price_html() ); ?>
+						<?php elseif ( $jluxe_has_initial_variation ) : ?>
+							<?php echo $jluxe_default_variation_price; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized variation price markup. ?>
 						<?php endif; ?>
 					</span>
-					<?php if ( 'in-stock' !== $jluxe_mobile_stock_status['state'] ) : ?>
+					<?php if ( 'in-stock' !== $jluxe_mobile_stock_status['state'] || $jluxe_is_variable ) : ?>
 						<span
 							class="jluxe-mobile-price-stock"
+							<?php if ( ! $jluxe_mobile_in_stock ) : ?>hidden data-jluxe-stock-placeholder-hidden="1"<?php endif; ?>
 							data-jluxe-mobile-bar-stock
 							data-jluxe-stock-state="<?php echo esc_attr( $jluxe_mobile_stock_status['state'] ); ?>"
 							data-jluxe-stock-placeholder="<?php echo esc_attr( $jluxe_mobile_stock_status['label'] ); ?>"
@@ -502,17 +515,19 @@ if ( $product->is_type( 'simple' ) && function_exists( 'jluxe_product_stock_quan
 						><?php echo esc_html( $jluxe_mobile_stock_status['label'] ); ?></span>
 					<?php endif; ?>
 				</div>
-				<?php jluxe_render_sticky_quantity_control(); ?>
+				<?php if ( $jluxe_mobile_in_stock ) : ?><?php jluxe_render_sticky_quantity_control(); ?><?php endif; ?>
 				<button
 					type="button"
 					data-jluxe-mobile-bar-add
-					data-jluxe-mobile-bar-mode="<?php echo esc_attr( $jluxe_is_variable ? 'scroll' : 'add' ); ?>"
-					aria-label="<?php echo esc_attr( $jluxe_is_variable ? 'رفتن به انتخاب تنوع' : 'افزودن به سبد خرید' ); ?>"
+					<?php if ( ! $jluxe_mobile_in_stock ) : ?>hidden<?php endif; ?>
+					data-jluxe-mobile-bar-mode="<?php echo esc_attr( ( $jluxe_is_variable && ! $jluxe_has_initial_variation ) ? 'scroll' : 'add' ); ?>"
+					aria-label="<?php echo esc_attr( ( $jluxe_is_variable && ! $jluxe_has_initial_variation ) ? 'رفتن به انتخاب تنوع' : 'افزودن به سبد خرید' ); ?>"
 					class="flex h-11 shrink-0 items-center justify-center gap-1 rounded-xl bg-primary px-3 text-[12px] font-bold text-primary-foreground shadow-[0_6px_16px_-6px_hsl(var(--primary))] transition-transform active:scale-95"
 				>
 					<svg class="size-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path></svg>
-					<span data-jluxe-mobile-bar-add-label><?php echo esc_html( $jluxe_is_variable ? 'انتخاب گزینه‌ها' : 'افزودن به سبد' ); ?></span>
+					<span data-jluxe-mobile-bar-add-label><?php echo esc_html( ( $jluxe_is_variable && ! $jluxe_has_initial_variation ) ? 'انتخاب گزینه‌ها' : 'افزودن به سبد' ); ?></span>
 				</button>
+				<span class="jluxe-sticky-cta-out" data-jluxe-mobile-bar-out<?php if ( $jluxe_mobile_in_stock ) : ?> hidden<?php endif; ?>>ناموجود</span>
 			</div>
 		</div>
 	</div>

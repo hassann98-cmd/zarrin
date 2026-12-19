@@ -11,6 +11,8 @@
     پست: { url: "https://tracking.post.ir/?id=%CODE%", color: "#fcba24" },
     تیپاکس: { url: "https://tipaxco.com/en/tracking", color: "#0ea5e9" },
     چاپار: { url: "https://www.chaparnet.com/track/%CODE%", color: "#16a34a" },
+    ماهکس: { url: "https://mahax.com/tracking", color: "#475569" },
+    دکاپست: { url: "https://dekapost.com/", color: "#334155" },
   };
 
   function init() {
@@ -70,7 +72,6 @@
     container.innerHTML =
       '<div id="jto-search-wrap">' +
       '  <div class="jto-outer-card jto-animate-in w-full bg-white dark:bg-gray-900 shadow-lg dark:shadow-gray-900/50 rounded-lg p-6">' +
-      '    <h2 class="font-bold text-xl mb-3">پیگیری سفارش</h2>' +
       '    <p class="text-sm text-gray-600 dark:text-gray-300 mb-3">شماره سفارش و شماره موبایل ثبت‌شده در سفارش را وارد کنید</p>' +
       '    <form id="jto-search-form" novalidate>' +
       '      <div class="mb-3 bg-[#f7f8fa] dark:bg-gray-800 p-3 rounded-xl jto-field-box">' +
@@ -370,7 +371,14 @@
         '<div class="mb-3 bg-[#f7f8fa] dark:bg-gray-800 p-3 rounded-xl">' +
         "<p>فقط وضعیت و اطلاعات ارسال نمایش داده می‌شود؛ اطلاعات هویتی، نشانی، مبلغ، روش پرداخت و محصولات برای حفظ حریم خصوصی پنهان هستند.</p>" +
         '<a class="text-primary font-bold" href="' +
-        escapeHtml(config.accountUrl || STORE_URL) +
+        escapeHtml((function () {
+          try {
+            var login = new URL(config.loginUrl || config.accountUrl || STORE_URL, window.location.href);
+            var current = new URL(window.location.href);
+            if (login.origin === current.origin) login.searchParams.set("redirect_to", current.href);
+            return login.href;
+          } catch (error) { return config.loginUrl || config.accountUrl || STORE_URL; }
+        })()) +
         '">ورود به حساب کاربری</a></div>';
     }
     if (hasDetails) {

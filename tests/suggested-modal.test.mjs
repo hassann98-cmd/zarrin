@@ -173,6 +173,7 @@ test("R343 closing the suggestion sheet after a home-page variation leaves the m
 
   toggleMobileDrawer("cart", window);
   assert.equal(drawerOpens, 1, "the next mobile cart tap opens the registered mini-cart");
+  window.document.body.insertAdjacentHTML("beforeend", '<div id="jluxe-cart-drawer-dialog" role="dialog"></div>');
   assert.equal(window.document.body.style.overflow, "hidden", "the drawer owns the scroll lock after the sheet closes");
   toggleMobileDrawer("cart", window);
   assert.equal(window.document.body.style.overflow, "", "closing the drawer restores the original scroll state");

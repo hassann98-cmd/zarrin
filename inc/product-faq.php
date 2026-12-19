@@ -308,6 +308,10 @@ function jluxe_output_product_faq_schema(): void {
 	if ( ! function_exists( 'is_product' ) || ! is_product() ) {
 		return;
 	}
+	// When Rank Math or Yoast is active, inc/seo-geo.php injects unified FAQPage inside their graph.
+	if ( function_exists( 'jluxe_seo_plugin_is_active' ) && jluxe_seo_plugin_is_active() ) {
+		return;
+	}
 	// نه global $product — این تابع رویِ wp_head اجراش می‌کنه، قبل از اینکه
 	// حلقه‌ی اصلی (که global $product رو ست می‌کنه) اصلاً اجرا بشه؛ دقیقاً
 	// همون الگویِ امنی که jluxe_output_seo_meta() چند تابع بالاتر استفاده
@@ -316,7 +320,9 @@ function jluxe_output_product_faq_schema(): void {
 	if ( ! $product instanceof WC_Product ) {
 		return;
 	}
-	$items = jluxe_get_product_faq_items( $product->get_id() );
+	$items = function_exists( 'jluxe_seo_get_product_merged_faq_items' )
+		? jluxe_seo_get_product_merged_faq_items( $product->get_id() )
+		: jluxe_get_product_faq_items( $product->get_id() );
 	if ( empty( $items ) ) {
 		return;
 	}
@@ -339,10 +345,13 @@ function jluxe_output_product_faq_schema(): void {
 		return;
 	}
 
-	$schema = array(
-		'@context'   => 'https://schema.org',
-		'@type'      => 'FAQPage',
-		'mainEntity' => $entities,
+	$product_url = (string) get_permalink( $product->get_id() );
+	$schema      = array(
+		'@context'         => 'https://schema.org',
+		'@type'            => 'FAQPage',
+		'@id'              => ( '' !== $product_url ? trailingslashit( $product_url ) : home_url( '/' ) ) . '#faq',
+		'mainEntityOfPage' => '' !== $product_url ? array( '@id' => $product_url ) : home_url( '/' ),
+		'mainEntity'       => $entities,
 	);
 
 	printf(

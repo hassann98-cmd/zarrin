@@ -24,7 +24,7 @@ final class DSN_ACF {
 
 	static function init() {
 		add_shortcode( 'dsn_address_flow', [ __CLASS__, 'shortcode' ] );
-		foreach ( [ 'list', 'save', 'delete', 'select', 'summary', 'gateways', 'pay', 'geocode' ] as $a ) {
+		foreach ( [ 'list', 'save', 'delete', 'select', 'summary', 'coupon', 'gateways', 'pay', 'geocode' ] as $a ) {
 			add_action( "wp_ajax_dsn_$a", [ __CLASS__, "ajax_$a" ] );
 			add_action( "wp_ajax_nopriv_dsn_$a", [ __CLASS__, "ajax_$a" ] );
 		}
@@ -35,8 +35,8 @@ final class DSN_ACF {
 			$wm->register( new DSN_ACF_Widget() );
 		} );
 		add_action( 'admin_menu', function () {
-			add_menu_page( 'تنظیمات آدرس و پرداخت', 'آدرس و پرداخت', 'manage_options', 'dsn-acf', [ __CLASS__, 'settings_page' ], 'dashicons-location-alt', 58 );
-		} );
+			add_submenu_page( 'woocommerce', 'تنظیمات آدرس و پرداخت (نشان)', 'نقشه و آدرس نشان', 'manage_options', 'dsn-acf', [ __CLASS__, 'settings_page' ], 59 );
+		}, 60 );
 		if ( self::is_plugin_file( __FILE__ ) ) {
 			add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), function ( $links ) {
 				array_unshift( $links, '<a href="' . esc_url( admin_url( 'admin.php?page=dsn-acf' ) ) . '">تنظیمات نقشه</a>' );
@@ -187,8 +187,9 @@ final class DSN_ACF {
 			'provinces' => self::provinces(),
 			'mapKey'    => $mk,
 			'tiles'     => 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-			'needPhone' => self::need_phone(),
-			'citiesUrl' => function_exists( 'get_theme_file_uri' ) ? get_theme_file_uri( 'inc/data/iran-cities.json' ) : $u . '../data/iran-cities.json',
+			'needPhone'      => self::need_phone(),
+			'couponsEnabled' => function_exists( 'wc_coupons_enabled' ) && wc_coupons_enabled(),
+			'citiesUrl'      => function_exists( 'get_theme_file_uri' ) ? get_theme_file_uri( 'inc/data/iran-cities.json' ) : $u . '../data/iran-cities.json',
 			'bbox'      => [ 24.0, 43.5, 40.5, 64.0 ],
 		] );
 	}
@@ -414,9 +415,11 @@ final class DSN_ACF {
 
 	/** Build the shared billing/shipping address shape used by the DSN order. */
 	static function order_address( $addr ) {
+		$plaque = trim( (string) ( $addr['plaque'] ?? '' ) );
+		$plaque_suffix = ( '' !== $plaque && 'ندارد' !== $plaque ) ? '، پلاک ' . $plaque : '';
 		return [
 			'first_name' => $addr['first_name'], 'last_name' => $addr['last_name'],
-			'address_1'  => trim( $addr['province'] . '، ' . $addr['city'] . '، ' . $addr['address'] . '، پلاک ' . $addr['plaque'] ),
+			'address_1'  => trim( $addr['province'] . '، ' . $addr['city'] . '، ' . $addr['address'] . $plaque_suffix ),
 			'city' => $addr['city'], 'state' => self::province_state_code( $addr['province'] ), 'postcode' => $addr['postcode'], 'country' => 'IR',
 		];
 	}
@@ -433,8 +436,9 @@ final class DSN_ACF {
 		return $rates;
 	}
 
-	/** Recalculate cart totals/rates against the selected DSN destination, without saving account defaults. */
-	static function recalculate_for_address( $addr ) {
+	/** Recalculate cart totals/rates against the selected DSN destination, defaulting smoothly when none is picked yet. */
+	static function recalculate_for_address( $addr, $requested_shipping = null, &$shipping_options_out = null ) {
+		$shipping_options_out = [];
 		if ( ! function_exists( 'WC' ) || ! WC()->cart || ! WC()->customer || ! WC()->shipping() ) return false;
 		$customer = WC()->customer;
 		$base = self::order_address( $addr );
@@ -448,7 +452,16 @@ final class DSN_ACF {
 			'country'    => $customer->get_shipping_country(),
 		);
 		$session = WC()->session;
-		$chosen = $session ? (array) $session->get( 'chosen_shipping_methods' ) : array();
+		$previous_chosen = $session ? (array) $session->get( 'chosen_shipping_methods' ) : array();
+		$dsn_chosen      = $session ? (array) $session->get( 'dsn_chosen_shipping_methods', array() ) : array();
+		$effective_chosen = ! empty( $dsn_chosen ) ? $dsn_chosen : $previous_chosen;
+		if ( is_string( $requested_shipping ) && '' !== trim( $requested_shipping ) ) {
+			$effective_chosen = array( 0 => sanitize_text_field( wp_unslash( $requested_shipping ) ) );
+		} elseif ( is_array( $requested_shipping ) && ! empty( $requested_shipping ) ) {
+			$effective_chosen = array_map( 'sanitize_text_field', $requested_shipping );
+		}
+		$resolved_chosen = $effective_chosen;
+		$packages = array();
 		try {
 			$customer->set_shipping_first_name( $base['first_name'] );
 			$customer->set_shipping_last_name( $base['last_name'] );
@@ -457,14 +470,53 @@ final class DSN_ACF {
 			$customer->set_shipping_state( $base['state'] );
 			$customer->set_shipping_postcode( $base['postcode'] );
 			$customer->set_shipping_country( $base['country'] );
+			if ( $session ) {
+				$session->set( 'chosen_shipping_methods', $effective_chosen );
+			}
+			WC()->cart->calculate_shipping();
+			$packages = WC()->shipping()->get_packages();
+			if ( WC()->cart->needs_shipping() && is_array( $packages ) && ! empty( $packages ) ) {
+				$changed = false;
+				foreach ( $packages as $i => $package ) {
+					$available = isset( $package['rates'] ) && is_array( $package['rates'] ) ? $package['rates'] : [];
+					if ( empty( $available ) ) {
+						continue;
+					}
+					$cur = isset( $resolved_chosen[ $i ] ) ? (string) $resolved_chosen[ $i ] : '';
+					if ( '' === $cur || ! isset( $available[ $cur ] ) ) {
+						$resolved_chosen[ $i ] = (string) array_key_first( $available );
+						$changed = true;
+					}
+				}
+				if ( $changed && $session ) {
+					$session->set( 'chosen_shipping_methods', $resolved_chosen );
+				}
+				if ( $session && ( null !== $requested_shipping || ! empty( $resolved_chosen ) ) ) {
+					$session->set( 'dsn_chosen_shipping_methods', $resolved_chosen );
+				}
+			}
 			WC()->cart->calculate_totals();
 			$packages = WC()->shipping()->get_packages();
+			if ( is_array( $packages ) ) {
+				foreach ( $packages as $i => $package ) {
+					$available = isset( $package['rates'] ) && is_array( $package['rates'] ) ? $package['rates'] : [];
+					$cur = isset( $resolved_chosen[ $i ] ) ? (string) $resolved_chosen[ $i ] : '';
+					foreach ( $available as $rate_id => $rate_obj ) {
+						$shipping_options_out[] = [
+							'id'       => (string) $rate_id,
+							'label'    => wp_strip_all_tags( (string) $rate_obj->get_label() ),
+							'cost'     => (float) $rate_obj->get_cost() + (float) $rate_obj->get_shipping_tax() > 0
+								? wc_price( (float) $rate_obj->get_cost() + (float) $rate_obj->get_shipping_tax() )
+								: 'رایگان',
+							'selected' => ( (string) $rate_id === $cur ),
+						];
+					}
+				}
+			}
 		} finally {
-			// Calculate against the DSN destination only for this calculation.
-			// Restore the main-checkout customer destination and explicit rate choice,
-			// even if a shipping extension throws during package calculation.
+			// Restore the main-checkout customer destination so DSN browsing never mutates account defaults.
 			if ( $session ) {
-				$session->set( 'chosen_shipping_methods', $chosen );
+				$session->set( 'chosen_shipping_methods', $previous_chosen );
 			}
 			$customer->set_shipping_first_name( $previous_shipping['first_name'] );
 			$customer->set_shipping_last_name( $previous_shipping['last_name'] );
@@ -476,11 +528,49 @@ final class DSN_ACF {
 		}
 		if ( ! WC()->cart->needs_shipping() ) return array();
 		if ( ! is_array( $packages ) || ! $packages ) return false;
-		return self::chosen_shipping_rates( $packages, $chosen );
+		return self::chosen_shipping_rates( $packages, $resolved_chosen );
 	}
 
 	static function shipping_method_unavailable_message() {
-		return 'برای نشانی انتخاب‌شده روش ارسال معتبری انتخاب نشده یا روش قبلی در دسترس نیست. لطفاً به تسویه‌حساب اصلی برگردید، روش ارسال را دوباره انتخاب کنید و سپس پرداخت را انجام دهید.';
+		return 'برای نشانی انتخاب‌شده روش ارسالی در دسترس نیست؛ لطفاً آدرس یا شهر انتخاب‌شده را بررسی کنید.';
+	}
+
+	static function build_summary_payload( $addr, $requested_shipping = null ) {
+		$cart = WC()->cart;
+		if ( ! $cart || $cart->is_empty() ) {
+			return new WP_Error( 'empty_cart', 'سبد خرید خالی است.' );
+		}
+		$shipping_options = [];
+		try {
+			$shipping_rates = self::recalculate_for_address( $addr, $requested_shipping, $shipping_options );
+		} catch ( Throwable $e ) {
+			$shipping_rates = false;
+		}
+		if ( false === $shipping_rates ) {
+			return new WP_Error( 'no_shipping', self::shipping_method_unavailable_message() );
+		}
+		$items = [];
+		foreach ( $cart->get_cart() as $it ) {
+			if ( empty( $it['data'] ) || ! ( $it['data'] instanceof WC_Product ) || ! $it['data']->exists() ) {
+				continue;
+			}
+			$items[] = [ 'name' => esc_html( $it['data']->get_name() ), 'qty' => (int) $it['quantity'], 'total' => wc_price( $it['line_total'] + $it['line_tax'] ) ];
+		}
+		$rows = [ [ 'جمع جزء', $cart->get_cart_subtotal() ] ];
+		if ( $cart->get_discount_total() ) $rows[] = [ 'تخفیف', '-' . wc_price( $cart->get_discount_total() ) ];
+		if ( $cart->needs_shipping() ) $rows[] = [ 'حمل و نقل', $cart->get_cart_shipping_total() ];
+		$rows[] = [ 'مبلغ قابل پرداخت', $cart->get_total() ];
+		$coupons = [];
+		foreach ( $cart->get_applied_coupons() as $coupon_code ) {
+			$coupons[] = (string) $coupon_code;
+		}
+		return [
+			'items'            => $items,
+			'rows'             => $rows,
+			'address'          => $addr,
+			'shipping_options' => $shipping_options,
+			'coupons'          => $coupons,
+		];
 	}
 
 	/* ---------- summary ---------- */
@@ -489,23 +579,42 @@ final class DSN_ACF {
 		$addr = self::selected();
 		if ( ! $addr ) wp_send_json_error( [ 'message' => 'آدرسی انتخاب نشده است.' ] );
 		if ( ! self::city_matches_province( $addr['province'] ?? '', $addr['city'] ?? '' ) ) wp_send_json_error( [ 'message' => 'شهر آدرس ذخیره‌شده با استان هم‌خوانی ندارد؛ لطفاً آن را ویرایش کنید.' ] );
+		$req_ship = isset( $_POST['shipping_method'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_method'] ) ) : null;
+		$payload  = self::build_summary_payload( $addr, $req_ship );
+		if ( is_wp_error( $payload ) ) wp_send_json_error( [ 'message' => $payload->get_error_message() ] );
+		wp_send_json_success( $payload );
+	}
+
+	static function ajax_coupon() {
+		self::guard();
+		if ( ! function_exists( 'wc_coupons_enabled' ) || ! wc_coupons_enabled() ) {
+			wp_send_json_error( [ 'message' => 'استفاده از کد تخفیف فعال نیست.' ] );
+		}
+		$addr = self::selected();
+		if ( ! $addr ) wp_send_json_error( [ 'message' => 'آدرسی انتخاب نشده است.' ] );
+		if ( ! self::city_matches_province( $addr['province'] ?? '', $addr['city'] ?? '' ) ) wp_send_json_error( [ 'message' => 'شهر آدرس ذخیره‌شده با استان هم‌خوانی ندارد؛ لطفاً آن را ویرایش کنید.' ] );
 		$cart = WC()->cart;
-		if ( $cart->is_empty() ) wp_send_json_error( [ 'message' => 'سبد خرید خالی است.' ] );
-		try {
-			$shipping_rates = self::recalculate_for_address( $addr );
-		} catch ( Throwable $e ) {
-			$shipping_rates = false;
+		if ( ! $cart || $cart->is_empty() ) wp_send_json_error( [ 'message' => 'سبد خرید خالی است.' ] );
+		$mode = sanitize_key( $_POST['mode'] ?? 'apply' );
+		$code = trim( sanitize_text_field( wp_unslash( $_POST['code'] ?? '' ) ) );
+		if ( '' === $code ) wp_send_json_error( [ 'message' => 'لطفاً کد تخفیف را وارد کنید.' ] );
+		wc_clear_notices();
+		if ( 'remove' === $mode ) {
+			$cart->remove_coupon( $code );
+			wc_clear_notices();
+		} else {
+			$applied = $cart->apply_coupon( $code );
+			$errors  = wc_get_notices( 'error' );
+			wc_clear_notices();
+			if ( ! $applied ) {
+				$msg = ! empty( $errors[0]['notice'] ) ? wp_strip_all_tags( (string) $errors[0]['notice'] ) : 'کد تخفیف معتبر نیست یا قابل اعمال روی سبد نیست.';
+				wp_send_json_error( [ 'message' => $msg ] );
+			}
 		}
-		if ( false === $shipping_rates ) wp_send_json_error( [ 'message' => self::shipping_method_unavailable_message() ] );
-		$items = [];
-		foreach ( $cart->get_cart() as $it ) {
-			$items[] = [ 'name' => esc_html( $it['data']->get_name() ), 'qty' => (int) $it['quantity'], 'total' => wc_price( $it['line_total'] + $it['line_tax'] ) ];
-		}
-		$rows = [ [ 'جمع جزء', $cart->get_cart_subtotal() ] ];
-		if ( $cart->get_discount_total() ) $rows[] = [ 'تخفیف', '-' . wc_price( $cart->get_discount_total() ) ];
-		if ( $cart->needs_shipping() ) $rows[] = [ 'حمل و نقل', $cart->get_cart_shipping_total() ];
-		$rows[] = [ 'مبلغ قابل پرداخت', $cart->get_total() ];
-		wp_send_json_success( [ 'items' => $items, 'rows' => $rows, 'address' => $addr ] );
+		$req_ship = isset( $_POST['shipping_method'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_method'] ) ) : null;
+		$payload  = self::build_summary_payload( $addr, $req_ship );
+		if ( is_wp_error( $payload ) ) wp_send_json_error( [ 'message' => $payload->get_error_message() ] );
+		wp_send_json_success( $payload );
 	}
 
 	/* ---------- gateways + pay ---------- */
@@ -542,8 +651,9 @@ final class DSN_ACF {
 				wp_send_json_error( [ 'message' => 'برخی اقلام سبد خرید قابل خرید نیستند؛ لطفاً سبد خرید را بررسی کنید.' ] );
 			}
 		}
+		$req_ship = isset( $_POST['shipping_method'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_method'] ) ) : null;
 		try {
-			$shipping_rates = self::recalculate_for_address( $addr );
+			$shipping_rates = self::recalculate_for_address( $addr, $req_ship );
 		} catch ( Throwable $e ) {
 			$shipping_rates = false;
 		}

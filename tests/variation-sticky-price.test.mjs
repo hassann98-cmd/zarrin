@@ -31,16 +31,17 @@ function cssBlock(stylesheet, selector, occurrence = "first") {
   assert.fail(`${selector} rule closes`);
 }
 
-function setup({ selectedId = "", variations = [] } = {}) {
+function setup({ selectedId = "", variations = [], initialOut = false } = {}) {
   const dom = new JSDOM(
     `<!doctype html><html><body>
       <form class="variations_form" data-product_variations='${JSON.stringify(variations)}'><input class="variation_id" value="${selectedId}"></form>
       <span data-jluxe-mobile-bar-price data-jluxe-price-placeholder="${pricePlaceholder}" aria-live="polite">${pricePlaceholder}</span>
       <span data-jluxe-sticky-variation-price data-jluxe-price-placeholder="${pricePlaceholder}" aria-live="polite">${pricePlaceholder}</span>
-      <span data-jluxe-mobile-bar-stock data-jluxe-stock-state="choose" data-jluxe-stock-placeholder="${stockPrompt}" data-jluxe-stock-placeholder-state="choose" aria-live="polite" aria-atomic="true">${stockPrompt}</span>
+      <span data-jluxe-mobile-bar-stock data-jluxe-stock-state="${initialOut ? "out-of-stock" : "choose"}" data-jluxe-stock-placeholder="${initialOut ? "ناموجود" : stockPrompt}" data-jluxe-stock-placeholder-state="${initialOut ? "out-of-stock" : "choose"}" ${initialOut ? 'hidden data-jluxe-stock-placeholder-hidden="1"' : ""} aria-live="polite" aria-atomic="true">${initialOut ? "ناموجود" : stockPrompt}</span>
       <span data-jluxe-sticky-stock-status data-jluxe-stock-state="choose" data-jluxe-stock-placeholder="${stockPrompt}" data-jluxe-stock-placeholder-state="choose" aria-live="polite" aria-atomic="true">${stockPrompt}</span>
       <button data-jluxe-sticky-add data-jluxe-sticky-mode="scroll" aria-label="رفتن به انتخاب تنوع"><span data-jluxe-sticky-label>انتخاب گزینه‌ها</span></button>
       <button data-jluxe-mobile-bar-add data-jluxe-mobile-bar-mode="scroll" aria-label="رفتن به انتخاب تنوع"><span data-jluxe-mobile-bar-add-label>انتخاب گزینه‌ها</span></button>
+      <span data-jluxe-mobile-bar-out ${initialOut ? "" : "hidden"}>ناموجود</span>
     </body></html>`,
     { url: "https://shop.test/product/variable/", runScripts: "outside-only" },
   );
@@ -207,4 +208,46 @@ test("R306 narrow sticky bars reclaim width with smaller quantity and CTA contro
   assert.match(criticalCompact, /\.jluxe-mobile-price-card\s*\{[^}]*gap:\s*4px;[^}]*padding-right:\s*8px;[^}]*padding-left:\s*8px;/s);
   assert.match(criticalCompact, /\[data-jluxe-mobile-bar-add\]\s*\{[^}]*min-width:\s*0;[^}]*padding-right:\s*8px;[^}]*padding-left:\s*8px;/s);
   assert.match(criticalTiny, /\[data-jluxe-mobile-bar-add\] > svg\s*\{\s*display:\s*none;/);
+});
+
+test("out-of-stock parent sticky controls stay non-purchasing until an available variation is selected", () => {
+  const { window, $ } = setup();
+  const form = window.document.querySelector("form.variations_form");
+  const mobileAdd = window.document.querySelector("[data-jluxe-mobile-bar-add]");
+  const mobileOut = window.document.querySelector("[data-jluxe-mobile-bar-out]");
+  mobileAdd.hidden = true;
+  mobileOut.hidden = false;
+
+  $(form).trigger("found_variation", [{
+    variation_id: 77,
+    price_html: "<span>۲۵۰ تومان</span>",
+    is_purchasable: true,
+    is_in_stock: true,
+  }]);
+  assert.equal(mobileAdd.hidden, false, "an available variation restores the real purchase action");
+  assert.equal(mobileOut.hidden, true, "the unavailable state label is hidden for an available variation");
+
+  $(form).trigger("found_variation", [{
+    variation_id: 78,
+    is_purchasable: false,
+    is_in_stock: false,
+  }]);
+  assert.equal(mobileAdd.hidden, true, "an unavailable variation cannot expose an active purchase button");
+  assert.equal(mobileOut.hidden, false, "the mobile bar presents the unavailable state instead");
+  assert.equal(window.document.querySelector("[data-jluxe-mobile-bar-stock]").hidden, true, "the visible out marker replaces the duplicate stock phrase");
+  assert.equal(window.document.querySelector("[data-jluxe-sticky-add]").dataset.jluxeStickyMode, "scroll");
+});
+
+test("a fully unavailable default-layout product stays unavailable when Woo resets variation data on load", () => {
+  const { window, $ } = setup({ initialOut: true });
+  const form = window.document.querySelector("form.variations_form");
+  const addButton = window.document.querySelector("[data-jluxe-mobile-bar-add]");
+  const outMarker = window.document.querySelector("[data-jluxe-mobile-bar-out]");
+  const stockSlot = window.document.querySelector("[data-jluxe-mobile-bar-stock]");
+
+  $(form).trigger("reset_data");
+
+  assert.equal(addButton.hidden, true, "reset does not restore the choose-options CTA");
+  assert.equal(outMarker.hidden, false, "the original unavailable marker remains visible");
+  assert.equal(stockSlot.hidden, true, "the accessible stock slot stays hidden to prevent a duplicate out-of-stock label");
 });

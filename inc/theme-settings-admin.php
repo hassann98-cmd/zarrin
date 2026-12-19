@@ -98,7 +98,7 @@ function jluxe_register_settings_menu(): void {
 		'jluxe-performance'       => array( 'عملکرد', 'jluxe_render_performance_page' ),
 		'jluxe-custom-code'       => array( 'CSS/JS سفارشی', 'jluxe_render_custom_code_page' ),
 		'jluxe-import-export'     => array( 'درون‌ریزی / برون‌بری', 'jluxe_render_import_export_page' ),
-		'jluxe-advanced'          => array( 'تنظیمات', 'jluxe_render_advanced_page' ),
+		'jluxe-advanced'          => array( 'سئو و فنی', 'jluxe_render_advanced_page' ),
 	);
 
 	foreach ( $submenus as $slug => [ $label, $callback ] ) {
@@ -143,6 +143,7 @@ function jluxe_hide_settings_submenus_css(): void {
 		 * هم قابل‌مشاهده می‌مانند. سایر صفحه‌های تنظیمات فقط از سایدبارِ داخلی
 		 * اپ زرین در دسترس‌اند؛ ردیف‌هایشان در زیرمنوی بومی پنهان است، نه حذف.
 		 */
+		#toplevel_page_jluxe-theme-settings .wp-submenu li:has(> a[href*="page=jluxe-homepage"]),
 		#toplevel_page_jluxe-theme-settings .wp-submenu li:has(> a[href*="page=jluxe-ai-assistant"]),
 		#toplevel_page_jluxe-theme-settings .wp-submenu li:has(> a[href*="page=jluxe-sms"]),
 		#toplevel_page_jluxe-theme-settings .wp-submenu li:has(> a[href*="page=jluxe-mobile-contact"]),
@@ -187,11 +188,19 @@ function jluxe_settings_enqueue_admin_assets( string $hook ): void {
 	if ( function_exists( 'jluxe_settings_nav_groups' ) ) {
 		foreach ( jluxe_settings_nav_groups() as $app_page_items ) {
 			foreach ( $app_page_items as $app_page_item ) {
-				$app_page_slugs[] = $app_page_item[0];
+				$item_slug = isset( $app_page_item[0] ) ? (string) $app_page_item[0] : '';
+				if ( '' === $item_slug || 0 === strpos( $item_slug, 'wp:' ) ) {
+					continue;
+				}
+				$item_slug = explode( '#', $item_slug, 2 )[0];
+				if ( '' !== $item_slug ) {
+					$app_page_slugs[] = $item_slug;
+				}
 			}
 		}
 	}
-	$current_page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+	$app_page_slugs = array_values( array_unique( $app_page_slugs ) );
+	$current_page   = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 	if ( in_array( $current_page, $app_page_slugs, true ) ) {
 		wp_enqueue_script(
 			'jluxe-settings-app',
@@ -478,14 +487,18 @@ function jluxe_update_settings_section( string $section_key, array $section_valu
 		jluxe_refresh_site_trust_badge_dimensions_cache( $section_value );
 	}
 
-	if ( in_array( $section_key, array( 'mobile', 'performance' ), true ) && $previous_section !== $section_value ) {
+	if ( in_array( $section_key, array( 'mobile', 'performance', 'ai_assistant', 'announcement_bar' ), true ) && $previous_section !== $section_value ) {
 		// Navigation settings/glyphs and performance switches are embedded in cached HTML.
 		// Invalidating the WP object cache alone cannot refresh that HTML.
 		do_action( 'litespeed_purge_all' );
 		if ( function_exists( 'rocket_clean_domain' ) ) { rocket_clean_domain(); }
 		if ( function_exists( 'w3tc_flush_all' ) ) { w3tc_flush_all(); }
 		if ( function_exists( 'wp_cache_clear_cache' ) ) { wp_cache_clear_cache(); }
-		do_action( 'mobile' === $section_key ? 'jluxe_mobile_navigation_changed' : 'jluxe_page_motion_changed', $section_value, $previous_section );
+		if ( 'mobile' === $section_key ) {
+			do_action( 'jluxe_mobile_navigation_changed', $section_value, $previous_section );
+		} elseif ( 'performance' === $section_key ) {
+			do_action( 'jluxe_page_motion_changed', $section_value, $previous_section );
+		}
 	}
 
 	if ( 'homepage' === $section_key && function_exists( 'jluxe_sync_homepage_banner_exclusions' ) ) {
@@ -496,7 +509,7 @@ function jluxe_update_settings_section( string $section_key, array $section_valu
 	// sanitizer، چون reset و ذخیرهٔ دستی هم باید از این مسیر رد بشن
 	// (همون الگوی sync بنرهای homepage؛ برای «AI دیدگاه‌ها» ثبت/پاک‌کردن
 	// رویداد Cron این‌جا تضمین می‌شه).
-	if ( 'ai_comments' === $section_key && function_exists( 'jluxe_ai_comments_schedule' ) ) {
+	if ( in_array( $section_key, array( 'ai_assistant', 'ai_comments' ), true ) && function_exists( 'jluxe_ai_comments_schedule' ) ) {
 		jluxe_ai_comments_schedule();
 	}
 }

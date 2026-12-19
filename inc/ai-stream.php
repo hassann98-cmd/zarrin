@@ -298,7 +298,16 @@ function jluxe_ai_openai_stream_round( array $settings, string $api_key, string 
 			if ( ! is_array( $call_delta ) ) {
 				continue;
 			}
-			$index = isset( $call_delta['index'] ) ? max( 0, (int) $call_delta['index'] ) : count( $tool_calls );
+			if ( isset( $call_delta['index'] ) ) {
+				$index = max( 0, (int) $call_delta['index'] );
+			} elseif ( empty( $call_delta['id'] ) && ! empty( $call_delta['function']['arguments'] ) && ! empty( $tool_calls ) ) {
+				// Some OpenAI-compatible proxies omit index/id on continuation chunks.
+				// Continue the most recently started call instead of creating a new one.
+				$existing_indexes = array_keys( $tool_calls );
+				$index            = (int) max( $existing_indexes );
+			} else {
+				$index = count( $tool_calls );
+			}
 			if ( ! isset( $tool_calls[ $index ] ) ) {
 				$tool_calls[ $index ] = array( 'id' => '', 'type' => 'function', 'function' => array( 'name' => '', 'arguments' => '' ) );
 			}
@@ -386,6 +395,7 @@ function jluxe_ai_openai_stream_round( array $settings, string $api_key, string 
 }
 
 function jluxe_call_openai_compatible_stream( array $settings, string $api_key, string $system, array $messages, array $tool_specs ) {
+	$explicit_quote_request = jluxe_ai_has_explicit_quote_request( $messages );
 	$hosts = array();
 	if ( 'gapgpt' === $settings['provider'] ) {
 		$primary   = 'https://api.gapgpt.app/v1';
@@ -410,7 +420,7 @@ function jluxe_call_openai_compatible_stream( array $settings, string $api_key, 
 		$oa_messages[] = array( 'role' => $message['role'], 'content' => $message['content'] );
 	}
 
-	for ( $round = 0; $round < 3; $round++ ) {
+	for ( $round = 0; $round < 6; $round++ ) {
 		$round_result = null;
 		$last_transport = null;
 		foreach ( $hosts as $host_index => $host ) {
@@ -465,7 +475,7 @@ function jluxe_call_openai_compatible_stream( array $settings, string $api_key, 
 			$name   = (string) ( $call['function']['name'] ?? '' );
 			$args   = json_decode( (string) ( $call['function']['arguments'] ?? '{}' ), true );
 			$args   = is_array( $args ) ? $args : array();
-			$result = jluxe_ai_execute_tool( $name, $args, $settings['tools'] );
+			$result = jluxe_ai_execute_tool( $name, $args, $settings['tools'], $explicit_quote_request );
 			$oa_messages[] = array(
 				'role'         => 'tool',
 				'tool_call_id' => (string) ( $call['id'] ?? '' ),
@@ -494,6 +504,10 @@ function jluxe_ai_stream_response( array $context ): void {
 			return;
 		}
 		jluxe_ai_sse_send_event( 'done', array( 'reply' => $payload['reply'], 'products' => $payload['products'] ) );
+		if ( ! empty( $GLOBALS['jluxe_live_chat_pending']['id'] ) ) {
+			jluxe_live_chat_store( (int) $GLOBALS['jluxe_live_chat_pending']['id'], 'assistant', (string) $payload['reply'] );
+			unset( $GLOBALS['jluxe_live_chat_pending'] );
+		}
 	} catch ( Throwable $error ) {
 		jluxe_ai_log_error( $context['settings'], 'stream handler exception: ' . $error->getMessage() );
 		jluxe_ai_sse_send_event( 'error', array( 'code' => 'jluxe_ai_stream_error', 'message' => 'در پاسخ‌گویی خطایی پیش آمد؛ دوباره تلاش کن.' ) );

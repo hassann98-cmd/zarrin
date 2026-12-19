@@ -424,9 +424,9 @@ function jluxe_render_categories_grid( array $cfg, array $rows, int $limit = 0 )
 				<a class="jluxe-cats-card" href="<?php echo esc_url( $row['url'] ); ?>">
 					<span class="jluxe-cats-card__media" aria-hidden="true">
 						<?php
-						$src = $row['image_id'] ? wp_get_attachment_image_url( $row['image_id'], 'thumbnail' ) : '';
+						$src = $row['image_id'] ? jluxe_attachment_image_url_fallback( (int) $row['image_id'], array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) : '';
 						if ( $src ) :
-							$srcset = function_exists( 'wp_get_attachment_image_srcset' ) ? (string) wp_get_attachment_image_srcset( $row['image_id'], 'thumbnail' ) : '';
+							$srcset = function_exists( 'wp_get_attachment_image_srcset' ) ? (string) wp_get_attachment_image_srcset( $row['image_id'], jluxe_attachment_image_size_fallback( (int) $row['image_id'], array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) ) : '';
 							?>
 							<img src="<?php echo esc_url( $src ); ?>"<?php echo '' !== $srcset ? ' srcset="' . esc_attr( $srcset ) . '" sizes="' . esc_attr( $size . 'px' ) . '"' : ''; ?> width="<?php echo (int) $size; ?>" height="<?php echo (int) $size; ?>" alt="" decoding="async"<?php echo $i < 6 ? '' : ' loading="lazy"'; ?> />
 						<?php else : ?>
@@ -487,6 +487,8 @@ function jluxe_print_categories_page_css(): void {
 	@media (max-width:420px){.jluxe-cats-card__name{font-size:16px}}
 	@media (hover:hover) and (pointer:fine){.jluxe-cats-card:hover{box-shadow:0 8px 24px rgba(16,24,40,.08);transform:translateY(-2px)}}
 	@media (prefers-reduced-motion:reduce){.jluxe-cats-card{transition:none}.jluxe-cats-card:hover{transform:none}}
+	body:not(.jluxe-design-neumorphism) .jluxe-cats-card{border:0;background:hsl(var(--muted)/.5);box-shadow:none}
+	body:not(.jluxe-design-neumorphism) .jluxe-cats-card:hover{border:0;background:hsl(var(--muted)/.8);box-shadow:none}
 	/* R92 — مرورِ اپ‌گونه */
 	.jc-island [hidden]{display:none!important}
 	.jc-browser{--jc-rail-top:12px;box-sizing:border-box}
@@ -595,11 +597,12 @@ function jluxe_categories_page_image_data( int $image_id ): ?array {
 	if ( ! $image_id || ! function_exists( 'wp_get_attachment_image_url' ) ) {
 		return null;
 	}
-	$src = (string) wp_get_attachment_image_url( $image_id, 'thumbnail' );
+	$size = jluxe_attachment_image_size_fallback( $image_id, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) );
+	$src = (string) jluxe_attachment_image_url_fallback( $image_id, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) );
 	if ( '' === $src ) {
 		return null;
 	}
-	$srcset = function_exists( 'wp_get_attachment_image_srcset' ) ? (string) wp_get_attachment_image_srcset( $image_id, 'thumbnail' ) : '';
+	$srcset = function_exists( 'wp_get_attachment_image_srcset' ) ? (string) wp_get_attachment_image_srcset( $image_id, $size ) : '';
 	return array(
 		'src'    => $src,
 		'srcset' => $srcset,

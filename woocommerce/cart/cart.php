@@ -10,7 +10,7 @@
  * جابه‌جایی دستی بعدی.
  *
  * @see woocommerce/templates/cart/cart.php (نسخه‌ی اصلی)
- * @version 11.2.0
+ * @version 11.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -31,7 +31,7 @@ jluxe_render_checkout_stepper( 'cart' );
 			<form class="woocommerce-cart-form" action="<?php echo esc_url( wc_get_cart_url() ); ?>" method="post">
 				<?php do_action( 'woocommerce_before_cart_table' ); ?>
 
-				<div class="overflow-hidden rounded-2xl border border-border">
+				<div class="jluxe-cart-panel overflow-hidden rounded-2xl border border-border">
 					<div class="hidden items-center gap-4 border-b border-border bg-muted/60 p-4 text-label text-text-secondary sm:grid sm:grid-cols-[1fr_8rem_8rem]">
 						<span><?php echo esc_html( jluxe_cart_checkout_copy( 'cart_column_product', 'محصول' ) ); ?></span>
 						<span class="text-center"><?php echo esc_html( jluxe_cart_checkout_copy( 'cart_column_total', 'جمع قیمت' ) ); ?></span>
@@ -56,7 +56,7 @@ jluxe_render_checkout_stepper( 'cart' );
 								: $_product->get_name();
 							$product_name      = apply_filters( 'woocommerce_cart_item_name', $cart_item_name, $cart_item, $cart_item_key );
 							$product_permalink = apply_filters( 'woocommerce_cart_item_permalink', $_product->is_visible() ? $_product->get_permalink( $cart_item ) : '', $cart_item, $cart_item_key );
-							$thumbnail         = apply_filters( 'woocommerce_cart_item_thumbnail', $_product->get_image( 'thumbnail' ), $cart_item, $cart_item_key );
+							$thumbnail         = apply_filters( 'woocommerce_cart_item_thumbnail', $_product->get_image( jluxe_attachment_image_size_fallback( (int) $_product->get_image_id(), array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) ), $cart_item, $cart_item_key );
 
 							if ( $_product->is_sold_individually() ) {
 								$min_quantity = 1;
@@ -133,8 +133,8 @@ jluxe_render_checkout_stepper( 'cart' );
 					<?php if ( wc_coupons_enabled() && jluxe_cart_checkout_option( 'show_cart_coupon', true ) ) : ?>
 						<div class="flex min-w-0 flex-1 items-center gap-2">
 							<label for="coupon_code" class="screen-reader-text"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_coupon_label', 'کد تخفیف' ) ); ?></label>
-							<input type="text" name="coupon_code" id="coupon_code" value="" placeholder="<?php echo esc_attr( jluxe_cart_checkout_copy( 'cart_coupon_placeholder', 'کد تخفیف' ) ); ?>" class="h-11 min-w-0 flex-1 rounded-lg border border-border px-3 text-small text-foreground placeholder:text-text-muted" />
-							<button type="submit" class="h-11 shrink-0 rounded-lg border border-border px-4 text-button text-foreground transition-colors hover:bg-muted" name="apply_coupon" value="<?php echo esc_attr( jluxe_cart_checkout_required_copy( 'cart_coupon_apply', 'اعمال تخفیف' ) ); ?>"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_coupon_apply', 'اعمال تخفیف' ) ); ?></button>
+							<input type="text" name="coupon_code" id="coupon_code" value="" placeholder="<?php echo esc_attr( jluxe_cart_checkout_copy( 'cart_coupon_placeholder', 'کد تخفیف' ) ); ?>" class="h-11 min-w-0 flex-1 rounded-lg border border-foreground/25 bg-surface px-3 text-small text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none" />
+							<button type="submit" class="h-11 shrink-0 rounded-lg border border-foreground/25 bg-surface px-4 text-button text-foreground transition-colors hover:border-primary/50 hover:bg-muted" name="apply_coupon" value="<?php echo esc_attr( jluxe_cart_checkout_required_copy( 'cart_coupon_apply', 'اعمال تخفیف' ) ); ?>"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_coupon_apply', 'اعمال تخفیف' ) ); ?></button>
 							<?php do_action( 'woocommerce_cart_coupon' ); ?>
 						</div>
 					<?php endif; ?>
@@ -148,7 +148,7 @@ jluxe_render_checkout_stepper( 'cart' );
 			</form>
 		</div>
 
-		<div class="flex h-fit flex-col gap-3 rounded-2xl border border-border p-5 lg:sticky lg:top-24">
+		<div class="jluxe-cart-summary flex h-fit flex-col gap-3 rounded-2xl border border-border p-5 lg:sticky lg:top-24">
 			<?php do_action( 'woocommerce_before_cart_collaterals' ); ?>
 			<?php
 				/**

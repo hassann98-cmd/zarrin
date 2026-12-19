@@ -99,4 +99,27 @@ body.jluxe-visual-builder-screen #wpbody-content{padding:0!important;float:none}
 #jluxe-builder2 .jb-page-notice{background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;padding:14px;line-height:2}
 #jluxe-builder2 .jb-frame-wrap{border-radius:12px;overflow:hidden}
 #jluxe-builder2 .jb-stage{background:#f1f3f7}
+#jluxe-builder2 .jb-stage-bar{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+#jluxe-builder2 .jb-stage-bar .jb-stage-caption{margin-bottom:0}
+#jluxe-builder2 .jb-stage-open{font-size:11.5px;font-weight:700;color:#0f766e;text-decoration:none;background:#fff;border:1px solid #cceee8;border-radius:999px;padding:2px 10px}
+#jluxe-builder2 .jb-stage-open:hover{background:#f0fdfa}
+#jluxe-builder2 .jb-presets-grid{display:grid;gap:14px;margin-top:12px}
+#jluxe-builder2 .jb-preset-card{border:1px solid var(--jb-border);border-radius:12px;background:#fff;padding:12px;display:grid;gap:7px}
+#jluxe-builder2 .jb-preset-mini{display:grid;gap:4px;padding:8px;border-radius:8px;background:#f1f5f9;border:1px solid #e2e8f0}
+#jluxe-builder2 .jb-preset-mini-block{padding:4px 8px;border-radius:5px;background:#fff;border:1px solid #e2e8f0;font-size:10px;text-align:center;color:#334155}
+#jluxe-builder2 .jb-preset-mini--hero{border-style:dashed;color:#64748b}
+#jluxe-builder2 .jb-preset-mini--tabs{border-inline-start:3px solid #0d9488}
+#jluxe-builder2 .jb-preset-mini-block.is-accent{background:#0d9488;border-color:transparent;color:#fff}
+#jluxe-builder2 .jb-preset-mini-block.is-dark{background:#18181b;border-color:transparent;color:#fff}
+#jluxe-builder2 .jb-preset-badge{justify-self:start;padding:2px 8px;border-radius:999px;background:#f0fdfa;color:#0f766e;font-size:10.5px;font-weight:700}
+#jluxe-builder2 .jb-preset-card h3{margin:0;font-size:13.5px}
+#jluxe-builder2 .jb-preset-audience{margin:0;font-size:11px;font-weight:700;color:#0f766e}
+/* WordPress wpColorPicker & WooCommerce SelectWoo compatibility inside fixed #jluxe-builder2 */
+#jluxe-builder2 .wp-picker-container{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;max-width:100%}
+#jluxe-builder2 .wp-picker-container .wp-color-result{width:auto!important;min-height:32px;margin:0}
+#jluxe-builder2 .wp-picker-container input.wp-color-picker{width:92px!important;min-height:32px;margin-top:0;direction:ltr}
+#jluxe-builder2 .wp-picker-holder{position:relative;z-index:100120}
+.iris-picker{z-index:100120!important}
+.select2-container--open,.select2-dropdown{z-index:100220!important}
+.media-modal{z-index:160000!important}
 @media(prefers-reduced-motion:reduce){#jluxe-builder2 button{transition:none}}

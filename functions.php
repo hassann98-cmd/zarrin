@@ -22,10 +22,31 @@ if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
 /**
  * Theme supports.
  */
+if ( ! function_exists( 'jluxe_wc_orders_admin_url' ) ) {
+	/**
+	 * آدرس صحیح لیست سفارش‌های ووکامرس در پیشخوان (هماهنگ با HPOS و حالت کلاسیک).
+	 */
+	function jluxe_wc_orders_admin_url(): string {
+		if (
+			class_exists( '\Automattic\WooCommerce\Utilities\OrderUtil' )
+			&& method_exists( '\Automattic\WooCommerce\Utilities\OrderUtil', 'custom_orders_table_usage_is_enabled' )
+			&& \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled()
+		) {
+			return admin_url( 'admin.php?page=wc-orders' );
+		}
+		return admin_url( 'edit.php?post_type=shop_order' );
+	}
+}
+
 function jluxe_setup() {
+	if ( is_dir( get_template_directory() . '/languages' ) ) {
+		load_theme_textdomain( 'jluxe', get_template_directory() . '/languages' );
+	}
 	add_theme_support( 'title-tag' );
 	add_theme_support( 'post-thumbnails' );
 	add_theme_support( 'html5', array( 'search-form', 'gallery', 'caption', 'style', 'script' ) );
+	add_theme_support( 'responsive-embeds' );
+	add_theme_support( 'align-wide' );
 	add_theme_support( 'woocommerce' );
 	// چیدمانِ پیش‌فرض از گالریِ رسمیِ ووکامرس استفاده می‌کند؛ این قابلیت‌ها
 	// لایت‌باکسِ تمام‌صفحه، اسلاید/سوایپ و زومِ لمسی/دابل‌تپ/drag را فعال می‌کنند.
@@ -219,7 +240,7 @@ function jluxe_vite_font_url( string $source_key ): string {
  * imports stay lazy; their own dependency graphs are fetched when mounted.
  */
 function jluxe_preload_module_dependencies(): void {
-	if ( jluxe_is_dev() ) {
+	if ( jluxe_is_dev() || ( function_exists( 'jluxe_page_context' ) && 'checkout' === jluxe_page_context() ) ) {
 		return;
 	}
 
@@ -290,6 +311,7 @@ function jluxe_preload_body_fonts(): void {
 	$weights = array(
 		'src/assets/fonts/IRANYekanMobileRegular.woff2',
 		'src/assets/fonts/IRANYekanMobileMedium.woff2',
+		'src/assets/fonts/IRANYekanMobileBold.woff2',
 	);
 	foreach ( $weights as $src_path ) {
 		if ( empty( $manifest[ $src_path ]['file'] ) ) {
@@ -359,6 +381,7 @@ function jluxe_output_critical_css(): void {
 	foreach ( array(
 		'400' => 'src/assets/fonts/IRANYekanMobileRegular.woff2',
 		'500' => 'src/assets/fonts/IRANYekanMobileMedium.woff2',
+		'700' => 'src/assets/fonts/IRANYekanMobileBold.woff2',
 	) as $weight => $src_path ) {
 		if ( empty( $manifest[ $src_path ]['file'] ) ) {
 			continue;
@@ -491,7 +514,9 @@ function jluxe_enqueue_assets() {
 	 * parsing completes. This shortens the JS discovery chain without making it
 	 * render-blocking.
 	 */
-	wp_enqueue_script( 'jluxe-main', JLUXE_ASSET_URI . '/' . $entry_data['file'], array(), is_file( $js_path ) ? (string) filemtime( $js_path ) : null, false );
+	if ( 'checkout' !== $context ) {
+		wp_enqueue_script( 'jluxe-main', JLUXE_ASSET_URI . '/' . $entry_data['file'], array(), is_file( $js_path ) ? (string) filemtime( $js_path ) : null, false );
+	}
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_assets' );
 
@@ -802,9 +827,12 @@ require_once JLUXE_THEME_DIR . '/inc/product-faq.php';
 require_once JLUXE_THEME_DIR . '/inc/ai-tickets.php';
 require_once JLUXE_THEME_DIR . '/inc/attribute-swatches.php';
 require_once JLUXE_THEME_DIR . '/inc/theme-settings.php';
+require_once JLUXE_THEME_DIR . '/inc/seo-geo.php';
 require_once JLUXE_THEME_DIR . '/inc/checkout-login.php';
 require_once JLUXE_THEME_DIR . '/inc/dsn-address-flow/dsn-address-flow.php';
 require_once JLUXE_THEME_DIR . '/inc/store-closure.php';
+require_once JLUXE_THEME_DIR . '/inc/mobile-app-api.php';
+require_once JLUXE_THEME_DIR . '/inc/ai-live-chat.php';
 require_once JLUXE_THEME_DIR . '/inc/storefront-personalization.php';
 require_once JLUXE_THEME_DIR . '/inc/stock-alert.php';
 require_once JLUXE_THEME_DIR . '/inc/announcement-bar.php';
@@ -815,6 +843,7 @@ require_once JLUXE_THEME_DIR . '/inc/invoice.php';
 if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
 	// These modules register only wp-admin screens and admin-post/wp_ajax handlers.
 	require_once JLUXE_THEME_DIR . '/inc/product-manager.php';
+	require_once JLUXE_THEME_DIR . '/inc/ai-product-writer.php';
 	require_once JLUXE_THEME_DIR . '/inc/site-diagnosis.php';
 }
 require_once JLUXE_THEME_DIR . '/inc/required-pages.php';
@@ -903,3 +932,11 @@ function jluxe_enqueue_storefront_utils(): void {
 	);
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_storefront_utils', 5 );
+
+/** Print optional editor-authored copy beneath custom informational templates. */
+function jluxe_render_info_page_editor_content(): void {
+	global $post;
+	if ( ! $post instanceof WP_Post || '' === trim( wp_strip_all_tags( (string) $post->post_content ) ) ) { return; }
+	$content = apply_filters( 'the_content', (string) $post->post_content );
+	echo '<section class="jluxe-info-page-editor-content mx-auto my-8 w-full max-w-[1000px] px-4" aria-label="محتوای تکمیلی صفحه"><div class="jluxe-panel rounded-2xl border border-border bg-surface p-5 md:p-8">' . $content . '</div></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+}
