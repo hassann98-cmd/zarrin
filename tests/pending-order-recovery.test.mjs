@@ -29,7 +29,9 @@ test("R107 payment template lets WooCommerce gateways remain selectable and keep
   assert.match(template, /woocommerce-pay-nonce/);
   assert.match(template, /woocommerce_pay_order_before_submit/);
   assert.match(template, /woocommerce_pay_order_after_submit/);
-  assert.match(template, /wc_get_template\( 'checkout\/payment-method\.php'/);
+  assert.match(template, /wc_get_template\( 'checkout\/payment-method\.php', array\( 'gateway' => \$gateway \) \)/);
+  assert.doesNotMatch(template, /<li class="wc_payment_method[^>]*jluxe-pending-pay-gateway/);
+  assert.match(template, /data-default-gateway=/);
   assert.doesNotMatch(template, /<button\b[^>]*name="woocommerce_pay"/);
   assert.match(template, /<input type="hidden" name="woocommerce_pay" value="1"/);
   assert.match(template, /data-value=/);
@@ -49,6 +51,9 @@ test("R107 vanilla UI supports countdown expiry, urgent warning, modal focus man
   assert.match(js, /event\.key === "Escape"/);
   assert.match(js, /event\.shiftKey/);
   assert.match(js, /fetch\(/);
+  assert.match(js, /initializeOrderPayGateways/);
+  assert.match(js, /review\.dataset\.defaultGateway/);
+  assert.match(js, /box\.hidden = radio !== selected/);
   assert.match(css, /prefers-reduced-motion:reduce/);
   assert.match(css, /min-height:44px/);
   assert.match(css, /is-urgent/);
@@ -70,4 +75,69 @@ test("R107 order actions, dashboard, cart, checkout and thank-you cover each pri
   assert.match(module, /add_action\( 'woocommerce_before_checkout_form', 'jluxe_pending_checkout_warning'/);
   assert.match(thankyou, /do_action\( 'woocommerce_thankyou', \$order->get_id\(\) \)/);
   assert.match(module, /add_action\( 'woocommerce_thankyou', 'jluxe_pending_thankyou_actions'/);
+});
+
+
+test("R108 expired pending orders remain cancellable and order-pay renders a useful expiry card", () => {
+  const module = read("inc/woocommerce/pending-order-recovery.php");
+  const checkoutFields = read("inc/woocommerce/checkout-fields.php");
+  const payTemplate = read("woocommerce/checkout/form-pay.php");
+  assert.match(module, /function jluxe_pending_order_is_expired\( \$order \): bool/);
+  const resolver = module.slice(module.indexOf("function jluxe_pending_order_resolve_request"), module.indexOf("function jluxe_cancel_unpaid_order_record"));
+  assert.match(resolver, /has_status\( array\( 'pending', 'failed' \) \) \|\| \(float\) \$order->get_total\(\) <= 0/);
+  assert.doesNotMatch(resolver, /needs_payment/);
+  const actionRenderer = module.slice(module.indexOf("function jluxe_render_pending_order_actions"), module.indexOf("function jluxe_pending_order_cancel_statuses"));
+  assert.doesNotMatch(actionRenderer, /needs_payment/);
+  assert.match(actionRenderer, /jluxe_cancel_and_restore_cart/);
+  assert.match(actionRenderer, /jluxe_cancel_unpaid_order/);
+  assert.match(checkoutFields, /if \( \$order->has_status\( array\( 'pending', 'failed' \) \) && function_exists\( 'jluxe_render_pending_order_actions'/);
+  assert.match(payTemplate, /jluxe_pending_order_is_expired\( \$order \)/);
+  assert.match(payTemplate, /مهلت پرداخت این سفارش به پایان رسیده است/);
+  assert.match(payTemplate, /لغو و بازگردانی کالاها به سبد خرید/);
+});
+
+test("R108 empty cart shows the private recovery banner once and checkout warning includes its timer", () => {
+  const emptyCart = read("woocommerce/cart/cart-empty.php");
+  const module = read("inc/woocommerce/pending-order-recovery.php");
+  assert.match(emptyCart, /do_action\( 'woocommerce_cart_is_empty' \)/);
+  assert.match(module, /add_action\( 'woocommerce_cart_is_empty', 'jluxe_pending_cart_banner'/);
+  assert.match(module, /add_action\( 'woocommerce_before_cart', 'jluxe_pending_cart_banner'/);
+  assert.match(module, /static \$rendered = false/);
+  const checkoutWarning = module.slice(module.indexOf("function jluxe_pending_checkout_warning"), module.indexOf("function jluxe_pending_dashboard_card"));
+  assert.match(checkoutWarning, /jluxe_pending_order_card_timer\( \$order \)/);
+});
+
+test("R108 dashboard uses one card wrapper and removes it cleanly after its final AJAX cancellation", () => {
+  const module = read("inc/woocommerce/pending-order-recovery.php");
+  const dashboard = module.slice(module.indexOf("function jluxe_pending_dashboard_card"), module.indexOf("function jluxe_pending_render_cancel_modal"));
+  const js = read("src/pending-order-recovery.js");
+  assert.match(dashboard, /data-jluxe-pending-dashboard/);
+  assert.match(dashboard, /jluxe_pending_render_order_banner\( \$orders\[0\], false, false, false \)/);
+  assert.doesNotMatch(dashboard, /jluxe_pending_render_order_banner\( \$orders\[0\] \)/);
+  assert.match(js, /dashboard && !dashboard\.querySelector\("details"\)/);
+});
+
+test("R108 only simple cancellation preserves checkout; restoring always redirects to cart and thank-you hides duplicate owner retry", () => {
+  const js = read("src/pending-order-recovery.js");
+  const module = read("inc/woocommerce/pending-order-recovery.php");
+  const thankyou = read("woocommerce/checkout/thankyou.php");
+  const restore = module.slice(module.indexOf("function jluxe_cancel_and_restore_cart"), module.indexOf("foreach ( array( 'admin_post_jluxe_cancel_unpaid_order'"));
+  assert.match(js, /requestAction === "jluxe_cancel_unpaid_order" && form\.dataset\.preserveForm/);
+  assert.match(js, /else data\.delete\("preserve_form"\)/);
+  assert.match(restore, /'redirect' => wc_get_cart_url\(\)/);
+  assert.doesNotMatch(restore, /preserve_form/);
+  assert.match(thankyou, /jluxe_pending_recovery_enabled\(\).*is_user_logged_in\(\).*get_customer_id\(\)/s);
+});
+
+test("R108 custom layout classes are emitted by the production CSS build without the missing Tailwind utilities", () => {
+  const template = read("woocommerce/checkout/form-pay.php");
+  const module = read("inc/woocommerce/pending-order-recovery.php");
+  const manifest = JSON.parse(read("assets/compiled/manifest.json"));
+  const cssPath = manifest["src/styles/pending-order-recovery.css"].file;
+  const builtCss = read(`assets/compiled/${cssPath}`);
+  assert.doesNotMatch(`${template}\n${module}`, /amber-[a-z0-9-]+|sm:min-w-\[210px\]|lg:grid-cols-\[minmax\(0,1fr\)_340px\]/);
+  assert.match(builtCss, /\.jluxe-pending-pay-layout\{[^}]*display:grid/);
+  assert.match(builtCss, /grid-template-columns:minmax\(0,1fr\) 340px/);
+  assert.match(builtCss, /min-width:210px/);
+  assert.match(builtCss, /\.jluxe-pending-badge/);
 });

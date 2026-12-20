@@ -81,7 +81,7 @@ test('1.8.94 keeps purchase siblings and reference variation options visually un
   assert.match(css, /@media \(max-width: 767\.98px\) \{[\s\S]*?body\.single-product:not\(\.jluxe-design-neumorphism\) \.jluxe-product-reference \.reference-mobile-variation-options\s*\{\s*background: transparent !important;\s*border: 0 !important;\s*box-shadow: none !important;\s*padding: 0 !important;/);
 });
 
-test('1.8.107 retains variation safety, product UI, and current release metadata', () => {
+test('1.8.108 retains variation safety, product UI, and current release metadata', () => {
   const frontend = read('inc/woocommerce/product-single.php');
   const classic = read('woocommerce/content-single-product-classic.php');
   const reference = read('woocommerce/content-single-product-reference.php');
@@ -117,9 +117,9 @@ test('1.8.107 retains variation safety, product UI, and current release metadata
   assert.match(css, /:is\(\[hidden\], \.cp3-pill\.is-disabled, \.jluxe-swatch-disabled\)\s*\{\s*display:\s*none\s*!important;/);
   assert.match(product, /\$jluxe_mobile_stock_status\['state'\].*\$jluxe_has_initial_variation/s);
   assert.match(product, /! \$jluxe_is_variable && '' !== trim\( \(string\) \$product->get_price_html\(\) \)/);
-  assert.match(style, /^Version: 1\.8\.107$/m);
-  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.107\*\*/);
-  assert.match(css, /--jluxe-product-route-release: \"1\.8\.107\"/, 'the product route CSS release token matches this release');
+  assert.match(style, /^Version: 1\.8\.108$/m);
+  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.108\*\*/);
+  assert.match(css, /--jluxe-product-route-release: \"1\.8\.108\"/, 'the product route CSS release token matches this release');
   assert.match(responsiveImages, /add_filter\( 'wp_img_tag_add_auto_sizes', '__return_false' \);/);
   assert.match(js, /mobileAddButton\.hidden = unavailable/);
   assert.match(js, /mobileOutButton\.hidden = !unavailable/);
@@ -142,9 +142,9 @@ test('1.8.107 retains variation safety, product UI, and current release metadata
     assert.match(source, /scrollIntoView\( \{ behavior: 'smooth'/);
     assert.match(source, /is-open \.cp3-descfade\{position:static;height:auto;margin-top:16px;background:none;padding:0/);
   }
-  assert.equal(pkg.version, '1.8.107');
-  assert.equal(lock.version, '1.8.107');
-  assert.equal(lock.packages[''].version, '1.8.107');
+  assert.equal(pkg.version, '1.8.108');
+  assert.equal(lock.version, '1.8.108');
+  assert.equal(lock.packages[''].version, '1.8.108');
 });
 
 test('1.8.84 product description images keep their HTML medium width', () => {

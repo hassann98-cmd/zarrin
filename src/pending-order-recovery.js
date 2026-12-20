@@ -36,8 +36,10 @@ async function submitAjax(form, actionOverride = "") {
   const actionField = data.get("action");
   const action = actionOverride || actionField;
   if (!action) return;
-  data.set("action", action.replace(/^wp_ajax_/, ""));
-  if (form.dataset.preserveForm) data.set("preserve_form", "1");
+  const requestAction = action.replace(/^wp_ajax_/, "");
+  data.set("action", requestAction);
+  if (requestAction === "jluxe_cancel_unpaid_order" && form.dataset.preserveForm) data.set("preserve_form", "1");
+  else data.delete("preserve_form");
   const buttons = [...form.querySelectorAll("button[type='submit']")];
   buttons.forEach((button) => { button.disabled = true; button.setAttribute("aria-busy", "true"); });
   try {
@@ -57,7 +59,12 @@ async function submitAjax(form, actionOverride = "") {
     else if (result.order_id) {
       const card = form.closest("[data-jluxe-pending-order]") || form.closest(".jluxe-pending-order-action-box");
       if (card) card.classList.add("is-dismissing");
-      window.setTimeout(() => { if (card?.isConnected) card.remove(); }, 260);
+      window.setTimeout(() => {
+        if (!card?.isConnected) return;
+        const dashboard = card.closest("[data-jluxe-pending-dashboard]");
+        card.remove();
+        if (dashboard && !dashboard.querySelector("details")) dashboard.remove();
+      }, 260);
     }
   } catch (error) {
     announce(error instanceof Error ? error.message : "ارتباط برقرار نشد؛ دوباره تلاش کنید.");
@@ -86,7 +93,6 @@ document.addEventListener("click", (event) => {
   if (!choice || !sourceForm) return;
   const action = choice.dataset.jluxeModalChoice === "restore" ? "jluxe_cancel_and_restore_cart" : "jluxe_cancel_unpaid_order";
   const form = sourceForm;
-  if (form.dataset.preserveForm) form.dataset.preserveForm = "1";
   closeModal();
   submitAjax(form, action);
 });
@@ -102,6 +108,36 @@ document.addEventListener("keydown", (event) => {
   if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 });
+
+function initializeOrderPayGateways() {
+  const review = document.querySelector("#order_review");
+  if (!review) return;
+  const radios = [...review.querySelectorAll('input[name="payment_method"]')];
+  if (!radios.length) return;
+
+  const syncPaymentBoxes = () => {
+    const selected = radios.find((radio) => radio.checked);
+    radios.forEach((radio) => {
+      const row = radio.closest("li") || radio.parentElement;
+      const box = row?.querySelector(".payment_box");
+      row?.classList.toggle("is-selected", radio.checked);
+      if (!box) return;
+      box.hidden = radio !== selected;
+      box.style.display = radio === selected ? "block" : "none";
+    });
+  };
+
+  radios.forEach((radio) => radio.addEventListener("change", syncPaymentBoxes));
+  if (!radios.some((radio) => radio.checked)) {
+    const preferred = radios.find((radio) => radio.value === review.dataset.defaultGateway) || radios[0];
+    preferred.checked = true;
+    preferred.dispatchEvent(new Event("change", { bubbles: true }));
+  } else {
+    syncPaymentBoxes();
+  }
+}
+
+initializeOrderPayGateways();
 
 function updateTimers() {
   const now = Math.floor(Date.now() / 1000);

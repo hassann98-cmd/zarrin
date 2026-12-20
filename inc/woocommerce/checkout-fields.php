@@ -1784,7 +1784,7 @@ function jluxe_remove_empty_cart_default_message(): void {
 function jluxe_render_customer_order_actions( $order, bool $inside_card = true ): void {
 	if ( ! $order instanceof WC_Order || get_current_user_id() < 1 ||
 		(int) $order->get_customer_id() !== get_current_user_id() ) { return; }
-	if ( $order->needs_payment() && $order->has_status( array( 'pending', 'failed' ) ) && function_exists( 'jluxe_render_pending_order_actions' ) && function_exists( 'jluxe_pending_recovery_enabled' ) && jluxe_pending_recovery_enabled() ) {
+	if ( $order->has_status( array( 'pending', 'failed' ) ) && function_exists( 'jluxe_render_pending_order_actions' ) && function_exists( 'jluxe_pending_recovery_enabled' ) && jluxe_pending_recovery_enabled() ) {
 		echo '<div class="jluxe-pending-order-action-box' . ( $inside_card ? ' px-4 pb-4' : '' ) . '">';
 		jluxe_pending_order_card_timer( $order );
 		jluxe_render_pending_order_actions( $order, false );

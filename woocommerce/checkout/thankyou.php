@@ -89,7 +89,7 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				}
 				?>
 				<div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-					<?php if ( $order->needs_payment() && ! $order->has_status( 'cancelled' ) ) : ?>
+					<?php if ( $order->needs_payment() && ! $order->has_status( 'cancelled' ) && !( function_exists( 'jluxe_pending_recovery_enabled' ) && jluxe_pending_recovery_enabled() && is_user_logged_in() && (int) $order->get_customer_id() === get_current_user_id() ) ) : ?>
 						<a href="<?php echo esc_url( $order->get_checkout_payment_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-6 text-button text-primary-foreground sm:w-auto">تلاش مجدد برای پرداخت</a>
 					<?php endif; ?>
 					<a href="<?php echo esc_url( wc_get_cart_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg border border-border px-6 text-button text-foreground sm:w-auto">بازگشت به سبد خرید</a>

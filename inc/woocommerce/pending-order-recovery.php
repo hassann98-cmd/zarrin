@@ -76,6 +76,11 @@ function jluxe_pending_order_expiry( $order ): int {
 	return $created && method_exists( $created, 'getTimestamp' ) ? (int) $created->getTimestamp() + jluxe_pending_recovery_hold_minutes() * MINUTE_IN_SECONDS : 0;
 }
 
+function jluxe_pending_order_is_expired( $order ): bool {
+	$expires = jluxe_pending_order_expiry( $order );
+	return $expires > 0 && $expires <= time();
+}
+
 function jluxe_pending_order_action_nonce( int $order_id ): string {
 	return wp_create_nonce( 'jluxe_unpaid_order_' . $order_id );
 }
@@ -114,7 +119,7 @@ function jluxe_pending_order_card_timer( $order ): void {
  * the private-context vanilla script enhances it to an AJAX interaction.
  */
 function jluxe_render_pending_order_actions( $order, bool $inside_card = true ): void {
-	if ( ! $order instanceof WC_Order || ! $order->needs_payment() || ! $order->has_status( array( 'pending', 'failed' ) ) || (int) $order->get_customer_id() !== get_current_user_id() ) {
+	if ( ! $order instanceof WC_Order || ! $order->has_status( array( 'pending', 'failed' ) ) || (int) $order->get_customer_id() !== get_current_user_id() ) {
 		return;
 	}
 	$wrap = $inside_card ? 'jluxe-pending-order-actions flex flex-col gap-2 px-4 pb-4 sm:flex-row' : 'jluxe-pending-order-actions flex flex-col gap-2 sm:flex-row';
@@ -124,7 +129,8 @@ function jluxe_render_pending_order_actions( $order, bool $inside_card = true ):
 		echo '<a class="jluxe-pending-button jluxe-pending-button--primary" data-jluxe-pay-link href="' . esc_url( $order->get_checkout_payment_url() ) . '">پرداخت سفارش</a>';
 		jluxe_pending_order_form( $order, 'jluxe_cancel_and_restore_cart', 'لغو و بازگردانی به سبد', 'jluxe-pending-button jluxe-pending-button--secondary', array( 'data-jluxe-action-form' => 'restore' ) );
 	} else {
-		echo '<span class="jluxe-pending-expired">مهلت پرداخت این سفارش به پایان رسید</span><a class="jluxe-pending-button jluxe-pending-button--secondary" href="' . esc_url( wc_get_cart_url() ) . '">بازگشت به سبد / ثبت سفارش جدید</a>';
+		echo '<span class="jluxe-pending-expired">مهلت پرداخت این سفارش به پایان رسید</span>';
+		jluxe_pending_order_form( $order, 'jluxe_cancel_and_restore_cart', 'لغو و بازگردانی به سبد', 'jluxe-pending-button jluxe-pending-button--secondary', array( 'data-jluxe-action-form' => 'restore' ) );
 	}
 	jluxe_pending_order_form( $order, 'jluxe_cancel_unpaid_order', 'لغو سفارش', 'jluxe-pending-button jluxe-pending-button--danger', array( 'data-jluxe-cancel-form' => '1' ) );
 	echo '</div>';
@@ -153,7 +159,7 @@ function jluxe_pending_order_resolve_request( bool $ajax = false ) {
 	if ( ! $order instanceof WC_Order || (int) $order->get_customer_id() !== $user_id ) {
 		return new WP_Error( 'forbidden', 'به این سفارش دسترسی ندارید.', array( 'status' => 403 ) );
 	}
-	if ( ! $order->has_status( array( 'pending', 'failed' ) ) || ! $order->needs_payment() ) {
+	if ( ! $order->has_status( array( 'pending', 'failed' ) ) || (float) $order->get_total() <= 0 ) {
 		return new WP_Error( 'invalid_status', 'این سفارش دیگر قابل لغو یا پرداخت نیست.', array( 'status' => 400 ) );
 	}
 	return $order;
@@ -279,8 +285,8 @@ function jluxe_cancel_and_restore_cart(): void {
 			wc_add_notice( sprintf( 'تعداد «%s» مطابق موجودی فعلی کاهش یافت.', $name ), 'notice' );
 		}
 	}
-	$preserve = ! empty( $_REQUEST['preserve_form'] );
-	jluxe_pending_order_request_response( true, $message, 200, array( 'redirect' => $preserve ? '' : wc_get_cart_url(), 'unavailable' => $unavailable, 'adjusted' => $adjusted ) );
+	$_REQUEST['return_to'] = wc_get_cart_url();
+	jluxe_pending_order_request_response( true, $message, 200, array( 'redirect' => wc_get_cart_url(), 'unavailable' => $unavailable, 'adjusted' => $adjusted ) );
 }
 foreach ( array( 'admin_post_jluxe_cancel_unpaid_order', 'wp_ajax_jluxe_cancel_unpaid_order' ) as $hook ) {
 	add_action( $hook, 'jluxe_cancel_unpaid_order' );
@@ -304,15 +310,19 @@ function jluxe_pending_recovery_context_is_private(): bool {
 	return ( function_exists( 'is_cart' ) && is_cart() ) || ( function_exists( 'is_checkout' ) && is_checkout() ) || ( function_exists( 'is_account_page' ) && is_account_page() );
 }
 
-function jluxe_pending_render_order_banner( $entry, bool $compact = false ): void {
+function jluxe_pending_render_order_banner( $entry, bool $compact = false, bool $wrap_section = true, bool $show_title = true ): void {
 	$order = $entry['order'] ?? null;
 	if ( ! $order instanceof WC_Order ) {
 		return;
 	}
 	$items = $order->get_items( 'line_item' );
 	$limit = $compact ? 3 : 4;
-	echo '<section class="jluxe-pending-banner rounded-2xl border border-amber-200 bg-gradient-to-l from-amber-50/80 to-surface p-4 sm:p-5" data-jluxe-pending-order data-order-id="' . esc_attr( (string) $order->get_id() ) . '">';
-	echo '<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="jluxe-pending-banner__icon" aria-hidden="true">◷</span><h2 class="text-small font-bold text-foreground">سفارش در انتظار پرداخت</h2><span class="rounded-full bg-amber-100 px-2.5 py-1 text-caption font-bold text-amber-800">#' . esc_html( jluxe_fa_digits( $order->get_order_number() ) ) . '</span></div><p class="mt-2 text-caption text-text-secondary">مبلغ سفارش: <strong class="text-foreground">' . wp_kses_post( $order->get_formatted_order_total() ) . '</strong></p>';
+	$container = $wrap_section ? 'section' : 'div';
+	$classes = $wrap_section ? 'jluxe-pending-banner' : 'jluxe-pending-banner__content';
+	echo '<' . $container . ' class="' . esc_attr( $classes ) . '" data-jluxe-pending-order data-order-id="' . esc_attr( (string) $order->get_id() ) . '">';
+	echo '<div class="jluxe-pending-banner__body"><div class="jluxe-pending-banner__main"><div class="jluxe-pending-banner__heading"><span class="jluxe-pending-banner__icon" aria-hidden="true">◷</span>';
+	if ( $show_title ) echo '<h2 class="text-small font-bold text-foreground">سفارش در انتظار پرداخت</h2>';
+	echo '<span class="jluxe-pending-badge">#' . esc_html( jluxe_fa_digits( $order->get_order_number() ) ) . '</span></div><p class="mt-2 text-caption text-text-secondary">مبلغ سفارش: <strong class="text-foreground">' . wp_kses_post( $order->get_formatted_order_total() ) . '</strong></p>';
 	if ( $items ) {
 		echo '<div class="jluxe-pending-thumbnails mt-3" aria-label="اقلام سفارش">';
 		$count = 0;
@@ -328,34 +338,39 @@ function jluxe_pending_render_order_banner( $entry, bool $compact = false ): voi
 		echo '</div>';
 	}
 	jluxe_pending_order_card_timer( $order );
-	echo '</div><div class="flex flex-col gap-2 sm:min-w-[210px]">';
+	echo '</div><div class="jluxe-pending-banner__actions">';
 	if ( (int) $entry['expires_timestamp'] > time() ) echo '<a class="jluxe-pending-button jluxe-pending-button--primary" data-jluxe-pay-link href="' . esc_url( $order->get_checkout_payment_url() ) . '">ادامه و پرداخت سفارش</a>';
 	jluxe_pending_order_form( $order, 'jluxe_cancel_and_restore_cart', 'لغو و انتقال به سبد', 'jluxe-pending-button jluxe-pending-button--secondary', array( 'data-jluxe-action-form' => 'restore' ) );
 	jluxe_pending_order_form( $order, 'jluxe_cancel_unpaid_order', 'لغو سفارش', 'jluxe-pending-button jluxe-pending-button--danger', array( 'data-jluxe-cancel-form' => '1' ) );
-	echo '</div></div></section>';
+	echo '</div></div></' . $container . '>';
 }
 
 function jluxe_pending_cart_banner(): void {
-	if ( ! jluxe_pending_recovery_enabled() || ! jluxe_pending_recovery_context_is_private() || ! function_exists( 'is_cart' ) || ! is_cart() || ! is_user_logged_in() ) {
+	static $rendered = false;
+	if ( $rendered || ! jluxe_pending_recovery_enabled() || ! jluxe_pending_recovery_context_is_private() || ! function_exists( 'is_cart' ) || ! is_cart() || ! is_user_logged_in() ) {
 		return;
 	}
 	$orders = jluxe_get_customer_unpaid_orders( get_current_user_id(), 1 );
 	if ( $orders ) {
+		$rendered = true;
 		echo '<div class="mx-auto mb-5 w-full max-w-[1320px] px-3 md:px-4">';
 		jluxe_pending_render_order_banner( $orders[0], true );
 		echo '</div>';
 	}
 }
 add_action( 'woocommerce_before_cart', 'jluxe_pending_cart_banner', 5 );
+add_action( 'woocommerce_cart_is_empty', 'jluxe_pending_cart_banner', 5 );
 
 function jluxe_pending_checkout_warning(): void {
 	if ( ! jluxe_pending_recovery_enabled() || ! jluxe_pending_recovery_context_is_private() || ! function_exists( 'is_checkout' ) || ! is_checkout() || ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) || ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'order-pay' ) ) || ! is_user_logged_in() ) {
 		return;
 	}
 	$orders = jluxe_get_customer_unpaid_orders( get_current_user_id(), 1 );
-	if ( ! $orders || ! $orders[0]['order']->has_status( 'pending' ) ) return;
+	if ( ! $orders || ! $orders[0]['order']->has_status( array( 'pending', 'failed' ) ) ) return;
 	$order = $orders[0]['order'];
-	echo '<div class="mx-auto mb-5 max-w-[1320px] px-3 md:px-4"><section class="jluxe-pending-banner jluxe-pending-banner--checkout rounded-2xl border border-amber-200 bg-amber-50/70 p-4" data-jluxe-preserve-checkout><h2 class="text-small font-bold text-foreground">سفارش پرداخت‌نشدهٔ شما</h2><p class="mt-2 text-caption text-text-secondary">شما یک سفارش پرداخت‌نشده (#' . esc_html( jluxe_fa_digits( $order->get_order_number() ) ) . ') به مبلغ ' . wp_kses_post( $order->get_formatted_order_total() ) . ' دارید. برای جلوگیری از ثبت سفارش تکراری، می‌توانید همین سفارش را پرداخت کنید یا ابتدا آن را لغو کنید.</p><div class="mt-3 flex flex-col gap-2 sm:flex-row"><a class="jluxe-pending-button jluxe-pending-button--primary" href="' . esc_url( $order->get_checkout_payment_url() ) . '">پرداخت سفارش قبلی</a>';
+	echo '<div class="mx-auto mb-5 max-w-[1320px] px-3 md:px-4"><section class="jluxe-pending-banner jluxe-pending-banner--checkout p-4" data-jluxe-preserve-checkout><h2 class="text-small font-bold text-foreground">سفارش پرداخت‌نشدهٔ شما</h2><p class="mt-2 text-caption text-text-secondary">شما یک سفارش پرداخت‌نشده (#' . esc_html( jluxe_fa_digits( $order->get_order_number() ) ) . ') به مبلغ ' . wp_kses_post( $order->get_formatted_order_total() ) . ' دارید. برای جلوگیری از ثبت سفارش تکراری، می‌توانید همین سفارش را پرداخت کنید یا ابتدا آن را لغو کنید.</p>';
+	jluxe_pending_order_card_timer( $order );
+	echo '<div class="mt-3 flex flex-col gap-2 sm:flex-row"><a class="jluxe-pending-button jluxe-pending-button--primary" href="' . esc_url( $order->get_checkout_payment_url() ) . '">پرداخت سفارش قبلی</a>';
 	jluxe_pending_order_form( $order, 'jluxe_cancel_unpaid_order', 'لغو سفارش قبلی و ادامه ثبت جدید', 'jluxe-pending-button jluxe-pending-button--secondary', array( 'data-jluxe-cancel-form' => '1', 'data-preserve-form' => '1' ) );
 	echo '</div></section></div>';
 }
@@ -365,8 +380,8 @@ function jluxe_pending_dashboard_card(): void {
 	if ( ! jluxe_pending_recovery_enabled() || ! is_user_logged_in() ) return;
 	$orders = jluxe_get_customer_unpaid_orders( get_current_user_id(), 3 );
 	if ( ! $orders ) return;
-	echo '<section class="jluxe-pending-banner rounded-2xl border border-amber-200 bg-gradient-to-l from-amber-50/80 to-surface p-4 sm:p-5"><h2 class="mb-3 text-small font-bold text-foreground">سفارش در انتظار پرداخت</h2>';
-	jluxe_pending_render_order_banner( $orders[0] );
+	echo '<section class="jluxe-pending-banner jluxe-pending-dashboard" data-jluxe-pending-dashboard><h2 class="jluxe-pending-dashboard__title">سفارش در انتظار پرداخت</h2>';
+	jluxe_pending_render_order_banner( $orders[0], false, false, false );
 	if ( count( $orders ) > 1 ) {
 		echo '<details class="mt-3 rounded-xl border border-border bg-surface p-3"><summary class="cursor-pointer text-caption font-bold text-primary">' . esc_html( jluxe_fa_digits( (string) ( count( $orders ) - 1 ) ) ) . ' سفارش پرداخت‌نشدهٔ دیگر</summary><div class="mt-3 flex flex-col gap-2">';
 		foreach ( array_slice( $orders, 1 ) as $entry ) {
@@ -400,8 +415,8 @@ add_action( 'wp_footer', 'jluxe_pending_render_cancel_modal', 40 );
 function jluxe_pending_thankyou_actions( $order_id ): void {
 	if ( ! jluxe_pending_recovery_enabled() || ! is_user_logged_in() ) return;
 	$order = wc_get_order( absint( $order_id ) );
-	if ( ! $order instanceof WC_Order || (int) $order->get_customer_id() !== get_current_user_id() || ! $order->needs_payment() || ! $order->has_status( array( 'pending', 'failed' ) ) ) return;
-	echo '<section class="jluxe-pending-thankyou rounded-2xl border border-amber-200 bg-amber-50/70 p-4"><h2 class="text-small font-bold text-foreground">پرداخت سفارش تکمیل نشده است</h2><div class="mt-3">';
+	if ( ! $order instanceof WC_Order || (int) $order->get_customer_id() !== get_current_user_id() || ! $order->has_status( array( 'pending', 'failed' ) ) ) return;
+	echo '<section class="jluxe-pending-thankyou jluxe-pending-banner"><h2 class="text-small font-bold text-foreground">پرداخت سفارش تکمیل نشده است</h2><div class="mt-3">';
 	jluxe_pending_order_card_timer( $order );
 	jluxe_render_pending_order_actions( $order, false );
 	echo '</div></section>';
