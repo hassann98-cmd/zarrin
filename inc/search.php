@@ -3,7 +3,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLUXE_SEARCH_INDEX_TRANSIENT = 'jluxe_search_catalog_index_v1';
-const JLUXE_SEARCH_TYPO_TRANSIENT = 'jluxe_search_typo_dictionary_v1';
+const JLUXE_SEARCH_TYPO_TRANSIENT = 'jluxe_search_typo_dictionary_v2';
 const JLUXE_SEARCH_INDEX_LIMIT = 4000;
 const JLUXE_SEARCH_FALLBACK_LIMIT = 300;
 
@@ -102,7 +102,29 @@ function jluxe_search_max_edit_distance( string $token ): int {
 	$length = jluxe_strlen( $token ); return $length < 3 ? 0 : ( $length < 6 ? 1 : 2 );
 }
 
-function jluxe_search_term_cache_key( string $taxonomy ): string { return 'jluxe_search_terms_v3_' . md5( $taxonomy ); }
+function jluxe_search_term_cache_key( string $taxonomy ): string { return 'jluxe_search_terms_v4_' . md5( $taxonomy ); }
+
+function jluxe_search_cached_taxonomy_terms( string $taxonomy ): array {
+	$cache_key = jluxe_search_term_cache_key( $taxonomy );
+	$cached = get_transient( $cache_key );
+	if ( is_array( $cached ) ) return $cached;
+	$terms = get_terms( array( 'taxonomy'=>$taxonomy, 'hide_empty'=>true, 'number'=>0 ) );
+	if ( is_wp_error( $terms ) || ! is_array( $terms ) ) return array();
+	$terms = array_values( array_filter( $terms, static fn( $term ) => is_object( $term ) && isset( $term->term_id, $term->name ) ) );
+	set_transient( $cache_key, $terms, 6 * HOUR_IN_SECONDS );
+	return $terms;
+}
+
+function jluxe_search_taxonomy_term_score( string $name, array $tokens ): int {
+	$score = 0; $term_tokens = jluxe_search_tokens( $name );
+	foreach ( $tokens as $token ) foreach ( $term_tokens as $candidate ) {
+		if ( $token === $candidate ) $score += 100;
+		elseif ( jluxe_search_stem_token( $token ) === jluxe_search_stem_token( $candidate ) ) $score += 85;
+		elseif ( 0 === strpos( $candidate, $token ) && jluxe_strlen( $token ) > 2 ) $score += 78;
+		elseif ( false !== strpos( $candidate, $token ) && jluxe_strlen( $token ) > 3 ) $score += 68;
+	}
+	return $score;
+}
 
 function jluxe_search_flatten_values( $value ): array {
 	$out = array();
@@ -135,7 +157,13 @@ function jluxe_search_db_rows( string $sql, array $params = array() ): array {
 function jluxe_search_fetch_records( array $posts ): array {
 	global $wpdb;
 	if ( empty( $posts ) ) return array();
-	$ids = array_values( array_unique( array_filter( array_map( 'absint', $posts ) ) ) );
+	$ids = array_values(
+		array_unique(
+			array_filter(
+				array_map( static fn( $row ) => is_array( $row ) ? absint( $row['id'] ?? 0 ) : jluxe_search_post_id( $row ), $posts )
+			)
+		)
+	);
 	if ( ! $ids ) return array();
 	$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 	$terms = jluxe_search_db_rows(
@@ -145,7 +173,7 @@ function jluxe_search_fetch_records( array $posts ): array {
 	$terms_by_product = array();
 	foreach ( $terms as $term ) $terms_by_product[(int)$term['object_id']][] = $term;
 	$meta_rows = jluxe_search_db_rows(
-		"SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id IN ($placeholders) AND meta_key IN ('_sku','_jluxe_product_mpn','_mpn','mpn','_jluxe_product_gtin','_gtin','_global_unique_id','_wpm_gtin_code','_barcode','_product_attributes','_jluxe_product_advanced_attributes','_yoast_wpseo_metadesc','_rank_math_description','_stock_status','_total_sales')",
+		"SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id IN ($placeholders) AND meta_key IN ('_sku','_jluxe_product_mpn','_mpn','mpn','_jluxe_product_gtin','_gtin','_global_unique_id','_wpm_gtin_code','_barcode','_product_attributes','_jluxe_product_advanced_attributes','_stock_status','_total_sales')",
 		$ids
 	);
 	$meta_by_product = array();
@@ -161,6 +189,10 @@ function jluxe_search_fetch_records( array $posts ): array {
 	}
 	$out = array();
 	foreach ( $posts as $post ) {
+		if ( ! is_array( $post ) ) {
+			$source_post = $post;
+			$post = array( 'id'=>jluxe_search_post_id( $source_post ), 'post_title'=>(string) ( $source_post->post_title ?? '' ), 'stock_status'=>(string) ( $source_post->stock_status ?? '' ), 'sku'=>(string) ( $source_post->sku ?? '' ), 'total_sales'=>(int) ( $source_post->total_sales ?? 0 ) );
+		}
 		$id = (int) $post['id']; $meta = $meta_by_product[$id] ?? array(); $names = array(); $brand_ids = array(); $cat_ids = array();
 		foreach ( $terms_by_product[$id] ?? array() as $term ) {
 			$names[] = (string) $term['name'];
@@ -168,20 +200,27 @@ function jluxe_search_fetch_records( array $posts ): array {
 			if ( 'product_cat' === $term['taxonomy'] ) $cat_ids[] = (int) $term['term_id'];
 		}
 		$attributes = array_merge( jluxe_search_flatten_values( $meta['_product_attributes'] ?? array() ), jluxe_search_flatten_values( $meta['_jluxe_product_advanced_attributes'] ?? array() ) );
-		$meta_text = implode( ' ', array_merge( $names, $attributes, array( (string) ( $post['post_content'] ?? '' ), (string) ( $meta['_yoast_wpseo_metadesc'] ?? '' ), (string) ( $meta['_rank_math_description'] ?? '' ) ) ) );
+		$meta_text = implode( ' ', array_merge( $names, $attributes ) );
+		$meta_tokens = array_slice( jluxe_search_tokens( $meta_text ), 0, 40 );
+		$meta_text = implode( ' ', $meta_tokens );
+		$title_tokens = jluxe_search_tokens( $title = (string) $post['post_title'] );
+		$title_stems = array_map( 'jluxe_search_stem_token', $title_tokens );
+		$meta_stems = array_map( 'jluxe_search_stem_token', $meta_tokens );
 		$mpn = ''; foreach ( array( '_jluxe_product_mpn', '_mpn', 'mpn' ) as $key ) if ( ! empty( $meta[$key] ) ) { $mpn = (string) $meta[$key]; break; }
 		$gtin = ''; foreach ( array( '_jluxe_product_gtin', '_gtin', '_global_unique_id', '_wpm_gtin_code', '_barcode' ) as $key ) if ( ! empty( $meta[$key] ) ) { $gtin = (string) $meta[$key]; break; }
 		$stock_status = (string) ( ! empty( $post['stock_status'] ) ? $post['stock_status'] : ( $meta['_stock_status'] ?? 'instock' ) );
 		$sku_value = ! empty( $post['sku'] ) ? (string) $post['sku'] : (string) ( $meta['_sku'] ?? '' );
 		$in_stock = 'outofstock' !== $stock_status;
 		if ( array_key_exists( $id, $variation_stock ) ) $in_stock = $variation_stock[$id];
-		$title = (string) $post['post_title'];
 		$out[] = array(
 			'id' => $id,
 			'title_norm' => jluxe_normalize_persian_query( $title ),
 			'title_compact' => jluxe_search_compact( $title ),
-			'title_tokens' => jluxe_search_tokens( $title ),
+			'title_tokens' => $title_tokens,
+			'title_stems' => $title_stems,
 			'meta_norm' => jluxe_normalize_persian_query( $meta_text ),
+			'meta_tokens' => $meta_tokens,
+			'meta_stems' => $meta_stems,
 			'sku_norm' => jluxe_search_compact_index_field( $sku_value ),
 			'mpn_norm' => jluxe_search_compact_index_field( $mpn ),
 			'gtin_norm' => jluxe_search_compact_index_field( $gtin ),
@@ -198,9 +237,15 @@ function jluxe_search_catalog_index(): array {
 	if ( array_key_exists( 'jluxe_search_catalog_index_runtime', $GLOBALS ) ) return (array) $GLOBALS['jluxe_search_catalog_index_runtime'];
 	$cached = get_transient( JLUXE_SEARCH_INDEX_TRANSIENT );
 	if ( is_array( $cached ) ) {
-		$GLOBALS['jluxe_search_catalog_index_runtime'] = $cached;
-		$GLOBALS['jluxe_search_catalog_index_large'] = false;
-		return $cached;
+		$schema_valid = true;
+		foreach ( $cached as $record ) if ( ! is_array( $record ) || ! array_key_exists( 'title_stems', $record ) || ! array_key_exists( 'meta_tokens', $record ) || array_key_exists( 'post_content', $record ) ) { $schema_valid = false; break; }
+		if ( $schema_valid ) {
+			$GLOBALS['jluxe_search_catalog_index_runtime'] = $cached;
+			$GLOBALS['jluxe_search_catalog_index_large'] = false;
+			return $cached;
+		}
+		// Expire the 1.8.105 cache shape, which included raw post_content and no precomputed tokens.
+		delete_transient( JLUXE_SEARCH_INDEX_TRANSIENT );
 	}
 	global $wpdb;
 	$visible_sql = jluxe_search_index_visibility_sql();
@@ -217,7 +262,7 @@ function jluxe_search_catalog_index(): array {
 		? "COALESCE(l.sku,'') AS sku, COALESCE(l.stock_status,'') AS stock_status, COALESCE(l.total_sales,0) AS total_sales"
 		: "'' AS sku, '' AS stock_status, 0 AS total_sales";
 	$rows = jluxe_search_db_rows(
-		"SELECT p.ID AS id, p.post_title, LEFT(p.post_content,1000) AS post_content, $lookup_fields FROM {$wpdb->posts} p $lookup_join WHERE p.post_type = %s AND p.post_status = %s AND $visible_sql ORDER BY p.ID DESC LIMIT " . ( JLUXE_SEARCH_INDEX_LIMIT + 1 ),
+		"SELECT p.ID AS id, p.post_title, $lookup_fields FROM {$wpdb->posts} p $lookup_join WHERE p.post_type = %s AND p.post_status = %s AND $visible_sql ORDER BY p.ID DESC LIMIT " . ( JLUXE_SEARCH_INDEX_LIMIT + 1 ),
 		array( 'product', 'publish' )
 	);
 	if ( count( $rows ) > JLUXE_SEARCH_INDEX_LIMIT ) {
@@ -244,9 +289,9 @@ function jluxe_search_fallback_records( string $raw_term ): array {
 		foreach ( jluxe_search_letter_variants( $token ) as $letter_variant ) $variants = array_merge( $variants, array( $letter_variant ), jluxe_search_digit_variants( $letter_variant ) );
 		$likes = array_values( array_unique( array_map( static fn( $variant ) => '%' . jluxe_search_like_escape( $variant ) . '%', $variants ) ) );
 		$title_clauses = array();
-		foreach ( $likes as $like ) { $title_clauses[] = '(p.post_title LIKE %s OR p.post_content LIKE %s)'; $params[] = $like; $params[] = $like; }
+		foreach ( $likes as $like ) { $title_clauses[] = 'p.post_title LIKE %s'; $params[] = $like; }
 		$conditions[] = '(' . implode( ' OR ', $title_clauses ) . ')';
-		foreach ( array( '_sku', '_jluxe_product_mpn', '_mpn', 'mpn', '_jluxe_product_gtin', '_gtin', '_global_unique_id', '_wpm_gtin_code', '_barcode', '_product_attributes', '_jluxe_product_advanced_attributes', '_yoast_wpseo_metadesc', '_rank_math_description' ) as $meta_key ) {
+		foreach ( array( '_sku', '_jluxe_product_mpn', '_mpn', 'mpn', '_jluxe_product_gtin', '_gtin', '_global_unique_id', '_wpm_gtin_code', '_barcode', '_product_attributes', '_jluxe_product_advanced_attributes' ) as $meta_key ) {
 			foreach ( $likes as $like ) { $conditions[] = "EXISTS (SELECT 1 FROM {$wpdb->postmeta} fp WHERE fp.post_id = p.ID AND fp.meta_key = %s AND fp.meta_value LIKE %s)"; $params[] = $meta_key; $params[] = $like; }
 		}
 		$term_clauses = array();
@@ -257,7 +302,7 @@ function jluxe_search_fallback_records( string $raw_term ): array {
 	$lookup = isset( $wpdb->wc_product_meta_lookup ) ? (string) $wpdb->wc_product_meta_lookup : '';
 	$join = '' !== $lookup ? " LEFT JOIN $lookup l ON l.product_id=p.ID " : '';
 	$fields = '' !== $lookup ? "COALESCE(l.sku,'') sku, COALESCE(l.stock_status,'') stock_status, COALESCE(l.total_sales,0) total_sales" : "'' sku, '' stock_status, 0 total_sales";
-	$rows = jluxe_search_db_rows( "SELECT p.ID id,p.post_title,LEFT(p.post_content,1000) post_content,$fields FROM {$wpdb->posts} p $join WHERE p.post_type=%s AND p.post_status=%s AND $visible AND (" . implode( ' OR ', $conditions ) . ') ORDER BY (p.post_title LIKE %s) DESC,p.ID DESC LIMIT ' . JLUXE_SEARCH_FALLBACK_LIMIT, array_merge( array( 'product', 'publish' ), $params, array( '%' . jluxe_search_like_escape( jluxe_normalize_persian_query( $raw_term ) ) . '%' ) ) );
+	$rows = jluxe_search_db_rows( "SELECT p.ID id,p.post_title,$fields FROM {$wpdb->posts} p $join WHERE p.post_type=%s AND p.post_status=%s AND $visible AND (" . implode( ' OR ', $conditions ) . ') ORDER BY (p.post_title LIKE %s) DESC,p.ID DESC LIMIT ' . JLUXE_SEARCH_FALLBACK_LIMIT, array_merge( array( 'product', 'publish' ), $params, array( '%' . jluxe_search_like_escape( jluxe_normalize_persian_query( $raw_term ) ) . '%' ) ) );
 	return jluxe_search_fetch_records( $rows );
 }
 
@@ -283,20 +328,40 @@ function jluxe_search_synonyms(): array {
 	return is_array( $groups ) ? $groups : array();
 }
 
-function jluxe_search_synonym_bonus( array $query_tokens, array $title_tokens, string $title_compact ): int {
+function jluxe_search_synonym_groups_index(): array {
+	static $index = null;
+	if ( is_array( $index ) ) return $index;
+	$index = array();
 	foreach ( jluxe_search_synonyms() as $group ) {
-		$normalized = array_map( 'jluxe_normalize_persian_query', (array) $group );
-		$query_in_group = false;
-		foreach ( $query_tokens as $token ) foreach ( $normalized as $phrase ) if ( in_array( $token, jluxe_search_tokens( $phrase ), true ) || jluxe_search_compact( $token ) === jluxe_search_compact( $phrase ) ) $query_in_group = true;
-		if ( ! $query_in_group ) continue;
-		foreach ( $normalized as $phrase ) {
-			$phrase_tokens = jluxe_search_tokens( $phrase );
-			if ( $phrase_tokens && count( array_intersect( $phrase_tokens, $title_tokens ) ) === count( $phrase_tokens ) ) return 45;
-			$compact = jluxe_search_compact( $phrase );
-			if ( $compact && false !== strpos( $title_compact, $compact ) ) return 45;
+		$phrases = array(); $members = array();
+		foreach ( (array) $group as $phrase ) {
+			$phrase_tokens = jluxe_search_tokens( (string) $phrase );
+			if ( ! $phrase_tokens ) continue;
+			foreach ( $phrase_tokens as $token ) $members[$token] = true;
+			$phrases[] = array( 'tokens'=>$phrase_tokens, 'compact'=>jluxe_search_compact( (string) $phrase ) );
+		}
+		if ( $phrases ) $index[] = array( 'phrases'=>$phrases, 'members'=>$members );
+	}
+	return $index;
+}
+
+function jluxe_search_synonym_bonus( array $query_tokens, array $title_tokens, string $title_compact, ?array $unmatched_tokens = null ): int {
+	$unmatched_tokens = null === $unmatched_tokens ? $query_tokens : $unmatched_tokens;
+	if ( ! $unmatched_tokens ) return 0;
+	$replaced = array();
+	foreach ( jluxe_search_synonym_groups_index() as $group ) foreach ( $unmatched_tokens as $query_token ) {
+		if ( ! isset( $group['members'][$query_token] ) || isset( $replaced[$query_token] ) ) continue;
+		foreach ( $group['phrases'] as $phrase ) {
+			if ( in_array( $query_token, $phrase['tokens'], true ) ) continue;
+			$phrase_found = false; $phrase_length = count( $phrase['tokens'] );
+			for ( $offset = 0; $offset + $phrase_length <= count( $title_tokens ); $offset++ ) {
+				if ( array_slice( $title_tokens, $offset, $phrase_length ) === $phrase['tokens'] ) { $phrase_found = true; break; }
+			}
+			if ( ! $phrase_found && $phrase['compact'] !== '' && false !== strpos( $title_compact, $phrase['compact'] ) ) $phrase_found = true;
+			if ( $phrase_found ) { $replaced[$query_token] = true; break; }
 		}
 	}
-	return 0;
+	return 45 * count( $replaced );
 }
 
 function jluxe_search_en_to_fa_keyboard( string $text ): string {
@@ -312,56 +377,95 @@ function jluxe_search_en_to_fa_keyboard( string $text ): string {
 
 function jluxe_search_brand_matches( array $tokens ): array {
 	if ( ! taxonomy_exists( 'product_brand' ) ) return array();
-	$terms = array();
-	foreach ( array_slice( $tokens, 0, 5 ) as $token ) {
-		$found = get_terms( array( 'taxonomy'=>'product_brand', 'name__like'=>$token, 'hide_empty'=>true, 'number'=>20 ) );
-		if ( is_array( $found ) ) foreach ( $found as $term ) if ( is_object( $term ) && isset( $term->term_id ) ) $terms[(int)$term->term_id]=$term;
+	$ranked = array();
+	foreach ( jluxe_search_cached_taxonomy_terms( 'product_brand' ) as $term ) {
+		$score = jluxe_search_taxonomy_term_score( (string) $term->name, $tokens );
+		if ( $score > 0 ) $ranked[] = array( 'term'=>$term, 'score'=>$score );
 	}
-	$ranked=array();
-	foreach ( $terms as $term ) {
-		$term_tokens=jluxe_search_tokens((string)$term->name); $score=0;
-		foreach($tokens as $token) foreach($term_tokens as $tt){
-			if($token===$tt)$score+=100;
-			elseif(jluxe_search_stem_token($token)===jluxe_search_stem_token($tt))$score+=85;
-			elseif(0===strpos($tt,$token) && jluxe_strlen($token)>=3)$score+=78;
-			elseif(false!==strpos($tt,$token) && jluxe_strlen($token)>=4)$score+=68;
-		}
-		if($score>0)$ranked[]=array('term'=>$term,'score'=>$score);
-	}
-	usort($ranked,static fn($a,$b)=>$b['score']<=>$a['score']); return $ranked;
+	usort( $ranked, static fn( $a, $b ) => $b['score'] <=> $a['score'] );
+	return $ranked;
 }
 
-function jluxe_search_score_record( array $record, string $query, array $tokens, array $brand_matches ): array {
-	$title = (string) ($record['title_norm']??''); $compact_title=(string)($record['title_compact']??jluxe_search_compact($title));
-	$title_tokens = (array)($record['title_tokens']??jluxe_search_tokens($title)); $meta_tokens=jluxe_search_tokens((string)($record['meta_norm']??''));
-	$score=0; $complete_title=true; $complete_all=true; $matched=0;
-	$code=jluxe_search_compact_index_field($query);
-	foreach(array('sku_norm','mpn_norm','gtin_norm') as $key){$value=(string)($record[$key]??''); if(''!==$value && $code===$value)$score=max($score,2000); elseif(''!==$value && strlen($code)>=3 && 0===strpos($value,$code))$score=max($score,1200);}
-	foreach($tokens as $token){
-		$best_title=0; $best_meta=0; $stem=jluxe_search_stem_token($token);
-		foreach($title_tokens as $candidate){$candidate=(string)$candidate;$candidate_stem=jluxe_search_stem_token($candidate);
-			if($token===$candidate)$best_title=max($best_title,140);
-			elseif($stem===$candidate_stem || 0===strpos($candidate,$token) || (strlen($stem)>=3 && 0===strpos($candidate,$stem)))$best_title=max($best_title,105);
-		}
-		foreach($meta_tokens as $candidate){$candidate=(string)$candidate;$candidate_stem=jluxe_search_stem_token($candidate);
-			if($token===$candidate)$best_meta=max($best_meta,65);
-			elseif($stem===$candidate_stem || 0===strpos($candidate,$token) || (strlen($stem)>=3 && 0===strpos($candidate,$stem)))$best_meta=max($best_meta,45);
-		}
-		if($best_title>0){$score+=$best_title;$matched++;} elseif($best_meta>0){$score+=$best_meta;$complete_title=false;$matched++;} else {$complete_title=false;$complete_all=false;}
+function jluxe_search_query_context( string $query, array $tokens ): array {
+	$token_context = array();
+	foreach ( $tokens as $token ) {
+		$stem = jluxe_search_stem_token( (string) $token );
+		$token_context[$token] = array( 'stem'=>$stem, 'compact'=>jluxe_search_compact( (string) $token ), 'compact_stem'=>jluxe_search_compact( $stem ), 'is_persian'=>1 === preg_match( '/^[\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{08A0}-\x{08FF}]+$/u', (string) $token ) );
 	}
-	if($tokens && $complete_title)$score+=550;
-	elseif($tokens && $complete_all)$score+=320;
-	foreach($brand_matches as $match){if((int)($match['score']??0)<78)continue;$id=(int)($match['term']->term_id??0);if($id && in_array($id,(array)($record['brand_ids']??array()),true)){$score+=120;break;}}
-	$synonym_match = 0;
-	if($tokens && $matched<count($tokens)){$synonym_match=jluxe_search_synonym_bonus($tokens,$title_tokens,$compact_title);$score+=$synonym_match;if($synonym_match>0)$matched=count($tokens);}
-	$code_match = $score>=1200 && $code!=='' && (in_array($code,(array)array($record['sku_norm']??'', $record['mpn_norm']??'', $record['gtin_norm']??''),true));
-	return array('score'=>$score,'matched'=>$matched,'complete'=>($tokens && ($complete_all || $complete_title || $synonym_match>0)) || $code_match,'in_title'=>$complete_title,'in_stock'=>!empty($record['in_stock']));
+	$compact_query = jluxe_search_compact( $query );
+	return array(
+		'query_norm'=>jluxe_normalize_persian_query( $query ),
+		'compact_query'=>$compact_query,
+		'compact_query_is_persian'=>1 === preg_match( '/^[\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{08A0}-\x{08FF}]+$/u', $compact_query ),
+		'code'=>jluxe_search_compact_index_field( $query ),
+		'code_length'=>jluxe_strlen( jluxe_search_compact_index_field( $query ) ),
+		'tokens'=>$token_context,
+	);
+}
+
+function jluxe_search_score_record( array $record, string $query, array $tokens, array $brand_matches, array $query_context = array() ): array {
+	if ( ! $query_context ) $query_context = jluxe_search_query_context( $query, $tokens );
+	$title = (string) ( $record['title_norm'] ?? '' );
+	$compact_title = (string) ( $record['title_compact'] ?? jluxe_search_compact( $title ) );
+	$title_tokens = (array) ( $record['title_tokens'] ?? jluxe_search_tokens( $title ) );
+	$title_stems = (array) ( $record['title_stems'] ?? array_map( 'jluxe_search_stem_token', $title_tokens ) );
+	$meta_tokens = (array) ( $record['meta_tokens'] ?? array_slice( jluxe_search_tokens( (string) ( $record['meta_norm'] ?? '' ) ), 0, 40 ) );
+	$meta_stems = (array) ( $record['meta_stems'] ?? array_map( 'jluxe_search_stem_token', $meta_tokens ) );
+	$query_norm = (string) $query_context['query_norm'];
+	$compact_query = (string) $query_context['compact_query'];
+	$score = 0; $complete_title = true; $complete_all = true; $matched = 0; $unmatched_tokens = array(); $code_match = false;
+	$code = (string) $query_context['code'];
+	foreach ( array( 'sku_norm', 'mpn_norm', 'gtin_norm' ) as $key ) {
+		$value = (string) ( $record[$key] ?? '' );
+		if ( '' !== $value && $code === $value ) { $score = max( $score, 2000 ); $code_match = true; }
+		elseif ( '' !== $value && (int) $query_context['code_length'] >= 3 && 0 === strpos( $value, $code ) ) { $score = max( $score, 1200 ); $code_match = true; }
+	}
+	if ( '' !== $query_norm && false !== strpos( $title, $query_norm ) ) {
+		$score += 1000;
+		if ( 0 === strpos( $title, $query_norm ) ) $score += 250;
+	}
+	$compact_query_match = '' !== $compact_query && jluxe_strlen( $compact_query ) >= 3 && ( count( $tokens ) > 1 || ! empty( $query_context['compact_query_is_persian'] ) ) && false !== strpos( $compact_title, $compact_query );
+	if ( $compact_query_match ) $score += 850;
+	foreach ( $tokens as $token ) {
+		$best_title = 0; $best_meta = 0;
+		$token_info = $query_context['tokens'][$token] ?? array( 'stem'=>$token, 'compact'=>$token, 'compact_stem'=>$token, 'is_persian'=>false );
+		$stem = (string) $token_info['stem'];
+		foreach ( $title_tokens as $position => $candidate ) {
+			$candidate = (string) $candidate; $candidate_stem = (string) ( $title_stems[$position] ?? jluxe_search_stem_token( $candidate ) );
+			if ( $token === $candidate ) $best_title = max( $best_title, 140 );
+			elseif ( $stem === $candidate_stem || 0 === strpos( $candidate, $token ) || ( jluxe_strlen( $stem ) >= 3 && 0 === strpos( $candidate, $stem ) ) ) $best_title = max( $best_title, 105 );
+		}
+		if ( 0 === $best_title && ! empty( $token_info['is_persian'] ) && jluxe_strlen( $token ) >= 3 ) {
+			$compact_token = (string) $token_info['compact']; $compact_stem = (string) $token_info['compact_stem'];
+			if ( ( $compact_token !== '' && false !== strpos( $compact_title, $compact_token ) ) || ( $compact_stem !== '' && jluxe_strlen( $stem ) >= 3 && false !== strpos( $compact_title, $compact_stem ) ) ) $best_title = 70;
+		}
+		foreach ( $meta_tokens as $position => $candidate ) {
+			$candidate = (string) $candidate; $candidate_stem = (string) ( $meta_stems[$position] ?? jluxe_search_stem_token( $candidate ) );
+			if ( $token === $candidate ) $best_meta = max( $best_meta, 65 );
+			elseif ( $stem === $candidate_stem || 0 === strpos( $candidate, $token ) || ( jluxe_strlen( $stem ) >= 3 && 0 === strpos( $candidate, $stem ) ) ) $best_meta = max( $best_meta, 45 );
+		}
+		if ( $best_title > 0 ) { $score += $best_title; $matched++; $matched_title_tokens[] = $token; }
+		elseif ( $best_meta > 0 ) { $score += $best_meta; $complete_title = false; $matched++; }
+		else { $complete_title = false; $complete_all = false; $unmatched_tokens[] = $token; }
+	}
+	if ( $compact_query_match ) { $complete_title = true; $complete_all = true; $matched = count( $tokens ); $unmatched_tokens = array(); }
+	if ( $tokens && $complete_title ) $score += 550;
+	elseif ( $tokens && $complete_all ) $score += 320;
+	foreach ( $brand_matches as $match ) {
+		if ( (int) ( $match['score'] ?? 0 ) < 78 ) continue;
+		$id = (int) ( $match['term']->term_id ?? 0 );
+		if ( $id && in_array( $id, (array) ( $record['brand_ids'] ?? array() ), true ) ) { $score += 120; break; }
+	}
+	$synonym_match = jluxe_search_synonym_bonus( $tokens, $title_tokens, $compact_title, $unmatched_tokens );
+	if ( $synonym_match > 0 ) { $score += $synonym_match; $matched += (int) ( $synonym_match / 45 ); }
+	$all_covered = $matched >= count( $tokens );
+	return array( 'score'=>$score, 'matched'=>$matched, 'complete'=>($tokens && ( $all_covered || $compact_query_match )) || $code_match, 'in_title'=>$complete_title, 'in_stock'=>!empty( $record['in_stock'] ) );
 }
 
 function jluxe_search_typo_dictionary( array $records ): array {
 	$dictionary=get_transient(JLUXE_SEARCH_TYPO_TRANSIENT); if(is_array($dictionary))return $dictionary;
 	$dictionary=array();
-	foreach($records as $record)foreach(array_merge((array)($record['title_tokens']??array()),jluxe_search_tokens((string)($record['meta_norm']??''))) as $token){if(jluxe_strlen($token)>=3)$dictionary[$token]=($dictionary[$token]??0)+1;}
+	foreach($records as $record)foreach(array_merge((array)($record['title_tokens']??array()),(array)($record['meta_tokens']??array_slice(jluxe_search_tokens((string)($record['meta_norm']??'')),0,40))) as $token){if(jluxe_strlen($token)>=3)$dictionary[$token]=($dictionary[$token]??0)+1;}
 	set_transient(JLUXE_SEARCH_TYPO_TRANSIENT,$dictionary,6*HOUR_IN_SECONDS);return $dictionary;
 }
 
@@ -372,13 +476,22 @@ function jluxe_search_correct_tokens( array $tokens, array $dictionary ): array 
 }
 
 function jluxe_search_rank_records( array $records, string $query, array $tokens, array $brand_matches, int $limit ): array {
-	$ranked=array();$full=0;
-	foreach($records as $record){$match=jluxe_search_score_record($record,$query,$tokens,$brand_matches);if($match['score']<=0)continue;$match['record']=$record;$ranked[]=$match;if($match['complete'])$full++;}
-	$minimum=max(1,(int)ceil(count($tokens)/2));
-	$selected=array_values(array_filter($ranked,static fn($r)=>$r['complete']));
-	if(!$selected && count($tokens)>=2){foreach($ranked as $r)if(!$r['complete'] && $r['matched']>=$minimum)$selected[]=$r;}
-	$stock_first=true; // Search acceptance is availability-first regardless of the archive display preference.
-	usort($selected,static function($a,$b)use($stock_first){if($stock_first && $a['in_stock']!==$b['in_stock'])return $a['in_stock']?-1:1;if($a['score']!==$b['score'])return $b['score']<=>$a['score'];$as=(int)($a['record']['sales']??0);$bs=(int)($b['record']['sales']??0);if($as!==$bs)return $bs<=>$as;return (int)$b['record']['id']<=>(int)$a['record']['id'];});
+	$ranked=array();$full=0;$query_context=jluxe_search_query_context($query,$tokens);
+	foreach($records as $record){$match=jluxe_search_score_record($record,$query,$tokens,$brand_matches,$query_context);if($match['score']<=0)continue;$match['record']=$record;$ranked[]=$match;if($match['complete'])$full++;}
+	$minimum = max( 1, (int) ceil( count( $tokens ) / 2 ) );
+	$selected = array_values( array_filter( $ranked, static fn( $result ) => $result['complete'] ) );
+	if ( count( $selected ) < 3 && count( $tokens ) >= 2 ) {
+		foreach ( $ranked as $result ) if ( ! $result['complete'] && $result['matched'] >= $minimum ) $selected[] = $result;
+	}
+	$stock_first = true; // Search acceptance is availability-first regardless of the archive display preference.
+	usort( $selected, static function( $a, $b ) use ( $stock_first ) {
+		if ( $stock_first && $a['in_stock'] !== $b['in_stock'] ) return $a['in_stock'] ? -1 : 1;
+		if ( $a['complete'] !== $b['complete'] ) return $a['complete'] ? -1 : 1;
+		if ( $a['score'] !== $b['score'] ) return $b['score'] <=> $a['score'];
+		$as = (int) ( $a['record']['sales'] ?? 0 ); $bs = (int) ( $b['record']['sales'] ?? 0 );
+		if ( $as !== $bs ) return $bs <=> $as;
+		return (int) $b['record']['id'] <=> (int) $a['record']['id'];
+	});
 	return array('ranked'=>$selected,'full_count'=>$full,'total'=>count($selected),'product_ids'=>array_map(static fn($r)=>(int)$r['record']['id'],array_slice($selected,0,$limit)));
 }
 
@@ -407,7 +520,9 @@ function jluxe_search_engine( string $raw_term, array $options = array() ): arra
 
 function jluxe_search_clear_catalog_index_cache( ...$args ): void {
 	delete_transient(JLUXE_SEARCH_INDEX_TRANSIENT);delete_transient(JLUXE_SEARCH_TYPO_TRANSIENT);
-	foreach(array('product_cat','product_brand','product_tag') as $taxonomy)delete_transient(jluxe_search_term_cache_key($taxonomy));
+	$taxonomies = array( 'product_cat', 'product_brand', 'product_tag' );
+	if ( function_exists( 'get_object_taxonomies' ) ) $taxonomies = array_merge( $taxonomies, (array) get_object_taxonomies( 'product', 'names' ) );
+	foreach ( array_unique( $taxonomies ) as $taxonomy ) delete_transient( jluxe_search_term_cache_key( (string) $taxonomy ) );
 	unset($GLOBALS['jluxe_search_catalog_index_runtime'],$GLOBALS['jluxe_search_catalog_index_large']);
 }
 add_action('save_post_product','jluxe_search_clear_catalog_index_cache',10,1);
@@ -439,7 +554,12 @@ function jluxe_search_title_only_posts_search( string $search, WP_Query $query )
 
 function jluxe_search_run_product_query( string $search_term, array $brand_ids = array(), int $limit = 12 ): array {
 	add_filter( 'posts_search', 'jluxe_search_title_only_posts_search', PHP_INT_MAX, 2 );
-	return ( new WP_Query( array( 'post_type'=>'product', 'post_status'=>'publish', 's'=>$search_term, 'posts_per_page'=>max(1,min(300,$limit)), 'search_columns'=>array('post_title'), 'jluxe_search_title_only'=>'1', 'no_found_rows'=>true ) ) )->posts;
+	try {
+		$query = new WP_Query( array( 'post_type'=>'product', 'post_status'=>'publish', 's'=>$search_term, 'posts_per_page'=>max(1,min(300,$limit)), 'search_columns'=>array('post_title'), 'jluxe_search_title_only'=>'1', 'no_found_rows'=>true ) );
+		return is_array( $query->posts ) ? $query->posts : array();
+	} finally {
+		remove_filter( 'posts_search', 'jluxe_search_title_only_posts_search', PHP_INT_MAX );
+	}
 }
 
 function jluxe_search_category_product_posts( array $category_matches, array $brand_ids = array(), int $limit = 12 ): array {
@@ -478,7 +598,11 @@ function jluxe_search_related_terms( string $taxonomy, array $product_ids ): arr
 }
 
 function jluxe_search_taxonomy_candidates( string $taxonomy, array $tokens ): array {
-	$terms=array();foreach(array_slice($tokens,0,6) as $token){$found=get_terms(array('taxonomy'=>$taxonomy,'name__like'=>$token,'hide_empty'=>true,'number'=>15,'orderby'=>'count','order'=>'DESC'));if(is_array($found))foreach($found as $t)if(is_object($t)&&isset($t->term_id))$terms[(int)$t->term_id]=$t;}return array_values($terms);
+	$matches = array();
+	foreach ( jluxe_search_cached_taxonomy_terms( $taxonomy ) as $term ) {
+		if ( jluxe_search_taxonomy_term_score( (string) $term->name, $tokens ) > 0 ) $matches[(int) $term->term_id] = $term;
+	}
+	return array_values( $matches );
 }
 function jluxe_search_rank_taxonomy_terms( array $terms, array $tokens ): array {
 	$out=array();foreach($terms as $term){$score=0;$term_tokens=jluxe_search_tokens((string)($term->name??''));foreach($tokens as $token)foreach($term_tokens as $candidate){if($token===$candidate)$score+=100;elseif(jluxe_search_stem_token($token)===jluxe_search_stem_token($candidate))$score+=85;elseif(0===strpos($candidate,$token)&&jluxe_strlen($token)>2)$score+=78;elseif(false!==strpos($candidate,$token)&&jluxe_strlen($token)>3)$score+=68;}if($score>0)$out[]=array('term'=>$term,'score'=>$score);}usort($out,static fn($a,$b)=>$b['score']<=>$a['score']);return $out;
@@ -512,7 +636,6 @@ function jluxe_search_main_pre_get_posts( WP_Query $query ): void {
 	$query->set('s','');$query->set('post_type','product');
 	$explicit=isset($_GET['orderby'])&&trim((string)wp_unslash($_GET['orderby']))!==''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	if($ids&&!$explicit)$query->set('jluxe_search_relevance_order','1');
-	if($explicit)$query->set('jluxe_skip_oos_last','1');
 }
 add_action('pre_get_posts','jluxe_search_main_pre_get_posts',25);
 function jluxe_search_main_query_clauses( array $clauses, WP_Query $query ): array {

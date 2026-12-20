@@ -253,7 +253,7 @@ function show($name,$data){echo $name.': '.json_encode($data,JSON_UNESCAPED_UNIC
 
 function get_template_directory(){return rtrim(ABSPATH,'/');}
 function get_template_directory_uri(){return home_url('/wp-content/themes/zarrin');}
-function remove_filter(...$args){}
+function remove_filter(...$args){$GLOBALS['removed_filters'][]=$args;return true;}
 function add_shortcode(...$args){}
 function get_role($role){return true;}
 function get_current_user_id(){return $GLOBALS['authenticated_user']??0;}
