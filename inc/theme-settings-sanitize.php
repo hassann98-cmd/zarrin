@@ -1188,7 +1188,13 @@ function jluxe_sanitize_cart_checkout( array $posted, array $defaults ): array {
 		);
 	}
 
+	$pending_minutes_raw = $posted['pending_recovery_minutes'] ?? $defaults['pending_recovery_minutes'] ?? 60;
+	$pending_minutes = is_scalar( $pending_minutes_raw ) && is_numeric( $pending_minutes_raw ) ? (int) $pending_minutes_raw : (int) ( $defaults['pending_recovery_minutes'] ?? 60 );
+	$pending_minutes = max( 10, min( 1440, $pending_minutes ) );
+
 	return array(
+		'pending_recovery_enabled'           => array_key_exists( 'pending_recovery_enabled', $posted ) ? ! empty( $posted['pending_recovery_enabled'] ) : ! empty( $defaults['pending_recovery_enabled'] ),
+		'pending_recovery_minutes'            => $pending_minutes,
 		'show_share_cart'                   => array_key_exists( 'show_share_cart', $posted ) ? ! empty( $posted['show_share_cart'] ) : ! empty( $defaults['show_share_cart'] ),
 		'gift_wrap_enabled'                 => array_key_exists( 'gift_wrap_enabled', $posted ) ? ! empty( $posted['gift_wrap_enabled'] ) : ! empty( $defaults['gift_wrap_enabled'] ),
 		'gift_wrap_label'                   => jluxe_substr( sanitize_text_field( is_scalar( $posted['gift_wrap_label'] ?? null ) ? (string) $posted['gift_wrap_label'] : (string) ( $defaults['gift_wrap_label'] ?? 'بسته‌بندی هدیه ویژه' ) ), 0, 80 ),

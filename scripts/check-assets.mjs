@@ -16,10 +16,13 @@ for (const entry of [
   "src/styles/route-account-auth.css",
   "src/styles/catalog-filter-chips.css",
   "src/styles/route-home.css",
+  "src/styles/pending-order-recovery.css",
 ]) {
   if (!manifest[entry]?.isEntry || !manifest[entry]?.file)
     throw Error(`Missing standalone CSS entry: ${entry}`);
 }
+if (!manifest["src/pending-order-recovery.js"]?.isEntry || !manifest["src/pending-order-recovery.js"]?.file)
+  throw Error("Missing private order-recovery JavaScript entry");
 if (!manifest["src/islands/AuthPage.jsx"]?.css?.length)
   throw Error("Missing AuthPage island stylesheet dependency");
 if (!manifest["src/islands/AiAssistant.js"]?.css?.length)

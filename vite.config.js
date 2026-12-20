@@ -57,6 +57,8 @@ export default defineConfig({
         "route-account-auth": "src/styles/route-account-auth.css",
         "catalog-filter-chips": "src/styles/catalog-filter-chips.css",
         "route-home": "src/styles/route-home.css",
+        "pending-order-recovery": "src/pending-order-recovery.js",
+        "pending-order-recovery-style": "src/styles/pending-order-recovery.css",
       },
       output: { codeSplitting: { groups: sharedShellGroups } },
     },

@@ -13,7 +13,7 @@ function check($condition, $message) {
 function theme_test_php_source( string $area ): string {
 	$files = 'homepage' === $area
 		? array( ABSPATH . 'inc/theme-settings-homepage.php', ABSPATH . 'inc/homepage/admin-editor.php', ABSPATH . 'inc/homepage/sections-products.php', ABSPATH . 'inc/homepage/sections-media.php', ABSPATH . 'inc/homepage/sections-catalog.php', ABSPATH . 'inc/homepage/hooks.php' )
-		: array( ABSPATH . 'inc/woocommerce.php', ABSPATH . 'inc/woocommerce/pricing-toman.php', ABSPATH . 'inc/woocommerce/product-single.php', ABSPATH . 'inc/woocommerce/checkout-fields.php', ABSPATH . 'inc/woocommerce/catalog-shop.php', ABSPATH . 'inc/woocommerce/admin-product-meta.php', ABSPATH . 'inc/woocommerce/hooks.php' );
+		: array( ABSPATH . 'inc/woocommerce.php', ABSPATH . 'inc/woocommerce/pricing-toman.php', ABSPATH . 'inc/woocommerce/product-single.php', ABSPATH . 'inc/woocommerce/checkout-fields.php', ABSPATH . 'inc/woocommerce/pending-order-recovery.php', ABSPATH . 'inc/woocommerce/catalog-shop.php', ABSPATH . 'inc/woocommerce/admin-product-meta.php', ABSPATH . 'inc/woocommerce/hooks.php' );
 	$source = '';
 	foreach ( $files as $file ) {
 		$source .= (string) file_get_contents( $file ) . "\n";
@@ -724,8 +724,9 @@ ob_start();
 require ABSPATH . 'woocommerce/myaccount/dashboard.php';
 $r129_dashboard_html = ob_get_clean();
 $r129_queries = $GLOBALS['wc_order_queries'];
-$r129_bounded = 4 === count( $r129_queries );
-foreach ( $r129_queries as $r129_query ) {
+$r129_stat_queries = array_values( array_filter( $r129_queries, static fn( $query ) => isset( $query['customer'] ) ) );
+$r129_bounded = 4 === count( $r129_stat_queries ) && 1 === count( array_filter( $r129_queries, static fn( $query ) => isset( $query['customer_id'], $query['status'] ) ) );
+foreach ( $r129_stat_queries as $r129_query ) {
 	$r129_bounded = $r129_bounded && 42 === $r129_query['customer'] && 1 === $r129_query['limit'] && true === $r129_query['paginate'] && 'ids' === $r129_query['return'];
 }
 $r129_statuses = array_column( $r129_queries, 'status' );
@@ -15031,5 +15032,50 @@ check( strpos( $visual_product_css, 'body.single-product:not(.jluxe-design-neumo
 check( strpos( $visual_product_css, '.jluxe-mobile-gallery-slide img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center;}' ) !== false && strpos( $visual_product_css, '[data-jluxe-mobile-layout="layered"] .cp3-zoom{width:100%;height:auto;aspect-ratio:1/1' ) !== false && strpos( $visual_product_css, '[data-jluxe-mobile-layout="layered"] .woocommerce-product-gallery__image img{width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;object-position:center;}' ) !== false && strpos( $visual_reference, 'var base = fit;' ) !== false && strpos( $visual_classic, 'var base = fit;' ) !== false && strpos( $visual_reference, 'var factor = nativeFits ? 1.35 : 2;' ) !== false && strpos( $visual_classic, 'var factor = nativeFits ? 1.35 : 2;' ) !== false && strpos( $visual_reference, '.jluxe-cp3-gallery-modal__track img{position:absolute;inset:0;display:block;width:auto;height:auto;max-width:100%;max-height:100%;margin:auto;object-fit:contain' ) !== false && strpos( $visual_product_css, '.jluxe-description-gallery-modal__track img' ) !== false && strpos( $visual_product_css, 'object-fit: contain;' ) !== false && strpos( $visual_product_css, '.jluxe-review-photo-lightbox img{display:block;max-width:100%;max-height:78vh;object-fit:contain}' ) !== false && strpos( $visual_home_products, '.jluxe-cd-card-img img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}' ) !== false, 'R84 mobile product and countdown media use square cover crops, lens zoom uses the cover scale, and all three lightboxes retain contain' );
 check( strpos( $visual_recent_css, '.jluxe-recent-card__image { padding: 0; }' ) !== false && strpos( $visual_recent_css, 'body:not(.jluxe-design-neumorphism) .jluxe-recent-card{border:0;background:hsl(var(--muted)/.45);box-shadow:none}' ) !== false && strpos( $visual_recent_css, 'body:not(.jluxe-design-neumorphism) .jluxe-recent-card:hover{background:hsl(var(--muted)/.72)}' ) !== false, 'R84 recent-product cards are inset-free on mobile and use a muted, frameless standard background' );
 check( strpos( $visual_home_css, 'body:not(.jluxe-design-neumorphism) .jluxe-home-special-band {' ) !== false && strpos( $visual_home_css, 'border: 1.5px solid hsl(var(--primary) / .24);' ) !== false && strpos( $visual_home_css, 'background: linear-gradient(135deg,hsl(var(--primary) / .14) 0%,hsl(var(--accent) / .11) 48%,hsl(var(--surface)) 100%);' ) !== false && strpos( $visual_home_css, 'box-shadow: 0 12px 32px -12px hsl(var(--primary) / .18);' ) !== false && strpos( $visual_home_css, 'body:not(.jluxe-design-neumorphism) .jluxe-home-special-band::before { display:block!important; content:""!important; }' ) !== false && strpos( $visual_home_css, 'body:not(.jluxe-design-neumorphism) .jluxe-home-special-band .jluxe-product-card{border:0;background:#fff;box-shadow:none}' ) !== false && strpos( $visual_home_css, 'body:not(.jluxe-design-neumorphism) .jluxe-home-section .jluxe-product-card{border:0;background:hsl(var(--muted) / .42);box-shadow:none}' ) !== false, 'R85 standard homepage preserves the colorful sale band and white borderless cards inside it' );
+
+// R107: private unpaid-order recovery, HPOS CRUD queries, secure cancellation and cart restoration.
+$r107_defaults = jluxe_theme_settings_defaults()['cart_checkout'];
+check( true === $r107_defaults['pending_recovery_enabled'] && 60 === $r107_defaults['pending_recovery_minutes'], 'R107 recovery settings default to enabled with a 60-minute hold window' );
+check( 10 === jluxe_sanitize_cart_checkout( array( 'pending_recovery_minutes' => 1 ), $r107_defaults )['pending_recovery_minutes'] && 1440 === jluxe_sanitize_cart_checkout( array( 'pending_recovery_minutes' => 9999 ), $r107_defaults )['pending_recovery_minutes'], 'R107 recovery hold setting is clamped to the supported 10–1440-minute range' );
+$r107_now = time();
+$r107_active = new WC_Order(); $r107_active->id = 10701; $r107_active->customer_id = 42; $r107_active->status = 'pending'; $r107_active->date_created = new DateTimeImmutable( '@' . ( $r107_now - 120 ) );
+$r107_failed = new WC_Order(); $r107_failed->id = 10702; $r107_failed->customer_id = 42; $r107_failed->status = 'failed'; $r107_failed->date_created = new DateTimeImmutable( '@' . ( $r107_now - 240 ) );
+$r107_expired = new WC_Order(); $r107_expired->id = 10703; $r107_expired->customer_id = 42; $r107_expired->status = 'pending'; $r107_expired->date_created = new DateTimeImmutable( '@' . ( $r107_now - 4000 ) );
+$r107_other = new WC_Order(); $r107_other->id = 10704; $r107_other->customer_id = 99; $r107_other->status = 'pending'; $r107_other->date_created = new DateTimeImmutable( '@' . ( $r107_now - 60 ) );
+$GLOBALS['authenticated_user'] = 42; $GLOBALS['options']['woocommerce_hold_stock_minutes'] = 60;
+$GLOBALS['wc_orders_result'] = array( $r107_active, $r107_failed, $r107_expired, $r107_other );
+$r107_found = jluxe_get_customer_unpaid_orders( 42, 3 );
+check( array( 10701, 10702 ) === array_map( static fn( $entry ) => (int) $entry['order']->get_id(), $r107_found ) && $r107_found[0]['remaining_seconds'] > 0 && $r107_found[0]['expires_timestamp'] === $r107_active->get_date_created()->getTimestamp() + 3600, 'R107 HPOS-safe recovery lookup includes owned pending/failed orders with exact expiry and excludes expired/foreign orders' );
+check( array( 'wc-pending', 'wc-failed' ) === ( $GLOBALS['wc_order_queries'][count( $GLOBALS['wc_order_queries'] ) - 1]['status'] ?? array() ) && array() === jluxe_get_customer_unpaid_orders( 99, 3 ), 'R107 order query requests only pending/failed statuses and refuses an explicitly different customer ID' );
+check( in_array( 'pending', jluxe_pending_order_cancel_statuses( array( 'processing' ) ), true ) && in_array( 'failed', jluxe_pending_order_cancel_statuses( array( 'processing' ) ), true ), 'R107 customer cancel status filter permits pending and failed orders' );
+
+$r107_product = new WC_Product( 10711 ); $r107_product->stock = 5; $GLOBALS['products'][10711] = $r107_product;
+$r107_cancel = new WC_Order(); $r107_cancel->id = 10711; $r107_cancel->customer_id = 42; $r107_cancel->status = 'pending'; $r107_cancel->date_created = new DateTimeImmutable( '@' . ( $r107_now - 100 ) ); $r107_cancel->items = array( new WC_Order_Item_Product( 'کالای آزمون', 1, 500, 500, $r107_product ) );
+$GLOBALS['orders'][10711] = $r107_cancel;
+$_REQUEST = array( 'order_id' => 10711, '_wpnonce' => 'nonce-jluxe_unpaid_order_10711' ); $GLOBALS['doing_ajax'] = true; $GLOBALS['valid_wp_nonce'] = false;
+try { jluxe_cancel_unpaid_order(); check( false, 'R107 invalid nonce must fail' ); } catch ( JsonReply $reply ) { check( false === $reply->success && 403 === $reply->status, 'R107 cancellation rejects an invalid per-order nonce with HTTP 403' ); }
+$GLOBALS['valid_wp_nonce'] = true;
+$r107_cancel->customer_id = 99;
+try { jluxe_cancel_unpaid_order(); check( false, 'R107 foreign order must fail' ); } catch ( JsonReply $reply ) { check( false === $reply->success && 403 === $reply->status, 'R107 cancellation rejects an order belonging to another customer with HTTP 403' ); }
+$r107_cancel->customer_id = 42; $r107_cancel->status = 'processing';
+try { jluxe_cancel_unpaid_order(); check( false, 'R107 paid order must fail' ); } catch ( JsonReply $reply ) { check( false === $reply->success && 400 === $reply->status, 'R107 cancellation rejects processing/completed orders with HTTP 400' ); }
+$r107_cancel->status = 'pending';
+try { jluxe_cancel_unpaid_order(); check( false, 'R107 valid cancellation response expected' ); } catch ( JsonReply $reply ) { check( true === $reply->success && 'cancelled' === $r107_cancel->status && in_array( 10711, $GLOBALS['stock_levels_restored'] ?? array(), true ) && 'yes' === $r107_cancel->get_meta( '_jluxe_customer_cancelled_unpaid' ) && in_array( 10711, $GLOBALS['cleaned_posts'] ?? array(), true ), 'R107 cancellation changes status, restores reserved stock, records customer metadata and purges product cache' ); }
+
+$r107_available = new WC_Product( 10721 ); $r107_available->manage_stock = true; $r107_available->stock = 3; $GLOBALS['products'][10721] = $r107_available;
+$r107_unavailable = new WC_Product( 10722 ); $r107_unavailable->stock = 0; $GLOBALS['products'][10722] = $r107_unavailable;
+$r107_restore = new WC_Order(); $r107_restore->id = 10722; $r107_restore->customer_id = 42; $r107_restore->status = 'pending'; $r107_restore->date_created = new DateTimeImmutable( '@' . ( $r107_now - 100 ) );
+$r107_restore->items = array( new WC_Order_Item_Product( 'موجود', 4, 100, 100, $r107_available ), new WC_Order_Item_Product( 'ناموجود', 1, 200, 200, $r107_unavailable ) );
+$GLOBALS['orders'][10722] = $r107_restore; $GLOBALS['wc']->cart = new FakeCart(); $_REQUEST = array( 'order_id' => 10722, '_wpnonce' => 'nonce-jluxe_unpaid_order_10722' );
+try { jluxe_cancel_and_restore_cart(); check( false, 'R107 restore response expected' ); } catch ( JsonReply $reply ) { check( true === $reply->success && $reply->data['redirect'] === wc_get_cart_url() && array( 'ناموجود' ) === $reply->data['unavailable'] && array( 'موجود (تعداد ۳ از ۴)' ) === $reply->data['adjusted'] && array( array( 10721, 3, 0, array() ) ) === $GLOBALS['wc']->cart->addCalls && 'cancelled' === $r107_restore->status, 'R107 cancel-and-restore returns available stock-limited items to cart, reports unavailable items and redirects safely' ); }
+$GLOBALS['doing_ajax'] = false; $GLOBALS['valid_wp_nonce'] = true;
+
+$r107_form_pay = file_get_contents( ABSPATH . 'woocommerce/checkout/form-pay.php' );
+check( strpos( $r107_form_pay, 'woocommerce-pay-nonce' ) !== false && strpos( $r107_form_pay, 'payment-method.php' ) !== false && strpos( $r107_form_pay, 'name="payment_method"' ) === false && strpos( $r107_form_pay, 'id="place_order"' ) !== false && strpos( $r107_form_pay, 'jluxe_cancel_and_restore_cart' ) !== false && strpos( $r107_form_pay, 'jluxe_cancel_unpaid_order' ) !== false, 'R107 order-pay template preserves Woo payment nonce, gateway template rendering, payment submit and recovery actions' );
+$GLOBALS['authenticated_user'] = 42; $GLOBALS['query_kind'] = 'home'; $GLOBALS['wc_orders_result'] = array( $r107_active ); ob_start(); jluxe_pending_cart_banner(); $r107_public_banner = ob_get_clean();
+check( '' === $r107_public_banner, 'R107 pending-order banners never render on public home/product/shop contexts' );
+$r107_recovery_source = file_get_contents( ABSPATH . 'inc/woocommerce/pending-order-recovery.php' );
+check( strpos( $r107_recovery_source, "'customer_id' => " . '$user_id' ) !== false && strpos( $r107_recovery_source, "'_wpnonce'" ) !== false && strpos( $r107_recovery_source, 'jluxe_purge_product_related_caches' ) !== false && strpos( $r107_recovery_source, 'litespeed_purge_all' ) === false && strpos( $r107_recovery_source, 'DONOTCACHEPAGE' ) !== false, 'R107 recovery is customer-scoped, nonce-protected, purges only product pages and marks private routes uncacheable' );
+$GLOBALS['query_kind'] = 'generic';
 
 echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

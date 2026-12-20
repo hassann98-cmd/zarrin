@@ -54,13 +54,15 @@ $jluxe_stat_cards = array(
 ?>
 
 <div class="flex flex-col gap-6">
+	<?php if ( function_exists( 'jluxe_pending_dashboard_card' ) ) { jluxe_pending_dashboard_card(); } ?>
 	<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-		<?php foreach ( $jluxe_stat_cards as $card ) : ?>
-			<div class="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4">
+		<?php foreach ( $jluxe_stat_cards as $card_index => $card ) : ?>
+			<?php if ( 0 === $card_index ) : ?><a href="<?php echo esc_url( wc_get_endpoint_url( 'orders' ) ); ?>" class="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-primary/30" aria-label="مشاهده سفارش‌های منتظر پرداخت یا تأیید">
+			<?php else : ?><div class="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4"><?php endif; ?>
 				<svg class="size-5 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><?php echo $card['icon']; ?></svg>
 				<p class="text-h4 font-bold text-foreground"><?php echo esc_html( $card['value'] ); ?></p>
 				<p class="text-caption text-text-secondary"><?php echo esc_html( $card['label'] ); ?></p>
-			</div>
+			<?php echo 0 === $card_index ? '</a>' : '</div>'; ?>
 		<?php endforeach; ?>
 	</div>
 

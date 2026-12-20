@@ -1,0 +1,44 @@
+/* Private customer order-recovery UI; all selectors are component-prefixed. */
+.jluxe-pending-banner{background-image:linear-gradient(115deg,rgba(255,247,237,.8),rgba(255,255,255,.35));border-color:color-mix(in srgb,#f59e0b 28%,hsl(var(--border)));transition:opacity .24s ease,transform .24s ease}
+.jluxe-pending-banner.is-dismissing,.jluxe-pending-order-action-box.is-dismissing{opacity:0;transform:translateY(-6px)}
+.jluxe-pending-banner__icon{display:inline-grid;width:30px;height:30px;place-items:center;border-radius:10px;background:rgba(245,158,11,.14);color:#b45309;font-size:20px}
+.jluxe-pending-timer{display:inline-flex;align-items:center;gap:.35rem;margin-top:.75rem;border:1px solid rgba(245,158,11,.25);border-radius:999px;background:rgba(255,251,235,.9);padding:.4rem .75rem;color:#854d0e;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.jluxe-pending-timer bdi{font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.jluxe-pending-timer.is-urgent{border-color:rgba(220,38,38,.2);background:rgba(254,242,242,.95);color:#b91c1c}
+.jluxe-pending-thumbnails{display:flex;align-items:center;direction:rtl}
+.jluxe-pending-thumbnail{display:grid;width:38px;height:38px;overflow:hidden;place-items:center;border:2px solid hsl(var(--surface));border-radius:12px;background:hsl(var(--muted));margin-inline-start:-8px}
+.jluxe-pending-thumbnail:first-child{margin-inline-start:0}
+.jluxe-pending-thumbnail img{width:100%;height:100%;object-fit:cover}
+.jluxe-pending-thumbnail--more{background:hsl(var(--muted));color:hsl(var(--foreground));font-size:11px;font-weight:800}
+.jluxe-pending-button{display:inline-flex;min-height:44px;align-items:center;justify-content:center;gap:.5rem;border-radius:12px;padding:.65rem 1rem;text-align:center;font-size:13px;font-weight:700;line-height:1.4;transition:background-color .18s ease,border-color .18s ease,transform .18s ease,opacity .18s ease}
+.jluxe-pending-button:focus-visible{outline:3px solid color-mix(in srgb,hsl(var(--primary)) 40%,transparent);outline-offset:2px}
+.jluxe-pending-button:disabled{cursor:wait;opacity:.65}
+.jluxe-pending-button[aria-busy=true]::before{width:14px;height:14px;content:"";border:2px solid currentColor;border-left-color:transparent;border-radius:50%;animation:jluxe-pending-spin .7s linear infinite}
+.jluxe-pending-button--primary{background:hsl(var(--primary));color:hsl(var(--primary-foreground));box-shadow:0 1px 2px rgba(15,23,42,.08)}
+.jluxe-pending-button--primary:hover{background:hsl(var(--primary-hover))}
+.jluxe-pending-button--secondary{border:1px solid hsl(var(--border));background:color-mix(in srgb,hsl(var(--muted)) 60%,transparent);color:hsl(var(--foreground))}
+.jluxe-pending-button--secondary:hover{background:hsl(var(--muted))}
+.jluxe-pending-button--danger{border:1px solid color-mix(in srgb,hsl(var(--error)) 30%,transparent);background:transparent;color:hsl(var(--error))}
+.jluxe-pending-button--danger:hover{background:hsl(var(--error)/.1)}
+.jluxe-pending-expired{display:block;border-radius:10px;background:hsl(var(--error)/.1);padding:.65rem .8rem;color:hsl(var(--error));font-size:12px;font-weight:700}
+.jluxe-pending-order-actions{margin-top:.7rem}
+.jluxe-pending-order-actions .jluxe-pending-action-form{flex:1}
+.jluxe-pending-order-actions .jluxe-pending-button,.jluxe-pending-action-form .jluxe-pending-button{width:100%}
+.jluxe-pending-pay-layout{direction:rtl}
+.jluxe-pending-pay-layout>aside{direction:rtl}
+.jluxe-pending-pay-layout .jluxe-pending-pay-gateways{display:flex;flex-direction:column;gap:.65rem;padding:0;margin:0;list-style:none}
+.jluxe-pending-pay-gateway{border:1px solid hsl(var(--border));border-radius:14px;background:hsl(var(--surface));padding:.9rem}
+.jluxe-pending-pay-gateway label{display:flex;align-items:center;gap:.65rem;color:hsl(var(--foreground));font-weight:700}
+.jluxe-pending-pay-gateway input[type=radio]{accent-color:hsl(var(--primary))}
+.jluxe-pending-pay-gateway .payment_box{margin:.65rem 0 0;padding:.75rem;border-radius:10px;background:hsl(var(--muted));color:hsl(var(--text-secondary));font-size:12px}
+.jluxe-pending-pay-summary{direction:rtl}
+.jluxe-pending-modal[hidden],.jluxe-pending-toast[hidden]{display:none}
+.jluxe-pending-modal{position:fixed;z-index:99999;inset:0;display:grid;place-items:center;padding:1rem}
+.jluxe-pending-modal__backdrop{position:absolute;inset:0;background:rgba(15,23,42,.52);backdrop-filter:blur(3px)}
+.jluxe-pending-modal__dialog{position:relative;width:min(100%,440px);border:1px solid hsl(var(--border));border-radius:22px;background:hsl(var(--surface));padding:1.35rem;box-shadow:0 24px 80px rgba(15,23,42,.25);animation:jluxe-pending-enter .18s ease-out}
+.jluxe-pending-modal-open{overflow:hidden}
+.jluxe-pending-toast{position:fixed;z-index:100000;inset-inline:1rem;bottom:1rem;width:fit-content;max-width:min(520px,calc(100vw - 2rem));margin-inline:auto;border:1px solid hsl(var(--border));border-radius:14px;background:hsl(var(--surface));padding:.9rem 1.1rem;color:hsl(var(--foreground));box-shadow:0 12px 40px rgba(15,23,42,.18);font-size:13px;font-weight:700}
+@keyframes jluxe-pending-spin{to{transform:rotate(360deg)}}
+@keyframes jluxe-pending-enter{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:639px){.jluxe-pending-action-form,.jluxe-pending-button{width:100%}.jluxe-pending-banner .jluxe-pending-timer{margin-top:.65rem}.jluxe-pending-pay-summary{position:static}}
+@media(prefers-reduced-motion:reduce){.jluxe-pending-banner,.jluxe-pending-button,.jluxe-pending-modal__dialog{animation:none!important;transition:none!important}.jluxe-pending-button[aria-busy=true]::before{animation-duration:1.5s}}

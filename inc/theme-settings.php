@@ -368,6 +368,8 @@ function jluxe_theme_settings_defaults(): array {
 		 * توضیح‌های accordion را کنترل می‌کند.
 		 */
 		'cart_checkout' => array(
+			'pending_recovery_enabled'         => true,
+			'pending_recovery_minutes'          => 60,
 			'show_share_cart'                 => true,
 			'gift_wrap_enabled'               => false,
 			'gift_wrap_label'                 => 'بسته‌بندی هدیه ویژه',

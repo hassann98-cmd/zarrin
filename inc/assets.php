@@ -213,3 +213,31 @@ function jluxe_dequeue_cart_shipping_selectors(): void {
 	wp_dequeue_style( 'selectWoo' );
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_dequeue_cart_shipping_selectors', 1100 );
+
+/** Enqueue the tiny recovery controller only on WooCommerce's private routes. */
+function jluxe_enqueue_pending_order_recovery_assets(): void {
+	if ( ! function_exists( 'jluxe_pending_recovery_enabled' ) || ! jluxe_pending_recovery_enabled() ) {
+		return;
+	}
+	$context = jluxe_page_context();
+	if ( ! in_array( $context, array( 'cart', 'checkout', 'account' ), true ) ) {
+		return;
+	}
+	if ( ! defined( 'JLUXE_ASSET_DIR' ) || ! defined( 'JLUXE_ASSET_URI' ) ) {
+		return;
+	}
+	$manifest_path = JLUXE_ASSET_DIR . '/manifest.json';
+	if ( ! is_file( $manifest_path ) ) {
+		return;
+	}
+	$manifest = json_decode( (string) file_get_contents( $manifest_path ), true );
+	$script = is_array( $manifest ) ? ( $manifest['src/pending-order-recovery.js']['file'] ?? '' ) : '';
+	$style = is_array( $manifest ) ? ( $manifest['src/styles/pending-order-recovery.css']['file'] ?? '' ) : '';
+	if ( $script && is_file( JLUXE_ASSET_DIR . '/' . $script ) ) {
+		wp_enqueue_script( 'jluxe-pending-order-recovery', JLUXE_ASSET_URI . '/' . $script, array(), (string) filemtime( JLUXE_ASSET_DIR . '/' . $script ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
+	}
+	if ( $style && is_file( JLUXE_ASSET_DIR . '/' . $style ) ) {
+		wp_enqueue_style( 'jluxe-pending-order-recovery', JLUXE_ASSET_URI . '/' . $style, array(), (string) filemtime( JLUXE_ASSET_DIR . '/' . $style ) );
+	}
+}
+add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_pending_order_recovery_assets', 25 );

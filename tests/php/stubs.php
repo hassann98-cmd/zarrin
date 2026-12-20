@@ -159,7 +159,9 @@ class WC_Order_Item_Product {
  public $quantity=1;
  public $subtotal=0;
  public $total=0;
- function __construct($name='',$quantity=1,$subtotal=0,$total=0){$this->name=$name;$this->quantity=$quantity;$this->subtotal=$subtotal;$this->total=$total;}
+ public $product=false;
+ function __construct($name='',$quantity=1,$subtotal=0,$total=0,$product=false){$this->name=$name;$this->quantity=$quantity;$this->subtotal=$subtotal;$this->total=$total;$this->product=$product;}
+ function get_product(){return $this->product;}
  function get_name(){return $this->name;}
  function get_quantity(){return $this->quantity;}
  function get_subtotal(){return $this->subtotal;}
@@ -204,11 +206,23 @@ class WC_Order {
  public $payment_method_title='Test gateway';
  public $meta=array('_jsms_tracking'=>'private-tracking-token');
  public $save_count=0;
+ public $needs_payment=true;
+ public $status_notes=[];
  function get_id(){return $this->id;}
  function get_order_number(){return $this->order_number;}
  function get_customer_id(){return $this->customer_id;}
  function get_status(){return $this->status;}
+ function has_status($statuses){return in_array($this->status,(array)$statuses,true);}
+ function needs_payment(){return $this->needs_payment && in_array($this->status,array('pending','failed'),true);}
  function get_date_created(){return $this->date_created;}
+ function update_status($status,$note='',$manual=false){$this->status=$status;$this->status_notes[]=[$status,$note,$manual];}
+ function save_meta_data(){$this->save_count++;}
+ function get_checkout_payment_url(){return home_url('/checkout/order-pay/'.$this->id.'/?pay_for_order=true&key=order-key');}
+ function get_view_order_url(){return home_url('/my-account/view-order/'.$this->id.'/');}
+ function get_order_key(){return 'order-key-'.$this->id;}
+ function get_formatted_order_total(){return wc_price($this->total);}
+ function get_formatted_line_subtotal($item){return wc_price($item->get_total());}
+ function get_total_discount(){return $this->discount_total;}
  function get_date_modified(){return null;}
  function get_total(){return $this->total;}
  function get_subtotal(){return $this->subtotal;}
@@ -248,6 +262,7 @@ class WC_Order {
 }
 function wc_get_order($id){return $GLOBALS['orders'][$id]??false;}
 function wc_get_orders($args){$GLOBALS['wc_order_queries']=$GLOBALS['wc_order_queries']??[];$GLOBALS['wc_order_queries'][]=$args;return $GLOBALS['wc_orders_result']??[];}
+function wc_maybe_increase_stock_levels($order_id){$GLOBALS['stock_levels_restored'][]=(int)$order_id;return true;}
 
 function show($name,$data){echo $name.': '.json_encode($data,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)."\n";}
 

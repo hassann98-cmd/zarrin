@@ -537,6 +537,7 @@ function jluxe_assets_admin_notice(): void {
 		'src/styles/route-account-auth.css',
 		'src/styles/catalog-filter-chips.css',
 		'src/styles/route-home.css',
+		'src/styles/pending-order-recovery.css',
 	);
 	$files = array_merge( array( $entry['file'] ?? '' ), $entry['css'] ?? array() );
 	$search_discovery_css = $manifest['src/islands/SearchDiscovery.js']['css'] ?? array();

@@ -2098,6 +2098,8 @@ function jluxe_render_cart_checkout_page(): void {
 			<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
 			<h2>سبد خرید</h2>
 			<table class="form-table" role="presentation">
+				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'pending_recovery_enabled', 'نمایش و مدیریت سفارش‌های پرداخت‌نشده' ); ?>
+				<tr><th scope="row"><label for="jluxe-pending-recovery-minutes">مهلت پرداخت (دقیقه)</label></th><td><input id="jluxe-pending-recovery-minutes" type="number" min="10" max="1440" step="1" name="cart_checkout[pending_recovery_minutes]" value="<?php echo esc_attr( (string) ( $cart['pending_recovery_minutes'] ?? 60 ) ); ?>" /><p class="description">محدودهٔ مجاز ۱۰ تا ۱۴۴۰ دقیقه. اگر «نگه‌داری موجودی (دقیقه)» در تنظیمات WooCommerce عددی بزرگ‌تر از صفر باشد، همان مقدار مبنا است.</p></td></tr>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'show_cart_coupon', 'کد تخفیف' ); ?>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'show_share_cart', 'دکمهٔ اشتراک‌گذاری سبد خرید' ); ?>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'cart_empty_message_enabled', 'پیام سفارشیِ سبد خالی' ); ?>

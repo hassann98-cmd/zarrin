@@ -31,6 +31,7 @@ test("refactored modules retain the ABSPATH guard and stable loader order", () =
       "/woocommerce/pricing-toman.php",
       "/woocommerce/product-single.php",
       "/woocommerce/checkout-fields.php",
+      "/woocommerce/pending-order-recovery.php",
       "/woocommerce/catalog-shop.php",
       "/woocommerce/admin-product-meta.php",
       "/woocommerce/hooks.php",

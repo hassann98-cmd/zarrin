@@ -99,6 +99,7 @@ with zipfile.ZipFile(destination) as archive:
         'inc/woocommerce/pricing-toman.php',
         'inc/woocommerce/product-single.php',
         'inc/woocommerce/checkout-fields.php',
+        'inc/woocommerce/pending-order-recovery.php',
         'inc/woocommerce/catalog-shop.php',
         'inc/woocommerce/admin-product-meta.php',
         'inc/woocommerce/hooks.php',
