@@ -5049,7 +5049,7 @@ $store_css=(string) file_get_contents(ABSPATH.'src/styles/storefront.css');
 $utils_js=(string) file_get_contents(ABSPATH.'assets/js/storefront-utils.js');
 $header_tpl=(string) file_get_contents(ABSPATH.'header.php');
 $functions_php=(string) file_get_contents(ABSPATH.'functions.php');
-check(strpos($search_php,'function jluxe_normalize_persian_query')!==false && strpos($search_php,"str_replace( array( 'ي', 'ﻱ', 'ﻲ'")!==false && strpos($search_php,'jluxe_normalize_persian_query( $raw_term )')!==false && strpos($search_php,"'٠' => '0'")!==false && strpos($search_php,'jluxe_search_digit_variants')!==false, 'R63 the live search normalizes Arabic/Persian letters, diacritics, ZWNJ/spacing and digit variants before querying');
+check(strpos($search_php,'function jluxe_normalize_persian_query')!==false && strpos($search_php,"'ي' => 'ی'")!==false && strpos($search_php,'jluxe_normalize_persian_query( $raw_term )')!==false && strpos($search_php,"'٠' => '0'")!==false && strpos($search_php,'jluxe_search_digit_variants')!==false, 'R63 the live search normalizes Arabic/Persian letters, diacritics, ZWNJ/spacing and digit variants before querying');
 check(strpos($woo_inc,'jluxe-pa-cartinfo')!==false && strpos($woo_inc,'$cart_summary_label ); ?>:')!==false && strpos($woo_inc,'jluxe-pa-viewcart')!==false && strpos($woo_inc,'data-jluxe-suggested-close><?php echo esc_html( $continue_label ); ?>')!==false && strpos($woo_inc,"method_exists( \$cart, 'get_cart_contents_count' )")!==false, 'R63 the optional modal footer formats the live cart summary and supports configurable view-cart/continue actions');
 check(strpos($woo_js,'jluxe-btn-added')!==false && strpos($woo_js,'به سبد اضافه شد')!==false && strpos($woo_js,'button.classList.contains("add_to_cart_button")')!==false, 'R63 the card quick-add button flips to a checkmark with an added-to-cart label and reverts after ~2s');
 check(strpos($woo_js,'window.JLuxeStorefrontUtils.activateDialog')!==false && strpos($woo_js,'releaseDialogFocus')!==false, 'R63 the suggested modal traps focus via the shared activateDialog helper and restores focus on close');
@@ -6567,6 +6567,11 @@ $r131_product_limon = new class( 102, 'قوری پیرکس لیمون' ) extends
 	public function get_price_html() { return 'قیمت آزمایشی'; }
 };
 $GLOBALS['products'] = array( 101 => $r131_product_class, 102 => $r131_product_limon );
+$GLOBALS['jluxe_search_catalog_index_runtime'] = array(
+	array( 'id'=>101, 'title_norm'=>'قوری پیرکس یونیک', 'title_compact'=>'قوریپیرکس یونیک', 'title_tokens'=>array('قوری','پیرکس','یونیک'), 'meta_norm'=>'قوری چای و دمنوش یونیک', 'sku_norm'=>'qori-101', 'mpn_norm'=>'', 'gtin_norm'=>'', 'brand_ids'=>array(134), 'cat_ids'=>array(131,132), 'in_stock'=>true, 'sales'=>12 ),
+	array( 'id'=>102, 'title_norm'=>'قوری پیرکس لیمون', 'title_compact'=>'قوریپیرکس لیمون', 'title_tokens'=>array('قوری','پیرکس','لیمون'), 'meta_norm'=>'قوری سرو و پذیرایی لیمون', 'sku_norm'=>'qori-102', 'mpn_norm'=>'', 'gtin_norm'=>'', 'brand_ids'=>array(135), 'cat_ids'=>array(131,133), 'in_stock'=>true, 'sales'=>8 ),
+);
+$GLOBALS['jluxe_search_catalog_index_large'] = false;
 $GLOBALS['product_query_handler'] = static function ( $args ) use ( $r131_product_class, $r131_product_limon ) {
 	return array( $r131_product_class, $r131_product_limon );
 };
@@ -6626,7 +6631,7 @@ foreach ( $GLOBALS['wp_query_calls'] as $r131_query_args ) {
 		$r131_queries_bounded = false;
 	}
 }
-check( $r131_brand_filter_seen, 'R131 a brand named in a multiword query filters product candidates by the real brand taxonomy' );
+check( ! $r131_brand_filter_seen && count( $r131_phrase['products'] ) === 1, 'R131 brand is a ranking boost only and never an exclusion filter for mixed product/brand searches' );
 check( $r131_queries_bounded, 'R131 product autocomplete queries stay bounded to twelve results or fewer' );
 $r131_relevance_products = array(
 	103 => new class( 103, 'بالش طبی' ) extends WC_Product {
@@ -6655,6 +6660,7 @@ $r131_relevance_posts = array();
 foreach ( array_keys( $r131_relevance_products ) as $r131_relevance_id ) {
 	$r131_relevance_post = new WP_Post();
 	$r131_relevance_post->ID = $r131_relevance_id;
+	$r131_relevance_post->post_title = $r131_relevance_products[$r131_relevance_id]->get_name();
 	$r131_relevance_posts[] = $r131_relevance_post;
 }
 $r131_multiword_results = jluxe_search_format_products( $r131_relevance_posts, array( 'بالش', 'روتختی' ), 6 );
@@ -6673,6 +6679,7 @@ $r131_pillow_category->term_id = 777;
 $r131_pillow_category->name = 'تشک و بالش';
 $r131_pillow_post = new WP_Post();
 $r131_pillow_post->ID = 103;
+$r131_pillow_post->post_title = 'بالش طبی';
 $r131_category_query_seen = false;
 $GLOBALS['wp_query_handler'] = static function ( $args ) use ( $r131_pillow_post, &$r131_category_query_seen ) {
 	$category_clause = $args['tax_query'][0] ?? array();
@@ -6748,6 +6755,80 @@ $_GET = $r131_old_get;
 delete_transient( jluxe_search_term_cache_key( 'product_cat' ) );
 delete_transient( jluxe_search_term_cache_key( 'product_brand' ) );
 delete_transient( 'jluxe_search_product_vocabulary_v1' );
+unset( $GLOBALS['jluxe_search_catalog_index_runtime'], $GLOBALS['jluxe_search_catalog_index_large'] );
+
+// R105 — shared search engine acceptance: brand boosts only, normalized tokens, codes, synonyms, stock and page ordering.
+$r105_old_runtime_index = $GLOBALS['jluxe_search_catalog_index_runtime'] ?? null;
+$r105_old_large_flag = $GLOBALS['jluxe_search_catalog_index_large'] ?? null;
+$r105_old_transients = $GLOBALS['transients'] ?? array();
+$r105_records = array(
+	array( 'id'=>901, 'title_norm'=>'بانکه مربع رویال', 'title_compact'=>'بانکه مربع رویال', 'title_tokens'=>array('بانکه','مربع','رويال'), 'meta_norm'=>'رویال هوم', 'sku_norm'=>'bar901', 'mpn_norm'=>'', 'gtin_norm'=>'', 'brand_ids'=>array(701), 'cat_ids'=>array(), 'in_stock'=>false, 'sales'=>30 ),
+	array( 'id'=>902, 'title_norm'=>'مربع رویال', 'title_compact'=>'مربع رویال', 'title_tokens'=>array('مربع','رویال'), 'meta_norm'=>'', 'sku_norm'=>'', 'mpn_norm'=>'', 'gtin_norm'=>'', 'brand_ids'=>array(), 'cat_ids'=>array(), 'in_stock'=>true, 'sales'=>1 ),
+	array( 'id'=>903, 'title_norm'=>'پاسماوری حبوبات', 'title_compact'=>'پاسماوری حبوبات', 'title_tokens'=>array('پاسماوری','حبوبات'), 'meta_norm'=>'', 'sku_norm'=>'', 'mpn_norm'=>'', 'gtin_norm'=>'', 'brand_ids'=>array(), 'cat_ids'=>array(), 'in_stock'=>true, 'sales'=>2 ),
+	array( 'id'=>904, 'title_norm'=>'قوری پیرکس', 'title_compact'=>'قوری پیرکس', 'title_tokens'=>array('قوری','پیرکس'), 'meta_norm'=>'', 'sku_norm'=>'', 'mpn_norm'=>'', 'gtin_norm'=>'', 'brand_ids'=>array(), 'cat_ids'=>array(), 'in_stock'=>true, 'sales'=>9 ),
+	array( 'id'=>905, 'title_norm'=>'قوری برقی', 'title_compact'=>'قوری برقی', 'title_tokens'=>array('قوری','برقی'), 'meta_norm'=>'', 'sku_norm'=>'', 'mpn_norm'=>'', 'gtin_norm'=>'', 'brand_ids'=>array(), 'cat_ids'=>array(), 'in_stock'=>false, 'sales'=>3 ),
+	array( 'id'=>906, 'title_norm'=>'ظرف پذیرایی', 'title_compact'=>'ظرف پذیرایی', 'title_tokens'=>array('ظرف','پذیرایی'), 'meta_norm'=>'', 'sku_norm'=>'', 'mpn_norm'=>'mpnx906', 'gtin_norm'=>'8901234567890', 'brand_ids'=>array(), 'cat_ids'=>array(), 'in_stock'=>true, 'sales'=>0 ),
+	array( 'id'=>907, 'title_norm'=>'سلام محصول', 'title_compact'=>'سلام محصول', 'title_tokens'=>array('سلام','محصول'), 'meta_norm'=>'', 'sku_norm'=>'', 'mpn_norm'=>'', 'gtin_norm'=>'', 'brand_ids'=>array(), 'cat_ids'=>array(), 'in_stock'=>true, 'sales'=>0 ),
+);
+$GLOBALS['jluxe_search_catalog_index_runtime'] = $r105_records;
+$GLOBALS['jluxe_search_catalog_index_large'] = false;
+delete_transient( JLUXE_SEARCH_TYPO_TRANSIENT );
+$r105_square = jluxe_search_engine( 'مربع رویال', array( 'limit'=>8 ) );
+check( in_array( 901, $r105_square['product_ids'], true ) && in_array( 902, $r105_square['product_ids'], true ), 'R105 «مربع رویال» keeps بانکه مربع رویال despite its brand token and does not turn brand into a required filter' );
+check( 902 === $r105_square['product_ids'][0], 'R105 availability is prioritized ahead of relevance ties in the unified ranking' );
+$r105_old_ajax_products = array();
+foreach ( array( 901=>'بانکه مربع رویال', 902=>'مربع رویال' ) as $r105_id=>$r105_name ) { $r105_old_ajax_products[$r105_id] = $GLOBALS['products'][$r105_id] ?? null; $GLOBALS['products'][$r105_id] = new class( $r105_id, $r105_name ) extends WC_Product { private $label; public function __construct($id,$label){parent::__construct($id);$this->label=$label;} public function get_name(){return $this->label;} public function get_price_html(){return 'قیمت';} }; }
+$r105_live_products = jluxe_search_ajax_products( $r105_square, 8 );
+check( count($r105_live_products)===2 && $r105_live_products[0]['inStock']===true && $r105_live_products[1]['inStock']===false && $r105_square['total']===2, 'R105 AJAX contract returns the matched total and per-product inStock flag without exceeding eight suggestions' );
+$r105_synonym = jluxe_search_engine( 'بانکه', array( 'limit'=>8 ) );
+check( in_array( 903, $r105_synonym['product_ids'], true ), 'R105 Persian product synonyms can retrieve matching catalog titles' );
+$r105_sku = jluxe_search_engine( 'BAR-901', array( 'limit'=>8 ) );
+$r105_mpn = jluxe_search_engine( 'MPN-X906', array( 'limit'=>8 ) );
+$r105_gtin = jluxe_search_engine( '8901234567890', array( 'limit'=>8 ) );
+check( array(901) === $r105_sku['product_ids'] && array(906) === $r105_mpn['product_ids'] && array(906) === $r105_gtin['product_ids'], 'R105 SKU, MPN and GTIN exact identifiers are indexed as direct high-priority matches' );
+$r105_typo = jluxe_search_engine( 'قروی', array( 'limit'=>8 ) );
+check( 'قوری' === $r105_typo['correctedQuery'] && in_array( 904, $r105_typo['product_ids'], true ), 'R105 transposition typo correction consults the complete catalog token dictionary' );
+$r105_keyboard = jluxe_search_engine( 'sghl', array( 'limit'=>8 ) );
+check( 'سلام' === $r105_keyboard['correctedQuery'] && in_array( 907, $r105_keyboard['product_ids'], true ), 'R105 English keyboard input maps to Persian only after the original search misses' );
+check( false !== strpos( jluxe_search_index_visibility_sql(), "exclude-from-search" ) && 300 === JLUXE_SEARCH_FALLBACK_LIMIT, 'R105 index and large-catalog fallback explicitly exclude hidden search products and keep the SQL candidate cap at 300' );
+$r105_saved_search_runtime = $GLOBALS['jluxe_search_catalog_index_runtime'];
+$r105_saved_search_large = $GLOBALS['jluxe_search_catalog_index_large'];
+$GLOBALS['jluxe_search_catalog_index_runtime'] = array();
+$GLOBALS['jluxe_search_catalog_index_large'] = true;
+$GLOBALS['jluxe_search_fallback_sql'] = '';
+$GLOBALS['jluxe_search_sql_handler'] = static function ( $prepared, $output ) {
+	list( $sql, $args ) = unserialize( $prepared );
+	if ( false !== strpos( $sql, 'SELECT p.ID id,p.post_title,LEFT' ) ) {
+		$GLOBALS['jluxe_search_fallback_sql'] = $sql;
+		return array( array( 'id'=>906, 'post_title'=>'ظرف پذیرایی', 'post_content'=>'', 'sku'=>'', 'stock_status'=>'instock', 'total_sales'=>0 ) );
+	}
+	return array();
+};
+$r105_fallback = jluxe_search_engine( 'ظرف', array( 'limit'=>8 ) );
+check( array(906) === $r105_fallback['product_ids'] && false !== strpos($GLOBALS['jluxe_search_fallback_sql'],'LIMIT 300') && false !== strpos($GLOBALS['jluxe_search_fallback_sql'],'exclude-from-search') && false !== strpos($GLOBALS['jluxe_search_fallback_sql'],'post_content LIKE'), 'R105 oversized catalogs use direct SQL search across title/content with visibility filtering and a strict 300-candidate limit' );
+unset( $GLOBALS['jluxe_search_sql_handler'], $GLOBALS['jluxe_search_fallback_sql'] );
+$GLOBALS['jluxe_search_catalog_index_runtime'] = $r105_saved_search_runtime;
+$GLOBALS['jluxe_search_catalog_index_large'] = $r105_saved_search_large;
+$r105_old_query_kind = $GLOBALS['query_kind'] ?? 'shop';
+$r105_old_get = $_GET;
+$GLOBALS['query_kind'] = 'search';
+$_GET = array();
+$r105_main_query = new WP_Query( array( 'is_main_query'=>true, 'is_search'=>true, 'post_type'=>'product', 's'=>'مربع رویال' ) );
+jluxe_search_main_pre_get_posts( $r105_main_query );
+$r105_page_clauses = jluxe_search_main_query_clauses( array( 'where'=>'', 'orderby'=>'' ), $r105_main_query );
+check( '1' === $r105_main_query->get('jluxe_search_relevance_order') && false !== strpos($r105_page_clauses['orderby'],'FIELD(') && false !== strpos($r105_page_clauses['where'],'ID IN (902,901)'), 'R105 main results retain the same availability-first relevance order from live search' );
+$r105_stock_clauses = jluxe_out_of_stock_last_clauses( array_merge( array( 'join'=>'', 'where'=>'1=1' ), $r105_page_clauses ), $r105_main_query );
+check( false !== strpos($r105_stock_clauses['orderby'],'CASE') && false !== strpos($r105_stock_clauses['orderby'],'FIELD('), 'R105 WooCommerce stock ordering composes with, rather than replacing, the relevance sequence for main search results' );
+$_GET = array( 'orderby'=>'price' );
+$r105_explicit_query = new WP_Query( array( 'is_main_query'=>true, 'is_search'=>true, 'post_type'=>'product', 's'=>'مربع رویال' ) );
+jluxe_search_main_pre_get_posts( $r105_explicit_query );
+check( '1' === $r105_explicit_query->get('jluxe_skip_oos_last') && null === $r105_explicit_query->get('jluxe_search_relevance_order'), 'R105 explicit customer ordering is not overridden by relevance or the stock-order hook' );
+$GLOBALS['query_kind'] = $r105_old_query_kind;
+$_GET = $r105_old_get;
+foreach ( $r105_old_ajax_products as $r105_id=>$r105_product ) { if ( null === $r105_product ) unset($GLOBALS['products'][$r105_id]); else $GLOBALS['products'][$r105_id] = $r105_product; }
+$GLOBALS['transients'] = $r105_old_transients;
+if ( null === $r105_old_runtime_index ) unset( $GLOBALS['jluxe_search_catalog_index_runtime'] ); else $GLOBALS['jluxe_search_catalog_index_runtime'] = $r105_old_runtime_index;
+if ( null === $r105_old_large_flag ) unset( $GLOBALS['jluxe_search_catalog_index_large'] ); else $GLOBALS['jluxe_search_catalog_index_large'] = $r105_old_large_flag;
 
 /*
  * R88 — footer badges are printed in place by PHP (no staging div, no polling

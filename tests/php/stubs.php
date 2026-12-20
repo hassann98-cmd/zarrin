@@ -628,6 +628,7 @@ class FakeWpdb {
   throw new RuntimeException('Unexpected SQL column read: '.$sql);
  }
  function get_results($prepared,$output=null){
+  if(isset($GLOBALS['jluxe_search_sql_handler'])&&is_callable($GLOBALS['jluxe_search_sql_handler']))return call_user_func($GLOBALS['jluxe_search_sql_handler'],$prepared,$output);
   [$sql,$args]=unserialize($prepared);
   if(strpos($sql,'SELECT option_name, option_value FROM wp_options')===0){$rows=[];foreach($GLOBALS['options']??[] as $name=>$value){if(strpos((string)$name,'jluxe_ai_q_')===0)$rows[]=['option_name'=>$name,'option_value'=>maybe_serialize($value)];}return array_slice($rows,0,500);}
   if(strpos($sql,'SELECT id, phone_cipher FROM wp_jluxe_stock_alerts')===0){
@@ -690,6 +691,7 @@ class WP_Query {
  function get($key){return $this->args[$key]??null;}
  function set($key,$value){$this->args[$key]=$value;}
  function is_main_query(){return !empty($this->args['is_main_query']);}
+ function is_search(){return !empty($this->args['is_search']);}
  function is_post_type_archive($post_type=''){
   if(empty($this->args['is_post_type_archive']))return false;
   if(''===$post_type)return true;
