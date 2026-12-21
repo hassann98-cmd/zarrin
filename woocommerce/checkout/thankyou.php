@@ -65,9 +65,12 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 			$jluxe_ty_normalized_phone = function_exists( 'jluxe_normalize_phone' ) ? jluxe_normalize_phone( $jluxe_ty_welcome_phone ) : '';
 			if ( '' !== $jluxe_ty_normalized_phone ) $jluxe_ty_welcome_phone = '0' . $jluxe_ty_normalized_phone;
 			?>
-			<aside class="mb-5 rounded-2xl border border-emerald-200 bg-gradient-to-l from-emerald-50 to-sky-50 p-4 text-foreground shadow-sm sm:p-5" data-jluxe-auto-account-welcome role="status">
-				<strong class="mb-1 block text-small font-bold">حساب کاربری شما ساخته شد</strong>
-				<p class="text-caption leading-7">حساب کاربری شما به‌صورت خودکار با شماره موبایل <bdi dir="ltr" class="font-bold"><?php echo esc_html( jluxe_fa_digits( $jluxe_ty_welcome_phone ) ); ?></bdi> ساخته شد. از این پس با ورود پیامکی به همهٔ سفارش‌ها، پیگیری و آدرس‌های ذخیره‌شدهٔ خود دسترسی دارید.</p>
+			<aside class="jluxe-account-banner jluxe-account-banner--welcome" data-jluxe-auto-account-welcome role="status">
+				<div class="jluxe-account-banner__head">
+					<span class="jluxe-account-banner__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+					<strong class="jluxe-account-banner__title">حساب کاربری شما ساخته شد</strong>
+				</div>
+				<p class="jluxe-account-banner__text">حساب کاربری شما به‌صورت خودکار با شماره موبایل <bdi dir="ltr" class="font-bold"><?php echo esc_html( jluxe_fa_digits( $jluxe_ty_welcome_phone ) ); ?></bdi> ساخته شد. از این پس با ورود پیامکی به همهٔ سفارش‌ها، پیگیری و آدرس‌های ذخیره‌شدهٔ خود دسترسی دارید.</p>
 			</aside>
 		<?php endif; ?>
 
@@ -76,9 +79,13 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 			$jluxe_ty_login_return = function_exists( 'jluxe_checkout_current_url' ) ? jluxe_checkout_current_url() : $order->get_checkout_order_received_url();
 			$jluxe_ty_login_url = add_query_arg( 'redirect_to', $jluxe_ty_login_return, wc_get_page_permalink( 'myaccount' ) );
 			?>
-			<aside class="mb-5 rounded-2xl border border-sky-200 bg-gradient-to-l from-sky-50 to-indigo-50 p-4 text-foreground shadow-sm sm:p-5" data-jluxe-order-otp-guidance role="status">
-				<p class="text-caption leading-7">برای این شماره موبایل قبلاً حساب کاربری ثبت شده است. برای مشاهده و مدیریت یکجای این سفارش در کنار سفارش‌های قبلی، با کد پیامکی وارد شوید.</p>
-				<a class="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-button font-bold text-primary-foreground" href="<?php echo esc_url( $jluxe_ty_login_url ); ?>">ورود پیامکی به حساب کاربری</a>
+			<aside class="jluxe-account-banner jluxe-account-banner--otp" data-jluxe-order-otp-guidance role="status">
+				<div class="jluxe-account-banner__head">
+					<span class="jluxe-account-banner__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M9.5 7.5h5M10 17h4"/></svg></span>
+					<strong class="jluxe-account-banner__title">ورود امن به حساب کاربری</strong>
+				</div>
+				<p class="jluxe-account-banner__text">برای این شماره موبایل قبلاً حساب کاربری ثبت شده است. برای مشاهده و مدیریت یکجای این سفارش در کنار سفارش‌های قبلی، با کد پیامکی وارد شوید.</p>
+				<a class="jluxe-pending-button jluxe-pending-button--primary jluxe-account-banner__action" href="<?php echo esc_url( $jluxe_ty_login_url ); ?>">ورود پیامکی به حساب کاربری</a>
 			</aside>
 		<?php endif; ?>
 

@@ -51,6 +51,11 @@ function jluxe_settings_sections_map(): array {
 	);
 }
 
+function jluxe_admin_menu_icon_data_uri(): string {
+	$svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none"><defs><linearGradient id="zGold" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FDE047"/><stop offset="50%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/></linearGradient></defs><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="url(#zGold)"/><path d="M6.5 15.5L8.2 9.2L12 12.2L15.8 9.2L17.5 15.5H6.5Z" fill="#FFFBEB"/><circle cx="12" cy="7.3" r="1.35" fill="#FFFBEB"/><rect x="6.5" y="16.8" width="11" height="1.6" rx="0.8" fill="#FEF3C7"/></svg>';
+	return 'data:image/svg+xml;base64,' . base64_encode( $svg );
+}
+
 function jluxe_register_settings_menu(): void {
 	add_menu_page(
 		'زرین',
@@ -58,7 +63,7 @@ function jluxe_register_settings_menu(): void {
 		'manage_options',
 		JLUXE_SETTINGS_MENU_SLUG,
 		'jluxe_render_dashboard_page',
-		'dashicons-store',
+		jluxe_admin_menu_icon_data_uri(),
 		58
 	);
 

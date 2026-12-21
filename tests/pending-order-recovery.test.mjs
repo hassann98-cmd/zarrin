@@ -269,6 +269,44 @@ test("R109 mobile account layout keeps the unpaid-order card and actions inside 
   assert.match(builtCss, /jluxe-pending-action-form \.jluxe-pending-button/);
 });
 
+test("R625 account banners use compiled component CSS and order-pay alignment without missing utility classes", () => {
+  const thankyou = read("woocommerce/checkout/thankyou.php");
+  const pay = read("woocommerce/checkout/form-pay.php");
+  const sourceCss = read("src/styles/pending-order-recovery.css");
+  const manifest = JSON.parse(read("assets/compiled/manifest.json"));
+  const compiledCss = read(`assets/compiled/${manifest["src/styles/pending-order-recovery.css"].file}`);
+
+  assert.match(thankyou, /class="jluxe-account-banner jluxe-account-banner--welcome" data-jluxe-auto-account-welcome/);
+  assert.match(thankyou, /jluxe-account-banner__icon[\s\S]*?<svg[\s\S]*?M20 6 9 17l-5-5/);
+  for (const template of [thankyou, pay]) {
+    assert.match(template, /class="jluxe-account-banner jluxe-account-banner--otp" data-jluxe-order-otp-guidance/);
+    assert.match(template, /jluxe-pending-button jluxe-pending-button--primary jluxe-account-banner__action/);
+    assert.doesNotMatch(template, /border-emerald-200|from-emerald-50|to-sky-50|border-sky-200|to-indigo-50|min-h-11/);
+  }
+  assert.match(pay, /class="jluxe-account-banner--pay-wrap"/);
+  for (const declaration of [
+    "box-sizing:border-box;border-radius:1rem;padding:1rem 1.25rem;margin-bottom:1.25rem;box-shadow:0 4px 16px rgba(15,23,42,.05);direction:rtl;text-align:start",
+    "border:1px solid #86efac;background:linear-gradient(120deg,#ecfdf5 0%,#f0f9ff 100%)",
+    "border:1px solid #93c5fd;background:linear-gradient(120deg,#eff6ff 0%,#eef2ff 100%)",
+    "width:100%;max-width:1180px;margin:1.25rem auto 0;padding-inline:1rem;box-sizing:border-box",
+    "min-height:44px",
+  ]) assert.ok(sourceCss.replaceAll(" ", "").includes(declaration.replaceAll(" ", "")), `source CSS contains ${declaration}`);
+  assert.match(compiledCss, /jluxe-account-banner--welcome/);
+  assert.match(compiledCss, /jluxe-account-banner--otp/);
+  assert.match(compiledCss, /jluxe-account-banner--pay-wrap/);
+  assert.match(compiledCss, /min-height:44px/);
+});
+
+test("R625 settings menu uses the custom gold Zarrin SVG data URI", () => {
+  const admin = read("inc/theme-settings-admin.php");
+  assert.match(admin, /function jluxe_admin_menu_icon_data_uri\(\): string/);
+  assert.ok(admin.includes("return 'data:image/svg+xml;base64,' . base64_encode( $svg )"));
+  assert.match(admin, /jluxe_admin_menu_icon_data_uri\(\),/);
+  assert.doesNotMatch(admin, /dashicons-store/);
+  assert.match(admin, /linearGradient id="zGold"/);
+  assert.match(admin, /#FDE047[\s\S]*?#F59E0B[\s\S]*?#B45309/);
+});
+
 test("R112 checkout order-pay removes the duplicate nav and styles full-width single-card gateways", () => {
   const checkout = read("page-checkout.php");
   const recoveryCss = read("src/styles/pending-order-recovery.css");

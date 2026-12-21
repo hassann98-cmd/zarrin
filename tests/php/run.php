@@ -4375,6 +4375,12 @@ ob_start();jluxe_render_settings_nav('jluxe-purchase-addons');$suggestion_active
 check(strpos($suggestion_active_nav,'page=jluxe-purchase-addons')!==false && strpos($suggestion_active_nav,'jluxe-settings-nav-item-active')!==false, 'R127 the post-purchase suggestion settings tab is marked active on its own page');
 $settings_nav_groups = jluxe_settings_nav_groups();
 $settings_admin_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-admin.php' );
+$settings_icon_uri = jluxe_admin_menu_icon_data_uri();
+$settings_icon_svg = 0 === strpos( $settings_icon_uri, 'data:image/svg+xml;base64,' ) ? base64_decode( substr( $settings_icon_uri, strlen( 'data:image/svg+xml;base64,' ) ), true ) : false;
+check(
+	is_string( $settings_icon_svg ) && false !== strpos( $settings_icon_svg, 'linearGradient id="zGold"' ) && false !== strpos( $settings_icon_svg, '#FDE047' ) && false !== strpos( $settings_admin_source, 'jluxe_admin_menu_icon_data_uri(),' ) && false === strpos( $settings_admin_source, 'dashicons-store' ),
+	'R625 Zarrin settings menu registers its custom gold SVG icon through a base64 data URI'
+);
 ob_start();
 jluxe_render_settings_nav( '' );
 $settings_nav_html = ob_get_clean();

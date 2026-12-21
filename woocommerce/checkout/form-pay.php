@@ -13,10 +13,16 @@ if ( ! is_user_logged_in() && 'yes' === $order->get_meta( '_jluxe_phone_account_
 	$jluxe_otp_return_url = function_exists( 'jluxe_checkout_current_url' ) ? jluxe_checkout_current_url() : $order->get_checkout_payment_url();
 	$jluxe_otp_login_url = add_query_arg( 'redirect_to', $jluxe_otp_return_url, wc_get_page_permalink( 'myaccount' ) );
 	?>
-	<aside class="mx-auto mb-5 w-full max-w-[1180px] rounded-2xl border border-sky-200 bg-gradient-to-l from-sky-50 to-indigo-50 p-4 text-foreground shadow-sm sm:p-5" data-jluxe-order-otp-guidance role="status">
-		<p class="text-caption leading-7">برای این شماره موبایل قبلاً حساب کاربری ثبت شده است. برای مشاهده و مدیریت یکجای این سفارش در کنار سفارش‌های قبلی، با کد پیامکی وارد شوید.</p>
-		<a class="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-button font-bold text-primary-foreground" href="<?php echo esc_url( $jluxe_otp_login_url ); ?>">ورود پیامکی به حساب کاربری</a>
-	</aside>
+	<div class="jluxe-account-banner--pay-wrap">
+		<aside class="jluxe-account-banner jluxe-account-banner--otp" data-jluxe-order-otp-guidance role="status">
+			<div class="jluxe-account-banner__head">
+				<span class="jluxe-account-banner__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M9.5 7.5h5M10 17h4"/></svg></span>
+				<strong class="jluxe-account-banner__title">ورود امن به حساب کاربری</strong>
+			</div>
+			<p class="jluxe-account-banner__text">برای این شماره موبایل قبلاً حساب کاربری ثبت شده است. برای مشاهده و مدیریت یکجای این سفارش در کنار سفارش‌های قبلی، با کد پیامکی وارد شوید.</p>
+			<a class="jluxe-pending-button jluxe-pending-button--primary jluxe-account-banner__action" href="<?php echo esc_url( $jluxe_otp_login_url ); ?>">ورود پیامکی به حساب کاربری</a>
+		</aside>
+	</div>
 	<?php
 }
 if ( ! $order->has_status( array( 'pending', 'failed' ) ) || (float) $order->get_total() <= 0 ) {
