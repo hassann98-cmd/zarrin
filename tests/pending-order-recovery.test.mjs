@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -144,6 +145,83 @@ test("R108 custom layout classes are emitted by the production CSS build without
   assert.match(builtCss, /@media \(width<=767\.98px\)/);
   assert.match(builtCss, /\.woocommerce-account \[data-jluxe-pending-dashboard\] \.jluxe-pending-banner__actions/);
   assert.match(builtCss, /overflow-wrap:anywhere/);
+});
+
+test("account unpaid-order cancellation is sent with its nonce and action from the confirmation modal", async (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body>
+    <section data-jluxe-pending-order>
+      <form action="https://shop.test/wp-admin/admin-post.php" method="post" data-jluxe-cancel-form>
+        <input type="hidden" name="action" value="jluxe_cancel_unpaid_order">
+        <input type="hidden" name="order_id" value="581">
+        <input type="hidden" name="_wpnonce" value="valid-nonce">
+        <input type="hidden" name="return_to" value="https://shop.test/my-account/orders/">
+        <button type="submit">لغو سفارش</button>
+      </form>
+    </section>
+    <div data-jluxe-cancel-modal data-ajax-url="https://shop.test/wp-admin/admin-ajax.php" hidden>
+      <button type="button" data-jluxe-modal-choice="restore">بازگردانی</button>
+      <button type="button" data-jluxe-modal-choice="cancel">لغو کامل</button>
+      <button type="button" data-jluxe-modal-close>انصراف</button>
+    </div>
+    <div data-jluxe-toast hidden></div>
+  </body></html>`, { url: "https://shop.test/my-account/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  let request;
+  window.fetch = async (url, options) => {
+    request = { url, action: options.body.get("action"), orderId: options.body.get("order_id"), nonce: options.body.get("_wpnonce") };
+    return { ok: true, json: async () => ({ success: true, data: { message: "لغو شد", order_id: 581 } }) };
+  };
+  window.eval(read("src/pending-order-recovery.js"));
+  const form = window.document.querySelector("[data-jluxe-cancel-form]");
+  const submit = new window.Event("submit", { bubbles: true, cancelable: true });
+  form.dispatchEvent(submit);
+  assert.equal(submit.defaultPrevented, true);
+  assert.equal(window.document.querySelector("[data-jluxe-cancel-modal]").hidden, false);
+  window.document.querySelector('[data-jluxe-modal-choice="cancel"]').click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(request, {
+    url: "https://shop.test/wp-admin/admin-ajax.php",
+    action: "jluxe_cancel_unpaid_order",
+    orderId: "581",
+    nonce: "valid-nonce",
+  });
+});
+
+test("account cancellation falls back to native admin-post when AJAX is unavailable", (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body>
+    <form action="https://shop.test/wp-admin/admin-post.php" method="post" data-jluxe-cancel-form>
+      <input type="hidden" name="action" value="jluxe_cancel_unpaid_order">
+      <input type="hidden" name="order_id" value="582">
+      <input type="hidden" name="_wpnonce" value="valid-nonce">
+      <button type="submit">لغو سفارش</button>
+    </form>
+    <div data-jluxe-cancel-modal data-ajax-url="https://shop.test/wp-admin/admin-ajax.php" hidden>
+      <button type="button" data-jluxe-modal-choice="restore">بازگردانی</button>
+      <button type="button" data-jluxe-modal-choice="cancel">لغو کامل</button>
+    </div>
+    <div data-jluxe-toast hidden></div>
+  </body></html>`, { url: "https://shop.test/my-account/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  let nativeForm;
+  window.HTMLFormElement.prototype.submit = function () { nativeForm = this; };
+  window.eval(read("src/pending-order-recovery.js"));
+  const form = window.document.querySelector("[data-jluxe-cancel-form]");
+  form.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+  window.document.querySelector('[data-jluxe-modal-choice="cancel"]').click();
+  assert.equal(nativeForm, form);
+  assert.equal(form.querySelector('[name="action"]').value, "jluxe_cancel_unpaid_order");
+});
+
+test("account return-to-home shortcut resolves to the configured homepage, never the shop archive", () => {
+  const navigation = read("woocommerce/myaccount/navigation.php");
+  const urls = read("inc/urls.php");
+  assert.match(navigation, /jluxe_account_home_url\(\)/);
+  assert.match(navigation, /صفحهٔ اصلی/);
+  assert.match(urls, /function jluxe_account_home_url\(\): string/);
+  assert.match(urls, /untrailingslashit\( \$home \) === untrailingslashit\( \$shop \)/);
+  assert.match(urls, /return home_url\( '\/' \);/);
 });
 
 test("R109 mobile account layout keeps the unpaid-order card and actions inside narrow columns", () => {

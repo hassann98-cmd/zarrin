@@ -9695,7 +9695,17 @@ check(
 	'R246 account phone verification keeps the existing authenticated OTP request/confirm hooks and accessible one-time-code flow'
 );
 $r143_account_nav = file_get_contents( __DIR__ . '/../../woocommerce/myaccount/navigation.php' );
-check( false !== strpos( $r143_account_nav, 'jluxe-account-home-link' ) && false !== strpos( $r143_account_nav, "home_url( '/' )" ) && false !== strpos( $r143_account_nav, "\$jluxe_account_icons['home']" ) && false !== strpos( $r143_account_nav, 'بازگشت به فروشگاه' ) && false === strpos( $r143_account_nav, 'بازگشت به فروشگاه زرین' ), 'R143 account navigation uses the concise approved shop-return label on its site-relative link' );
+check( false !== strpos( $r143_account_nav, 'jluxe-account-home-link' ) && false !== strpos( $r143_account_nav, 'jluxe_account_home_url()' ) && false !== strpos( $r143_account_nav, "\$jluxe_account_icons['home']" ) && false !== strpos( $r143_account_nav, 'صفحهٔ اصلی' ), 'R143 account navigation links to the resolved homepage, not the shop archive' );
+$r143_original_settings = jluxe_get_theme_settings();
+$r143_test_settings = $r143_original_settings;
+$r143_test_settings['urls']['home'] = home_url( '/homepage/' );
+$r143_test_settings['urls']['shop'] = home_url( '/shop/' );
+update_test_settings( $r143_test_settings );
+check( home_url( '/homepage/' ) === jluxe_account_home_url(), 'R622 account home shortcut honors a configured homepage route' );
+$r143_test_settings['urls']['home'] = home_url( '/shop/' );
+update_test_settings( $r143_test_settings );
+check( home_url( '/' ) === jluxe_account_home_url(), 'R622 account home shortcut falls back to site root when its configured route is the shop archive' );
+update_test_settings( $r143_original_settings );
 $r21_view_order = file_get_contents( __DIR__ . '/../../woocommerce/myaccount/view-order.php' );
 $r21_order_css  = file_get_contents( __DIR__ . '/../../src/styles/storefront.css' );
 $r21_quick_js   = file_get_contents( __DIR__ . '/../../assets/js/order-tracking.js' );

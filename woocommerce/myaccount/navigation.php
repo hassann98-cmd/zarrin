@@ -53,12 +53,12 @@ do_action( 'woocommerce_before_account_navigation' );
 
 	<ul class="flex flex-col gap-1 rounded-2xl border border-border bg-surface p-2">
 		<li class="jluxe-account-home-item mb-1">
-			<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="jluxe-account-home-link group flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-3 text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5">
+			<a href="<?php echo esc_url( jluxe_account_home_url() ); ?>" class="jluxe-account-home-link group flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-3 text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5">
 				<span class="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
 					<svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?php echo $jluxe_account_icons['home']; ?></svg>
 				</span>
 				<span class="min-w-0 flex-1">
-					<strong class="block text-small font-bold">بازگشت به فروشگاه</strong>
+					<strong class="block text-small font-bold">صفحهٔ اصلی</strong>
 				</span>
 				<svg class="size-4 shrink-0 text-text-muted transition-colors group-hover:text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
 			</a>

@@ -31,6 +31,24 @@ function openModal(form) {
   return true;
 }
 
+function submitNative(form, action) {
+  const actionField = form.querySelector('input[name="action"]');
+  if (actionField) actionField.value = action;
+  const preserveForm = action === "jluxe_cancel_unpaid_order" && form.dataset.preserveForm;
+  let preserveField = form.querySelector('input[name="preserve_form"]');
+  if (preserveForm && !preserveField) {
+    preserveField = document.createElement("input");
+    preserveField.type = "hidden";
+    preserveField.name = "preserve_form";
+    form.append(preserveField);
+  }
+  if (preserveField) {
+    if (preserveForm) preserveField.value = "1";
+    else preserveField.remove();
+  }
+  window.HTMLFormElement.prototype.submit.call(form);
+}
+
 async function submitAjax(form, actionOverride = "") {
   const data = new FormData(form);
   const actionField = data.get("action");
@@ -40,6 +58,10 @@ async function submitAjax(form, actionOverride = "") {
   data.set("action", requestAction);
   if (requestAction === "jluxe_cancel_unpaid_order" && form.dataset.preserveForm) data.set("preserve_form", "1");
   else data.delete("preserve_form");
+  if (!window.fetch) {
+    submitNative(form, requestAction);
+    return;
+  }
   const buttons = [...form.querySelectorAll("button[type='submit']")];
   buttons.forEach((button) => { button.disabled = true; button.setAttribute("aria-busy", "true"); });
   try {
@@ -67,6 +89,12 @@ async function submitAjax(form, actionOverride = "") {
       }, 260);
     }
   } catch (error) {
+    if (error instanceof TypeError || error instanceof SyntaxError) {
+      // If the AJAX route is unreachable or returns a non-JSON error page, fall
+      // back to the authenticated admin-post endpoint rather than swallowing the action.
+      submitNative(form, requestAction);
+      return;
+    }
     announce(error instanceof Error ? error.message : "ارتباط برقرار نشد؛ دوباره تلاش کنید.");
   } finally {
     buttons.forEach((button) => { button.disabled = false; button.removeAttribute("aria-busy"); });
