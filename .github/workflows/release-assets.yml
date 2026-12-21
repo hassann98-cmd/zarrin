@@ -16,6 +16,7 @@ on:
       - assets/js/checkout-login.js
       - assets/js/woocommerce.js
       - inc/checkout-login.php
+      - inc/theme-settings-admin.php
       - inc/woocommerce/checkout-fields.php
       - inc/woocommerce/hooks.php
       - src/styles/route-cart-checkout.css
@@ -84,7 +85,7 @@ jobs:
               if grep -Fxq "zarrin-${version}.zip" <<< "$published_assets"; then
                 changed_runtime_files="$(git diff --name-only "$EVENT_BEFORE" "$GITHUB_SHA" -- \
                   assets/compiled assets/css/checkout-login.css assets/js/checkout-login.js \
-                  assets/js/woocommerce.js inc/checkout-login.php \
+                  assets/js/woocommerce.js inc/checkout-login.php inc/theme-settings-admin.php \
                   inc/woocommerce/checkout-fields.php inc/woocommerce/hooks.php \
                   src/styles/route-cart-checkout.css)"
                 if [[ -z "$changed_runtime_files" ]]; then
