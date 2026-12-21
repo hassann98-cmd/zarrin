@@ -140,4 +140,42 @@ test("R108 custom layout classes are emitted by the production CSS build without
   assert.match(builtCss, /grid-template-columns:minmax\(0,1fr\) 340px/);
   assert.match(builtCss, /min-width:210px/);
   assert.match(builtCss, /\.jluxe-pending-badge/);
+  assert.match(builtCss, /\.woocommerce-account \[data-jluxe-pending-dashboard\].*min-width:0/);
+  assert.match(builtCss, /@media \(width<=767\.98px\)/);
+  assert.match(builtCss, /\.woocommerce-account \[data-jluxe-pending-dashboard\] \.jluxe-pending-banner__actions/);
+  assert.match(builtCss, /overflow-wrap:anywhere/);
+});
+
+test("R109 mobile account layout keeps the unpaid-order card and actions inside narrow columns", () => {
+  const manifest = JSON.parse(read("assets/compiled/manifest.json"));
+  const cssPath = manifest["src/styles/pending-order-recovery.css"].file;
+  const builtCss = read(`assets/compiled/${cssPath}`);
+  assert.match(builtCss, /\.woocommerce-account \[data-jluxe-pending-dashboard\].*min-width:0/);
+  assert.match(builtCss, /white-space:normal;overflow-wrap:anywhere/);
+  assert.match(builtCss, /@media \(width<=767\.98px\)/);
+  assert.match(builtCss, /jluxe-pending-action-form \.jluxe-pending-button/);
+});
+
+test("R109 global mobile notice uses private no-store AJAX and never embeds customer order data in cached markup", () => {
+  const module = read("inc/woocommerce/pending-order-recovery.php");
+  const assets = read("inc/assets.php");
+  const js = read("src/pending-order-notice.js");
+  const css = read("src/styles/pending-order-notice.css");
+  const endpoint = module.slice(module.indexOf("function jluxe_pending_global_notice_ajax"), module.indexOf("function jluxe_pending_global_notice_mount"));
+  const mount = module.slice(module.indexOf("function jluxe_pending_global_notice_mount"), module.indexOf("add_action( 'wp_footer', 'jluxe_pending_global_notice_mount'"));
+  assert.match(module, /add_action\( 'wp_ajax_jluxe_pending_global_notice', 'jluxe_pending_global_notice_ajax' \)/);
+  assert.doesNotMatch(module, /wp_ajax_nopriv_jluxe_pending_global_notice/);
+  assert.match(endpoint, /'customer_id' => \$user_id/);
+  assert.match(endpoint, /no-store, private, max-age=0/);
+  assert.match(endpoint, /'has_pending' => \$count > 0/);
+  assert.doesNotMatch(mount, /is_user_logged_in|order_id|customer_id/);
+  assert.match(assets, /src\/pending-order-notice\.js/);
+  assert.match(assets, /src\/styles\/pending-order-notice\.css/);
+  assert.match(js, /cache: "no-store"/);
+  assert.match(js, /woocommerce-account/);
+  assert.match(js, /dedicatedRecoveryCard/);
+  assert.match(js, /data-jluxe-pending-order/);
+  assert.doesNotMatch(js, /woocommerce-cart/);
+  assert.doesNotMatch(js, /woocommerce-checkout/);
+  assert.match(css, /--jluxe-active-dock-height/);
 });

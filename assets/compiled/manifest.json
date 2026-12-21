@@ -224,6 +224,12 @@
       "assets/IRANYekanMobileBold-BPaFMCvd.woff2"
     ]
   },
+  "src/pending-order-notice.js": {
+    "file": "assets/pending-order-notice-DCF2DRaV.js",
+    "name": "pending-order-notice",
+    "src": "src/pending-order-notice.js",
+    "isEntry": true
+  },
   "src/pending-order-recovery.js": {
     "file": "assets/pending-order-recovery-DBm2yzxD.js",
     "name": "pending-order-recovery",
@@ -257,8 +263,17 @@
     "src": "src/styles/neumorphism-refinements.css",
     "isEntry": true
   },
+  "src/styles/pending-order-notice.css": {
+    "file": "assets/pending-order-notice-style-DL7hXi_e.css",
+    "name": "pending-order-notice-style",
+    "names": [
+      "pending-order-notice-style.css"
+    ],
+    "src": "src/styles/pending-order-notice.css",
+    "isEntry": true
+  },
   "src/styles/pending-order-recovery.css": {
-    "file": "assets/pending-order-recovery-style-o2_q5PYz.css",
+    "file": "assets/pending-order-recovery-style-QXSIMEDv.css",
     "name": "pending-order-recovery-style",
     "names": [
       "pending-order-recovery-style.css"
@@ -294,7 +309,7 @@
     "isEntry": true
   },
   "src/styles/route-product.css": {
-    "file": "assets/route-product-D62g96Pn.css",
+    "file": "assets/route-product-ReB6BL6g.css",
     "name": "route-product",
     "names": [
       "route-product.css"

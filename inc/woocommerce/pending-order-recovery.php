@@ -443,3 +443,56 @@ function jluxe_pending_block_expired_pay_action( $order ): void {
 	exit;
 }
 add_action( 'woocommerce_before_pay_action', 'jluxe_pending_block_expired_pay_action', 1 );
+
+
+/**
+ * Customer-authenticated, read-only signal for a mobile unpaid-order notice.
+ * The response contains no order identifiers and is never cacheable; the
+ * public page only ships an empty, user-neutral mount point.
+ */
+function jluxe_pending_global_notice_ajax(): void {
+	if ( function_exists( 'nocache_headers' ) ) {
+		nocache_headers();
+	}
+	if ( ! headers_sent() ) {
+		header( 'Cache-Control: no-store, private, max-age=0' );
+	}
+	$user_id = get_current_user_id();
+	if ( ! jluxe_pending_recovery_enabled() || $user_id < 1 || ! function_exists( 'wc_get_orders' ) ) {
+		wp_send_json_success( array( 'has_pending' => false, 'count' => 0 ) );
+	}
+	$orders = wc_get_orders(
+		array(
+			'customer_id' => $user_id,
+			'status'      => array( 'wc-pending', 'wc-failed' ),
+			'limit'       => 20,
+			'orderby'     => 'date',
+			'order'       => 'DESC',
+			'return'      => 'objects',
+		)
+	);
+	$count = 0;
+	foreach ( is_array( $orders ) ? $orders : array() as $order ) {
+		if ( $order instanceof WC_Order && (int) $order->get_customer_id() === $user_id && $order->has_status( array( 'pending', 'failed' ) ) && (float) $order->get_total() > 0 ) {
+			$count++;
+		}
+	}
+	wp_send_json_success( array( 'has_pending' => $count > 0, 'count' => min( 20, $count ) ) );
+}
+add_action( 'wp_ajax_jluxe_pending_global_notice', 'jluxe_pending_global_notice_ajax' );
+
+/** Neutral mount point only: never place customer/order state in cacheable HTML. */
+function jluxe_pending_global_notice_mount(): void {
+	if ( is_admin() || ! jluxe_pending_recovery_enabled() || ! function_exists( 'wc_get_account_endpoint_url' ) ) {
+		return;
+	}
+	?>
+	<aside class="jluxe-pending-global-notice" data-jluxe-pending-global-notice data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" hidden role="status" aria-live="polite">
+		<span class="jluxe-pending-global-notice__icon" aria-hidden="true">!</span>
+		<span class="jluxe-pending-global-notice__copy"><strong data-jluxe-pending-global-title></strong><span data-jluxe-pending-global-detail></span></span>
+		<a class="jluxe-pending-global-notice__link" href="<?php echo esc_url( wc_get_account_endpoint_url( 'orders' ) ); ?>">بررسی سفارش</a>
+		<button class="jluxe-pending-global-notice__dismiss" type="button" data-jluxe-pending-global-dismiss aria-label="بستن پیام">×</button>
+	</aside>
+	<?php
+}
+add_action( 'wp_footer', 'jluxe_pending_global_notice_mount', 38 );

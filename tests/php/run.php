@@ -15083,4 +15083,14 @@ $r107_recovery_source = file_get_contents( ABSPATH . 'inc/woocommerce/pending-or
 check( strpos( $r107_recovery_source, "'customer_id' => " . '$user_id' ) !== false && strpos( $r107_recovery_source, "'_wpnonce'" ) !== false && strpos( $r107_recovery_source, 'jluxe_purge_product_related_caches' ) !== false && strpos( $r107_recovery_source, 'litespeed_purge_all' ) === false && strpos( $r107_recovery_source, 'DONOTCACHEPAGE' ) !== false, 'R107 recovery is customer-scoped, nonce-protected, purges only product pages and marks private routes uncacheable' );
 $GLOBALS['query_kind'] = 'generic';
 
+// R109: sitewide mobile notice is a neutral mount point backed by authenticated no-store order data.
+$GLOBALS['is_admin'] = false; $GLOBALS['authenticated_user'] = 42; $GLOBALS['no_cache'] = false;
+$r109_notice_pending = new WC_Order(); $r109_notice_pending->id = 10901; $r109_notice_pending->customer_id = 42; $r109_notice_pending->status = 'pending'; $r109_notice_pending->total = 150;
+$r109_notice_failed = new WC_Order(); $r109_notice_failed->id = 10902; $r109_notice_failed->customer_id = 42; $r109_notice_failed->status = 'failed'; $r109_notice_failed->total = 250;
+$r109_notice_foreign = new WC_Order(); $r109_notice_foreign->id = 10903; $r109_notice_foreign->customer_id = 99; $r109_notice_foreign->status = 'pending'; $r109_notice_foreign->total = 350;
+$GLOBALS['wc_orders_result'] = array( $r109_notice_pending, $r109_notice_failed, $r109_notice_foreign );
+try { jluxe_pending_global_notice_ajax(); check( false, 'R109 private notice response expected' ); } catch ( JsonReply $reply ) { $r109_query = $GLOBALS['wc_order_queries'][count( $GLOBALS['wc_order_queries'] ) - 1]; check( true === $reply->success && true === $reply->data['has_pending'] && 2 === $reply->data['count'] && 42 === $r109_query['customer_id'] && array( 'wc-pending', 'wc-failed' ) === $r109_query['status'] && ! empty( $GLOBALS['no_cache'] ), 'R109 private notice counts only owned pending/failed orders and forces no-cache headers' ); }
+ob_start(); jluxe_pending_global_notice_mount(); $r109_mount = ob_get_clean();
+check( strpos( $r109_mount, 'data-jluxe-pending-global-notice' ) !== false && strpos( $r109_mount, 'data-ajax-url=' ) !== false && false === strpos( $r109_mount, '10901' ) && false === strpos( $r109_mount, 'customer_id' ), 'R109 cacheable page markup contains only a neutral unpaid-order notice mount point' );
+
 echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

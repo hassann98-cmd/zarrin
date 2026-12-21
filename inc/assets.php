@@ -241,3 +241,24 @@ function jluxe_enqueue_pending_order_recovery_assets(): void {
 	}
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_pending_order_recovery_assets', 25 );
+
+/** Lightweight global notice assets contain no customer data; the AJAX response is private/no-store. */
+function jluxe_enqueue_pending_global_notice_assets(): void {
+	if ( is_admin() || ! function_exists( 'jluxe_pending_recovery_enabled' ) || ! jluxe_pending_recovery_enabled() || ! defined( 'JLUXE_ASSET_DIR' ) || ! defined( 'JLUXE_ASSET_URI' ) ) {
+		return;
+	}
+	$manifest_path = JLUXE_ASSET_DIR . '/manifest.json';
+	if ( ! is_file( $manifest_path ) ) {
+		return;
+	}
+	$manifest = json_decode( (string) file_get_contents( $manifest_path ), true );
+	$script = is_array( $manifest ) ? ( $manifest['src/pending-order-notice.js']['file'] ?? '' ) : '';
+	$style = is_array( $manifest ) ? ( $manifest['src/styles/pending-order-notice.css']['file'] ?? '' ) : '';
+	if ( $script && is_file( JLUXE_ASSET_DIR . '/' . $script ) ) {
+		wp_enqueue_script( 'jluxe-pending-order-notice', JLUXE_ASSET_URI . '/' . $script, array(), (string) filemtime( JLUXE_ASSET_DIR . '/' . $script ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
+	}
+	if ( $style && is_file( JLUXE_ASSET_DIR . '/' . $style ) ) {
+		wp_enqueue_style( 'jluxe-pending-order-notice', JLUXE_ASSET_URI . '/' . $style, array(), (string) filemtime( JLUXE_ASSET_DIR . '/' . $style ) );
+	}
+}
+add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_pending_global_notice_assets', 26 );

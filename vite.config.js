@@ -59,6 +59,8 @@ export default defineConfig({
         "route-home": "src/styles/route-home.css",
         "pending-order-recovery": "src/pending-order-recovery.js",
         "pending-order-recovery-style": "src/styles/pending-order-recovery.css",
+        "pending-order-notice": "src/pending-order-notice.js",
+        "pending-order-notice-style": "src/styles/pending-order-notice.css",
       },
       output: { codeSplitting: { groups: sharedShellGroups } },
     },
