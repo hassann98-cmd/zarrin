@@ -143,9 +143,10 @@ function jluxe_auto_convert_guest_on_order( WC_Order $order, array $posted_data 
 			$error = '';
 			jluxe_save_customer_address( $address, $error );
 		}
-		if ( function_exists( 'jluxe_claim_guest_orders_for_verified_phone' ) ) {
-			jluxe_claim_guest_orders_for_verified_phone( $user_id, $phone );
-		}
+		// Checkout does not prove phone ownership. Claim only this order; older guest
+		// orders are attached exclusively by the successful OTP verification flow.
+		$order->update_meta_data( '_jluxe_welcome_auto_account', 'yes' );
+		$order->save();
 		return array( 'converted' => true, 'existing_account' => false, 'user_id' => $user_id );
 	} finally {
 		jluxe_security_unlock( $lock );

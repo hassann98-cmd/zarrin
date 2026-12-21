@@ -5,10 +5,11 @@ const mount = document.querySelector("[data-jluxe-pending-global-notice]");
 const body = document.body;
 const faDigits = (value) => String(value).replace(/[0-9]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
 
-function updateAccountBadges(count) {
+function updateAccountBadges(count, onlyMissing = false) {
   document.querySelectorAll('header a[href*="account"], nav a[href*="account"], .mobile-bar a[href*="account"], [data-jluxe-mobile-bar] a[href*="account"]').forEach((anchor) => {
     if (mount?.contains(anchor)) return;
     let badge = anchor.querySelector("[data-jluxe-pending-order-badge]");
+    if (onlyMissing && badge) return;
     if (count < 1) {
       badge?.remove();
       anchor.classList.remove("jluxe-has-pending-order-badge");
@@ -44,35 +45,33 @@ if (
     const noticeLink = mount.querySelector(".jluxe-pending-global-notice__link");
     const defaultOrdersUrl = noticeLink?.href || "";
     let latestKey = "";
-    let currentBadgeCount = 0;
     let badgeObserver = null;
     let badgeObserverTimeout = 0;
+    const accountLinks = () => [...document.querySelectorAll('header a[href*="account"], nav a[href*="account"], .mobile-bar a[href*="account"], [data-jluxe-mobile-bar] a[href*="account"]')]
+      .filter((anchor) => !mount?.contains(anchor));
     const stopBadgeObserver = () => {
       if (badgeObserver) badgeObserver.disconnect();
       badgeObserver = null;
       if (badgeObserverTimeout) window.clearTimeout(badgeObserverTimeout);
       badgeObserverTimeout = 0;
     };
-    const refreshBadges = (count) => {
-      currentBadgeCount = count;
-      updateAccountBadges(count);
-      const links = document.querySelectorAll('header a[href*="account"], nav a[href*="account"], .mobile-bar a[href*="account"], [data-jluxe-mobile-bar] a[href*="account"]');
-      if (links.length) stopBadgeObserver();
-    };
-    const watchLateNavigation = () => {
+    const watchLateNavigation = (count) => {
       if (!window.MutationObserver || !document.body) return;
+      stopBadgeObserver();
       badgeObserver = new MutationObserver(() => {
-        const links = document.querySelectorAll('header a[href*="account"], nav a[href*="account"], .mobile-bar a[href*="account"], [data-jluxe-mobile-bar] a[href*="account"]');
-        if (!links.length) return;
-        updateAccountBadges(currentBadgeCount);
-        stopBadgeObserver();
+        if (!document?.body) {
+          stopBadgeObserver();
+          return;
+        }
+        const hasUnbadgedLink = accountLinks().some((anchor) => !anchor.querySelector("[data-jluxe-pending-order-badge]"));
+        if (hasUnbadgedLink) {
+          updateAccountBadges(count, true);
+          stopBadgeObserver();
+        }
       });
       badgeObserver.observe(document.body, { childList: true, subtree: true });
-      badgeObserverTimeout = window.setTimeout(stopBadgeObserver, 10000);
-      if (document.querySelector('header a[href*="account"], nav a[href*="account"], .mobile-bar a[href*="account"], [data-jluxe-mobile-bar] a[href*="account"]')) stopBadgeObserver();
+      badgeObserverTimeout = window.setTimeout(stopBadgeObserver, 5000);
     };
-    watchLateNavigation();
-    noticeLink?.addEventListener("click", stopBadgeObserver, { once: true });
     dismiss?.addEventListener("click", () => {
       mount.hidden = true;
       if (!latestKey) return;
@@ -90,9 +89,10 @@ if (
       .then((response) => (response.ok ? response.json() : null))
       .then((payload) => {
         if (!payload?.success) return;
-        if (!payload.data?.has_pending) { refreshBadges(0); return; }
+        if (!payload.data?.has_pending) { updateAccountBadges(0); return; }
         const count = Math.max(1, Number(payload.data.count) || 1);
-        refreshBadges(count);
+        updateAccountBadges(count);
+        watchLateNavigation(count);
         latestKey = `${payload.data.latest?.order_id || ""}:${count}`;
         try { if (window.sessionStorage.getItem(`jluxePendingGlobalNoticeDismissed:${latestKey}`) === "1") return; } catch { /* storage optional */ }
         const title = mount.querySelector("[data-jluxe-pending-global-title]");

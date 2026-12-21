@@ -13843,6 +13843,79 @@ foreach ( array( 'failed', 'pending', 'on-hold', 'processing', 'cancelled', 'ref
   check( in_array( 'woocommerce_thankyou_test_gateway', $GLOBALS['fired'], true ) && in_array( 'woocommerce_thankyou', $GLOBALS['fired'], true ), 'Thank-you invokes gateway and general hooks for ' . $ty_status );
  }
 }
+
+// Expired guests retain order-key cancellation/recovery and never get sent to an account endpoint.
+$ty_saved_auth = $GLOBALS['authenticated_user'] ?? 0;
+$ty_saved_query_kind = $GLOBALS['query_kind'] ?? 'shop';
+$ty_saved_endpoint = $GLOBALS['endpoint'] ?? '';
+$ty_saved_uri = $_SERVER['REQUEST_URI'] ?? '';
+$ty_saved_session = $GLOBALS['wc']->session ?? null;
+$ty_guest_session = new FakeSession();
+$ty_guest_session->set( 'jluxe_guest_pending_orders', array( 51 => array( 'key' => 'order-key-51', 'created' => time() ) ) );
+$GLOBALS['wc']->session = $ty_guest_session;
+$GLOBALS['authenticated_user'] = 0;
+$GLOBALS['query_kind'] = 'order_pay';
+$GLOBALS['endpoint'] = 'order-pay';
+$ty_expired_guest_order = new WC_Order();
+$ty_expired_guest_order->id = 51;
+$ty_expired_guest_order->customer_id = 0;
+$ty_expired_guest_order->status = 'pending';
+$ty_expired_guest_order->date_created = new DateTimeImmutable( '2000-01-01 00:00:00' );
+$ty_expired_guest_order->needs_payment = false;
+check( jluxe_pending_order_is_expired( $ty_expired_guest_order ), 'expired guest test fixture is beyond its payment deadline' );
+ob_start();
+jluxe_pending_order_form( $ty_expired_guest_order, 'jluxe_cancel_and_restore_cart', 'لغو و بازگردانی کالاها به سبد خرید', 'button' );
+$ty_expired_guest_restore_form = (string) ob_get_clean();
+check(
+	false !== strpos( $ty_expired_guest_restore_form, 'name="action" value="jluxe_cancel_and_restore_cart"' ) &&
+	false !== strpos( $ty_expired_guest_restore_form, 'لغو و بازگردانی کالاها به سبد خرید' ) &&
+	false !== strpos( $ty_expired_guest_restore_form, 'name="return_to" value="https://shop.test/store/basket/"' ),
+	'Expired guest order-pay restore action renders with an order-key form and returns to the cart'
+);
+ob_start();
+jluxe_pending_order_form( $ty_expired_guest_order, 'jluxe_cancel_unpaid_order', 'لغو سفارش', 'button' );
+$ty_guest_cancel_form = (string) ob_get_clean();
+check(
+	false !== strpos( $ty_guest_cancel_form, 'name="return_to" value="https://shop.test/store/basket/"' ) &&
+	false === strpos( $ty_guest_cancel_form, 'customer-zone/orders' ),
+	'Guest full cancellation form never redirects to the account orders/login endpoint'
+);
+
+// Exercise both customer-facing thank-you notices with real template output.
+$GLOBALS['authenticated_user'] = 42;
+$ty_welcome_order = new ThankyouRenderFixture();
+$ty_welcome_order->status = 'processing';
+$ty_welcome_order->customer_id = 42;
+$ty_welcome_order->meta['_jluxe_welcome_auto_account'] = 'yes';
+$ty_welcome_order->phone = '09123456789';
+$order = $ty_welcome_order;
+ob_start(); include $ty_template; $ty_welcome_html = (string) ob_get_clean();
+check(
+	false !== strpos( $ty_welcome_html, 'data-jluxe-auto-account-welcome' ) &&
+	false !== strpos( $ty_welcome_html, '۰۹۱۲۳۴۵۶۷۸۹' ) &&
+	false !== strpos( $ty_welcome_html, 'از این پس با ورود پیامکی به همهٔ سفارش‌ها، پیگیری و آدرس‌های ذخیره‌شدهٔ خود دسترسی دارید' ),
+	'Thank-you renders the authenticated owner welcome notice for an auto-created account'
+);
+$GLOBALS['authenticated_user'] = 0;
+$ty_otp_order = new ThankyouRenderFixture();
+$ty_otp_order->status = 'pending';
+$ty_otp_order->customer_id = 0;
+$ty_otp_order->meta['_jluxe_phone_account_otp_required'] = 'yes';
+$order = $ty_otp_order;
+$_SERVER['REQUEST_URI'] = '/checkout/order-received/51/?key=order-key-51';
+ob_start(); include $ty_template; $ty_otp_html = (string) ob_get_clean();
+check(
+	false !== strpos( $ty_otp_html, 'برای این شماره موبایل قبلاً حساب کاربری ثبت شده است' ) &&
+	false !== strpos( $ty_otp_html, 'ورود پیامکی به حساب کاربری' ) &&
+	false !== strpos( $ty_otp_html, 'redirect_to=' ) &&
+	false !== strpos( $ty_otp_html, 'order-received' ),
+	'Thank-you renders guest OTP guidance with a redirect back to the current order page'
+);
+$GLOBALS['authenticated_user'] = $ty_saved_auth;
+$GLOBALS['query_kind'] = $ty_saved_query_kind;
+$GLOBALS['endpoint'] = $ty_saved_endpoint;
+$_SERVER['REQUEST_URI'] = $ty_saved_uri;
+if ( null === $ty_saved_session ) { unset( $GLOBALS['wc']->session ); } else { $GLOBALS['wc']->session = $ty_saved_session; }
 unset( $GLOBALS['test_filters']['woocommerce_thankyou_order_failed_text'] );
 $order = $ty_previous_order;
 $thankyou_source = (string) file_get_contents( $ty_template );

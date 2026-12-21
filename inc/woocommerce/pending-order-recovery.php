@@ -46,7 +46,7 @@ function jluxe_pending_order_guest_key( int $order_id ): string {
 function jluxe_pending_order_is_authorized( WC_Order $order ): bool {
 	if ( get_current_user_id() > 0 ) return (int) $order->get_customer_id() === get_current_user_id();
 	$key = jluxe_pending_order_guest_key( (int) $order->get_id() );
-	return 0 === (int) $order->get_customer_id() && '' !== $key && hash_equals( (string) $order->get_order_key(), $key ) && $order->needs_payment() && $order->has_status( array( 'pending', 'failed' ) ) && jluxe_pending_order_expiry( $order ) > time();
+	return 0 === (int) $order->get_customer_id() && '' !== $key && hash_equals( (string) $order->get_order_key(), $key ) && $order->has_status( array( 'pending', 'failed' ) );
 }
 
 function jluxe_get_customer_unpaid_orders( int $user_id = 0, int $limit = 3 ): array {
@@ -130,7 +130,12 @@ function jluxe_pending_order_form( $order, string $action, string $label, string
 	if ( '' !== $guest_key ) echo '<input type="hidden" name="order_key" value="' . esc_attr( $guest_key ) . '">';
 	$nonce_action = '' !== $guest_key ? 'jluxe_unpaid_order_' . $order_id . '_' . $guest_key : 'jluxe_unpaid_order_' . $order_id;
 	echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( $nonce_action ) ) . '">';
-	$return_to = 'jluxe_cancel_and_restore_cart' === $action ? wc_get_cart_url() : ( function_exists( 'is_checkout' ) && is_checkout() && ( ! function_exists( 'is_wc_endpoint_url' ) || ! is_wc_endpoint_url( 'order-pay' ) ) ? wc_get_checkout_url() : ( function_exists( 'is_cart' ) && is_cart() ? wc_get_cart_url() : wc_get_account_endpoint_url( 'orders' ) ) );
+	$is_checkout_context = function_exists( 'is_checkout' ) && is_checkout() && ( ! function_exists( 'is_wc_endpoint_url' ) || ! is_wc_endpoint_url( 'order-pay' ) );
+	if ( 0 === get_current_user_id() && 'jluxe_cancel_unpaid_order' === $action ) {
+		$return_to = $is_checkout_context ? wc_get_checkout_url() : wc_get_cart_url();
+	} else {
+		$return_to = 'jluxe_cancel_and_restore_cart' === $action ? wc_get_cart_url() : ( $is_checkout_context ? wc_get_checkout_url() : ( function_exists( 'is_cart' ) && is_cart() ? wc_get_cart_url() : wc_get_account_endpoint_url( 'orders' ) ) );
+	}
 	echo '<input type="hidden" name="return_to" value="' . esc_url( $return_to ) . '">';
 	echo '<button type="submit" class="' . esc_attr( $class ) . '">' . esc_html( $label ) . '</button></form>';
 }
@@ -289,12 +294,25 @@ function jluxe_pending_order_request_response( bool $success, string $message, i
 	exit;
 }
 
+function jluxe_pending_prepare_guest_notices(): void {
+	if ( ! is_user_logged_in() && function_exists( 'WC' ) && WC() ) {
+		if ( ! WC()->session && method_exists( WC(), 'initialize_session' ) ) WC()->initialize_session();
+		if ( WC()->session ) {
+			if ( method_exists( WC()->session, 'has_session' ) && ! WC()->session->has_session() && method_exists( WC()->session, 'set_customer_session_cookie' ) ) {
+				WC()->session->set_customer_session_cookie( true );
+			}
+			if ( method_exists( WC()->session, '__unset' ) ) WC()->session->__unset( 'jluxe_pending_restore_notices' );
+		}
+	}
+}
+
 function jluxe_cancel_unpaid_order(): void {
 	$order = jluxe_pending_order_resolve_request( wp_doing_ajax() );
 	if ( is_wp_error( $order ) ) {
 		$data = $order->get_error_data();
 		jluxe_pending_order_request_response( false, $order->get_error_message(), (int) ( $data['status'] ?? 400 ) );
 	}
+	jluxe_pending_prepare_guest_notices();
 	$result = jluxe_cancel_unpaid_order_record( $order );
 	if ( is_wp_error( $result ) ) {
 		jluxe_pending_order_request_response( false, $result->get_error_message(), 400 );
@@ -310,6 +328,7 @@ function jluxe_cancel_and_restore_cart(): void {
 		$data = $order->get_error_data();
 		jluxe_pending_order_request_response( false, $order->get_error_message(), (int) ( $data['status'] ?? 400 ) );
 	}
+	jluxe_pending_prepare_guest_notices();
 	jluxe_cancel_unpaid_order_record( $order );
 	$restore_result = jluxe_pending_restore_order_items( $order );
 	$unavailable = (array) ( $restore_result['unavailable'] ?? array() );
@@ -322,7 +341,6 @@ function jluxe_cancel_and_restore_cart(): void {
 	foreach ( $unavailable as $name ) $adjustment_notices[] = sprintf( '«%s» به سبد اضافه نشد؛ موجودی یا وضعیت خرید آن تغییر کرده است.', $name );
 	foreach ( $adjusted as $name ) $adjustment_notices[] = sprintf( 'تعداد «%s» مطابق موجودی فعلی کاهش یافت.', $name );
 	if ( function_exists( 'WC' ) && WC() && WC()->session ) {
-		WC()->session->set( 'jluxe_pending_restore_notices', $adjustment_notices );
 		foreach ( $adjustment_notices as $notice ) wc_add_notice( $notice, 'notice' );
 	}
 	$_REQUEST['return_to'] = wc_get_cart_url();

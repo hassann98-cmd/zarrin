@@ -9,6 +9,16 @@ if ( ! $order instanceof WC_Order ) {
 $jluxe_orders_url = is_user_logged_in() ? wc_get_account_endpoint_url( 'orders' ) : $order->get_checkout_order_received_url();
 $jluxe_orders_label = is_user_logged_in() ? 'بازگشت به سفارش‌ها' : 'بازگشت به جزئیات سفارش';
 wc_print_notices();
+if ( ! is_user_logged_in() && 'yes' === $order->get_meta( '_jluxe_phone_account_otp_required' ) ) {
+	$jluxe_otp_return_url = function_exists( 'jluxe_checkout_current_url' ) ? jluxe_checkout_current_url() : $order->get_checkout_payment_url();
+	$jluxe_otp_login_url = add_query_arg( 'redirect_to', $jluxe_otp_return_url, wc_get_page_permalink( 'myaccount' ) );
+	?>
+	<aside class="mx-auto mb-5 w-full max-w-[1180px] rounded-2xl border border-sky-200 bg-gradient-to-l from-sky-50 to-indigo-50 p-4 text-foreground shadow-sm sm:p-5" data-jluxe-order-otp-guidance role="status">
+		<p class="text-caption leading-7">برای این شماره موبایل قبلاً حساب کاربری ثبت شده است. برای مشاهده و مدیریت یکجای این سفارش در کنار سفارش‌های قبلی، با کد پیامکی وارد شوید.</p>
+		<a class="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-button font-bold text-primary-foreground" href="<?php echo esc_url( $jluxe_otp_login_url ); ?>">ورود پیامکی به حساب کاربری</a>
+	</aside>
+	<?php
+}
 if ( ! $order->has_status( array( 'pending', 'failed' ) ) || (float) $order->get_total() <= 0 ) {
 	$status_message = $order->has_status( 'cancelled' ) ? 'این سفارش لغو شده است و دیگر امکان پرداخت آن وجود ندارد.' : ( $order->is_paid() ? 'پرداخت این سفارش قبلاً با موفقیت ثبت شده است.' : 'این سفارش در وضعیت قابل پرداخت نیست.' );
 	?>

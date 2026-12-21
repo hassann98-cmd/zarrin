@@ -59,6 +59,29 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 	<?php if ( $order ) : ?>
 		<?php do_action( 'woocommerce_before_thankyou', $order->get_id() ); ?>
 
+		<?php if ( is_user_logged_in() && (int) $order->get_customer_id() === get_current_user_id() && 'yes' === $order->get_meta( '_jluxe_welcome_auto_account' ) ) : ?>
+			<?php
+			$jluxe_ty_welcome_phone = (string) $order->get_billing_phone();
+			$jluxe_ty_normalized_phone = function_exists( 'jluxe_normalize_phone' ) ? jluxe_normalize_phone( $jluxe_ty_welcome_phone ) : '';
+			if ( '' !== $jluxe_ty_normalized_phone ) $jluxe_ty_welcome_phone = '0' . $jluxe_ty_normalized_phone;
+			?>
+			<aside class="mb-5 rounded-2xl border border-emerald-200 bg-gradient-to-l from-emerald-50 to-sky-50 p-4 text-foreground shadow-sm sm:p-5" data-jluxe-auto-account-welcome role="status">
+				<strong class="mb-1 block text-small font-bold">حساب کاربری شما ساخته شد</strong>
+				<p class="text-caption leading-7">حساب کاربری شما به‌صورت خودکار با شماره موبایل <bdi dir="ltr" class="font-bold"><?php echo esc_html( jluxe_fa_digits( $jluxe_ty_welcome_phone ) ); ?></bdi> ساخته شد. از این پس با ورود پیامکی به همهٔ سفارش‌ها، پیگیری و آدرس‌های ذخیره‌شدهٔ خود دسترسی دارید.</p>
+			</aside>
+		<?php endif; ?>
+
+		<?php if ( ! is_user_logged_in() && 'yes' === $order->get_meta( '_jluxe_phone_account_otp_required' ) ) : ?>
+			<?php
+			$jluxe_ty_login_return = function_exists( 'jluxe_checkout_current_url' ) ? jluxe_checkout_current_url() : $order->get_checkout_order_received_url();
+			$jluxe_ty_login_url = add_query_arg( 'redirect_to', $jluxe_ty_login_return, wc_get_page_permalink( 'myaccount' ) );
+			?>
+			<aside class="mb-5 rounded-2xl border border-sky-200 bg-gradient-to-l from-sky-50 to-indigo-50 p-4 text-foreground shadow-sm sm:p-5" data-jluxe-order-otp-guidance role="status">
+				<p class="text-caption leading-7">برای این شماره موبایل قبلاً حساب کاربری ثبت شده است. برای مشاهده و مدیریت یکجای این سفارش در کنار سفارش‌های قبلی، با کد پیامکی وارد شوید.</p>
+				<a class="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-button font-bold text-primary-foreground" href="<?php echo esc_url( $jluxe_ty_login_url ); ?>">ورود پیامکی به حساب کاربری</a>
+			</aside>
+		<?php endif; ?>
+
 		<?php if ( $order->has_status( 'failed' ) ) : ?>
 			<div class="flex flex-col items-center gap-4 rounded-2xl border border-error/30 bg-error/5 px-5 py-12 text-center sm:p-8 sm:py-14">
 				<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.5" class="text-error" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
