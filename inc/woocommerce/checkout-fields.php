@@ -143,8 +143,8 @@ function jluxe_auto_convert_guest_on_order( WC_Order $order, array $posted_data 
 			$error = '';
 			jluxe_save_customer_address( $address, $error );
 		}
-		// Checkout does not prove phone ownership. Claim only this order; older guest
-		// orders are attached exclusively by the successful OTP verification flow.
+		// Account creation does not verify ownership of historical orders. Never claim
+		// prior guest orders here; OTP verification alone may attach that history.
 		$order->update_meta_data( '_jluxe_welcome_auto_account', 'yes' );
 		$order->save();
 		return array( 'converted' => true, 'existing_account' => false, 'user_id' => $user_id );
