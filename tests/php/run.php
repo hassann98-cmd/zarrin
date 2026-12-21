@@ -4381,6 +4381,14 @@ check(
 	is_string( $settings_icon_svg ) && false !== strpos( $settings_icon_svg, 'linearGradient id="zGold"' ) && false !== strpos( $settings_icon_svg, '#FDE047' ) && false !== strpos( $settings_admin_source, 'jluxe_admin_menu_icon_data_uri(),' ) && false === strpos( $settings_admin_source, 'dashicons-store' ),
 	'R625 Zarrin settings menu registers its custom gold SVG icon through a base64 data URI'
 );
+check(
+	false !== strpos( $settings_admin_source, '#toplevel_page_jluxe-theme-settings .wp-menu-image.svg' ) &&
+	false !== strpos( $settings_admin_source, 'background-size: 20px 20px !important;' ) &&
+	false !== strpos( $settings_admin_source, 'border-inline-start: 3px solid #f59e0b;' ) &&
+	false !== strpos( $settings_admin_source, 'linear-gradient(90deg, #d97706 0%, #b45309 100%) !important' ) &&
+	false !== strpos( $settings_admin_source, "add_action( 'admin_head', 'jluxe_hide_settings_submenus_css' );" ),
+	'Zarrin admin menu styling highlights the custom gold icon and selected top-level item across wp-admin'
+);
 ob_start();
 jluxe_render_settings_nav( '' );
 $settings_nav_html = ob_get_clean();

@@ -140,6 +140,23 @@ add_action( 'admin_menu', 'jluxe_register_settings_menu' );
 function jluxe_hide_settings_submenus_css(): void {
 	?>
 	<style>
+		#toplevel_page_jluxe-theme-settings .wp-menu-image.svg {
+			background-size: 20px 20px !important;
+			opacity: 1 !important;
+			filter: none !important;
+		}
+		#toplevel_page_jluxe-theme-settings > a.menu-top {
+			background: linear-gradient(90deg, rgba(245, 158, 11, 0.16) 0%, rgba(245, 158, 11, 0.04) 100%);
+			border-inline-start: 3px solid #f59e0b;
+			color: #fde68a !important;
+			font-weight: 700;
+		}
+		#toplevel_page_jluxe-theme-settings > a.menu-top:hover,
+		#toplevel_page_jluxe-theme-settings.current > a.menu-top,
+		#toplevel_page_jluxe-theme-settings.wp-has-current-submenu > a.menu-top {
+			background: linear-gradient(90deg, #d97706 0%, #b45309 100%) !important;
+			color: #ffffff !important;
+		}
 		#toplevel_page_jluxe-theme-settings .wp-submenu li:not(:first-child) {
 			display: none;
 		}
