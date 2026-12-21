@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("1.8.115 automatic checkout account claims only the current order; historical guest claims stay behind successful OTP", () => {
+test("1.8.116 automatic checkout account claims only the current order; historical guest claims stay behind successful OTP", () => {
   const checkout = read("inc/woocommerce/checkout-fields.php");
   const sms = read("inc/theme-settings-sms.php");
   const start = checkout.indexOf("function jluxe_auto_convert_guest_on_order");
