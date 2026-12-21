@@ -32,6 +32,148 @@ function jluxe_checkout_force_account_creation( array $data ): array {
 	return $data;
 }
 
+/** Find every account match using the same canonical and legacy billing-phone representations as OTP login. */
+function jluxe_checkout_phone_accounts( string $phone ): array {
+	$candidates = array( $phone, '0' . $phone, '98' . $phone, '+98' . $phone, '0098' . $phone );
+	foreach ( array( '۰۱۲۳۴۵۶۷۸۹', '٠١٢٣٤٥٦٧٨٩' ) as $digits ) {
+		$map = array_combine( str_split( '0123456789' ), preg_split( '//u', $digits, -1, PREG_SPLIT_NO_EMPTY ) );
+		foreach ( array_slice( $candidates, 0, 5 ) as $candidate ) {
+			$candidates[] = strtr( $candidate, $map );
+		}
+	}
+	$found = get_users( array( 'meta_query' => array( array( 'key' => 'billing_phone', 'value' => array_values( array_unique( $candidates ) ), 'compare' => 'IN' ) ), 'number' => 3, 'fields' => 'ID' ) );
+	$by_id = array();
+	foreach ( (array) $found as $id ) {
+		if ( jluxe_normalize_phone( (string) get_user_meta( (int) $id, 'billing_phone', true ) ) === $phone ) {
+			$by_id[(int) $id] = (int) $id;
+		}
+	}
+	foreach ( (array) get_users( array( 'meta_key' => 'jluxe_phone', 'meta_value' => $phone, 'number' => 3, 'fields' => 'ID' ) ) as $id ) {
+		$by_id[(int) $id] = (int) $id;
+	}
+	return array_values( $by_id );
+}
+
+/** Convert a phone-verified guest checkout into an account without ever logging into an existing account. */
+function jluxe_auto_convert_guest_on_order( WC_Order $order, array $posted_data = array() ): array {
+	$result = array( 'converted' => false, 'existing_account' => false, 'user_id' => 0 );
+	if ( is_user_logged_in() || (int) $order->get_customer_id() > 0 || ! function_exists( 'jluxe_normalize_phone' ) || ! function_exists( 'jluxe_security_lock' ) ) {
+		return $result;
+	}
+	$phone = jluxe_normalize_phone( (string) $order->get_billing_phone() );
+	if ( '' === $phone ) {
+		return $result;
+	}
+	$lock = jluxe_security_lock( 'guest-order-phone:' . $phone, 30 );
+	if ( ! $lock ) {
+		// Fail closed during concurrent verification: preserve order-key access,
+		// but do not create an account or authenticate anyone without the lock.
+		$order->update_meta_data( '_jluxe_phone_account_otp_required', 'yes' );
+		$order->save();
+		jluxe_pending_order_remember_guest( $order );
+		return array( 'converted' => false, 'existing_account' => true, 'user_id' => 0 );
+	}
+	try {
+		$order->set_billing_phone( '0' . $phone );
+		$order->save();
+		$matches = jluxe_checkout_phone_accounts( $phone );
+		if ( count( $matches ) > 1 ) {
+			$order->update_meta_data( '_jluxe_phone_account_otp_required', 'yes' );
+			$order->save();
+			jluxe_pending_order_remember_guest( $order );
+			return array( 'converted' => false, 'existing_account' => true, 'user_id' => 0 );
+		}
+		if ( $matches ) {
+			$order->update_meta_data( '_jluxe_phone_account_otp_required', 'yes' );
+			$order->save();
+			jluxe_pending_order_remember_guest( $order );
+			return array( 'converted' => false, 'existing_account' => true, 'user_id' => (int) $matches[0] );
+		}
+		$phone_display = '0' . $phone;
+		$login = 'customer_' . strtolower( wp_generate_password( 20, false, false ) );
+		$user_id = wp_insert_user( array(
+			'user_login' => $login,
+			'user_pass' => wp_generate_password( 40, true, true ),
+			'user_email' => '',
+			'first_name' => $order->get_billing_first_name(),
+			'last_name' => $order->get_billing_last_name(),
+			'display_name' => trim( $order->get_formatted_billing_full_name() ) ?: $phone_display,
+			'role' => get_role( 'customer' ) ? 'customer' : 'subscriber',
+			'meta_input' => array( 'jluxe_phone' => $phone, 'billing_phone' => $phone_display, '_jluxe_checkout_phone_account' => '1' ),
+		) );
+		if ( is_wp_error( $user_id ) || ! $user_id ) {
+			return $result;
+		}
+		$user_id = (int) $user_id;
+		$address_fields = array( 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'email', 'phone' );
+		foreach ( array( 'billing', 'shipping' ) as $type ) {
+			foreach ( $address_fields as $field ) {
+				$getter = 'get_' . $type . '_' . $field;
+				$value = method_exists( $order, $getter ) ? $order->{$getter}() : '';
+				if ( 'phone' === $field && 'billing' === $type ) $value = $phone_display;
+				if ( 'email' === $field && '' === (string) $value ) continue;
+				update_user_meta( $user_id, $type . '_' . $field, $value );
+			}
+		}
+		// Preserve extension-added billing/shipping fields as well as WooCommerce's
+		// core address props; order data is read through WC CRUD for HPOS safety.
+		foreach ( $order->get_meta_data() as $meta ) {
+			$meta_data = is_object( $meta ) && method_exists( $meta, 'get_data' ) ? $meta->get_data() : array();
+			$meta_key = is_array( $meta_data ) ? (string) ( $meta_data['key'] ?? '' ) : '';
+			if ( preg_match( '/^_?(?:billing|shipping)_[a-z0-9_]+$/i', $meta_key ) ) {
+				update_user_meta( $user_id, ltrim( $meta_key, '_' ), $meta_data['value'] ?? '' );
+			}
+		}
+		update_user_meta( $user_id, 'jluxe_phone', $phone );
+		$order->set_customer_id( $user_id );
+		$order->delete_meta_data( '_jluxe_phone_account_otp_required' );
+		$order->save();
+		// The address book API requires the newly created customer as the current user.
+		wp_set_current_user( $user_id );
+		wp_set_auth_cookie( $user_id, true, is_ssl() );
+		$new_user = get_userdata( $user_id );
+		if ( $new_user ) do_action( 'wp_login', $new_user->user_login, $new_user );
+		if ( function_exists( 'jluxe_save_customer_address' ) ) {
+			$address = array();
+			foreach ( array( 'first_name', 'last_name', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country' ) as $field ) {
+				$getter = 'get_billing_' . $field;
+				$address[$field] = method_exists( $order, $getter ) ? (string) $order->{$getter}() : '';
+			}
+			$address['phone'] = $phone_display;
+			$error = '';
+			jluxe_save_customer_address( $address, $error );
+		}
+		if ( function_exists( 'jluxe_claim_guest_orders_for_verified_phone' ) ) {
+			jluxe_claim_guest_orders_for_verified_phone( $user_id, $phone );
+		}
+		return array( 'converted' => true, 'existing_account' => false, 'user_id' => $user_id );
+	} finally {
+		jluxe_security_unlock( $lock );
+	}
+}
+
+/** Persist a guest's authorized order/key pair in the WooCommerce session for recovery actions. */
+function jluxe_pending_order_remember_guest( WC_Order $order ): void {
+	if ( ! function_exists( 'WC' ) || ! WC() ) return;
+	if ( ! WC()->session && method_exists( WC(), 'initialize_session' ) ) WC()->initialize_session();
+	if ( ! WC()->session ) return;
+	$orders = WC()->session->get( 'jluxe_guest_pending_orders', array() );
+	$orders = is_array( $orders ) ? $orders : array();
+	$orders[(int) $order->get_id()] = array( 'key' => (string) $order->get_order_key(), 'created' => time() );
+	WC()->session->set( 'jluxe_guest_pending_orders', array_slice( $orders, -5, null, true ) );
+}
+
+function jluxe_checkout_auto_convert_order( $order_id, $posted_data = array(), $order = null ): void {
+	if ( $order_id instanceof WC_Order ) {
+		$order = $order_id;
+		$order_id = $order->get_id();
+	}
+	$order = $order instanceof WC_Order ? $order : wc_get_order( absint( $order_id ) );
+	if ( $order instanceof WC_Order ) jluxe_auto_convert_guest_on_order( $order, is_array( $posted_data ) ? $posted_data : array() );
+}
+add_action( 'woocommerce_checkout_order_processed', 'jluxe_checkout_auto_convert_order', 5, 3 );
+add_action( 'woocommerce_store_api_checkout_order_processed', 'jluxe_checkout_auto_convert_order', 5, 1 );
+
 /** Gift-wrap labels, price, and note permissions always come from sanitized server settings. */
 function jluxe_get_gift_wrap_config(): array {
 	$settings = jluxe_get_theme_settings()['cart_checkout'] ?? array();

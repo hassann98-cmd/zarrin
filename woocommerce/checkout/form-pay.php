@@ -6,6 +6,8 @@ $order = isset( $order ) ? $order : null;
 if ( ! $order instanceof WC_Order ) {
 	return;
 }
+$jluxe_orders_url = is_user_logged_in() ? wc_get_account_endpoint_url( 'orders' ) : $order->get_checkout_order_received_url();
+$jluxe_orders_label = is_user_logged_in() ? 'بازگشت به سفارش‌ها' : 'بازگشت به جزئیات سفارش';
 wc_print_notices();
 if ( ! $order->has_status( array( 'pending', 'failed' ) ) || (float) $order->get_total() <= 0 ) {
 	$status_message = $order->has_status( 'cancelled' ) ? 'این سفارش لغو شده است و دیگر امکان پرداخت آن وجود ندارد.' : ( $order->is_paid() ? 'پرداخت این سفارش قبلاً با موفقیت ثبت شده است.' : 'این سفارش در وضعیت قابل پرداخت نیست.' );
@@ -13,7 +15,7 @@ if ( ! $order->has_status( array( 'pending', 'failed' ) ) || (float) $order->get
 	<section class="jluxe-pending-pay-page jluxe-pending-pay-unavailable" role="status">
 		<h1>امکان پرداخت سفارش وجود ندارد</h1>
 		<p><?php echo esc_html( $status_message ); ?></p>
-		<a class="jluxe-pending-button jluxe-pending-button--primary" href="<?php echo esc_url( wc_get_account_endpoint_url( 'orders' ) ); ?>">بازگشت به سفارش‌ها</a>
+		<a class="jluxe-pending-button jluxe-pending-button--primary" href="<?php echo esc_url( $jluxe_orders_url ); ?>"><?php echo esc_html( $jluxe_orders_label ); ?></a>
 	</section>
 	<?php
 	return;
@@ -29,7 +31,7 @@ if ( $expired ) :
 			<p class="text-caption text-text-secondary">برای ثبت سفارش تازه، می‌توانید کالاهای قابل‌خرید را به سبد بازگردانید یا به فهرست سفارش‌های خود برگردید.</p>
 			<div class="jluxe-pending-pay-expired__actions">
 				<?php jluxe_pending_order_form( $order, 'jluxe_cancel_and_restore_cart', 'لغو و بازگردانی کالاها به سبد خرید', 'jluxe-pending-button jluxe-pending-button--primary', array( 'data-jluxe-action-form' => 'restore' ) ); ?>
-				<a class="jluxe-pending-button jluxe-pending-button--secondary" href="<?php echo esc_url( wc_get_account_endpoint_url( 'orders' ) ); ?>">بازگشت به سفارش‌ها</a>
+				<a class="jluxe-pending-button jluxe-pending-button--secondary" href="<?php echo esc_url( $jluxe_orders_url ); ?>"><?php echo esc_html( $jluxe_orders_label ); ?></a>
 			</div>
 		</section>
 	</div>
@@ -38,7 +40,7 @@ if ( $expired ) :
 endif;
 if ( ! $order->needs_payment() ) {
 	?>
-	<section class="jluxe-pending-pay-page jluxe-pending-pay-unavailable" role="status"><h1>پرداخت سفارش در دسترس نیست</h1><p>در حال حاضر مبلغی برای پرداخت این سفارش باقی نمانده است.</p><a class="jluxe-pending-button jluxe-pending-button--primary" href="<?php echo esc_url( wc_get_account_endpoint_url( 'orders' ) ); ?>">بازگشت به سفارش‌ها</a></section>
+	<section class="jluxe-pending-pay-page jluxe-pending-pay-unavailable" role="status"><h1>پرداخت سفارش در دسترس نیست</h1><p>در حال حاضر مبلغی برای پرداخت این سفارش باقی نمانده است.</p><a class="jluxe-pending-button jluxe-pending-button--primary" href="<?php echo esc_url( $jluxe_orders_url ); ?>"><?php echo esc_html( $jluxe_orders_label ); ?></a></section>
 	<?php
 	return;
 }
@@ -56,7 +58,7 @@ do_action( 'woocommerce_before_pay_form', $order );
 			<h1 class="jluxe-pending-pay-header__title">پرداخت سفارش</h1>
 			<?php if ( $expiry ) : ?><div class="mt-2"><?php jluxe_pending_order_card_timer( $order ); ?></div><?php endif; ?>
 		</div>
-		<a href="<?php echo esc_url( wc_get_account_endpoint_url( 'orders' ) ); ?>" class="jluxe-pending-button jluxe-pending-button--secondary">بازگشت به سفارش‌ها</a>
+		<a href="<?php echo esc_url( $jluxe_orders_url ); ?>" class="jluxe-pending-button jluxe-pending-button--secondary"><?php echo esc_html( $jluxe_orders_label ); ?></a>
 	</header>
 	<form id="order_review" method="post" class="jluxe-pending-pay-layout" data-default-gateway="<?php echo esc_attr( (string) $order->get_payment_method() ); ?>" action="<?php echo esc_url( $order->get_checkout_payment_url( false ) ); ?>">
 		<section class="jluxe-pending-pay-panel">

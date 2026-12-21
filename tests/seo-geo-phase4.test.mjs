@@ -40,19 +40,19 @@ test('1.8.84 SEO/GEO phase 4 contains optional Merchant delivery, real product d
   assert.match(regression, /R4 Site Diagnosis counts all FAQ sources/);
 });
 
-test('1.8.112 release metadata is aligned and the blog template emits semantic publication/update dates', () => {
+test('1.8.113 release metadata is aligned and the blog template emits semantic publication/update dates', () => {
   const style = read('style.css');
   const readme = read('README.md');
   const pkg = JSON.parse(read('package.json'));
   const lock = JSON.parse(read('package-lock.json'));
   const single = read('single.php');
 
-  assert.match(style, /^Build: JLUXE 1\.8\.112/m);
-  assert.match(style, /^Version: 1\.8\.112/m);
-  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.112\*\*/);
-  assert.equal(pkg.version, '1.8.112');
-  assert.equal(lock.version, '1.8.112');
-  assert.equal(lock.packages[''].version, '1.8.112');
+  assert.match(style, /^Build: JLUXE 1\.8\.113/m);
+  assert.match(style, /^Version: 1\.8\.113/m);
+  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.113\*\*/);
+  assert.equal(pkg.version, '1.8.113');
+  assert.equal(lock.version, '1.8.113');
+  assert.equal(lock.packages[''].version, '1.8.113');
   assert.match(single, /<time datetime="<\?php echo esc_attr\( get_the_date\( 'c' \) \); \?>">/);
   assert.match(single, /get_the_modified_time\( 'U' \) > \(int\) get_the_time\( 'U' \) \+ DAY_IN_SECONDS/);
 });

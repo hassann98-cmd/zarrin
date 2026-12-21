@@ -366,10 +366,19 @@
       html += '<p class="jto-unknown-status">وضعیت سفارش پس از به‌روزرسانی ووکامرس در این بخش نمایش داده می‌شود.</p>';
     }
 
+    if (hasDetails && order.can_pay && order.pay_url) {
+      html += '<section class="jto-pay-again mb-3 rounded-xl border border-primary/20 bg-primary/5 p-4" role="region" aria-label="پرداخت مجدد">' +
+        '<h3 class="mb-2 font-bold">ادامه پرداخت سفارش</h3><p class="mb-2">این سفارش هنوز در مهلت پرداخت قرار دارد.</p>' +
+        '<p class="mb-3 font-medium" data-jto-pay-timer data-expires="' + escapeHtml(order.expires_timestamp) + '"></p>' +
+        '<a class="jto-pay-again__button inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 font-bold text-white" href="' + escapeHtml(order.pay_url) + '">پرداخت مجدد</a></section>';
+    }
+
     if (!hasDetails) {
       html +=
         '<div class="mb-3 bg-[#f7f8fa] dark:bg-gray-800 p-3 rounded-xl">' +
-        "<p>فقط وضعیت و اطلاعات ارسال نمایش داده می‌شود؛ اطلاعات هویتی، نشانی، مبلغ، روش پرداخت و محصولات برای حفظ حریم خصوصی پنهان هستند.</p>" +
+        (order.can_pay_after_login
+          ? "<p>این سفارش هنوز در مهلت پرداخت است. برای ادامهٔ امن پرداخت، با حسابی که سفارش به آن متصل است وارد شوید.</p>"
+          : "<p>فقط وضعیت و اطلاعات ارسال نمایش داده می‌شود؛ اطلاعات هویتی، نشانی، مبلغ، روش پرداخت و محصولات برای حفظ حریم خصوصی پنهان هستند.</p>") +
         '<a class="text-primary font-bold" href="' +
         escapeHtml((function () {
           try {
@@ -522,6 +531,24 @@
 
     var resultArea = qs(container, "#jto-result-area");
     resultArea.innerHTML = html;
+    var payTimer = qs(resultArea, "[data-jto-pay-timer]");
+    if (payTimer) {
+      var expiresAt = Number(payTimer.dataset.expires || 0);
+      var payButton = qs(resultArea, ".jto-pay-again__button");
+      var paintPayTimer = function () {
+        var left = Math.max(0, expiresAt - Math.floor(Date.now() / 1000));
+        payTimer.textContent = left > 0
+          ? "مهلت باقی‌مانده: " + toPersianDigits(String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0"))
+          : "مهلت پرداخت به پایان رسیده است";
+        if (left < 1 && payButton) payButton.hidden = true;
+      };
+      paintPayTimer();
+      var payTimerInterval = window.setInterval(function () {
+        if (!document.documentElement.contains(payTimer)) { window.clearInterval(payTimerInterval); return; }
+        paintPayTimer();
+        if (expiresAt <= Math.floor(Date.now() / 1000)) window.clearInterval(payTimerInterval);
+      }, 1000);
+    }
 
     var searchWrap = qs(container, "#jto-search-wrap");
     if (searchWrap) {

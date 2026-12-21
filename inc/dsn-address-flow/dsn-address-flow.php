@@ -714,6 +714,11 @@ final class DSN_ACF {
 			$order->calculate_totals();
 			$order->save();
 			if ( WC()->session ) WC()->session->set( 'dsn_last_order', $order->get_id() );
+			// DSN orders bypass WooCommerce checkout hooks; apply the same phone-safe
+			// guest account conversion before any gateway can redirect or charge.
+			if ( function_exists( 'jluxe_auto_convert_guest_on_order' ) ) {
+				jluxe_auto_convert_guest_on_order( $order, array() );
+			}
 
 			$res = $gws[ $gid ]->process_payment( $order->get_id() );
 			if ( is_array( $res ) && ( $res['result'] ?? '' ) === 'success' ) {

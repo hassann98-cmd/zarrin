@@ -20,10 +20,40 @@ function jluxe_pending_recovery_hold_minutes(): int {
  *
  * @return array<int, array{order:WC_Order,expires_timestamp:int,remaining_seconds:int}>
  */
+function jluxe_get_guest_session_orders( int $limit = 3 ): array {
+	if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->session ) return array();
+	$records = WC()->session->get( 'jluxe_guest_pending_orders', array() );
+	if ( ! is_array( $records ) ) return array();
+	$found = array();
+	foreach ( array_reverse( $records, true ) as $id => $record ) {
+		$order = wc_get_order( absint( $id ) );
+		$key = is_array( $record ) ? (string) ( $record['key'] ?? '' ) : '';
+		if ( ! $order instanceof WC_Order || (int) $order->get_customer_id() !== 0 || '' === $key || ! hash_equals( (string) $order->get_order_key(), $key ) || ! $order->needs_payment() || ! $order->has_status( array( 'pending', 'failed' ) ) ) continue;
+		$expires = jluxe_pending_order_expiry( $order );
+		if ( $expires <= time() ) continue;
+		$found[] = array( 'order' => $order, 'expires_timestamp' => $expires, 'remaining_seconds' => $expires - time() );
+		if ( count( $found ) >= max( 1, $limit ) ) break;
+	}
+	return $found;
+}
+
+function jluxe_pending_order_guest_key( int $order_id ): string {
+	if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->session ) return '';
+	$records = WC()->session->get( 'jluxe_guest_pending_orders', array() );
+	return is_array( $records ) && isset( $records[$order_id]['key'] ) ? (string) $records[$order_id]['key'] : '';
+}
+
+function jluxe_pending_order_is_authorized( WC_Order $order ): bool {
+	if ( get_current_user_id() > 0 ) return (int) $order->get_customer_id() === get_current_user_id();
+	$key = jluxe_pending_order_guest_key( (int) $order->get_id() );
+	return 0 === (int) $order->get_customer_id() && '' !== $key && hash_equals( (string) $order->get_order_key(), $key ) && $order->needs_payment() && $order->has_status( array( 'pending', 'failed' ) ) && jluxe_pending_order_expiry( $order ) > time();
+}
+
 function jluxe_get_customer_unpaid_orders( int $user_id = 0, int $limit = 3 ): array {
 	$current_user_id = get_current_user_id();
 	$user_id = $user_id > 0 ? $user_id : $current_user_id;
-	if ( $current_user_id < 1 || $user_id !== $current_user_id || ! function_exists( 'wc_get_orders' ) ) {
+	if ( $current_user_id < 1 ) return jluxe_get_guest_session_orders( $limit );
+	if ( $user_id !== $current_user_id || ! function_exists( 'wc_get_orders' ) ) {
 		return array();
 	}
 	$limit = max( 1, min( 20, $limit ) );
@@ -86,17 +116,20 @@ function jluxe_pending_order_action_nonce( int $order_id ): string {
 }
 
 function jluxe_pending_order_form( $order, string $action, string $label, string $class, array $attributes = array() ): void {
-	if ( ! $order instanceof WC_Order || get_current_user_id() < 1 || (int) $order->get_customer_id() !== get_current_user_id() ) {
+	if ( ! $order instanceof WC_Order || ! jluxe_pending_order_is_authorized( $order ) ) {
 		return;
 	}
 	$order_id = (int) $order->get_id();
+	$guest_key = 0 === get_current_user_id() ? jluxe_pending_order_guest_key( $order_id ) : '';
 	$attr = '';
 	foreach ( $attributes as $key => $value ) {
 		$attr .= ' ' . esc_attr( $key ) . '="' . esc_attr( (string) $value ) . '"';
 	}
 	echo '<form class="jluxe-pending-action-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"' . $attr . '>';
 	echo '<input type="hidden" name="action" value="' . esc_attr( $action ) . '"><input type="hidden" name="order_id" value="' . esc_attr( (string) $order_id ) . '">';
-	echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( jluxe_pending_order_action_nonce( $order_id ) ) . '">';
+	if ( '' !== $guest_key ) echo '<input type="hidden" name="order_key" value="' . esc_attr( $guest_key ) . '">';
+	$nonce_action = '' !== $guest_key ? 'jluxe_unpaid_order_' . $order_id . '_' . $guest_key : 'jluxe_unpaid_order_' . $order_id;
+	echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( $nonce_action ) ) . '">';
 	$return_to = 'jluxe_cancel_and_restore_cart' === $action ? wc_get_cart_url() : ( function_exists( 'is_checkout' ) && is_checkout() && ( ! function_exists( 'is_wc_endpoint_url' ) || ! is_wc_endpoint_url( 'order-pay' ) ) ? wc_get_checkout_url() : ( function_exists( 'is_cart' ) && is_cart() ? wc_get_cart_url() : wc_get_account_endpoint_url( 'orders' ) ) );
 	echo '<input type="hidden" name="return_to" value="' . esc_url( $return_to ) . '">';
 	echo '<button type="submit" class="' . esc_attr( $class ) . '">' . esc_html( $label ) . '</button></form>';
@@ -119,7 +152,7 @@ function jluxe_pending_order_card_timer( $order ): void {
  * the private-context vanilla script enhances it to an AJAX interaction.
  */
 function jluxe_render_pending_order_actions( $order, bool $inside_card = true ): void {
-	if ( ! $order instanceof WC_Order || ! $order->has_status( array( 'pending', 'failed' ) ) || (int) $order->get_customer_id() !== get_current_user_id() ) {
+	if ( ! $order instanceof WC_Order || ! $order->has_status( array( 'pending', 'failed' ) ) || ! jluxe_pending_order_is_authorized( $order ) ) {
 		return;
 	}
 	$wrap = $inside_card ? 'jluxe-pending-order-actions flex flex-col gap-2 px-4 pb-4 sm:flex-row' : 'jluxe-pending-order-actions flex flex-col gap-2 sm:flex-row';
@@ -152,12 +185,16 @@ function jluxe_pending_order_resolve_request( bool $ajax = false ) {
 	$user_id = get_current_user_id();
 	$order_id = isset( $_REQUEST['order_id'] ) ? absint( wp_unslash( $_REQUEST['order_id'] ) ) : 0;
 	$nonce = isset( $_REQUEST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ) : ( isset( $_REQUEST['nonce'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['nonce'] ) ) : '' );
-	if ( $user_id < 1 || $order_id < 1 || ! wp_verify_nonce( $nonce, 'jluxe_unpaid_order_' . $order_id ) ) {
-		return new WP_Error( 'invalid_request', 'درخواست معتبر نیست یا نشست شما پایان یافته است.', array( 'status' => 403 ) );
-	}
+	if ( $order_id < 1 ) return new WP_Error( 'invalid_request', 'درخواست معتبر نیست یا نشست شما پایان یافته است.', array( 'status' => 403 ) );
 	$order = wc_get_order( $order_id );
-	if ( ! $order instanceof WC_Order || (int) $order->get_customer_id() !== $user_id ) {
-		return new WP_Error( 'forbidden', 'به این سفارش دسترسی ندارید.', array( 'status' => 403 ) );
+	if ( ! $order instanceof WC_Order ) return new WP_Error( 'forbidden', 'به این سفارش دسترسی ندارید.', array( 'status' => 403 ) );
+	$action = 'jluxe_unpaid_order_' . $order_id;
+	if ( $user_id > 0 ) {
+		if ( (int) $order->get_customer_id() !== $user_id || ! wp_verify_nonce( $nonce, $action ) ) return new WP_Error( 'forbidden', 'به این سفارش دسترسی ندارید.', array( 'status' => 403 ) );
+	} else {
+		$request_key = isset( $_REQUEST['order_key'] ) && is_scalar( $_REQUEST['order_key'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['order_key'] ) ) : '';
+		$session_key = jluxe_pending_order_guest_key( $order_id );
+		if ( '' === $request_key || '' === $session_key || ! hash_equals( (string) $order->get_order_key(), $request_key ) || ! hash_equals( $session_key, $request_key ) || ! wp_verify_nonce( $nonce, $action . '_' . $request_key ) ) return new WP_Error( 'forbidden', 'برای مدیریت سفارش، لینک معتبر این نشست لازم است.', array( 'status' => 403 ) );
 	}
 	if ( ! $order->has_status( array( 'pending', 'failed' ) ) || (float) $order->get_total() <= 0 ) {
 		return new WP_Error( 'invalid_status', 'این سفارش دیگر قابل لغو یا پرداخت نیست.', array( 'status' => 400 ) );
@@ -169,7 +206,11 @@ function jluxe_cancel_unpaid_order_record( $order ) {
 	if ( ! $order instanceof WC_Order ) {
 		return new WP_Error( 'invalid_order', 'سفارش پیدا نشد.', array( 'status' => 400 ) );
 	}
-	$order->update_status( 'cancelled', 'لغو سفارش پرداخت‌نشده توسط مشتری از پنل کاربری', true );
+	$order->update_status( 'cancelled', 'لغو سفارش پرداخت‌نشده توسط مشتری', true );
+	if ( function_exists( 'WC' ) && WC() && WC()->session && 0 === (int) $order->get_customer_id() ) {
+		$records = WC()->session->get( 'jluxe_guest_pending_orders', array() );
+		if ( is_array( $records ) ) { unset( $records[(int) $order->get_id()] ); WC()->session->set( 'jluxe_guest_pending_orders', $records ); }
+	}
 	if ( function_exists( 'wc_maybe_increase_stock_levels' ) ) {
 		wc_maybe_increase_stock_levels( $order->get_id() );
 	}
@@ -277,21 +318,20 @@ function jluxe_cancel_and_restore_cart(): void {
 	if ( $unavailable && $adjusted ) {
 		$message .= '؛ تعداد برخی کالاهای موجود هم کاهش یافت: ' . implode( '، ', array_slice( $adjusted, 0, 6 ) );
 	}
-	if ( ! wp_doing_ajax() && function_exists( 'wc_add_notice' ) ) {
-		foreach ( $unavailable as $name ) {
-			wc_add_notice( sprintf( '«%s» به سبد اضافه نشد؛ موجودی یا وضعیت خرید آن تغییر کرده است.', $name ), 'notice' );
-		}
-		foreach ( $adjusted as $name ) {
-			wc_add_notice( sprintf( 'تعداد «%s» مطابق موجودی فعلی کاهش یافت.', $name ), 'notice' );
-		}
+	$adjustment_notices = array();
+	foreach ( $unavailable as $name ) $adjustment_notices[] = sprintf( '«%s» به سبد اضافه نشد؛ موجودی یا وضعیت خرید آن تغییر کرده است.', $name );
+	foreach ( $adjusted as $name ) $adjustment_notices[] = sprintf( 'تعداد «%s» مطابق موجودی فعلی کاهش یافت.', $name );
+	if ( function_exists( 'WC' ) && WC() && WC()->session ) {
+		WC()->session->set( 'jluxe_pending_restore_notices', $adjustment_notices );
+		foreach ( $adjustment_notices as $notice ) wc_add_notice( $notice, 'notice' );
 	}
 	$_REQUEST['return_to'] = wc_get_cart_url();
-	jluxe_pending_order_request_response( true, $message, 200, array( 'redirect' => wc_get_cart_url(), 'unavailable' => $unavailable, 'adjusted' => $adjusted ) );
+	jluxe_pending_order_request_response( true, $message, 200, array( 'redirect' => wc_get_cart_url(), 'unavailable' => $unavailable, 'adjusted' => $adjusted, 'notices' => $adjustment_notices ) );
 }
-foreach ( array( 'admin_post_jluxe_cancel_unpaid_order', 'wp_ajax_jluxe_cancel_unpaid_order' ) as $hook ) {
+foreach ( array( 'admin_post_jluxe_cancel_unpaid_order', 'admin_post_nopriv_jluxe_cancel_unpaid_order', 'wp_ajax_jluxe_cancel_unpaid_order', 'wp_ajax_nopriv_jluxe_cancel_unpaid_order' ) as $hook ) {
 	add_action( $hook, 'jluxe_cancel_unpaid_order' );
 }
-foreach ( array( 'admin_post_jluxe_cancel_and_restore_cart', 'wp_ajax_jluxe_cancel_and_restore_cart' ) as $hook ) {
+foreach ( array( 'admin_post_jluxe_cancel_and_restore_cart', 'admin_post_nopriv_jluxe_cancel_and_restore_cart', 'wp_ajax_jluxe_cancel_and_restore_cart', 'wp_ajax_nopriv_jluxe_cancel_and_restore_cart' ) as $hook ) {
 	add_action( $hook, 'jluxe_cancel_and_restore_cart' );
 }
 
@@ -347,7 +387,7 @@ function jluxe_pending_render_order_banner( $entry, bool $compact = false, bool 
 
 function jluxe_pending_cart_banner(): void {
 	static $rendered = false;
-	if ( $rendered || ! jluxe_pending_recovery_enabled() || ! jluxe_pending_recovery_context_is_private() || ! function_exists( 'is_cart' ) || ! is_cart() || ! is_user_logged_in() ) {
+	if ( $rendered || ! jluxe_pending_recovery_enabled() || ! jluxe_pending_recovery_context_is_private() || ! function_exists( 'is_cart' ) || ! is_cart() ) {
 		return;
 	}
 	$orders = jluxe_get_customer_unpaid_orders( get_current_user_id(), 1 );
@@ -362,16 +402,25 @@ add_action( 'woocommerce_before_cart', 'jluxe_pending_cart_banner', 5 );
 add_action( 'woocommerce_cart_is_empty', 'jluxe_pending_cart_banner', 5 );
 
 function jluxe_pending_checkout_warning(): void {
-	if ( ! jluxe_pending_recovery_enabled() || ! jluxe_pending_recovery_context_is_private() || ! function_exists( 'is_checkout' ) || ! is_checkout() || ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) || ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'order-pay' ) ) || ! is_user_logged_in() ) {
+	if ( ! jluxe_pending_recovery_enabled() || ! jluxe_pending_recovery_context_is_private() || ! function_exists( 'is_checkout' ) || ! is_checkout() || ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) || ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'order-pay' ) ) ) {
 		return;
 	}
 	$orders = jluxe_get_customer_unpaid_orders( get_current_user_id(), 1 );
 	if ( ! $orders || ! $orders[0]['order']->has_status( array( 'pending', 'failed' ) ) ) return;
 	$order = $orders[0]['order'];
-	echo '<div class="mx-auto mb-5 max-w-[1320px] px-3 md:px-4"><section class="jluxe-pending-banner jluxe-pending-banner--checkout p-4" data-jluxe-preserve-checkout><h2 class="text-small font-bold text-foreground">سفارش پرداخت‌نشدهٔ شما</h2><p class="mt-2 text-caption text-text-secondary">شما یک سفارش پرداخت‌نشده (#' . esc_html( jluxe_fa_digits( $order->get_order_number() ) ) . ') به مبلغ ' . wp_kses_post( $order->get_formatted_order_total() ) . ' دارید. برای جلوگیری از ثبت سفارش تکراری، می‌توانید همین سفارش را پرداخت کنید یا ابتدا آن را لغو کنید.</p>';
+	echo '<div class="mx-auto mb-5 max-w-[1320px] px-3 md:px-4"><section class="jluxe-pending-banner jluxe-pending-banner--checkout p-4" data-jluxe-preserve-checkout><h2 class="text-small font-bold text-foreground">سفارش پرداخت‌نشدهٔ شما</h2><p class="mt-2 text-caption text-text-secondary">شما یک سفارش پرداخت‌نشده (#' . esc_html( jluxe_fa_digits( $order->get_order_number() ) ) . ') به مبلغ ' . wp_kses_post( $order->get_formatted_order_total() ) . ' دارید. برای جلوگیری از ثبت سفارش تکراری، می‌توانید همین سفارش را پرداخت کنید، لغو کنید یا اقلام موجود را به سبد بازگردانید.</p>';
+	$thumb_count = 0;
+	echo '<div class="jluxe-pending-thumbnails mt-3" aria-label="اقلام سفارش">';
+	foreach ( $order->get_items( 'line_item' ) as $pending_item ) {
+		if ( $thumb_count >= 4 ) break;
+		$pending_product = $pending_item->get_product();
+		if ( $pending_product ) { echo '<span class="jluxe-pending-thumbnail">' . $pending_product->get_image( 'thumbnail', array( 'alt' => esc_attr( $pending_item->get_name() ) ) ) . '</span>'; ++$thumb_count; }
+	}
+	echo '</div>';
 	jluxe_pending_order_card_timer( $order );
 	echo '<div class="mt-3 flex flex-col gap-2 sm:flex-row"><a class="jluxe-pending-button jluxe-pending-button--primary" href="' . esc_url( $order->get_checkout_payment_url() ) . '">پرداخت سفارش قبلی</a>';
-	jluxe_pending_order_form( $order, 'jluxe_cancel_unpaid_order', 'لغو سفارش قبلی و ادامه ثبت جدید', 'jluxe-pending-button jluxe-pending-button--secondary', array( 'data-jluxe-cancel-form' => '1', 'data-preserve-form' => '1' ) );
+	jluxe_pending_order_form( $order, 'jluxe_cancel_unpaid_order', 'لغو سفارش و ادامه ثبت جدید', 'jluxe-pending-button jluxe-pending-button--secondary', array( 'data-jluxe-cancel-form' => '1', 'data-preserve-form' => '1' ) );
+	jluxe_pending_order_form( $order, 'jluxe_cancel_and_restore_cart', 'لغو و بازگردانی اقلام به سبد', 'jluxe-pending-button jluxe-pending-button--secondary', array( 'data-jluxe-action-form' => 'restore' ) );
 	echo '</div></section></div>';
 }
 add_action( 'woocommerce_before_checkout_form', 'jluxe_pending_checkout_warning', 4 );
@@ -393,7 +442,7 @@ function jluxe_pending_dashboard_card(): void {
 }
 
 function jluxe_pending_render_cancel_modal(): void {
-	if ( ! jluxe_pending_recovery_enabled() || ! jluxe_pending_recovery_context_is_private() || ! is_user_logged_in() ) return;
+	if ( ! jluxe_pending_recovery_enabled() || ! jluxe_pending_recovery_context_is_private() ) return;
 	?>
 	<div class="jluxe-pending-modal" data-jluxe-cancel-modal data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-cart-url="<?php echo esc_url( wc_get_cart_url() ); ?>" hidden>
 		<div class="jluxe-pending-modal__backdrop" data-jluxe-modal-close></div>
@@ -414,9 +463,9 @@ function jluxe_pending_render_cancel_modal(): void {
 add_action( 'wp_footer', 'jluxe_pending_render_cancel_modal', 1 );
 
 function jluxe_pending_thankyou_actions( $order_id ): void {
-	if ( ! jluxe_pending_recovery_enabled() || ! is_user_logged_in() ) return;
+	if ( ! jluxe_pending_recovery_enabled() ) return;
 	$order = wc_get_order( absint( $order_id ) );
-	if ( ! $order instanceof WC_Order || (int) $order->get_customer_id() !== get_current_user_id() || ! $order->has_status( array( 'pending', 'failed' ) ) ) return;
+	if ( ! $order instanceof WC_Order || ! jluxe_pending_order_is_authorized( $order ) || ! $order->has_status( array( 'pending', 'failed' ) ) ) return;
 	echo '<section class="jluxe-pending-thankyou jluxe-pending-banner"><h2 class="text-small font-bold text-foreground">پرداخت سفارش تکمیل نشده است</h2><div class="mt-3">';
 	jluxe_pending_order_card_timer( $order );
 	jluxe_render_pending_order_actions( $order, false );
@@ -432,6 +481,18 @@ function jluxe_pending_valid_payment_statuses( $statuses, $order = null ) {
 	return $statuses;
 }
 add_filter( 'woocommerce_valid_order_statuses_for_payment', 'jluxe_pending_valid_payment_statuses', 10, 2 );
+
+/** Remove session-scoped guest management grants as soon as payment reaches a settled state. */
+function jluxe_pending_forget_guest_order_session( $order_id ): void {
+	if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->session ) return;
+	$records = WC()->session->get( 'jluxe_guest_pending_orders', array() );
+	if ( ! is_array( $records ) ) return;
+	unset( $records[absint( $order_id )] );
+	WC()->session->set( 'jluxe_guest_pending_orders', $records );
+}
+foreach ( array( 'woocommerce_payment_complete', 'woocommerce_order_status_cancelled', 'woocommerce_order_status_processing', 'woocommerce_order_status_completed' ) as $hook ) {
+	add_action( $hook, 'jluxe_pending_forget_guest_order_session', 20, 1 );
+}
 
 function jluxe_pending_block_expired_pay_action( $order ): void {
 	if ( ! $order instanceof WC_Order || ! in_array( $order->get_status(), array( 'pending', 'failed' ), true ) || jluxe_pending_order_expiry( $order ) > time() ) {
@@ -459,12 +520,10 @@ function jluxe_pending_global_notice_ajax(): void {
 		header( 'Cache-Control: no-store, private, max-age=0' );
 	}
 	$user_id = get_current_user_id();
-	if ( ! jluxe_pending_recovery_enabled() || $user_id < 1 || ! function_exists( 'wc_get_orders' ) ) {
-		wp_send_json_success( array( 'has_pending' => false, 'count' => 0, 'latest' => null ) );
-	}
-	// Reuse the customer-scoped WooCommerce CRUD query: it excludes expired,
-	// zero-value and otherwise non-payable orders (and supports HPOS).
-	$orders = jluxe_get_customer_unpaid_orders( $user_id, 20 );
+	if ( ! jluxe_pending_recovery_enabled() ) wp_send_json_success( array( 'has_pending' => false, 'count' => 0, 'latest' => null ) );
+	// Guest notices are sourced only from the current uncached WooCommerce session;
+	// the stored order key is verified before any payment URL is returned.
+	$orders = $user_id > 0 ? jluxe_get_customer_unpaid_orders( $user_id, 20 ) : jluxe_get_guest_session_orders( 20 );
 	$count  = count( $orders );
 	$latest = null;
 	if ( $orders ) {
@@ -477,9 +536,10 @@ function jluxe_pending_global_notice_ajax(): void {
 			'expires_timestamp' => (int) $entry['expires_timestamp'],
 		);
 	}
-	wp_send_json_success( array( 'has_pending' => $count > 0, 'count' => $count, 'latest' => $latest ) );
+	wp_send_json_success( array( 'has_pending' => $count > 0, 'count' => $count, 'guest_session' => $user_id < 1, 'latest' => $latest ) );
 }
 add_action( 'wp_ajax_jluxe_pending_global_notice', 'jluxe_pending_global_notice_ajax' );
+add_action( 'wp_ajax_nopriv_jluxe_pending_global_notice', 'jluxe_pending_global_notice_ajax' );
 
 /** Neutral mount point only: never place customer/order state in cacheable HTML. */
 function jluxe_pending_global_notice_mount(): void {

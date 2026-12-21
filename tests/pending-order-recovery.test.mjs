@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("R107 recovery is modular, customer-private, accessible, and loaded only on cart/checkout/account", () => {
+test("R107 recovery supports authenticated orders and key-authorized guest sessions, with accessible private UI", () => {
   const loader = read("inc/woocommerce.php");
   const assets = read("inc/assets.php");
   const module = read("inc/woocommerce/pending-order-recovery.php");
@@ -16,7 +16,9 @@ test("R107 recovery is modular, customer-private, accessible, and loaded only on
   assert.match(assets, /src\/pending-order-recovery\.js/);
   assert.match(assets, /src\/styles\/pending-order-recovery\.css/);
   assert.match(module, /'customer_id' => \$user_id/);
-  assert.match(module, /wp_verify_nonce\( \$nonce, 'jluxe_unpaid_order_' \. \$order_id \)/);
+  assert.match(module, /wp_verify_nonce\( \$nonce, \$action \)/);
+  assert.match(module, /jluxe_pending_order_guest_key/);
+  assert.match(module, /hash_equals\( \(string\) \$order->get_order_key\(\), \$request_key \)/);
   assert.match(module, /DONOTCACHEPAGE/);
   assert.match(module, /'woocommerce_valid_order_statuses_for_cancel'/);
   assert.match(module, /'admin_post_jluxe_cancel_unpaid_order'/);
@@ -334,8 +336,9 @@ test("R109 global mobile notice uses private no-store AJAX and never embeds cust
   const endpoint = module.slice(module.indexOf("function jluxe_pending_global_notice_ajax"), module.indexOf("function jluxe_pending_global_notice_mount"));
   const mount = module.slice(module.indexOf("function jluxe_pending_global_notice_mount"), module.indexOf("add_action( 'wp_footer', 'jluxe_pending_global_notice_mount'"));
   assert.match(module, /add_action\( 'wp_ajax_jluxe_pending_global_notice', 'jluxe_pending_global_notice_ajax' \)/);
-  assert.doesNotMatch(module, /wp_ajax_nopriv_jluxe_pending_global_notice/);
+  assert.match(module, /wp_ajax_nopriv_jluxe_pending_global_notice/);
   assert.match(endpoint, /jluxe_get_customer_unpaid_orders\( \$user_id, 20 \)/);
+  assert.match(endpoint, /jluxe_get_guest_session_orders\( 20 \)/);
   assert.match(endpoint, /'expires_timestamp' => \(int\) \$entry\['expires_timestamp'\]/);
   assert.match(endpoint, /'url'\s+=> \$order->get_checkout_payment_url\(\)/);
   assert.match(endpoint, /no-store, private, max-age=0/);

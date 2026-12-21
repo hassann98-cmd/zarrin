@@ -308,10 +308,23 @@ function jluxe_build_order_data( WC_Order $order, bool $include_private = false 
 			'jalali'    => $date_obj ? jluxe_gregorian_timestamp_to_jalali_string( $timestamp ) : null,
 		),
 	);
+	$payable_status = in_array( $status, array( 'pending', 'failed' ), true ) && $order->needs_payment();
+	$expires_timestamp = 0;
+	if ( $payable_status ) {
+		$created = $order->get_date_created();
+		$hold_minutes = function_exists( 'jluxe_pending_recovery_hold_minutes' ) ? jluxe_pending_recovery_hold_minutes() : max( 10, (int) get_option( 'woocommerce_hold_stock_minutes', 60 ) );
+		$expires_timestamp = $created ? (int) $created->getTimestamp() + max( 1, $hold_minutes ) * MINUTE_IN_SECONDS : 0;
+	}
+	$can_pay = $payable_status && $expires_timestamp > time();
 	if ( $include_private ) {
 		$data['order_id'] = $order->get_id();
 		$data['total'] = jluxe_format_price( $order->get_total(), $order->get_currency() );
 		$data['payment_method'] = jluxe_get_payment_method_label( $order );
+		$data['can_pay'] = $can_pay;
+		$data['pay_url'] = $can_pay ? $order->get_checkout_payment_url() : '';
+		$data['expires_timestamp'] = $expires_timestamp;
+	} else {
+		$data['can_pay_after_login'] = $can_pay;
 	}
 	return $data;
 }
@@ -727,7 +740,12 @@ function jluxe_build_timeline_data( WC_Order $order ): array {
 
 	$status       = str_replace( 'wc-', '', $order->get_status() );
 	$tracking     = jluxe_get_tracking_info( $order );
-	$is_cancelled = in_array( $status, array( 'cancelled', 'failed', 'refunded' ), true );
+	$failed_payment_active = false;
+	if ( 'failed' === $status && $order->needs_payment() ) {
+		$expires = function_exists( 'jluxe_pending_order_expiry' ) ? jluxe_pending_order_expiry( $order ) : 0;
+		$failed_payment_active = $expires > time();
+	}
+	$is_cancelled = in_array( $status, array( 'cancelled', 'refunded' ), true ) || ( 'failed' === $status && ! $failed_payment_active );
 	$current_step = 0;
 
 	if ( ! $is_cancelled ) {
@@ -736,6 +754,9 @@ function jluxe_build_timeline_data( WC_Order $order ): array {
 			case 'on-hold':
 			case 'shetab-approval':
 				$current_step = 1;
+				break;
+			case 'failed':
+				$current_step = $failed_payment_active ? 1 : 0;
 				break;
 			case 'processing':
 				$current_step = ! empty( $tracking['tracking_code'] ) ? 3 : 2;

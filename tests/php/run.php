@@ -11739,9 +11739,10 @@ check(
 // R363 (audit P1 #12): pending/on-hold orders must not show the success
 // celebration — they get a neutral "awaiting confirmation" state.
 check(
-	false !== strpos( $r210_thankyou_source, "\$order->has_status( array( 'pending', 'on-hold' ) )" ) &&
+	false !== strpos( $r210_thankyou_source, "\$jluxe_ty_pending_payable = \$order->has_status( 'pending' ) && \$order->needs_payment()" ) &&
+	false !== strpos( $r210_thankyou_source, "\$jluxe_ty_on_hold = \$order->has_status( 'on-hold' )" ) &&
 	false !== strpos( $r210_thankyou_source, 'در انتظار تأیید' ) &&
-	false !== strpos( $r210_thankyou_source, 'پرداخت یا تأیید نهایی سفارش هنوز انجام نشده است' ) &&
+	false !== strpos( $r210_thankyou_source, 'ادامه و پرداخت سفارش' ) &&
 		false !== strpos( $r210_thankyou_source, "\$jluxe_ty_cancelled = \$order->has_status( 'cancelled' )" ) &&
 		false !== strpos( $r210_thankyou_source, "\$jluxe_ty_refunded  = \$order->has_status( 'refunded' )" ) &&
 		false !== strpos( $r210_thankyou_source, 'سفارش لغو شده است' ) &&
@@ -13826,7 +13827,8 @@ foreach ( array( 'failed', 'pending', 'on-hold', 'processing', 'cancelled', 'ref
  } elseif ( 'refunded' === $ty_status ) {
   check( false !== strpos( $ty_html, 'سفارش بازپرداخت شده است' ) && false === strpos( $ty_html, 'سفارش شما با موفقیت ثبت شد' ) && false === strpos( $ty_html, 'jluxe-ty-check-path' ) && false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you shows a refunded state without success celebration or a completed checkout stepper' );
  } elseif ( in_array( $ty_status, array( 'pending', 'on-hold' ), true ) ) {
-  check( false !== strpos( $ty_html, 'در انتظار تأیید' ) && false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you does not mark an unconfirmed ' . $ty_status . ' order as completing the checkout stepper' );
+  $ty_expected_status_copy = 'pending' === $ty_status ? ( false !== strpos( $ty_html, 'پرداخت سفارش تکمیل نشده است' ) && false !== strpos( $ty_html, 'ادامه و پرداخت سفارش' ) ) : false !== strpos( $ty_html, 'در انتظار تأیید' );
+  check( $ty_expected_status_copy && false === strpos( $ty_html, 'jluxe-checkout-stepper' ), 'Thank-you does not mark an unconfirmed ' . $ty_status . ' order as completing the checkout stepper' );
  } else {
   $ty_hero_at = strpos( $ty_html, 'class="jluxe-ty-hero' );
   $ty_badge_at = strpos( $ty_html, 'class="mt-6 inline-flex', $ty_hero_at );

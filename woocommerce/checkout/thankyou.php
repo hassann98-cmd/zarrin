@@ -35,7 +35,9 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 	// P1 (audit): a pending/on-hold order is NOT a confirmed payment — the
 	// celebration hero would mislead the customer. Those orders get a
 	// neutral "awaiting confirmation" state instead.
-	$jluxe_ty_awaiting  = $order->has_status( array( 'pending', 'on-hold' ) );
+	$jluxe_ty_pending_payable = $order->has_status( 'pending' ) && $order->needs_payment();
+	$jluxe_ty_on_hold = $order->has_status( 'on-hold' );
+	$jluxe_ty_awaiting  = $jluxe_ty_pending_payable || $jluxe_ty_on_hold;
 	$jluxe_ty_cancelled = $order->has_status( 'cancelled' );
 	$jluxe_ty_refunded  = $order->has_status( 'refunded' );
 
@@ -115,8 +117,9 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 					<div class="mx-auto mb-5 flex size-20 items-center justify-center rounded-full bg-muted text-foreground sm:size-24">
 						<svg class="size-10 sm:size-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
 					</div>
-					<h1 class="text-h1 font-extrabold text-foreground">سفارش شما ثبت شد — در انتظار تأیید</h1>
-					<p class="mx-auto mt-3 max-w-md text-body text-text-secondary">پرداخت یا تأیید نهایی سفارش هنوز انجام نشده است. پس از تأیید، وضعیت سفارش به‌روزرسانی می‌شود. برای پیگیری، از دکمهٔ «پیگیری سفارش» استفاده کنید.</p>
+					<h1 class="text-h1 font-extrabold text-foreground"><?php echo $jluxe_ty_pending_payable ? 'پرداخت سفارش تکمیل نشده است' : 'سفارش شما ثبت شد — در انتظار تأیید'; ?></h1>
+					<p class="mx-auto mt-3 max-w-md text-body text-text-secondary"><?php echo $jluxe_ty_pending_payable ? 'سفارش در انتظار پرداخت است؛ برای تکمیل ثبت سفارش، پرداخت را ادامه دهید.' : 'پرداخت یا تأیید نهایی سفارش هنوز انجام نشده است. پس از تأیید، وضعیت سفارش به‌روزرسانی می‌شود.'; ?> برای پیگیری، از دکمهٔ «پیگیری سفارش» استفاده کنید.</p>
+					<?php if ( $jluxe_ty_pending_payable ) : ?><a class="mt-4 inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-6 text-button text-primary-foreground" href="<?php echo esc_url( $order->get_checkout_payment_url() ); ?>">ادامه و پرداخت سفارش</a><?php endif; ?>
 			<?php elseif ( $jluxe_ty_cancelled ) : ?>
 				<div class="jluxe-ty-hero relative overflow-hidden rounded-3xl border border-border bg-surface px-6 py-10 text-center sm:py-14">
 					<div class="mx-auto mb-5 flex size-20 items-center justify-center rounded-full bg-muted text-text-secondary sm:size-24">

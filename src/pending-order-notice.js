@@ -6,7 +6,7 @@ const body = document.body;
 const faDigits = (value) => String(value).replace(/[0-9]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
 
 function updateAccountBadges(count) {
-  document.querySelectorAll('a[href*="my-account"]').forEach((anchor) => {
+  document.querySelectorAll('header a[href*="account"], nav a[href*="account"], .mobile-bar a[href*="account"], [data-jluxe-mobile-bar] a[href*="account"]').forEach((anchor) => {
     if (mount?.contains(anchor)) return;
     let badge = anchor.querySelector("[data-jluxe-pending-order-badge]");
     if (count < 1) {
@@ -44,6 +44,35 @@ if (
     const noticeLink = mount.querySelector(".jluxe-pending-global-notice__link");
     const defaultOrdersUrl = noticeLink?.href || "";
     let latestKey = "";
+    let currentBadgeCount = 0;
+    let badgeObserver = null;
+    let badgeObserverTimeout = 0;
+    const stopBadgeObserver = () => {
+      if (badgeObserver) badgeObserver.disconnect();
+      badgeObserver = null;
+      if (badgeObserverTimeout) window.clearTimeout(badgeObserverTimeout);
+      badgeObserverTimeout = 0;
+    };
+    const refreshBadges = (count) => {
+      currentBadgeCount = count;
+      updateAccountBadges(count);
+      const links = document.querySelectorAll('header a[href*="account"], nav a[href*="account"], .mobile-bar a[href*="account"], [data-jluxe-mobile-bar] a[href*="account"]');
+      if (links.length) stopBadgeObserver();
+    };
+    const watchLateNavigation = () => {
+      if (!window.MutationObserver || !document.body) return;
+      badgeObserver = new MutationObserver(() => {
+        const links = document.querySelectorAll('header a[href*="account"], nav a[href*="account"], .mobile-bar a[href*="account"], [data-jluxe-mobile-bar] a[href*="account"]');
+        if (!links.length) return;
+        updateAccountBadges(currentBadgeCount);
+        stopBadgeObserver();
+      });
+      badgeObserver.observe(document.body, { childList: true, subtree: true });
+      badgeObserverTimeout = window.setTimeout(stopBadgeObserver, 10000);
+      if (document.querySelector('header a[href*="account"], nav a[href*="account"], .mobile-bar a[href*="account"], [data-jluxe-mobile-bar] a[href*="account"]')) stopBadgeObserver();
+    };
+    watchLateNavigation();
+    noticeLink?.addEventListener("click", stopBadgeObserver, { once: true });
     dismiss?.addEventListener("click", () => {
       mount.hidden = true;
       if (!latestKey) return;
@@ -61,18 +90,19 @@ if (
       .then((response) => (response.ok ? response.json() : null))
       .then((payload) => {
         if (!payload?.success) return;
-        if (!payload.data?.has_pending) { updateAccountBadges(0); return; }
+        if (!payload.data?.has_pending) { refreshBadges(0); return; }
         const count = Math.max(1, Number(payload.data.count) || 1);
-        updateAccountBadges(count);
+        refreshBadges(count);
         latestKey = `${payload.data.latest?.order_id || ""}:${count}`;
         try { if (window.sessionStorage.getItem(`jluxePendingGlobalNoticeDismissed:${latestKey}`) === "1") return; } catch { /* storage optional */ }
         const title = mount.querySelector("[data-jluxe-pending-global-title]");
         const detail = mount.querySelector("[data-jluxe-pending-global-detail]");
-        if (title) title.textContent = count === 1 ? "سفارش‌تان هنوز منتظر پرداخت است" : `${count} سفارش‌تان هنوز منتظر پرداخت هستند`;
+        if (title) title.textContent = count === 1 ? "سفارش‌تان هنوز منتظر پرداخت است" : `${faDigits(count)} سفارش‌تان هنوز منتظر پرداخت هستند`;
         if (detail) detail.textContent = "هر وقت فرصت داشتید، جزئیات سفارش را ببینید و ادامه دهید.";
         if (noticeLink) {
-          noticeLink.textContent = count === 1 ? "پرداخت سفارش" : "مشاهده سفارش‌ها";
-          noticeLink.href = count === 1 && payload.data.latest?.url ? payload.data.latest.url : defaultOrdersUrl;
+          const guestSession = payload.data.guest_session === true;
+          noticeLink.textContent = count === 1 ? "پرداخت سفارش" : guestSession ? "پرداخت سفارش بعدی" : "مشاهده سفارش‌ها";
+          noticeLink.href = (count === 1 || guestSession) && payload.data.latest?.url ? payload.data.latest.url : defaultOrdersUrl;
         }
         const timer = mount.querySelector("[data-jluxe-pending-global-timer]");
         const expires = Number(payload.data.latest?.expires_timestamp || 0);
