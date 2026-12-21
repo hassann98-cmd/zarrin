@@ -21,15 +21,7 @@ get_header( 'minimal' );
 		if ( have_posts() ) {
 			the_post();
 		}
-		if ( function_exists( 'is_checkout_pay_page' ) && is_checkout_pay_page() ) : ?>
-			<nav class="mx-auto mt-6 mb-2 flex w-full max-w-[760px] flex-wrap items-center gap-3 px-4" aria-label="پیوندهای سفارش">
-				<a class="inline-flex h-11 touch-manipulation items-center justify-center rounded-xl border border-border bg-surface px-4 text-small font-semibold text-foreground" href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>">بازگشت به فروشگاه</a>
-				<?php if ( is_user_logged_in() ) : ?>
-					<a class="inline-flex h-11 touch-manipulation items-center justify-center rounded-xl border border-border bg-surface px-4 text-small font-semibold text-foreground" href="<?php echo esc_url( wc_get_account_endpoint_url( 'orders' ) ); ?>">سفارش‌های من</a>
-				<?php endif; ?>
-			</nav>
-		<?php endif; ?>
-		<?php echo do_shortcode( '[woocommerce_checkout]' );
+		echo do_shortcode( '[woocommerce_checkout]' );
 	} else {
 		?>
 		<section class="mx-auto max-w-xl px-4 py-16 text-center" role="status">

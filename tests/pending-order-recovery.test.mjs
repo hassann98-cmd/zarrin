@@ -267,6 +267,65 @@ test("R109 mobile account layout keeps the unpaid-order card and actions inside 
   assert.match(builtCss, /jluxe-pending-action-form \.jluxe-pending-button/);
 });
 
+test("R112 checkout order-pay removes the duplicate nav and styles full-width single-card gateways", () => {
+  const checkout = read("page-checkout.php");
+  const recoveryCss = read("src/styles/pending-order-recovery.css");
+  assert.doesNotMatch(checkout, /is_checkout_pay_page|پیوندهای سفارش/);
+  assert.match(recoveryCss, /\.jluxe-pending-pay-page\{width:100%;max-width:1180px;margin-inline:auto;padding:1\.5rem 1rem 3rem;box-sizing:border-box\}/);
+  assert.match(recoveryCss, /\.jluxe-pending-pay-gateways>\.jluxe-payment-method-item\{margin:0;border:0;padding:0;background:transparent/);
+  assert.match(recoveryCss, /\.jluxe-pending-pay-gateways>\.jluxe-payment-method-item>label\.jluxe-payment-card\{display:flex;width:100%\}/);
+  assert.doesNotMatch(recoveryCss, /\.jluxe-pending-pay-gateways>\.wc_payment_method\{/);
+  assert.doesNotMatch(recoveryCss, /\.jluxe-pending-pay-gateways>\.wc_payment_method>label\{display:inline-flex/);
+});
+
+test("R112 global notice localizes its timer and switches destinations by pending-order count", async (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body>
+    <header><a href="https://shop.test/my-account/">حساب کاربری</a></header>
+    <nav><a href="https://shop.test/my-account/orders/">سفارش‌ها</a></nav>
+    <aside class="jluxe-pending-global-notice" data-jluxe-pending-global-notice data-ajax-url="https://shop.test/admin-ajax.php" hidden>
+      <span><strong data-jluxe-pending-global-title></strong><span data-jluxe-pending-global-detail></span><span data-jluxe-pending-global-timer hidden></span></span>
+      <a class="jluxe-pending-global-notice__link" href="https://shop.test/my-account/orders/">مشاهده سفارش</a>
+      <button type="button" data-jluxe-pending-global-dismiss>×</button>
+    </aside>
+  </body></html>`, { url: "https://shop.test/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const expiry = Math.floor(Date.now() / 1000) + 130;
+  window.fetch = async () => ({ ok: true, json: async () => ({ success: true, data: { has_pending: true, count: 1, latest: { order_id: 900, url: "https://shop.test/checkout/order-pay/900/", expires_timestamp: expiry } } }) });
+  window.eval(read("src/pending-order-notice.js"));
+  window.document.dispatchEvent(new window.Event("DOMContentLoaded"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const notice = window.document.querySelector("[data-jluxe-pending-global-notice]");
+  const link = notice.querySelector(".jluxe-pending-global-notice__link");
+  assert.equal(link.textContent, "پرداخت سفارش");
+  assert.equal(link.href, "https://shop.test/checkout/order-pay/900/");
+  assert.match(notice.querySelector("[data-jluxe-pending-global-timer]").textContent, /[۰-۹]{2}:[۰-۹]{2}/);
+  assert.deepEqual([...window.document.querySelectorAll('a[href*="my-account"] [data-jluxe-pending-order-badge]')].map((badge) => badge.textContent), ["۱", "۱"]);
+});
+
+test("R112 order-count badges are applied to header and mobile account links even when notice dismissal is remembered", async (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body>
+    <header><a href="/my-account/">حساب</a></header><nav><a href="/my-account/orders/">سفارش‌ها</a></nav>
+    <aside data-jluxe-pending-global-notice data-ajax-url="/admin-ajax.php" hidden>
+      <strong data-jluxe-pending-global-title></strong><span data-jluxe-pending-global-detail></span><span data-jluxe-pending-global-timer hidden></span>
+      <a class="jluxe-pending-global-notice__link" href="/my-account/orders/">مشاهده سفارش</a><button data-jluxe-pending-global-dismiss></button>
+    </aside>
+  </body></html>`, { url: "https://shop.test/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  window.fetch = async () => ({ ok: true, json: async () => ({ success: true, data: { has_pending: true, count: 2, latest: { order_id: 901, url: "/pay/901", expires_timestamp: Math.floor(Date.now() / 1000) + 300 } } }) });
+  window.eval(read("src/pending-order-notice.js"));
+  window.document.dispatchEvent(new window.Event("DOMContentLoaded"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const notice = window.document.querySelector("[data-jluxe-pending-global-notice]");
+  const noticeLink = notice.querySelector(".jluxe-pending-global-notice__link");
+  assert.equal(noticeLink.textContent, "مشاهده سفارش‌ها");
+  assert.equal(noticeLink.href, "https://shop.test/my-account/orders/");
+  notice.querySelector("[data-jluxe-pending-global-dismiss]").click();
+  assert.equal(notice.hidden, true);
+  assert.deepEqual([...window.document.querySelectorAll('a[href*="my-account"] [data-jluxe-pending-order-badge]')].map((badge) => badge.textContent), ["۲", "۲"]);
+});
+
 test("R109 global mobile notice uses private no-store AJAX and never embeds customer order data in cached markup", () => {
   const module = read("inc/woocommerce/pending-order-recovery.php");
   const assets = read("inc/assets.php");

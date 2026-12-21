@@ -3,6 +3,28 @@
   const boot = () => {
 const mount = document.querySelector("[data-jluxe-pending-global-notice]");
 const body = document.body;
+const faDigits = (value) => String(value).replace(/[0-9]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
+
+function updateAccountBadges(count) {
+  document.querySelectorAll('a[href*="my-account"]').forEach((anchor) => {
+    if (mount?.contains(anchor)) return;
+    let badge = anchor.querySelector("[data-jluxe-pending-order-badge]");
+    if (count < 1) {
+      badge?.remove();
+      anchor.classList.remove("jluxe-has-pending-order-badge");
+      return;
+    }
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.className = "jluxe-pending-order-badge";
+      badge.dataset.jluxePendingOrderBadge = "";
+      anchor.append(badge);
+    }
+    badge.textContent = faDigits(count);
+    badge.setAttribute("aria-label", `${faDigits(count)} سفارش پرداخت‌نشده`);
+    anchor.classList.add("jluxe-has-pending-order-badge");
+  });
+}
 
 // Account pages own their recovery UI; cart/checkout suppress this banner only
 // when a richer unpaid-order card is actually present (expired orders may not be).
@@ -19,6 +41,8 @@ if (
 } else {
   if (window.fetch) {
     const dismiss = mount.querySelector("[data-jluxe-pending-global-dismiss]");
+    const noticeLink = mount.querySelector(".jluxe-pending-global-notice__link");
+    const defaultOrdersUrl = noticeLink?.href || "";
     let latestKey = "";
     dismiss?.addEventListener("click", () => {
       mount.hidden = true;
@@ -36,16 +60,20 @@ if (
     })
       .then((response) => (response.ok ? response.json() : null))
       .then((payload) => {
-        if (!payload?.success || !payload.data?.has_pending) return;
+        if (!payload?.success) return;
+        if (!payload.data?.has_pending) { updateAccountBadges(0); return; }
         const count = Math.max(1, Number(payload.data.count) || 1);
+        updateAccountBadges(count);
         latestKey = `${payload.data.latest?.order_id || ""}:${count}`;
         try { if (window.sessionStorage.getItem(`jluxePendingGlobalNoticeDismissed:${latestKey}`) === "1") return; } catch { /* storage optional */ }
         const title = mount.querySelector("[data-jluxe-pending-global-title]");
         const detail = mount.querySelector("[data-jluxe-pending-global-detail]");
         if (title) title.textContent = count === 1 ? "سفارش‌تان هنوز منتظر پرداخت است" : `${count} سفارش‌تان هنوز منتظر پرداخت هستند`;
         if (detail) detail.textContent = "هر وقت فرصت داشتید، جزئیات سفارش را ببینید و ادامه دهید.";
-        const link = mount.querySelector(".jluxe-pending-global-notice__link");
-        if (link && payload.data.latest?.url) link.href = payload.data.latest.url;
+        if (noticeLink) {
+          noticeLink.textContent = count === 1 ? "پرداخت سفارش" : "مشاهده سفارش‌ها";
+          noticeLink.href = count === 1 && payload.data.latest?.url ? payload.data.latest.url : defaultOrdersUrl;
+        }
         const timer = mount.querySelector("[data-jluxe-pending-global-timer]");
         const expires = Number(payload.data.latest?.expires_timestamp || 0);
         mount.hidden = false;
@@ -53,7 +81,7 @@ if (
           timer.hidden = false;
           const paint = () => {
             const left = Math.max(0, expires - Math.floor(Date.now() / 1000));
-            timer.textContent = left > 0 ? `مهلت پرداخت: ${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}` : "مهلت پرداخت به پایان رسیده";
+            timer.textContent = left > 0 ? `مهلت پرداخت: ${faDigits(`${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`)}` : "مهلت پرداخت به پایان رسیده";
             if (left < 1) mount.hidden = true;
           };
           paint();

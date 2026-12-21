@@ -35,6 +35,7 @@
 .jluxe-pending-dashboard{padding:1rem}
 .jluxe-pending-dashboard__title{margin:0 0 .75rem;color:hsl(var(--foreground));font-size:14px;font-weight:800}
 .jluxe-pending-banner__content{padding:.25rem 0}
+.jluxe-pending-pay-page{width:100%;max-width:1180px;margin-inline:auto;padding:1.5rem 1rem 3rem;box-sizing:border-box}
 .jluxe-pending-pay-layout{display:grid;gap:1.25rem;grid-template-columns:minmax(0,1fr);direction:rtl}
 .jluxe-pending-pay-panel,.jluxe-pending-pay-summary{min-width:0;border:1px solid hsl(var(--border));border-radius:1rem;background:hsl(var(--surface));padding:1rem}
 .jluxe-pending-pay-summary{display:flex;height:fit-content;flex-direction:column;gap:.75rem;direction:rtl}
@@ -46,15 +47,13 @@
 .jluxe-pending-pay-header__meta{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 .jluxe-pending-pay-header__title{margin:.5rem 0 0;color:hsl(var(--foreground));font-size:clamp(1.25rem,2vw,1.75rem);font-weight:800}
 .jluxe-pending-pay-gateways{display:flex;flex-direction:column;gap:.65rem;margin:0;padding:0;list-style:none}
-.jluxe-pending-pay-gateways>.wc_payment_method{margin:0;border:1px solid hsl(var(--border));border-radius:14px;background:hsl(var(--surface));padding:.9rem;transition:border-color .18s ease,background-color .18s ease}
-.jluxe-pending-pay-gateways>.wc_payment_method.is-selected{border-color:color-mix(in srgb,hsl(var(--primary)) 48%,hsl(var(--border)));background:color-mix(in srgb,hsl(var(--primary)) 4%,hsl(var(--surface)))}
-.jluxe-pending-pay-gateways>.wc_payment_method>label{display:inline-flex;align-items:center;gap:.65rem;color:hsl(var(--foreground));font-weight:700;cursor:pointer}
+.jluxe-pending-pay-gateways>.jluxe-payment-method-item{margin:0;border:0;padding:0;background:transparent;transition:none}
+.jluxe-pending-pay-gateways>.jluxe-payment-method-item>label.jluxe-payment-card{display:flex;width:100%}
 .jluxe-pending-pay-gateways input[type=radio]{accent-color:hsl(var(--primary))}
 .jluxe-pending-pay-gateways .payment_box{margin:.65rem 0 0;padding:.75rem;border-radius:10px;background:hsl(var(--muted));color:hsl(var(--text-secondary));font-size:12px}
 .jluxe-pending-pay-gateways .payment_box[hidden]{display:none!important}
 .jluxe-pending-pay-no-gateway{border-radius:12px;background:hsl(var(--error)/.1);padding:.8rem;color:hsl(var(--error));font-size:12px}
 .jluxe-pending-pay-actions,.jluxe-pending-pay-expired__actions{display:flex;flex-direction:column;gap:.5rem;margin-top:1rem}
-.jluxe-pending-pay-expired{max-width:760px;margin:1.5rem auto;padding:0 1rem}
 .jluxe-pending-pay-expired__card{display:flex;flex-direction:column;align-items:flex-start;gap:1rem}
 .jluxe-pending-pay-expired__title{margin:0;color:hsl(var(--foreground));font-size:clamp(1.2rem,2vw,1.6rem);font-weight:800}
 .jluxe-pending-pay-expired__actions{width:100%;margin-top:.25rem}

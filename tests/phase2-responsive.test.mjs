@@ -18,10 +18,10 @@ test("phase 2 checkout return pages keep failed-order help and narrow summary ca
   assert.equal((cards.match(/max-w-full break-words/g) ?? []).length, 4);
 });
 
-test("order-pay return links and Persian billing state/city names use safe templates", () => {
+test("order-pay uses its own recovery header while Persian billing state/city names use safe templates", () => {
   const page = read("page-checkout.php");
-  assert.match(page, /is_checkout_pay_page\(\)[\s\S]*?wc_get_page_permalink\( 'shop' \)[\s\S]*?بازگشت به فروشگاه/);
-  assert.match(page, /h-11 touch-manipulation[\s\S]*?سفارش‌های من/);
+  assert.doesNotMatch(page, /is_checkout_pay_page|پیوندهای سفارش|بازگشت به فروشگاه/);
+  assert.match(page, /do_shortcode\( '\[woocommerce_checkout\]' \)/);
 
   const tracking = read("inc/order-tracking.php");
   assert.match(tracking, /function jluxe_resolve_order_state_name\( string \$raw_state \): string/);
