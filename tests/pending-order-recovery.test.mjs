@@ -175,6 +175,9 @@ test("R109 global mobile notice uses private no-store AJAX and never embeds cust
   assert.match(js, /woocommerce-account/);
   assert.match(js, /dedicatedRecoveryCard/);
   assert.match(js, /data-jluxe-pending-order/);
+  assert.match(js, /سفارش‌تان هنوز منتظر پرداخت است/);
+  assert.match(js, /هر وقت فرصت داشتید، جزئیات سفارش را ببینید و ادامه دهید/);
+  assert.match(mount, /مشاهده سفارش/);
   assert.doesNotMatch(js, /woocommerce-cart/);
   assert.doesNotMatch(js, /woocommerce-checkout/);
   assert.match(css, /--jluxe-active-dock-height/);

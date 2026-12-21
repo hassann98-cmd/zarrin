@@ -490,7 +490,7 @@ function jluxe_pending_global_notice_mount(): void {
 	<aside class="jluxe-pending-global-notice" data-jluxe-pending-global-notice data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" hidden role="status" aria-live="polite">
 		<span class="jluxe-pending-global-notice__icon" aria-hidden="true">!</span>
 		<span class="jluxe-pending-global-notice__copy"><strong data-jluxe-pending-global-title></strong><span data-jluxe-pending-global-detail></span></span>
-		<a class="jluxe-pending-global-notice__link" href="<?php echo esc_url( wc_get_account_endpoint_url( 'orders' ) ); ?>">بررسی سفارش</a>
+		<a class="jluxe-pending-global-notice__link" href="<?php echo esc_url( wc_get_account_endpoint_url( 'orders' ) ); ?>">مشاهده سفارش</a>
 		<button class="jluxe-pending-global-notice__dismiss" type="button" data-jluxe-pending-global-dismiss aria-label="بستن پیام">×</button>
 	</aside>
 	<?php

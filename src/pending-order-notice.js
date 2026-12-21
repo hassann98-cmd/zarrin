@@ -47,8 +47,8 @@ if (
         const count = Math.max(1, Number(payload.data.count) || 1);
         const title = mount.querySelector("[data-jluxe-pending-global-title]");
         const detail = mount.querySelector("[data-jluxe-pending-global-detail]");
-        if (title) title.textContent = count === 1 ? "یک سفارش پرداخت‌نشده دارید" : `${count} سفارش پرداخت‌نشده دارید`;
-        if (detail) detail.textContent = "برای پرداخت یا تعیین تکلیف سفارش، آن را بررسی کنید.";
+        if (title) title.textContent = count === 1 ? "سفارش‌تان هنوز منتظر پرداخت است" : `${count} سفارش‌تان هنوز منتظر پرداخت هستند`;
+        if (detail) detail.textContent = "هر وقت فرصت داشتید، جزئیات سفارش را ببینید و ادامه دهید.";
         mount.hidden = false;
       })
       .catch(() => {

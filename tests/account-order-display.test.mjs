@@ -39,6 +39,9 @@ test("order-pay styling stays route-isolated and shared CSS growth remains below
   assert.match(accountRoute, /\.jluxe-order-shipment__tracking-code\s*\{[^}]*overflow-wrap:\s*anywhere;[^}]*word-break:\s*break-all;[^}]*font-variant-numeric:\s*tabular-nums;/s);
   assert.match(accountRoute, /\.jluxe-order-shipment__note p:last-child\s*\{[^}]*white-space:\s*pre-line;/s);
   assert.match(accountRoute, /\.jluxe-account-layout \.text-h4\s*\{[^}]*font-size:\s*1\.0625rem;[^}]*line-height:\s*1\.5;/s);
+  assert.match(accountRoute, /body\.woocommerce-account \.jluxe-account-layout\s*\{[^}]*box-sizing:\s*border-box;[^}]*width:\s*100%;[^}]*min-width:\s*0;[^}]*grid-template-columns:\s*minmax\(0, 1fr\);/s);
+  assert.match(accountRoute, /body\.woocommerce-account \.jluxe-account-layout > \.jluxe-account-nav,[\s\S]*?\.woocommerce-MyAccount-content\s*\{[^}]*min-width:\s*0;[^}]*max-width:\s*100%;/s);
+  assert.match(accountRoute, /@media\s*\(min-width:\s*1024px\)\s*\{\s*body\.woocommerce-account \.jluxe-account-layout\s*\{\s*grid-template-columns:\s*260px minmax\(0, 1fr\);/s);
   assert.match(accountRoute, /\.jluxe-order-gift-wrap\s*\{/);
 
   const manifest = JSON.parse(read("assets/compiled/manifest.json"));

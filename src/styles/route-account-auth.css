@@ -410,6 +410,27 @@ body.woocommerce-account .woocommerce-MyAccount-content .jluxe-phone-link {
   font-size: 1.0625rem;
   line-height: 1.5;
 }
+
+/* Keep the account grid's implicit track from inheriting a wide intrinsic
+   minimum (for example, long menu labels or WooCommerce endpoint content). */
+body.woocommerce-account .jluxe-account-layout {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+body.woocommerce-account .jluxe-account-layout > .jluxe-account-nav,
+body.woocommerce-account .jluxe-account-layout > .woocommerce-MyAccount-content {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+@media (min-width: 1024px) {
+  body.woocommerce-account .jluxe-account-layout {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+}
 .jluxe-order-gift-wrap {
   margin-block: 16px;
   padding: 14px;
