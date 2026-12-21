@@ -1,12 +1,23 @@
+(() => {
+  "use strict";
+  const boot = () => {
 const fa = (value) => String(value).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
-const modal = document.querySelector("[data-jluxe-cancel-modal]");
-const toast = document.querySelector("[data-jluxe-toast]");
+const getModal = () => document.querySelector("[data-jluxe-cancel-modal]");
+const getToast = () => document.querySelector("[data-jluxe-toast]");
 let sourceForm = null;
 let previousFocus = null;
 let toastTimer = 0;
 
 function announce(message) {
-  if (!toast) return;
+  let toast = getToast();
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.className = "jluxe-pending-toast";
+    toast.dataset.jluxeToast = "";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    document.body.append(toast);
+  }
   toast.textContent = message;
   toast.hidden = false;
   window.clearTimeout(toastTimer);
@@ -14,6 +25,7 @@ function announce(message) {
 }
 
 function closeModal() {
+  const modal = getModal();
   if (!modal) return;
   modal.hidden = true;
   document.body.classList.remove("jluxe-pending-modal-open");
@@ -22,6 +34,7 @@ function closeModal() {
 }
 
 function openModal(form) {
+  const modal = getModal();
   if (!modal) return false;
   sourceForm = form;
   previousFocus = document.activeElement;
@@ -65,10 +78,11 @@ async function submitAjax(form, actionOverride = "") {
   const buttons = [...form.querySelectorAll("button[type='submit']")];
   buttons.forEach((button) => { button.disabled = true; button.setAttribute("aria-busy", "true"); });
   try {
-    const response = await fetch(modal?.dataset.ajaxUrl || form.action.replace("admin-post.php", "admin-ajax.php"), {
-      method: "POST", body: data, credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" },
+    const response = await fetch(getModal()?.dataset.ajaxUrl || form.action.replace("admin-post.php", "admin-ajax.php"), {
+      method: "POST", body: data, credentials: "same-origin", cache: "no-store", headers: { "X-Requested-With": "XMLHttpRequest", Accept: "application/json" },
     });
-    const payload = await response.json();
+    let payload;
+    try { payload = await response.json(); } catch { throw new TypeError("پاسخ سرور قابل‌خواندن نبود؛ دوباره تلاش کنید."); }
     if (!response.ok || !payload.success) throw new Error(payload?.data?.message || "انجام درخواست ممکن نشد.");
     const result = payload.data || {};
     announce(result.message || "درخواست انجام شد.");
@@ -108,7 +122,7 @@ document.addEventListener("submit", (event) => {
     if (openModal(form)) event.preventDefault();
     return;
   }
-  if (!modal || !window.fetch) return;
+  if (!getModal() || !window.fetch) return;
   event.preventDefault();
   form.dataset.modalConfirmed = "";
   submitAjax(form);
@@ -116,7 +130,7 @@ document.addEventListener("submit", (event) => {
 
 document.addEventListener("click", (event) => {
   const close = event.target.closest("[data-jluxe-modal-close]");
-  if (close && modal) { closeModal(); return; }
+  if (close && getModal()) { closeModal(); return; }
   const choice = event.target.closest("[data-jluxe-modal-choice]");
   if (!choice || !sourceForm) return;
   const action = choice.dataset.jluxeModalChoice === "restore" ? "jluxe_cancel_and_restore_cart" : "jluxe_cancel_unpaid_order";
@@ -126,6 +140,7 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  const modal = getModal();
   if (!modal || modal.hidden) return;
   if (event.key === "Escape") { event.preventDefault(); closeModal(); return; }
   if (event.key !== "Tab") return;
@@ -142,6 +157,11 @@ function initializeOrderPayGateways() {
   if (!review) return;
   const radios = [...review.querySelectorAll('input[name="payment_method"]')];
   if (!radios.length) return;
+  const page = review.closest(".jluxe-pending-pay-page");
+  const orderPayExpired = () => {
+    const expires = Number(page?.querySelector("[data-jluxe-countdown][data-expires]")?.dataset.expires || 0);
+    return page?.dataset.jluxeExpired === "1" || (expires > 0 && expires <= Math.floor(Date.now() / 1000));
+  };
 
   const syncPaymentBoxes = () => {
     const selected = radios.find((radio) => radio.checked);
@@ -155,7 +175,38 @@ function initializeOrderPayGateways() {
     });
   };
 
-  radios.forEach((radio) => radio.addEventListener("change", syncPaymentBoxes));
+  radios.forEach((radio) => {
+    radio.setAttribute("aria-required", "true");
+    radio.addEventListener("change", syncPaymentBoxes);
+  });
+  const form = review.closest("form");
+  form?.addEventListener("submit", (event) => {
+    const error = review.querySelector("[data-jluxe-pay-validation]");
+    if (!radios.some((radio) => radio.checked)) {
+      event.preventDefault();
+      if (error) error.hidden = false;
+      radios[0]?.focus();
+      return;
+    }
+    if (error) error.hidden = true;
+    const button = form.querySelector("#place_order");
+    if (button) {
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      window.setTimeout(() => { if (button.isConnected && !orderPayExpired() && radios.some((radio) => radio.checked)) { button.disabled = false; button.removeAttribute("aria-busy"); } }, 15000);
+    }
+  });
+  window.addEventListener("pageshow", () => {
+    const button = form.querySelector("#place_order");
+    if (button) {
+      button.disabled = !radios.some((radio) => radio.checked) || orderPayExpired();
+      if (!button.disabled) button.removeAttribute("aria-busy");
+    }
+  });
+  radios.forEach((radio) => radio.addEventListener("change", () => {
+    const error = review.querySelector("[data-jluxe-pay-validation]");
+    if (error) error.hidden = true;
+  }));
   if (!radios.some((radio) => radio.checked)) {
     const preferred = radios.find((radio) => radio.value === review.dataset.defaultGateway) || radios[0];
     preferred.checked = true;
@@ -190,7 +241,7 @@ function updateTimers() {
     if (!actionArea.querySelector("[data-jluxe-expired-cart-link]")) {
       const link = document.createElement("a");
       link.className = "jluxe-pending-button jluxe-pending-button--secondary";
-      link.href = modal?.dataset.cartUrl || "/cart/";
+      link.href = getModal()?.dataset.cartUrl || "/cart/";
       link.dataset.jluxeExpiredCartLink = "1";
       link.textContent = "بازگشت به سبد / ثبت سفارش جدید";
       actionArea.append(link);
@@ -199,3 +250,8 @@ function updateTimers() {
 }
 updateTimers();
 window.setInterval(updateTimers, 1000);
+
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
+  else boot();
+})();

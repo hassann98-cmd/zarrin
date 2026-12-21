@@ -42,6 +42,37 @@ test("R107 payment template lets WooCommerce gateways remain selectable and keep
   assert.match(template, /jluxe_cancel_unpaid_order/);
 });
 
+test("R111 recovery controllers are strict IIFEs, notices are dismissal-scoped, and pay-page contracts stay complete", () => {
+  const functions = read("functions.php");
+  const recovery = read("src/pending-order-recovery.js");
+  const notice = read("src/pending-order-notice.js");
+  const module = read("inc/woocommerce/pending-order-recovery.php");
+  const pay = read("woocommerce/checkout/form-pay.php");
+  const css = read("src/styles/pending-order-notice.css");
+  const nav = read("woocommerce/myaccount/navigation.php");
+  assert.match(functions, /jluxe-pending-order-recovery.*jluxe-pending-order-notice/);
+  assert.match(functions, /'jluxe-pending-order-recovery', 'jluxe-pending-order-notice'/);
+  for (const js of [recovery, notice]) {
+    assert.match(js, /^\(\(\) => \{/);
+    assert.match(js, /DOMContentLoaded/);
+    assert.match(js, /"use strict"/);
+  }
+  assert.match(recovery, /cache: "no-store"/);
+  assert.match(recovery, /const getModal = \(\) => document\.querySelector/);
+  assert.match(notice, /jluxePendingGlobalNoticeDismissed:\$\{latestKey\}/);
+  assert.match(module, /'expires_timestamp'\s+=> \(int\) \$entry\['expires_timestamp'\]/);
+  assert.match(module, /'order_url'\s+=> \$order->get_view_order_url\(\)/);
+  assert.match(module, /wp_footer', 'jluxe_pending_render_cancel_modal', 1/);
+  assert.match(css, /@media\(min-width:768px\)\{\.jluxe-pending-global-notice\{display:grid/);
+  assert.match(pay, /wc_print_notices\(\)/);
+  assert.match(pay, /checkout\/terms\.php/);
+  assert.match(pay, /get_formatted_shipping_address/);
+  assert.match(pay, /get_fees\(\)/);
+  assert.match(pay, /get_cart_tax\(\)/);
+  assert.match(pay, /این سفارش لغو شده است/);
+  assert.match(nav, /jluxe_unpaid_orders_count/);
+});
+
 test("R107 vanilla UI supports countdown expiry, urgent warning, modal focus management, loading, and reduced motion", () => {
   const js = read("src/pending-order-recovery.js");
   const css = read("src/styles/pending-order-recovery.css");
@@ -173,6 +204,7 @@ test("account unpaid-order cancellation is sent with its nonce and action from t
     return { ok: true, json: async () => ({ success: true, data: { message: "لغو شد", order_id: 581 } }) };
   };
   window.eval(read("src/pending-order-recovery.js"));
+  window.document.dispatchEvent(new window.Event("DOMContentLoaded"));
   const form = window.document.querySelector("[data-jluxe-cancel-form]");
   const submit = new window.Event("submit", { bubbles: true, cancelable: true });
   form.dispatchEvent(submit);
@@ -207,6 +239,7 @@ test("account cancellation falls back to native admin-post when AJAX is unavaila
   let nativeForm;
   window.HTMLFormElement.prototype.submit = function () { nativeForm = this; };
   window.eval(read("src/pending-order-recovery.js"));
+  window.document.dispatchEvent(new window.Event("DOMContentLoaded"));
   const form = window.document.querySelector("[data-jluxe-cancel-form]");
   form.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
   window.document.querySelector('[data-jluxe-modal-choice="cancel"]').click();
@@ -243,7 +276,9 @@ test("R109 global mobile notice uses private no-store AJAX and never embeds cust
   const mount = module.slice(module.indexOf("function jluxe_pending_global_notice_mount"), module.indexOf("add_action( 'wp_footer', 'jluxe_pending_global_notice_mount'"));
   assert.match(module, /add_action\( 'wp_ajax_jluxe_pending_global_notice', 'jluxe_pending_global_notice_ajax' \)/);
   assert.doesNotMatch(module, /wp_ajax_nopriv_jluxe_pending_global_notice/);
-  assert.match(endpoint, /'customer_id' => \$user_id/);
+  assert.match(endpoint, /jluxe_get_customer_unpaid_orders\( \$user_id, 20 \)/);
+  assert.match(endpoint, /'expires_timestamp' => \(int\) \$entry\['expires_timestamp'\]/);
+  assert.match(endpoint, /'url'\s+=> \$order->get_checkout_payment_url\(\)/);
   assert.match(endpoint, /no-store, private, max-age=0/);
   assert.match(endpoint, /'has_pending' => \$count > 0/);
   assert.doesNotMatch(mount, /is_user_logged_in|order_id|customer_id/);
@@ -259,4 +294,6 @@ test("R109 global mobile notice uses private no-store AJAX and never embeds cust
   assert.doesNotMatch(js, /woocommerce-cart/);
   assert.doesNotMatch(js, /woocommerce-checkout/);
   assert.match(css, /--jluxe-active-dock-height/);
+  assert.doesNotMatch(css, /@media\(min-width:768px\)\{\.jluxe-pending-global-notice\{display:none/);
+  assert.match(js, /jluxePendingGlobalNoticeDismissed:\$\{latestKey\}/);
 });

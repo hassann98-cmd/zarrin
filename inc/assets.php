@@ -244,7 +244,8 @@ add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_pending_order_recovery_assets',
 
 /** Lightweight global notice assets contain no customer data; the AJAX response is private/no-store. */
 function jluxe_enqueue_pending_global_notice_assets(): void {
-	if ( is_admin() || ! function_exists( 'jluxe_pending_recovery_enabled' ) || ! jluxe_pending_recovery_enabled() || ! defined( 'JLUXE_ASSET_DIR' ) || ! defined( 'JLUXE_ASSET_URI' ) ) {
+	$context = function_exists( 'jluxe_page_context' ) ? jluxe_page_context() : '';
+	if ( is_admin() || in_array( $context, array( 'cart', 'checkout', 'account' ), true ) || ! function_exists( 'jluxe_pending_recovery_enabled' ) || ! jluxe_pending_recovery_enabled() || ! defined( 'JLUXE_ASSET_DIR' ) || ! defined( 'JLUXE_ASSET_URI' ) ) {
 		return;
 	}
 	$manifest_path = JLUXE_ASSET_DIR . '/manifest.json';

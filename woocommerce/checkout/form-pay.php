@@ -3,7 +3,19 @@
 defined( 'ABSPATH' ) || exit;
 
 $order = isset( $order ) ? $order : null;
-if ( ! $order instanceof WC_Order || ! $order->has_status( array( 'pending', 'failed' ) ) || (float) $order->get_total() <= 0 ) {
+if ( ! $order instanceof WC_Order ) {
+	return;
+}
+wc_print_notices();
+if ( ! $order->has_status( array( 'pending', 'failed' ) ) || (float) $order->get_total() <= 0 ) {
+	$status_message = $order->has_status( 'cancelled' ) ? 'این سفارش لغو شده است و دیگر امکان پرداخت آن وجود ندارد.' : ( $order->is_paid() ? 'پرداخت این سفارش قبلاً با موفقیت ثبت شده است.' : 'این سفارش در وضعیت قابل پرداخت نیست.' );
+	?>
+	<section class="jluxe-pending-pay-page jluxe-pending-pay-unavailable" role="status">
+		<h1>امکان پرداخت سفارش وجود ندارد</h1>
+		<p><?php echo esc_html( $status_message ); ?></p>
+		<a class="jluxe-pending-button jluxe-pending-button--primary" href="<?php echo esc_url( wc_get_account_endpoint_url( 'orders' ) ); ?>">بازگشت به سفارش‌ها</a>
+	</section>
+	<?php
 	return;
 }
 $order_id = isset( $order_id ) ? absint( $order_id ) : absint( $order->get_id() );
@@ -25,6 +37,9 @@ if ( $expired ) :
 	return;
 endif;
 if ( ! $order->needs_payment() ) {
+	?>
+	<section class="jluxe-pending-pay-page jluxe-pending-pay-unavailable" role="status"><h1>پرداخت سفارش در دسترس نیست</h1><p>در حال حاضر مبلغی برای پرداخت این سفارش باقی نمانده است.</p><a class="jluxe-pending-button jluxe-pending-button--primary" href="<?php echo esc_url( wc_get_account_endpoint_url( 'orders' ) ); ?>">بازگشت به سفارش‌ها</a></section>
+	<?php
 	return;
 }
 $available_gateways = isset( $available_gateways ) && is_array( $available_gateways ) ? $available_gateways : ( WC()->payment_gateways() ? WC()->payment_gateways()->get_available_payment_gateways() : array() );
@@ -32,6 +47,7 @@ $order_button_text = isset( $order_button_text ) && is_string( $order_button_tex
 $expiry = function_exists( 'jluxe_pending_order_expiry' ) ? jluxe_pending_order_expiry( $order ) : 0;
 $remaining = $expiry ? max( 0, $expiry - time() ) : 0;
 $items = $order->get_items( 'line_item' );
+do_action( 'woocommerce_before_pay_form', $order );
 ?>
 <div class="jluxe-pending-pay-page" data-jluxe-pay-order>
 	<header class="jluxe-pending-pay-header">
@@ -49,11 +65,18 @@ $items = $order->get_items( 'line_item' );
 				<?php foreach ( $items as $item ) : $product = $item->get_product(); ?>
 					<div class="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
 						<span class="size-16 shrink-0 overflow-hidden rounded-xl border border-border bg-muted"><?php echo $product ? $product->get_image( 'thumbnail', array( 'alt' => esc_attr( $item->get_name() ) ) ) : ''; ?></span>
-						<div class="min-w-0 flex-1"><p class="line-clamp-2 text-small font-bold text-foreground"><?php echo esc_html( $item->get_name() ); ?></p><p class="mt-1 text-caption text-text-secondary">تعداد: <?php echo esc_html( jluxe_fa_digits( (string) $item->get_quantity() ) ); ?></p></div>
+						<div class="min-w-0 flex-1"><p class="line-clamp-2 text-small font-bold text-foreground"><?php echo esc_html( $item->get_name() ); ?></p><p class="mt-1 text-caption text-text-secondary">تعداد: <?php echo esc_html( jluxe_fa_digits( (string) $item->get_quantity() ) ); ?></p><?php if ( function_exists( 'wc_display_item_meta' ) ) : ?><div class="jluxe-pending-pay-item-meta"><?php echo wp_kses_post( wc_display_item_meta( $item, array( 'echo' => false ) ) ); ?></div><?php endif; ?></div>
 						<strong class="shrink-0 text-caption text-foreground"><?php echo wp_kses_post( $order->get_formatted_line_subtotal( $item ) ); ?></strong>
 					</div>
 				<?php endforeach; ?>
 			</div>
+			<section class="jluxe-pending-pay-details" aria-label="مشخصات سفارش">
+				<h2 class="mb-3 mt-6 text-h4 font-bold text-foreground">مشخصات گیرنده و ارسال</h2>
+				<div class="jluxe-pending-pay-details__grid">
+					<div><h3>گیرنده</h3><p><?php echo wp_kses_post( $order->get_formatted_billing_address() ?: esc_html( trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ) ) ); ?></p><?php if ( $order->get_billing_phone() ) : ?><p dir="ltr"><?php echo esc_html( $order->get_billing_phone() ); ?></p><?php endif; ?></div>
+					<div><h3>نشانی ارسال</h3><p><?php echo wp_kses_post( $order->get_formatted_shipping_address() ?: $order->get_formatted_billing_address() ); ?></p><?php foreach ( $order->get_items( 'shipping' ) as $shipping_item ) : ?><p><?php echo esc_html( $shipping_item->get_name() ); ?></p><?php endforeach; ?></div>
+				</div>
+			</section>
 			<h2 class="mb-3 mt-6 text-h4 font-bold text-foreground">انتخاب یا تغییر درگاه پرداخت</h2>
 			<div id="payment" class="woocommerce-checkout-payment">
 				<?php if ( $available_gateways ) : ?>
@@ -70,10 +93,14 @@ $items = $order->get_items( 'line_item' );
 		<aside class="jluxe-pending-pay-summary">
 			<h2 class="text-h4 font-bold text-foreground">خلاصه پرداخت</h2>
 			<div class="jluxe-pending-pay-summary__row"><span>جمع جزء</span><span><?php echo wp_kses_post( wc_price( (float) $order->get_subtotal(), array( 'currency' => $order->get_currency() ) ) ); ?></span></div>
-			<?php if ( (float) $order->get_shipping_total() > 0 ) : ?><div class="jluxe-pending-pay-summary__row"><span>هزینهٔ ارسال</span><span><?php echo wp_kses_post( wc_price( (float) $order->get_shipping_total(), array( 'currency' => $order->get_currency() ) ) ); ?></span></div><?php endif; ?>
-			<?php if ( (float) $order->get_total_discount() > 0 ) : ?><div class="jluxe-pending-pay-summary__row is-discount"><span>تخفیف</span><span>−<?php echo wp_kses_post( wc_price( (float) $order->get_total_discount(), array( 'currency' => $order->get_currency() ) ) ); ?></span></div><?php endif; ?>
+			<?php if ( $order->get_shipping_methods() ) : ?><div class="jluxe-pending-pay-summary__row"><span>ارسال<?php foreach ( $order->get_shipping_methods() as $shipping_item ) : ?> · <?php echo esc_html( $shipping_item->get_name() ); ?><?php endforeach; ?></span><span><?php echo wp_kses_post( wc_price( (float) $order->get_shipping_total() + (float) $order->get_shipping_tax(), array( 'currency' => $order->get_currency() ) ) ); ?></span></div><?php endif; ?>
+			<?php foreach ( $order->get_fees() as $fee ) : ?><div class="jluxe-pending-pay-summary__row"><span><?php echo esc_html( $fee->get_name() ); ?></span><span><?php echo wp_kses_post( wc_price( (float) $fee->get_total() + (float) $fee->get_total_tax(), array( 'currency' => $order->get_currency() ) ) ); ?></span></div><?php endforeach; ?>
+			<?php if ( (float) $order->get_total_discount() > 0 ) : ?><div class="jluxe-pending-pay-summary__row is-discount"><span>تخفیف<?php if ( $order->get_coupon_codes() ) : ?> (<?php echo esc_html( implode( '، ', $order->get_coupon_codes() ) ); ?>)<?php endif; ?></span><span>−<?php echo wp_kses_post( wc_price( (float) $order->get_total_discount(), array( 'currency' => $order->get_currency() ) ) ); ?></span></div><?php endif; ?>
+			<?php if ( (float) $order->get_cart_tax() > 0 ) : ?><div class="jluxe-pending-pay-summary__row"><span>مالیات کالاها</span><span><?php echo wp_kses_post( wc_price( (float) $order->get_cart_tax(), array( 'currency' => $order->get_currency() ) ) ); ?></span></div><?php endif; ?>
 			<div class="jluxe-pending-pay-summary__total"><span>مبلغ قابل پرداخت</span><strong><?php echo wp_kses_post( $order->get_formatted_order_total() ); ?></strong></div>
+			<div class="jluxe-pending-pay-validation" data-jluxe-pay-validation role="alert" hidden>لطفاً یک درگاه پرداخت را انتخاب کنید.</div>
 			<?php do_action( 'woocommerce_pay_order_before_submit' ); ?>
+			<?php wc_get_template( 'checkout/terms.php' ); ?>
 			<?php wp_nonce_field( 'woocommerce-pay', 'woocommerce-pay-nonce' ); ?>
 			<input type="hidden" name="woocommerce_pay" value="1" />
 			<input type="hidden" name="order_id" value="<?php echo esc_attr( (string) $order_id ); ?>" />

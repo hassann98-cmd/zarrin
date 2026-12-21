@@ -410,7 +410,8 @@ function jluxe_pending_render_cancel_modal(): void {
 	<div class="jluxe-pending-toast" data-jluxe-toast role="status" aria-live="polite" hidden></div>
 	<?php
 }
-add_action( 'wp_footer', 'jluxe_pending_render_cancel_modal', 40 );
+// Print before footer scripts so the recovery module can bind immediately; all markup remains user-neutral except on private routes.
+add_action( 'wp_footer', 'jluxe_pending_render_cancel_modal', 1 );
 
 function jluxe_pending_thankyou_actions( $order_id ): void {
 	if ( ! jluxe_pending_recovery_enabled() || ! is_user_logged_in() ) return;
@@ -459,25 +460,24 @@ function jluxe_pending_global_notice_ajax(): void {
 	}
 	$user_id = get_current_user_id();
 	if ( ! jluxe_pending_recovery_enabled() || $user_id < 1 || ! function_exists( 'wc_get_orders' ) ) {
-		wp_send_json_success( array( 'has_pending' => false, 'count' => 0 ) );
+		wp_send_json_success( array( 'has_pending' => false, 'count' => 0, 'latest' => null ) );
 	}
-	$orders = wc_get_orders(
-		array(
-			'customer_id' => $user_id,
-			'status'      => array( 'wc-pending', 'wc-failed' ),
-			'limit'       => 20,
-			'orderby'     => 'date',
-			'order'       => 'DESC',
-			'return'      => 'objects',
-		)
-	);
-	$count = 0;
-	foreach ( is_array( $orders ) ? $orders : array() as $order ) {
-		if ( $order instanceof WC_Order && (int) $order->get_customer_id() === $user_id && $order->has_status( array( 'pending', 'failed' ) ) && (float) $order->get_total() > 0 ) {
-			$count++;
-		}
+	// Reuse the customer-scoped WooCommerce CRUD query: it excludes expired,
+	// zero-value and otherwise non-payable orders (and supports HPOS).
+	$orders = jluxe_get_customer_unpaid_orders( $user_id, 20 );
+	$count  = count( $orders );
+	$latest = null;
+	if ( $orders ) {
+		$entry = $orders[0];
+		$order = $entry['order'];
+		$latest = array(
+			'order_id'         => (int) $order->get_id(),
+			'url'              => $order->get_checkout_payment_url(),
+			'order_url'        => $order->get_view_order_url(),
+			'expires_timestamp' => (int) $entry['expires_timestamp'],
+		);
 	}
-	wp_send_json_success( array( 'has_pending' => $count > 0, 'count' => min( 20, $count ) ) );
+	wp_send_json_success( array( 'has_pending' => $count > 0, 'count' => $count, 'latest' => $latest ) );
 }
 add_action( 'wp_ajax_jluxe_pending_global_notice', 'jluxe_pending_global_notice_ajax' );
 
@@ -489,7 +489,7 @@ function jluxe_pending_global_notice_mount(): void {
 	?>
 	<aside class="jluxe-pending-global-notice" data-jluxe-pending-global-notice data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" hidden role="status" aria-live="polite">
 		<span class="jluxe-pending-global-notice__icon" aria-hidden="true">!</span>
-		<span class="jluxe-pending-global-notice__copy"><strong data-jluxe-pending-global-title></strong><span data-jluxe-pending-global-detail></span></span>
+		<span class="jluxe-pending-global-notice__copy"><strong data-jluxe-pending-global-title></strong><span data-jluxe-pending-global-detail></span><span class="jluxe-pending-global-notice__timer" data-jluxe-pending-global-timer hidden></span></span>
 		<a class="jluxe-pending-global-notice__link" href="<?php echo esc_url( wc_get_account_endpoint_url( 'orders' ) ); ?>">مشاهده سفارش</a>
 		<button class="jluxe-pending-global-notice__dismiss" type="button" data-jluxe-pending-global-dismiss aria-label="بستن پیام">×</button>
 	</aside>

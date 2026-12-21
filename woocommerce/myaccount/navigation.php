@@ -27,6 +27,7 @@ $jluxe_account_icons = array(
 );
 
 $jluxe_current_user = wp_get_current_user();
+$jluxe_unpaid_orders_count = function_exists( 'jluxe_get_customer_unpaid_orders' ) ? count( jluxe_get_customer_unpaid_orders( (int) $jluxe_current_user->ID, 20 ) ) : 0;
 $jluxe_account_phone = '';
 if ( empty( $jluxe_current_user->user_email ) && function_exists( 'jluxe_checkout_identity_phone_from_meta' ) ) {
 	$jluxe_account_phone = jluxe_checkout_identity_phone_from_meta(
@@ -74,7 +75,8 @@ do_action( 'woocommerce_before_account_navigation' );
 					class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-small font-medium transition-colors <?php echo $is_current ? 'bg-primary/10 text-primary' : 'text-text-secondary hover:bg-muted hover:text-foreground'; ?>"
 				>
 					<svg class="size-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><?php echo $icon_path; ?></svg>
-					<?php echo esc_html( $label ); ?>
+					<span class="jluxe-account-nav__label"><?php echo esc_html( $label ); ?></span>
+					<?php if ( 'orders' === $endpoint && $jluxe_unpaid_orders_count > 0 ) : ?><span class="jluxe-account-nav__badge" aria-label="<?php echo esc_attr( sprintf( 'سفارش پرداخت‌نشده: %d', $jluxe_unpaid_orders_count ) ); ?>"><?php echo esc_html( jluxe_fa_digits( (string) $jluxe_unpaid_orders_count ) ); ?></span><?php endif; ?>
 				</a>
 			</li>
 		<?php endforeach; ?>
