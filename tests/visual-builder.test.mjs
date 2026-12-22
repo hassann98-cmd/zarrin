@@ -49,10 +49,11 @@ test('sidebar toggle remains visible at the RTL edge and insert/select operation
  assert.match(app, /flush\(\); insertPoint = null; selected =/);
 });
 
-test('CTA fields are individually patchable and surface-tone changes reload the exact server preview', () => {
+test('CTA and visual design controls are patchable through the live preview bridge', () => {
  assert.match(app, /cta:\['title','content','button_label'\]/);
- assert.match(app, /var designKeys = new Set\(\['padding','mobile_padding','margin_top','margin_bottom','radius','background'/);
- assert.doesNotMatch(app.match(/var designKeys = new Set\(\[([^\]]+)\]\)/)?.[1] || '', /surface_tone/);
+ assert.match(app, /Design controls are sanitized by the server on save/);
+ assert.match(app, /if \(key === 'design'\)/);
+ assert.match(app, /data-jb-inspector-group/);
  assert.match(preview, /h2\.jluxe-home-cta__title/);
  assert.match(preview, /\.jluxe-home-cta__description/);
  assert.match(preview, /a\.jluxe-home-cta__button/);

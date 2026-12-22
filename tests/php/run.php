@@ -13460,8 +13460,10 @@ if ( null === $r422_old_visibility_terms ) { unset( $GLOBALS['terms_by_slug']['p
 $builder_design = jluxe_sanitize_homepage_section( array( 'id' => 'test', 'type' => 'heading', 'enabled' => 1, 'title' => 'Title', 'tag' => 'script', 'editor_label' => '<b>Layer</b>', 'design_enabled' => 1, 'design' => array( 'padding' => 9999, 'mobile_padding' => -20, 'background' => 'red;position:fixed', 'align' => 'evil', 'radius' => array( 5 ), 'hide_mobile' => 1 ) ) );
 check( 'h2' === $builder_design['tag'] && 'Layer' === $builder_design['editor_label'] && 240 === $builder_design['design']['padding'] && 0 === $builder_design['design']['mobile_padding'] && '' === $builder_design['design']['background'] && 'start' === $builder_design['design']['align'] && 0 === $builder_design['design']['radius'], 'Builder shared styles reject CSS injection, malformed inputs and unsafe heading tags' );
 check( ! isset( jluxe_sanitize_homepage_section( array( 'type' => 'text', 'id' => 'legacy' ) )['design'] ), 'Legacy sections do not acquire an active design wrapper on sanitation' );
+$phase2_visual = jluxe_sanitize_homepage_section( array( 'id' => 'phase-two', 'type' => 'heading', 'title' => 'Responsive heading', 'design_enabled' => false, 'design' => array( 'padding_desktop' => array( 'top' => 24, 'right' => 18, 'bottom' => 12, 'left' => 6 ), 'padding_mobile' => array( 'top' => 8, 'right' => 4, 'bottom' => 8, 'left' => 4 ), 'margin_desktop' => array( 'top' => -24, 'right' => 0, 'bottom' => 32, 'left' => 0 ), 'radius_sides' => array( 'top_left' => 8, 'top_right' => 16, 'bottom_right' => 24, 'bottom_left' => 32 ), 'background_type' => 'gradient', 'gradient_start' => '#123456', 'gradient_end' => 'rgba(12, 34, 56, 0.5)', 'gradient_angle' => 225, 'border_style' => 'dashed', 'border_width' => 3, 'border_color' => '#abcdef', 'overlay_opacity' => 45 ) ) );
+check( true === $phase2_visual['design_enabled'] && array( 'top' => 24, 'right' => 18, 'bottom' => 12, 'left' => 6 ) === $phase2_visual['design']['padding_desktop'] && -24 === $phase2_visual['design']['margin_desktop']['top'] && 32 === $phase2_visual['design']['radius_sides']['bottom_left'] && 'rgba(12,34,56,0.5)' === $phase2_visual['design']['gradient_end'] && 225 === $phase2_visual['design']['gradient_angle'] && 3 === $phase2_visual['design']['border_width'], 'Phase 2 responsive spacing, four-corner radius, RGBA gradients, border and auto-enable pass through strict sanitizers' );
 ob_start(); jluxe_render_homepage_section_frontend( array( 'type' => 'heading', 'title' => '<b>Title</b>', 'tag' => 'script' ) ); $builder_heading = ob_get_clean();
-check( false !== strpos( $builder_heading, '<h2>' ) && false === strpos( $builder_heading, '<script' ) && false !== strpos( $builder_heading, '&lt;b&gt;' ), 'Builder heading output uses semantic allowlisted tags and escaped text' );
+check( false !== strpos( $builder_heading, '<h2 class="jluxe-builder-heading__title">Title</h2>' ) && false === strpos( $builder_heading, '<script' ) && false === strpos( $builder_heading, '<b>' ), 'Builder heading output uses semantic allowlisted tags and sanitized text' );
 ob_start(); jluxe_render_homepage_section_frontend( $builder_design ); $builder_styled = ob_get_clean();
 check( false !== strpos( $builder_styled, 'jluxe-design-hide-mobile' ) && false === strpos( $builder_styled, 'position:fixed' ) && false !== strpos( $builder_styled, '--jvb-pad:240px' ), 'Builder frontend renders bounded responsive design controls without raw CSS' );
 
@@ -13490,7 +13492,7 @@ $jb_layout = jluxe_builder_container_options( array( 'columns' => 100, 'mobile_c
 check( 6 === $jb_layout['columns'] && 1 === $jb_layout['mobile_columns'] && 100 === $jb_layout['gap'] && 1320 === $jb_layout['max_width'], 'Container CSS dimensions are allowlisted bounded integers' );
 $jb_get = $_GET; $_GET = array();
 ob_start(); jluxe_render_homepage_section_frontend( $jb_clean['sections'][0] ); $jb_rendered = ob_get_clean(); $_GET = $jb_get;
-check( false !== strpos( $jb_rendered, 'jluxe-builder-container' ) && false !== strpos( $jb_rendered, '<h3>Nested title</h3>' ), 'Published nested layout uses actual server-rendered semantic content' );
+check( false !== strpos( $jb_rendered, 'jluxe-builder-container' ) && false !== strpos( $jb_rendered, '<h3 class="jluxe-builder-heading__title">Nested title</h3>' ), 'Published nested layout uses actual server-rendered semantic content' );
 ob_start(); jluxe_render_visual_builder_page(); $jb_screen = ob_get_clean();
 check( false !== strpos( $jb_screen, 'id="jluxe-builder2"' ) && false !== strpos( $jb_screen, 'data-jb-inspector' ) && false !== strpos( $jb_screen, 'data-jb-layers' ) && false === strpos( $jb_screen, 'id="jluxe-hb-sections"' ), 'New screen uses independent inspector and tree, not legacy whole-document form mutation' );
 $_POST = array( 'nonce' => 'test', 'operation' => 'preview', 'document' => wp_json_encode( $jb_doc ) );
@@ -13532,7 +13534,7 @@ check(
 	false !== strpos( $r117_homepage_source, '@media(min-width:1024px){.jluxe-design-hide-desktop{display:none!important}}' ) &&
 	false !== strpos( $r117_homepage_source, '@media(min-width:768px) and (max-width:1023.98px){' ) &&
 	false !== strpos( $r117_homepage_source, '.jluxe-design-hide-mobile{display:none!important}' ) &&
-	false !== strpos( $r117_admin_source, 'پنهان در دسکتاپ (۱۰۲۴ پیکسل به بالا)' ),
+	false !== strpos( $r117_admin_source, 'پنهان در دسکتاپ' ),
 	'R117 hide-desktop applies only at 1024px and above while tablet and mobile keep independent breakpoints'
 );
 check( 'transparent' === $advanced['design']['surface_tone'], 'R403 surface tone defaults to transparent' );
@@ -13552,7 +13554,7 @@ check( '' === $empty_toned_section, 'An empty section with a standalone surface 
 ob_start();
 jluxe_render_homepage_section_styled( array( 'type' => 'heading', 'title' => 'Soft band', 'tag' => 'h2', 'design_enabled' => false, 'design' => array( 'surface_tone' => 'soft' ) ) );
 $soft_surface_markup = (string) ob_get_clean();
-check( false !== strpos( $soft_surface_markup, 'class="jluxe-designed-section jluxe-home-tone-wrapper" data-surface-tone="soft"' ), 'R404 renders a soft surface wrapper even when custom section design is disabled' );
+check( false !== strpos( $soft_surface_markup, 'class="jluxe-designed-section' ) && false !== strpos( $soft_surface_markup, 'data-surface-tone="soft"' ), 'R404 applies soft surfaces automatically when legacy custom design is disabled' );
 check( '#123abc' === $advanced['design']['text_color'] && '' === $advanced['design']['border_color'] && false === strpos( $advanced['design']['anchor'], '"' ) && 'my-card extra' === $advanced['design']['class_name'], 'Advanced fields sanitize colors, anchors and CSS class tokens' );
 ob_start(); jluxe_render_homepage_section_styled( array_merge( array( 'type' => 'heading', 'title' => 'Styled', 'tag' => 'h2', 'section_shadow' => 'large' ), $advanced ) ); $styled = ob_get_clean();
 check( false !== strpos( $styled, 'jluxe-design-width-full' ) && false !== strpos( $styled, 'jluxe-section-shadow-delegated' ) && false !== strpos( $styled, '--jvb-text:#123abc' ) && false === strpos( $styled, 'javascript:' ), 'Advanced fields render safe real frontend styles rather than editor-only controls' );

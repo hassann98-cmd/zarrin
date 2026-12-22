@@ -56,8 +56,8 @@ ob_start();
 jluxe_render_homepage_section_styled( $independent );
 $none_markup = (string) ob_get_clean();
 jluxe_homepage_shadow_check(
-	false !== strpos( $none_markup, '<section class="jluxe-home-section jluxe-section-shadow-none">' )	&& false === strpos( $none_markup, 'jluxe-designed-section' ),
-	'design-disabled shadow is applied directly to the root section without a layout wrapper'
+	false !== strpos( $none_markup, 'jluxe-section-shadow-none' ) && false !== strpos( $none_markup, 'jluxe-designed-section' ),
+'custom visual values render automatically even when the legacy design_enabled flag is false'
 );
 
 $custom_design = jluxe_sanitize_homepage_section(
@@ -124,10 +124,10 @@ jluxe_render_homepage_section_editor(
 );
 $editor_markup = (string) ob_get_clean();
 $shadow_position = strpos( $editor_markup, 'homepage[sections][0][section_shadow]' );
-$details_position = strpos( $editor_markup, '<details class="jvb-design-controls">' );
+$style_position = strpos( $editor_markup, 'data-jb-inspector-group="style"' );
 jluxe_homepage_shadow_check(
-	false !== $shadow_position && false !== $details_position && $shadow_position < $details_position &&
-	false !== strpos( $editor_markup, 'سایهٔ این بخش' ) && false === strpos( $editor_markup, '[design][shadow]' ) &&
+	false !== $shadow_position && false !== $style_position && $shadow_position > $style_position &&
+	false !== strpos( $editor_markup, 'سایهٔ مستقل بخش' ) && false === strpos( $editor_markup, '[design][shadow]' ) &&
 	false !== strpos( $editor_markup, '<option value="default">پیش‌فرض پوسته</option>' ) &&
 	false !== strpos( $editor_markup, '<option value="none" selected=\'selected\'>بدون سایه</option>' ),
 	'classic section editor shows the independent five-state field outside design details'

@@ -956,6 +956,37 @@ jQuery(function ($) {
 		}
 	});
 
+	document.addEventListener('click', function (event) {
+		var ratioButton = event.target.closest('[data-jb-ratio]');
+		if (ratioButton && !document.getElementById('jluxe-builder2')) {
+			var container = ratioButton.closest('.jluxe-hb-section');
+			var ratios = container && container.querySelector('[name$="[column_ratios]"]');
+			if (ratios) { ratios.value = ratioButton.dataset.jbRatio; ratios.dispatchEvent(new Event('input', { bubbles: true })); ratios.dispatchEvent(new Event('change', { bubbles: true })); }
+			return;
+		}
+		var reset = event.target.closest('[data-jb-reset-design]');
+		if (!reset || document.getElementById('jluxe-builder2')) return;
+		event.preventDefault();
+		if (!window.confirm('تمام استایل‌های این بخش به حالت پیش‌فرض بازگردند؟')) return;
+		var section = reset.closest('.jluxe-hb-section'); if (!section) return;
+		var defaults = { surface_tone:'transparent', background_type:'solid', background:'', gradient_start:'', gradient_end:'', gradient_angle:'135', background_image_id:'0', background_image:'', background_size:'cover', background_position:'center', overlay_color:'', overlay_opacity:'0', text_color:'', heading_color:'', body_color:'', border_style:'none', border_width:'0', border_color:'', shadow:'none', width:'default', align:'start', animation:'none', animation_duration:'600', animation_delay:'0', anchor:'', class_name:'', padding:'0', mobile_padding:'0', margin_top:'0', margin_bottom:'0', radius:'0', font_size:'0', font_size_mobile:'0', font_weight:'0', line_height:'0', title_color:'', subtitle_color:'', decoration:'none', text_align:'start', max_width:'680', button_style:'primary', button_size:'medium', button_background:'', button_color:'', button_radius:'12', button_align:'start', button_icon:'none', min_height:'0', horizontal_align:'stretch', section_shadow:'default' };
+		section.querySelectorAll('input,select,textarea').forEach(function (field) {
+			var match = field.name && field.name.match(/\[([^\]]+)\]$/); if (!match) return;
+			var key = match[1], isDesign = field.name.indexOf('[design]') >= 0;
+			if (field.type === 'checkbox') { field.checked = false; return; }
+			if (field.hasAttribute('data-jb-color-value')) { field.value = ''; return; }
+			if (field.hasAttribute('data-jb-color')) { field.value = '#ffffff'; return; }
+			if (field.hasAttribute('data-jb-color-alpha')) { field.value = '100'; return; }
+			if (isDesign && field.name.indexOf('[radius_sides]') >= 0) { field.value = '0'; return; }
+			if (isDesign && /\[(padding|margin)_(desktop|tablet|mobile)\]\[(top|right|bottom|left)\]$/.test(field.name)) { field.value = '0'; return; }
+			if (Object.prototype.hasOwnProperty.call(defaults,key)) field.value = defaults[key];
+			if (field.matches('[data-jb-background-id]')) field.value = '0';
+			if (field.matches('[data-jb-background-url]')) field.value = '';
+			field.dispatchEvent(new Event('input',{bubbles:true})); field.dispatchEvent(new Event('change',{bubbles:true}));
+		});
+		section.querySelectorAll('[data-jb-background-thumb]').forEach(function (image) { image.hidden = true; image.removeAttribute('src'); });
+	});
+
 	document.addEventListener('submit', function (event) {
 		var form = event.target;
 		form.querySelectorAll('[data-jluxe-site-badges]').forEach(getEditorJson);

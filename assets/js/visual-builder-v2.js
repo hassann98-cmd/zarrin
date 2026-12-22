@@ -33,18 +33,19 @@
  }
  function sendPatch(node) { if (node && frame.contentWindow) frame.contentWindow.postMessage({source:'jluxe-builder-editor',type:'patch-node',node:T.copy(node)},config.previewOrigin); }
  function equal(a,b) { return JSON.stringify(a) === JSON.stringify(b); }
+ var typeStyleKeys = { heading:['font_size','font_size_mobile','font_weight','title_color','subtitle_color','text_align','decoration'], text:['font_size','font_weight','line_height','text_color','max_width','text_align'], button:['button_style','button_size','button_background','button_color','button_radius','button_align','button_icon'], container:['min_height','horizontal_align'] };
+ function copyVisualStyle(node) { var value={type:node.type,design:T.copy(node.design||{}),section_shadow:node.section_shadow};(typeStyleKeys[node.type]||[]).forEach(function(key){if(Object.hasOwn(node,key))value[key]=T.copy(node[key]);});return value; }
+ function pasteVisualStyle(node,value) { node.design=T.copy(value.design||{});node.section_shadow=value.section_shadow||'default';(typeStyleKeys[node.type]||[]).forEach(function(key){if(Object.hasOwn(value,key))node[key]=T.copy(value[key]);else delete node[key];}); }
  function patchable(before, after) {
   if (!before || !after || before.type !== after.type) return false;
-  var typeKeys = {heading:['title'],text:['title','content'],button:['title'],cta:['title','content','button_label'],spacer:['height'],container:['column_ratios']};
+  var typeKeys = {heading:['title','tag','eyebrow','subtitle','font_size','font_size_mobile','font_weight','line_height','title_color','subtitle_color','decoration','text_align'],text:['title','content','font_size','font_weight','line_height','text_color','max_width','text_align'],button:['title','url','new_tab','button_style','button_size','button_background','button_color','button_radius','button_align','button_icon'],cta:['title','content','button_label'],spacer:['height'],container:['column_ratios','min_height','horizontal_align']};
   var allowed = new Set(['id','type','editor_label','design_enabled','design','section_shadow'].concat(typeKeys[after.type] || []));
   var keys = new Set(Object.keys(before).concat(Object.keys(after)));
   for (var key of keys) {
    if (equal(before[key],after[key])) continue;
    if (!allowed.has(key)) return false;
    if (key === 'design') {
-    var designKeys = new Set(['padding','mobile_padding','margin_top','margin_bottom','radius','background','text_color','border_color','align','width']);
-    var nested = new Set(Object.keys(before.design || {}).concat(Object.keys(after.design || {})));
-    for (var nestedKey of nested) if (!equal(before.design?.[nestedKey],after.design?.[nestedKey]) && !designKeys.has(nestedKey)) return false;
+    // Design controls are sanitized by the server on save; the bridge applies only allowlisted CSS values.
    }
   }
   return true;
@@ -78,8 +79,25 @@
  }
  function inspectorTab(name) {
   form.dataset.view = name;
-  var advanced = form.querySelector('.jvb-design-controls'); if (advanced) advanced.open = name === 'advanced';
-  root.querySelectorAll('[data-jb-inspector-tab]').forEach(function (item) { item.setAttribute('aria-pressed', String(item.dataset.jbInspectorTab === name)); });
+  form.querySelectorAll('[data-jb-inspector-group]').forEach(function (group) { group.hidden = group.dataset.jbInspectorGroup !== name; });
+  root.querySelectorAll('[data-jb-inspector-tab]').forEach(function (item) {
+   var active = item.dataset.jbInspectorTab === name;
+   item.setAttribute('aria-selected', String(active));
+   item.setAttribute('tabindex', active ? '0' : '-1');
+  });
+ }
+ function updateInspectorControls() {
+  form.querySelectorAll('[data-jb-range],[data-jb-color-alpha]').forEach(function (input) {
+   var output = input.closest('label,fieldset')?.querySelector('output');
+   if (output) output.textContent = input.value + (input.dataset.jbUnit || (input.hasAttribute('data-jb-color-alpha') ? '%' : ''));
+  });
+  var type = form.querySelector('[name="homepage[sections][0][design][background_type]"]')?.value || 'solid';
+  form.querySelectorAll('[data-jb-background-panel]').forEach(function (panel) { panel.hidden = panel.dataset.jbBackgroundPanel !== type; });
+  form.querySelectorAll('[data-jb-corners]').forEach(function (fieldset) {
+   var linked = fieldset.dataset.linked !== 'false';
+   fieldset.querySelector('[data-jb-link-toggle]')?.setAttribute('aria-pressed', String(linked));
+  });
+  var paste = root.querySelector('[data-jb-style-action="paste"]'); if (paste) paste.disabled = !copiedStyle;
  }
  async function api(operation, documentValue, extra, signal) {
   var body = new win.URLSearchParams({ action: 'jluxe_builder2', nonce: config.nonce, operation: operation, document: JSON.stringify(documentValue) });
@@ -142,7 +160,7 @@
    var details = form.querySelector('details'); if (details) details.open = true;
    var enabled = form.querySelector('.jluxe-hb-enabled');
    if (enabled) { enabled.style.display = 'block'; form.prepend(enabled); }
-   inspectorId = id; inspectorBase = T.copy(found.node); form.dataset.loaded = id; inspectorTab('content');
+   inspectorId = id; inspectorBase = T.copy(found.node); form.dataset.loaded = id; inspectorTab('content'); updateInspectorControls();
    if (win.jQuery?.fn.sortable) win.jQuery(form).find('.jluxe-repeater-list').sortable({ handle: '.jluxe-repeater-handle', axis: 'y', update: function () {
     // Native manager renumbers on add/remove; sorting needs the same group-aware renumbering.
     var list = this, group = list.dataset.group;
@@ -307,7 +325,17 @@
   flush(); var blob = new win.Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   var url = win.URL.createObjectURL(blob), a = doc.createElement('a'); a.href = url; a.download = 'homepage-layout.json'; a.click(); win.setTimeout(function () { win.URL.revokeObjectURL(url); }, 1000);
  }
- function onInput() {
+ function onInput(event) {
+  var target = event?.target;
+  if (target?.matches?.('[data-jb-color],[data-jb-color-alpha]')) {
+   var colorGroup = target.closest('.jvb-color-field'), colorPicker = colorGroup?.querySelector('[data-jb-color]'), opacity = colorGroup?.querySelector('[data-jb-color-alpha]'), valueField = colorGroup?.querySelector('[data-jb-color-value]');
+   if (colorPicker && opacity && valueField) { var rgb = colorPicker.value.match(/[a-f0-9]{2}/ig).map(function (pair) { return parseInt(pair,16); }), alpha = Number(opacity.value)/100; valueField.value = alpha >= 1 ? colorPicker.value : 'rgba(' + rgb.join(',') + ',' + alpha.toFixed(2).replace(/0+$/,'').replace(/\\.$/,'') + ')'; }
+  }
+  if (target?.matches?.('[data-jb-range]')) {
+   var cornerSet = event.target.closest('[data-jb-corners]');
+   if (cornerSet?.dataset.linked !== 'false') cornerSet.querySelectorAll('[data-jb-range]').forEach(function (input) { if (input !== event.target) input.value = event.target.value; });
+  }
+  updateInspectorControls();
   pendingLabel = 'ویرایش تنظیمات المان';
   inspectorDirty = true;
   var before = T.find(state,inspectorId); before = before ? T.copy(before.node) : null;
@@ -324,6 +352,30 @@
   }
   if (el.dataset.jbToggleSidebar !== undefined) { var collapsed = root.dataset.sidebarCollapsed !== 'true'; root.dataset.sidebarCollapsed = String(collapsed); el.setAttribute('aria-expanded',String(!collapsed)); el.setAttribute('aria-label',collapsed?'باز کردن پنل کناری':'جمع کردن پنل کناری'); el.querySelector('span').textContent = collapsed ? '‹' : '›'; updateScale(); return; }
   if (el.dataset.jbInspectorTab) { inspectorTab(el.dataset.jbInspectorTab); return; }
+  if (el.dataset.jbStyleAction) {
+   flush(); var current = T.find(state, selected); if (!current) return;
+   if (el.dataset.jbStyleAction === 'copy') { copiedStyle = copyVisualStyle(current.node); updateInspectorControls(); message('استایل کپی شد.'); return; }
+   if (el.dataset.jbStyleAction === 'paste' && copiedStyle) { pendingLabel = 'چسباندن استایل'; if (transaction(function () { pasteVisualStyle(T.find(state, selected).node, copiedStyle); })) select(selected, true); return; }
+  }
+  if (el.hasAttribute('data-jb-reset-design')) {
+   flush(); if (!T.find(state, selected)) return;
+   if (win.confirm('تمام استایل‌های این المان به حالت پیش‌فرض بازگردند؟')) {
+    pendingLabel = 'بازنشانی استایل المان';
+    if (transaction(function () { var node = T.find(state, selected).node; node.design = {}; node.design_enabled = false; node.section_shadow = 'default'; ['font_size','font_size_mobile','font_weight','line_height','title_color','subtitle_color','decoration','button_style','button_size','button_background','button_color','button_radius','button_align','button_icon','text_color','max_width','text_align','min_height','horizontal_align'].forEach(function (key) { delete node[key]; }); })) select(selected, true);
+   }
+   return;
+  }
+  if (el.hasAttribute('data-jb-background-media')) {
+   if (!win.wp?.media) { message('کتابخانه رسانه در دسترس نیست؛ صفحه را تازه کنید.', true); return; }
+   var picker = win.wp.media({ title: 'انتخاب تصویر پس‌زمینه', button: { text: 'استفاده از تصویر' }, library: { type: 'image' }, multiple: false });
+   picker.on('select', function () { var image = picker.state().get('selection').first().toJSON(); var idField = form.querySelector('[data-jb-background-id]'), urlField = form.querySelector('[data-jb-background-url]'), thumb = form.querySelector('[data-jb-background-thumb]'); if (idField) idField.value = image.id; if (urlField) urlField.value = image.url; if (thumb) { thumb.src = image.sizes?.thumbnail?.url || image.url; thumb.hidden = false; } onInput(); }); picker.open(); return;
+  }
+  if (el.hasAttribute('data-jb-link-toggle')) { var corners = el.closest('[data-jb-corners]'); if (corners) { corners.dataset.linked = String(corners.dataset.linked === 'false'); updateInspectorControls(); } return; }
+  if (el.dataset.jbRatio) { var ratiosField=form.querySelector('[name="homepage[sections][0][column_ratios]"]'); if(ratiosField){ratiosField.value=el.dataset.jbRatio; onInput();} return; }
+  if (el.dataset.jbGradientPreset) {
+   var presetValues = el.dataset.jbGradientPreset.split(','),startColor=form.querySelector('[name$="[gradient_start]"]'),endColor=form.querySelector('[name$="[gradient_end]"]'),angleField=form.querySelector('[name$="[gradient_angle]"]');
+   if (startColor&&endColor&&angleField) { startColor.value=presetValues[0]; endColor.value=presetValues[1]; angleField.value=presetValues[2]; onInput(); updateInspectorControls(); } return;
+  }
   if (el.dataset.jbToggle) {
    pendingLabel = 'تغییر نمایش المان';
    transaction(function () { var node = T.find(state, el.dataset.jbToggle).node; node.enabled = node.enabled === false || node.enabled === '0'; });
@@ -453,8 +505,8 @@
    if(actionName==='duplicate'){var duplicateId=null;if(transaction(function(){duplicateId=T.duplicate(state,event.data.id);}))select(duplicateId,false);return;}
    if(actionName==='up'||actionName==='down'){var neighbor=contextNode.list[contextNode.index+(actionName==='up'?-1:1)];if(neighbor&&transaction(function(){if(actionName==='up')T.move(state,event.data.id,contextNode.parent?.id,neighbor.id);else T.move(state,neighbor.id,contextNode.parent?.id,event.data.id);}))select(event.data.id,false);return;}
    if(actionName==='toggle'){if(transaction(function(){var current=T.find(state,event.data.id);if(!current)throw new Error('المان دیگر در دسترس نیست.');current.node.enabled=!(current.node.enabled===false||current.node.enabled==='0');})&&selected===event.data.id)inspect(selected);return;}
-   if(actionName==='copy-style'){copiedStyle={design:T.copy(contextNode.node.design||{}),design_enabled:contextNode.node.design_enabled,section_shadow:contextNode.node.section_shadow};message('استایل کپی شد.');return;}
-   if(actionName==='paste-style'&&copiedStyle){if(transaction(function(){var current=T.find(state,event.data.id);if(!current)throw new Error('المان دیگر در دسترس نیست.');current.node.design=T.copy(copiedStyle.design);current.node.design_enabled=copiedStyle.design_enabled;current.node.section_shadow=copiedStyle.section_shadow;}))select(event.data.id,true);return;}
+   if(actionName==='copy-style'){copiedStyle=copyVisualStyle(contextNode.node);updateInspectorControls();message('استایل کپی شد.');return;}
+   if(actionName==='paste-style'&&copiedStyle){if(transaction(function(){var current=T.find(state,event.data.id);if(!current)throw new Error('المان دیگر در دسترس نیست.');pasteVisualStyle(current.node,copiedStyle);}))select(event.data.id,true);return;}
    if(actionName==='remove'){if(!win.confirm('این المان و فرزندانش حذف شوند؟'))return;var parentId=contextNode.parent?.id||null;if(transaction(function(){var current=T.find(state,event.data.id);if(!current)throw new Error('المان دیگر در دسترس نیست.');current.list.splice(current.index,1);}))select(parentId,false);return;}
   }
   if (event.data.type === 'selected-position') {

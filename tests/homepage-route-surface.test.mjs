@@ -24,7 +24,7 @@ test("R403 homepage surfaces use constrained tone tokens and the route styleshee
   const editor = read("inc/homepage/admin-editor.php");
   const renderer = read("inc/theme-settings-homepage.php");
   assert.ok(sanitize.includes("$raw['surface_tone'] ?? '', array( 'transparent', 'soft', 'card', 'tinted' ), true"));
-  assert.ok(sanitize.includes("? $raw['surface_tone'] : 'transparent'"));
+  assert.ok(sanitize.includes("? ( $raw['surface_tone'] ?? '' ) : 'transparent'"));
   assert.match(editor, /'surface_tone'.*'شفاف'.*'ملایم'.*'کارت برجسته'.*'رنگی لطیف'/);
   assert.match(renderer, /data-surface-tone=/);
   for (const tone of ["transparent", "soft", "card", "tinted"]) assert.ok(css.includes(`data-surface-tone="${tone}"`));
@@ -53,8 +53,11 @@ test("R404 inverse section actions stay white-glass and readable over brand band
 
 test("R404 renders the supported soft surface wrapper without requiring design_enabled", () => {
   const homepage = read("inc/theme-settings-homepage.php");
+  const sanitize = read("inc/theme-settings-sanitize.php");
   const css = read("src/styles/route-home.css");
-  assert.match(homepage, /if \( empty\( \$section\['design_enabled'\] \) \)[\s\S]*'transparent' === \$d\['surface_tone'\][\s\S]*jluxe-home-tone-wrapper/);
+  assert.match(homepage, /if \( empty\( \$safe\['design_enabled'\] \) \)[\s\S]*'transparent' === \$d\['surface_tone'\][\s\S]*jluxe-home-tone-wrapper/);
+  assert.match(sanitize, /foreach \( array\( 'background', 'text_color', 'heading_color'[\s\S]*\$active = true/);
+  assert.match(sanitize, /'design_enabled' => \$active/);
   assert.match(homepage, /class="jluxe-designed-section jluxe-home-tone-wrapper' \. \$delegated_shadow_class/);
   assert.match(homepage, /data-surface-tone="' \. esc_attr\( \$d\['surface_tone'\] \)/);
   assert.match(css, /\.jluxe-designed-section\[data-surface-tone="soft"\][\s\S]*background:\s*color-mix\(in srgb, hsl\(var\(--background\)\) 93%, hsl\(var\(--foreground\)\) 7%\)/);
