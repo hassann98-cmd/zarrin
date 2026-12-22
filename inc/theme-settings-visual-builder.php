@@ -145,6 +145,24 @@ function jluxe_visual_builder_live_preview_transient_key( int $user_id = 0, stri
 	return '' !== $revision ? $key . '_' . hash( 'sha256', $revision ) : $key;
 }
 
+/** Keep just the newest short-lived snapshot for each manager. */
+function jluxe_visual_builder_store_live_preview( int $user_id, string $revision, array $homepage ): void {
+	if ( $user_id < 1 || '' === $revision ) {
+		return;
+	}
+	$meta_key       = '_jluxe_visual_builder_last_preview_revision';
+	$previous       = get_user_meta( $user_id, $meta_key, true );
+	if ( is_string( $previous ) && '' !== $previous && ! hash_equals( $previous, $revision ) ) {
+		delete_transient( jluxe_visual_builder_live_preview_transient_key( $user_id, $previous ) );
+	}
+	set_transient(
+		jluxe_visual_builder_live_preview_transient_key( $user_id, $revision ),
+		array( 'revision' => $revision, 'homepage' => $homepage ),
+		15 * MINUTE_IN_SECONDS
+	);
+	update_user_meta( $user_id, $meta_key, $revision );
+}
+
 /** دریافتِ تنها دادهٔ مجاز برای preview؛ هیچ option عمومی در این مسیر نوشته نمی‌شود. */
 function jluxe_visual_builder_get_authorized_preview_homepage(): ?array {
 	if ( ! jluxe_visual_builder_preview_request_is_authorized() ) {
@@ -346,14 +364,7 @@ function jluxe_visual_builder_handle_live_preview(): void {
 	$posted   = wp_unslash( $_POST['homepage'] );
 	$homepage = jluxe_visual_builder_sanitize_homepage_data( $posted );
 	$revision = wp_generate_uuid4();
-	set_transient(
-		jluxe_visual_builder_live_preview_transient_key( $user_id, $revision ),
-		array(
-			'revision' => $revision,
-			'homepage' => $homepage,
-		),
-		15 * MINUTE_IN_SECONDS
-	);
+	jluxe_visual_builder_store_live_preview( $user_id, $revision, $homepage );
 
 	$preview_url = add_query_arg(
 		array(

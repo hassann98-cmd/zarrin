@@ -61,7 +61,18 @@ function jluxe_render_visual_builder_page(): void {
 				<section data-jb-panel="history" hidden><h2>تاریخچهٔ این نشست</h2><p class="description">برای بازگشت به هر وضعیت روی آن کلیک کنید. تاریخچه پس از بستن صفحه حفظ نمی‌شود؛ بازگشت به گذشته سایت را منتشر نمی‌کند.</p><div data-jb-history></div></section>
                 <section data-jb-panel="page" hidden><h2>صفحهٔ اصلی</h2><div class="jb-page-notice">این ویرایشگر بدنهٔ صفحهٔ اصلی پوسته را می‌سازد. تغییرها فقط با انتشار در سایت نمایش داده می‌شوند.</div><p>برای تنظیم سئو و نام برگه، از ویرایشگر برگه و افزونهٔ سئوی سایت استفاده کنید؛ این پنل آن‌ها را بازنویسی نمی‌کند.</p><footer class="jb-document-tools"><button type="button" data-jb-action="sync-live">بارگذاری نسخهٔ فعال سایت در پیش‌نویس</button><button type="button" data-jb-action="export">خروجی پشتیبان JSON</button><label>ورود چیدمان<input type="file" data-jb-import accept="application/json,.json" /></label><button type="button" data-jb-action="preview">تلاش مجدد پیش‌نمایش</button><a data-jb-open target="_blank" rel="noopener" hidden>بازکردن پیش‌نمایش در تب جدید</a></footer></section>
 			</aside>
-			<main class="jb-stage" aria-label="بوم واقعی سایت"><div class="jb-stage-bar"><div class="jb-stage-caption">پیش‌نمایش خصوصی — تا «انتشار» سایت تغییر نمی‌کند</div><a class="jb-stage-open" data-jb-open target="_blank" rel="noopener" hidden>پیش‌نمایش در تب جدید ↗</a></div><div class="jb-frame-wrap" data-jb-viewport="desktop"><iframe title="پیش‌نمایش صفحهٔ اصلی" data-jb-frame></iframe></div><div class="jb-empty" data-jb-empty hidden>صفحه خالی است؛ از پنل المان‌ها یا چیدمان‌ها شروع کنید.</div><p class="jb-preview-status" data-jb-preview-status role="status"></p></main>
+			<button type="button" class="jb-sidebar-toggle" data-jb-toggle-sidebar aria-expanded="true" aria-label="جمع کردن پنل کناری" title="جمع/باز کردن پنل · Ctrl+Shift+H"><span aria-hidden="true">›</span></button>
+			<main class="jb-stage" aria-label="بوم واقعی سایت">
+				<div class="jb-stage-bar">
+					<div class="jb-stage-caption">پیش‌نمایش خصوصی — تا «انتشار» سایت تغییر نمی‌کند</div>
+					<label class="jb-desktop-width">عرض دسکتاپ<select data-jb-desktop-width aria-label="عرض منطقی دسکتاپ"><option value="1366">۱۳۶۶ پیکسل</option><option value="1440" selected>۱۴۴۰ پیکسل</option></select></label>
+					<label class="jb-zoom-control">بزرگ‌نمایی<select data-jb-zoom aria-label="مقیاس پیش‌نمایش"><option value="fit" selected>خودکار (Fit)</option><option value="1">۱۰۰٪</option><option value="0.75">۷۵٪</option><option value="0.5">۵۰٪</option></select></label>
+					<span class="jb-zoom-readout" data-jb-zoom-readout>دسکتاپ ۱۴۴۰px · در حال محاسبه…</span>
+					<a class="jb-stage-open" data-jb-open target="_blank" rel="noopener" hidden>پیش‌نمایش در تب جدید ↗</a>
+				</div>
+				<div class="jb-frame-wrap" data-jb-viewport="desktop"><div class="jb-frame-scale" data-jb-frame-scale><iframe title="پیش‌نمایش صفحهٔ اصلی" data-jb-frame></iframe></div><div class="jb-frame-loading" data-jb-frame-loading hidden>در حال به‌روزرسانی پیش‌نمایش…</div></div>
+				<div class="jb-empty" data-jb-empty hidden>صفحه خالی است؛ از پنل المان‌ها یا چیدمان‌ها شروع کنید.</div><p class="jb-preview-status" data-jb-preview-status role="status"></p>
+			</main>
 		</div>
 	</div>
 	<?php
@@ -93,7 +104,7 @@ function jluxe_builder2_ajax(): void {
 	if ( 'validate' === $op ) { wp_send_json_success( array( 'homepage' => $doc ) ); return; }
 	if ( 'preview' === $op ) {
 		$revision = wp_generate_uuid4();
-		set_transient( jluxe_visual_builder_live_preview_transient_key( get_current_user_id(), $revision ), array( 'revision' => $revision, 'homepage' => $doc ), 15 * MINUTE_IN_SECONDS );
+		jluxe_visual_builder_store_live_preview( (int) get_current_user_id(), $revision, $doc );
 		$url = add_query_arg( array( 'jluxe_builder_preview' => 'live', 'jvb_nonce' => wp_create_nonce( 'jluxe_visual_builder_preview' ), 'jvb_revision' => $revision ), home_url( '/' ) );
 		wp_send_json_success( array( 'url' => esc_url_raw( $url ) ) ); return;
 	}

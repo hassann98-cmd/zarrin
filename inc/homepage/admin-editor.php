@@ -964,7 +964,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				jluxe_hb_field_checkbox( $name . '[design]', 'hide_tablet', 'پنهان در تبلت (۷۶۸ تا ۱۰۲۳)', ! empty( $design['hide_tablet'] ) );
 				jluxe_hb_field_select( $name . '[design]', 'align', 'تراز محتوا', $design['align'] ?? 'start', array( 'start' => 'ابتدا', 'center' => 'وسط', 'end' => 'انتها' ) );
 				jluxe_hb_field_checkbox( $name . '[design]', 'hide_mobile', 'پنهان در موبایل (کمتر از ۷۶۸)', ! empty( $design['hide_mobile'] ) );
-				jluxe_hb_field_checkbox( $name . '[design]', 'hide_desktop', 'پنهان در تبلت و دسکتاپ', ! empty( $design['hide_desktop'] ) );
+				jluxe_hb_field_checkbox( $name . '[design]', 'hide_desktop', 'پنهان در دسکتاپ (۱۰۲۴ پیکسل به بالا)', ! empty( $design['hide_desktop'] ) );
 				?>
 			</details>
 		</div>

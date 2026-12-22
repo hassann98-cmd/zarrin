@@ -21,6 +21,22 @@ test('tree can nest, reorder across parents, duplicate with new ids and reject c
  assert.throws(() => T.move(doc,'row','inner'), /زیرمجموعه/);
 });
 
+test('moveAt and insertAt support explicit before, after and inside placement', t => {
+ const T=tree(t),doc=layout();
+ T.insertAt(doc,{id:'before',type:'heading'},'two','before');
+ T.insertAt(doc,{id:'after',type:'heading'},'two','after');
+ T.insertAt(doc,{id:'inside',type:'heading'},'row','inside');
+ assert.deepEqual(doc.sections.map(node=>node.id),['row','before','two','after']);
+ assert.deepEqual(doc.sections[0].children.map(node=>node.id),['one','inside']);
+ T.moveAt(doc,'after','row','inside');
+ assert.deepEqual(doc.sections[0].children.map(node=>node.id),['one','inside','after']);
+ T.moveAt(doc,'before','two','after');
+ assert.deepEqual(doc.sections.map(node=>node.id),['row','two','before']);
+ T.moveAt(doc,'two','one','before');
+ assert.deepEqual(doc.sections[0].children.map(node=>node.id),['two','one','inside','after']);
+ assert.throws(()=>T.moveAt(doc,'row','row','inside'),/خود|زیرمجموعه/);
+});
+
 test('limits reject unknown types, duplicates, depth and node budgets', t => {
  const T=tree(t); const value=layout(); value.sections[1].id='row'; assert.throws(()=>T.validate(value,types));
  assert.throws(()=>T.validate({sections:[{id:'x',type:'evil'}]},types));
@@ -137,6 +153,18 @@ test('history jump restores document; branching discards future states and visib
  click(document,'[data-jb-add="heading"]');await wait();
  assert.equal(document.querySelector('[data-jb-action="redo"]').disabled,true);
  assert.equal(document.querySelectorAll('[data-jb-history-index]').length,2);
+});
+
+test('scale-to-fit uses logical device widths and the sidebar can collapse by button and shortcut', async t=>{
+ const {document,win}=boot(t),stage=document.querySelector('.jb-stage'),wrap=document.querySelector('.jb-frame-wrap'),scale=document.querySelector('[data-jb-frame-scale]');
+ Object.defineProperty(stage,'clientWidth',{configurable:true,value:1500});
+ const width=document.querySelector('[data-jb-desktop-width]');width.value='1366';width.dispatchEvent(new win.Event('change',{bubbles:true}));
+ const zoom=document.querySelector('[data-jb-zoom]');zoom.value='0.75';zoom.dispatchEvent(new win.Event('change',{bubbles:true}));
+ assert.equal(scale.style.getPropertyValue('--jb-logical-width'),'1366px');assert.equal(scale.style.getPropertyValue('--jb-scale'),'0.75');
+ click(document,'[data-jb-toggle-sidebar]');assert.equal(document.querySelector('#jluxe-builder2').dataset.sidebarCollapsed,'true');
+ document.dispatchEvent(new win.KeyboardEvent('keydown',{key:'h',ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true}));
+ assert.equal(document.querySelector('#jluxe-builder2').dataset.sidebarCollapsed,'false');
+ click(document,'[data-jb-device="tablet"]');assert.equal(wrap.dataset.jbViewport,'tablet');assert.equal(scale.style.getPropertyValue('--jb-logical-width'),'768px');
 });
 
 test('inspector content/advanced switch never removes fields or writes a draft', async t=>{

@@ -4568,15 +4568,17 @@ check(
 	$r361_live_preview_revision !== $r361_live_preview_revision_2 &&
 	$r361_live_preview_data['revision'] === $r361_live_preview_revision &&
 	$r361_live_preview_data_2['revision'] === $r361_live_preview_revision_2 &&
-	'پیش‌نمایش زنده' === ( $r361_revision_1_homepage['sections'][0]['title'] ?? '' ) &&
+	null === $r361_revision_1_homepage &&
 	'نسخهٔ دوم' === ( $r361_revision_2_homepage['sections'][0]['title'] ?? '' ) &&
-	null === $r361_unknown_revision_homepage,
-	'R370 a newer unsaved edit cannot overwrite an older preview URL, and unknown or malformed revisions never fall through to another snapshot'
+	null === $r361_unknown_revision_homepage &&
+	! isset( $GLOBALS['transients'][ $r361_live_preview_key ] ),
+	'R370 a new preview deletes the same manager’s prior transient while old/unknown signed URLs fail closed and the newest snapshot remains valid'
 );
+$r361_live_preview_homepage = $r361_live_preview_data_2['homepage'];
 $_GET = array(
 	'jluxe_builder_preview' => 'live',
 	'jvb_nonce' => wp_create_nonce( 'jluxe_visual_builder_preview' ),
-	'jvb_revision' => $r361_live_preview_revision,
+	'jvb_revision' => $r361_live_preview_revision_2,
 );
 $GLOBALS['valid_wp_nonce'] = true;
 $GLOBALS['no_cache'] = false;
@@ -4598,10 +4600,34 @@ check(
 	$r360_active_before_draft_save === $r361_live_preview_option &&
 	true === $GLOBALS['no_cache'] &&
 	false !== strpos( $r361_live_preview_markup, 'class="jvb-preview-section" data-jvb-preview-index="0"' ) &&
-	false !== strpos( $r361_live_preview_markup, 'پیش‌نمایش زنده' ) &&
+	false !== strpos( $r361_live_preview_markup, 'نسخهٔ دوم' ) &&
 	$r360_active_before_draft_save === ( $GLOBALS['options'][JLUXE_SETTINGS_OPTION] ?? null ),
 	'R364 the private preview route re-applies the unsaved layout after an early live-settings cache warm, emits position markers and no-cache headers, and leaves the raw option untouched'
 );
+$r361_nested_preview = array(
+	'sections' => array(
+		array(
+			'id' => 'preview-row', 'type' => 'container', 'enabled' => true, 'columns' => 2,
+			'children' => array(
+				array( 'id' => 'nested-off', 'type' => 'heading', 'enabled' => false, 'title' => 'خاموش' ),
+				array( 'id' => 'preview-button', 'type' => 'button', 'enabled' => true, 'title' => 'دکمهٔ تازه', 'url' => '' ),
+			),
+		),
+	),
+);
+set_transient( $r361_live_preview_key_2, array( 'revision' => $r361_live_preview_revision_2, 'homepage' => $r361_nested_preview ), 900 );
+jluxe_get_theme_settings( true );
+ob_start();
+jluxe_render_homepage_sections();
+$r361_nested_preview_markup = (string) ob_get_clean();
+check(
+	false !== strpos( $r361_nested_preview_markup, 'data-jvb-node="nested-off" data-jvb-type="heading"' ) &&
+	false !== strpos( $r361_nested_preview_markup, 'data-jvb-preview-placeholder="disabled"' ) &&
+	false !== strpos( $r361_nested_preview_markup, 'href="#" data-jvb-preview-no-link="true"' ),
+	'R117 nested disabled elements remain selectable in the builder preview, and standalone buttons render before their URL is set'
+);
+$GLOBALS['transients'][ $r361_live_preview_key_2 ] = $r361_live_preview_data_2;
+jluxe_get_theme_settings( true );
 $GLOBALS['authenticated_user'] = 88;
 $r361_other_user_preview = jluxe_visual_builder_filter_frontend_settings_for_preview( $r361_live_settings );
 $GLOBALS['authenticated_user'] = 77;
@@ -13500,6 +13526,15 @@ foreach ( array( '0,100', '1;position:fixed,2', 'NaN,10', '20', '-5,20', '999,1'
  check( '1,1' === $layout['column_ratios'], 'Invalid column ratio rejected: ' . $bad_ratios );
 }
 $advanced = jluxe_sanitize_homepage_section_design( array( 'design_enabled' => true, 'design' => array( 'text_color' => '#123abc', 'border_color' => 'red;position:fixed', 'background_image' => 'javascript:alert(1)', 'anchor' => 'contact" onclick="evil', 'class_name' => 'my-card extra"', 'shadow' => 'large', 'width' => 'full', 'hide_tablet' => true ) ) );
+$r117_homepage_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-homepage.php' );
+$r117_admin_source = (string) file_get_contents( ABSPATH . 'inc/homepage/admin-editor.php' );
+check(
+	false !== strpos( $r117_homepage_source, '@media(min-width:1024px){.jluxe-design-hide-desktop{display:none!important}}' ) &&
+	false !== strpos( $r117_homepage_source, '@media(min-width:768px) and (max-width:1023.98px){' ) &&
+	false !== strpos( $r117_homepage_source, '.jluxe-design-hide-mobile{display:none!important}' ) &&
+	false !== strpos( $r117_admin_source, 'پنهان در دسکتاپ (۱۰۲۴ پیکسل به بالا)' ),
+	'R117 hide-desktop applies only at 1024px and above while tablet and mobile keep independent breakpoints'
+);
 check( 'transparent' === $advanced['design']['surface_tone'], 'R403 surface tone defaults to transparent' );
 $advanced_surface = jluxe_sanitize_homepage_section_design( array( 'design' => array( 'surface_tone' => 'tinted' ) ) );
 check( 'tinted' === $advanced_surface['design']['surface_tone'], 'R403 accepts only a supported surface tone' );
