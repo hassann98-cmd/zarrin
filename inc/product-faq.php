@@ -40,7 +40,6 @@ function jluxe_render_product_faq_meta_box( WP_Post $post ): void {
 		.jluxe-faq-bulk-import__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 		#jluxe-faq-bulk-status:empty { display: none; }
 	</style>
-	<p class="description">سوال‌وجواب‌هایی که اینجا می‌بینی همان موارد قابل‌نمایش هستند؛ دادهٔ قدیمی Boom برای شروع بارگذاری شده و تغییرات فقط در override پوسته ذخیره می‌شوند. کلید قدیمی Boom حذف یا بازنویسی نمی‌شود. FAQ نهایی زیرِ «معرفی محصول» نمایش داده می‌شود و برای همان محتوا FAQPage JSON-LD ساخته می‌شود.</p>
 	<div class="jluxe-faq-bulk-import">
 		<p><label for="jluxe-faq-bulk-paste"><strong>ورود یک‌جای سوال‌ها و جواب‌ها</strong></label></p>
 		<p class="description">کل متن را یک‌بار اینجا جای‌گذاری کنید؛ متن‌هایی مثل «**۱. سوال؟** جواب» و قالب پرسش‌وپاسخِ پررنگِ Word پشتیبانی می‌شوند. تیترهایی مثل «سوالات متداول خریداران» به‌عنوان سوال ثبت نمی‌شوند. بعد از تشخیص، برای جایگزینی یا افزودن به فهرست فعلی یکی از دکمه‌ها را بزنید.</p>
@@ -308,6 +307,10 @@ function jluxe_output_product_faq_schema(): void {
 	if ( ! function_exists( 'is_product' ) || ! is_product() ) {
 		return;
 	}
+	// When Rank Math or Yoast is active, inc/seo-geo.php injects unified FAQPage inside their graph.
+	if ( function_exists( 'jluxe_seo_plugin_is_active' ) && jluxe_seo_plugin_is_active() ) {
+		return;
+	}
 	// نه global $product — این تابع رویِ wp_head اجراش می‌کنه، قبل از اینکه
 	// حلقه‌ی اصلی (که global $product رو ست می‌کنه) اصلاً اجرا بشه؛ دقیقاً
 	// همون الگویِ امنی که jluxe_output_seo_meta() چند تابع بالاتر استفاده
@@ -316,7 +319,9 @@ function jluxe_output_product_faq_schema(): void {
 	if ( ! $product instanceof WC_Product ) {
 		return;
 	}
-	$items = jluxe_get_product_faq_items( $product->get_id() );
+	$items = function_exists( 'jluxe_seo_get_product_merged_faq_items' )
+		? jluxe_seo_get_product_merged_faq_items( $product->get_id() )
+		: jluxe_get_product_faq_items( $product->get_id() );
 	if ( empty( $items ) ) {
 		return;
 	}
@@ -339,10 +344,13 @@ function jluxe_output_product_faq_schema(): void {
 		return;
 	}
 
-	$schema = array(
-		'@context'   => 'https://schema.org',
-		'@type'      => 'FAQPage',
-		'mainEntity' => $entities,
+	$product_url = (string) get_permalink( $product->get_id() );
+	$schema      = array(
+		'@context'         => 'https://schema.org',
+		'@type'            => 'FAQPage',
+		'@id'              => ( '' !== $product_url ? trailingslashit( $product_url ) : home_url( '/' ) ) . '#faq',
+		'mainEntityOfPage' => '' !== $product_url ? array( '@id' => $product_url ) : home_url( '/' ),
+		'mainEntity'       => $entities,
 	);
 
 	printf(

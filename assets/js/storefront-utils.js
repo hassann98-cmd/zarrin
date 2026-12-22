@@ -96,7 +96,12 @@
         event.preventDefault(); firstNode.focus();
       }
     }
-    function focusin(event) { if (!dialog.contains(event.target)) first().focus({ preventScroll: true }); }
+    function focusin(event) {
+      if (dialog.contains(event.target)) return;
+      var mobileNavigation = event.target && event.target.closest && event.target.closest('.jluxe-mobile-nav, [data-jluxe-mobile-nav-dock], #bottom-navigation');
+      if (mobileNavigation) return;
+      first().focus({ preventScroll: true });
+    }
     doc.addEventListener('keydown', keydown, true);
     doc.addEventListener('focusin', focusin);
     first().focus({ preventScroll: true });

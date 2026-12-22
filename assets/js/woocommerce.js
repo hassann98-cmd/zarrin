@@ -91,6 +91,7 @@ function jluxeHaptic() {
 	var queue = Promise.resolve();
 	var sequence = 0;
 	var descriptions = new WeakMap();
+	var originalButtonHtml = new WeakMap();
 	function notifyCartAdd(eventName, detail) {
 		try { window.dispatchEvent(new CustomEvent(eventName, { detail: detail })); }
 		catch (error) { /* Cart previews are optional; never block WooCommerce mutations. */ }
@@ -164,9 +165,19 @@ function jluxeHaptic() {
 		if (Number.isFinite(requestedQuantity) && requestedQuantity > 0) {
 			notifyCartAdd('jluxe:cart-add-pending', { id: row.id, quantity: requestedQuantity });
 		}
-		if (button) { button.dataset.jluxeCompactAdd = '1'; }
+		if (button) {
+			button.dataset.jluxeCompactAdd = '1';
+			if (!originalButtonHtml.has(button)) originalButtonHtml.set(button, button.innerHTML);
+		}
 		var controls = [button].concat(Array.from(document.querySelectorAll('[data-jluxe-mobile-bar-add], [data-jluxe-sticky-add]'))).filter(Boolean);
-		controls.forEach(function (control) { control.dataset.jluxeAddOperation = row.id; control.dataset.jluxeAddState = 'pending'; control.setAttribute('aria-busy', 'true'); });
+		controls.forEach(function (control) {
+			if (!originalButtonHtml.has(control)) originalButtonHtml.set(control, control.innerHTML);
+			control.dataset.jluxeAddOperation = row.id;
+			control.dataset.jluxeAddState = 'pending';
+			control.classList.add('is-loading');
+			control.setAttribute('aria-busy', 'true');
+			control.textContent = 'در حال افزودن…';
+		});
 		if (button && !descriptions.has(button)) { descriptions.set(button, button.getAttribute('aria-describedby')); }
 		if (button) { button.setAttribute('aria-describedby', row.id); }
 		row.textContent = 'در حال افزودن…';
@@ -196,8 +207,15 @@ function jluxeHaptic() {
 			controls.forEach(function (control) {
 				if (control.dataset.jluxeAddOperation !== row.id) { return; }
 				control.removeAttribute('aria-busy');
+				control.classList.remove('is-loading');
 				control.dataset.jluxeAddState = state;
-				window.setTimeout(function () { if (control.dataset.jluxeAddState === state) { delete control.dataset.jluxeAddState; } }, 1600);
+				control.textContent = state === 'success' ? 'به سبد اضافه شد ✓' : 'افزودن ناموفق بود';
+				window.setTimeout(function () {
+					if (control.dataset.jluxeAddState === state) {
+						delete control.dataset.jluxeAddState;
+						if (originalButtonHtml.has(control)) control.innerHTML = originalButtonHtml.get(control);
+					}
+				}, 1600);
 			});
 			if (button && button.dataset.jluxeAddOperation === row.id) {
 				var original = descriptions.get(button);
@@ -333,6 +351,7 @@ function jluxeHaptic() {
 		link.removeAttribute("data-jluxe-checkout-navigation-loading");
 		link.removeAttribute("aria-busy");
 		link.removeAttribute("aria-disabled");
+		link.removeAttribute("data-jluxe-checkout-navigation-queued");
 		link.classList.remove("is-loading");
 	}
 
@@ -373,7 +392,7 @@ function jluxeHaptic() {
 
 		// If another handler cancels navigation, do not leave the CTA stuck.
 		window.setTimeout(function () {
-			if (event.defaultPrevented) {
+			if (event.defaultPrevented && !link.hasAttribute("data-jluxe-checkout-navigation-queued")) {
 				reset(link);
 			}
 		}, 0);
@@ -397,13 +416,58 @@ function jluxeHaptic() {
 		return;
 	}
 
-	var quantityDebounceMs = 50;
+	var quantityDebounceMs = 200;
 	var quantityTimers = new WeakMap();
 	var lineStates = new Map();
 	var requestQueue = Promise.resolve();
 	var intentRevision = 0;
 	var queuedSnapshot = null;
 	var queuedMessages = [];
+	var pendingCheckoutUrl = "";
+	var pendingCheckoutLink = null;
+
+	function resetPendingCheckoutNavigation() {
+		var links = Array.prototype.slice.call(document.querySelectorAll("body.woocommerce-cart .jluxe-checkout-btn-wrap .checkout-button[data-jluxe-checkout-navigation-loading]"));
+		if (pendingCheckoutLink && links.indexOf(pendingCheckoutLink) < 0) links.push(pendingCheckoutLink);
+		links.forEach(function (link) {
+			link.textContent = link.getAttribute("data-jluxe-checkout-navigation-original-label") || "";
+			link.removeAttribute("data-jluxe-checkout-navigation-original-label");
+			link.removeAttribute("data-jluxe-checkout-navigation-loading");
+			link.removeAttribute("data-jluxe-checkout-navigation-queued");
+			link.removeAttribute("aria-busy");
+			link.removeAttribute("aria-disabled");
+			link.classList.remove("is-loading");
+		});
+		pendingCheckoutLink = null;
+	}
+
+	function setPendingCheckoutNavigationBusy(link) {
+		if (!link) return;
+		if (!link.hasAttribute("data-jluxe-checkout-navigation-original-label")) {
+			link.setAttribute("data-jluxe-checkout-navigation-original-label", link.textContent.trim());
+		}
+		link.textContent = "در حال انتقال";
+		link.setAttribute("data-jluxe-checkout-navigation-loading", "");
+		link.setAttribute("data-jluxe-checkout-navigation-queued", "");
+		link.setAttribute("aria-busy", "true");
+		link.setAttribute("aria-disabled", "true");
+		link.classList.add("is-loading");
+		pendingCheckoutLink = link;
+	}
+
+	function finishPendingCheckoutNavigation(canNavigate) {
+		if (!pendingCheckoutUrl) return;
+		var destination = pendingCheckoutUrl;
+		pendingCheckoutUrl = "";
+		resetPendingCheckoutNavigation();
+		if (canNavigate) window.location.assign(destination);
+	}
+
+	function hasPendingCartMutations() {
+		var busy = false;
+		lineStates.forEach(function (state) { if (state.pending || state.timer) busy = true; });
+		return busy;
+	}
 
 	function lineKey(row) {
 		return row && row.getAttribute("data-jluxe-cart-item-key");
@@ -521,6 +585,9 @@ function jluxeHaptic() {
 		var replacement = holder.querySelector(".cart_totals");
 		if (!replacement) { return false; }
 		current.replaceWith(replacement);
+		if (pendingCheckoutUrl) {
+			setPendingCheckoutNavigationBusy(replacement.querySelector(".jluxe-checkout-btn-wrap .checkout-button[href]"));
+		}
 		return true;
 	}
 
@@ -640,15 +707,20 @@ function jluxeHaptic() {
 	}
 
 	function flushCartQueue() {
-		var busy = false;
-		lineStates.forEach(function (state) { if (state.pending || state.timer) { busy = true; } });
-		if (busy) { return; }
+		if (hasPendingCartMutations()) { return; }
 		var latest = queuedSnapshot;
 		var messages = queuedMessages.join(" ");
 		queuedSnapshot = null;
 		queuedMessages = [];
-		if (latest) { applyCartSnapshot(latest); }
+		var applied = true;
+		if (latest) { applied = applyCartSnapshot(latest); }
 		if (messages) { showCartMessage(messages); }
+		if (pendingCheckoutUrl) {
+			var hasItems = latest
+				? latest.items.length > 0 && latest.cartPage && latest.cartPage.isEmpty !== true
+				: !!document.querySelector("body.woocommerce-cart .cart_totals");
+			finishPendingCheckoutNavigation(applied && !messages && hasItems);
+		}
 	}
 
 	function finishMutation(state) {
@@ -739,6 +811,18 @@ function jluxeHaptic() {
 	if (window.jQuery) {
 		window.jQuery(document.body).on("updated_wc_div", function () { seedConfirmedQuantities(document); });
 	}
+
+	document.addEventListener("click", function (event) {
+		if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		var link = event.target.closest && event.target.closest("body.woocommerce-cart .jluxe-checkout-btn-wrap .checkout-button[href]");
+		if (!link || (link.target && link.target !== "_self") || !hasPendingCartMutations()) return;
+		try {
+			if (new URL(link.href, window.location.href).origin !== window.location.origin) return;
+		} catch (error) { return; }
+		event.preventDefault();
+		pendingCheckoutUrl = link.href;
+		setPendingCheckoutNavigationBusy(link);
+	});
 
 	document.addEventListener("change", function (event) {
 		if (isCartQuantityInput(event.target)) { scheduleQuantity(event.target, false); }
@@ -1127,7 +1211,7 @@ function jluxeBindClassicVariationGallery(form) {
 
 	var firstThumb = gallery.querySelector("[data-cp3-thumb]");
 	var firstThumbImage = firstThumb && firstThumb.querySelector("img");
-	var imageAttributes = ["src", "srcset", "sizes", "width", "height", "alt"];
+	var imageAttributes = ["src", "srcset", "sizes", "width", "height", "alt", "data-full"];
 	var thumbAttributes = ["data-full"];
 	var thumbImageAttributes = ["src", "srcset", "sizes", "alt"];
 	var modalAttributes = ["data-src", "data-srcset", "data-sizes", "src", "srcset", "sizes", "alt"];
@@ -1183,7 +1267,7 @@ function jluxeBindClassicVariationGallery(form) {
 			return;
 		}
 		thumbs.forEach(function (thumb, fallbackIndex) {
-			var rawIndex = thumb.getAttribute("data-reference-gallery-index") || thumb.getAttribute("data-jluxe-gallery-open");
+			var rawIndex = thumb.getAttribute("data-reference-gallery-index") || thumb.getAttribute("data-cp3-thumb-index");
 			var thumbIndex = parseInt(rawIndex, 10);
 			if (isNaN(thumbIndex)) { thumbIndex = fallbackIndex; }
 			var selected = thumbIndex === activeIndex;
@@ -1228,28 +1312,27 @@ function jluxeBindClassicVariationGallery(form) {
 		setOrRemove(mainImage, "width", image.src_w);
 		setOrRemove(mainImage, "height", image.src_h);
 		setOrRemove(mainImage, "alt", image.alt || original.main.alt || "");
+		setOrRemove(mainImage, "data-full", fullSrc);
 		updateMainImageLoadedState(previousSource);
 
 		if (firstThumb) {
 			setOrRemove(firstThumb, "data-full", fullSrc);
 		}
 		if (firstThumbImage) {
-			setOrRemove(firstThumbImage, "src", image.gallery_thumbnail_src || image.thumb_src || image.src);
-			// The parent's srcset can otherwise win over the selected variation's thumbnail.
-			firstThumbImage.removeAttribute("srcset");
-			firstThumbImage.removeAttribute("sizes");
+			setOrRemove(firstThumbImage, "src", image.thumb_src || image.gallery_thumbnail_src || image.src);
+			if (image.srcset) { setOrRemove(firstThumbImage, "srcset", image.srcset); setOrRemove(firstThumbImage, "sizes", "96px"); } else { firstThumbImage.removeAttribute("srcset"); firstThumbImage.removeAttribute("sizes"); }
 		}
 
 		setOrRemove(modalImage, "data-src", fullSrc);
-		setOrRemove(modalImage, "data-srcset", image.srcset);
-		setOrRemove(modalImage, "data-sizes", image.sizes);
+		setOrRemove(modalImage, "data-srcset", "");
+		setOrRemove(modalImage, "data-sizes", "95vw");
 		setOrRemove(modalImage, "alt", image.alt || original.modal.alt || "");
 		// showImage() lazy-loads from data-src, but keep an already-open/loaded
 		// first slide in sync as well, without eagerly loading an unopened modal.
 		if (modalImage.hasAttribute("src")) {
 			setOrRemove(modalImage, "src", fullSrc);
-			setOrRemove(modalImage, "srcset", image.srcset);
-			setOrRemove(modalImage, "sizes", image.sizes);
+			modalImage.removeAttribute("srcset");
+			setOrRemove(modalImage, "sizes", "95vw");
 		}
 		selectFirstGalleryImage();
 	}
@@ -1542,6 +1625,10 @@ function jluxeSyncVariationAvailability(form) {
 	var raw = form.getAttribute("data-product_variations") || "[]";
 	var variations;
 	try { variations = JSON.parse(raw) || []; } catch (e) { variations = []; }
+	var hideOutOfStock = form.getAttribute("data-jluxe-hide-oos-variations") === "1";
+	if (hideOutOfStock && (!Array.isArray(variations) || !variations.length)) {
+		try { variations = JSON.parse(form.getAttribute("data-jluxe-stock-variations") || "[]") || []; } catch (e) { variations = []; }
+	}
 	if (!Array.isArray(variations) || !variations.length) { return; }
 
 	/* R68: کلیدِ ویژگی در data-product_variations و name ی select هر دو
@@ -1581,6 +1668,7 @@ function jluxeSyncVariationAvailability(form) {
 			});
 			optionValues[select.name + "|" + opt.value] = selectable;
 			opt.disabled = !selectable;
+			if (hideOutOfStock) { opt.hidden = !selectable; }
 		});
 		optionValuesBySelect[select.name] = optionValues;
 
@@ -1596,6 +1684,7 @@ function jluxeSyncVariationAvailability(form) {
 				=== true فقط وقتی واقعاً موجود است. */
 				var selectable = optionValues[select.name + "|" + value] === true;
 				btn.disabled = !selectable;
+				if (hideOutOfStock) { btn.hidden = !selectable; }
 				btn.classList.toggle("jluxe-swatch-disabled", !selectable);
 				if (!selectable) { btn.removeAttribute("data-active"); }
 			});
@@ -1617,6 +1706,7 @@ function jluxeSyncVariationAvailability(form) {
 			var value = pill.getAttribute("data-value") || "";
 			var selectable = optionValues[select.name + "|" + value] === true;
 			pill.disabled = !selectable;
+			if (hideOutOfStock) { pill.hidden = !selectable; }
 			pill.setAttribute("aria-disabled", selectable ? "false" : "true");
 			pill.classList.toggle("is-disabled", !selectable);
 			pill.title = pill.textContent.trim() + (selectable ? "" : " (ناموجود)");
@@ -2127,7 +2217,8 @@ function jluxeEnhanceShopSort(root) {
 	var checkoutCopy = locationSettings.cartCheckout && locationSettings.cartCheckout.copy || {};
 	var cacheVersion = "jluxe-checkout-city-options:v1:";
 	var locationMapVersion = String(locationSettings.locationDataVersion || "1");
-	var locationMapStorageKey = "jluxe-location-map:v" + encodeURIComponent(locationMapVersion);
+	var locationMapStoragePrefix = "jluxe_loc_v_";
+	var locationMapStorageKey = locationMapStoragePrefix + locationMapVersion;
 	var locationDataUrl = String(locationSettings.locationDataUrl || "");
 	var cityCache = Object.create(null);
 	var pwsCityMaps = Object.create(null);
@@ -2171,16 +2262,26 @@ function jluxeEnhanceShopSort(root) {
 	}
 	try {
 		var cachedLocationMap = JSON.parse(window.localStorage.getItem(locationMapStorageKey) || "null");
-		if (cachedLocationMap && cachedLocationMap.version === locationMapVersion) installLocationMap(cachedLocationMap.cities);
-	} catch (error) { /* localStorage can be disabled or full. */ }
+		if (cachedLocationMap && installLocationMap(cachedLocationMap)) {
+			locationMapLoaded = true;
+		}
+	} catch (error) { /* localStorage can be disabled, unavailable in Safari private mode, or full. */ }
+	function cacheLocationMap(data) {
+		try {
+			var storage = window.localStorage;
+			for (var index = storage.length - 1; index >= 0; index -= 1) {
+				var key = storage.key(index);
+				if (key && key.indexOf(locationMapStoragePrefix) === 0 && key !== locationMapStorageKey) storage.removeItem(key);
+			}
+			storage.setItem(locationMapStorageKey, JSON.stringify(data));
+		} catch (error) { /* Keep the in-memory map when browser storage is unavailable. */ }
+	}
 	function preloadLocationMap() {
 		if (!locationDataUrl || locationMapPromise || locationMapLoaded) return locationMapPromise || Promise.resolve(cities);
 		locationMapPromise = window.fetch(locationDataUrl, { credentials: "same-origin", cache: "force-cache" })
 			.then(function (response) { if (!response.ok) throw new Error("Location data unavailable"); return response.json(); })
 			.then(function (data) {
-				if (installLocationMap(data)) {
-					try { window.localStorage.setItem(locationMapStorageKey, JSON.stringify({ version: locationMapVersion, cities: data })); } catch (error) { /* Keep the in-memory map. */ }
-				}
+				if (installLocationMap(data)) cacheLocationMap(data);
 				return cities;
 			})
 			.catch(function () { locationMapPromise = null; return cities; });
@@ -2239,6 +2340,36 @@ function jluxeEnhanceShopSort(root) {
 		var preservePosted = !!(stateSelect.hasAttribute("data-jluxe-preserve-checkout-location") || citySelect.hasAttribute("data-jluxe-preserve-checkout-location"));
 		var provinceCodesByName = provinceCodeByName;
 		function province() { return String(stateSelect.value || "").trim().toUpperCase(); }
+		var lastTrackedProvince = province();
+		var stateAwaitingCitySelection = false;
+		var applyingSavedLocation = false;
+		function installCheckoutUpdateGate() {
+			if (!checkoutForm || !window.jQuery || checkoutForm._jluxeProvinceCityGate) return;
+			checkoutForm._jluxeProvinceCityGate = true;
+			// WooCommerce keeps its checkout form object private. Gate the public
+			// event before wc-checkout's ready handler can start update_order_review.
+			window.jQuery(document.body).on("update_checkout.jluxeProvinceCityGate", function (event) {
+				if (applyingSavedLocation || (stateAwaitingCitySelection && !captureCity())) {
+					event.stopImmediatePropagation();
+					event.stopPropagation();
+				}
+			});
+		}
+		stateSelect.addEventListener("change", function () {
+			var nextProvince = province();
+			if (nextProvince !== lastTrackedProvince) {
+				lastTrackedProvince = nextProvince;
+				stateAwaitingCitySelection = !!nextProvince;
+			}
+		}, true);
+		citySelect.addEventListener("change", function (event) {
+			if (stateAwaitingCitySelection && event.isTrusted && captureCity()) stateAwaitingCitySelection = false;
+		}, true);
+		installCheckoutUpdateGate();
+		if (window.jQuery) {
+			window.jQuery(document.body).on("init_checkout.jluxeProvinceCityGate", installCheckoutUpdateGate);
+			window.jQuery(installCheckoutUpdateGate);
+		}
 		function isNumericProvince(code) { return /^\d+$/.test(String(code || "").trim()); }
 		function provinceMapKey(code) {
 			var settings = window.JLuxeThemeSettings || {};
@@ -2264,7 +2395,8 @@ function jluxeEnhanceShopSort(root) {
 			try { select.dispatchEvent(new Event("change", { bubbles: true })); } catch (error) { /* Keep the native value. */ }
 		}
 		function dispatchCityChange() {
-			if (window.jQuery) window.jQuery(citySelect).trigger("change");
+			// A native bubbling event reaches both native listeners and jQuery's
+			// delegated handlers; dispatching both forms used to refresh checkout twice.
 			dispatchChange(citySelect);
 		}
 		function triggerProviderCityLoad() {
@@ -2530,9 +2662,9 @@ function jluxeEnhanceShopSort(root) {
 		}, true);
 		document.addEventListener("pointerdown", onSearchInteraction, true);
 		document.addEventListener("click", onSearchInteraction, true);
-		document.addEventListener("touchstart", onSearchInteraction, true);
+		document.addEventListener("touchstart", onSearchInteraction, { capture: true, passive: true });
 		document.addEventListener("pointerdown", markExplicitStateInteraction, true);
-		document.addEventListener("touchstart", markExplicitStateInteraction, true);
+		document.addEventListener("touchstart", markExplicitStateInteraction, { capture: true, passive: true });
 		document.addEventListener("click", markExplicitStateInteraction, true);
 		function setDisabled(disabled) {
 			citySelect.disabled = !!disabled;
@@ -3093,6 +3225,7 @@ function jluxeEnhanceShopSort(root) {
 					setDisabled(false);
 					lastKnownCity = captureCity();
 					observedCityValue = String(citySelect.value || "");
+					stateAwaitingCitySelection = false;
 				}
 				refreshSelect(select);
 				if (kind === "city") dispatchCityChange();
@@ -3112,13 +3245,20 @@ function jluxeEnhanceShopSort(root) {
 			});
 			locationPickerRefresh = refreshButtons;
 			refreshButtons();
-			var observer = window.MutationObserver ? new MutationObserver(function () {
-				refreshButtons();
-				if (!layer.hidden) { pickerOptions = fieldOptions(activeKind === "state" ? stateSelect : citySelect, activeKind); renderOptions(); }
-			}) : null;
+			var pickerRefreshFrame = null;
+			var schedulePickerMutationRefresh = function () {
+				if (pickerRefreshFrame !== null) return;
+				var requestFrame = window.requestAnimationFrame || function (callback) { return window.setTimeout(callback, 16); };
+				pickerRefreshFrame = requestFrame(function () {
+					pickerRefreshFrame = null;
+					refreshButtons();
+					if (!layer.hidden) { pickerOptions = fieldOptions(activeKind === "state" ? stateSelect : citySelect, activeKind); renderOptions(); }
+				});
+			};
+			var observer = window.MutationObserver ? new MutationObserver(schedulePickerMutationRefresh) : null;
 			if (observer) {
-				observer.observe(stateSelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
-				observer.observe(citySelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+				observer.observe(stateSelect, { childList: true, attributes: true });
+				observer.observe(citySelect, { childList: true, attributes: true });
 			}
 			return {
 				refresh: refreshButtons,
@@ -3130,7 +3270,9 @@ function jluxeEnhanceShopSort(root) {
 					if (!stateMatch && (stateValue || stateName)) stateMatch = addOption(stateSelect, stateValue || stateName, stateName || stateValue);
 					var cityValue = String(location.city == null ? "" : location.city).trim();
 					var cityName = String(location.cityName == null ? "" : location.cityName).trim();
+					var stateValueBefore = String(stateSelect.value || "");
 					var cityValueBefore = String(citySelect.value || "");
+					applyingSavedLocation = true;
 					stateExplicitlyChosen = true;
 					explicitStateInteractionPending = false;
 					savedCityAwaiting = { province: stateMatch ? String(stateMatch.value).toUpperCase() : "", city: cityValue, cityName: cityName };
@@ -3164,11 +3306,18 @@ function jluxeEnhanceShopSort(root) {
 					renderedSignature = provinceCities(completedProvince).join("\u0000");
 							externalAwaiting = null;
 				}
-				refreshSelect(stateSelect);
+					refreshSelect(stateSelect);
 					refreshSelect(citySelect);
 					refreshButtons();
-					if (window.jQuery) window.jQuery(document.body).trigger("update_checkout");
-					else document.body.dispatchEvent(new CustomEvent("update_checkout", { bubbles: true }));
+					applyingSavedLocation = false;
+					var locationChanged = stateValueBefore !== String(stateSelect.value || "") || cityValueBefore !== String(citySelect.value || "");
+					if (stateMatch && cityMatch && locationChanged) {
+						// Suppressed intermediate state/city events are replaced by one
+						// refresh only after the saved pair is fully settled.
+						stateAwaitingCitySelection = false;
+						if (window.jQuery) window.jQuery(document.body).trigger("update_checkout");
+						else document.body.dispatchEvent(new CustomEvent("update_checkout", { bubbles: true }));
+					}
 					return !!(stateMatch && (cityMatch || !cityValue));
 				},
 			};
@@ -3284,12 +3433,19 @@ function jluxeEnhanceShopSort(root) {
 			});
 		}
 		if (window.MutationObserver) {
-			var cityObserver = new MutationObserver(function () {
-				syncExternalOptions();
-				restoreSavedCityWhenReady();
-				if (locationPickerRefresh) locationPickerRefresh();
-			});
-			cityObserver.observe(citySelect, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+			var cityObserverFrame = null;
+			var scheduleCityMutationRefresh = function () {
+				if (cityObserverFrame !== null) return;
+				var requestFrame = window.requestAnimationFrame || function (callback) { return window.setTimeout(callback, 16); };
+				cityObserverFrame = requestFrame(function () {
+					cityObserverFrame = null;
+					syncExternalOptions();
+					restoreSavedCityWhenReady();
+					if (locationPickerRefresh) locationPickerRefresh();
+				});
+			};
+			var cityObserver = new MutationObserver(scheduleCityMutationRefresh);
+			cityObserver.observe(citySelect, { childList: true, attributes: true });
 		}
 		locationMapListeners.push(function () {
 			if (province()) syncProvince("valid", lastKnownCity || captureCity());
@@ -3384,30 +3540,9 @@ function jluxeEnhanceShopSort(root) {
 		card.removeAttribute("data-thumbs-active");
 	});
 
-	// لمس طولانی (موبایل، بدون :hover) برای باز کردن ردیف تامبنیل.
-	var jluxePressTimer = null;
-	document.addEventListener(
-		"touchstart",
-		function (event) {
-			var card = getCard(event.target);
-			if (!card || !card.querySelector("[data-jluxe-card-thumbs]")) {
-				return;
-			}
-			jluxePressTimer = setTimeout(function () {
-				card.setAttribute("data-thumbs-active", "");
-			}, 450);
-		},
-		{ passive: true }
-	);
-	["touchend", "touchmove", "touchcancel"].forEach(function (evt) {
-		document.addEventListener(
-			evt,
-			function () {
-				clearTimeout(jluxePressTimer);
-			},
-			{ passive: true }
-		);
-	});
+	// Preview thumbnails are deliberately desktop-hover only. On touch devices the
+	// row is hidden by CSS, so no touch timer can steal the first product-card tap.
+
 })();
 
 /**
@@ -3464,6 +3599,21 @@ function jluxeEnhanceShopSort(root) {
 	}
 
 	var cartFeedbackRevision = 0;
+	["jluxe:open-cart", "jluxe:open-categories"].forEach(function (eventName) {
+		window.addEventListener(eventName, function () {
+			// Invalidate any deferred auto-open and stop a visible sheet's timer
+			// before the drawer interaction begins. A commit already in flight is
+			// allowed to finish, but its sheet cannot dismiss itself underneath.
+			cartFeedbackRevision++;
+			var current = document.querySelector("[data-jluxe-suggested-modal]");
+			if (current && typeof current._jluxeClearSuggestedAutoCloseTimer === "function") {
+				current._jluxeClearSuggestedAutoCloseTimer();
+			}
+			if (current && !current.classList.contains("hidden") && typeof window.jluxeCloseSuggestedProductsModal === "function") {
+				window.jluxeCloseSuggestedProductsModal();
+			}
+		});
+	});
 
 	function isConnectedElement(element) {
 		if (!element) { return false; }
@@ -3576,10 +3726,13 @@ function jluxeEnhanceShopSort(root) {
 	}
 
 	function shouldAutoOpenSuggestions(button) {
-		// A product-card plus is a quick action in the product grid. On mobile
-		// the suggested-products sheet would cover the fixed navigation and
-		// trap focus, making the menu feel dead immediately after the add.
-		return !(window.innerWidth < 768 && button && button.classList && button.classList.contains("jluxe-product-card-cta"));
+		// Suggestions belong only to the single-product purchase flow. Loop/card
+		// additions never open a blocking sheet, regardless of viewport width.
+		if (!document.body || !document.body.classList.contains("single-product")) { return false; }
+		if (!button) { return false; }
+		var suggestedFlow = button.closest && button.closest("[data-jluxe-suggested-modal], [data-jluxe-from-suggested='1']");
+		var primaryForm = button.closest && button.closest("form.cart");
+		return !!(suggestedFlow || (primaryForm && !button.closest(".jluxe-variant-modal")));
 	}
 
 	function mountAndOpenSuggestedModal(html, revision, sourceButton, queueError) {
@@ -3612,11 +3765,13 @@ function jluxeEnhanceShopSort(root) {
 			}
 			return;
 		}
+		var isSinglePrimaryAdd = !!(document.body && document.body.classList.contains("single-product") && sourceButton && sourceButton.closest && sourceButton.closest("form.cart") && !sourceButton.closest(".jluxe-variant-modal"));
 		var body = new URLSearchParams({
 			action: "jluxe_cart",
 			nonce: cart.nonce,
 			op: "get",
 			product_id: String(productId),
+			include_suggested: isSinglePrimaryAdd ? "1" : "0",
 		});
 		window.jluxeCartPost(cart.ajaxUrl, body, cart).then(function (response) {
 			if (revision !== cartFeedbackRevision) { return; }
@@ -4266,7 +4421,12 @@ function jluxeEnhanceShopSort(root) {
 
 		window.jluxeOpenSuggestedProductsModal = function () {
 			var wasHidden = modal.classList.contains("hidden");
-			if (wasHidden) { previousBodyOverflow = document.body.style.overflow; }
+			if (wasHidden) {
+				previousBodyOverflow = document.body.style.overflow;
+				if (!document.documentElement.hasAttribute("data-jluxe-mobile-drawer") && typeof document.body._jluxeModalPreviousOverflow !== "string") {
+					document.body._jluxeModalPreviousOverflow = previousBodyOverflow;
+				}
+			}
 			modal.classList.remove("hidden");
 			modal.setAttribute("aria-hidden", "false");
 			document.body.style.overflow = "hidden";
@@ -4290,6 +4450,7 @@ function jluxeEnhanceShopSort(root) {
 			modal.setAttribute("aria-hidden", "true");
 			var drawerStillOpen = document.documentElement && document.documentElement.hasAttribute("data-jluxe-mobile-drawer");
 			document.body.style.overflow = drawerStillOpen ? "hidden" : previousBodyOverflow;
+			if (!drawerStillOpen) { delete document.body._jluxeModalPreviousOverflow; }
 			if (releaseDialogFocus) { releaseDialogFocus(); releaseDialogFocus = null; }
 			if (window.jluxeCloseSuggestedProductsModal === closeSuggestedProductsModal) {
 				window.jluxeCloseSuggestedProductsModal = null;
@@ -4488,6 +4649,7 @@ function jluxeEnhanceShopSort(root) {
 			Object.keys(fields).forEach(function (key) { body.set(key, fields[key]); });
 			var contextId = modal.getAttribute("data-pa-context");
 			if (contextId) { body.set("pa_context_id", contextId); }
+			body.set("include_suggested", document.body.classList.contains("single-product") ? "1" : "0");
 			return window.jluxeCartPost(cartCfg.ajaxUrl, body, cartCfg);
 		}
 
@@ -4826,6 +4988,7 @@ function jluxeEnhanceShopSort(root) {
 		formData.set("action", "jluxe_cart");
 		formData.set("nonce", cartCfg.nonce);
 		formData.set("op", "add");
+		formData.set("include_suggested", "0");
 		formData.set("product_id", (button && button.value) || form.dataset.product_id || "");
 
 		var operation = window.jluxeBeginProductAdd(form, button, formData);
@@ -4894,6 +5057,8 @@ function jluxeEnhanceShopSort(root) {
 	var pickerProductId = "";
 	var pickerTriggerEl = null;
 	var pickerUncertaintyMessage = "";
+	var pickerGeneration = 0;
+	var pickerInterruptedByDrawer = false;
 
 	function closeModal() {
 		if (pickerAddInProgress) { return; }
@@ -4903,7 +5068,9 @@ function jluxeEnhanceShopSort(root) {
 		if (releaseDialogFocus) { releaseDialogFocus(); releaseDialogFocus = null; }
 		modalRoot.remove();
 		modalRoot = null;
-		document.body.style.overflow = pickerPreviousOverflow;
+		var drawerStillOpen = document.documentElement && document.documentElement.hasAttribute("data-jluxe-mobile-drawer");
+		document.body.style.overflow = drawerStillOpen ? "hidden" : pickerPreviousOverflow;
+		if (!drawerStillOpen) { delete document.body._jluxeModalPreviousOverflow; }
 		if (!pickerFromSuggested && lastFocused && lastFocused.focus) {
 			lastFocused.focus();
 		}
@@ -4923,6 +5090,17 @@ function jluxeEnhanceShopSort(root) {
 		pickerTriggerEl = null;
 		pickerUncertaintyMessage = "";
 	}
+
+	["jluxe:open-cart", "jluxe:open-categories"].forEach(function (eventName) {
+		window.addEventListener(eventName, function () {
+			// Invalidate delayed picker/recommendation opens on drawer navigation.
+			pickerInterruptedByDrawer = true;
+			pickerGeneration++;
+			// The drawer sits above this picker. If no mutation is underway, remove
+			// the picker now so a pending fetch cannot mount into a stale dialog.
+			if (modalRoot && !pickerAddInProgress) { closeModal(); }
+		});
+	});
 
 	function openModal(productId, triggerEl) {
 		var cart = window.JLuxeThemeSettings && window.JLuxeThemeSettings.cart;
@@ -4949,6 +5127,8 @@ function jluxeEnhanceShopSort(root) {
 		pickerUncertaintyMessage = triggerEl && triggerEl.getAttribute("data-jluxe-add-uncertain") === "1"
 			? (triggerEl.getAttribute("data-jluxe-add-uncertain-message") || "وضعیتِ افزودنِ قبلی مشخص نیست؛ پیش از تلاشِ دوباره، سبد را بررسی کنید.")
 			: "";
+		var requestedGeneration = ++pickerGeneration;
+		pickerInterruptedByDrawer = false;
 		if (pickerFromSuggested) {
 			var suggestedSource = triggerEl.closest("[data-jluxe-suggested-modal]");
 			pickerSuggestedContext = suggestedSource.getAttribute("data-pa-context") || "";
@@ -4969,12 +5149,18 @@ function jluxeEnhanceShopSort(root) {
 			'<button type="button" class="jluxe-variant-modal-close" aria-label="بستن">' +
 			'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>' +
 			"</button>" +
-			'<div class="jluxe-variant-modal-head"></div>' +
 			'<div class="jluxe-variant-modal-body"><div class="jluxe-variant-modal-loading">در حال بارگذاری...</div></div>' +
 			"</div>";
+		var modalHeader = document.createElement("div");
+		modalHeader.className = "jluxe-variant-modal-head";
+		var modalBody = modalRoot.querySelector(".jluxe-variant-modal-body");
+		if (modalBody && modalBody.parentNode) { modalBody.parentNode.insertBefore(modalHeader, modalBody); }
 		document.body.appendChild(modalRoot);
 		releaseDialogFocus = JLuxeStorefrontUtils.activateDialog(modalRoot.querySelector("[role=dialog]"), closeModal);
 		pickerPreviousOverflow = document.body.style.overflow;
+		if (!document.documentElement.hasAttribute("data-jluxe-mobile-drawer") && typeof document.body._jluxeModalPreviousOverflow !== "string") {
+			document.body._jluxeModalPreviousOverflow = pickerPreviousOverflow;
+		}
 		document.body.style.overflow = "hidden";
 
 		modalRoot.addEventListener("click", function (event) {
@@ -4987,7 +5173,7 @@ function jluxeEnhanceShopSort(root) {
 		var body = new URLSearchParams({ action: "jluxe_variation_picker", nonce: cart.nonce, product_id: String(productId) });
 		window.jluxeCartPost(cart.ajaxUrl, body, cart)
 			.then(function (response) {
-				if (!modalRoot || modalRoot !== requestedModal) {
+				if (!modalRoot || modalRoot !== requestedModal || requestedGeneration !== pickerGeneration) {
 					return;
 				}
 				if (!response.success) {
@@ -4996,9 +5182,20 @@ function jluxeEnhanceShopSort(root) {
 					return;
 				}
 				var data = response.data;
-				modalRoot.querySelector(".jluxe-variant-modal-head").innerHTML =
-					'<img src="' + data.image + '" alt="" class="jluxe-variant-modal-img" />' +
-					'<a href="' + data.url + '" class="jluxe-variant-modal-title">' + data.name + "</a>";
+				var modalHead = modalRoot.querySelector(".jluxe-variant-modal-head");
+				if (modalHead) {
+					while (modalHead.firstChild) { modalHead.removeChild(modalHead.firstChild); }
+					var productImage = document.createElement("img");
+					productImage.className = "jluxe-variant-modal-img";
+					productImage.alt = "";
+					productImage.src = String(data.image || "");
+					var productTitle = document.createElement("a");
+					productTitle.className = "jluxe-variant-modal-title";
+					productTitle.href = String(data.url || "#");
+					productTitle.textContent = String(data.name || "");
+					modalHead.appendChild(productImage);
+					modalHead.appendChild(productTitle);
+				}
 				var pickerBody = modalRoot.querySelector(".jluxe-variant-modal-body");
 				pickerBody.innerHTML = data.html;
 				if (pickerUncertaintyMessage) {
@@ -5079,6 +5276,7 @@ function jluxeEnhanceShopSort(root) {
 		formData.set("action", "jluxe_cart");
 		formData.set("nonce", cart.nonce);
 		formData.set("op", "add");
+		formData.set("include_suggested", pickerFromSuggested && document.body.classList.contains("single-product") ? "1" : "0");
 		formData.set("product_id", form.dataset.product_id || "");
 		if (pickerFromSuggested && pickerSuggestedContext) {
 			formData.set("pa_context_id", pickerSuggestedContext);
@@ -5159,7 +5357,7 @@ function jluxeEnhanceShopSort(root) {
 					if (typeof window.jluxeCommitSuggestedSelection === "function") {
 						window.jluxeCommitSuggestedSelection(suggestedModal, {
 							source: "variation",
-							openOnStart: true,
+							openOnStart: !pickerInterruptedByDrawer,
 							removeOnSuccess: true,
 							removeWhenEmpty: true,
 						});
@@ -5789,6 +5987,8 @@ function jluxeEnhanceShopSort(root) {
 	}
 	var stickyAddButton = document.querySelector("[data-jluxe-sticky-add]");
 	var mobileAddButton = document.querySelector("[data-jluxe-mobile-bar-add]");
+	var mobileOutButton = document.querySelector("[data-jluxe-mobile-bar-out]");
+	var initialOut = !!(mobileOutButton && !mobileOutButton.hidden);
 	if (!priceSlots.length && !stockSlots.length && !stickyAddButton && !mobileAddButton) {
 		return;
 	}
@@ -5812,9 +6012,15 @@ function jluxeEnhanceShopSort(root) {
 		}
 	}
 
-	function setAddState(ready) {
+	function setAddState(ready, unavailable) {
 		setVariationButton(stickyAddButton, "[data-jluxe-sticky-label]", ready, true);
 		setVariationButton(mobileAddButton, "[data-jluxe-mobile-bar-add-label]", ready, false);
+		if (mobileAddButton && typeof unavailable === "boolean") {
+			mobileAddButton.hidden = unavailable;
+		}
+		if (mobileOutButton && typeof unavailable === "boolean") {
+			mobileOutButton.hidden = !unavailable;
+		}
 	}
 
 	function resetPrices() {
@@ -5824,10 +6030,21 @@ function jluxeEnhanceShopSort(root) {
 		});
 	}
 
+	function hasVisibleOutMarker(stockSlot) {
+		if (stockSlot.hasAttribute("data-jluxe-mobile-bar-stock")) {
+			return !!mobileOutButton && !mobileOutButton.hidden;
+		}
+		var stickyCta = stockSlot.closest("[data-jluxe-sticky-cta]");
+		var stickyOut = stickyCta && stickyCta.querySelector(".jluxe-sticky-cta-out");
+		return !!stickyOut && !stickyOut.hidden;
+	}
+
 	function setStockStatus(label, state) {
 		for (var stockIndex = 0; stockIndex < stockSlots.length; stockIndex++) {
-			stockSlots[stockIndex].textContent = label;
-			stockSlots[stockIndex].setAttribute("data-jluxe-stock-state", state);
+			var stockSlot = stockSlots[stockIndex];
+			stockSlot.textContent = label;
+			stockSlot.setAttribute("data-jluxe-stock-state", state);
+			stockSlot.hidden = state === "out-of-stock" && hasVisibleOutMarker(stockSlot);
 		}
 	}
 
@@ -5842,6 +6059,7 @@ function jluxeEnhanceShopSort(root) {
 			if (placeholderState !== null) {
 				stockSlot.setAttribute("data-jluxe-stock-state", placeholderState);
 			}
+			stockSlot.hidden = stockSlot.getAttribute("data-jluxe-stock-placeholder-hidden") === "1";
 		}
 	}
 
@@ -5866,10 +6084,11 @@ function jluxeEnhanceShopSort(root) {
 	}
 
 	$form.on("found_variation", function (event, variation) {
+		var purchasable = isPurchasableVariation(variation);
+		setAddState(purchasable, !purchasable);
 		updateStockStatus(variation);
-		if (!isPurchasableVariation(variation)) {
+		if (!purchasable) {
 			resetPrices();
-			setAddState(false);
 			return;
 		}
 		var priceHtml = typeof variation.price_html === "string" ? variation.price_html : "";
@@ -5878,12 +6097,12 @@ function jluxeEnhanceShopSort(root) {
 				slot.innerHTML = priceHtml;
 			});
 		}
-		setAddState(true);
+		setAddState(true, false);
 	});
 	$form.on("reset_data hide_variation", function () {
 		resetPrices();
 		resetStockStatus();
-		setAddState(false);
+		setAddState(false, initialOut);
 	});
 
 	var selectedVariationId = parseInt($form.find("input.variation_id").val(), 10);
@@ -5899,10 +6118,11 @@ function jluxeEnhanceShopSort(root) {
 			}
 		}
 		if (selectedVariation) {
+			var selectedVariationPurchasable = isPurchasableVariation(selectedVariation);
+			setAddState(selectedVariationPurchasable, !selectedVariationPurchasable);
 			updateStockStatus(selectedVariation);
-			setAddState(isPurchasableVariation(selectedVariation));
 		} else {
-			setAddState(true);
+			setAddState(true, false);
 		}
 	}
 })(window.jQuery);
@@ -5944,50 +6164,32 @@ function jluxeEnhanceShopSort(root) {
 /* @jluxe-bundle:product:end */
 /* @jluxe-bundle:cart-checkout:start */
 
-/** Keep postcode optional in every checkout state and expose the postal-shipping guidance. */
+/** Keep postcode optional in every checkout state without replacing field copy. */
 (function () {
 	var form = document.querySelector("form.checkout");
 	if (!form) return;
 
-	function keepPostcodeGuidance(input) {
+	function keepPostcodeOptional(input) {
 		if (!input) return;
 		input.required = false;
-		input.removeAttribute("required");
 		input.removeAttribute("aria-required");
-		input.setAttribute("placeholder", "برای ارسال پستی کد پستی الزامی می‌باشد");
 		var row = input.closest(".form-row");
 		if (!row) return;
 		row.classList.remove("validate-required", "woocommerce-invalid", "woocommerce-invalid-required-field");
 		row.classList.add("validate-optional");
-		var label = row.querySelector("label");
-		if (!label) return;
-		var requiredMarker = label.querySelector(".required");
-		if (requiredMarker) requiredMarker.remove();
-		var optionalMarker = label.querySelector(".optional");
-		var guidance = "برای ارسال پستی کد پستی الزامی می‌باشد";
-		if (label.textContent.indexOf(guidance) !== -1) {
-			if (optionalMarker) optionalMarker.remove();
-		} else {
-			if (!optionalMarker) {
-				optionalMarker = document.createElement("span");
-				optionalMarker.className = "optional";
-				label.appendChild(optionalMarker);
-			}
-			optionalMarker.textContent = " (اختیاری — " + guidance + ")";
-		}
 	}
 
-	function updatePostcodeGuidance() {
-		keepPostcodeGuidance(form.querySelector('input[name="billing_postcode"]'));
-		keepPostcodeGuidance(form.querySelector('input[name="shipping_postcode"]'));
+	function updatePostcodeOptionality() {
+		keepPostcodeOptional(form.querySelector('input[name="billing_postcode"]'));
+		keepPostcodeOptional(form.querySelector('input[name="shipping_postcode"]'));
 	}
 
-	document.addEventListener("change", updatePostcodeGuidance, true);
+	document.addEventListener("change", updatePostcodeOptionality, true);
 	if (window.jQuery) {
-		window.jQuery(document.body).on("updated_checkout", updatePostcodeGuidance);
-		window.jQuery(document.body).on("jluxe:shipping-restored", updatePostcodeGuidance);
+		window.jQuery(document.body).on("updated_checkout", updatePostcodeOptionality);
+		window.jQuery(document.body).on("jluxe:shipping-restored", updatePostcodeOptionality);
 	}
-	updatePostcodeGuidance();
+	updatePostcodeOptionality();
 })();
 
 /**
@@ -6246,29 +6448,11 @@ function jluxeEnhanceShopSort(root) {
 })();
 
 /**
- * گیت‌کردنِ واقعیِ مرحله‌ی «روش پرداخت» توی چک‌اوت (woocommerce/checkout/
- * form-checkout.php + inc/woocommerce.php: jluxe_render_checkout_stepper).
- *
- * طبقِ درخواستِ صریحِ کاربر، «اطلاعات ارسال» (فرم آدرس + انتخابِ روشِ
- * ارسال) و «نحوه پرداخت» (انتخابِ درگاه) باید دو مرحله‌ی کاملاً جدا حس
- * بشن — نه این‌که با زدنِ «ادامه»، پرداخت کنارِ همون فرمِ آدرس/روشِ ارسال
- * ظاهر بشه. پس این‌جا موقعِ رفتن به مرحله‌ی پرداخت، هم #customer_details
- * (فرمِ آدرس) و هم #jluxe-shipping-section (انتخابِ روشِ ارسال) مخفی
- * می‌شن — نه فقط #payment که قبلاً تنها چیزِ مخفی‌شده بود.
- *
- * نرخ ارسال و چنددرگاهی از ابتدا پیش‌انتخاب نمی‌شوند؛ اما در حالت تک‌درگاهی،
- * یک گزینهٔ فعال باید برای WooCommerce ارسال شود و به‌صورت روشن انتخاب می‌شود.
- * انتخاب‌های صریحِ کاربر پس از تعویض fragment حفظ و پیش از ادامه اعتبارسنجی می‌شوند.
- *
- * #jluxe-shipping-section ابتدا در fragmentِ #order_review تولید می‌شود،
- * سپس پایینِ فرم آدرس قرار می‌گیرد؛ با هر AJAX ووکامرس fragment جایگزین
- * می‌شود، پس نرخ‌های ارسال و وضعیتِ مرحله را بعد از updated_checkout
- * دوباره به محل/حالتِ درست برمی‌گردانیم. دکمه‌های «ادامه»/«بازگشت» عمداً
- * بیرونِ #order_review می‌مانند تا خودِ همان AJAX پاکشان نکند.
+ * One-page checkout: preserve the stable shipping/payment controls across WooCommerce
+ * fragments, validate the complete form before submit, and show local update progress.
  */
 (function () {
 	var form = document.querySelector("form.checkout");
-	var stepper = document.querySelector(".jluxe-checkout-stepper");
 	var orderReview = document.getElementById("order_review");
 	// صفحهٔ پرداختِ سفارشِ موجود (order-pay — بازگشت از درگاه/تلاش مجدد):
 	// فرمِ پیش‌فرضِ ووکامرس (pay_for_order) هم form.checkout و هم
@@ -6279,9 +6463,6 @@ function jluxeEnhanceShopSort(root) {
 		return;
 	}
 
-	var CHECK_SVG =
-		'<svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-	var currentStep = "shipping";
 	var checkoutRefreshRequestCount = 0;
 	var checkoutRefreshPending = false;
 	var paymentFragmentState = null;
@@ -6291,51 +6472,68 @@ function jluxeEnhanceShopSort(root) {
 	// آدرسِ واقعیِ سبدِ خرید — از inc/woocommerce.php (wc_get_cart_url())
 	// localize شده؛ قبلاً از یک لینکِ داخلِ #payment خونده می‌شد که دیگه
 	// (طبقِ همین درخواست) اونجا رندر نمی‌شه.
-	var wcCartUrl = (window.jluxeWcSettings && window.jluxeWcSettings.cartUrl) || "/cart/";
-	var checkoutCopy = (window.JLuxeThemeSettings && window.JLuxeThemeSettings.cartCheckout && window.JLuxeThemeSettings.cartCheckout.copy) || {};
+	var cartCheckoutSettings = (window.JLuxeThemeSettings && window.JLuxeThemeSettings.cartCheckout) || {};
+	var checkoutCopy = cartCheckoutSettings.copy || {};
+	var hasPaymentAdjustments = cartCheckoutSettings.hasPaymentAdjustments === true;
+	var checkoutRoot = document.querySelector("[data-jluxe-checkout-root]");
+	var checkoutStepNames = ["cart", "address", "shipping", "payment"];
+	var currentCheckoutStep = checkoutRoot && checkoutRoot.getAttribute("data-jluxe-initial-step") === "cart" ? "cart" : "address";
+	var checkoutCartMutationPending = false;
+	var checkoutCartCurrentMutation = null;
+	var checkoutCartDeferredMutations = [];
+	var checkoutCartQuantityQueues = new Map();
+	var checkoutCartQuantityRequestActive = false;
+	var pendingNext = false;
+	var pendingNextTimer = null;
+	var pendingNextButton = null;
+	var postcodeMirrorActive = false;
 
 	function getCheckoutCopy(key, fallback) {
 		var value = checkoutCopy[key];
 		return typeof value === "string" && value.trim() ? value : fallback;
 	}
 
-	function setStepVisual(id, state) {
-		if (!stepper) {
-			return;
+	function clearPendingCheckoutNext() {
+		pendingNext = false;
+		if (pendingNextTimer !== null) {
+			window.clearTimeout(pendingNextTimer);
+			pendingNextTimer = null;
 		}
-		var stepEl = stepper.querySelector('[data-jluxe-step="' + id + '"]');
-		if (!stepEl) {
-			return;
+		var buttons = document.querySelectorAll("[data-jluxe-step-next-pending]");
+		Array.prototype.forEach.call(buttons, function (button) {
+			button.removeAttribute("data-jluxe-step-next-pending");
+			button.removeAttribute("aria-busy");
+			button.classList.remove("is-loading");
+		});
+		if (pendingNextButton && pendingNextButton.isConnected) {
+			pendingNextButton.removeAttribute("data-jluxe-step-next-pending");
+			pendingNextButton.removeAttribute("aria-busy");
+			pendingNextButton.classList.remove("is-loading");
 		}
-		var circle = stepEl.querySelector("[data-jluxe-step-circle]");
-		var label = stepEl.querySelector("[data-jluxe-step-label]");
-		if (!circle) {
-			return;
+		pendingNextButton = null;
+	}
+
+	function queuePendingCheckoutNext() {
+		pendingNext = true;
+		var actions = checkoutRoot && checkoutRoot.querySelector('[data-jluxe-step-actions="' + currentCheckoutStep + '"]');
+		var button = actions && actions.querySelector("[data-jluxe-step-next]");
+		if (button) {
+			button.setAttribute("data-jluxe-step-next-pending", "");
+			button.setAttribute("aria-busy", "true");
+			button.classList.add("is-loading");
+			pendingNextButton = button;
 		}
-		stepEl.setAttribute("data-jluxe-step-state", state);
-		if ("active" === state) {
-			stepEl.setAttribute("aria-current", "step");
-		} else {
-			stepEl.removeAttribute("aria-current");
-		}
-		circle.classList.remove("border-success", "bg-success", "text-white", "border-primary", "text-primary", "border-border", "text-text-muted");
-		if (label) {
-			label.classList.remove("font-medium", "text-foreground", "text-text-muted");
-		}
-		if (state === "done") {
-			circle.classList.add("border-success", "bg-success", "text-white");
-			circle.innerHTML = CHECK_SVG;
-			if (label) { label.classList.add("text-text-muted"); }
-		} else if (state === "active") {
-			circle.classList.add("border-primary", "text-primary");
-			circle.innerHTML = '<span class="text-caption font-bold">' + circle.getAttribute("data-jluxe-step-number") + "</span>";
-			if (label) { label.classList.add("font-medium", "text-foreground"); }
-		} else {
-			circle.classList.add("border-border", "text-text-muted");
-			circle.innerHTML = '<span class="text-caption font-bold">' + circle.getAttribute("data-jluxe-step-number") + "</span>";
-			if (label) { label.classList.add("text-text-muted"); }
+		if (pendingNextTimer === null) {
+			pendingNextTimer = window.setTimeout(clearPendingCheckoutNext, 6000);
 		}
 	}
+
+	function tryRunPendingCheckoutNext() {
+		if (!pendingNext || checkoutRefreshPending || checkoutCartHasPendingMutation()) return;
+		clearPendingCheckoutNext();
+		nextCheckoutStep();
+	}
+
 
 	// Prevent a final submit while WooCommerce is recalculating shipping,
 	// taxes, coupons, or gateway-specific fees. The native Woo checkout blocks
@@ -6348,28 +6546,11 @@ function jluxeEnhanceShopSort(root) {
 	function setCheckoutRefreshPending(pending) {
 		checkoutRefreshPending = !!pending;
 		applyStepVisibility();
+		if (!checkoutRefreshPending) tryRunPendingCheckoutNext();
 	}
 
-	// WooCommerce rebuilds the order-review fragment during address/rate
-	// refreshes. Keep its live shipping radios immediately below the address
-	// fields, then place the replacement fragment there again after each refresh.
-	function placeShippingMethodsBelowAddress() {
-		var orderReviewNode = document.getElementById("order_review");
-		var shippingSection = orderReviewNode && orderReviewNode.querySelector("#jluxe-shipping-section");
-		if (!shippingSection) shippingSection = document.getElementById("jluxe-shipping-section");
-		// The previous fragment lives outside #order_review after relocation.
-		// Keep only the fresh instance WooCommerce just injected.
-		document.querySelectorAll("#jluxe-shipping-section").forEach(function (section) {
-			if (section !== shippingSection) section.remove();
-		});
-		var addressAnchor = customerDetails || document.querySelector("[data-jluxe-address-selector]");
-		if (!shippingSection || !addressAnchor || !addressAnchor.parentNode) {
-			return;
-		}
-		if (shippingSection.previousElementSibling !== addressAnchor) {
-			addressAnchor.insertAdjacentElement("afterend", shippingSection);
-		}
-	}
+	// Shipping rates are rendered in #jluxe-shipping-fragment from PHP; never move
+	// the section in response to updated_checkout. Only restore the selected value.
 
 	// #jluxe-shipping-section بازسازی‌شده در #order_review fragment هست؛
 	// #payment هم ممکن است با هر AJAX عوض شود، پس هر دو را از DOM تازه می‌خوانیم.
@@ -6391,7 +6572,33 @@ function jluxeEnhanceShopSort(root) {
 		window.jQuery(document.body).trigger("jluxe:shipping-restored");
 	}
 
+	function bindNoAdjustmentPaymentChanges() {
+		if (hasPaymentAdjustments) return;
+		var payment = document.getElementById("payment");
+		if (!payment) return;
+		payment.querySelectorAll("input.payment_method").forEach(function (radio) {
+			if (radio.dataset.jluxeNoAdjustmentChange === "1") return;
+			radio.dataset.jluxeNoAdjustmentChange = "1";
+			radio.addEventListener("change", function (event) {
+				if (!radio.checked) return;
+				selectedPaymentMethod = String(radio.value || "");
+				var marker = document.querySelector('[name="jluxe_payment_method_touched"]');
+				if (marker) marker.value = "1";
+				payment.querySelectorAll(".payment_box").forEach(function (box) {
+					var row = box.closest("li");
+					var method = row && row.querySelector("input.payment_method");
+					box.style.display = method === radio ? "block" : "none";
+				});
+				toggleError('[data-jluxe-payment-error]', false);
+				// WooCommerce delegates payment-method changes to the checkout form;
+				// with no fees/discounts, stop before that handler requests new totals.
+				event.stopPropagation();
+			});
+		});
+	}
+
 	function syncPaymentMethodSelection() {
+		bindNoAdjustmentPaymentChanges();
 		var payment = document.getElementById("payment");
 		var radios = payment ? Array.prototype.filter.call(payment.querySelectorAll("input.payment_method"), function (radio) { return !radio.disabled; }) : [];
 		var marker = document.querySelector('[name="jluxe_payment_method_touched"]');
@@ -6400,63 +6607,42 @@ function jluxeEnhanceShopSort(root) {
 			selectedPaymentMethod = null;
 			return;
 		}
-		var selected = null;
-		if (radios.length === 1) {
-			selected = radios[0];
-			selected.checked = true;
-			var onlyMethod = String(selected.value || "");
-			if (selectedPaymentMethod && selectedPaymentMethod !== onlyMethod) selectedPaymentMethod = null;
-			if (marker) marker.value = "1";
-		} else if (selectedPaymentMethod) {
-			selected = Array.prototype.find.call(radios, function (radio) { return String(radio.value) === selectedPaymentMethod; }) || null;
-			if (selected) {
-				selected.checked = true;
-				if (marker) marker.value = "1";
-			} else {
-				selectedPaymentMethod = null;
-				if (marker) marker.value = "0";
-			}
-		} else {
-			radios.forEach(function (radio) { radio.checked = false; });
-			if (marker) marker.value = "0";
-		}
+		var selected = selectedPaymentMethod
+			? Array.prototype.find.call(radios, function (radio) { return String(radio.value) === selectedPaymentMethod; })
+			: null;
+		if (!selected) selected = radios[0];
+		selectedPaymentMethod = String(selected.value || "");
 		radios.forEach(function (radio) {
+			radio.checked = radio === selected;
 			var row = radio.closest("li");
 			var box = row && row.querySelector(".payment_box");
-			if (box) box.style.display = selected === radio ? "block" : "none";
+			if (box) box.style.display = radio === selected ? "block" : "none";
 		});
+		if (marker) marker.value = "1";
 	}
 
 	function applyStepVisibility() {
-		var shippingSection = document.getElementById("jluxe-shipping-section");
+		if (checkoutRoot) updateCheckoutStepper();
+		var shippingFragment = document.getElementById("jluxe-shipping-fragment");
+		var orderTotal = document.querySelector("[data-jluxe-order-total]");
 		var payment = document.getElementById("payment");
-		// wrapper عریضِ جدیدِ روشِ پرداخت (woocommerce/checkout/form-checkout.php)
-		// — برخلافِ #payment، این با AJAX ووکامرس جایگزین نمی‌شه (فرگمنت فقط
-		// روی خودِ .woocommerce-checkout-payment عمل می‌کنه، نه wrapperِ
-		// بیرونیش)، پس همیشه قابلِ‌اعتمادتره؛ ولی هر دو رو با هم toggle
-		// می‌کنیم تا هر جا #payment از نو ساخته شد هم بلافاصله وضعیتِ درست رو
-		// داشته باشه.
-		var paymentColumn = document.getElementById("jluxe-payment-column");
-		// دکمه‌ی «پرداخت» + شرایط — حالا توی سایدبار، کنارِ «بازگشت»
-		// (inc/woocommerce.php: jluxe_render_payment_submit).
-		var paymentSubmit = document.getElementById("jluxe-payment-submit");
-		var backButton = getBackButton();
-		var noPaymentMethods = payment && payment.querySelector("[data-jluxe-no-payment-methods]");
 		var placeOrderButton = document.getElementById("place_order");
-		var paymentError = document.querySelector("[data-jluxe-payment-error]");
+		var noPaymentMethods = payment && payment.querySelector("[data-jluxe-no-payment-methods]");
+		if (shippingFragment) shippingFragment.classList.toggle("is-updating", checkoutRefreshPending);
+		if (orderTotal) orderTotal.classList.toggle("is-updating", checkoutRefreshPending);
 		if (placeOrderButton) {
-			// Background total refresh disables stale submissions, but is not an
-			// order-submit operation; announce progress in the status text instead
-			// of showing a misleading spinner on the final payment button.
 			placeOrderButton.disabled = !!noPaymentMethods || checkoutRefreshPending;
-			placeOrderButton.removeAttribute("aria-busy");
+			if (checkoutRefreshPending) placeOrderButton.setAttribute("aria-busy", "true");
+			else placeOrderButton.removeAttribute("aria-busy");
 		}
+		var paymentSubmit = document.getElementById("jluxe-payment-submit");
+		if (paymentSubmit) paymentSubmit.hidden = currentCheckoutStep !== "payment";
+		var backButton = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
+		if (backButton) backButton.hidden = currentCheckoutStep !== "payment";
+		var paymentError = document.querySelector("[data-jluxe-payment-error]");
 		if (checkoutRefreshPending) {
 			paymentError = getOrCreatePaymentError();
-			paymentError.textContent = getCheckoutCopy(
-				"checkout_totals_updating",
-				"در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید."
-			);
+			paymentError.textContent = getCheckoutCopy("checkout_totals_updating", "در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید.");
 			paymentError.hidden = false;
 			paymentError.setAttribute("data-jluxe-checkout-refresh-pending", "");
 		} else if (paymentError && paymentError.hasAttribute("data-jluxe-checkout-refresh-pending")) {
@@ -6474,39 +6660,6 @@ function jluxeEnhanceShopSort(root) {
 		} else if (paymentError && paymentError.hasAttribute("data-jluxe-unavailable-gateway")) {
 			paymentError.hidden = true;
 			paymentError.removeAttribute("data-jluxe-unavailable-gateway");
-		}
-		// بخش «آدرس تحویل» (inc/checkout-login.php) بیرونِ #customer_details
-		// رندر می‌شود، بنابراین با مخفی‌شدنِ #customer_details به‌تنهایی
-		// پنهان نمی‌شود؛ در مرحلهٔ پرداخت باید همراه پنل ارسال مخفی شود.
-		var addressSelector = document.querySelector("[data-jluxe-address-selector]");
-		var giftWrap = document.querySelector("[data-jluxe-gift-wrap]");
-		var showShipping = "shipping" === currentStep;
-		if (customerDetails) {
-			customerDetails.style.display = showShipping ? "" : "none";
-		}
-		if (addressSelector) {
-			addressSelector.style.display = showShipping ? "" : "none";
-		}
-		if (giftWrap) {
-			giftWrap.style.display = showShipping ? "" : "none";
-		}
-		if (shippingSection) {
-			shippingSection.style.display = showShipping ? "" : "none";
-		}
-		if (payment) {
-			payment.style.display = showShipping ? "none" : "";
-		}
-		if (paymentColumn) {
-			paymentColumn.hidden = showShipping;
-		}
-		if (paymentSubmit) {
-			paymentSubmit.hidden = showShipping;
-		}
-		if (backButton) {
-			backButton.hidden = "payment" !== currentStep;
-		}
-		if (actions) {
-			actions.hidden = !showShipping;
 		}
 	}
 
@@ -6554,7 +6707,9 @@ function jluxeEnhanceShopSort(root) {
 
 	function showPostcodeIssue(issue) {
 		var addressSelector = form.querySelector("[data-jluxe-address-selector]");
-		if (addressSelector) {
+		var selectedAddressInput = addressSelector && addressSelector.querySelector("[data-jluxe-address-option]:checked");
+		var selectedAddressCard = selectedAddressInput && selectedAddressInput.closest("[data-jluxe-address-card]");
+		if (selectedAddressCard) {
 			var status = addressSelector.querySelector("[data-jluxe-address-selection-status]");
 			if (status) {
 				status.textContent = "کدپستی باید ۱۰ رقم باشد.";
@@ -6606,98 +6761,6 @@ function jluxeEnhanceShopSort(root) {
 		return error;
 	}
 
-	function scrollCheckoutToTop() {
-		// A deliberate step change should be immediate; smooth scrolling the
-		// entire checkout can make the local shipping/payment switch feel stalled.
-		var root = document.documentElement;
-		var previousScrollBehavior = root.style.scrollBehavior;
-		root.style.scrollBehavior = "auto";
-		try {
-			if (typeof window.scrollTo === "function") {
-				window.scrollTo({ top: 0, behavior: "auto" });
-			} else if (stepper && typeof stepper.scrollIntoView === "function") {
-				stepper.scrollIntoView({ behavior: "auto", block: "start" });
-			}
-		} finally {
-			root.style.scrollBehavior = previousScrollBehavior;
-		}
-	}
-
-
-	/* دکمه‌های مرحله‌ی ارسال پایینِ خلاصه سفارش می‌مانند؛ با تغییر مرحله،
-	 * خود صفحه به ابتدای viewport برمی‌گردد تا استپر و عنوان مرحله دیده شوند. */
-	var actions = document.createElement("div");
-	actions.className = "jluxe-checkout-step-actions jluxe-checkout-action-row";
-	var toCartBtn = document.createElement("a");
-	toCartBtn.href = wcCartUrl;
-	toCartBtn.setAttribute("data-jluxe-checkout-to-cart", "");
-	toCartBtn.className = "jluxe-checkout-action-button jluxe-checkout-action-button--secondary";
-	toCartBtn.textContent = getCheckoutCopy("checkout_back_to_cart_button", "بازگشت به سبد خرید");
-	var nextBtn = document.createElement("button");
-	nextBtn.type = "button";
-	nextBtn.setAttribute("data-jluxe-checkout-next", "");
-	nextBtn.className = "jluxe-checkout-action-button jluxe-checkout-action-button--primary";
-	nextBtn.textContent = getCheckoutCopy("checkout_next_button", "نهایی‌سازی سفارش");
-	actions.appendChild(toCartBtn);
-	actions.appendChild(nextBtn);
-	orderReview.insertAdjacentElement("afterend", actions);
-	function getBackButton() {
-		return document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
-	}
-
-	function focusStepContent(step) {
-		var container = "payment" === step
-			? document.getElementById("jluxe-payment-column") || document.getElementById("payment")
-			: customerDetails || document.getElementById("jluxe-shipping-section");
-		if (!container) {
-			return;
-		}
-		var target = container.querySelector("h1, h2, h3, h4, [data-jluxe-step-heading]");
-		if (!target) {
-			target = container.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
-		}
-		if (!target && "payment" === step) {
-			target = document.querySelector("[data-jluxe-payment-error]");
-		}
-		if (!target || typeof target.focus !== "function") {
-			return;
-		}
-		if (!target.matches("input, select, textarea, button, a, [tabindex]")) {
-			target.setAttribute("tabindex", "-1");
-		}
-		try {
-			target.focus({ preventScroll: true });
-		} catch (error) {
-			target.focus();
-		}
-	}
-
-	function goToPayment() {
-		currentStep = "payment";
-		setStepVisual("shipping", "done");
-		setStepVisual("payment", "active");
-		applyStepVisibility();
-		nextBtn.hidden = true;
-		toCartBtn.hidden = true;
-		var backButton = getBackButton();
-		if (backButton) backButton.hidden = false;
-		scrollCheckoutToTop();
-		focusStepContent("payment");
-	}
-
-	function goToShipping() {
-		currentStep = "shipping";
-		setStepVisual("shipping", "active");
-		setStepVisual("payment", "pending");
-		applyStepVisibility();
-		nextBtn.hidden = false;
-		toCartBtn.hidden = false;
-		var backButton = getBackButton();
-		if (backButton) backButton.hidden = true;
-		toggleError('[data-jluxe-payment-error]', false);
-		scrollCheckoutToTop();
-		focusStepContent("shipping");
-	}
 
 	/*
 	 * باگِ واقعیِ گزارش‌شده (با تستِ زنده پیدا شد): فیلدهای الزامیِ فرمِ آدرس
@@ -6789,23 +6852,49 @@ function jluxeEnhanceShopSort(root) {
 			: "نام، نام خانوادگی و شمارهٔ موبایل گیرنده باید کامل باشد؛ برای اصلاح، فرم نشانی را باز کنید.";
 		var editButton = selectedCard && selectedCard.querySelector("[data-jluxe-address-edit]");
 		var toggle = addressSelector.querySelector("[data-jluxe-address-toggle]");
+		var hasSavedCards = addressSelector.querySelector("[data-jluxe-address-card]");
 		if (editButton) editButton.click();
-		else if (toggle) toggle.click();
+		else if (toggle && hasSavedCards) toggle.click();
+		else {
+			var firstAddressField = document.querySelector('[data-jluxe-full-name="checkout"]') ||
+				document.querySelector("#billing_phone, #billing_state, #billing_city, #billing_address_1");
+			if (firstAddressField && !firstAddressField.closest("[hidden]") && typeof firstAddressField.focus === "function") firstAddressField.focus();
+		}
 		if (selectionStatus) {
 			selectionStatus.textContent = message;
 			selectionStatus.hidden = false;
 			selectionStatus.classList.add("is-error");
 			selectionStatus.setAttribute("role", "alert");
 		}
+		if (!hasSavedCards) {
+			if (firstAddressField && !firstAddressField.closest("[hidden]")) return firstAddressField;
+			if (selectionStatus) { selectionStatus.tabIndex = -1; return selectionStatus; }
+			return addressSelector;
+		}
 		return field;
 	}
 
 	function findFirstInvalidRequiredField() {
-		if (!customerDetails || !window.jQuery) {
+		if (!form || !window.jQuery) {
 			return null;
 		}
 		var $ = window.jQuery;
-		var $nativeFields = $(customerDetails).find("input, select, textarea").filter(":visible");
+		// The address editor moves billing fields out of #customer_details into
+		// this visible inline container for logged-in customers without saved
+		// addresses. Validate all visible checkout fields except the closed modal.
+		var $nativeFields = $(form).find("input, select, textarea").filter(":visible").filter(function () {
+			return !this.closest("[data-jluxe-address-modal]");
+		});
+		var fullNameField = form.querySelector('[data-jluxe-full-name="checkout"]');
+		if (fullNameField && !fullNameField.closest("[data-jluxe-address-modal]") && $(fullNameField).is(":visible")) {
+			var fullNameValue = String(fullNameField.value || "").trim();
+			if (fullNameValue && fullNameField.getAttribute("data-jluxe-full-name-require-both") !== "0" && !/\s/.test(fullNameValue)) {
+				fullNameField.setAttribute("data-jluxe-full-name-invalid", "1");
+				fullNameField.setAttribute("aria-invalid", "true");
+				return fullNameField;
+			}
+			fullNameField.removeAttribute("data-jluxe-full-name-invalid");
+		}
 		var billingPhone = document.getElementById("billing_phone");
 		if (billingPhone && String(billingPhone.value || "").trim()) {
 			var canonicalPhone = normalizeIranianMobile(billingPhone.value);
@@ -6845,7 +6934,9 @@ function jluxeEnhanceShopSort(root) {
 		if ($firstNativeInvalid) {
 			return $firstNativeInvalid;
 		}
-		var $rows = $(customerDetails).find(".validate-required:visible");
+		var $rows = $(form).find(".validate-required:visible").filter(function () {
+			return !this.closest("[data-jluxe-address-modal]");
+		});
 		var $firstInvalid = null;
 		$rows.each(function () {
 			var $row = $(this);
@@ -6869,34 +6960,38 @@ function jluxeEnhanceShopSort(root) {
 		// فیلدهای هویت (نام/نام خانوادگی/تلفن) در بخش «آدرس تحویل» هستند و
 		// form-row نیستند؛ اگر خالی باشند، ثبت سفارش در فیلد مخفی ووکامرس
 		// می‌خورد. پس این‌جا هم بررسی می‌شوند.
-		var identityFields = form.querySelectorAll("[data-jluxe-identity-field]");
-		for (var i = 0; i < identityFields.length; i++) {
-			var field = identityFields[i];
-			if (
-				field.getAttribute("data-jluxe-identity-required") === "1" &&
-				String(field.value || "").trim() === ""
-			) {
-				field.setAttribute("aria-invalid", "true");
-				field.classList.add("jluxe-identity-invalid");
-				return revealIdentityValidationField(field);
-			}
-			if (field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim() && !isValidIranianMobile(field.value)) {
-				field.setAttribute("aria-invalid", "true");
-				field.setAttribute("data-jluxe-format-invalid", "phone");
-				field.classList.add("jluxe-identity-invalid");
-				return revealIdentityValidationField(field);
-			}
-			if (field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim()) {
-				var canonicalIdentityPhone = normalizeIranianMobile(field.value);
-				if (canonicalIdentityPhone) {
-					field.value = canonicalIdentityPhone;
-					var billingPhoneTarget = document.getElementById("billing_phone");
-					if (billingPhoneTarget) billingPhoneTarget.value = canonicalIdentityPhone;
+		var addressSelector = form.querySelector("[data-jluxe-address-selector]");
+		var hasSavedAddressCard = !!(addressSelector && addressSelector.querySelector("[data-jluxe-address-card]"));
+		if (hasSavedAddressCard) {
+			var identityFields = addressSelector.querySelectorAll("[data-jluxe-identity-field]");
+			for (var i = 0; i < identityFields.length; i++) {
+				var field = identityFields[i];
+				if (
+					field.getAttribute("data-jluxe-identity-required") === "1" &&
+					String(field.value || "").trim() === ""
+				) {
+					field.setAttribute("aria-invalid", "true");
+					field.classList.add("jluxe-identity-invalid");
+					return revealIdentityValidationField(field);
 				}
+				if (field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim() && !isValidIranianMobile(field.value)) {
+					field.setAttribute("aria-invalid", "true");
+					field.setAttribute("data-jluxe-format-invalid", "phone");
+					field.classList.add("jluxe-identity-invalid");
+					return revealIdentityValidationField(field);
+				}
+				if (field.getAttribute("data-jluxe-identity-field") === "phone" && String(field.value || "").trim()) {
+					var canonicalIdentityPhone = normalizeIranianMobile(field.value);
+					if (canonicalIdentityPhone) {
+						field.value = canonicalIdentityPhone;
+						var billingPhoneTarget = document.getElementById("billing_phone");
+						if (billingPhoneTarget) billingPhoneTarget.value = canonicalIdentityPhone;
+					}
+				}
+				field.removeAttribute("aria-invalid");
+				field.removeAttribute("data-jluxe-format-invalid");
+				field.classList.remove("jluxe-identity-invalid");
 			}
-			field.removeAttribute("aria-invalid");
-			field.removeAttribute("data-jluxe-format-invalid");
-			field.classList.remove("jluxe-identity-invalid");
 		}
 		// استان/شهر (billing_state/billing_city) در آکاردئونِ آدرس‌اند و ممکن
 		// است مخفی باشند؛ اگر خالی باشند، ثبت سفارش می‌خورد. پس صراحتاً
@@ -6919,10 +7014,6 @@ function jluxeEnhanceShopSort(root) {
 				return selectionStatus || addressSelector;
 			}
 			if (selectedCard) {
-				// Validation must not synthesize a click on the card's edit button:
-				// doing so unexpectedly opens the address dialog when customers only
-				// press “next”. Keep the error in the visible selector and let them
-				// choose whether to open the editor.
 				var selectionStatus = addressSelector.querySelector("[data-jluxe-address-selection-status]");
 				if (selectionStatus) {
 					selectionStatus.textContent = field.id === "billing_state"
@@ -6932,6 +7023,23 @@ function jluxeEnhanceShopSort(root) {
 					selectionStatus.classList.add("is-error");
 					return selectionStatus;
 				}
+			}
+			var modal = addressSelector.querySelector("[data-jluxe-address-modal]");
+			var toggle = addressSelector.querySelector("[data-jluxe-address-toggle]");
+			var hasSavedCards = addressSelector.querySelector("[data-jluxe-address-card]");
+			if (modal && modal.hidden && toggle && hasSavedCards) {
+				var modalStatus = addressSelector.querySelector("[data-jluxe-address-status]");
+				toggle.click();
+				if (modalStatus) {
+					modalStatus.textContent = "لطفاً نشانی تحویل (استان و شهر) را وارد و ذخیره کنید.";
+					modalStatus.hidden = false;
+					modalStatus.classList.add("is-error");
+				}
+				return field.closest(".form-row") || field;
+			}
+			if (!hasSavedCards) {
+				// Missing location must point at its own visible row, never the full-name field.
+				return field.closest(".form-row") || field;
 			}
 			return field.closest(".form-row") || field;
 		}
@@ -6951,6 +7059,10 @@ function jluxeEnhanceShopSort(root) {
 		});
 		form.querySelectorAll("[data-jluxe-required-error-field]").forEach(function (field) {
 			field.removeAttribute("data-jluxe-required-error-field");
+			field.removeAttribute("aria-invalid");
+		});
+		form.querySelectorAll("[data-jluxe-full-name-invalid]").forEach(function (field) {
+			field.removeAttribute("data-jluxe-full-name-invalid");
 			field.removeAttribute("aria-invalid");
 		});
 		form.querySelectorAll("[data-jluxe-format-invalid]").forEach(function (field) {
@@ -6977,6 +7089,16 @@ function jluxeEnhanceShopSort(root) {
 			: target.querySelector && target.querySelector("input, select, textarea");
 		if (!field) return;
 		var row = field.closest(".form-row");
+		if (field.getAttribute("data-jluxe-full-name-invalid") === "1") {
+			var fullNameError = document.createElement("div");
+			fullNameError.className = "jluxe-checkout-required-error";
+			fullNameError.setAttribute("role", "alert");
+			fullNameError.setAttribute("data-jluxe-required-error", "");
+			fullNameError.textContent = "لطفاً نام و نام خانوادگی کامل را وارد کنید.";
+			var fullNameRow = field.closest(".form-row") || field.closest(".jluxe-checkout-addresses__field") || field.parentElement;
+			if (fullNameRow) fullNameRow.appendChild(fullNameError);
+			return;
+		}
 		if (field.name === "billing_phone" && field.getAttribute("data-jluxe-format-invalid") === "phone") {
 			updateMobileFieldFeedback(field, "submit");
 			return;
@@ -7005,61 +7127,551 @@ function jluxeEnhanceShopSort(root) {
 		}
 	}
 
-	nextBtn.addEventListener("click", function () {
+
+	function updateCheckoutStepper() {
+		if (!checkoutRoot) return;
+		checkoutRoot.setAttribute("data-jluxe-current-step", currentCheckoutStep);
+		checkoutRoot.querySelectorAll("[data-jluxe-step-panel]").forEach(function (panel) {
+			panel.hidden = panel.getAttribute("data-jluxe-step-panel") !== currentCheckoutStep;
+		});
+		checkoutRoot.querySelectorAll("[data-jluxe-step-actions]").forEach(function (actions) {
+			actions.hidden = actions.getAttribute("data-jluxe-step-actions") !== currentCheckoutStep;
+		});
+		var backBtn = document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]");
+		if (backBtn) { backBtn.hidden = currentCheckoutStep !== "payment"; }
+		var mobileTotal = checkoutRoot.querySelector("[data-jluxe-mobile-step-total]");
+		var activeActions = checkoutRoot.querySelector('[data-jluxe-step-actions="' + currentCheckoutStep + '"]');
+		if (mobileTotal && currentCheckoutStep !== "payment" && activeActions) {
+			activeActions.insertBefore(mobileTotal, activeActions.firstChild);
+			mobileTotal.hidden = false;
+		} else if (mobileTotal) mobileTotal.hidden = true;
+		var activeIndex = checkoutStepNames.indexOf(currentCheckoutStep);
+		document.querySelectorAll(".jluxe-checkout-stepper [data-jluxe-step]").forEach(function (step) {
+			var id = step.getAttribute("data-jluxe-step");
+			var index = checkoutStepNames.indexOf(id);
+			var done = index >= 0 && index < activeIndex;
+			var active = id === currentCheckoutStep;
+			step.dataset.jluxeStepState = done ? "done" : (active ? "active" : "pending");
+			if (active) step.setAttribute("aria-current", "step"); else step.removeAttribute("aria-current");
+			var button = step.querySelector("[data-jluxe-step-back]");
+			if (button) {
+				button.disabled = !done;
+				button.setAttribute("aria-disabled", done ? "false" : "true");
+				button.innerHTML = done ? '<span aria-hidden="true">✓</span>' : '<span>' + String(index + 1).replace(/[0-9]/g, function (d) { return String.fromCharCode(0x06f0 + Number(d)); }) + '</span>';
+				button.classList.toggle("is-done", done);
+				button.classList.toggle("is-active", active);
+			}
+		});
+		updateCheckoutStepSummaries();
+		updateStepMobileTotal();
+	}
+
+	function updateCheckoutStepSummaries() {
+		var state = document.getElementById("billing_state");
+		var city = document.getElementById("billing_city");
+		var address = document.getElementById("billing_address_1");
+		var parts = [];
+		var selectedAddress = document.querySelector("[data-jluxe-address-option]:checked");
+		var selectedCardLine = selectedAddress && selectedAddress.closest("[data-jluxe-address-card]") && selectedAddress.closest("[data-jluxe-address-card]").querySelector(".jluxe-checkout-addresses__card-line");
+		if (selectedCardLine && selectedCardLine.textContent.trim()) parts.push(selectedCardLine.textContent.trim());
+		else {
+			[state, city, address].forEach(function (field) {
+				if (!field) return;
+				var value = field.tagName === "SELECT" ? (field.options[field.selectedIndex] && field.options[field.selectedIndex].text) : field.value;
+				value = String(value || "").trim();
+				if (value && value !== "—") parts.push(value);
+			});
+		}
+		var addressText = parts.join("، ") || "نشانی تحویل";
+		document.querySelectorAll("[data-jluxe-address-summary-text]").forEach(function (node) { node.textContent = addressText; });
+		var shipping = document.querySelector("#jluxe-shipping-section input.shipping_method:checked");
+		var shippingCard = shipping && (shipping.closest(".jluxe-shipping-card") || shipping.parentElement);
+		var shippingLabel = shippingCard && (shippingCard.matches(".jluxe-shipping-card__label") ? shippingCard : shippingCard.querySelector(".jluxe-shipping-card__label"));
+		var shippingTitle = shipping && shipping.getAttribute("data-jluxe-shipping-title");
+		var directShippingLabelText = shippingLabel
+			? Array.prototype.filter.call(shippingLabel.childNodes, function (child) { return child.nodeType === 3; }).map(function (child) { return child.textContent; }).join(" ").replace(/\s+/g, " ").trim()
+			: "";
+		var shippingText = !shipping
+			? "روش ارسال انتخاب نشده"
+			: shippingTitle !== null
+				? shippingTitle.replace(/\s+/g, " ").trim()
+				: directShippingLabelText;
+		document.querySelectorAll("[data-jluxe-shipping-summary-text]").forEach(function (node) { node.textContent = shippingText; });
+		var postcode = document.getElementById("billing_postcode");
+		var mirror = document.querySelector("[data-jluxe-postcode-mirror]");
+		var wrap = document.querySelector("[data-jluxe-postcode-mirror-wrap]");
+		var selectedValue = shipping ? String(shipping.value || "") : "";
+		var selectedKind = shipping ? String(shipping.getAttribute("data-jluxe-shipping-kind") || "") : "";
+		var selectedTitle = shippingTitle !== null ? shippingTitle : directShippingLabelText;
+		if (!selectedTitle && shipping) {
+			var fallbackShippingLabel = shipping.closest("label") || (shipping.parentElement && shipping.parentElement.querySelector("label"));
+			if (fallbackShippingLabel) {
+				selectedTitle = Array.prototype.filter.call(fallbackShippingLabel.childNodes, function (child) { return child.nodeType === 3; }).map(function (child) { return child.textContent; }).join(" ").replace(/\s+/g, " ").trim();
+			}
+		}
+		var isPost = selectedKind.toLowerCase() === "post" || /پست|پیشتاز|post|pishtaz/i.test(selectedTitle + " " + selectedValue);
+		postcodeMirrorActive = currentCheckoutStep === "shipping" && isPost;
+		if (wrap) wrap.hidden = !(isPost && postcode && (postcodeMirrorActive || !String(postcode.value || "").trim()));
+		if (mirror && postcode && mirror.value !== postcode.value) mirror.value = postcode.value;
+	}
+
+	function updateStepMobileTotal() {
+		var source = document.querySelector("[data-jluxe-order-total-value]");
+		var target = document.querySelector("[data-jluxe-step-total]");
+		if (source && target) target.innerHTML = source.innerHTML;
+	}
+
+	function setCheckoutStep(step, pushHistory, focusHeading) {
+		if (!checkoutRoot || checkoutStepNames.indexOf(step) < 0) return;
+		currentCheckoutStep = step;
+		updateCheckoutStepper();
+		if (pushHistory && window.history && window.history.pushState) {
+			var url = new URL(window.location.href);
+			url.searchParams.set("step", step);
+			window.history.pushState({ jluxeCheckoutStep: step }, "", url.toString());
+		}
+		if (focusHeading !== false) {
+			var heading = checkoutRoot.querySelector('[data-jluxe-step-panel="' + step + '"] .jluxe-checkout-step-title');
+			if (heading) {
+				window.scrollTo({ top: Math.max(0, (document.querySelector(".jluxe-checkout-stepper") || heading).getBoundingClientRect().top + window.scrollY - 12), behavior: "smooth" });
+				heading.focus({ preventScroll: true });
+			}
+		}
+	}
+
+	function navigateBackToCheckoutStep(step) {
+		var targetIndex = checkoutStepNames.indexOf(step);
+		if (targetIndex < 0) return;
+		clearPendingCheckoutNext();
+		setCheckoutStep(step, true);
+	}
+
+	function focusInvalidCheckoutField(target) {
+		if (!target) return;
+		showCheckoutFieldError(target);
+		var control = target.matches && target.matches("input,select,textarea") ? target : target.querySelector && target.querySelector("input,select,textarea");
+		if (target.scrollIntoView) target.scrollIntoView({ behavior: "smooth", block: "center" });
+		if (control && typeof control.focus === "function") control.focus();
+	}
+
+	function validateCheckoutAddressStep() {
 		clearCheckoutFieldErrors();
 		var invalid = findFirstInvalidRequiredField();
-		if (invalid) {
-			if (!(invalid.matches && invalid.matches("[data-jluxe-address-status], [data-jluxe-address-selection-status]"))) {
-				showCheckoutFieldError(invalid);
-			}
-			invalid.scrollIntoView({ behavior: "smooth", block: "center" });
-			var focusable = invalid.matches && invalid.matches("input, select, textarea")
-				? invalid
-				: invalid.querySelector("input, select, textarea");
-			if (focusable) focusable.focus();
-			return;
-		}
-		if (!hasShippingMethodSelected()) {
-			var shippingSection = document.getElementById("jluxe-shipping-section");
-			var shippingRates = shippingSection ? shippingSection.querySelectorAll("input.shipping_method") : [];
-			var noShippingRates = !!shippingSection && !shippingRates.length;
-			var errorEl = toggleError('[data-jluxe-shipping-error]', true);
-			if (!errorEl && shippingSection) {
-				errorEl = document.createElement("p");
-				errorEl.setAttribute("data-jluxe-shipping-error", "");
-				errorEl.setAttribute("role", "alert");
-				errorEl.className = "mt-2 text-caption text-error";
-				shippingSection.appendChild(errorEl);
-			}
-			if (errorEl) {
-				errorEl.textContent = noShippingRates
-					? getCheckoutCopy(
-						"checkout_no_shipping_methods",
-						"برای این نشانی روش ارسالی در دسترس نیست؛ نشانی را بررسی کنید یا با پشتیبانی تماس بگیرید."
-					)
-					: "کادر «روش ارسال» خالی است؛ لطفاً یکی از روش‌های ارسال را انتخاب کنید.";
-				errorEl.hidden = false;
-			}
-			var shippingErrorTarget = errorEl || shippingSection;
-			if (shippingErrorTarget) {
-				shippingErrorTarget.scrollIntoView({ behavior: "smooth", block: "center" });
-			}
-			return;
-		}
+		if (invalid) { focusInvalidCheckoutField(invalid); return false; }
 		var postcodeIssue = selectedPostcodeIssue();
-		if (postcodeIssue) {
-			showPostcodeIssue(postcodeIssue);
+		if (postcodeIssue) { showPostcodeIssue(postcodeIssue); return false; }
+		return true;
+	}
+
+	function showCheckoutPostcodeMirrorIssue() {
+		var mirrorWrap = document.querySelector("[data-jluxe-postcode-mirror-wrap]");
+		var mirror = document.querySelector("[data-jluxe-postcode-mirror]");
+		var mirrorInput = document.getElementById("jluxe-step-postcode");
+		var mirrorContainer = mirrorInput && mirrorInput.closest(".jluxe-checkout-step-postcode");
+		if (!postcodeMirrorActive || !mirrorWrap || mirrorWrap.hidden || !mirror || !mirrorContainer) return false;
+		var mirrorError = mirrorContainer.querySelector("[data-jluxe-postcode-error]");
+		if (!mirrorError) {
+			mirrorError = document.createElement("p");
+			mirrorError.setAttribute("data-jluxe-postcode-error", "");
+			mirrorError.setAttribute("role", "alert");
+			mirrorError.className = "jluxe-checkout-required-error";
+			mirrorContainer.appendChild(mirrorError);
+		}
+		mirrorError.textContent = "کدپستی باید ۱۰ رقم باشد.";
+		mirror.setAttribute("aria-invalid", "true");
+		mirrorContainer.scrollIntoView({ behavior: "smooth", block: "center" });
+		mirror.focus();
+		return true;
+	}
+
+	function showCheckoutShippingError() {
+		var section = document.getElementById("jluxe-shipping-section");
+		if (!section) return null;
+		var error = section.querySelector("[data-jluxe-shipping-error]");
+		if (!error) {
+			error = document.createElement("p");
+			error.setAttribute("data-jluxe-shipping-error", "");
+			error.setAttribute("role", "alert");
+			error.className = "jluxe-checkout-shipping-error";
+			section.insertBefore(error, section.firstChild);
+		}
+		var available = !!section.querySelector("input.shipping_method:not(:disabled)");
+		error.textContent = available
+			? getCheckoutCopy("checkout_shipping_error", "روش ارسال را انتخاب کنید.")
+			: getCheckoutCopy("checkout_no_shipping_options", "برای این نشانی روش ارسالی در دسترس نیست؛ نشانی را بررسی کنید یا با پشتیبانی فروشگاه تماس بگیرید.");
+		error.hidden = false;
+		error.setAttribute("role", "alert");
+		section.classList.add("is-shipping-invalid");
+		error.scrollIntoView({ behavior: "smooth", block: "center" });
+		return error;
+	}
+
+	function validateCheckoutShippingStep() {
+		var section = document.getElementById("jluxe-shipping-section");
+		if (!hasShippingMethodSelected()) {
+			showCheckoutShippingError();
+			var radio = section && section.querySelector("input.shipping_method:not(:disabled)");
+			if (radio) radio.focus();
+			return false;
+		}
+		var issue = selectedPostcodeIssue();
+		if (issue) {
+			if (!showCheckoutPostcodeMirrorIssue()) showPostcodeIssue(issue);
+			return false;
+		}
+		return true;
+	}
+
+	function nextCheckoutStep() {
+		if (checkoutRefreshPending || checkoutCartHasPendingMutation()) {
+			queuePendingCheckoutNext();
 			return;
 		}
-		toggleError('[data-jluxe-shipping-error]', false);
-		goToPayment();
-	});
-	document.addEventListener("click", function (event) {
-		var backButton = event.target && event.target.closest
-			? event.target.closest("#jluxe-payment-submit [data-jluxe-checkout-back]")
-			: null;
-		if (backButton) goToShipping();
-	});
+		if (currentCheckoutStep === "cart") {
+			var items = document.querySelectorAll("[data-jluxe-step-cart-item]");
+			if (!items.length) {
+				var emptyMessage = document.querySelector("[data-jluxe-checkout-cart-empty]");
+				if (emptyMessage) { emptyMessage.setAttribute("role", "alert"); emptyMessage.scrollIntoView({ behavior: "smooth", block: "center" }); }
+				return;
+			}
+			setCheckoutStep("address", true);
+		} else if (currentCheckoutStep === "address") {
+			if (validateCheckoutAddressStep()) setCheckoutStep("shipping", true);
+		} else if (currentCheckoutStep === "shipping") {
+			if (validateCheckoutShippingStep()) setCheckoutStep("payment", true);
+		}
+	}
+
+	function checkoutCartPersianDigits(value) {
+		var digits = { "0": "۰", "1": "۱", "2": "۲", "3": "۳", "4": "۴", "5": "۵", "6": "۶", "7": "۷", "8": "۸", "9": "۹" };
+		return String(value).replace(/[0-9]/g, function (digit) { return digits[digit]; });
+	}
+
+	function hasPendingCheckoutCartQuantities() {
+		if (checkoutCartQuantityRequestActive) return true;
+		var pending = false;
+		checkoutCartQuantityQueues.forEach(function (state) {
+			if (state.timer || state.ready || state.inFlight || state.desired !== state.confirmedQty) pending = true;
+		});
+		return pending;
+	}
+
+	function checkoutCartHasPendingMutation() {
+		return checkoutCartMutationPending || checkoutCartDeferredMutations.length > 0 || hasPendingCheckoutCartQuantities();
+	}
+
+	function checkoutCartStageStatus() {
+		return checkoutRoot && checkoutRoot.querySelector('[data-jluxe-step-panel="cart"] [data-jluxe-step-cart-status]');
+	}
+
+	function findCheckoutCartRow(key) {
+		if (!checkoutRoot) return null;
+		var rows = checkoutRoot.querySelectorAll("[data-jluxe-step-cart-item]");
+		for (var i = 0; i < rows.length; i++) {
+			if (rows[i].getAttribute("data-jluxe-cart-item-key") === String(key)) return rows[i];
+		}
+		return null;
+	}
+
+	function updateCheckoutCartQuantityUi(key, quantity, maxQty) {
+		var row = findCheckoutCartRow(key);
+		if (!row) return;
+		var value = row.querySelector("[data-jluxe-step-qty-value]");
+		var buttons = row.querySelectorAll("[data-jluxe-step-qty]");
+		if (value) value.textContent = checkoutCartPersianDigits(quantity);
+		Array.prototype.forEach.call(buttons, function (button) {
+			button.setAttribute("data-jluxe-cart-qty", String(quantity));
+			if (button.getAttribute("data-jluxe-step-qty") === "plus") {
+				var currentMax = parseInt(button.getAttribute("data-jluxe-cart-max-qty"), 10);
+				if (Number.isFinite(currentMax)) maxQty = currentMax;
+				button.disabled = maxQty > 0 && quantity >= maxQty;
+			}
+		});
+	}
+
+	function reapplyCheckoutCartQuantityOptimism() {
+		checkoutCartQuantityQueues.forEach(function (state, key) {
+			if (state.timer || state.ready || state.inFlight || state.desired !== state.confirmedQty) {
+				updateCheckoutCartQuantityUi(key, state.desired, state.maxQty);
+			}
+		});
+	}
+
+	function applyCheckoutCartMutationResponse(payload) {
+		if (!payload || !payload.success || !payload.data) throw new Error(payload && payload.data && payload.data.message || "تغییر سبد انجام نشد.");
+		var data = payload.data;
+		if (data.checkoutCartEmptyHtml) {
+			document.querySelectorAll(".jluxe-checkout-stepper").forEach(function (node) { node.remove(); });
+			checkoutRoot.innerHTML = data.checkoutCartEmptyHtml;
+			checkoutRoot.querySelectorAll("[data-jluxe-checkout-stepper]").forEach(function (node) { node.remove(); });
+			var empty = checkoutRoot.querySelector("[data-jluxe-cart-page-content]");
+			if (!empty) checkoutRoot.insertAdjacentHTML("afterbegin", data.checkoutCartEmptyHtml);
+			checkoutRoot.querySelector("[data-jluxe-cart-page-content]")?.scrollIntoView({ behavior: "smooth", block: "start" });
+			return data;
+		} else if (data.checkoutCartHtml) {
+			var currentStage = checkoutRoot.querySelector('[data-jluxe-step-panel="cart"] [data-jluxe-checkout-cart-stage]');
+			if (currentStage) currentStage.outerHTML = data.checkoutCartHtml;
+		}
+		if (window.jQuery) window.jQuery(document.body).trigger("update_checkout");
+		return data;
+	}
+
+	function cleanupCheckoutCartQuantityState(key, state) {
+		if (state && !state.timer && !state.ready && !state.inFlight && state.desired === state.confirmedQty) {
+			var row = findCheckoutCartRow(key);
+			if (row) { row.removeAttribute("aria-busy"); row.removeAttribute("data-jluxe-cart-pending"); }
+			checkoutCartQuantityQueues.delete(String(key));
+		}
+	}
+
+	function flushCheckoutCartQuantityQueue() {
+		if (checkoutCartQuantityRequestActive || checkoutCartMutationPending) return;
+		var selectedKey = null;
+		var selectedState = null;
+		checkoutCartQuantityQueues.forEach(function (state, key) {
+			if (!selectedState && !state.timer && state.ready && !state.inFlight) {
+				if (state.desired === state.confirmedQty) cleanupCheckoutCartQuantityState(key, state);
+				else { selectedKey = key; selectedState = state; }
+			}
+		});
+		if (!selectedState) return;
+		var settings = window.JLuxeThemeSettings && window.JLuxeThemeSettings.cart;
+		if (!settings || !settings.ajaxUrl || typeof window.jluxeCartPost !== "function") return;
+		var key = String(selectedKey);
+		var state = selectedState;
+		var sentQty = state.desired;
+		var operation = sentQty <= 0 ? "remove" : "update_qty";
+		state.ready = false;
+		state.inFlight = true;
+		state.sentQty = sentQty;
+		checkoutCartQuantityRequestActive = true;
+		var status = checkoutCartStageStatus();
+		if (status) { status.hidden = true; status.textContent = ""; }
+		var panel = checkoutRoot && checkoutRoot.querySelector('[data-jluxe-step-panel="cart"]');
+		if (panel) panel.setAttribute("aria-busy", "true");
+		var body = new URLSearchParams({ action: "jluxe_cart", nonce: settings.nonce || "", op: operation, checkout_step: "1" });
+		body.set("key", key);
+		if ("update_qty" === operation) body.set("qty", String(sentQty));
+		var request;
+		try { request = window.jluxeCartPost(settings.ajaxUrl, body, settings); }
+		catch (error) { request = Promise.reject(error); }
+		Promise.resolve(request).then(function (payload) {
+			var data = applyCheckoutCartMutationResponse(payload);
+			var serverItem = Array.isArray(data.items) ? data.items.find(function (item) { return item && String(item.key) === key; }) : null;
+			var confirmedQty = serverItem ? Math.max(0, parseInt(serverItem.qty, 10) || 0) : (data.checkoutCartEmptyHtml ? 0 : sentQty);
+			var newerIntent = state.desired !== sentQty;
+			state.confirmedQty = confirmedQty;
+			if (!newerIntent) state.desired = confirmedQty;
+			if (status && status.isConnected) { status.hidden = true; status.textContent = ""; }
+		}).catch(function (error) {
+			if (state.timer) { window.clearTimeout(state.timer); state.timer = null; }
+			state.ready = false;
+			state.desired = state.confirmedQty;
+			updateCheckoutCartQuantityUi(key, state.confirmedQty, state.maxQty);
+			var message = error && error.message ? error.message : "ارتباط برقرار نشد؛ دوباره تلاش کنید.";
+			if (status && status.isConnected) {
+				status.textContent = /موجودی|تعداد|قابل خرید/.test(message) ? message : "تغییر تعداد انجام نشد: " + message;
+				status.hidden = false;
+				status.setAttribute("role", "alert");
+			}
+		}).finally(function () {
+			state.inFlight = false;
+			checkoutCartQuantityRequestActive = false;
+			if (panel && panel.isConnected) panel.removeAttribute("aria-busy");
+			reapplyCheckoutCartQuantityOptimism();
+			cleanupCheckoutCartQuantityState(key, state);
+			flushCheckoutCartQuantityQueue();
+			drainCheckoutCartDeferredMutations();
+			tryRunPendingCheckoutNext();
+		});
+	}
+
+	function queueCheckoutCartQuantity(key, quantity, maxQty) {
+		key = String(key || "");
+		if (!key || checkoutCartMutationPending) return;
+		var row = findCheckoutCartRow(key);
+		if (!row) return;
+		var state = checkoutCartQuantityQueues.get(key);
+		var initialButton = row.querySelector("[data-jluxe-step-qty]");
+		var confirmed = initialButton ? parseInt(initialButton.getAttribute("data-jluxe-cart-qty"), 10) : NaN;
+		if (!state) {
+			state = { confirmedQty: Number.isFinite(confirmed) ? confirmed : quantity, desired: Number.isFinite(confirmed) ? confirmed : quantity, maxQty: maxQty || 0, timer: null, ready: false, inFlight: false };
+			checkoutCartQuantityQueues.set(key, state);
+		}
+		if (state.timer) window.clearTimeout(state.timer);
+		state.desired = Math.max(0, parseInt(quantity, 10) || 0);
+		state.maxQty = maxQty;
+		if (state.maxQty > 0) state.desired = Math.min(state.desired, state.maxQty);
+		state.ready = false;
+		row.setAttribute("aria-busy", "true");
+		row.setAttribute("data-jluxe-cart-pending", "");
+		updateCheckoutCartQuantityUi(key, state.desired, state.maxQty);
+		var status = checkoutCartStageStatus();
+		if (status) { status.hidden = true; status.textContent = ""; }
+		state.timer = window.setTimeout(function () {
+			state.timer = null;
+			state.ready = true;
+			flushCheckoutCartQuantityQueue();
+		}, 150);
+	}
+
+	function cancelCheckoutCartQuantityForRemoval(key) {
+		key = String(key || "");
+		var state = checkoutCartQuantityQueues.get(key);
+		if (!state) return;
+		if (state.timer) {
+			window.clearTimeout(state.timer);
+			state.timer = null;
+		}
+		if (state.inFlight) {
+			state.ready = false;
+			state.desired = state.sentQty;
+			return;
+		}
+		checkoutCartQuantityQueues.delete(key);
+		var row = findCheckoutCartRow(key);
+		if (row) { row.removeAttribute("aria-busy"); row.removeAttribute("data-jluxe-cart-pending"); }
+	}
+
+	function queueCheckoutCartRemoval(key) {
+		key = String(key || "");
+		if (!key) return;
+		if (checkoutCartCurrentMutation && checkoutCartCurrentMutation.op === "remove" && checkoutCartCurrentMutation.key === key) return;
+		if (checkoutCartDeferredMutations.some(function (mutation) { return mutation.op === "remove" && mutation.key === key; })) return;
+		checkoutCartDeferredMutations.push({ op: "remove", key: key });
+	}
+
+	function expediteCheckoutCartQuantityQueues() {
+		checkoutCartQuantityQueues.forEach(function (state) {
+			if (state.timer) {
+				window.clearTimeout(state.timer);
+				state.timer = null;
+				state.ready = true;
+			}
+		});
+		flushCheckoutCartQuantityQueue();
+	}
+
+	function drainCheckoutCartDeferredMutations() {
+		if (checkoutCartMutationPending || checkoutCartQuantityRequestActive || hasPendingCheckoutCartQuantities()) return;
+		var next = checkoutCartDeferredMutations.shift();
+		if (next) checkoutCartMutation(next.op, next.key, next.qty, next.coupon);
+	}
+
+	function checkoutCartMutation(op, key, qty, coupon) {
+		if (checkoutCartMutationPending) {
+			if (op === "remove") queueCheckoutCartRemoval(key);
+			return;
+		}
+		if (hasPendingCheckoutCartQuantities()) {
+			if (op !== "remove") return;
+			queueCheckoutCartRemoval(key);
+			expediteCheckoutCartQuantityQueues();
+			drainCheckoutCartDeferredMutations();
+			return;
+		}
+		var settings = window.JLuxeThemeSettings && window.JLuxeThemeSettings.cart;
+		if (!settings || !settings.ajaxUrl || typeof window.jluxeCartPost !== "function") return;
+		checkoutCartMutationPending = true;
+		checkoutCartCurrentMutation = { op: op, key: String(key || "") };
+		var panel = checkoutRoot && checkoutRoot.querySelector('[data-jluxe-step-panel="cart"]');
+		var status = checkoutCartStageStatus();
+		if (status) { status.hidden = true; status.textContent = ""; }
+		var body = new URLSearchParams({ action: "jluxe_cart", nonce: settings.nonce || "", op: op, checkout_step: "1" });
+		if (key) body.set("key", key);
+		if (typeof qty === "number") body.set("qty", String(qty));
+		if (coupon) body.set("coupon_code", coupon);
+		panel && panel.setAttribute("aria-busy", "true");
+		window.jluxeCartPost(settings.ajaxUrl, body, settings).then(applyCheckoutCartMutationResponse).catch(function (error) {
+			if (status && status.isConnected) { status.textContent = error && error.message ? error.message : "ارتباط برقرار نشد؛ دوباره تلاش کنید."; status.hidden = false; }
+		}).finally(function () {
+			checkoutCartMutationPending = false;
+			checkoutCartCurrentMutation = null;
+			if (panel && panel.isConnected) panel.removeAttribute("aria-busy");
+			flushCheckoutCartQuantityQueue();
+			drainCheckoutCartDeferredMutations();
+			tryRunPendingCheckoutNext();
+		});
+	}
+	if (checkoutRoot) {
+		checkoutRoot.querySelectorAll('[data-jluxe-step-panel="cart"]').forEach(function (panel) {
+			var status = document.createElement("p");
+			status.hidden = true;
+			status.setAttribute("role", "alert");
+			status.setAttribute("data-jluxe-step-cart-status", "");
+			panel.appendChild(status);
+		});
+		if (window.history && window.history.replaceState) {
+			var initialUrl = new URL(window.location.href);
+			initialUrl.searchParams.set("step", currentCheckoutStep);
+			window.history.replaceState({ jluxeCheckoutStep: currentCheckoutStep }, "", initialUrl.toString());
+		}
+		setCheckoutStep(currentCheckoutStep, false, false);
+		document.addEventListener("click", function (event) {
+			var next = event.target.closest("[data-jluxe-step-next]");
+			if (next) { event.preventDefault(); nextCheckoutStep(); return; }
+			var back = event.target.closest("[data-jluxe-step-back-to]");
+			if (back) { event.preventDefault(); navigateBackToCheckoutStep(back.getAttribute("data-jluxe-step-back-to")); return; }
+			var stepBack = event.target.closest("[data-jluxe-step-back]");
+			if (stepBack && !stepBack.disabled) { event.preventDefault(); navigateBackToCheckoutStep(stepBack.getAttribute("data-jluxe-step-back")); return; }
+			var go = event.target.closest("[data-jluxe-step-go]");
+			if (go) { event.preventDefault(); navigateBackToCheckoutStep(go.getAttribute("data-jluxe-step-go")); return; }
+			var qtyButton = event.target.closest("[data-jluxe-step-qty]");
+			if (qtyButton) {
+				event.preventDefault();
+				if (qtyButton.disabled || checkoutCartMutationPending) return;
+				var qty = parseInt(qtyButton.getAttribute("data-jluxe-cart-qty"), 10);
+				if (!Number.isFinite(qty)) qty = 1;
+				var direction = qtyButton.getAttribute("data-jluxe-step-qty");
+				var key = qtyButton.getAttribute("data-jluxe-cart-item-key");
+				var maxQty = parseInt(qtyButton.closest("[data-jluxe-step-cart-item]")?.querySelector('[data-jluxe-step-qty="plus"]')?.getAttribute("data-jluxe-cart-max-qty") || "0", 10) || 0;
+				if (direction === "plus" && maxQty > 0 && qty >= maxQty) return;
+				if (typeof jluxeHaptic === "function") jluxeHaptic();
+				var nextQty = direction === "plus" ? qty + 1 : Math.max(0, qty - 1);
+				if (maxQty > 0) nextQty = Math.min(nextQty, maxQty);
+				queueCheckoutCartQuantity(key, nextQty, maxQty);
+				return;
+			}
+			var remove = event.target.closest("[data-jluxe-cart-remove]");
+			if (remove) {
+				event.preventDefault();
+				var removeKey = String(remove.getAttribute("data-jluxe-cart-item-key") || "");
+				cancelCheckoutCartQuantityForRemoval(removeKey);
+				checkoutCartMutation("remove", removeKey);
+				return;
+			}
+			var apply = event.target.closest("[data-jluxe-step-apply-coupon]");
+			if (apply) { event.preventDefault(); var couponInput = checkoutRoot.querySelector("[data-jluxe-step-coupon]"); if (couponInput && couponInput.value.trim()) checkoutCartMutation("apply_coupon", "", undefined, couponInput.value.trim()); return; }
+			var removeCoupon = event.target.closest("[data-jluxe-step-remove-coupon]");
+			if (removeCoupon) { event.preventDefault(); checkoutCartMutation("remove_coupon", "", undefined, removeCoupon.getAttribute("data-jluxe-step-remove-coupon")); }
+		});
+		var postcodeMirror = checkoutRoot.querySelector("[data-jluxe-postcode-mirror]");
+		if (postcodeMirror) postcodeMirror.addEventListener("input", function () {
+			var original = document.getElementById("billing_postcode");
+			if (original) original.value = postcodeMirror.value;
+			var postcodeError = document.querySelector("[data-jluxe-postcode-error]");
+			if (postcodeError) postcodeError.remove();
+			postcodeMirror.removeAttribute("aria-invalid");
+		});
+		checkoutRoot.addEventListener("input", function (event) {
+			if (event.target.matches("#billing_postcode, #billing_state, #billing_city, #billing_address_1, #jluxe_billing_full_name")) updateCheckoutStepSummaries();
+		});
+		checkoutRoot.addEventListener("change", function (event) {
+			if (event.target.matches("#billing_postcode, #billing_state, #billing_city, #billing_address_1, #jluxe_billing_full_name, #jluxe-shipping-section input.shipping_method")) updateCheckoutStepSummaries();
+		});
+		checkoutRoot.addEventListener("keydown", function (event) {
+			if (event.key !== "Enter" || currentCheckoutStep === "payment" || event.target.matches("textarea, select, button, [contenteditable='true']")) return;
+			event.preventDefault();
+			nextCheckoutStep();
+		});
+		window.addEventListener("popstate", function (event) {
+			var urlStep = new URL(window.location.href).searchParams.get("step");
+			var nextStep = event.state && event.state.jluxeCheckoutStep ? event.state.jluxeCheckoutStep : urlStep;
+			if (checkoutStepNames.indexOf(nextStep) >= 0) setCheckoutStep(nextStep, false);
+		});
+		if (window.jQuery) window.jQuery(document.body).on("updated_checkout jluxe:shipping-restored", updateCheckoutStepSummaries);
+	}
+
 
 	// با تغییر روش ارسال/پرداخت، فقط خطای قبلی پاک می‌شود؛ تغییر درگاه به‌تنهایی
 	// مبلغ سفارش را عوض نمی‌کند و نباید باعث refresh یا حالتِ در حال بارگذاری شود.
@@ -7068,40 +7680,23 @@ function jluxeEnhanceShopSort(root) {
 			document.querySelectorAll("[data-jluxe-terms-error]").forEach(function (error) { error.remove(); });
 			event.target.removeAttribute("aria-invalid");
 		}
-		if (event.isTrusted && event.target && event.target.matches && event.target.matches("#jluxe-shipping-section input.shipping_method")) {
+		if (event.target && event.target.matches && event.target.matches("#jluxe-shipping-section input.shipping_method")) {
 			explicitlyChosenShippingMethod.set(event.target.name, String(event.target.value || ""));
 		}
-		if (event.isTrusted && event.target && event.target.matches && event.target.matches("#payment input.payment_method")) {
+		if (event.target && event.target.matches && event.target.matches("#payment input.payment_method")) {
 			selectedPaymentMethod = String(event.target.value || "");
 			var gatewayChoice = document.querySelector("[name=\"jluxe_payment_method_touched\"]");
 			if (gatewayChoice) gatewayChoice.value = "1";
 		}
 		if (event.target && event.target.classList && event.target.classList.contains("shipping_method")) {
+			var shippingSection = document.getElementById("jluxe-shipping-section");
+			if (shippingSection) shippingSection.classList.remove("is-shipping-invalid");
 			toggleError('[data-jluxe-shipping-error]', false);
 		}
 		if (event.target && event.target.classList && event.target.classList.contains("payment_method")) {
 			toggleError('[data-jluxe-payment-error]', false);
 		}
 	});
-	/*
-	 * در مرحلهٔ ارسال، زدنِ Enter داخلِ هر فیلدِ متنی فرم را submit می‌کند
-	 * و ووکامرس مستقیم سفارش را می‌سازد — یعنی مرحلهٔ پرداخت (انتخابِ
-	 * درگاه) کاملاً دور زده می‌شود. این‌جا submitِ مرحلهٔ ارسال متوقف و
-	 * همان منطقِ دکمهٔ «ادامه به پرداخت» (اعتبارسنجی + انتقال به پرداخت)
-	 * اجرا می‌شود.
-	 */
-	document.addEventListener(
-		"submit",
-		function (event) {
-			if (event.target !== form || "shipping" !== currentStep) {
-				return;
-			}
-			event.preventDefault();
-			event.stopImmediatePropagation();
-			nextBtn.click();
-		},
-		true
-	);
 	/*
 	 * وقتی چند درگاه در دسترس است، پیش از submit باید دست‌کم یکی انتخاب شده
 	 * باشد؛ در حالت تک‌درگاه انتخاب خودکار WooCommerce معتبر است. Listener
@@ -7112,7 +7707,13 @@ function jluxeEnhanceShopSort(root) {
 	document.addEventListener(
 		"submit",
 		function (event) {
-			if (event.target !== form || "payment" !== currentStep) {
+			if (event.target !== form) {
+				return;
+			}
+			if (checkoutRoot && currentCheckoutStep !== "payment") {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				nextCheckoutStep();
 				return;
 			}
 			if (checkoutRefreshPending) {
@@ -7128,6 +7729,40 @@ function jluxeEnhanceShopSort(root) {
 					refreshError.setAttribute("data-jluxe-checkout-refresh-pending", "");
 					refreshError.scrollIntoView({ behavior: "smooth", block: "center" });
 				}
+				return;
+			}
+			clearCheckoutFieldErrors();
+			var invalidField = findFirstInvalidRequiredField();
+			if (invalidField) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				if (checkoutRoot && currentCheckoutStep === "payment") setCheckoutStep("address", false, false);
+				showCheckoutFieldError(invalidField);
+				var locationTrigger = invalidField.matches && invalidField.matches("[data-jluxe-location-trigger]")
+					? invalidField
+					: invalidField.querySelector && invalidField.querySelector("[data-jluxe-location-trigger]");
+				var firstControl = locationTrigger || (invalidField.matches && invalidField.matches("input, select, textarea")
+					? invalidField
+					: invalidField.querySelector && invalidField.querySelector("input, select, textarea"));
+				if (invalidField.scrollIntoView) invalidField.scrollIntoView({ behavior: "smooth", block: "center" });
+				if (firstControl && typeof firstControl.focus === "function") firstControl.focus();
+				return;
+			}
+			var postcodeIssue = selectedPostcodeIssue();
+			if (postcodeIssue) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				if (checkoutRoot && currentCheckoutStep === "payment") setCheckoutStep("shipping", false, false);
+				if (!showCheckoutPostcodeMirrorIssue()) showPostcodeIssue(postcodeIssue);
+				return;
+			}
+			if (!hasShippingMethodSelected()) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				if (checkoutRoot && currentCheckoutStep === "payment") setCheckoutStep("shipping", false, false);
+				showCheckoutShippingError();
+				var firstShippingMethod = document.querySelector("#jluxe-shipping-section input.shipping_method:not(:disabled)");
+				if (firstShippingMethod && typeof firstShippingMethod.focus === "function") firstShippingMethod.focus();
 				return;
 			}
 			var terms = document.getElementById("terms");
@@ -7201,7 +7836,6 @@ function jluxeEnhanceShopSort(root) {
 			setCheckoutRefreshPending(false);
 		}
 	});
-	placeShippingMethodsBelowAddress();
 	restoreExplicitShippingMethod();
 	syncPaymentMethodSelection();
 	applyStepVisibility();
@@ -7211,7 +7845,6 @@ function jluxeEnhanceShopSort(root) {
 			if (terms && paymentFragmentState.termsChecked !== null) terms.checked = paymentFragmentState.termsChecked;
 			paymentFragmentState = null;
 		}
-		placeShippingMethodsBelowAddress();
 		restoreExplicitShippingMethod();
 		syncPaymentMethodSelection();
 		applyStepVisibility();
@@ -7220,6 +7853,7 @@ function jluxeEnhanceShopSort(root) {
 		} else {
 			applyStepVisibility();
 		}
+		tryRunPendingCheckoutNext();
 	});
 })();
 
@@ -7292,6 +7926,33 @@ function jluxeEnhanceShopSort(root) {
 /* @jluxe-bundle:catalog:end */
 
 /* @jluxe-bundle:product:start */
+
+// Copy shipment codes with Clipboard API and a legacy selection fallback.
+document.addEventListener("click", function (event) {
+	var button = event.target.closest("[data-copy-tracking]");
+	if (!button) return;
+	var code = button.getAttribute("data-copy-tracking") || "";
+	if (!code) return;
+	function feedback() {
+		button.dataset.originalLabel = button.dataset.originalLabel || button.textContent;
+		button.textContent = "کپی شد";
+		window.setTimeout(function () { button.textContent = button.dataset.originalLabel; }, 1600);
+	}
+	function fallback() {
+		var input = document.createElement("textarea");
+		input.value = code;
+		input.setAttribute("readonly", "");
+		input.style.position = "fixed";
+		input.style.opacity = "0";
+		document.body.appendChild(input);
+		input.select();
+		try { document.execCommand("copy"); feedback(); } catch (error) {}
+		input.remove();
+	}
+	if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(feedback, fallback);
+	else fallback();
+});
+
 /* R321 — Product-description gallery links open in an accessible, navigable lightbox. */
 (function () {
 	var descriptionSelector = '.jluxe-product-description-content, [data-jluxe-short-desc-text]';
@@ -7561,8 +8222,17 @@ function jluxeEnhanceShopSort(root) {
 		};
 	}
 
+	function promoteGalleryImageForZoom(img) {
+		var full = img && img.getAttribute("data-src");
+		if (!full) return;
+		if (img.getAttribute("src") !== full) img.setAttribute("src", full);
+		img.removeAttribute("srcset");
+		img.removeAttribute("sizes");
+	}
+
 	function setImageZoom(img, scale, x, y) {
 		scale = Math.max(1, Math.min(3.5, scale));
+		if (scale > 1.01) promoteGalleryImageForZoom(img);
 		var width = img.offsetWidth || img.clientWidth || 0;
 		var height = img.offsetHeight || img.clientHeight || 0;
 		var maxX = Math.max(0, (width * (scale - 1)) / 2);
@@ -7597,7 +8267,7 @@ function jluxeEnhanceShopSort(root) {
 			if (active) {
 				var src = img.getAttribute("data-src");
 				var srcset = img.getAttribute("data-srcset");
-				var sizes = img.getAttribute("data-sizes");
+				var sizes = img.getAttribute("data-sizes") || "95vw";
 				if (src && !img.getAttribute("src")) {
 					img.setAttribute("src", src);
 				}
@@ -7627,6 +8297,7 @@ function jluxeEnhanceShopSort(root) {
 	 * استفاده می‌شه، نه یک setTimeout ساده.
 	 */
 	function openModal(modal, index, returnFocusElement) {
+		bindGalleryTouchTrack(modal.querySelector("[data-jluxe-gallery-modal-track]"));
 		if (modal.getAttribute("aria-hidden") === "false") { showImage(modal, index); return; }
 		var generation = (modal._jluxeGeneration || 0) + 1;
 		modal._jluxeGeneration = generation;
@@ -7812,13 +8483,8 @@ function jluxeEnhanceShopSort(root) {
 		gesture.moved = true;
 	}
 
-	document.addEventListener(
-		"touchstart",
-		function (event) {
-			var track = event.target.closest && event.target.closest("[data-jluxe-gallery-modal-track]");
-			if (!track) {
-				return;
-			}
+	function handleGalleryTouchStart(event) {
+			var track = event.currentTarget;
 			var img = activeModalImage(track);
 			if (!img) {
 				return;
@@ -7845,14 +8511,10 @@ function jluxeEnhanceShopSort(root) {
 				startPinchGesture(touchGesture, event.touches);
 				if (event.cancelable) event.preventDefault();
 			}
-		},
-		{ passive: false }
-	);
+	}
 
-	document.addEventListener(
-		"touchmove",
-		function (event) {
-			if (!touchGesture) {
+	function handleGalleryTouchMove(event) {
+			if (!touchGesture || touchGesture.track !== event.currentTarget) {
 				return;
 			}
 			if (event.touches.length >= 2) {
@@ -7890,14 +8552,10 @@ function jluxeEnhanceShopSort(root) {
 				if (event.cancelable) event.preventDefault();
 				touchGesture.moved = true;
 			}
-		},
-		{ passive: false }
-	);
+	}
 
-	document.addEventListener(
-		"touchend",
-		function (event) {
-			if (!touchGesture) {
+	function handleGalleryTouchEnd(event) {
+			if (!touchGesture || touchGesture.track !== event.currentTarget) {
 				return;
 			}
 			if (event.touches.length > 0) {
@@ -7947,10 +8605,18 @@ function jluxeEnhanceShopSort(root) {
 			} else {
 				lastTap = { img: gesture.img, x: endX, y: endY, time: now };
 			}
-		},
-		{ passive: false }
-	);
-	document.addEventListener("touchcancel", function () { touchGesture = null; }, { passive: true });
+	}
+
+	function bindGalleryTouchTrack(track) {
+		if (!track || track.getAttribute("data-jluxe-touch-bound") === "1") return;
+		track.setAttribute("data-jluxe-touch-bound", "1");
+		track.addEventListener("touchstart", handleGalleryTouchStart, { passive: false });
+		track.addEventListener("touchmove", handleGalleryTouchMove, { passive: false });
+		track.addEventListener("touchend", handleGalleryTouchEnd, { passive: false });
+		track.addEventListener("touchcancel", function () {
+			if (touchGesture && touchGesture.track === track) touchGesture = null;
+		}, { passive: true });
+	}
 
 	// Mouse drag is useful for panning a zoomed product on desktop as well.
 	document.addEventListener("mousedown", function (event) {

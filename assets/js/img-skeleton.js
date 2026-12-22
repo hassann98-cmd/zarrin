@@ -41,19 +41,43 @@
 		img.classList.add("jluxe-img-loaded");
 	}
 
+	var waitingForSource = new WeakSet();
+	var sourceObservers = new WeakMap();
+	var loadListeners = new WeakSet();
 	function setup(img) {
 		if (img.hasAttribute("data-jluxe-no-skeleton") || img.classList.contains("jluxe-img-loaded")) {
 			return;
 		}
-		if (img.complete) {
+		var source = img.getAttribute("src");
+		if (!source) {
+			if (waitingForSource.has(img)) return;
+			waitingForSource.add(img);
+			var observer = new MutationObserver(function () {
+				if (img.getAttribute("src")) {
+					observer.disconnect();
+					sourceObservers.delete(img);
+					waitingForSource.delete(img);
+					setup(img);
+				}
+			});
+			sourceObservers.set(img, observer);
+			observer.observe(img, { attributes: true, attributeFilter: ["src"] });
+			return;
+		}
+		var currentObserver = sourceObservers.get(img);
+		if (currentObserver) { currentObserver.disconnect(); sourceObservers.delete(img); }
+		waitingForSource.delete(img);
+		if (img.complete && img.naturalWidth > 0) {
 			markLoaded(img);
 			return;
 		}
-		img.addEventListener("load", function () { markLoaded(img); }, { once: true });
-		img.addEventListener("error", function () { markLoaded(img); }, { once: true });
-		window.setTimeout(function () { markLoaded(img); }, 8000);
+		if (!loadListeners.has(img)) {
+			loadListeners.add(img);
+			img.addEventListener("load", function () { if (img.getAttribute("src") && img.naturalWidth > 0) markLoaded(img); }, { once: true });
+			img.addEventListener("error", function () { if (img.getAttribute("src")) markLoaded(img); }, { once: true });
+			window.setTimeout(function () { if (img.getAttribute("src")) markLoaded(img); }, 8000);
+		}
 	}
-
 	function setupAll(root) {
 		if (root.tagName === "IMG") {
 			setup(root);

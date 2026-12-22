@@ -123,16 +123,18 @@ foreach ( (array) $product->get_rating_counts() as $cp3_stars => $cp3_c ) {
 @media(min-width:768px){.jluxe-cp3 .cp3-grid{flex-direction:row}}
 .jluxe-cp3 .cp3-gallery{padding-inline-end:0}
 @media(min-width:768px){.jluxe-cp3 .cp3-gallery{flex:none;width:460px;padding-inline-end:40px;border-inline-end:1px dashed hsl(var(--panel-border))}}
-.jluxe-cp3 .cp3-zoom{appearance:none;position:relative;height:344px;width:100%;border:0;padding:0;color:inherit;font:inherit;text-align:inherit;border-radius:30px;background:linear-gradient(180deg,hsl(var(--surface-elevated)),hsl(var(--muted)));margin-bottom:16px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-in;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.jluxe-cp3 .cp3-zoom{appearance:none;position:relative;height:auto;aspect-ratio:1/1;width:100%;border:0;padding:0;color:inherit;font:inherit;text-align:inherit;border-radius:30px;background:linear-gradient(180deg,hsl(var(--surface-elevated)),hsl(var(--muted)));margin-bottom:16px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-in;box-shadow:0 1px 2px rgba(16,24,40,.05)}
 .jluxe-cp3 .cp3-zoom::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(16,24,40,.04);pointer-events:none}
 @media(min-width:768px){.jluxe-cp3 .cp3-zoom{height:420px;width:420px;max-width:100%}}
-.jluxe-cp3 .cp3-zoom img{width:100%;height:100%;object-fit:contain;transition:opacity .45s ease,transform .3s ease-out;will-change:transform;opacity:0}
+.jluxe-cp3 .cp3-zoom img{width:100%;height:100%;object-fit:cover;transition:opacity .45s ease,transform .3s ease-out;opacity:0}
+.jluxe-cp3 .cp3-zoom .cp3-zoom-lens{position:absolute;inset:0;z-index:1;pointer-events:none;background-repeat:no-repeat;background-position:50% 50%;opacity:0;transition:opacity .15s ease}
+@media (hover:hover) and (pointer:fine){.jluxe-cp3 .cp3-zoom.is-zoom-ready .cp3-zoom-lens{opacity:1}.jluxe-cp3 .cp3-zoom.is-zoom-ready img{opacity:0!important}}
 .jluxe-cp3 .cp3-zoom img.is-loaded{opacity:1}
 @media (prefers-reduced-motion: reduce){.jluxe-cp3 .cp3-zoom img{transition:none;opacity:1}}
 .jluxe-cp3 .cp3-thumbs{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;padding:2px;scroll-snap-type:x mandatory}
 .jluxe-cp3 .cp3-thumbs::-webkit-scrollbar{display:none}
 .jluxe-cp3 .cp3-thumb{scroll-snap-align:start;flex:none;width:96px;height:96px;border-radius:15px;background:hsl(var(--muted));padding:4px;overflow:hidden;cursor:pointer;border:2px solid transparent;transition:border-color .15s,background .15s,transform .15s,box-shadow .15s}
-.jluxe-cp3 .cp3-thumb img{width:100%;height:100%;object-fit:contain;border-radius:11px}
+.jluxe-cp3 .cp3-thumb img{width:100%;height:100%;object-fit:cover;border-radius:11px}
 .jluxe-cp3 .cp3-thumb:hover{background:hsl(var(--muted-foreground)/.15);transform:translateY(-2px)}
 .jluxe-cp3 .cp3-thumb.is-active{border-color:hsl(var(--primary));box-shadow:0 4px 12px rgba(16,24,40,.07)}
 .jluxe-cp3 .cp3-thumbsrow{display:flex;align-items:center;gap:8px}
@@ -151,7 +153,7 @@ foreach ( (array) $product->get_rating_counts() as $cp3_stars => $cp3_c ) {
 .jluxe-cp3-gallery-modal__counter{font-size:13px;font-variant-numeric:tabular-nums;color:hsl(var(--surface)/.82)}
 .jluxe-cp3-gallery-modal__stage{display:flex;flex-direction:row;direction:ltr;align-items:center;justify-content:center;gap:12px;width:min(100%,1280px);height:min(82vh,900px);min-height:0}
 .jluxe-cp3-gallery-modal__track{position:relative;display:flex;flex:1 1 auto;align-items:center;justify-content:center;align-self:stretch;min-width:0;overflow:hidden;touch-action:none}
-.jluxe-cp3-gallery-modal__track img{position:absolute;inset:0;display:block;width:auto;height:auto;max-width:100%;max-height:100%;margin:auto;object-fit:contain;opacity:0;pointer-events:none;user-select:none;-webkit-user-drag:none;transform:scale(.96);transform-origin:center center;transition:opacity .18s ease,transform .15s ease-out;will-change:transform}
+.jluxe-cp3-gallery-modal__track img{position:absolute;inset:0;display:block;width:auto;height:auto;max-width:100%;max-height:100%;margin:auto;object-fit:contain;opacity:0;pointer-events:none;user-select:none;-webkit-user-drag:none;transform:scale(.96);transform-origin:center center;transition:opacity .18s ease,transform .15s ease-out;}
 .jluxe-cp3-gallery-modal__track img[aria-hidden="false"]{opacity:1;pointer-events:auto;transform:translate3d(0,0,0) scale(1);cursor:zoom-in}
 .jluxe-cp3-gallery-modal__track img[aria-hidden="false"][data-jluxe-zoom-scale]:not([data-jluxe-zoom-scale="1"]){cursor:grab}
 .jluxe-cp3-gallery-modal__button{display:inline-flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid hsl(var(--surface)/.24);border-radius:14px;background:hsl(var(--surface)/.1);color:inherit;cursor:pointer;transition:background .15s ease,color .15s ease}
@@ -174,14 +176,15 @@ foreach ( (array) $product->get_rating_counts() as $cp3_stars => $cp3_c ) {
 .jluxe-cp3 .cp3-short-toggle:hover{text-decoration:underline}
 .jluxe-cp3 .cp3-varlabel{font-weight:700;color:hsl(var(--foreground));margin-bottom:8px}
 .jluxe-cp3 .cp3-pills{display:flex;flex-wrap:wrap;gap:8px}
-.jluxe-cp3 .cp3-pill{position:relative;display:inline-flex;align-items:center;min-width:64px;justify-content:center;padding:6px 14px;border-radius:14px;border:1px solid hsl(var(--panel-border));background:transparent;color:hsl(var(--foreground));font-size:14px;font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit}
+.jluxe-cp3 .cp3-pill{position:relative;display:inline-flex;align-items:center;min-width:64px;justify-content:center;padding:6px 14px;border-radius:14px;border:1px solid hsl(var(--foreground)/.24);background:hsl(var(--surface));color:hsl(var(--foreground));font-size:14px;font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit}
 .jluxe-cp3 .cp3-pill--swatch{gap:8px}
 .jluxe-cp3 .cp3-swatch-color,.jluxe-cp3 .cp3-swatch-image{display:inline-block;width:18px;height:18px;flex:none;border-radius:999px}
 .jluxe-cp3 .cp3-swatch-color{border:1px solid rgba(15,23,42,.22);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 .jluxe-cp3 .cp3-swatch-image{object-fit:cover;border:1px solid rgba(15,23,42,.18)}
 .jluxe-cp3 .cp3-swatch-label{line-height:1.3}
-.jluxe-cp3 .cp3-pill:hover{border-color:hsl(var(--primary)/.5)}
-.jluxe-cp3 .cp3-pill.is-active{border-color:hsl(var(--primary));box-shadow:0 0 0 1px hsl(var(--primary)/.18),0 3px 9px hsl(var(--primary)/.13)}
+.jluxe-cp3 .cp3-pill:hover{border-color:hsl(var(--primary)/.55)}
+.jluxe-cp3 .cp3-pill.is-active{border-width:2px;border-color:hsl(var(--primary));background:hsl(var(--primary)/.09);color:hsl(var(--primary));font-weight:700;box-shadow:0 3px 10px hsl(var(--primary)/.14)}
+.jluxe-cp3 .cp3-pill--swatch.is-active .cp3-swatch-color{box-shadow:0 0 0 2px hsl(var(--surface)),0 0 0 4px hsl(var(--primary))}
 /* گزینه‌ای که ووکامرس در update_variation_values کارت می‌کند — مثل مرجع: کم‌رنگ + خط‌خورده */
 .jluxe-cp3 .cp3-pill.is-disabled,.jluxe-cp3 .cp3-pill[disabled],.jluxe-cp3 .cp3-pill[aria-disabled="true"]{opacity:.45;text-decoration:line-through;cursor:not-allowed}
 .jluxe-cp3 .cp3-pill.is-disabled:hover,.jluxe-cp3 .cp3-pill[disabled]:hover,.jluxe-cp3 .cp3-pill[aria-disabled="true"]:hover{border-color:hsl(var(--panel-border))}
@@ -190,6 +193,8 @@ foreach ( (array) $product->get_rating_counts() as $cp3_stars => $cp3_c ) {
 .jluxe-cp3 .cp3-chip{background:hsl(var(--panel));border:1px solid hsl(var(--panel-border));border-radius:12px;padding:10px 12px;flex:0 0 calc(50% - 4px);min-width:0;max-width:none}
 .jluxe-cp3 .cp3-chip small{display:block;font-size:10px;color:hsl(var(--text-muted));margin-bottom:4px}
 .jluxe-cp3 .cp3-chip strong{font-size:12px;color:hsl(var(--foreground));line-height:1.6}
+.jluxe-cp3 .jluxe-key-feature-link{color:inherit;text-decoration:none;text-underline-offset:3px}
+.jluxe-cp3 .jluxe-key-feature-link:hover{color:hsl(var(--primary));text-decoration:underline}
 .jluxe-cp3 .cp3-side{padding-inline:0;margin-top:20px}
 @media(min-width:768px){.jluxe-cp3 .cp3-side{width:25%;flex:none;margin-top:0;padding-inline-start:16px;position:sticky;top:calc(88px + var(--wp-admin--admin-bar--height,0px));align-self:flex-start}}
 .jluxe-cp3 .cp3-sidebox{background:hsl(var(--panel));border:1px solid hsl(var(--panel-border));border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:2px;font-size:12px}
@@ -205,7 +210,7 @@ foreach ( (array) $product->get_rating_counts() as $cp3_stars => $cp3_c ) {
 .jluxe-cp3 .cp3-stockwarn{display:flex;align-items:center;gap:10px;background:hsl(var(--primary)/.07);color:hsl(var(--primary));border:none;border-radius:12px;padding:10px 14px;font-size:12px;font-weight:600;margin-top:8px}
 .jluxe-cp3 [data-cp3-low-stock][hidden]{display:none!important}
 .jluxe-cp3 .cp3-sku{color:hsl(var(--text-muted));font-size:12px;margin:14px 0}
-.jluxe-cp3 .cp3-dashed{height:1px;border-bottom:1px dashed hsl(var(--panel-border));margin-bottom:12px}
+.jluxe-cp3 .cp3-dashed{display:none!important}
 .jluxe-cp3 .cp3-price{font-size:26px;font-weight:800;color:hsl(var(--foreground))}
 .jluxe-cp3 .cp3-price.is-placeholder{font-size:14px;font-weight:600;line-height:1.8;color:hsl(var(--text-muted))}
 .jluxe-cp3 .cp3-price del{font-size:18px;font-weight:500;color:hsl(var(--text-muted));margin-inline-end:8px;opacity:.85}
@@ -285,16 +290,17 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 /* بخش‌های شماره‌دار */
 .jluxe-cp3 .cp3-sec{margin-top:20px;scroll-margin-top:calc(var(--jluxe-product-nav-top,0px) + 6px + 60px + 12px)}
 .jluxe-cp3 .cp3-faq.cp3-sec{margin-top:0}
-.jluxe-cp3 .cp3-sechead{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.jluxe-cp3 .cp3-num{display:inline-flex;align-items:center;color:hsl(var(--primary));font-size:15px;font-weight:800;line-height:1}
-.jluxe-cp3 .cp3-sechead h3{font-size:18px;font-weight:800;color:hsl(var(--foreground));margin:0}
+.jluxe-cp3 .cp3-sechead{display:flex;align-items:center;gap:10px;padding-inline:6px;margin-bottom:12px}
+.jluxe-cp3 .cp3-num{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:26px;min-height:26px;padding:0 7px;border:1px solid hsl(var(--primary)/.22);border-radius:9px;background:hsl(var(--primary)/.08);color:hsl(var(--primary));font-size:13px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.jluxe-cp3 .cp3-sechead :is(h2, h3){font-size:18px;font-weight:800;color:hsl(var(--foreground));margin:0}
 .jluxe-cp3 .cp3-sechead .line{height:1px;flex:1;background:linear-gradient(to left,hsl(var(--panel-border)),transparent)}
 .jluxe-cp3 .cp3-panelcard{border:1px solid hsl(var(--panel-border));background:hsl(var(--surface));border-radius:22px;box-shadow:0 2px 14px rgba(0,0,0,.04);padding:20px}
 @media(min-width:768px){.jluxe-cp3 .cp3-panelcard{padding:28px}}
 .jluxe-cp3 .cp3-descwrap{position:relative;max-height:600px;overflow:hidden}
 .jluxe-cp3 .cp3-descwrap.is-open{max-height:none}
 .jluxe-cp3 .cp3-descfade{position:absolute;inset-inline:0;bottom:0;height:128px;background:linear-gradient(to top,hsl(var(--surface)) 20%,hsl(var(--surface)/.95) 55%,transparent);display:flex;align-items:flex-end;justify-content:center;padding-bottom:16px}
-.jluxe-cp3 .cp3-descwrap.is-open .cp3-descfade{display:none}
+.jluxe-cp3 .cp3-descwrap.is-open .cp3-descfade{position:static;height:auto;margin-top:16px;background:none;padding:0}.jluxe-cp3 .cp3-descfade[hidden]{display:none}
+.jluxe-cp3 .cp3-descbtn svg{transition:transform .2s ease}.jluxe-cp3 .cp3-descwrap.is-open .cp3-descbtn svg{transform:rotate(180deg)}
 .jluxe-cp3 .cp3-descbtn{display:inline-flex;align-items:center;gap:8px;background:hsl(var(--primary));color:hsl(var(--primary-foreground));border:none;border-radius:16px;padding:10px 24px;font-size:14px;font-weight:500;cursor:pointer;box-shadow:0 8px 20px hsl(var(--primary)/.3);font-family:inherit}
 .jluxe-cp3 .cp3-descbody{color:hsl(var(--text-secondary));line-height:2;font-size:14px;text-align:justify}
 .jluxe-cp3 .cp3-descbody h2,.jluxe-cp3 .cp3-descbody h3{color:hsl(var(--foreground))}
@@ -306,7 +312,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 .jluxe-cp3 .cp3-specgroup:last-child{margin-bottom:0}
 .jluxe-cp3 .cp3-specgroup-head{display:flex;align-items:center;gap:10px;background:linear-gradient(to left,hsl(var(--primary)/.1),transparent);padding:12px 20px}
 .jluxe-cp3 .cp3-specgroup-head .dot{width:6px;height:16px;border-radius:99px;background:hsl(var(--primary))}
-.jluxe-cp3 .cp3-specgroup-head h4{font-size:15px;font-weight:800;color:hsl(var(--foreground));margin:0}
+.jluxe-cp3 .cp3-specgroup-head :is(h3, h4){font-size:15px;font-weight:800;color:hsl(var(--foreground));margin:0}
 .jluxe-cp3 .cp3-specrow{display:flex;align-items:baseline;justify-content:space-between;gap:24px;padding:13px 20px;border-top:1px solid hsl(var(--panel-border));font-size:14px;transition:background .15s}
 .jluxe-cp3 .cp3-specrow:first-of-type{border-top:none}
 .jluxe-cp3 .cp3-specrow:hover{background:hsl(var(--panel)/.6)}
@@ -358,7 +364,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 .jluxe-cp3 .cp3-faq-head .cp3-faq-title-row{display:flex;align-items:center;gap:12px;direction:rtl}
 .jluxe-cp3 .cp3-faq-head .ic{width:44px;height:44px;flex:none;border:1px solid hsl(var(--primary)/.15);border-radius:15px;background:linear-gradient(145deg,hsl(var(--primary)/.14),hsl(var(--primary)/.05));color:hsl(var(--primary));display:inline-flex;align-items:center;justify-content:center;box-shadow:0 5px 14px hsl(var(--primary)/.08)}
 .jluxe-cp3 .cp3-faq-head .ic svg{width:25px;height:25px}
-.jluxe-cp3 .cp3-faq-head h3{font-size:20px;font-weight:800;color:hsl(var(--foreground));margin:0}
+.jluxe-cp3 .cp3-faq-head :is(h2, h3){font-size:20px;font-weight:800;color:hsl(var(--foreground));margin:0}
 .jluxe-cp3 .cp3-faq-head .cp3-faq-subtitle{display:block;padding-inline-start:56px;margin-top:5px;font-size:13px;color:hsl(var(--text-muted))}
 .jluxe-cp3 .cp3-faq-list{background:hsl(var(--panel));border-radius:20px;padding:4px 18px}
 .jluxe-cp3 .cp3-faq-item{border-bottom:1px solid hsl(var(--panel-border))}
@@ -372,7 +378,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 /* محصولات مرتبط */
 .jluxe-cp3 .cp3-relhead{display:flex;align-items:center;gap:14px;margin:32px 0 8px}
 .jluxe-cp3 .cp3-relhead .ic{width:48px;height:48px;border-radius:12px;background:hsl(var(--surface));border:1px solid hsl(var(--panel-border));color:hsl(var(--primary));display:inline-flex;align-items:center;justify-content:center}
-.jluxe-cp3 .cp3-relhead h3{font-size:22px;font-weight:800;color:hsl(var(--foreground));margin:0}
+.jluxe-cp3 .cp3-relhead :is(h2, h3){font-size:22px;font-weight:800;color:hsl(var(--foreground));margin:0}
 /* R85 — یک ردیفِ افقیِ اسلایدی (بدونِ شکستن به خطِ بعد) با فلشِ قبلی/بعدی.
    ۴ کارت در دسکتاپ، ۳ در تبلت، ۲ در موبایل؛ بقیه با اسکرول/فلش دیده می‌شوند. */
 .jluxe-cp3 .cp3-relhead{flex-wrap:wrap}
@@ -425,6 +431,26 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 	.jluxe-cp3 .cp3-tarrow,.jluxe-cp3 .cp3-tarrow svg,.jluxe-cp3 .cp3-thumb,.jluxe-cp3-gallery-modal,.jluxe-cp3-gallery-modal__button,.jluxe-cp3-gallery-modal__track img{transition:none}
 	.jluxe-cp3 .cp3-tarrow:hover:not(:disabled),.jluxe-cp3 .cp3-tarrow:active:not(:disabled),.jluxe-cp3 .cp3-thumb:hover,.jluxe-cp3-gallery-modal__button:hover,.jluxe-cp3-gallery-modal__button:active,.jluxe-cp3-gallery-modal__close:hover,.jluxe-cp3-gallery-modal__close:active{transform:none}
 }
+
+/* R1.8.76: text-sized tabs fit the mobile row without truncating long labels. */
+@media (min-width:360px) and (max-width:767.98px){
+ .jluxe-cp3 .cp3-nav{box-sizing:border-box;display:block;overflow:hidden;padding:4px;border-radius:999px}
+ .jluxe-cp3 .cp3-nav-cur,.jluxe-cp3 .cp3-nav-arrows{display:none!important}
+ .jluxe-cp3 .cp3-tabs{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:2px;width:100%;min-width:0;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:0}
+ .jluxe-cp3 .cp3-tabs::-webkit-scrollbar{display:none}
+ .jluxe-cp3 .cp3-tab{box-sizing:border-box;flex:0 1 auto;min-width:0;white-space:nowrap;min-height:36px;padding:6px clamp(4px,1.4vw,8px);font-size:clamp(9.5px,2.55vw,11.5px);line-height:1.35;border:1px solid transparent;border-radius:999px;text-align:center;font-weight:700;transition:color .2s ease,background-color .2s ease,border-color .2s ease}
+ .jluxe-cp3 .cp3-tab.is-active{font-weight:700}
+ .jluxe-cp3 .cp3-tabs.is-fit{justify-content:center;gap:4px}
+}
+@media (max-width:359.98px){
+ .jluxe-cp3 .cp3-nav{box-sizing:border-box;display:block;overflow:hidden;padding:4px;border-radius:999px}
+ .jluxe-cp3 .cp3-nav-cur,.jluxe-cp3 .cp3-nav-arrows{display:none!important}
+ .jluxe-cp3 .cp3-tabs{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:auto;scroll-behavior:auto;padding:0}
+ .jluxe-cp3 .cp3-tabs::-webkit-scrollbar{display:none}
+ .jluxe-cp3 .cp3-tab{box-sizing:border-box;flex:0 0 auto;white-space:nowrap;min-height:36px;padding:6px 9px;font-size:11px;font-weight:700}
+ .jluxe-cp3 .cp3-tabs.is-fit{justify-content:center;gap:4px}
+}
+@media (max-width:319.98px){.jluxe-cp3 .cp3-tabs{-webkit-overflow-scrolling:touch;scroll-behavior:smooth;overscroll-behavior-x:contain}}
 </style>
 
 <div id="product-<?php the_ID(); ?>" <?php wc_product_class( 'jluxe-cp3', $product ); ?> data-jluxe-layout="classic" data-jluxe-mobile-layout="<?php echo esc_attr( ( jluxe_get_theme_settings()['product_page']['mobile_layout'] ?? 'standard' ) === 'layered' ? 'layered' : 'standard' ); ?>" data-jluxe-product-id="<?php echo esc_attr( (string) $product->get_id() ); ?>" data-jluxe-product-in-stock="<?php echo $cp3_is_in_stock ? 'true' : 'false'; ?>">
@@ -448,7 +474,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 
 		<?php if ( $jluxe_is_variable ) : ?>
 			<?php $cp3_variations_json = wc_esc_json( wp_json_encode( $jluxe_available_variations ) ); ?>
-			<form class="variations_form cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype="multipart/form-data" data-product_id="<?php echo absint( $product->get_id() ); ?>" data-product_variations="<?php echo $cp3_variations_json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>" data-cp3-low-stock-initial-quantity="<?php echo null !== $cp3_stock_qty ? esc_attr( (string) $cp3_stock_qty ) : ''; ?>">
+			<form class="variations_form cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype="multipart/form-data" data-product_id="<?php echo absint( $product->get_id() ); ?>" data-product_variations="<?php echo $cp3_variations_json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>" data-cp3-low-stock-initial-quantity="<?php echo null !== $cp3_stock_qty ? esc_attr( (string) $cp3_stock_qty ) : ''; ?>" data-jluxe-hide-oos-variations="<?php echo jluxe_hide_out_of_stock_variations_enabled() ? '1' : '0'; ?>" data-jluxe-stock-variations="<?php echo esc_attr( jluxe_in_stock_variation_stock_map_json( $product ) ); ?>">
 		<?php endif; ?>
 
 		<div class="cp3-card">
@@ -463,7 +489,8 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 						$cp3_main_image  = jluxe_get_responsive_attachment_image( (int) $jluxe_gallery_ids[0], $cp3_main_size, $cp3_main_sizes );
 						$cp3_main_url    = $cp3_main_image['src'];
 						?>
-						<img src="<?php echo esc_url( $cp3_main_url ?: wc_placeholder_img_src( $cp3_main_size ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_main_image ); ?> alt="<?php echo esc_attr( $product->get_name() ); ?>" data-cp3-zoom-img data-no-lazy="1" loading="eager" fetchpriority="high" />
+						<img src="<?php echo esc_url( $cp3_main_url ?: wc_placeholder_img_src( $cp3_main_size ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_main_image ); ?><?php if ( ! empty( $cp3_main_image['width'] ) && ! empty( $cp3_main_image['height'] ) ) : ?> width="<?php echo absint( $cp3_main_image['width'] ); ?>" height="<?php echo absint( $cp3_main_image['height'] ); ?>"<?php endif; ?> alt="<?php echo esc_attr( jluxe_attachment_alt_text( (int) $jluxe_gallery_ids[0], $product->get_name() ) ); ?>" data-cp3-zoom-img data-full="<?php echo esc_url( wp_get_attachment_image_url( (int) $jluxe_gallery_ids[0], 'full' ) ?: $cp3_main_url ); ?>" data-no-lazy="1" loading="eager" fetchpriority="high" />
+						<span class="cp3-zoom-lens" aria-hidden="true"></span>
 					</button>
 					<?php if ( $cp3_product_video ) : ?>
 						<button type="button" class="jluxe-product-video-pill" data-jluxe-product-video-trigger data-video-src="<?php echo esc_url( $cp3_product_video['video_url'] ); ?>" data-video-type="<?php echo esc_attr( $cp3_product_video['mime'] ); ?>" data-video-poster="<?php echo esc_url( $cp3_product_video['poster_url'] ); ?>" data-video-title="<?php echo esc_attr( $product->get_name() ); ?>"><span aria-hidden="true">▶</span> ویدیو</button>
@@ -474,7 +501,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 							<div class="cp3-thumbs">
 							<?php foreach ( $jluxe_gallery_ids as $cp3_i => $cp3_att ) : ?>
 								<?php $cp3_thumb_image = jluxe_get_responsive_attachment_image( (int) $cp3_att, 'jluxe-uncropped-320', '96px' ); ?>
-								<button type="button" class="cp3-thumb<?php echo 0 === $cp3_i ? ' is-active' : ''; ?>" data-cp3-thumb data-jluxe-gallery-open="<?php echo esc_attr( (string) $cp3_i ); ?>" data-full="<?php echo esc_url( wp_get_attachment_image_url( $cp3_att, 'full' ) ?: '' ); ?>" aria-label="نمایش عکس <?php echo esc_attr( (string) ( $cp3_i + 1 ) ); ?>">
+								<button type="button" class="cp3-thumb<?php echo 0 === $cp3_i ? ' is-active' : ''; ?>" data-cp3-thumb data-cp3-thumb-index="<?php echo esc_attr( (string) $cp3_i ); ?>" data-full="<?php echo esc_url( wp_get_attachment_image_url( $cp3_att, 'full' ) ?: '' ); ?>" aria-label="نمایش عکس <?php echo esc_attr( (string) ( $cp3_i + 1 ) ); ?>">
 									<img src="<?php echo esc_url( $cp3_thumb_image['src'] ?: wc_placeholder_img_src( 'medium' ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_thumb_image ); ?> alt="" loading="lazy" />
 								</button>
 							<?php endforeach; ?>
@@ -501,7 +528,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 								<?php
 								$cp3_modal_image = $cp3_modal_att ? jluxe_get_responsive_attachment_image( (int) $cp3_modal_att, 'full', '90vw' ) : array( 'src' => '', 'srcset' => '', 'sizes' => '90vw' );
 								$cp3_modal_full  = $cp3_modal_image['src'];
-								$cp3_modal_alt   = $cp3_modal_att ? get_post_meta( $cp3_modal_att, '_wp_attachment_image_alt', true ) : '';
+								$cp3_modal_alt   = jluxe_attachment_alt_text( (int) $cp3_modal_att, $product->get_name() );
 								?>
 								<img data-jluxe-gallery-modal-image data-src="<?php echo esc_url( $cp3_modal_full ?: wc_placeholder_img_src( 'full' ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_modal_image, 'data-' ); ?> alt="<?php echo esc_attr( $cp3_modal_alt ?: $product->get_name() ); ?>" aria-hidden="true" draggable="false" />
 							<?php endforeach; ?>
@@ -538,7 +565,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 						</div>
 					<?php endif; ?>
 
-				<?php if ( $jluxe_is_variable && ! empty( $jluxe_variation_attributes ) ) : ?>
+				<?php if ( $jluxe_is_variable && ! empty( $jluxe_variation_attributes ) && !( jluxe_hide_out_of_stock_variations_enabled() && $cp3_no_available_variation ) ) : ?>
 					<?php
 					/* دو باگِ واقعیِ گزارش‌شده این‌جا رفع می‌شود:
 					 * ۱) get_variation_attributes() برای ویژگی‌های تاکسونومی «نامک»
@@ -566,6 +593,10 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 					<?php $cp3_attr_keys = array_keys( $jluxe_variation_attributes ); ?>
 					<?php /* R138: پیش‌فرض‌های مؤثر در بالای قالب یک‌بار محاسبه و بین گزینه‌ها و قیمت مشترک شده‌اند. */ ?>
 					<?php foreach ( $jluxe_variation_attributes as $cp3_attr_name => $cp3_attr_options ) : ?>
+						<?php
+						$cp3_attr_options = jluxe_in_stock_variation_attribute_options( $product, (string) $cp3_attr_name, (array) $cp3_attr_options );
+						if ( jluxe_hide_out_of_stock_variations_enabled() && empty( $cp3_attr_options ) ) { continue; }
+						?>
 						<?php
 						/* R65: تنوعِ ناموجود غیرقابلِ انتخاب — همان قراردادِ سواچ‌ها؛
 						   گزینهٔ فقط-ناموجود با is-disabled رندر می‌شود (حذف نمی‌شود). */
@@ -644,7 +675,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 								<?php foreach ( $cp3_chip_specs as $cp3_chip ) : ?>
 									<div class="cp3-chip">
 										<small><?php echo esc_html( $cp3_chip['label'] ); ?> :</small>
-										<strong><?php if ( ! empty( $cp3_chip['swatches'] ) ) : ?><?php echo jluxe_render_attribute_swatches_html( $cp3_chip['swatches'], $cp3_chip['label'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Helper emits escaped swatch markup. ?><?php else : ?><?php echo esc_html( wp_trim_words( $cp3_chip['value'], 8, '…' ) ); ?><?php endif; ?></strong>
+										<strong><?php if ( ! empty( $cp3_chip['swatches'] ) ) : ?><?php echo jluxe_render_attribute_swatches_html( $cp3_chip['swatches'], $cp3_chip['label'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Helper emits escaped swatch markup. ?><?php else : ?><?php if ( ! empty( $cp3_chip['url'] ) ) : ?><a href="<?php echo esc_url( $cp3_chip['url'] ); ?>" class="jluxe-key-feature-link" rel="tag"><?php echo esc_html( wp_trim_words( $cp3_chip['value'], 8, '…' ) ); ?></a><?php else : ?><?php echo esc_html( wp_trim_words( $cp3_chip['value'], 8, '…' ) ); ?><?php endif; ?><?php endif; ?></strong>
 									</div>
 								<?php endforeach; ?>
 							</div>
@@ -689,7 +720,6 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 					<?php if ( $product->get_sku() ) : ?>
 						<div class="cp3-sku">کد محصول: <?php echo esc_html( $product->get_sku() ); ?></div>
 					<?php endif; ?>
-					<div class="cp3-dashed max-md:hidden" aria-hidden="true"></div>
 
 					<div class="cp3-price<?php echo ( $jluxe_is_variable && '' === $cp3_default_variation_price_html ) ? ' is-placeholder' : ''; ?>" data-cp3-price<?php if ( $jluxe_is_variable ) : ?> data-cp3-empty-text="<?php echo esc_attr( $cp3_price_placeholder ); ?>" aria-live="polite" aria-atomic="true"<?php endif; ?>>
 						<?php if ( $jluxe_is_variable ) : ?>
@@ -753,6 +783,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 					<button type="button" class="cp3-tab" data-cp3-tab="sec-specs">مشخصات</button>
 				<?php endif; ?>
 				<button type="button" class="cp3-tab" data-cp3-tab="sec-reviews">دیدگاه‌ها</button>
+				<button type="button" class="cp3-tab" data-cp3-tab="qa">پرسش‌وپاسخ</button>
 				<?php if ( ! empty( $cp3_faq_items ) ) : ?>
 					<button type="button" class="cp3-tab" data-cp3-tab="faq">سوالات متداول</button>
 				<?php endif; ?>
@@ -772,7 +803,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<section id="sec-desc" class="cp3-sec" data-cp3-section="توضیحات">
 				<div class="cp3-sechead">
 					<span class="cp3-num" dir="ltr">1</span>
-					<h3>توضیحات</h3>
+					<h2>توضیحات</h2>
 					<span class="line" aria-hidden="true"></span>
 				</div>
 				<div class="cp3-panelcard">
@@ -793,7 +824,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<section id="sec-specs" class="cp3-sec" data-cp3-section="مشخصات">
 				<div class="cp3-sechead">
 					<span class="cp3-num" dir="ltr">2</span>
-					<h3>مشخصات</h3>
+					<h2>مشخصات</h2>
 					<span class="line" aria-hidden="true"></span>
 				</div>
 				<div class="cp3-panelcard">
@@ -804,7 +835,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 							<div class="cp3-specgroup">
 								<div class="cp3-specgroup-head">
 									<span class="dot" aria-hidden="true"></span>
-									<h4>مشخصات فنی</h4>
+									<h3>مشخصات فنی</h3>
 								</div>
 								<?php foreach ( $cp3_specs as $cp3_spec ) : ?>
 									<div class="cp3-specrow">
@@ -818,7 +849,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 							<div class="cp3-specgroup">
 								<div class="cp3-specgroup-head">
 									<span class="dot" aria-hidden="true"></span>
-									<h4>سایر مشخصات</h4>
+									<h3>سایر مشخصات</h3>
 								</div>
 								<?php foreach ( $cp3_variation_specs as $cp3_spec ) : ?>
 									<div class="cp3-specrow">
@@ -836,8 +867,8 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<!-- ۳) دیدگاه‌ها -->
 			<section id="sec-reviews" class="cp3-sec" data-cp3-section="دیدگاه‌ها">
 				<div class="cp3-sechead">
-					<span class="cp3-num" dir="ltr">3</span>
-					<h3>دیدگاه‌ها</h3>
+					<span class="cp3-num" dir="ltr"><?php echo $cp3_has_specs ? '3' : '2'; ?></span>
+					<h2>دیدگاه‌ها</h2>
 					<span class="line" aria-hidden="true"></span>
 				</div>
 				<div class="jluxe-reviews jluxe-panel mt-6">
@@ -898,6 +929,8 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 				</div>
 			</section>
 
+			<?php if ( function_exists( 'jluxe_render_qa_section' ) ) { jluxe_render_qa_section( array( 'variant' => 'cp3', 'section_number' => $cp3_has_specs ? 4 : 3 ) ); } ?>
+
 			<!-- سوالات متداول -->
 			<?php if ( ! empty( $cp3_faq_items ) ) : ?>
 				<section id="faq" class="cp3-faq cp3-sec" data-cp3-section="سوالات متداول" aria-labelledby="cp3-faq-title" dir="rtl">
@@ -907,7 +940,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 								<span class="ic" aria-hidden="true">
 									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.6 1.4c-.8 1-2.2 1.2-2.2 2.6"/><path d="M12 16.5h.01"/></svg>
 								</span>
-								<h3 id="cp3-faq-title">سوالات متداول</h3>
+								<h2 id="cp3-faq-title">سوالات متداول</h2>
 							</div>
 							<span class="cp3-faq-subtitle">شاید سوال تو هم باشه</span>
 						</div>
@@ -950,7 +983,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 				<span class="ic" aria-hidden="true">
 					<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M2.5 7.5v6c0 3.771 0 5.657 1.172 6.828S6.729 21.5 10.5 21.5h3c3.771 0 5.657 0 6.828-1.172S21.5 17.271 21.5 13.5v-6M3.87 5.315L2.5 7.5h19l-1.252-2.087c-.854-1.423-1.28-2.134-1.969-2.524c-.687-.389-1.517-.389-3.176-.389h-6.15c-1.623 0-2.435 0-3.113.375c-.678.376-1.109 1.064-1.97 2.44M12 7.5v-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
 				</span>
-				<h3>محصولات مرتبط</h3>
+				<h2>محصولات مرتبط</h2>
 				<div class="cp3-relnav" data-cp3-rel-nav hidden>
 					<button type="button" class="cp3-relbtn" data-cp3-rel-prev aria-label="محصول قبلی">
 						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -998,10 +1031,11 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 		thumb.addEventListener( 'click', function () {
 			root.querySelectorAll( '[data-cp3-thumb]' ).forEach( function ( t ) { t.classList.remove( 'is-active' ); } );
 			thumb.classList.add( 'is-active' );
-			var galleryIndex = parseInt( thumb.getAttribute( 'data-jluxe-gallery-open' ), 10 );
-			if ( ! isNaN( galleryIndex ) ) { root.setAttribute( 'data-jluxe-gallery-current', String( galleryIndex ) ); }
+			var galleryIndex = parseInt( thumb.getAttribute( 'data-cp3-thumb-index' ), 10 );
+			if ( ! isNaN( galleryIndex ) ) { var gallery = root.querySelector( '[data-cp3-gallery]' ); if ( gallery ) { gallery.setAttribute( 'data-jluxe-gallery-current', String( galleryIndex ) ); } }
 			thumb.scrollIntoView( { behavior: motionOk ? 'smooth' : 'auto', block: 'nearest', inline: 'nearest' } );
 			if ( zoomImg && thumb.getAttribute( 'data-full' ) ) {
+				zoomImg.setAttribute( 'data-full', thumb.getAttribute( 'data-full' ) );
 				zoomImg.classList.remove( 'is-loaded' );
 				zoomImg.removeAttribute( 'srcset' );
 				zoomImg.removeAttribute( 'sizes' );
@@ -1010,19 +1044,87 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 			}
 		} );
 	} );
-	if ( zoomBox && zoomImg && motionOk ) {
-		zoomBox.addEventListener( 'mousemove', function ( e ) {
+	if ( zoomBox && zoomImg && motionOk && window.matchMedia && window.matchMedia( '(hover: hover) and (pointer: fine)' ).matches ) {
+		var zoomLens = zoomBox.querySelector( '.cp3-zoom-lens' );
+		var activeFullUrl = '';
+		var fullImage = null;
+		var fullReady = false;
+		var zoomToken = 0;
+		var zoomPosition = { x: 50, y: 50 };
+		function getZoomPos( e ) {
 			var rect = zoomBox.getBoundingClientRect();
-			var x = ( ( e.clientX - rect.left ) / rect.width ) * 100;
-			var y = ( ( e.clientY - rect.top ) / rect.height ) * 100;
-			zoomImg.style.transformOrigin = x + '% ' + y + '%';
-			zoomImg.style.transform = 'scale(1.8)';
+			var width = rect.width || 1;
+			var height = rect.height || 1;
+			return {
+				x: Math.max( 0, Math.min( 100, ( ( e.clientX - rect.left ) / width ) * 100 ) ),
+				y: Math.max( 0, Math.min( 100, ( ( e.clientY - rect.top ) / height ) * 100 ) )
+			};
+		}
+		function applyNativeZoomImage( image, x, y ) {
+			if ( ! zoomLens || ! image || ! image.naturalWidth || ! image.naturalHeight ) { return; }
+			var rect = zoomBox.getBoundingClientRect();
+			var fit = Math.max( rect.width / image.naturalWidth, rect.height / image.naturalHeight );
+			var nativeFits = image.naturalWidth <= rect.width && image.naturalHeight <= rect.height;
+			var factor = nativeFits ? 1.35 : 2;
+			var base = fit;
+			var source = image.currentSrc || image.src;
+			var safeSource = source.replace( /["()]/g, function ( character ) { return encodeURIComponent( character ); } );
+			zoomLens.style.backgroundImage = 'url("' + safeSource + '")';
+			zoomLens.style.backgroundSize = ( image.naturalWidth * base * factor ) + 'px ' + ( image.naturalHeight * base * factor ) + 'px';
+			zoomLens.style.backgroundPosition = x + '% ' + y + '%';
+			zoomBox.classList.add( 'is-zoom-ready' );
+		}
+		function ensureZoomSource( x, y ) {
+			var currentFullUrl = zoomImg.getAttribute( 'data-full' ) || zoomImg.currentSrc || zoomImg.src;
+			if ( ! currentFullUrl ) { return; }
+			zoomPosition = { x: x, y: y };
+			if ( activeFullUrl === currentFullUrl && fullImage ) {
+				if ( fullReady && fullImage.naturalWidth ) {
+					applyNativeZoomImage( fullImage, x, y );
+				} else if ( zoomBox.classList.contains( 'is-zoom-ready' ) && zoomLens ) {
+					zoomLens.style.backgroundPosition = x + '% ' + y + '%';
+				}
+				return;
+			}
+			if ( activeFullUrl !== currentFullUrl || ! fullImage ) {
+				zoomToken += 1;
+				var token = zoomToken;
+				activeFullUrl = currentFullUrl;
+				fullReady = false;
+				if ( zoomImg.complete && zoomImg.naturalWidth ) { applyNativeZoomImage( zoomImg, x, y ); }
+				var nextImg = new Image();
+				fullImage = nextImg;
+				nextImg.onload = function () {
+					var displayedFullUrl = zoomImg.getAttribute( 'data-full' );
+					if ( token !== zoomToken || activeFullUrl !== currentFullUrl || ( displayedFullUrl && displayedFullUrl !== currentFullUrl ) ) { return; }
+					fullReady = true;
+					if ( zoomBox.classList.contains( 'is-zooming' ) && nextImg.naturalWidth ) { applyNativeZoomImage( nextImg, zoomPosition.x, zoomPosition.y ); }
+				};
+				nextImg.onerror = function () {
+					if ( token === zoomToken ) { fullImage = null; fullReady = false; }
+				};
+				nextImg.src = currentFullUrl;
+				if ( nextImg.complete && nextImg.naturalWidth ) {
+					fullReady = true;
+					applyNativeZoomImage( nextImg, x, y );
+				}
+			}
+		}
+		zoomBox.addEventListener( 'mouseenter', function ( e ) {
+			var pos = getZoomPos( e );
+			zoomBox.classList.add( 'is-zooming' );
+			ensureZoomSource( pos.x, pos.y );
+		} );
+		zoomBox.addEventListener( 'mousemove', function ( e ) {
+			if ( ! zoomBox.classList.contains( 'is-zooming' ) ) { zoomBox.classList.add( 'is-zooming' ); }
+			var pos = getZoomPos( e );
+			ensureZoomSource( pos.x, pos.y );
 		} );
 		zoomBox.addEventListener( 'mouseleave', function () {
-			zoomImg.style.transform = 'scale(1)';
+			zoomBox.classList.remove( 'is-zooming', 'is-zoom-ready' );
+			if ( zoomLens ) { zoomLens.style.backgroundImage = ''; zoomLens.style.backgroundSize = ''; }
 		} );
 	}
-
 	/* قرص‌های تنوع ↔ سلکتِ واقعی ووکامرس */
 	root.querySelectorAll( '[data-cp3-pills]' ).forEach( function ( pillGroup ) {
 		var slug = pillGroup.getAttribute( 'data-cp3-pills' );
@@ -1083,10 +1185,14 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 	if ( nav ) {
 		var sections = Array.prototype.slice.call( root.querySelectorAll( '[data-cp3-section]' ) );
 		var tabs = Array.prototype.slice.call( nav.querySelectorAll( '.cp3-tab' ) );
+		var tabsWrap = nav.querySelector( '.cp3-tabs' );
 		var label = nav.querySelector( '[data-cp3-nav-label]' );
 		var prev = nav.querySelector( '[data-cp3-nav-prev]' );
 		var next = nav.querySelector( '[data-cp3-nav-next]' );
 		var current = 0;
+		function updateTabsFit() {
+			if ( tabsWrap ) { tabsWrap.classList.toggle( 'is-fit', tabsWrap.scrollWidth <= tabsWrap.clientWidth + 1 ); }
+		}
 		function setActive( index ) {
 			current = Math.max( 0, Math.min( sections.length - 1, index ) );
 			tabs.forEach( function ( tab, i ) {
@@ -1095,6 +1201,14 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 			if ( label ) { label.textContent = sections[ current ].getAttribute( 'data-cp3-section' ); }
 			if ( prev ) { prev.disabled = current === 0; }
 			if ( next ) { next.disabled = current === sections.length - 1; }
+			updateTabsFit();
+			var activeTab = tabs.find( function ( tab ) { return tab.getAttribute( 'data-cp3-tab' ) === sections[ current ].id; } );
+			if ( tabsWrap && activeTab && tabsWrap.scrollWidth > tabsWrap.clientWidth + 1 ) {
+				var wrapRect = tabsWrap.getBoundingClientRect();
+				var tabRect = activeTab.getBoundingClientRect();
+				var delta = ( tabRect.left + tabRect.width / 2 ) - ( wrapRect.left + wrapRect.width / 2 );
+				tabsWrap.scrollTo( { left: tabsWrap.scrollLeft + delta, behavior: motionOk ? 'smooth' : 'auto' } );
+			}
 		}
 		function goTo( index ) {
 			var target = sections[ Math.max( 0, Math.min( sections.length - 1, index ) ) ];
@@ -1117,6 +1231,7 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 			}, { rootMargin: '-40% 0px -55% 0px' } );
 			sections.forEach( function ( s ) { spy.observe( s ); } );
 		}
+		window.addEventListener( 'resize', function () { setActive( current ); } );
 		setActive( 0 );
 	}
 
@@ -1124,10 +1239,29 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 	var descWrap = root.querySelector( '[data-cp3-descwrap]' );
 	var descBtn = root.querySelector( '[data-cp3-descbtn]' );
 	if ( descWrap && descBtn ) {
+		var descFade = descWrap.querySelector( '.cp3-descfade' );
+		var syncDescriptionHeight = function () {
+			if ( descWrap.scrollHeight <= 604 ) {
+				descWrap.classList.add( 'is-open' );
+				descBtn.setAttribute( 'aria-expanded', 'true' );
+				descBtn.querySelector( 'span' ).textContent = 'نمایش کمتر';
+				if ( descFade ) { descFade.hidden = true; }
+			}
+		};
+		syncDescriptionHeight();
+		window.addEventListener( 'load', syncDescriptionHeight );
 		descBtn.addEventListener( 'click', function () {
 			var open = descWrap.classList.toggle( 'is-open' );
 			descBtn.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
 			descBtn.querySelector( 'span' ).textContent = open ? 'نمایش کمتر' : 'مشاهده بیشتر';
+			if ( descFade ) { descFade.hidden = false; }
+			if ( ! open ) {
+				var descSection = document.getElementById( 'sec-desc' );
+				if ( descSection ) {
+					var rect = descSection.getBoundingClientRect();
+					if ( rect.top < 0 || rect.top >= window.innerHeight ) { descSection.scrollIntoView( { behavior: 'smooth', block: 'start' } ); }
+				}
+			}
 		} );
 	}
 	var shortBox = root.querySelector( '[data-cp3-short]' );

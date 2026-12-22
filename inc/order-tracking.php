@@ -308,19 +308,59 @@ function jluxe_build_order_data( WC_Order $order, bool $include_private = false 
 			'jalali'    => $date_obj ? jluxe_gregorian_timestamp_to_jalali_string( $timestamp ) : null,
 		),
 	);
+	$payable_status = in_array( $status, array( 'pending', 'failed' ), true ) && $order->needs_payment();
+	$expires_timestamp = 0;
+	if ( $payable_status ) {
+		$created = $order->get_date_created();
+		$hold_minutes = function_exists( 'jluxe_pending_recovery_hold_minutes' ) ? jluxe_pending_recovery_hold_minutes() : max( 10, (int) get_option( 'woocommerce_hold_stock_minutes', 60 ) );
+		$expires_timestamp = $created ? (int) $created->getTimestamp() + max( 1, $hold_minutes ) * MINUTE_IN_SECONDS : 0;
+	}
+	$can_pay = $payable_status && $expires_timestamp > time();
 	if ( $include_private ) {
 		$data['order_id'] = $order->get_id();
 		$data['total'] = jluxe_format_price( $order->get_total(), $order->get_currency() );
 		$data['payment_method'] = jluxe_get_payment_method_label( $order );
+		$data['can_pay'] = $can_pay;
+		$data['pay_url'] = $can_pay ? $order->get_checkout_payment_url() : '';
+		$data['expires_timestamp'] = $expires_timestamp;
+	} else {
+		$data['can_pay_after_login'] = $can_pay;
 	}
 	return $data;
+}
+
+/** Resolve WooCommerce state codes and PWS state_city term IDs to display names. */
+function jluxe_resolve_order_state_name( string $raw_state ): string {
+	$raw_state = trim( $raw_state );
+	if ( '' === $raw_state ) {
+		return '';
+	}
+	if ( function_exists( 'jluxe_get_state_name_from_code' ) ) {
+		$state_name = trim( (string) jluxe_get_state_name_from_code( $raw_state ) );
+		if ( '' === $state_name ) {
+			$state_name = trim( (string) jluxe_get_state_name_from_code( strtoupper( $raw_state ) ) );
+		}
+		if ( '' !== $state_name ) {
+			return $state_name;
+		}
+	}
+	if ( is_numeric( $raw_state ) ) {
+		if ( function_exists( 'taxonomy_exists' ) && taxonomy_exists( 'state_city' ) && function_exists( 'get_term' ) ) {
+			$term = get_term( (int) $raw_state, 'state_city' );
+			if ( $term && ! is_wp_error( $term ) && isset( $term->name ) && '' !== trim( (string) $term->name ) ) {
+				return trim( (string) $term->name );
+			}
+		}
+		return '';
+	}
+	return $raw_state;
 }
 
 function jluxe_build_customer_data( WC_Order $order ) {
 	$address_parts = array_filter(
 		array(
-			$order->get_billing_state(),
-			$order->get_billing_city(),
+			jluxe_resolve_order_state_name( (string) $order->get_billing_state() ),
+			jluxe_resolve_order_state_name( (string) $order->get_billing_city() ),
 			$order->get_billing_address_1(),
 			$order->get_billing_address_2(),
 		)
@@ -340,6 +380,8 @@ function jluxe_tracking_carriers(): array {
 		'post'   => 'پست',
 		'tipax'  => 'تیپاکس',
 		'chapar' => 'چاپار',
+		'mahax' => 'ماهکس',
+		'dekapost' => 'دکاپست',
 		'other'  => 'سایر',
 	);
 }
@@ -350,6 +392,9 @@ function jluxe_tracking_carrier_key( $company ): string {
 		return '';
 	}
 	$lower = strtolower( $company );
+	if ( false !== strpos( $company, 'دکاپست' ) || false !== strpos( $lower, 'dekapost' ) ) {
+		return 'dekapost';
+	}
 	if ( false !== strpos( $company, 'پست' ) || false !== strpos( $lower, 'post' ) ) {
 		return 'post';
 	}
@@ -358,6 +403,9 @@ function jluxe_tracking_carrier_key( $company ): string {
 	}
 	if ( false !== strpos( $company, 'چاپار' ) || false !== strpos( $lower, 'chapar' ) ) {
 		return 'chapar';
+	}
+	if ( false !== strpos( $company, 'ماهکس' ) || false !== strpos( $lower, 'mahax' ) ) {
+		return 'mahax';
 	}
 	return 'other';
 }
@@ -379,6 +427,10 @@ function jluxe_get_tracking_url( $company, $tracking_code ): string {
 		case 'chapar':
 			// Chapar's official route accepts the bill number as its path segment.
 			return 'https://www.chaparnet.com/track/' . $encoded_code;
+		case 'mahax':
+			return 'https://mahax.com/tracking';
+		case 'dekapost':
+			return 'https://dekapost.com/';
 		default:
 			return '';
 	}
@@ -417,15 +469,16 @@ function jluxe_tracking_info( WC_Order $order, $company, $code, $date ): array {
 }
 
 function jluxe_get_tracking_info( WC_Order $order ): array {
-	// An explicit admin save (including clearing a previous code) wins over
-	// legacy/plugin metadata, so a stale provider token cannot reappear.
-	if ( 'yes' === $order->get_meta( '_jluxe_tracking_configured' ) ) {
-		return jluxe_tracking_info(
-			$order,
-			$order->get_meta( '_jluxe_shipping_company' ),
-			$order->get_meta( '_jluxe_tracking_code' ),
-			$order->get_meta( '_jluxe_tracking_date' )
-		);
+	// A configured record with a code wins. If its code is empty, fall back to
+	// plugin tracking; only the explicit admin-clear marker suppresses legacy sources.
+	if ( 'yes' === $order->get_meta( '_jluxe_tracking_configured' ) && '' === (string) $order->get_meta( '_jluxe_tracking_code' ) ) {
+		// Explicit clear is separately recorded with a dedicated sentinel.
+		if ( 'yes' === $order->get_meta( '_jluxe_tracking_explicit_clear' ) ) {
+			return jluxe_tracking_info( $order, $order->get_meta( '_jluxe_shipping_company' ), '', '' );
+		}
+	}
+	if ( 'yes' === $order->get_meta( '_jluxe_tracking_configured' ) && '' !== (string) $order->get_meta( '_jluxe_tracking_code' ) ) {
+		return jluxe_tracking_info( $order, $order->get_meta( '_jluxe_shipping_company' ), $order->get_meta( '_jluxe_tracking_code' ), $order->get_meta( '_jluxe_tracking_date' ) );
 	}
 
 	// Keep reading the established Ronagh SMS metadata for existing orders.
@@ -499,31 +552,32 @@ function jluxe_render_order_tracking_admin_fields( $order ): void {
 	$carriers       = jluxe_tracking_carriers();
 	?>
 	<div class="order_data_column" style="clear:both;width:100%;padding-top:12px;">
-		<h4><?php esc_html_e( 'ارسال و پیگیری مشتری', 'zarrin' ); ?></h4>
+		<h4><?php esc_html_e( 'ارسال و پیگیری مشتری', 'jluxe' ); ?></h4>
 		<p class="form-field form-field-wide">
-			<label for="jluxe_shipping_company"><?php esc_html_e( 'شرکت حمل‌ونقل', 'zarrin' ); ?></label>
+			<label for="jluxe_shipping_company"><?php esc_html_e( 'شرکت حمل‌ونقل', 'jluxe' ); ?></label>
 			<select id="jluxe_shipping_company" name="jluxe_shipping_company" class="wc-enhanced-select" style="width:100%;">
-				<option value=""><?php esc_html_e( 'انتخاب روش ارسال', 'zarrin' ); ?></option>
+				<option value=""><?php esc_html_e( 'انتخاب روش ارسال', 'jluxe' ); ?></option>
 				<?php foreach ( $carriers as $key => $label ) : ?>
 					<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $carrier_key, $key ); ?>><?php echo esc_html( $label ); ?></option>
 				<?php endforeach; ?>
 			</select>
 		</p>
 		<p class="form-field form-field-wide">
-			<label for="jluxe_shipping_company_custom"><?php esc_html_e( 'نام شرکت دیگر (در صورت انتخاب «سایر»)', 'zarrin' ); ?></label>
+			<label for="jluxe_shipping_company_custom"><?php esc_html_e( 'نام شرکت دیگر (در صورت انتخاب «سایر»)', 'jluxe' ); ?></label>
 			<input type="text" id="jluxe_shipping_company_custom" name="jluxe_shipping_company_custom" value="<?php echo esc_attr( $custom_carrier ); ?>" maxlength="100" />
 		</p>
 		<p class="form-field form-field-wide">
-			<label for="jluxe_tracking_code"><?php esc_html_e( 'کد پیگیری مرسوله', 'zarrin' ); ?></label>
+			<label for="jluxe_tracking_code"><?php esc_html_e( 'کد پیگیری مرسوله', 'jluxe' ); ?></label>
 			<input type="text" id="jluxe_tracking_code" name="jluxe_tracking_code" value="<?php echo esc_attr( $tracking['tracking_code'] ?? '' ); ?>" maxlength="100" dir="ltr" inputmode="text" autocomplete="off" />
 		</p>
 		<p class="form-field form-field-wide">
-			<label for="jluxe_shipping_note"><?php esc_html_e( 'یادداشت ارسال برای مشتری', 'zarrin' ); ?></label>
+			<label for="jluxe_shipping_note"><?php esc_html_e( 'یادداشت ارسال برای مشتری', 'jluxe' ); ?></label>
 			<textarea id="jluxe_shipping_note" name="jluxe_shipping_note" rows="3" maxlength="1000"><?php echo esc_textarea( $tracking['shipping_note'] ?? '' ); ?></textarea>
 		</p>
 		<p class="form-field form-field-wide description" style="margin-top:0;">
-			<?php esc_html_e( 'روش ارسال و کد رهگیری در حساب کاربری و پیگیری سریع نمایش داده می‌شود؛ یادداشت آزاد فقط در حساب صاحب سفارش نمایش داده خواهد شد. لینک پست کد را در سامانه وارد می‌کند؛ اگر کپچا خواسته شد مشتری آن را تکمیل کند. در صورت خطای لینک مستقیم، مشتری می‌تواند از صفحهٔ اصلی پست کد را دستی وارد کند.', 'zarrin' ); ?>
+			<?php esc_html_e( 'روش ارسال و کد رهگیری در حساب کاربری و پیگیری سریع نمایش داده می‌شود؛ یادداشت آزاد فقط در حساب صاحب سفارش نمایش داده خواهد شد. لینک پست کد را در سامانه وارد می‌کند؛ اگر کپچا خواسته شد مشتری آن را تکمیل کند. در صورت خطای لینک مستقیم، مشتری می‌تواند از صفحهٔ اصلی پست کد را دستی وارد کند.', 'jluxe' ); ?>
 		</p>
+		<label class="form-field form-field-wide"><input type="checkbox" name="jluxe_clear_tracking_explicit" value="1" <?php checked( 'yes', $order->get_meta( '_jluxe_tracking_explicit_clear' ) ); ?> /> <?php esc_html_e( 'حذف صریح کد رهگیری از همهٔ منابع قدیمی و افزونه‌ها', 'jluxe' ); ?></label>
 		<input type="hidden" name="jluxe_shipping_tracking_present" value="1" />
 		<?php wp_nonce_field( 'jluxe_save_order_tracking_' . $order->get_id(), 'jluxe_shipping_tracking_nonce' ); ?>
 	</div>
@@ -567,7 +621,18 @@ function jluxe_save_order_tracking_admin_fields( $order_id, $order = null ): voi
 	$note     = jluxe_substr( isset( $_POST['jluxe_shipping_note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['jluxe_shipping_note'] ) ) : '', 0, 1000 );
 	$old_code = (string) $order->get_meta( '_jluxe_tracking_code' );
 
-	$order->update_meta_data( '_jluxe_tracking_configured', 'yes' );
+	$explicit_clear = ! empty( $_POST['jluxe_clear_tracking_explicit'] );
+	if ( $explicit_clear ) {
+		$order->update_meta_data( '_jluxe_tracking_configured', 'yes' );
+		$order->update_meta_data( '_jluxe_tracking_explicit_clear', 'yes' );
+	} elseif ( '' !== $code ) {
+		$order->update_meta_data( '_jluxe_tracking_configured', 'yes' );
+		$order->delete_meta_data( '_jluxe_tracking_explicit_clear' );
+	} else {
+		$order->delete_meta_data( '_jluxe_tracking_explicit_clear' );
+		// Ordinary empty admin fields must not hide Ronagh/other plugin tracking.
+		$order->delete_meta_data( '_jluxe_tracking_configured' );
+	}
 	$order->update_meta_data( '_jluxe_shipping_company', $company );
 	if ( '' !== $code ) {
 		$order->update_meta_data( '_jluxe_tracking_code', $code );
@@ -651,6 +716,8 @@ function jluxe_build_items_data( WC_Order $order ) {
 function jluxe_get_status_label( $status ) {
 	$map = array(
 		'pending'    => 'منتظر پرداخت',
+		'shetab-approval' => 'در انتظار تأیید پرداخت',
+		'wc-shetab-approval' => 'در انتظار تأیید پرداخت',
 		'on-hold'    => 'در انتظار تأیید پرداخت',
 		'processing' => 'در حال آماده‌سازی',
 		'completed'  => 'تکمیل شده',
@@ -671,16 +738,25 @@ function jluxe_build_timeline_data( WC_Order $order ): array {
 		4 => 'تکمیل',
 	);
 
-	$status       = $order->get_status();
+	$status       = str_replace( 'wc-', '', $order->get_status() );
 	$tracking     = jluxe_get_tracking_info( $order );
-	$is_cancelled = in_array( $status, array( 'cancelled', 'failed', 'refunded' ), true );
+	$failed_payment_active = false;
+	if ( 'failed' === $status && $order->needs_payment() ) {
+		$expires = function_exists( 'jluxe_pending_order_expiry' ) ? jluxe_pending_order_expiry( $order ) : 0;
+		$failed_payment_active = $expires > time();
+	}
+	$is_cancelled = in_array( $status, array( 'cancelled', 'refunded' ), true ) || ( 'failed' === $status && ! $failed_payment_active );
 	$current_step = 0;
 
 	if ( ! $is_cancelled ) {
 		switch ( $status ) {
 			case 'pending':
 			case 'on-hold':
+			case 'shetab-approval':
 				$current_step = 1;
+				break;
+			case 'failed':
+				$current_step = $failed_payment_active ? 1 : 0;
 				break;
 			case 'processing':
 				$current_step = ! empty( $tracking['tracking_code'] ) ? 3 : 2;

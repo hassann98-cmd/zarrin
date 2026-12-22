@@ -52,6 +52,20 @@ do_action( 'woocommerce_before_account_orders', $has_orders );
 					<p class="text-caption text-text-secondary"><?php echo esc_html( $jalali_date ); ?></p>
 				</div>
 			</a>
+			<?php
+			$timeline = function_exists( 'jluxe_build_timeline_data' ) ? jluxe_build_timeline_data( $order ) : array();
+			$tracking = function_exists( 'jluxe_get_tracking_info' ) ? jluxe_get_tracking_info( $order ) : array();
+			?>
+			<?php if ( ! empty( $timeline['steps'] ) ) : ?>
+				<div class="jluxe-account-order-progress" aria-label="روند سفارش">
+					<?php foreach ( $timeline['steps'] as $step ) : ?>
+						<span class="jluxe-account-order-progress__step <?php echo ! empty( $step['done'] ) ? 'is-done' : ( ! empty( $step['active'] ) ? 'is-active' : '' ); ?>"><i aria-hidden="true"></i><small><?php echo esc_html( $step['label'] ); ?></small></span>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+			<?php if ( ! empty( $tracking['tracking_code'] ) ) : ?>
+				<div class="jluxe-account-order-tracking"><span><?php echo esc_html( $tracking['shipping_company'] ?: 'شرکت حمل' ); ?></span><b dir="ltr"><?php echo esc_html( jluxe_convert_digits_to_en( $tracking['tracking_code'] ) ); ?></b><button type="button" class="jluxe-copy-tracking" data-copy-tracking="<?php echo esc_attr( jluxe_convert_digits_to_en( $tracking['tracking_code'] ) ); ?>">کپی کد</button></div>
+			<?php endif; ?>
 			<?php jluxe_render_customer_order_actions( $order ); ?>
 			</div>
 		<?php endforeach; ?>
@@ -62,13 +76,13 @@ do_action( 'woocommerce_before_account_orders', $has_orders );
 	<?php if ( 1 < $customer_orders->max_num_pages ) : ?>
 		<div class="mt-4 flex items-center justify-between gap-3">
 			<?php if ( 1 !== $current_page ) : ?>
-				<a class="flex h-11 items-center justify-center rounded-xl border border-border px-5 text-button font-medium text-foreground transition-colors hover:bg-muted" href="<?php echo esc_url( wc_get_endpoint_url( 'orders', $current_page - 1 ) ); ?>"><?php esc_html_e( 'Previous', 'woocommerce' ); ?></a>
+				<a class="flex h-11 items-center justify-center rounded-xl border border-border px-5 text-button font-medium text-foreground transition-colors hover:bg-muted" href="<?php echo esc_url( wc_get_endpoint_url( 'orders', $current_page - 1 ) ); ?>">صفحه قبل</a>
 			<?php else : ?>
 				<span></span>
 			<?php endif; ?>
 
 			<?php if ( intval( $customer_orders->max_num_pages ) !== $current_page ) : ?>
-				<a class="flex h-11 items-center justify-center rounded-xl border border-border px-5 text-button font-medium text-foreground transition-colors hover:bg-muted" href="<?php echo esc_url( wc_get_endpoint_url( 'orders', $current_page + 1 ) ); ?>"><?php esc_html_e( 'Next', 'woocommerce' ); ?></a>
+				<a class="flex h-11 items-center justify-center rounded-xl border border-border px-5 text-button font-medium text-foreground transition-colors hover:bg-muted" href="<?php echo esc_url( wc_get_endpoint_url( 'orders', $current_page + 1 ) ); ?>">صفحه بعد</a>
 			<?php endif; ?>
 		</div>
 	<?php endif; ?>

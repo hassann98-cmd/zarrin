@@ -2,9 +2,9 @@
 (function ($) {
   'use strict';
 
-  $(function () {
-    var select = document.getElementById('_jluxe_related_product_ids');
-    var orderField = document.querySelector('input[name="_jluxe_related_product_order"]');
+  function bindOrderedProductSelect(selectId, orderInputName) {
+    var select = document.getElementById(selectId);
+    var orderField = document.querySelector('input[name="' + orderInputName + '"]');
     if (!select || !orderField) return;
 
     function cleanId(value) {
@@ -27,23 +27,28 @@
     }
 
     var $select = $(select);
-    $select.on('select2:select.jluxeRelatedProducts', function (event) {
+    $select.on('select2:select.jluxeOrderedProducts', function (event) {
       var id = cleanId(event.params && event.params.data && event.params.data.id);
       if (!id) return;
       order = order.filter(function (existing) { return existing !== id; });
       order.push(id);
       saveOrder();
     });
-    $select.on('select2:unselect.jluxeRelatedProducts', function (event) {
+    $select.on('select2:unselect.jluxeOrderedProducts', function (event) {
       var id = cleanId(event.params && event.params.data && event.params.data.id);
       order = order.filter(function (existing) { return existing !== id; });
       saveOrder();
     });
-    $select.on('select2:clear.jluxeRelatedProducts', function () {
+    $select.on('select2:clear.jluxeOrderedProducts', function () {
       order = [];
       saveOrder();
     });
 
     saveOrder();
+  }
+
+  $(function () {
+    bindOrderedProductSelect('_jluxe_related_product_ids', '_jluxe_related_product_order');
+    bindOrderedProductSelect('_jluxe_suggested_product_ids', '_jluxe_suggested_product_order');
   });
 })(jQuery);

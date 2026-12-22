@@ -2,7 +2,7 @@
 (function (win) {
  'use strict';
  function copy(value) { return JSON.parse(JSON.stringify(value)); }
- function uid() { return 'node-' + (win.crypto?.randomUUID ? win.crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)); }
+ function uid() { return ('node-' + (win.crypto?.randomUUID ? win.crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2))).toLowerCase(); }
  function walk(nodes, visit, parent) { (nodes || []).forEach(function (node, index) { visit(node, nodes, index, parent || null); if (node.type === 'container') walk(node.children || [], visit, node); }); }
  function find(doc, id) { var found; walk(doc.sections, function (node, list, index, parent) { if (node.id === id) found = { node: node, list: list, index: index, parent: parent }; }); return found; }
  function validate(doc, types) {
@@ -41,16 +41,44 @@
   var index = beforeId ? list.findIndex(function (node) { return node.id === beforeId; }) : list.length;
   list.splice(index, 0, source.node);
  }
+ function moveAt(doc, id, targetId, position) {
+  var source = find(doc, id); if (!source) throw new Error('المان پیدا نشد.');
+  position = ['before', 'after', 'inside'].includes(position) ? position : 'after';
+  if (!targetId) { if (source.parent) throw new Error('مقصد ریشه باید صریح باشد.'); return; }
+  var target = find(doc, targetId); if (!target) throw new Error('محل درج پیدا نشد.');
+  if (targetId === id && position !== 'inside') return;
+  if (contains(source.node, targetId)) throw new Error('انتقال به خود یا زیرمجموعه مجاز نیست.');
+  var list, index;
+  if (position === 'inside') {
+   if (target.node.type !== 'container') throw new Error('درج داخل فقط در کانتینر مجاز است.');
+   list = target.node.children; index = list.length;
+  } else {
+   list = target.list; index = target.index + (position === 'after' ? 1 : 0);
+  }
+  source.list.splice(source.index, 1);
+  if (source.list === list && source.index < index) index--;
+  list.splice(Math.max(0, index), 0, source.node);
+ }
  function duplicate(doc, id) {
   var source = find(doc, id); if (!source) throw new Error('المان پیدا نشد.');
   var node = copy(source.node); node.id = uid(); walk(node.children, function (child) { child.id = uid(); });
   source.list.splice(source.index + 1, 0, node); return node.id;
  }
+ function insertAt(doc, node, targetId, position) {
+  position = ['before', 'after', 'inside'].includes(position) ? position : 'after';
+  if (!targetId) { doc.sections.push(node); return; }
+  var target = find(doc, targetId); if (!target) throw new Error('محل درج پیدا نشد.');
+  if (position === 'inside') {
+   if (target.node.type !== 'container') throw new Error('درج داخل فقط در کانتینر مجاز است.');
+   target.node.children.push(node); return;
+  }
+  target.list.splice(target.index + (position === 'after' ? 1 : 0), 0, node);
+ }
  function insert(doc, node, selected) {
   var target = find(doc, selected);
   if (!target) doc.sections.push(node);
-  else if (target.node.type === 'container') target.node.children.push(node);
-  else target.list.splice(target.index + 1, 0, node);
+  else if (target.node.type === 'container') insertAt(doc, node, selected, 'inside');
+  else insertAt(doc, node, selected, 'after');
  }
  function fields(form, base) {
   var out = copy(base), paths = [];
@@ -62,23 +90,29 @@
     else { if (!obj[key] || typeof obj[key] !== 'object') obj[key] = /^\d+$/.test(path[index + 1]) ? [] : {}; obj = obj[key]; }
    });
   }
-  // Reset repeaters represented in the inspector, including lists whose last row was deleted.
   form.querySelectorAll('.jluxe-repeater-list[data-group]').forEach(function (list) {
-   var group = list.getAttribute('data-group');
-   if (group && Object.hasOwn(out, group) && Array.isArray(out[group])) out[group] = [];
+   var groupPath = list.getAttribute('data-group-path') || list.getAttribute('data-group');
+   if (!groupPath) return;
+   var resetKeys = groupPath.includes('[') ? Array.from(('[' + groupPath).matchAll(/\[([^\]]+)\]/g), function (m) { return m[1]; }) : [groupPath];
+   if (!resetKeys.length) return;
+   var target = out;
+   for (var i = 0; i < resetKeys.length - 1; i++) { if (!target || typeof target !== 'object') return; target = target[resetKeys[i]]; }
+   var lastKey = resetKeys[resetKeys.length - 1];
+   if (target && typeof target === 'object' && Array.isArray(target[lastKey])) target[lastKey] = [];
   });
   Array.from(form.elements).forEach(function (field) {
    if (!field.name || field.disabled || /^(button|submit|file)$/.test(field.type)) return;
    if (field.type === 'radio' && !field.checked) return;
-   var suffix = field.name.replace(/^homepage\[sections\]\[0\]/, '');
-   if (suffix === field.name) return;
-   var path = Array.from(suffix.matchAll(/\[([^\]]+)\]/g), function (match) { return match[1]; });
+   var suffix = field.name.replace(/^homepage\[sections\]\[0\]/, ''); if (suffix === field.name) return;
+   var isMulti = field.tagName === 'SELECT' && field.multiple;
+   var cleanSuffix = isMulti ? suffix.replace(/\[\]$/, '') : suffix;
+   var path = Array.from(cleanSuffix.matchAll(/\[([^\]]+)\]/g), function (match) { return match[1]; });
    if (!path.length) return;
    paths.push(path);
+   if (isMulti) { put(path, Array.from(field.selectedOptions || [], function (opt) { return opt.value; })); return; }
    put(path, field.type === 'checkbox' ? (field.checked ? '1' : '0') : field.value);
   });
-  out.id = base.id; out.type = base.type;
-  return out;
+  out.id = base.id; out.type = base.type; return out;
  }
- win.JLuxeBuilderTree = { copy: copy, uid: uid, walk: walk, find: find, validate: validate, normalize: normalize, move: move, duplicate: duplicate, insert: insert, fields: fields, contains: contains };
+ win.JLuxeBuilderTree = { copy: copy, uid: uid, walk: walk, find: find, validate: validate, normalize: normalize, move: move, moveAt: moveAt, duplicate: duplicate, insert: insert, insertAt: insertAt, fields: fields, contains: contains };
 })(window);

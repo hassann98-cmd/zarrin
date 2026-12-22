@@ -92,10 +92,10 @@ test('mobile facts place delivery right and compact availability left in the sam
 });
 
 test('mobile header pins natively without scroll transforms; gallery has compact left meter',()=>{
- const css=readStorefrontCss().split('/* Let the compositor pin')[1];
- assert.match(css,/position:sticky;top:var\(--wp-admin--admin-bar--height/);
- assert.match(css,/position:relative;inset:auto;transform:none;will-change:auto/);
- assert.match(css,/jluxe-header-spacer\{display:none/);
+ const css=readStorefrontCss();
+ assert.match(css,/#masthead:has\(> \.jluxe-header-bar-sticky\) \{ display: contents; \}/);
+ assert.match(css,/\.jluxe-header-bar-sticky\s*\{[^}]*position: sticky;[^}]*top: calc\(var\(--jluxe-admin-bar-sticky-offset\) \+ var\(--jluxe-sticky-announcement-offset\)\);[^}]*transform: none;[^}]*will-change: auto;/s);
+ assert.doesNotMatch(css,/jluxe-header-spacer/);
  assert.match(css,/reference-mobile-gallery-dots\{display:none/);
  assert.match(css,/left:12px;bottom:10px/);
  assert.ok(source.includes("function sync(){updateMeter();"));

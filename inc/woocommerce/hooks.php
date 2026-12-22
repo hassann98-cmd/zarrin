@@ -31,7 +31,7 @@ add_action( 'woocommerce_cart_calculate_fees', 'jluxe_apply_checkout_payment_adj
 add_action( 'woocommerce_cart_emptied', 'jluxe_clear_gift_wrap_session', 20 );
 add_action( 'woocommerce_thankyou', 'jluxe_clear_gift_wrap_session', 30 );
 add_action( 'woocommerce_after_cart_table', 'jluxe_render_gift_wrap_box', 20 );
-add_action( 'woocommerce_checkout_after_customer_details', 'jluxe_render_gift_wrap_box', 20 );
+// Gift wrap renders in the dedicated shipping step of form-checkout.php, not in the address step.
 add_action( 'woocommerce_admin_order_data_after_shipping_address', 'jluxe_admin_order_gift_wrap_details', 20, 1 );
 add_action( 'woocommerce_order_details_after_order_table', 'jluxe_render_order_gift_wrap_details', 20, 1 );
 add_action( 'woocommerce_email_after_order_table', 'jluxe_email_order_gift_wrap_details', 20, 4 );
@@ -80,7 +80,13 @@ add_filter( 'wc_price', 'jluxe_fa_digits_wc_price' );
 
 add_filter( 'wc_price', 'jluxe_amount_first_wc_price', 20 );
 
+add_filter( 'woocommerce_get_price_html', 'jluxe_hide_unavailable_product_price_html', 98, 2 );
+
 add_filter( 'woocommerce_get_price_html', 'jluxe_amount_first_price_html', 99 );
+
+add_filter( 'woocommerce_variation_is_visible', 'jluxe_hide_unavailable_variation', 99, 4 );
+
+add_filter( 'woocommerce_dropdown_variation_attribute_options_args', 'jluxe_filter_variation_dropdown_options', 20 );
 
 add_filter( 'woocommerce_variation_price_html', 'jluxe_amount_first_price_html', 99 );
 
@@ -102,6 +108,7 @@ add_action( 'woocommerce_variable_product_before_variations', 'jluxe_variable_va
 
 remove_action( 'woocommerce_checkout_order_review', 'woocommerce_checkout_payment', 20 );
 
+add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_checkout_full_name', 19, 2 );
 add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_checkout_iran_city_province', 20, 2 );
 add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_checkout_mobile_number', 21, 2 );
 add_action( 'woocommerce_after_checkout_validation', 'jluxe_validate_required_checkout_postcode_for_post_shipping', 22, 2 );
@@ -118,6 +125,7 @@ add_filter( 'woocommerce_checkout_fields', 'jluxe_optional_checkout_postcodes', 
 
 add_action( 'woocommerce_checkout_process', 'jluxe_normalize_checkout_phone_post_fields', 1 );
 
+add_filter( 'woocommerce_checkout_posted_data', 'jluxe_merge_checkout_full_name', 5 );
 add_filter( 'woocommerce_checkout_posted_data', 'jluxe_normalize_checkout_numeric_fields', 999 );
 
 add_filter( 'woocommerce_form_field', 'jluxe_hide_field_wrapper', 10, 2 );
@@ -133,7 +141,8 @@ add_filter( 'woocommerce_ship_to_different_address_checkbox_enabled', '__return_
 add_filter(
 	'woocommerce_order_button_text',
 	static function ( $button_text ): string {
-		return jluxe_cart_checkout_required_copy( 'checkout_place_order_button', 'پرداخت' );
+		$button_text = jluxe_cart_checkout_required_copy( 'checkout_place_order_button', 'پرداخت' );
+		return 'پرداخت' === $button_text ? 'پرداخت و ثبت سفارش' : $button_text;
 	},
 	9999
 );
@@ -171,7 +180,11 @@ add_filter( 'woocommerce_product_related_posts_shuffle', 'jluxe_related_products
 
 add_action( 'woocommerce_product_options_related', 'jluxe_render_manual_related_products_field' );
 
+add_action( 'woocommerce_product_options_related', 'jluxe_render_manual_suggested_products_field', 12 );
+
 add_action( 'woocommerce_process_product_meta', 'jluxe_save_manual_related_products', 20 );
+
+add_action( 'woocommerce_process_product_meta', 'jluxe_save_manual_suggested_products', 20 );
 
 add_action( 'admin_enqueue_scripts', 'jluxe_related_products_admin_assets', 20 );
 
@@ -212,6 +225,14 @@ add_action( 'added_post_meta', 'jluxe_invalidate_catalog_stock_order_cache', 10,
 add_action( 'updated_post_meta', 'jluxe_invalidate_catalog_stock_order_cache', 10, 4 );
 
 add_action( 'deleted_post_meta', 'jluxe_invalidate_catalog_stock_order_cache', 10, 4 );
+
+add_action( 'woocommerce_product_set_stock', 'jluxe_invalidate_catalog_stock_from_wc_event', 25, 1 );
+
+add_action( 'woocommerce_variation_set_stock', 'jluxe_invalidate_catalog_stock_from_wc_event', 25, 1 );
+
+add_action( 'woocommerce_product_set_stock_status', 'jluxe_invalidate_catalog_stock_from_wc_event', 25, 1 );
+
+add_action( 'woocommerce_variation_set_stock_status', 'jluxe_invalidate_catalog_stock_from_wc_event', 25, 1 );
 
 add_action( 'woocommerce_process_product_meta', 'jluxe_save_product_badge_fields', 20 );
 

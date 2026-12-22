@@ -15,6 +15,35 @@ defined( 'ABSPATH' ) || exit;
  *
  * @return array<string, array<int, array{0:string,1:string,2:string,3:string}>>
  */
+function jluxe_settings_nav_item_url( string $slug ): string {
+	if ( 0 === strpos( $slug, 'wp:' ) ) {
+		return admin_url( substr( $slug, 3 ) );
+	}
+	$parts = explode( '#', $slug, 2 );
+	$url   = admin_url( 'admin.php?page=' . $parts[0] );
+	if ( isset( $parts[1] ) && '' !== $parts[1] ) {
+		$url .= '#' . $parts[1];
+	}
+	return $url;
+}
+
+function jluxe_settings_nav_item_is_active( string $slug, string $current_slug ): bool {
+	if ( 0 === strpos( $slug, 'wp:' ) ) {
+		return false;
+	}
+	$parts = explode( '#', $slug, 2 );
+	if ( $parts[0] !== $current_slug ) {
+		return false;
+	}
+	if ( ! isset( $parts[1] ) || '' === $parts[1] ) {
+		return true;
+	}
+	// SSR highlights each multi-section page's default anchor because browsers do not send URL #fragments to PHP;
+	// client-side assets/js/theme-settings-app.js switches active state for #jluxe-sec-colors, #jluxe-sec-product-page,
+	// #jluxe-sec-performance, #jluxe-sec-custom-code and #jluxe-sec-import-export cleanly.
+	return in_array( $parts[1], array( 'jluxe-sec-seo', 'jluxe-sec-product-card', 'jluxe-sec-presets', 'jluxe-sec-ai-model' ), true );
+}
+
 function jluxe_settings_nav_groups(): array {
 	return array(
 		'پیشخوان' => array(
@@ -24,45 +53,48 @@ function jluxe_settings_nav_groups(): array {
 			array( 'jluxe-identity', 'هویت سایت', 'id', 'نام فروشگاه، لوگو، فاویکون و توضیح کوتاه سایت.' ),
 			array( 'jluxe-homepage', 'صفحهٔ اصلی', 'admin-home', 'چیدمان و ترتیب بخش‌های صفحهٔ اصلی.' ),
 			array( 'jluxe-visual-builder', 'صفحه‌ساز بصری (آزمایشی)', 'layout', 'ویرایش جداگانهٔ پیش‌نویس صفحهٔ اصلی؛ انتشار فقط با تأیید صریح.' ),
-			array( 'jluxe-colors-typography', 'رنگ و تایپوگرافی', 'admin-customizer', 'رنگ‌های پوسته، تایپوگرافی و طرح‌های اختیاری.' ),
-			array( 'jluxe-header', 'هدر و منوی هدر', 'align-center', 'تنظیم اجزای هدر، منوها و رفتار دسته‌بندی‌ها.' ),
+			array( 'jluxe-colors-typography#jluxe-sec-presets', 'پریست و سبک کلی سایت', 'admin-appearance', 'انتخاب پریست رنگ، پوستهٔ نئومورفیسم یا مریم‌گلی و گردویی.' ),
+			array( 'jluxe-colors-typography#jluxe-sec-colors', 'رنگ و تایپوگرافی', 'admin-customizer', 'تنظیم ۵ رنگ اصلی پوسته، اندازه فونت و فاصلهٔ خطوط.' ),
+			array( 'jluxe-header', 'هدر و منوها', 'align-center', 'تنظیم اجزای هدر، منو و رفتار نمایش دسته‌بندی‌ها.' ),
 			array( 'jluxe-announcement', 'نوار اطلاع‌رسانی', 'admin-comments', 'متن، تصویر یا پیام‌های نوار بالای هدر.' ),
-			array( 'jluxe-footer', 'فوتر', 'align-left', 'ستون‌ها، پیوندها، شبکه‌های اجتماعی و نمادهای فوتر.' ),
-			array( 'jluxe-mobile-contact', 'موبایل و تماس', 'smartphone', 'ناوبری موبایل، دکمه‌های شناور و راه‌های تماس.' ),
+			array( 'jluxe-footer', 'فوتر و نمادها', 'align-left', 'ستون‌ها، پیوندها، شبکه‌های اجتماعی و نمادهای اعتماد فوتر.' ),
+			array( 'jluxe-mobile-contact', 'موبایل و تماس سریع', 'smartphone', 'ناوبری موبایل، دکمه‌های شناور و راه‌های تماس.' ),
 		),
-		'محتوا و صفحه‌ها' => array(
-			array( 'jluxe-contact-pages', 'تماس و صفحات', 'admin-users', 'اطلاعات تماس و صفحه‌های اطلاعاتی سایت.' ),
-			array( 'jluxe-guide-pages', 'صفحات راهنما', 'welcome-learn-more', 'راهنماهای خرید، پرداخت، ارسال و پیگیری.' ),
-			array( 'jluxe-faq', 'سوالات متداول', 'editor-help', 'مدیریت پرسش‌ها و پاسخ‌های عمومی فروشگاه.' ),
-			array( 'jluxe-review-criteria', 'معیارهای دیدگاه', 'star-filled', 'تعریف معیارهای امتیازدهی در دیدگاه محصولات.' ),
-		),
-		'فروشگاه و محصولات' => array(
-			array( 'jluxe-product', 'تنظیمات محصول', 'products', 'رفتارها و نمایش‌های عمومی محصولات.' ),
-			array( 'jluxe-product-card', 'کارت محصول', 'screenoptions', 'ظاهر و اطلاعات کارت‌های محصول در فهرست‌ها.' ),
-			array( 'jluxe-product-page', 'صفحهٔ محصول', 'admin-page', 'چیدمان و اجزای صفحهٔ جزئیات محصول.' ),
-			array( 'jluxe-shop', 'فروشگاه و دسته‌بندی', 'store', 'فهرست فروشگاه، جست‌وجو و دسته‌بندی‌ها.' ),
+		'فروشگاه و کاتالوگ' => array(
+			array( 'jluxe-product#jluxe-sec-product-card', 'کارت محصول', 'screenoptions', 'ظاهر و اطلاعات کارت‌های محصول در فهرست‌ها.' ),
+			array( 'jluxe-product#jluxe-sec-product-page', 'صفحهٔ محصول', 'admin-page', 'چیدمان و اجزای صفحهٔ جزئیات محصول.' ),
+			array( 'jluxe-shop', 'فروشگاه و دسته‌بندی', 'store', 'فهرست فروشگاه، جست‌وجو و مرتب‌سازی دسته‌بندی‌ها.' ),
 			array( 'jluxe-categories-page', 'صفحهٔ دسته‌بندی‌ها', 'category', 'صفحهٔ مرور دسته‌ها و زیر‌دسته‌های ووکامرس.' ),
 			array( 'jluxe-purchase-addons', 'پیشنهادهای پس از خرید', 'cart', 'خدمات و محصولات پیشنهادی در جریان افزودن به سبد.' ),
+			array( 'wp:edit.php?post_type=product&page=jluxe-product-manager', 'مدیریت آسان محصولات و AI', 'products', 'ویرایش سریع قیمت/موجودی و تکمیل گروهی محتوا و سئو با AI.' ),
+			array( 'wp:edit.php?post_type=jluxe_question', 'پرسش و پاسخ محصولات', 'format-chat', 'بررسی و پاسخ به پرسش‌های ثبت‌شدهٔ مشتریان در صفحهٔ کالا.' ),
 		),
-		'سفارش و پرداخت' => array(
-			array( 'jluxe-cart-checkout', 'سبد و تسویه‌حساب', 'cart', 'تنظیمات ظاهری سبد خرید، روش‌های ارسال و تسویه‌حساب.' ),
+		'سفارش، پرداخت و ورود' => array(
+			array( 'jluxe-cart-checkout', 'سبد خرید و تسویه‌حساب', 'cart', 'تنظیمات سبد خرید، ارسال، مرسوله و صفحهٔ پرداخت.' ),
+			array( 'wp:admin.php?page=dsn-acf', 'نقشه نشان و آدرس‌ها', 'location-alt', 'کلیدهای نقشه نشان و انتخاب موقعیت روی نقشه در تسویه‌حساب.' ),
+			array( 'wp:admin.php?page=jluxe-invoice-builder', 'فاکتورساز', 'media-spreadsheet', 'طراحی و چاپ فاکتور رسمی و برچسب پستی سفارش‌ها.' ),
+			array( 'wp:admin.php?page=jluxe-store-status', 'وضعیت سفارش‌گیری', 'controls-play', 'باز یا بسته‌کردن موقت ثبت سفارش فروشگاه.' ),
+			array( 'jluxe-sms', 'ورود با پیامک (OTP)', 'smartphone', 'اتصال پنل پیامک، پیام یادآوری پرداخت و کد یک‌بارمصرف.' ),
+			array( 'jluxe-urls', 'آدرس‌های ورود و حساب', 'admin-links', 'آدرس صفحه‌های ورود، ثبت‌نام و حساب کاربری.' ),
 		),
-		'کاربران و ورود' => array(
-			array( 'jluxe-urls', 'آدرس‌های ورود و کاربر', 'admin-links', 'آدرس صفحه‌های ورود، ثبت‌نام و حساب کاربری.' ),
-			array( 'jluxe-sms', 'ورود با پیامک', 'smartphone', 'تنظیم اتصال پیامک و ورود با کد یک‌بارمصرف.' ),
+		'محتوا و اعتمادسازی' => array(
+			array( 'jluxe-contact-pages', 'تماس و شبکه‌های اجتماعی', 'admin-users', 'اطلاعات تماس، ساعات پاسخگویی و متن صفحه‌های تماس/درباره ما.' ),
+			array( 'jluxe-guide-pages', 'صفحات راهنما و اعتماد', 'welcome-learn-more', 'راهنماهای خرید، پرداخت، ارسال، پیگیری و بازگشت کالا.' ),
+			array( 'jluxe-faq', 'سوالات متداول (FAQ)', 'editor-help', 'مدیریت پرسش‌ها و پاسخ‌های عمومی فروشگاه و Schema FAQ.' ),
+			array( 'jluxe-review-criteria', 'معیارهای امتیاز دیدگاه', 'star-filled', 'معیارهای امتیازدهی و آپلود تصویر در دیدگاه محصولات.' ),
 		),
-		'هوش مصنوعی و پشتیبانی' => array(
-			array( 'jluxe-ai-assistant', 'دستیار هوش مصنوعی', 'admin-site-alt3', 'دستیار خرید، پشتیبانی و اتصال به داده‌های فروشگاه.' ),
-			array( 'jluxe-ai-comments', 'دیدگاه‌ها (AI)', 'admin-comments', 'ابزارهای هوش مصنوعی برای دیدگاه‌ها و خلاصهٔ نظرها.' ),
-			array( 'jluxe-ai-tickets', 'گزارش‌های دستیار', 'feedback', 'پیگیری گزارش‌ها و درخواست‌های پشتیبانی.' ),
+		'هوش مصنوعی (AI)' => array(
+			array( 'jluxe-ai-assistant#jluxe-sec-ai-model', 'تنظیمات دستیار و مدل AI', 'admin-site-alt3', 'اتصال API، انتخاب مدل، پایگاه دانش و ظاهر چت‌بات فروشگاهی.' ),
+			array( 'jluxe-ai-comments', 'مدیریت خودکار دیدگاه (AI)', 'admin-comments', 'خلاصه‌سازی نظرات و پاسخ هوشمند خودکار به دیدگاه‌های مشتریان.' ),
+			array( 'jluxe-ai-tickets', 'گزارش‌های دستیار', 'feedback', 'پیگیری پیام‌ها و درخواست‌های پشتیبانی ارسالی از دستیار.' ),
+			array( 'wp:edit.php?post_type=product&page=jluxe-ai-bulk-writer', 'تکمیل دسته‌ای محصولات AI', 'edit', 'تولید ایمن و مرحله‌ای توضیحات، سئو، مشخصات و FAQ محصولات ناقص.' ),
 		),
-		'ابزار و فنی' => array(
-			array( 'jluxe-seo', 'سئو', 'search', 'تنظیمات سئو و داده‌های قابل‌خواندن برای موتورهای جست‌وجو.' ),
-			array( 'jluxe-performance', 'عملکرد', 'performance', 'تنظیمات بهینه‌سازی و تشخیص بخش‌های سنگین.' ),
-			array( 'jluxe-custom-code', 'CSS و JavaScript سفارشی', 'editor-code', 'افزودن کدهای سفارشی با کنترل دسترسی پوسته.' ),
-			array( 'jluxe-import-export', 'درون‌ریزی و برون‌بری', 'database-export', 'پشتیبان‌گیری و انتقال تنظیمات پوسته.' ),
-			array( 'jluxe-site-diagnosis', 'تشخیص سایت', 'shield', 'بررسی صفحه‌های ضروری و وضعیت راه‌اندازی فروشگاه.' ),
-			array( 'jluxe-advanced', 'تنظیمات پیشرفته', 'admin-tools', 'تنظیمات تکمیلی و مدیریت داده‌های پوسته.' ),
+		'سئو، GEO و ابزارهای فنی' => array(
+			array( 'jluxe-advanced#jluxe-sec-seo', 'سئو و جئو (Rank Math & AI)', 'search', 'همگام‌سازی Rank Math PRO، فایل /llms.txt، Alt تصاویر و اسکیما.' ),
+			array( 'jluxe-advanced#jluxe-sec-performance', 'عملکرد و سرعت (PWA / Cache)', 'performance', 'بهینه‌سازی سرعت، PWA و وضعیت فنی سرور.' ),
+			array( 'jluxe-advanced#jluxe-sec-custom-code', 'CSS و JavaScript سفارشی', 'editor-code', 'افزودن کدهای سفارشی با کنترل دسترسی پوسته.' ),
+			array( 'jluxe-advanced#jluxe-sec-import-export', 'بکاپ، درون‌ریزی و بازنشانی', 'database-export', 'پشتیبان‌گیری، انتقال تنظیمات پوسته یا بازنشانی به پیش‌فرض.' ),
+			array( 'jluxe-site-diagnosis', 'تشخیص سلامت سایت', 'shield', 'بررسی صفحه‌های ضروری و وضعیت فنی فروشگاه.' ),
 		),
 	);
 }
@@ -174,9 +206,9 @@ function jluxe_render_settings_nav( string $current_slug ): void {
 			<section class="jluxe-settings-nav-group" data-jluxe-settings-nav-group>
 				<h2 class="jluxe-settings-nav-group-title"><?php echo esc_html( $group_label ); ?><span><?php echo esc_html( jluxe_fa_digits( (string) count( $items ) ) ); ?></span></h2>
 				<ul class="jluxe-settings-nav-list">
-					<?php foreach ( $items as $item ) : [ $slug, $label, $icon, $description ] = $item; $url = admin_url( 'admin.php?page=' . $slug ); $is_active = $slug === $current_slug; ?>
+					<?php foreach ( $items as $item ) : [ $slug, $label, $icon, $description ] = $item; $url = jluxe_settings_nav_item_url( $slug ); $is_active = jluxe_settings_nav_item_is_active( $slug, $current_slug ); ?>
 						<li>
-							<a href="<?php echo esc_url( $url ); ?>" class="jluxe-settings-nav-item<?php echo $is_active ? ' jluxe-settings-nav-item-active' : ''; ?>" data-jluxe-settings-nav-item data-jluxe-search-label="<?php echo esc_attr( $label ); ?>" data-jluxe-search-group="<?php echo esc_attr( $group_label ); ?>" data-jluxe-search-context="<?php echo esc_attr( $description ); ?>" title="<?php echo esc_attr( $label ); ?>"<?php echo $is_active ? ' aria-current="page"' : ''; ?>>
+							<a href="<?php echo esc_url( $url ); ?>" class="jluxe-settings-nav-item<?php echo $is_active ? ' jluxe-settings-nav-item-active' : ''; ?>" data-jluxe-settings-nav-item data-jluxe-nav-slug="<?php echo esc_attr( $slug ); ?>" data-jluxe-search-label="<?php echo esc_attr( $label ); ?>" data-jluxe-search-group="<?php echo esc_attr( $group_label ); ?>" data-jluxe-search-context="<?php echo esc_attr( $description ); ?>" title="<?php echo esc_attr( $label ); ?>"<?php echo $is_active ? ' aria-current="page"' : ''; ?>>
 								<span class="dashicons dashicons-<?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span>
 								<span class="jluxe-settings-nav-label"><?php echo esc_html( $label ); ?></span>
 							</a>
@@ -309,10 +341,14 @@ function jluxe_render_dashboard_page(): void {
 				<div><p class="jluxe-dashboard-kicker">میانبرها</p><h2 id="jluxe-dashboard-shortcuts-title">دسترسی سریع</h2></div>
 			</div>
 			<div class="jluxe-dashboard-shortcut-list">
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=jluxe-advanced' ) ); ?>"><span class="dashicons dashicons-database-export" aria-hidden="true"></span><span>برون‌بری تنظیمات</span></a>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=jluxe-advanced#jluxe-sec-seo' ) ); ?>"><span class="dashicons dashicons-search" aria-hidden="true"></span><span>تنظیمات سئو و GEO</span></a>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=jluxe-advanced#jluxe-sec-import-export' ) ); ?>"><span class="dashicons dashicons-database-export" aria-hidden="true"></span><span>برون‌بری تنظیمات</span></a>
 				<?php if ( $wc_active ) : ?>
+					<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=product&page=jluxe-product-manager' ) ); ?>"><span class="dashicons dashicons-products" aria-hidden="true"></span><span>مدیریت آسان محصولات و AI</span></a>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=jluxe-invoice-builder' ) ); ?>"><span class="dashicons dashicons-media-spreadsheet" aria-hidden="true"></span><span>فاکتورساز</span></a>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=dsn-acf' ) ); ?>"><span class="dashicons dashicons-location-alt" aria-hidden="true"></span><span>نقشه نشان و آدرس</span></a>
 					<a href="<?php echo esc_url( admin_url( 'admin.php?page=jluxe-store-status' ) ); ?>"><span class="dashicons dashicons-controls-play" aria-hidden="true"></span><span>وضعیت سفارش‌گیری</span></a>
-					<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=shop_order' ) ); ?>"><span class="dashicons dashicons-clipboard" aria-hidden="true"></span><span>مدیریت سفارش‌ها</span></a>
+					<a href="<?php echo esc_url( function_exists( 'jluxe_wc_orders_admin_url' ) ? jluxe_wc_orders_admin_url() : admin_url( 'edit.php?post_type=shop_order' ) ); ?>"><span class="dashicons dashicons-clipboard" aria-hidden="true"></span><span>مدیریت سفارش‌ها</span></a>
 					<a href="<?php echo esc_url( admin_url( 'admin.php?page=wc-settings' ) ); ?>"><span class="dashicons dashicons-admin-settings" aria-hidden="true"></span><span>تنظیمات ووکامرس</span></a>
 					<a href="<?php echo esc_url( admin_url( 'admin.php?page=wc-settings&tab=shipping' ) ); ?>"><span class="dashicons dashicons-car" aria-hidden="true"></span><span>روش‌های ارسال</span></a>
 					<a href="<?php echo esc_url( admin_url( 'admin.php?page=wc-settings&tab=checkout' ) ); ?>"><span class="dashicons dashicons-money-alt" aria-hidden="true"></span><span>درگاه‌های پرداخت</span></a>
@@ -333,7 +369,7 @@ function jluxe_render_dashboard_page(): void {
 					<h3><?php echo esc_html( $group_label ); ?><span><?php echo esc_html( jluxe_fa_digits( (string) count( $items ) ) ); ?></span></h3>
 					<div class="jluxe-dashboard-feature-grid">
 						<?php foreach ( $items as [ $slug, $label, $icon, $description ] ) : ?>
-							<a class="jluxe-dashboard-feature-card" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $slug ) ); ?>" data-jluxe-settings-card data-jluxe-search-label="<?php echo esc_attr( $label ); ?>" data-jluxe-search-group="<?php echo esc_attr( $group_label ); ?>" data-jluxe-search-context="<?php echo esc_attr( $description ); ?>">
+							<a class="jluxe-dashboard-feature-card" href="<?php echo esc_url( jluxe_settings_nav_item_url( $slug ) ); ?>" data-jluxe-settings-card data-jluxe-search-label="<?php echo esc_attr( $label ); ?>" data-jluxe-search-group="<?php echo esc_attr( $group_label ); ?>" data-jluxe-search-context="<?php echo esc_attr( $description ); ?>">
 								<span class="jluxe-dashboard-feature-icon dashicons dashicons-<?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span>
 								<span class="jluxe-dashboard-feature-copy"><strong><?php echo esc_html( $label ); ?></strong><span><?php echo esc_html( $description ); ?></span></span>
 								<span class="dashicons dashicons-arrow-left-alt2 jluxe-dashboard-feature-arrow" aria-hidden="true"></span>
@@ -674,7 +710,7 @@ function jluxe_render_header_nav_form_fields( array $settings ): void {
 			<?php foreach ( array(
 				'panel_background_color' => 'پس‌زمینهٔ پنل',
 				'panel_border_color'     => 'کادر پنل',
-				'panel_text_color'       => 'متنِ دستهٔ انتخاب‌شده',
+				'panel_text_color'       => 'رنگ متن پنل زیرمنو',
 				'panel_accent_color'     => 'رنگِ انتخاب/تأکید در پنل',
 			) as $key => $label ) : ?>
 				<tr><th scope="row"><label for="jluxe-categories-menu-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label></th><td><input id="jluxe-categories-menu-<?php echo esc_attr( $key ); ?>" type="color" name="header_nav[categories_mega_menu][<?php echo esc_attr( $key ); ?>]" value="<?php echo esc_attr( $categories_menu[ $key ] ?? '#FFFFFF' ); ?>" /></td></tr>
@@ -1237,7 +1273,7 @@ function jluxe_render_colors_typography_page(): void {
 		$presets = jluxe_get_design_presets();
 		?>
 
-		<details class="jluxe-hb-section-details" open>
+		<details class="jluxe-hb-section-details" id="jluxe-sec-presets" open>
 			<summary class="jluxe-hb-section-head">
 				<span class="dashicons dashicons-art"></span>
 				<strong class="jluxe-hb-type-label">پریست‌های آماده</strong>
@@ -1265,7 +1301,7 @@ function jluxe_render_colors_typography_page(): void {
 			</div>
 		</details>
 
-		<details class="jluxe-hb-section-details" open>
+		<details class="jluxe-hb-section-details" id="jluxe-sec-visual-design" open>
 			<summary class="jluxe-hb-section-head">
 				<span class="dashicons dashicons-admin-customizer"></span>
 				<strong class="jluxe-hb-type-label">طراحی یکپارچهٔ کل سایت</strong>
@@ -1294,10 +1330,10 @@ function jluxe_render_colors_typography_page(): void {
 			</div>
 		</details>
 
-		<details class="jluxe-hb-section-details">
+		<details class="jluxe-hb-section-details" id="jluxe-sec-colors">
 			<summary class="jluxe-hb-section-head">
-				<span class="dashicons dashicons-admin-customizer"></span>
-				<strong class="jluxe-hb-type-label">رنگ و ظاهر</strong>
+				<span class="dashicons dashicons-color-picker"></span>
+				<strong class="jluxe-hb-type-label">پالت رنگ‌ها</strong>
 				<span class="dashicons dashicons-arrow-down-alt2 jluxe-hb-chevron" aria-hidden="true"></span>
 			</summary>
 			<div class="jluxe-hb-section-body">
@@ -1365,12 +1401,12 @@ function jluxe_render_colors_typography_page(): void {
 // ریدایرکت می‌کنن.
 // =====================================================================
 function jluxe_render_product_card_page(): void {
-	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-product' ) );
+	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-product#jluxe-sec-product-card' ) );
 	exit;
 }
 
 function jluxe_render_product_page_page(): void {
-	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-product' ) );
+	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-product#jluxe-sec-product-page' ) );
 	exit;
 }
 
@@ -1383,7 +1419,7 @@ function jluxe_render_product_page(): void {
 		$pp = $settings['product_page'];
 		?>
 
-		<details class="jluxe-hb-section-details">
+		<details class="jluxe-hb-section-details" id="jluxe-sec-product-card" open>
 			<summary class="jluxe-hb-section-head">
 				<span class="dashicons dashicons-id-alt"></span>
 				<strong class="jluxe-hb-type-label">کارت محصول</strong>
@@ -1484,10 +1520,10 @@ function jluxe_render_product_page(): void {
 			</div>
 		</details>
 
-		<details class="jluxe-hb-section-details">
+		<details class="jluxe-hb-section-details" id="jluxe-sec-product-page">
 			<summary class="jluxe-hb-section-head">
-				<span class="dashicons dashicons-products"></span>
-				<strong class="jluxe-hb-type-label">صفحه محصول</strong>
+				<span class="dashicons dashicons-admin-page"></span>
+				<strong class="jluxe-hb-type-label">صفحهٔ محصول</strong>
 				<span class="dashicons dashicons-arrow-down-alt2 jluxe-hb-chevron" aria-hidden="true"></span>
 			</summary>
 			<div class="jluxe-hb-section-body">
@@ -1707,7 +1743,7 @@ function jluxe_render_purchase_addons_page(): void {
 						<input type="radio" name="purchase_addons[mode]" value="random" <?php checked( $pa['mode'], 'random' ); ?> />
 						اتفاقی بین کالاهای موجود (R72)
 					</label>
-					<p class="description">در همهٔ حالت‌ها فقط کالای واقعاً موجود پیشنهاد می‌شود (برای محصول متغیر: حداقل یک تنوعِ موجود) و کالای مخفی/پیش‌نویس هرگز. «انتخاب در هر محصول» از فیلدِ رسمیِ Cross-sells ووکامرس (ویرایش محصول ← داده‌های محصول ← محصولات پیوسته) می‌خواند و اسلات‌های خالی را با کالای موجودِ همان دسته و بعد کلِ فروشگاه پر می‌کند. «در هر دسته‌بندی» فقط از دستهٔ خودِ محصول. «اتفاقی» بین کالاهای موجودِ کلِ فروشگاه می‌چرخد.</p>
+					<p class="description">در همهٔ حالت‌ها فقط کالای واقعاً موجود (برای محصول متغیر: دست‌کم یک تنوعِ موجود) و قابل‌نمایش پیشنهاد می‌شود. در حالت‌های «انتخاب در هر محصول» و «در هر دسته‌بندی»، ابتدا فیلد اختصاصیِ «کالاهای پیشنهادی پس از افزودن به سبد (اختیاری)» از تبِ محصولات پیوستهٔ همان محصول خوانده می‌شود. در «انتخاب در هر محصول»، اگر این فهرست خالی باشد Cross-sells قدیمی ووکامرس نیز پشتیبانی می‌شود؛ اسلات‌های خالی با گزینه‌های برترِ دستهٔ برگ، سپس والدها و در پایان کل فروشگاه پر می‌شوند. «در هر دسته‌بندی» فقط از دسته‌های همان محصول (برگ و سپس والدها) تکمیل می‌کند. «ثابت» و «اتفاقی» مانند قبل از تنظیم سراسری پیروی می‌کنند.</p>
 				</td>
 			</tr>
 			<tr>
@@ -1830,6 +1866,8 @@ function jluxe_render_shop_page(): void {
 		<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
 			<p class="description">این تنظیمات مستقیماً روی صفحه‌ی فروشگاه و آرشیو دسته‌بندی (<code>archive-product.php</code> → قلاب‌های واقعیِ <code>loop_shop_per_page</code> / <code>loop_shop_columns</code> خودِ ووکامرس) اثر می‌ذارن؛ کوئری موازی یا محصول جعلی این‌جا نیست.</p>
 			<table class="form-table" role="presentation">
+				<tr><th scope="row">دیدگاه کاربران واردشده</th><td><label><input type="checkbox" name="shop[allow_logged_in_non_buyer_reviews]" value="1" <?php checked( ! empty( $shop['allow_logged_in_non_buyer_reviews'] ) ); ?> /> اجازهٔ ثبت دیدگاه به کاربران واردشده، حتی بدون خرید تأییدشده</label></td></tr>
+				<tr><th scope="row">توضیحات آرشیو</th><td><label><input type="checkbox" name="shop[archive_description_enabled]" value="1" <?php checked( ! empty( $shop['archive_description_enabled'] ) ); ?> /> نمایش توضیحات دسته، برند، ویژگی و برچسب و محتوای برگهٔ فروشگاه</label><p><label for="jluxe-archive-description-mode">حالت نمایش </label><select id="jluxe-archive-description-mode" name="shop[archive_description_mode]"><option value="bottom_collapsed" <?php selected( $shop['archive_description_mode'] ?? 'bottom_collapsed', 'bottom_collapsed' ); ?>>پایین گرید، جمع‌شده</option><option value="bottom_open" <?php selected( $shop['archive_description_mode'] ?? '', 'bottom_open' ); ?>>پایین گرید، باز</option><option value="bottom_accordion" <?php selected( $shop['archive_description_mode'] ?? '', 'bottom_accordion' ); ?>>پایین گرید، بازشونده</option></select></p></td></tr>
 				<tr>
 					<th scope="row"><label for="jluxe-shop-per-page">تعداد محصول در هر صفحه</label></th>
 					<td><input type="number" id="jluxe-shop-per-page" name="shop[products_per_page]" value="<?php echo esc_attr( $shop['products_per_page'] ); ?>" min="4" max="48" class="small-text" /></td>
@@ -1844,6 +1882,10 @@ function jluxe_render_shop_page(): void {
 						<p class="description">آرشیو اصلی فروشگاه، برند، دسته‌بندی و ویژگی، و نیز محصولات مرتبط، همیشه ابتدا موجودها را نشان می‌دهند و در هر گروه جدیدترین محصول جلوتر است؛ این ترتیب ثابت به این گزینه وابسته نیست.</p>
 					</td>
 				</tr>
+				<tr><th scope="row">نمایش محصولات ناموجود</th><td>
+					<label><input type="checkbox" name="shop[hide_out_of_stock_price]" value="1" <?php checked( ! empty( $shop['hide_out_of_stock_price'] ) ); ?> /> پنهان کردن قیمت محصولات ناموجود</label><br />
+					<label><input type="checkbox" name="shop[hide_out_of_stock_variations]" value="1" <?php checked( ! empty( $shop['hide_out_of_stock_variations'] ) ); ?> /> پنهان کردن متغیرهای ناموجود</label>
+				</td></tr>
 				<tr>
 					<th scope="row"><label for="jluxe-cols-desktop">تعداد ستون — دسکتاپ</label></th>
 					<td><input type="number" id="jluxe-cols-desktop" name="shop[columns_desktop]" value="<?php echo esc_attr( $shop['columns_desktop'] ); ?>" min="2" max="6" class="small-text" /></td>
@@ -2049,25 +2091,33 @@ function jluxe_render_cart_checkout_page(): void {
 
 	jluxe_settings_page_shell( 'سبد خرید و تسویه حساب', 'jluxe-cart-checkout', $status, function () use ( $cart, $copy ) {
 		?>
-		<p class="description">متن‌های نمایشیِ پوسته و توضیحاتِ روش‌های ارسال را از این بخش ویرایش کنید. نرخ و محاسبهٔ ارسال همچنان در اختیار WooCommerce است؛ تنظیم اختیاری پایین صفحه می‌تواند برای هر درگاه پرداخت، کارمزد یا تخفیف مستقل به مبلغ سفارش اضافه کند. برای حذف یک عنوان یا متن اختیاری، مقدار آن را خالی کنید؛ متن دکمه‌های اصلی برای حفظ دسترس‌پذیری خالی بماند به برچسب پیش‌فرض برمی‌گردد.</p>
+		<p class="description">متن‌های این بخش برای سبد و جریان چهارمرحله‌ای تسویه‌حساب هستند. نرخ و محاسبهٔ ارسال همچنان در اختیار WooCommerce است؛ تنظیم اختیاری پایین صفحه می‌تواند برای هر درگاه پرداخت، کارمزد یا تخفیف مستقل به مبلغ سفارش اضافه کند.</p>
+		<p class="description">«اشتراک‌گذاری سبد» یک پیوند امن از محتوای فعلی سبد می‌سازد تا بتوان آن را برای شخص دیگری فرستاد؛ قیمت، موجودی و شرایط سفارش هنگام بازکردن پیوند از فروشگاه دوباره بررسی می‌شوند.</p>
 
 		<form method="post">
 			<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
 			<h2>سبد خرید</h2>
 			<table class="form-table" role="presentation">
+				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'pending_recovery_enabled', 'نمایش و مدیریت سفارش‌های پرداخت‌نشده' ); ?>
+				<tr><th scope="row"><label for="jluxe-pending-recovery-minutes">مهلت پرداخت (دقیقه)</label></th><td><input id="jluxe-pending-recovery-minutes" type="number" min="10" max="1440" step="1" name="cart_checkout[pending_recovery_minutes]" value="<?php echo esc_attr( (string) ( $cart['pending_recovery_minutes'] ?? 60 ) ); ?>" /><p class="description">محدودهٔ مجاز ۱۰ تا ۱۴۴۰ دقیقه. اگر «نگه‌داری موجودی (دقیقه)» در تنظیمات WooCommerce عددی بزرگ‌تر از صفر باشد، همان مقدار مبنا است.</p></td></tr>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'show_cart_coupon', 'کد تخفیف' ); ?>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'show_share_cart', 'دکمهٔ اشتراک‌گذاری سبد خرید' ); ?>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'cart_empty_message_enabled', 'پیام سفارشیِ سبد خالی' ); ?>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'cart_empty_return_enabled', 'دکمهٔ بازگشت از سبد خالی' ); ?>
-				<tr>
-					<th scope="row">پیام اختیاریِ ارسال در سبد</th>
-					<td>
-						<label><input type="checkbox" name="cart_checkout[cart_shipping_notice_enabled]" value="1" <?php checked( ! empty( $cart['cart_shipping_notice_enabled'] ) ); ?> /> نمایش پیام سفارشی</label>
-						<br /><textarea name="cart_checkout[cart_shipping_notice_text]" rows="2" class="large-text"><?php echo esc_textarea( (string) ( $cart['cart_shipping_notice_text'] ?? '' ) ); ?></textarea>
-						<p class="description">پیام قدیمیِ نادرست دربارهٔ محاسبه/نمایش هزینه با توجه به آدرس حذف شده است. فقط اگر لازم است، متن جدید خودتان را این‌جا وارد کنید.</p>
-					</td>
-				</tr>
 			</table>
+			<details class="jluxe-admin-details">
+				<summary>پیام قدیمیِ ارسال در صفحهٔ سبد</summary>
+				<p class="description">این تنظیمات قدیمی برای سازگاری حفظ شده‌اند؛ پیام آن در جریان چهارمرحله‌ای استفاده نمی‌شود.</p>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row">پیام اختیاریِ ارسال در سبد</th>
+						<td>
+							<label><input type="checkbox" name="cart_checkout[cart_shipping_notice_enabled]" value="1" <?php checked( ! empty( $cart['cart_shipping_notice_enabled'] ) ); ?> /> نمایش پیام سفارشی</label>
+							<br /><textarea name="cart_checkout[cart_shipping_notice_text]" rows="2" class="large-text"><?php echo esc_textarea( (string) ( $cart['cart_shipping_notice_text'] ?? '' ) ); ?></textarea>
+						</td>
+					</tr>
+				</table>
+			</details>
 			<h3>بسته‌بندی هدیه</h3>
 			<table class="form-table" role="presentation">
 				<tr><th scope="row">فعال‌سازی</th><td><input type="hidden" name="cart_checkout[gift_wrap_enabled]" value="0" /><label><input type="checkbox" name="cart_checkout[gift_wrap_enabled]" value="1" <?php checked( ! empty( $cart['gift_wrap_enabled'] ) ); ?> /> امکان افزودن بسته‌بندی هدیه به سبد و تسویه‌حساب</label></td></tr>
@@ -2076,6 +2126,22 @@ function jluxe_render_cart_checkout_page(): void {
 				<tr><th scope="row"><label for="jluxe-gift-wrap-description">توضیح اختیاری</label></th><td><input id="jluxe-gift-wrap-description" class="large-text" type="text" maxlength="240" name="cart_checkout[gift_wrap_description]" value="<?php echo esc_attr( (string) ( $cart['gift_wrap_description'] ?? '' ) ); ?>" /></td></tr>
 				<tr><th scope="row">کارت یادداشت</th><td><input type="hidden" name="cart_checkout[gift_wrap_note_enabled]" value="0" /><label><input type="checkbox" name="cart_checkout[gift_wrap_note_enabled]" value="1" <?php checked( ! empty( $cart['gift_wrap_note_enabled'] ) ); ?> /> امکان نوشتن متن کارت تا ۲۰۰ نویسه</label></td></tr>
 			</table>
+			<h3>متن‌های مرحلهٔ سبد و حالت خالی</h3>
+			<table class="form-table" role="presentation">
+				<?php foreach ( array(
+					'cart_coupon_label' => array( 'عنوان کد تخفیف در مرحلهٔ سبد', false ),
+					'cart_coupon_placeholder' => array( 'راهنمای ورودی کد تخفیف', false ),
+					'cart_coupon_apply' => array( 'دکمهٔ اعمال کد تخفیف', false ),
+					'cart_empty_title' => array( 'عنوان سبد خالی', false ),
+					'cart_empty_message' => array( 'پیام سفارشیِ سبد خالی', true ),
+					'cart_empty_return' => array( 'دکمهٔ بازگشت از سبد خالی', false ),
+					'cart_total_label' => array( 'برچسب مبلغ در نوار موبایل مراحل ۱ تا ۳', false ),
+					'cart_return_to_store' => array( 'دکمهٔ بازگشت از مرحلهٔ سبد به فروشگاه', false ),
+				) as $key => $field ) { jluxe_render_cart_checkout_copy_row( $copy, $key, $field[0], $field[1] ); } ?>
+			</table>
+			<details class="jluxe-admin-details">
+				<summary>متن‌های کلاسیک صفحهٔ /cart/ و برچسب‌های جایگزین</summary>
+				<p class="description">این متن‌ها برای جدول کلاسیک سبد خرید و مسیرهای جایگزین/بدون جاوااسکریپت نگه‌داری شده‌اند؛ مراحل سفارشی چهارگانه از فیلدهای بالا استفاده می‌کنند.</p>
 			<table class="form-table" role="presentation">
 			<?php
 			$cart_fields = array(
@@ -2084,23 +2150,16 @@ function jluxe_render_cart_checkout_page(): void {
 					'cart_column_quantity'   => array( 'ستون تعداد', false ),
 					'cart_column_total'      => array( 'ستون جمع قیمت', false ),
 					'cart_remove_item'       => array( 'برچسب دسترس‌پذیری حذف محصول', false ),
-					'cart_coupon_label'      => array( 'عنوان کد تخفیف', false ),
-					'cart_coupon_placeholder' => array( 'متن راهنمای کد تخفیف', false ),
-					'cart_coupon_apply'      => array( 'دکمهٔ اعمال تخفیف', false ),
 					'cart_update_button'     => array( 'دکمهٔ بروزرسانی سبد', false ),
 					'cart_subtotal_label'    => array( 'عنوان جمع جزء', false ),
-					'cart_total_label'       => array( 'عنوان مبلغ نهایی', false ),
-					'cart_return_to_store'   => array( 'دکمهٔ بازگشت به فروشگاه', false ),
 					'cart_checkout_button'   => array( 'دکمهٔ ادامه از سبد', false ),
-					'cart_empty_title'       => array( 'عنوان سبد خالی', false ),
-					'cart_empty_message'     => array( 'متن سفارشیِ سبد خالی', true ),
-					'cart_empty_return'      => array( 'دکمهٔ بازگشت از سبد خالی', false ),
 			);
 			foreach ( $cart_fields as $key => $field ) {
 				jluxe_render_cart_checkout_copy_row( $copy, $key, $field[0], $field[1] );
 			}
 			?>
 			</table>
+			</details>
 
 			<h2>تسویه‌حساب</h2>
 			<table class="form-table" role="presentation">
@@ -2113,12 +2172,11 @@ function jluxe_render_cart_checkout_page(): void {
 						<p class="description">به‌طور پیش‌فرض خاموش است چون مینی‌سبد پوسته از REST استفاده می‌کند. فقط اگر افزونه‌ای به رویدادها یا فرگمنت‌های مینی‌سبد WooCommerce وابسته است روشن کنید؛ ممکن است یک درخواست AJAX اضافه شود.</p>
 					</td>
 				</tr>
-				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_shipping_heading_enabled', 'عنوان انتخاب روش ارسال' ); ?>
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_shipping_error_enabled', 'پیام خطای انتخاب روش ارسال' ); ?>
-				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_payment_warning_enabled', 'هشدار پیش از پرداخت در طرح کلاسیک' ); ?>
+				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_payment_warning_enabled', 'هشدار خاموش‌کردن VPN پیش از پرداخت' ); ?>
 			</table>
 			<h3>فیلدهای اجباریِ تسویه‌حساب</h3>
-			<p class="description">نام، نام خانوادگی، موبایل و آدرس برای بخش‌های صورتحساب و نشانیِ ارسال جداگانه قابل تنظیم‌اند. استان و شهر همیشه باید انتخاب شوند. کد پستی اختیاری است؛ برای ارسال با ادارهٔ پست، شرکت پست برای تحویل مرسوله به کد پستی نیاز دارد.</p>
+			<p class="description">نام و نام خانوادگی در فرم با یک ورودی نمایش داده می‌شوند و به دو فیلد استاندارد WooCommerce نگاشت می‌شوند. اگر هر دو گزینهٔ نام و نام خانوادگی خاموش باشند نام اختیاری است؛ اگر فقط یکی روشن باشد نام تک‌کلمه‌ای پذیرفته می‌شود و فیلد اجباری مربوطه همچنان اعتبارسنجی می‌شود؛ روشن‌بودن هر دو نیازمند نام کامل است. موبایل و آدرس جداگانه قابل تنظیم‌اند؛ استان و شهر همیشه باید انتخاب شوند.</p>
 			<table class="form-table" role="presentation">
 				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_first_name', 'نام' ); ?>
 				<?php jluxe_render_cart_checkout_required_row( $cart, 'require_last_name', 'نام خانوادگی' ); ?>
@@ -2129,11 +2187,9 @@ function jluxe_render_cart_checkout_page(): void {
 				<?php
 			$checkout_fields = array(
 					'checkout_step_cart'                => array( 'مرحلهٔ سبد خرید', false ),
-					'checkout_step_shipping'            => array( 'مرحلهٔ اطلاعات ارسال', false ),
+					'checkout_step_address'             => array( 'مرحلهٔ اطلاعات و آدرس', false ),
+					'checkout_step_shipping'            => array( 'مرحلهٔ روش ارسال', false ),
 					'checkout_step_payment'             => array( 'مرحلهٔ نحوهٔ پرداخت', false ),
-					'checkout_step_done'                => array( 'مرحلهٔ پایان خرید', false ),
-					'checkout_no_js_notice'             => array( 'راهنمای ارسال سفارش بدون جاوااسکریپت', false ),
-					'checkout_billing_heading'          => array( 'عنوان اطلاعات ارسال', false ),
 					'checkout_first_name_label'         => array( 'برچسب نام', false ),
 					'checkout_last_name_label'          => array( 'برچسب نام خانوادگی', false ),
 					'checkout_province_label'           => array( 'برچسب استان', false ),
@@ -2146,17 +2202,13 @@ function jluxe_render_cart_checkout_page(): void {
 					'checkout_address_label'            => array( 'برچسب آدرس', false ),
 					'checkout_landline_label'           => array( 'برچسب تلفن ثابت', false ),
 					'checkout_summary_heading'          => array( 'عنوان خلاصهٔ سفارش', false ),
-					'checkout_shipping_heading'         => array( 'عنوان انتخاب روش ارسال', false ),
 					'checkout_shipping_error'           => array( 'پیام خطای انتخاب روش ارسال', false ),
 					'checkout_payment_error'            => array( 'پیام خطای انتخاب روش پرداخت', false ),
 					'checkout_payment_warning'         => array( 'متن هشدار پرداخت', true ),
-					'checkout_payment_heading'      => array( 'عنوان روش پرداخت', false ),
 					'checkout_no_payment_methods'   => array( 'پیام نبود روش پرداخت', false ),
-					'checkout_payment_details_prompt' => array( 'پیام پیش از نمایش روش پرداخت', false ),
-					'checkout_next_button'              => array( 'دکمهٔ رفتن به پرداخت', false ),
 					'checkout_back_to_cart_button'      => array( 'دکمهٔ بازگشت به سبد', false ),
-					'checkout_back_button'              => array( 'دکمهٔ بازگشت به ارسال', false ),
-					'checkout_place_order_button'       => array( 'دکمهٔ پرداخت نهایی', false ),
+					'checkout_back_button'              => array( 'دکمهٔ بازگشت به مرحلهٔ قبل (مراحل ارسال و پرداخت)', false ),
+					'checkout_place_order_button'       => array( 'دکمهٔ پرداخت مبلغ', false ),
 					'checkout_order_notes_label'        => array( 'عنوان توضیحات سفارش', false ),
 					'checkout_order_notes_placeholder'  => array( 'راهنمای توضیحات سفارش', false ),
 					'checkout_no_shipping_options'      => array( 'پیام نبود روش ارسال', true ),
@@ -2166,10 +2218,33 @@ function jluxe_render_cart_checkout_page(): void {
 			}
 			?>
 				</table>
+				<details class="jluxe-admin-details">
+					<summary>تنظیمات کلاسیک و متن‌های غیرفعال در جریان چهارمرحله‌ای</summary>
+					<p class="description">این گزینه‌ها و متن‌ها برای سازگاری با قالب کلاسیک حفظ می‌شوند و در مراحل چهارگانهٔ فعلی کاربرد ندارند.</p>
+					<table class="form-table" role="presentation">
+						<?php jluxe_render_cart_checkout_toggle_row( $cart, 'checkout_shipping_heading_enabled', 'نمایش عنوان کلاسیک روش ارسال' ); ?>
+						<?php foreach ( array(
+							'checkout_step_done' => array( 'مرحلهٔ تأیید سفارش (قدیمی)', false ),
+							'checkout_billing_heading' => array( 'عنوان اطلاعات ارسال (کلاسیک)', false ),
+							'checkout_shipping_heading' => array( 'عنوان انتخاب روش ارسال (کلاسیک)', false ),
+							'checkout_payment_heading' => array( 'عنوان روش پرداخت (کلاسیک)', false ),
+							'checkout_payment_details_prompt' => array( 'پیام پیش از نمایش روش پرداخت', false ),
+							'checkout_next_button' => array( 'دکمهٔ رفتن به پرداخت (کلاسیک)', false ),
+						) as $key => $field ) { jluxe_render_cart_checkout_copy_row( $copy, $key, $field[0], $field[1] ); } ?>
+					</table>
+				</details>
+				<details class="jluxe-admin-details">
+					<summary>متن‌های قدیمی و جایگزین بدون JavaScript</summary>
+					<p class="description">این متن‌ها برای نمایش جایگزین یا سازگاری با قالب کلاسیک حفظ شده‌اند و متن اصلی چهار مرحله را تغییر نمی‌دهند.</p>
+					<table class="form-table" role="presentation">
+						<?php jluxe_render_cart_checkout_copy_row( $copy, 'checkout_no_js_notice', 'راهنمای جایگزین بدون JavaScript', false ); ?>
+						<?php jluxe_render_cart_checkout_copy_row( $copy, 'checkout_no_js_back', 'بازگشت جایگزین به سبد خرید', false ); ?>
+					</table>
+				</details>
 
 				<h3>رنگ هشدار و کارت‌های درگاه</h3>
 				<table class="form-table" role="presentation">
-					<?php jluxe_render_cart_checkout_color_field( 'cart_checkout[checkout_payment_warning_background]', 'jluxe-checkout-payment-warning-background', 'پس‌زمینهٔ هشدار خاموش‌کردن VPN', (string) $cart['checkout_payment_warning_background'] ); ?>
+					<?php jluxe_render_cart_checkout_color_field( 'cart_checkout[checkout_payment_warning_background]', 'jluxe-checkout-payment-warning-background', 'پس‌زمینهٔ هشدار VPN پیش از پرداخت', (string) $cart['checkout_payment_warning_background'] ); ?>
 					<?php jluxe_render_cart_checkout_color_field( 'cart_checkout[checkout_payment_warning_text_color]', 'jluxe-checkout-payment-warning-text-color', 'رنگ متن هشدار VPN', (string) $cart['checkout_payment_warning_text_color'] ); ?>
 					<?php jluxe_render_cart_checkout_color_field( 'cart_checkout[payment_card_background]', 'jluxe-payment-card-background', 'پس‌زمینهٔ عادی کارت درگاه‌ها', (string) $cart['payment_card_background'] ); ?>
 					<?php jluxe_render_cart_checkout_color_field( 'cart_checkout[payment_card_selected_background]', 'jluxe-payment-card-selected-background', 'پس‌زمینهٔ کارت درگاه انتخاب‌شده', (string) $cart['payment_card_selected_background'] ); ?>
@@ -2178,7 +2253,7 @@ function jluxe_render_cart_checkout_page(): void {
 				<?php jluxe_render_checkout_payment_adjustments( $cart ); ?>
 
 				<h2>کارت‌ها و توضیحات روش‌های ارسال</h2>
-			<p class="description">کارت‌ها در موبایل به چیدمان عمودی و در صفحه‌های بزرگ به چیدمان دو بخشی تبدیل می‌شوند تا نشان توضیحی از نام و نرخ جدا بماند. انتخاب روش فقط رنگ و کادر همان کارت را عوض می‌کند و علامت تیک به کارت اضافه نمی‌شود. عنوان و مبلغ همچنان از نرخ واقعی WooCommerce می‌آیند؛ این تنظیمات فقط ظاهر را تغییر می‌دهند. توضیحات هر روش زیر همان کارتِ انتخاب‌شده باز می‌شود.</p>
+			<p class="description">این تنظیمات فقط ظاهر و توضیح هر کارت را کنترل می‌کنند؛ نرخ و عنوان روش ارسال از WooCommerce می‌آیند. در موبایل کارت‌ها عمودی و در نمایشگرهای بزرگ دوستونه‌اند. با انتخاب روش، رنگ و کادر همان کارت مشخص می‌شود و توضیحات همان روش زیر کارت باز می‌شود.</p>
 			<table class="form-table" role="presentation">
 				<tr>
 					<th scope="row"><label for="jluxe-shipping-card-radius">گردی گوشهٔ کارت‌ها</label></th>
@@ -2507,7 +2582,7 @@ function jluxe_render_contact_pages_page(): void {
 		?>
 		<p class="description">همه‌چیزِ مرتبط با اطلاعاتِ تماس و صفحاتِ «تماس با ما»/«درباره ما» — یک‌جا. هر بخش، فرمِ مستقلِ خودش رو داره؛ ذخیره‌ی یکی روی بقیه اثر نمی‌ذاره.</p>
 
-		<details class="jluxe-hb-section-details" open>
+		<details class="jluxe-hb-section-details" id="jluxe-sec-contact-info" open>
 			<summary class="jluxe-hb-section-head">
 				<span class="dashicons dashicons-phone"></span>
 				<strong class="jluxe-hb-type-label">شماره‌تلفن‌ها و آدرس</strong>
@@ -2745,7 +2820,7 @@ function jluxe_render_guide_pages_page(): void {
 			<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
 			<input type="hidden" name="_jluxe_guide_editor" value="1" />
 
-			<details class="jluxe-hb-section-details" open>
+			<details class="jluxe-hb-section-details" id="jluxe-sec-guide-intro" open>
 				<summary class="jluxe-hb-section-head"><span class="dashicons dashicons-welcome-learn-more"></span><strong class="jluxe-hb-type-label">محتوای اصلی صفحه</strong><span class="dashicons dashicons-arrow-down-alt2 jluxe-hb-chevron"></span></summary>
 				<div class="jluxe-hb-section-body">
 					<table class="form-table" role="presentation">
@@ -2788,7 +2863,7 @@ function jluxe_render_guide_pages_page(): void {
 			</details>
 			<?php endfor; ?>
 
-			<details class="jluxe-hb-section-details" open>
+			<details class="jluxe-hb-section-details" id="jluxe-sec-guide-cta" open>
 				<summary class="jluxe-hb-section-head"><span class="dashicons dashicons-admin-links"></span><strong class="jluxe-hb-type-label">دکمهٔ پایانی</strong><span class="dashicons dashicons-arrow-down-alt2 jluxe-hb-chevron"></span></summary>
 				<div class="jluxe-hb-section-body">
 					<table class="form-table" role="presentation">
@@ -2976,17 +3051,17 @@ function jluxe_render_review_criteria_page(): void {
 // جدیده.
 // =====================================================================
 function jluxe_render_seo_page(): void {
-	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-advanced' ) );
+	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-advanced#jluxe-sec-seo' ) );
 	exit;
 }
 
 function jluxe_render_performance_page(): void {
-	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-advanced' ) );
+	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-advanced#jluxe-sec-performance' ) );
 	exit;
 }
 
 function jluxe_render_custom_code_page(): void {
-	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-advanced' ) );
+	wp_safe_redirect( admin_url( 'admin.php?page=jluxe-advanced#jluxe-sec-custom-code' ) );
 	exit;
 }
 
@@ -2996,7 +3071,7 @@ function jluxe_render_advanced_page(): void {
 	$saved_status       = jluxe_handle_advanced_combined_save();
 	$settings           = jluxe_get_fresh_settings();
 
-	jluxe_settings_page_shell( 'تنظیمات', 'jluxe-advanced', $saved_status, function () use ( $settings, $import_status, $full_reset_status ) {
+	jluxe_settings_page_shell( 'سئو، عملکرد و ابزارهای فنی', 'jluxe-advanced', $saved_status, function () use ( $settings, $import_status, $full_reset_status ) {
 		if ( 'imported' === $import_status ) {
 			echo '<div class="notice notice-success is-dismissible"><p>✓ تنظیمات با موفقیت درون‌ریزی شد.</p></div>';
 		} elseif ( 'import_error' === $import_status ) {
@@ -3013,31 +3088,124 @@ function jluxe_render_advanced_page(): void {
 		$theme = wp_get_theme();
 		?>
 
-		<details class="jluxe-hb-section-details">
+		<details class="jluxe-hb-section-details" id="jluxe-sec-seo" open>
 			<summary class="jluxe-hb-section-head">
 				<span class="dashicons dashicons-search"></span>
-				<strong class="jluxe-hb-type-label">سئو</strong>
+				<strong class="jluxe-hb-type-label">سئو و GEO (هماهنگ با Rank Math PRO)</strong>
 				<span class="dashicons dashicons-arrow-down-alt2 jluxe-hb-chevron" aria-hidden="true"></span>
 			</summary>
 			<div class="jluxe-hb-section-body">
+				<?php $rm_active = function_exists( 'jluxe_seo_plugin_is_active' ) && jluxe_seo_plugin_is_active(); ?>
+				<div class="notice <?php echo $rm_active ? 'notice-success' : 'notice-info'; ?> inline" style="margin:0 0 12px;">
+					<p>
+						<?php if ( defined( 'RANK_MATH_VERSION' ) ) : ?>
+							✓ <strong>Rank Math <?php echo defined( 'RANK_MATH_PRO_VERSION' ) ? 'PRO ' : ''; ?>متصل است</strong> — پوسته تگ‌های تکراری robots/Schema را خاموش می‌کند و مشخصات فنی، برند، زمان ارسال، FAQ صفحه محصول، Q&amp;A مشتریان، اسکیمای آرشیو و اطلاعات تماس را مستقیماً به گراف Rank Math اضافه می‌کند.
+						<?php elseif ( $rm_active ) : ?>
+							✓ افزونه سئو فعال است و بدون تداخل با گراف آن کار می‌کند.
+						<?php else : ?>
+							حالت سئوی داخلی پوسته فعال است (عنوان، متا، OpenGraph، Canonical، FAQPage و Product Schema به‌صورت خودکار خروجی داده می‌شوند).
+						<?php endif; ?>
+					</p>
+				</div>
 				<form method="post">
 					<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
-					<p class="description">اگر Rank Math یا Yoast فعال باشد، تنظیمات اینجا و عنوان/توضیح اختصاصیِ هر محصول، مطلب یا برگه فقط وقتی fallback می‌شوند که افزونه برای همان صفحه مقداری نداده باشد. برای هر صفحه از جعبهٔ «عنوان و توضیح سئو» استفاده کن؛ توضیح دسته‌بندی را در ویرایش خودِ دسته وارد کن.</p>
 					<table class="form-table" role="presentation">
 						<tr>
-							<th scope="row"><label for="jluxe-meta-desc">توضیحات متای پیش‌فرض</label></th>
+							<th scope="row">همگام‌سازی گراف Rank Math PRO</th>
+							<td>
+								<input type="hidden" name="seo[rankmath_sync_custom_data]" value="0" />
+								<label><input type="checkbox" name="seo[rankmath_sync_custom_data]" value="1" <?php checked( $seo['rankmath_sync_custom_data'] ?? true ); ?> /> افزودن خودکار مشخصات فنی گروه‌بندی‌شده، برند، ضمانت/اصالت، FAQ و Q&amp;A به اسکیمای Rank Math</label>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row">فایل راهنمای AI و جئو (<code>/llms.txt</code>)</th>
+							<td>
+								<input type="hidden" name="seo[llms_txt_enabled]" value="0" />
+								<label><input type="checkbox" name="seo[llms_txt_enabled]" value="1" <?php checked( $seo['llms_txt_enabled'] ?? true ); ?> /> انتشار زندهٔ <code>/llms.txt</code> و <code>/llms-full.txt</code> برای خزنده‌های هوش مصنوعی (ChatGPT / Gemini / Perplexity)</label>
+								<p class="description">پیش‌نمایش: <a href="<?php echo esc_url( home_url( '/llms.txt' ) ); ?>" target="_blank" rel="noopener" dir="ltr">/llms.txt</a> · <a href="<?php echo esc_url( home_url( '/llms-full.txt' ) ); ?>" target="_blank" rel="noopener" dir="ltr">/llms-full.txt</a></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row">استانداردسازی واحد پول در اسکیما</th>
+							<td>
+								<input type="hidden" name="seo[schema_currency_irr]" value="0" />
+								<input type="hidden" name="seo[schema_currency_irr_explicit]" value="1" />
+								<label><input type="checkbox" name="seo[schema_currency_irr]" value="1" <?php checked( $seo['schema_currency_irr'] ?? false ); ?> /> تبدیل خودکار <code>IRT</code> به <code>IRR</code> (×۱۰) فقط داخل کد JSON-LD (پیشنهادی برای Rich Results گوگل)</label>
+								<p class="description">قیمت نمایشی سایت برای مشتری همچنان تومان باقی می‌ماند؛ فقط کد ساختاریافته گوگل معادل استاندارد ISO-4217 ریال می‌گیرد.</p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="jluxe-default-shipping-rate">هزینهٔ ارسال پایه در اسکیما (اختیاری)</label></th>
+							<td><input id="jluxe-default-shipping-rate" type="number" min="0" step="any" name="seo[default_shipping_rate]" value="<?php echo esc_attr( (string) ( $seo['default_shipping_rate'] ?? '' ) ); ?>" class="small-text" />
+								<p class="description">اگر خالی بماند نرخ ساختگی چاپ نمی‌شود؛ فقط برای کالاهایی که قیمتشان به حد نصاب ارسال رایگان ووکامرس برسد، مقدار ۰ ثبت می‌شود. مبلغ به واحد پول فروشگاه است.</p>
+								<div><label for="jluxe-default-handling-max-days">حداکثر آماده‌سازی (روز، ۰ تا ۳۰)</label> <input id="jluxe-default-handling-max-days" type="number" min="0" max="30" step="1" name="seo[default_handling_max_days]" value="<?php echo esc_attr( (string) ( $seo['default_handling_max_days'] ?? '' ) ); ?>" class="small-text" /></div>
+								<div><label for="jluxe-default-delivery-min-days">حداقل ارسال سراسری (روز، ۱ تا ۹۰)</label> <input id="jluxe-default-delivery-min-days" type="number" min="1" max="90" step="1" name="seo[default_delivery_min_days]" value="<?php echo esc_attr( (string) ( $seo['default_delivery_min_days'] ?? '' ) ); ?>" class="small-text" /></div>
+								<div><label for="jluxe-default-delivery-max-days">حداکثر ارسال سراسری (روز، ۱ تا ۹۰)</label> <input id="jluxe-default-delivery-max-days" type="number" min="1" max="90" step="1" name="seo[default_delivery_max_days]" value="<?php echo esc_attr( (string) ( $seo['default_delivery_max_days'] ?? '' ) ); ?>" class="small-text" /></div>
+								<p class="description">زمان آماده‌سازی و ارسال فقط با مقادیر واقعیِ واردشده درج می‌شود؛ فیلدهای خالی زمان پیش‌فرض ساختگی ایجاد نمی‌کنند.</p></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="jluxe-store-schema-subtype">نوع فروشگاه در Entity اسکیما</label></th>
+							<td>
+								<?php $store_subtype_labels = array( '' => 'پیش‌فرض (فروشگاه آنلاین)', 'HomeGoodsStore' => 'فروشگاه لوازم خانه و آشپزخانه — HomeGoodsStore', 'JewelryStore' => 'فروشگاه نقره، طلا و زیورآلات — JewelryStore', 'ClothingStore' => 'فروشگاه پوشاک — ClothingStore', 'ElectronicsStore' => 'فروشگاه لوازم الکترونیکی — ElectronicsStore', 'HardwareStore' => 'فروشگاه ابزار و یراق — HardwareStore', 'Store' => 'فروشگاه عمومی — Store' ); ?>
+								<select id="jluxe-store-schema-subtype" name="seo[store_schema_subtype]">
+									<?php foreach ( $store_subtype_labels as $subtype_value => $subtype_label ) : ?><option value="<?php echo esc_attr( $subtype_value ); ?>" <?php selected( $seo['store_schema_subtype'] ?? '', $subtype_value ); ?>><?php echo esc_html( $subtype_label ); ?></option><?php endforeach; ?>
+								</select>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="jluxe-entity-same-as">پروفایل‌ها و مراجع رسمی فروشگاه</label></th>
+							<td><textarea id="jluxe-entity-same-as" name="seo[entity_same_as_urls]" rows="5" class="large-text code" dir="ltr" placeholder="https://torob.com/...&#10;https://emalls.ir/..." ><?php echo esc_textarea( implode( "\n", (array) ( $seo['entity_same_as_urls'] ?? array() ) ) ); ?></textarea><p class="description">هر نشانی کامل HTTP یا HTTPS را در یک خط بنویسید؛ مانند صفحهٔ ترب، ایمالز، باسلام، اینماد یا نقشهٔ فروشگاه. حداکثر ۲۰ لینک معتبر ذخیره می‌شود.</p></td>
+						</tr>
+						<tr>
+							<th scope="row">ساعت کاری فروشگاه در اسکیما (اختیاری)</th>
+							<td>
+								<?php $opening_day_labels = array( 'Saturday' => 'شنبه', 'Sunday' => 'یکشنبه', 'Monday' => 'دوشنبه', 'Tuesday' => 'سه‌شنبه', 'Wednesday' => 'چهارشنبه', 'Thursday' => 'پنجشنبه', 'Friday' => 'جمعه' ); ?>
+								<div class="jluxe-opening-hours-days"><?php foreach ( $opening_day_labels as $day_key => $day_label ) : ?><label style="display:inline-block;margin-inline-end:12px"><input type="checkbox" name="seo[opening_hours_days][]" value="<?php echo esc_attr( $day_key ); ?>" <?php checked( in_array( $day_key, (array) ( $seo['opening_hours_days'] ?? array() ), true ) ); ?> /> <?php echo esc_html( $day_label ); ?></label><?php endforeach; ?></div>
+								<label>از <input type="time" name="seo[opening_hours_opens]" value="<?php echo esc_attr( (string) ( $seo['opening_hours_opens'] ?? '' ) ); ?>" /></label>
+								<label>تا <input type="time" name="seo[opening_hours_closes]" value="<?php echo esc_attr( (string) ( $seo['opening_hours_closes'] ?? '' ) ); ?>" /></label>
+								<p class="description">فقط وقتی حداقل یک روز و هر دو ساعت معتبر ثبت شوند در اسکیما نمایش داده می‌شود؛ ساعت پیش‌فرضی ساخته نمی‌شود.</p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row">بودجهٔ خزش robots.txt</th>
+							<td><input type="hidden" name="seo[robots_crawl_budget_enabled]" value="0" /><label><input type="checkbox" name="seo[robots_crawl_budget_enabled]" value="1" <?php checked( $seo['robots_crawl_budget_enabled'] ?? true ); ?> /> مسدودکردن تله‌های پارامتری فیلتر، مرتب‌سازی و عملیات سبد در robots.txt</label><p class="description">فقط پارامترهای فیلتر ووکامرس محدود می‌شوند؛ فایل‌های استاتیک، تصاویر، CSS/JS و admin-ajax مسدود نمی‌شوند.</p></td>
+			</tr>
+						<tr>
+							<th scope="row">مجوز ربات‌های جستجو و استناد هوش مصنوعی</th>
+							<td><input type="hidden" name="seo[robots_ai_search_allow]" value="0" /><label><input type="checkbox" name="seo[robots_ai_search_allow]" value="1" <?php checked( $seo['robots_ai_search_allow'] ?? true ); ?> /> افزودن Allow: / برای OAI-SearchBot، ChatGPT-User، PerplexityBot و Claude-SearchBot</label></td>
+						</tr>
+						<tr>
+							<th scope="row">مهلت مرجوعی در اسکیما</th>
+								<td><label for="jluxe-return-policy-days">تعداد روزهای مجاز مرجوعی (۰ تا ۹۰؛ صفر یعنی مرجوعی مجاز نیست)</label> <input id="jluxe-return-policy-days" type="number" min="0" max="90" step="1" name="seo[return_policy_days]" value="<?php echo esc_attr( (string) ( $seo['return_policy_days'] ?? 7 ) ); ?>" class="small-text" /></td>
+							</tr>
+							<tr>
+								<th scope="row">متاتگ‌های ترب و ایمالز</th>
+								<td><input type="hidden" name="seo[torob_emalls_meta_enabled]" value="0" /><label><input type="checkbox" name="seo[torob_emalls_meta_enabled]" value="1" <?php checked( $seo['torob_emalls_meta_enabled'] ?? true ); ?> /> انتشار متادیتای محصول در صفحهٔ محصول</label></td>
+								</tr>
+								<tr>
+									<th scope="row">فید عمومی ایمالز و موتورهای مقایسه</th>
+									<td><input type="hidden" name="seo[marketplace_feed_enabled]" value="0" /><label><input type="checkbox" name="seo[marketplace_feed_enabled]" value="1" <?php checked( $seo['marketplace_feed_enabled'] ?? true ); ?> /> فعال‌سازی فید محصولات صفحه‌بندی‌شده</label><p class="description">پیش‌نمایش: <a href="<?php echo esc_url( rest_url( 'jluxe/v1/marketplace-feed' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( rest_url( 'jluxe/v1/marketplace-feed' ) ); ?></a> — نمونه: <code>?page=1&amp;per_page=50</code></p></td>
+								</tr>
+								<tr>
+									<th scope="row">تکمیل خودکار Alt تصویر محصول</th>
+							<td>
+								<input type="hidden" name="seo[auto_image_alt]" value="0" />
+								<label><input type="checkbox" name="seo[auto_image_alt]" value="1" <?php checked( $seo['auto_image_alt'] ?? true ); ?> /> پرکردن Alt تصاویرِ بدون متن جایگزین با نام و برند محصول (متن‌های دستی تغییر نمی‌کنند)</label>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="jluxe-meta-desc">توضیحات متای پیش‌فرض (پشتیبان)</label></th>
 							<td><textarea id="jluxe-meta-desc" name="seo[default_meta_description]" rows="3" class="large-text"><?php echo esc_textarea( $seo['default_meta_description'] ); ?></textarea></td>
 						</tr>
 						<tr>
 							<th scope="row"><label for="jluxe-verification-meta-tags">تگ تأیید مالکیت سایت</label></th>
 							<td>
-								<textarea id="jluxe-verification-meta-tags" name="seo[verification_meta_tags]" rows="6" class="large-text code" dir="ltr" spellcheck="false"><?php echo esc_textarea( jluxe_verification_meta_tags_text( $seo['verification_meta_tags'] ?? array() ) ); ?></textarea>
-								<p class="description">تگ کاملِ تأیید Search Console، Ahrefs یا سرویس‌های مشابه را وارد کنید؛ هر تگ در یک خط. فقط تگ‌های <code>&lt;meta name="…verification…" content="…"&gt;</code> (و نام‌های شناخته‌شدهٔ تأیید) پذیرفته می‌شوند؛ اسکریپت و HTML دیگر اجرا نمی‌شود.</p>
-								<p class="description">نمونه: <code>&lt;meta name="ahrefs-site-verification" content="توکنِ سرویس"&gt;</code></p>
+								<textarea id="jluxe-verification-meta-tags" name="seo[verification_meta_tags]" rows="5" class="large-text code" dir="ltr" spellcheck="false"><?php echo esc_textarea( jluxe_verification_meta_tags_text( $seo['verification_meta_tags'] ?? array() ) ); ?></textarea>
+								<p class="description">تگ کاملِ تأیید Search Console، Ahrefs یا سرویس‌های مشابه (هر تگ در یک خط؛ مثال: <code>&lt;meta name="google-site-verification" content="..."&gt;</code>).</p>
 							</td>
 						</tr>
 						<tr>
-							<th scope="row">تصویر اشتراک‌گذاری (og:image)</th>
+							<th scope="row">تصویر اشتراک‌گذاری پیش‌فرض (og:image)</th>
 							<td><?php jluxe_render_media_field( 'seo[og_image_id]', (int) $seo['og_image_id'], 'تنظیم نشده.' ); ?></td>
 						</tr>
 					</table>
@@ -3046,7 +3214,7 @@ function jluxe_render_advanced_page(): void {
 			</div>
 		</details>
 
-		<details class="jluxe-hb-section-details">
+		<details class="jluxe-hb-section-details" id="jluxe-sec-performance">
 			<summary class="jluxe-hb-section-head">
 				<span class="dashicons dashicons-performance"></span>
 				<strong class="jluxe-hb-type-label">عملکرد</strong>
@@ -3113,10 +3281,10 @@ function jluxe_render_advanced_page(): void {
 			</div>
 		</details>
 
-		<details class="jluxe-hb-section-details">
+		<details class="jluxe-hb-section-details" id="jluxe-sec-custom-code">
 			<summary class="jluxe-hb-section-head">
 				<span class="dashicons dashicons-editor-code"></span>
-				<strong class="jluxe-hb-type-label">CSS/JS سفارشی</strong>
+				<strong class="jluxe-hb-type-label">CSS و JavaScript سفارشی</strong>
 				<span class="dashicons dashicons-arrow-down-alt2 jluxe-hb-chevron" aria-hidden="true"></span>
 			</summary>
 			<div class="jluxe-hb-section-body">
@@ -3132,10 +3300,10 @@ function jluxe_render_advanced_page(): void {
 			</div>
 		</details>
 
-		<details class="jluxe-hb-section-details">
+		<details class="jluxe-hb-section-details" id="jluxe-sec-import-export">
 			<summary class="jluxe-hb-section-head">
-				<span class="dashicons dashicons-migrate"></span>
-				<strong class="jluxe-hb-type-label">درون‌ریزی / برون‌بری</strong>
+				<span class="dashicons dashicons-database-export"></span>
+				<strong class="jluxe-hb-type-label">درون‌ریزی، برون‌بری و بازنشانی</strong>
 				<span class="dashicons dashicons-arrow-down-alt2 jluxe-hb-chevron" aria-hidden="true"></span>
 			</summary>
 			<div class="jluxe-hb-section-body">

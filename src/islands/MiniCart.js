@@ -34,6 +34,7 @@ function J() {
       loading: d,
       quantityPending,
       quantityKeys,
+      waitForQuantityUpdates,
       error: cartError,
       refresh,
       updateQty: f,
@@ -102,13 +103,19 @@ function J() {
     setNavigatingTarget(null);
   }
   function startNavigation(target, event) {
-    if (d || navigationLock.current) {
-      event.preventDefault();
-      return;
-    }
+    if (navigationLock.current) { event.preventDefault(); return; }
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const href = event.currentTarget.href;
+    const hasQueuedQuantity = quantityPending;
+    if (hasQueuedQuantity) event.preventDefault();
     navigationLock.current = target;
     setNavigatingTarget(target);
+    if (hasQueuedQuantity) {
+      Promise.resolve(waitForQuantityUpdates()).finally(() => {
+        if (navigationLock.current !== target) return;
+        window.location.assign(href);
+      });
+    }
     if (window.matchMedia?.("(pointer: coarse)")?.matches) {
       try { window.JLuxeStorefrontUtils?.haptic?.(); } catch {}
     }
@@ -141,21 +148,9 @@ function J() {
     r.useEffect(() => {
       if (n) {
         x(!0);
-        let a = !1;
-        const C = requestAnimationFrame(() => {
-          const T = requestAnimationFrame(() => {
-            a || ((a = !0), o(!0));
-          });
-          i.current = T;
-        });
-        i.current = C;
-        const z = window.setTimeout(() => {
-          a || ((a = !0), o(!0));
-        }, 100);
-        return () => {
-          (i.current !== null && cancelAnimationFrame(i.current),
-            window.clearTimeout(z));
-        };
+        const frame = requestAnimationFrame(() => o(true));
+        i.current = frame;
+        return () => { if (i.current !== null) cancelAnimationFrame(i.current); };
       }
       o(!1);
       const exitDelay = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
@@ -181,7 +176,11 @@ function J() {
                 "aria-hidden": "true",
               }),
               e.jsxs("div", {
-                className: `jluxe-mobile-drawer-panel absolute inset-y-0 left-0 flex h-full w-full max-w-sm flex-col bg-surface shadow-xl transition-transform duration-300 ease-out ${p ? "translate-x-0" : "-translate-x-full"}`,
+                className: `jluxe-mobile-drawer-panel absolute inset-y-0 left-0 flex h-full w-full max-w-sm flex-col bg-surface shadow-xl transition-transform ease-out will-change-transform ${p ? "translate-x-0" : "-translate-x-full"}`,
+                style: {
+                  transitionDuration: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "0.01ms" : "220ms",
+                  willChange: "transform",
+                },
                 id: "jluxe-cart-drawer-dialog",
                 role: "dialog",
                 ref: dialogRef,
@@ -288,7 +287,7 @@ function J() {
                       })
                     : null,
                   e.jsx("div", {
-                    className: "flex-1 overflow-y-auto p-4",
+                    className: "jluxe-minicart-scroll flex-1 overflow-y-auto p-4",
                     children:
                       d && s.items.length === 0
                         ? e.jsx(CartHourglass, {})
@@ -376,7 +375,6 @@ function J() {
                                                   children: [
                                                     e.jsx("button", {
                                                       type: "button",
-                                                      disabled: d && !quantityPending,
                                                       onClick: () => {
                                                         window.JLuxeStorefrontUtils?.haptic?.();
                                                         f(t.key, t.qty - 1);
@@ -384,7 +382,7 @@ function J() {
                                                       "aria-label":
                                                         "کاهش تعداد",
                                                       className:
-                                                        "grid size-7 place-items-center text-text-secondary transition-all hover:bg-muted active:scale-90 active:bg-muted disabled:opacity-40 disabled:active:scale-100",
+                                                        "grid size-10 touch-manipulation place-items-center text-text-secondary transition-all hover:bg-muted active:scale-90 active:bg-muted disabled:opacity-40 disabled:active:scale-100",
                                                       children:
                                                         t.qty <= 1
                                                           ? e.jsx(_, {
@@ -408,8 +406,7 @@ function J() {
                                                     }),
                                                     e.jsx("button", {
                                                       type: "button",
-                                                      disabled:
-                                                        (d && !quantityPending) || t.qty >= t.maxQty,
+                                                      disabled: t.qty >= t.maxQty,
                                                       onClick: () => {
                                                         window.JLuxeStorefrontUtils?.haptic?.();
                                                         f(t.key, t.qty + 1);
@@ -417,7 +414,7 @@ function J() {
                                                       "aria-label":
                                                         "افزایش تعداد",
                                                       className:
-                                                        "grid size-7 place-items-center text-text-secondary transition-all hover:bg-muted active:scale-90 active:bg-muted disabled:opacity-40 disabled:active:scale-100",
+                                                        "grid size-10 touch-manipulation place-items-center text-text-secondary transition-all hover:bg-muted active:scale-90 active:bg-muted disabled:opacity-40 disabled:active:scale-100",
                                                       children: e.jsx(M, {
                                                         className: "size-3.5",
                                                         "aria-hidden": !0,
@@ -438,11 +435,11 @@ function J() {
                                         }),
                                         e.jsx("button", {
                                           type: "button",
-                                          disabled: d || quantityKeys.includes(String(t.key)),
+                                          disabled: quantityKeys.includes(String(t.key)),
                                           onClick: () => v(t.key),
                                           "aria-label": "حذف از سبد خرید",
                                           className:
-                                            "grid size-7 shrink-0 place-items-center rounded-lg text-text-muted transition-all hover:bg-muted hover:text-error active:scale-90 active:bg-muted active:text-error disabled:opacity-40 disabled:active:scale-100",
+                                            "grid size-10 shrink-0 touch-manipulation place-items-center rounded-lg text-text-muted transition-all hover:bg-muted hover:text-error active:scale-90 active:bg-muted active:text-error disabled:opacity-40 disabled:active:scale-100",
                                           children: e.jsx(u, {
                                             className: "size-4",
                                             "aria-hidden": !0,
@@ -457,7 +454,7 @@ function J() {
                   }),
                   s.items.length > 0
                     ? e.jsxs("div", {
-                        className: "border-t border-border p-4",
+                        className: "jluxe-minicart-footer border-t border-border",
                         children: [
                           s.coupons.length > 0
                             ? e.jsx("ul", {
@@ -539,7 +536,7 @@ function J() {
                                             placeholder: "کد تخفیف",
                                             disabled: c,
                                             className:
-                                              "w-full rounded-lg border border-border bg-surface py-2 ps-8 pe-3 text-caption text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none disabled:opacity-60",
+                                              "w-full h-11 rounded-lg border border-border bg-surface py-2 ps-8 pe-3 text-[16px] sm:text-caption text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none disabled:opacity-60",
                                           }),
                                         ],
                                       }),
@@ -620,10 +617,9 @@ function J() {
                           e.jsx("a", {
                             href: s.checkoutUrl,
                             "aria-busy": navigatingTarget === "checkout" ? "true" : undefined,
-                            "aria-disabled": d || navigatingTarget ? "true" : undefined,
-                            tabIndex: d || navigatingTarget ? -1 : undefined,
+                            "aria-disabled": navigatingTarget ? "true" : undefined,
                             onClick: (event) => startNavigation("checkout", event),
-                            className: `flex h-12 items-center justify-center gap-2 rounded-xl bg-primary text-button font-medium text-primary-foreground transition-colors hover:bg-primary-hover active:scale-[0.98] ${d || navigatingTarget ? "pointer-events-none opacity-70" : ""}`,
+                            className: `flex h-12 items-center justify-center gap-2 rounded-xl bg-primary text-button font-medium text-primary-foreground transition-colors hover:bg-primary-hover active:scale-[0.98] ${navigatingTarget ? "opacity-70" : ""}`,
                             children: navigatingTarget === "checkout"
                               ? e.jsxs("span", {
                                   className: "inline-flex items-center gap-2",
@@ -637,10 +633,9 @@ function J() {
                           e.jsx("a", {
                             href: s.cartUrl,
                             "aria-busy": navigatingTarget === "cart" ? "true" : undefined,
-                            "aria-disabled": d || navigatingTarget ? "true" : undefined,
-                            tabIndex: d || navigatingTarget ? -1 : undefined,
+                            "aria-disabled": navigatingTarget ? "true" : undefined,
                             onClick: (event) => startNavigation("cart", event),
-                            className: `mt-2 flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface text-caption font-medium text-text-secondary transition-colors hover:bg-muted active:scale-[0.98] ${d || navigatingTarget ? "pointer-events-none opacity-70" : ""}`,
+                            className: `mt-2 flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface text-caption font-medium text-text-secondary transition-colors hover:bg-muted active:scale-[0.98] ${navigatingTarget ? "opacity-70" : ""}`,
                             children: navigatingTarget === "cart"
                               ? e.jsxs("span", {
                                   className: "inline-flex items-center gap-2",

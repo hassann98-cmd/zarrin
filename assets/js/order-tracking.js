@@ -11,6 +11,8 @@
     پست: { url: "https://tracking.post.ir/?id=%CODE%", color: "#fcba24" },
     تیپاکس: { url: "https://tipaxco.com/en/tracking", color: "#0ea5e9" },
     چاپار: { url: "https://www.chaparnet.com/track/%CODE%", color: "#16a34a" },
+    ماهکس: { url: "https://mahax.com/tracking", color: "#475569" },
+    دکاپست: { url: "https://dekapost.com/", color: "#334155" },
   };
 
   function init() {
@@ -70,7 +72,6 @@
     container.innerHTML =
       '<div id="jto-search-wrap">' +
       '  <div class="jto-outer-card jto-animate-in w-full bg-white dark:bg-gray-900 shadow-lg dark:shadow-gray-900/50 rounded-lg p-6">' +
-      '    <h2 class="font-bold text-xl mb-3">پیگیری سفارش</h2>' +
       '    <p class="text-sm text-gray-600 dark:text-gray-300 mb-3">شماره سفارش و شماره موبایل ثبت‌شده در سفارش را وارد کنید</p>' +
       '    <form id="jto-search-form" novalidate>' +
       '      <div class="mb-3 bg-[#f7f8fa] dark:bg-gray-800 p-3 rounded-xl jto-field-box">' +
@@ -365,12 +366,28 @@
       html += '<p class="jto-unknown-status">وضعیت سفارش پس از به‌روزرسانی ووکامرس در این بخش نمایش داده می‌شود.</p>';
     }
 
+    if (hasDetails && order.can_pay && order.pay_url) {
+      html += '<section class="jto-pay-again mb-3 rounded-xl border border-primary/20 bg-primary/5 p-4" role="region" aria-label="پرداخت مجدد">' +
+        '<h3 class="mb-2 font-bold">ادامه پرداخت سفارش</h3><p class="mb-2">این سفارش هنوز در مهلت پرداخت قرار دارد.</p>' +
+        '<p class="mb-3 font-medium" data-jto-pay-timer data-expires="' + escapeHtml(order.expires_timestamp) + '"></p>' +
+        '<a class="jto-pay-again__button inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 font-bold text-white" href="' + escapeHtml(order.pay_url) + '">پرداخت مجدد</a></section>';
+    }
+
     if (!hasDetails) {
       html +=
         '<div class="mb-3 bg-[#f7f8fa] dark:bg-gray-800 p-3 rounded-xl">' +
-        "<p>فقط وضعیت و اطلاعات ارسال نمایش داده می‌شود؛ اطلاعات هویتی، نشانی، مبلغ، روش پرداخت و محصولات برای حفظ حریم خصوصی پنهان هستند.</p>" +
+        (order.can_pay_after_login
+          ? "<p>این سفارش هنوز در مهلت پرداخت است. برای ادامهٔ امن پرداخت، با حسابی که سفارش به آن متصل است وارد شوید.</p>"
+          : "<p>فقط وضعیت و اطلاعات ارسال نمایش داده می‌شود؛ اطلاعات هویتی، نشانی، مبلغ، روش پرداخت و محصولات برای حفظ حریم خصوصی پنهان هستند.</p>") +
         '<a class="text-primary font-bold" href="' +
-        escapeHtml(config.accountUrl || STORE_URL) +
+        escapeHtml((function () {
+          try {
+            var login = new URL(config.loginUrl || config.accountUrl || STORE_URL, window.location.href);
+            var current = new URL(window.location.href);
+            if (login.origin === current.origin) login.searchParams.set("redirect_to", current.href);
+            return login.href;
+          } catch (error) { return config.loginUrl || config.accountUrl || STORE_URL; }
+        })()) +
         '">ورود به حساب کاربری</a></div>';
     }
     if (hasDetails) {
@@ -514,6 +531,24 @@
 
     var resultArea = qs(container, "#jto-result-area");
     resultArea.innerHTML = html;
+    var payTimer = qs(resultArea, "[data-jto-pay-timer]");
+    if (payTimer) {
+      var expiresAt = Number(payTimer.dataset.expires || 0);
+      var payButton = qs(resultArea, ".jto-pay-again__button");
+      var paintPayTimer = function () {
+        var left = Math.max(0, expiresAt - Math.floor(Date.now() / 1000));
+        payTimer.textContent = left > 0
+          ? "مهلت باقی‌مانده: " + toPersianDigits(String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0"))
+          : "مهلت پرداخت به پایان رسیده است";
+        if (left < 1 && payButton) payButton.hidden = true;
+      };
+      paintPayTimer();
+      var payTimerInterval = window.setInterval(function () {
+        if (!document.documentElement.contains(payTimer)) { window.clearInterval(payTimerInterval); return; }
+        paintPayTimer();
+        if (expiresAt <= Math.floor(Date.now() / 1000)) window.clearInterval(payTimerInterval);
+      }, 1000);
+    }
 
     var searchWrap = qs(container, "#jto-search-wrap");
     if (searchWrap) {

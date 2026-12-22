@@ -152,6 +152,7 @@ function jluxe_clear_mega_menu_cache( $term_id = 0, $taxonomy = '' ): void {
  * این تاکسونومی در فیلتر محصول و بخش‌های صفحهٔ اصلی هم استفاده می‌شود.
  */
 function jluxe_register_product_brand_taxonomy(): void {
+	if ( taxonomy_exists( 'product_brand' ) ) { return; }
 	register_taxonomy(
 		'product_brand',
 		'product',
@@ -497,7 +498,7 @@ function jluxe_related_slider_assets(): void {
  * کشیده می‌شود تا فیلتر بعد از limit اسلات هدر ندهد — باگِ واقعیِ نسخهٔ قبل).
  */
 function jluxe_suggested_is_available( $product ): bool {
-	if ( ! $product instanceof WC_Product || 'publish' !== $product->get_status() || ! $product->is_purchasable() ) {
+	if ( ! $product instanceof WC_Product || 'publish' !== $product->get_status() || 'hidden' === $product->get_catalog_visibility() || ! $product->is_purchasable() ) {
 		return false;
 	}
 	static $cache = array();
@@ -550,94 +551,195 @@ function jluxe_suggested_random_pool( array $exclude_ids, array $category_ids = 
 	return $out;
 }
 
+/** Return the editor's ordered suggestions, with legacy cross-sells as per-product fallback. */
+function jluxe_get_manual_suggested_product_ids( WC_Product $product ): array {
+	$ids = get_post_meta( (int) $product->get_id(), '_jluxe_suggested_product_ids', true );
+	$ids = is_array( $ids ) ? array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) ) : array();
+	if ( ! $ids && 'per_product' === (string) jluxe_get_setting( 'purchase_addons.mode', 'per_product' ) ) {
+		$ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $product->get_cross_sell_ids() ) ) ) );
+	}
+	return array_values( array_filter( $ids, static function ( $id ) use ( $product ) {
+		return (int) $id !== (int) $product->get_id();
+	} ) );
+}
+
+/** Identify the product-category ancestors represented in a product's category list. */
+function jluxe_suggested_category_tiers( array $category_ids ): array {
+	$category_ids = array_values( array_unique( array_filter( array_map( 'absint', $category_ids ) ) ) );
+	$parents      = array();
+	foreach ( $category_ids as $category_id ) {
+		$term    = get_term( $category_id, 'product_cat' );
+		$visited = array();
+		while ( $term && ! is_wp_error( $term ) && ! empty( $term->parent ) ) {
+			$parent_id = absint( $term->parent );
+			if ( ! $parent_id || isset( $visited[ $parent_id ] ) ) { break; }
+			$visited[ $parent_id ] = true;
+			$parents[ $parent_id ] = true;
+			$term = get_term( $parent_id, 'product_cat' );
+		}
+	}
+	$leaf_categories = array_values( array_filter( $category_ids, static function ( $id ) use ( $parents ) {
+		return ! isset( $parents[ $id ] );
+	} ) );
+	$parent_categories = array_values( array_diff( array_keys( $parents ), $leaf_categories ) );
+	return array_values( array_filter( array( $leaf_categories, $parent_categories ) ) );
+}
+
+/** Cache the compact ID list returned by one reusable best-seller product query. */
+function jluxe_suggested_best_candidate_ids( array $exclude_ids, int $category_id, int $pool_size ): array {
+	$category_slug = $category_id ? jluxe_term_id_to_slug_product_cat( $category_id ) : '';
+	if ( $category_id && '' === $category_slug ) { return array(); }
+	$exclude_ids = array_values( array_unique( array_filter( array_map( 'absint', $exclude_ids ) ) ) );
+	$cache_key = 'jluxe_sugbest_v1_' . md5( ( $category_id ? 'cat:' . $category_id : 'all' ) . '|' . $pool_size );
+	static $request_cache = array();
+	if ( ! isset( $request_cache[ $cache_key ] ) ) {
+		$ids = get_transient( $cache_key );
+		if ( ! is_array( $ids ) ) {
+			$args = array(
+				'status'       => 'publish',
+				'visibility'   => 'visible',
+				'stock_status' => 'instock',
+				'meta_key'     => 'total_sales',
+				'orderby'      => 'meta_value_num',
+				'order'        => 'DESC',
+				'limit'        => max( 16, min( 80, $pool_size ) ),
+				'return'       => 'objects',
+			);
+			if ( $category_id ) { $args['category'] = array( $category_slug ); }
+			$found = wc_get_products( $args );
+			$ids   = array();
+			foreach ( (array) $found as $candidate ) {
+				if ( $candidate instanceof WC_Product && 'publish' === $candidate->get_status() && 'hidden' !== $candidate->get_catalog_visibility() ) {
+					$ids[] = (int) $candidate->get_id();
+				}
+			}
+			$ids = array_values( array_unique( $ids ) );
+			set_transient( $cache_key, $ids, 15 * MINUTE_IN_SECONDS );
+		}
+		$request_cache[ $cache_key ] = array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+	}
+	$excluded = array_fill_keys( $exclude_ids, true );
+	return array_values( array_filter( $request_cache[ $cache_key ], static function ( $id ) use ( $excluded ) {
+		return ! isset( $excluded[ $id ] );
+	} ) );
+}
+
+/** Score a small, sales-ordered pool for popularity, ratings, complementary price and sale value. */
+function jluxe_suggested_best_score( WC_Product $candidate, WC_Product $product ): float {
+	$sales = max( 0, (int) $candidate->get_total_sales() );
+	$score = log1p( $sales );
+	$reviews = max( 0, (int) $candidate->get_review_count() );
+	$rating = max( 0.0, min( 5.0, (float) $candidate->get_average_rating() ) );
+	$score += ( $rating / 5 ) * ( 1 - exp( -$reviews / 10 ) ) * 0.55;
+
+	$base_price = (float) $product->get_price();
+	$candidate_price = (float) $candidate->get_price();
+	if ( $base_price > 0 && $candidate_price >= 0.15 * $base_price && $candidate_price <= 1.25 * $base_price ) {
+		$score += 0.18;
+	}
+	$regular = (float) $candidate->get_regular_price();
+	$sale = (float) $candidate->get_sale_price();
+	if ( $sale > 0 && $regular > $sale ) { $score += 0.08; }
+	return $score;
+}
+
+/** Pick stable, smart-ranked candidates from leaf categories first, then their parents. */
+function jluxe_suggested_best_pool( WC_Product $product, array $exclude_ids, array $category_ids = array(), int $limit = 4 ): array {
+	$limit = max( 0, min( 4, $limit ) );
+	if ( ! $limit ) { return array(); }
+	$exclude_ids = array_values( array_unique( array_filter( array_map( 'absint', $exclude_ids ) ) ) );
+	$excluded = array_fill_keys( $exclude_ids, true );
+	$tiers = $category_ids ? jluxe_suggested_category_tiers( $category_ids ) : array( array( 0 ) );
+	$pool_size = max( 16, min( 80, $limit * 5 ) );
+	$out = array();
+
+	foreach ( $tiers as $tier ) {
+		$pool = array();
+		foreach ( $tier as $category_id ) {
+			foreach ( jluxe_suggested_best_candidate_ids( $exclude_ids, (int) $category_id, $pool_size ) as $candidate_id ) {
+				if ( isset( $excluded[ $candidate_id ] ) || isset( $pool[ $candidate_id ] ) ) { continue; }
+				$candidate = wc_get_product( $candidate_id );
+				if ( ! jluxe_suggested_is_available( $candidate ) ) { continue; }
+				$pool[ $candidate_id ] = array(
+					'product' => $candidate,
+					'score'   => jluxe_suggested_best_score( $candidate, $product ),
+					'sales'   => max( 0, (int) $candidate->get_total_sales() ),
+					'rating'  => max( 0.0, (float) $candidate->get_average_rating() ),
+				);
+			}
+		}
+		$ranked = array_values( $pool );
+		usort( $ranked, static function ( $left, $right ) {
+			if ( abs( $left['score'] - $right['score'] ) > 0.0000001 ) { return $left['score'] > $right['score'] ? -1 : 1; }
+			if ( $left['sales'] !== $right['sales'] ) { return $right['sales'] <=> $left['sales']; }
+			if ( $left['rating'] !== $right['rating'] ) { return $right['rating'] <=> $left['rating']; }
+			return (int) $left['product']->get_id() <=> (int) $right['product']->get_id();
+		} );
+		foreach ( $ranked as $entry ) {
+			$id = (int) $entry['product']->get_id();
+			if ( isset( $excluded[ $id ] ) ) { continue; }
+			$excluded[ $id ] = true;
+			$out[] = $entry['product'];
+			if ( count( $out ) >= $limit ) { return $out; }
+		}
+	}
+	return $out;
+}
+
 function jluxe_get_suggested_products_for_cart( WC_Product $product, int $limit = 4 ): array {
 	$limit = max( 1, min( 4, $limit ) );
 	$mode  = (string) jluxe_get_setting( 'purchase_addons.mode', 'per_product' );
-	if ( ! in_array( $mode, array( 'fixed', 'per_product', 'per_category', 'random' ), true ) ) {
-		$mode = 'per_product';
-	}
+	if ( ! in_array( $mode, array( 'fixed', 'per_product', 'per_category', 'random' ), true ) ) { $mode = 'per_product'; }
 
-	// پیشنهادِ کالایی که همین حالا در سبد است، دوباره نمایش داده نمی‌شود.
-	// WooCommerce برای سطرِ تنوع هم product_id والد را نگه می‌دارد؛ فالبکِ
-	// data هم برای cart itemهای سفارشی/آزمون‌ها پوشش داده شده است.
-	$seen = array( $product->get_id() => true );
+	$seen = array( (int) $product->get_id() => true );
 	if ( function_exists( 'WC' ) && WC()->cart && method_exists( WC()->cart, 'get_cart' ) ) {
 		foreach ( (array) WC()->cart->get_cart() as $cart_item ) {
-			if ( ! is_array( $cart_item ) ) {
-				continue;
-			}
+			if ( ! is_array( $cart_item ) ) { continue; }
 			$cart_product_id = absint( $cart_item['product_id'] ?? 0 );
 			if ( ! $cart_product_id && ( $cart_item['data'] ?? null ) instanceof WC_Product ) {
 				$cart_product_id = (int) ( $cart_item['data']->get_parent_id() ?: $cart_item['data']->get_id() );
 			}
-			if ( $cart_product_id > 0 ) {
-				$seen[ $cart_product_id ] = true;
-			}
+			if ( $cart_product_id > 0 ) { $seen[ $cart_product_id ] = true; }
 		}
 	}
-	$out  = array();
+	$out = array();
 	$take = static function ( array $candidates ) use ( &$out, &$seen, $limit ): bool {
 		foreach ( $candidates as $candidate ) {
-			$pid = $candidate instanceof WC_Product ? $candidate->get_id() : 0;
-			if ( ! $pid || isset( $seen[ $pid ] ) || ! jluxe_suggested_is_available( $candidate ) ) {
-				continue;
-			}
-			$seen[ $pid ] = true;
-			$out[]        = $candidate;
-			if ( count( $out ) >= $limit ) {
-				return true;
-			}
+			$id = $candidate instanceof WC_Product ? (int) $candidate->get_id() : 0;
+			if ( ! $id || isset( $seen[ $id ] ) || ! jluxe_suggested_is_available( $candidate ) ) { continue; }
+			$seen[ $id ] = true;
+			$out[] = $candidate;
+			if ( count( $out ) >= $limit ) { return true; }
 		}
 		return false;
 	};
 
 	if ( 'fixed' === $mode ) {
-		// حالتِ ثابت: فقط و فقط فهرستِ مدیر — اسلاتِ خالی با جایگزین پر نمی‌شود.
 		$picked = array();
 		foreach ( (array) jluxe_get_setting( 'purchase_addons.fixed_ids', array() ) as $fixed_id ) {
 			$fixed = wc_get_product( absint( $fixed_id ) );
-			if ( $fixed ) {
-				$picked[] = $fixed;
-			}
+			if ( $fixed ) { $picked[] = $fixed; }
 		}
 		$take( $picked );
 		return $out;
 	}
-
 	if ( 'random' === $mode ) {
-		// R72: حالتِ اتفاقی — بینِ کالاهای موجودِ کلِ فروشگاه.
 		$take( jluxe_suggested_random_pool( array_keys( $seen ), array(), $limit * 4 ) );
 		return $out;
 	}
 
-	if ( 'per_product' === $mode ) {
-		// ① انتخابِ مدیر برای همین محصول (فیلدِ رسمیِ Cross-sells ووکامرس).
-		// اگر مدیر برای این محصول چیزی انتخاب کرده باشد، «همان» نهایی است —
-		// گزینه‌های از-دست-رفته (ناموجود/مخفی) حذف می‌شوند ولی با پیشنهادِ
-		// تصادفی رقیق نمی‌شوند؛ fallback فقط وقتی است که چیزی انتخاب نشده باشد.
-		$cross = array();
-		foreach ( (array) $product->get_cross_sell_ids() as $cross_id ) {
-			$cross_product = wc_get_product( absint( $cross_id ) );
-			if ( $cross_product ) {
-				$cross[] = $cross_product;
-			}
-		}
-		if ( ! empty( $cross ) ) {
-			$take( $cross );
-			return $out;
-		}
+	foreach ( jluxe_get_manual_suggested_product_ids( $product ) as $manual_id ) {
+		$manual_product = wc_get_product( $manual_id );
+		if ( $manual_product ) { $take( array( $manual_product ) ); }
+		if ( count( $out ) >= $limit ) { return $out; }
 	}
 
-	// ② (per_product بدونِ cross-sell) همان دسته ③ (per_product) کلِ
-	//    فروشگاه / (per_category) فقط همان دسته.
-	$category_ids = $product->get_category_ids();
-	if ( ! empty( $category_ids ) ) {
-		if ( $take( jluxe_suggested_random_pool( array_keys( $seen ), $category_ids, $limit * 4 ) ) ) {
-			return $out;
-		}
+	$category_ids = (array) $product->get_category_ids();
+	if ( count( $out ) < $limit && $category_ids ) {
+		$take( jluxe_suggested_best_pool( $product, array_keys( $seen ), $category_ids, $limit - count( $out ) ) );
 	}
-	if ( 'per_product' === $mode ) {
-		$take( jluxe_suggested_random_pool( array_keys( $seen ), array(), $limit * 4 ) );
+	if ( 'per_product' === $mode && count( $out ) < $limit ) {
+		$take( jluxe_suggested_best_pool( $product, array_keys( $seen ), array(), $limit - count( $out ) ) );
 	}
 	return $out;
 }
@@ -991,6 +1093,9 @@ function jluxe_suggested_modal_html_for( WC_Product $product ): string {
 
 /** چاپِ مودال در تمپلیت‌ها — API قدیمی حفظ شد (R61: builder جدا شد تا endpoint هم از همان HTML استفاده کند). */
 function jluxe_render_suggested_products_modal( WC_Product $product ): void {
+	if ( ! function_exists( 'is_product' ) || ! is_product() ) {
+		return;
+	}
 	$html = jluxe_suggested_modal_html_for( $product );
 	if ( '' !== $html ) {
 		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- اجزای داخلی escape شده‌اند.
@@ -1049,17 +1154,38 @@ function jluxe_meta_query_requires_in_stock( array $meta_query ): bool {
 }
 
 /**
- * R64/R337: stock-first ordering for product queries. The main shop and product-taxonomy
- * archives (category, brand and attribute) always use availability, then post_date DESC;
- * this is deliberately independent of the legacy toggle. Detect archives from the current
- * WP_Query's parsed flags: global WooCommerce conditional tags can still point at the old
- * query while posts_clauses is building the main brand/archive query.
- * The CASE reads WooCommerce's product-meta lookup stock status (with a postmeta fallback
- * for older/custom stores), so a restocked product moves into the in-stock group automatically.
- * Other product queries retain the prior optional stock grouping and their own order (for
- * example homepage/popular/random rows). If a query already requires in-stock products, its
- * stock CASE is constant and the extra join is skipped. Missing status remains in-stock.
+ * R64/R337: stock-first ordering for product queries across every storefront archive and view
+ * (shop, categories, brands, attributes, search, shortcodes, and filtered/sorted queries).
+ * Runs at high priority after WooCommerce WC_Query and third-party ordering filters so price,
+ * popularity, and rating sorts still keep out-of-stock products strictly after in-stock products,
+ * and checks child product_variation stock statuses so stale parent meta cannot leak unavailable
+ * variable items into the in-stock group.
  */
+function jluxe_meta_query_requires_instock( $meta_query ): bool {
+	if ( ! is_array( $meta_query ) || empty( $meta_query ) ) {
+		return false;
+	}
+	if ( 'OR' === strtoupper( (string) ( $meta_query['relation'] ?? 'AND' ) ) ) {
+		return false;
+	}
+	foreach ( $meta_query as $key => $clause ) {
+		if ( 'relation' === $key || ! is_array( $clause ) ) {
+			continue;
+		}
+		if ( '_stock_status' === ( $clause['key'] ?? '' ) ) {
+			$compare = strtoupper( (string) ( $clause['compare'] ?? '=' ) );
+			$value   = $clause['value'] ?? null;
+			if ( ( '=' === $compare && 'instock' === $value ) || ( 'IN' === $compare && array( 'instock' ) === (array) $value ) ) {
+				return true;
+			}
+		}
+		if ( jluxe_meta_query_requires_instock( $clause ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 function jluxe_out_of_stock_last_clauses( array $clauses, WP_Query $query ): array {
 	if ( is_admin() && ! wp_doing_ajax() ) {
 		return $clauses;
@@ -1101,10 +1227,10 @@ function jluxe_out_of_stock_last_clauses( array $clauses, WP_Query $query ): arr
 	if ( ! $is_product_query && ! $is_catalog_archive && ! $is_wc_product_query && ! $tax_query_terms_product ) {
 		return $clauses;
 	}
-	if ( ! $is_catalog_archive && ! $is_wc_product_query && ! $tax_query_terms_product && ! jluxe_get_setting( 'shop.out_of_stock_last', true ) ) {
+	if ( jluxe_meta_query_requires_instock( $query->get( 'meta_query' ) ) ) {
 		return $clauses;
 	}
-	if ( ! $is_catalog_archive && jluxe_meta_query_requires_in_stock( (array) $query->get( 'meta_query' ) ) ) {
+	if ( ! $is_catalog_archive && ! $is_wc_product_query && ! $tax_query_terms_product && ! jluxe_get_setting( 'shop.out_of_stock_last', true ) ) {
 		return $clauses;
 	}
 
@@ -1198,6 +1324,65 @@ function jluxe_shop_orderby_labels( array $labels ): array {
 	return $labels;
 }
 
+/** Render a concise archive breadcrumb and cached child-term links above catalog controls. */
+function jluxe_render_archive_breadcrumb_and_subcats(): void {
+	if ( ! ( ( function_exists( 'is_shop' ) && is_shop() ) || ( function_exists( 'is_product_taxonomy' ) && is_product_taxonomy() ) ) ) { return; }
+	$shop_url = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'shop' ) : '';
+	if ( '' === $shop_url && function_exists( 'jluxe_shop_url' ) ) { $shop_url = (string) jluxe_shop_url(); }
+	$shop_id = function_exists( 'wc_get_page_id' ) ? absint( wc_get_page_id( 'shop' ) ) : 0;
+	$shop_name = $shop_id ? get_the_title( $shop_id ) : 'فروشگاه';
+	$crumbs = array( array( 'label' => 'خانه', 'url' => home_url( '/' ) ) );
+	$term = get_queried_object();
+	if ( $term instanceof WP_Term ) {
+		if ( '' !== $shop_url ) { $crumbs[] = array( 'label' => $shop_name ?: 'فروشگاه', 'url' => $shop_url ); }
+		$ancestors = is_taxonomy_hierarchical( $term->taxonomy ) ? array_reverse( get_ancestors( (int) $term->term_id, $term->taxonomy, 'taxonomy' ) ) : array();
+		foreach ( $ancestors as $ancestor_id ) {
+			$ancestor = get_term( $ancestor_id, $term->taxonomy );
+			if ( ! $ancestor instanceof WP_Term ) { continue; }
+			$ancestor_url = get_term_link( $ancestor );
+			if ( ! is_wp_error( $ancestor_url ) ) { $crumbs[] = array( 'label' => $ancestor->name, 'url' => $ancestor_url ); }
+		}
+		$crumbs[] = array( 'label' => $term->name, 'current' => true );
+	} elseif ( '' !== $shop_url ) {
+		$crumbs[] = array( 'label' => $shop_name ?: 'فروشگاه', 'current' => true );
+	}
+	if ( count( $crumbs ) > 1 ) {
+		echo '<nav class="jluxe-archive-breadcrumb" aria-label="مسیر صفحه"><ol>';
+		foreach ( $crumbs as $index => $crumb ) {
+			if ( $index > 0 ) { echo '<li class="jluxe-archive-breadcrumb__separator" aria-hidden="true">/</li>'; }
+			echo '<li>';
+			if ( ! empty( $crumb['current'] ) ) { echo '<span aria-current="page">' . esc_html( $crumb['label'] ) . '</span>'; }
+			else { echo '<a href="' . esc_url( $crumb['url'] ) . '">' . esc_html( $crumb['label'] ) . '</a>'; }
+			echo '</li>';
+		}
+		echo '</ol></nav>';
+	}
+
+	if ( ! $term instanceof WP_Term || ! is_taxonomy_hierarchical( $term->taxonomy ) ) { return; }
+	$is_child_taxonomy = 'product_cat' === $term->taxonomy || in_array( $term->taxonomy, jluxe_seo_brand_taxonomies(), true );
+	if ( ! $is_child_taxonomy ) { return; }
+	$last_changed = function_exists( 'wp_cache_get_last_changed' ) ? wp_cache_get_last_changed( 'terms' ) : '0';
+	$cache_key = 'jluxe_archive_subterms_' . md5( $term->taxonomy . ':' . (int) $term->term_id . ':' . $last_changed );
+	$children = wp_cache_get( $cache_key, 'jluxe-seo' );
+	if ( false === $children ) {
+		$children = get_terms( array( 'taxonomy' => $term->taxonomy, 'parent' => (int) $term->term_id, 'hide_empty' => true, 'orderby' => 'name', 'order' => 'ASC', 'number' => 100 ) );
+		if ( is_wp_error( $children ) ) { $children = array(); }
+		wp_cache_set( $cache_key, $children, 'jluxe-seo', HOUR_IN_SECONDS );
+	}
+	if ( ! is_array( $children ) || ! $children ) { return; }
+	echo '<nav class="jluxe-archive-subterms" aria-label="زیردسته‌ها"><span class="jluxe-archive-subterms__label">';
+	echo 'product_cat' === $term->taxonomy ? 'زیردسته‌ها:' : 'برندهای زیرمجموعه:';
+	echo '</span><div class="jluxe-archive-subterms__list">';
+	foreach ( $children as $child ) {
+		if ( ! $child instanceof WP_Term ) { continue; }
+		$link = get_term_link( $child );
+		if ( is_wp_error( $link ) ) { continue; }
+		$count = function_exists( 'jluxe_fa_digits' ) ? jluxe_fa_digits( (string) $child->count ) : (string) $child->count;
+		echo '<a class="jluxe-archive-subterms__chip" href="' . esc_url( $link ) . '"><span>' . esc_html( $child->name ) . '</span><small>' . esc_html( $count ) . '</small></a>';
+	}
+	echo '</div></nav>';
+}
+
 /**
  * نوار بالای گرید محصولات («نمایش X از Y نتیجه» + مرتب‌سازی). پیش‌فرضِ
  * ووکامرس این دو هوک رو جدا و تمام‌عرض زیر هم چاپ می‌کنه (فاصله‌ی خالی
@@ -1206,8 +1391,11 @@ function jluxe_shop_orderby_labels( array $labels ): array {
  * ووکامرس فقط متن رو ترجمه می‌کنه، رقم‌ها رو نه (طبق jluxe_fa_digits بالا).
  */
 function jluxe_shop_toolbar_hooks(): void {
+	remove_action( 'woocommerce_archive_description', 'woocommerce_taxonomy_archive_description', 10 );
+	remove_action( 'woocommerce_archive_description', 'woocommerce_product_archive_description', 10 );
 	remove_action( 'woocommerce_before_shop_loop', 'woocommerce_result_count', 20 );
 	remove_action( 'woocommerce_before_shop_loop', 'woocommerce_catalog_ordering', 30 );
+	add_action( 'woocommerce_before_shop_loop', 'jluxe_render_archive_breadcrumb_and_subcats', 5 );
 	add_action( 'woocommerce_before_shop_loop', 'jluxe_render_shop_toolbar', 25 );
 }
 
@@ -1224,12 +1412,9 @@ function jluxe_filter_stock_query( WP_Query $query ): void {
 	if ( ! isset( $_GET['filter_stock'] ) || 'instock' !== $_GET['filter_stock'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		return;
 	}
-	$meta_query   = $query->get( 'meta_query' ) ?: array();
-	$meta_query[] = array(
-		'key'   => '_stock_status',
-		'value' => 'instock',
-	);
-	$query->set( 'meta_query', $meta_query );
+	$tax_query = (array) $query->get( 'tax_query' );
+	$tax_query[] = array( 'taxonomy' => 'product_visibility', 'field' => 'slug', 'terms' => array( 'outofstock' ), 'operator' => 'NOT IN' );
+	$query->set( 'tax_query', $tax_query );
 }
 
 function jluxe_render_shop_toolbar(): void {
@@ -1272,10 +1457,17 @@ function jluxe_render_shop_toolbar(): void {
 
 	$current_in_stock  = isset( $_GET['filter_stock'] ) && 'instock' === $_GET['filter_stock']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-	$cat_terms   = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => true ) );
-	$cat_terms   = is_wp_error( $cat_terms ) ? array() : $cat_terms;
-	$brand_terms = taxonomy_exists( 'product_brand' ) ? get_terms( array( 'taxonomy' => 'product_brand', 'hide_empty' => true ) ) : array();
-	$brand_terms = is_wp_error( $brand_terms ) ? array() : $brand_terms;
+	$term_change = function_exists( 'wp_cache_get_last_changed' ) ? wp_cache_get_last_changed( 'terms' ) : '';
+	$terms_cache_key = 'jluxe_toolbar_terms_' . md5( (string) $term_change );
+	$toolbar_terms = get_transient( $terms_cache_key );
+	if ( ! is_array( $toolbar_terms ) || ! isset( $toolbar_terms['categories'], $toolbar_terms['brands'] ) ) {
+		$cat_terms = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => true ) );
+		$brand_terms = taxonomy_exists( 'product_brand' ) ? get_terms( array( 'taxonomy' => 'product_brand', 'hide_empty' => true ) ) : array();
+		$toolbar_terms = array( 'categories' => is_wp_error( $cat_terms ) ? array() : $cat_terms, 'brands' => is_wp_error( $brand_terms ) ? array() : $brand_terms );
+		set_transient( $terms_cache_key, $toolbar_terms, HOUR_IN_SECONDS );
+	}
+	$cat_terms = $toolbar_terms['categories'];
+	$brand_terms = $toolbar_terms['brands'];
 	$has_min_price = '' !== $current_min_price;
 	$has_max_price = '' !== $current_max_price;
 	$price_currency_label = function_exists( 'jluxe_currency_label' ) ? jluxe_currency_label( get_woocommerce_currency() ) : get_woocommerce_currency_symbol();
@@ -1353,12 +1545,12 @@ function jluxe_render_shop_toolbar(): void {
 	<?php if ( ! empty( $active_filter_chips ) ) : ?>
 		<div class="jluxe-active-filters" role="region" aria-label="فیلترهای فعال">
 			<?php foreach ( $active_filter_chips as $chip ) : ?>
-				<a class="jluxe-filter-chip" href="<?php echo esc_url( $chip['url'] ); ?>" data-jluxe-catalog-filter-chip aria-label="<?php echo esc_attr( 'حذف فیلتر ' . $chip['remove_label'] ); ?>">
+				<a class="jluxe-filter-chip" href="<?php echo esc_url( $chip['url'] ); ?>" rel="nofollow" data-jluxe-catalog-filter-chip aria-label="<?php echo esc_attr( 'حذف فیلتر ' . $chip['remove_label'] ); ?>">
 					<span><?php echo esc_html( $chip['label'] ); ?></span><span class="jluxe-filter-chip__remove" aria-hidden="true">×</span>
 				</a>
 			<?php endforeach; ?>
 			<?php if ( count( $active_filter_chips ) > 1 ) : ?>
-				<a class="jluxe-filter-chip jluxe-filter-chip__clear" href="<?php echo esc_url( $clear_filter_url ); ?>" data-jluxe-catalog-clear aria-label="پاک کردن همهٔ فیلترها">پاک کردن همه</a>
+				<a class="jluxe-filter-chip jluxe-filter-chip__clear" href="<?php echo esc_url( $clear_filter_url ); ?>" rel="nofollow" data-jluxe-catalog-clear aria-label="پاک کردن همهٔ فیلترها">پاک کردن همه</a>
 			<?php endif; ?>
 		</div>
 	<?php endif; ?>
@@ -1474,3 +1666,51 @@ function jluxe_filter_sale_query( $query ): void {
 	$ids = $existing ? array_values( array_intersect( (array) $existing, $sale_ids ) ) : $sale_ids;
 	$query->set( 'post__in', $ids ?: array( 0 ) );
 }
+
+
+/** Render archive/shop editorial copy beneath products and pagination on page one only. */
+function jluxe_render_archive_description_bottom(): void {
+	if ( is_paged() || ! jluxe_get_setting( 'shop.archive_description_enabled', true ) ) { return; }
+	$content = '';
+	if ( is_shop() ) {
+		$shop_id = wc_get_page_id( 'shop' );
+		$content = $shop_id > 0 ? (string) get_post_field( 'post_content', $shop_id ) : '';
+	} elseif ( is_product_taxonomy() ) {
+		$term = get_queried_object();
+		$content = $term instanceof WP_Term ? (string) $term->description : '';
+	}
+	$content = trim( $content );
+	if ( '' === wp_strip_all_tags( $content ) ) { return; }
+	$mode = (string) jluxe_get_setting( 'shop.archive_description_mode', 'bottom_collapsed' );
+	$body = apply_filters( 'the_content', $content );
+	if ( 'bottom_accordion' === $mode ) {
+		$summary = 'دربارهٔ فروشگاه';
+		if ( is_product_taxonomy() && ( $archive_term = get_queried_object() ) instanceof WP_Term ) {
+			$summary = in_array( $archive_term->taxonomy, jluxe_seo_brand_taxonomies(), true ) ? 'دربارهٔ برند ' . $archive_term->name : 'دربارهٔ ' . $archive_term->name;
+		}
+		echo '<details class="jluxe-archive-description jluxe-archive-description--accordion"><summary>' . esc_html( $summary ) . '</summary><div class="jluxe-archive-description__content">' . $body . '</div></details>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		return;
+	}
+	$open = 'bottom_open' === $mode;
+	echo '<section class="jluxe-archive-description' . ( $open ? ' is-open' : ' is-collapsed' ) . '" aria-label="توضیحات آرشیو"><div class="jluxe-archive-description__content">' . $body . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	if ( ! $open ) { echo '<button class="jluxe-archive-description__toggle" type="button" aria-expanded="false">نمایش بیشتر</button>'; }
+	echo '</section>';
+}
+add_action( 'woocommerce_after_shop_loop', 'jluxe_render_archive_description_bottom', 20 );
+
+/** Render archive-specific FAQs after the archive copy without duplicating paged/filtered SEO content. */
+function jluxe_render_archive_term_faq(): void {
+	if ( is_paged() || ( function_exists( 'jluxe_is_filtered_catalog_request' ) && jluxe_is_filtered_catalog_request() ) ) { return; }
+	if ( ! ( is_product_taxonomy() || ( function_exists( 'is_tax' ) && is_tax( jluxe_seo_brand_taxonomies() ) ) ) ) { return; }
+	$term = get_queried_object();
+	if ( ! $term instanceof WP_Term || ( 'product_cat' !== $term->taxonomy && ! in_array( $term->taxonomy, jluxe_seo_brand_taxonomies(), true ) ) ) { return; }
+	$items = function_exists( 'jluxe_seo_get_term_faq_items' ) ? jluxe_seo_get_term_faq_items( (int) $term->term_id ) : array();
+	if ( ! $items ) { return; }
+	$heading = 'سوالات متداول ' . ( in_array( $term->taxonomy, jluxe_seo_brand_taxonomies(), true ) ? 'برند ' : '' ) . wp_strip_all_tags( (string) $term->name );
+	echo '<section class="jluxe-archive-description jluxe-archive-faq" aria-label="سوالات متداول"><h2>' . esc_html( $heading ) . '</h2>';
+	foreach ( $items as $item ) {
+		echo '<details class="jluxe-archive-description--accordion"><summary>' . esc_html( $item['question'] ) . '</summary><div class="jluxe-archive-description__content"><p>' . nl2br( esc_html( $item['answer'] ) ) . '</p></div></details>';
+	}
+	echo '</section>';
+}
+add_action( 'woocommerce_after_shop_loop', 'jluxe_render_archive_term_faq', 25 );

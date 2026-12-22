@@ -18,14 +18,14 @@ function setup() {
             <img data-cp3-zoom-img src="/image-0.jpg" alt="Product image">
           </button>
           <div class="cp3-thumbs">
-            <button type="button" class="cp3-thumb is-active" data-cp3-thumb data-jluxe-gallery-open="0" data-full="/image-0-full.jpg" aria-pressed="true"></button>
-            <button type="button" class="cp3-thumb" data-cp3-thumb data-jluxe-gallery-open="1" data-full="/image-1-full.jpg" aria-pressed="false"></button>
-            <button type="button" class="cp3-thumb" data-cp3-thumb data-jluxe-gallery-open="2" data-full="/image-2-full.jpg" aria-pressed="false"></button>
+            <button type="button" class="cp3-thumb is-active" data-cp3-thumb data-cp3-thumb-index="0" data-jluxe-gallery-open="0" data-full="/image-0-full.jpg" aria-pressed="true"></button>
+            <button type="button" class="cp3-thumb" data-cp3-thumb data-cp3-thumb-index="1" data-jluxe-gallery-open="1" data-full="/image-1-full.jpg" aria-pressed="false"></button>
+            <button type="button" class="cp3-thumb" data-cp3-thumb data-cp3-thumb-index="2" data-jluxe-gallery-open="2" data-full="/image-2-full.jpg" aria-pressed="false"></button>
           </div>
           <div class="reference-mobile-gallery-dots">
-            <button type="button" class="reference-mobile-gallery-dot is-active" data-cp3-thumb data-reference-gallery-index="0" aria-pressed="true"></button>
-            <button type="button" class="reference-mobile-gallery-dot" data-cp3-thumb data-reference-gallery-index="1" aria-pressed="false"></button>
-            <button type="button" class="reference-mobile-gallery-dot" data-cp3-thumb data-reference-gallery-index="2" aria-pressed="false"></button>
+            <button type="button" class="reference-mobile-gallery-dot is-active" data-cp3-thumb data-reference-gallery-index="0" data-full="/image-0-full.jpg" aria-pressed="true"></button>
+            <button type="button" class="reference-mobile-gallery-dot" data-cp3-thumb data-reference-gallery-index="1" data-full="/image-1-full.jpg" aria-pressed="false"></button>
+            <button type="button" class="reference-mobile-gallery-dot" data-cp3-thumb data-reference-gallery-index="2" data-full="/image-2-full.jpg" aria-pressed="false"></button>
           </div>
         </div>
       </div>

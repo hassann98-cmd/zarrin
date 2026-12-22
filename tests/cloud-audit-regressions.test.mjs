@@ -50,7 +50,7 @@ test("R-AUDIT mobile and desktop header search results both have explicit viewpo
   );
   assert.match(
     css,
-    /\.jluxe-header-search-results--mobile\s*\{[^}]*max-height:\s*60vh\s*;/s,
+    /\.jluxe-header-search-results--mobile\s*\{[^}]*max-height:\s*min\(60dvh, calc\(100dvh - 140px\)\);/s,
   );
 });
 

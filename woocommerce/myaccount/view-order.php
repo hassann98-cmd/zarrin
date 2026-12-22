@@ -27,8 +27,8 @@ $jluxe_invoice_url    = function_exists( 'jluxe_invoice_customer_url' ) ? jluxe_
 
 $jluxe_address_parts  = array_filter(
 	array(
-		$order->get_billing_state(),
-		$order->get_billing_city(),
+		function_exists( 'jluxe_resolve_order_state_name' ) ? jluxe_resolve_order_state_name( (string) $order->get_billing_state() ) : $order->get_billing_state(),
+		function_exists( 'jluxe_resolve_order_state_name' ) ? jluxe_resolve_order_state_name( (string) $order->get_billing_city() ) : $order->get_billing_city(),
 		$order->get_billing_address_1(),
 		$order->get_billing_address_2(),
 	)
@@ -37,7 +37,7 @@ $jluxe_address_parts  = array_filter(
 
 <div class="flex flex-col gap-4">
 	<div class="flex items-center justify-between gap-3">
-		<a href="<?php echo esc_url( wc_get_endpoint_url( 'orders' ) ); ?>" class="flex items-center gap-1.5 text-caption font-medium text-primary hover:text-primary-hover">
+		<a href="<?php echo esc_url( wc_get_endpoint_url( 'orders' ) ); ?>" class="inline-flex h-11 items-center gap-1.5 px-2 text-caption font-medium text-primary hover:text-primary-hover">
 			<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
 			بازگشت
 		</a>
@@ -52,7 +52,7 @@ $jluxe_address_parts  = array_filter(
 		</div>
 	</div>
 
-	<?php jluxe_render_customer_order_actions( $order ); ?>
+	<?php jluxe_render_customer_order_actions( $order, false ); ?>
 
 	<div class="rounded-2xl border border-border bg-surface p-4 sm:p-5">
 		<div class="mb-3 flex items-center justify-between gap-3">
@@ -99,7 +99,7 @@ $jluxe_address_parts  = array_filter(
 			<?php if ( ! empty( $jluxe_shipping['tracking_code'] ) ) : ?>
 				<div class="jluxe-order-shipment__tracking mt-3 rounded-xl bg-muted/60 p-3">
 					<p class="text-caption text-text-secondary">کد پیگیری<?php echo ! empty( $jluxe_shipping['shipping_company'] ) ? ' — ' . esc_html( $jluxe_shipping['shipping_company'] ) : ''; ?></p>
-					<p class="jluxe-order-shipment__tracking-code mt-1 break-all font-mono text-small font-extrabold text-foreground" dir="ltr"><?php echo esc_html( jluxe_convert_digits_to_en( $jluxe_shipping['tracking_code'] ) ); ?></p>
+					<div class="jluxe-order-shipment__tracking-row"><p class="jluxe-order-shipment__tracking-code mt-1 break-all font-mono text-small font-extrabold text-foreground" dir="ltr"><?php echo esc_html( jluxe_convert_digits_to_en( $jluxe_shipping['tracking_code'] ) ); ?></p><button type="button" class="jluxe-copy-tracking" data-copy-tracking="<?php echo esc_attr( jluxe_convert_digits_to_en( $jluxe_shipping['tracking_code'] ) ); ?>" aria-label="کپی کد رهگیری">کپی</button></div>
 				</div>
 				<?php if ( ! empty( $jluxe_shipping['tracking_url'] ) ) : ?>
 					<a href="<?php echo esc_url( $jluxe_shipping['tracking_url'] ); ?>" target="_blank" rel="noopener noreferrer" class="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-button font-bold text-primary-foreground transition-all hover:bg-primary-hover active:scale-[0.98]">

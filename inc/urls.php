@@ -89,6 +89,19 @@ function jluxe_route_url( string $key ): string {
 	return $url ?: ( $defaults[ $key ] ?? $home );
 }
 
+/**
+ * Account's home shortcut must not inherit a misconfigured custom home route
+ * that points back to the WooCommerce shop archive.
+ */
+function jluxe_account_home_url(): string {
+	$home = jluxe_route_url( 'home' );
+	$shop = jluxe_route_url( 'shop' );
+	if ( '' === $home || untrailingslashit( $home ) === untrailingslashit( $shop ) ) {
+		return home_url( '/' );
+	}
+	return $home;
+}
+
 function jluxe_public_urls(): array {
 	$out = array();
 	foreach ( array( 'home', 'shop', 'login', 'dashboard', 'orders', 'cart', 'checkout', 'track_order', 'thankyou_orders', 'lost_password' ) as $key ) {

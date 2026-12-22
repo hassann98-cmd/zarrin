@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
+import { runInNewContext } from "node:vm";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
@@ -11,6 +12,12 @@ const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
 const miniCart = read("src/islands/MiniCart.js");
 const wooSource = read("assets/js/woocommerce.js");
 const cartButtonTemplate = read("woocommerce/cart/proceed-to-checkout-button.php");
+const cartMutationStart = wooSource.indexOf("/**\n * Fast cart-page mutations.");
+const cartMutationEnd = wooSource.indexOf("/* @jluxe-bundle:cart-checkout:end */", cartMutationStart);
+const cartMutationScript = wooSource.slice(cartMutationStart, cartMutationEnd);
+const checkoutNavigationStart = wooSource.indexOf("/**\n * Show a clear, reversible loading state while cart/checkout links navigate.");
+const checkoutNavigationEnd = wooSource.indexOf("/**\n * Fast cart-page mutations.", checkoutNavigationStart);
+const checkoutNavigationScript = wooSource.slice(checkoutNavigationStart, checkoutNavigationEnd);
 
 test("MiniCart has direct checkout/cart actions with immediate per-target busy spinner and a shared duplicate-click lock", () => {
   assert.match(miniCart, /\[navigatingTarget, setNavigatingTarget\] = r\.useState\(null\)/);
@@ -63,6 +70,141 @@ test("cart proceed-to-checkout displays a reversible, immediate checkout spinner
   assert.equal(link.hasAttribute("aria-disabled"), false);
   assert.equal(link.hasAttribute("data-jluxe-checkout-navigation-loading"), false);
   assert.match(cartButtonTemplate, /data-jluxe-checkout-navigation-target="checkout"/);
+});
+
+
+test("cart checkout navigation waits for quantity debounce and the AJAX fragment, then redirects once", async (t) => {
+  for (const clickDuring of ["debounce", "request"]) {
+    await t.test(`queued checkout click during ${clickDuring}`, async (t) => {
+      const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-cart">
+        <div data-jluxe-cart-page-content>
+          <form class="woocommerce-cart-form"><div class="cart_item" data-jluxe-cart-item-key="line-1"><input class="qty" type="number" value="1"></div></form>
+          <div class="cart_totals"><div class="jluxe-checkout-btn-wrap"><a class="checkout-button" href="/checkout/">ثبت سفارش</a></div></div>
+        </div>
+      </body></html>`, { url: "https://shop.test/cart/", runScripts: "outside-only" });
+      t.after(() => dom.window.close());
+      const { window } = dom;
+      window.eval(checkoutNavigationScript);
+      let resolveCartRequest;
+      let assignedUrl = "";
+      const appWindow = {
+        JLuxeThemeSettings: { cart: { ajaxUrl: "/wp-admin/admin-ajax.php", nonce: "test" } },
+        location: {
+          href: window.location.href,
+          origin: window.location.origin,
+          assign: (url) => { assignedUrl = url; },
+          reload: () => { throw new Error("valid cart response should not reload"); },
+        },
+        setTimeout: window.setTimeout.bind(window),
+        clearTimeout: window.clearTimeout.bind(window),
+        dispatchEvent: window.dispatchEvent.bind(window),
+        jluxeCartPost: () => new Promise((resolve) => { resolveCartRequest = resolve; }),
+      };
+      runInNewContext(cartMutationScript, {
+        window: appWindow,
+        document: window.document,
+        URL,
+        URLSearchParams,
+        CustomEvent: window.CustomEvent,
+        Map,
+        WeakMap,
+        Promise,
+        Array,
+        Number,
+        String,
+        Object,
+        Math,
+        parseInt,
+      });
+      const delay = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+      const qty = window.document.querySelector("input.qty");
+      qty.value = "2";
+      qty.dispatchEvent(new window.Event("change", { bubbles: true }));
+      if (clickDuring === "request") await delay(240);
+      const link = window.document.querySelector(".checkout-button");
+      const click = new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+      link.dispatchEvent(click);
+      assert.equal(click.defaultPrevented, true, "native navigation is paused while the quantity intent is pending");
+      assert.equal(link.textContent, "در حال انتقال");
+      assert.equal(link.getAttribute("aria-busy"), "true");
+      assert.equal(link.classList.contains("is-loading"), true);
+      await delay(0);
+      assert.equal(link.textContent, "در حال انتقال", "the navigation module's canceled-click fallback does not clear the queued spinner");
+      if (clickDuring === "debounce") await delay(240);
+      assert.equal(typeof resolveCartRequest, "function", "the debounced jluxe_cart mutation started");
+      assert.equal(assignedUrl, "", "checkout remains on the cart until the server mutation completes");
+      resolveCartRequest({
+        success: true,
+        data: {
+          items: [{ key: "line-1", qty: 2, lineTotalHtml: "<span>20</span>" }],
+          itemCount: 1,
+          subtotalHtml: "20",
+          cartPage: {
+            isEmpty: false,
+            noticesHtml: "",
+            totalsHtml: '<div class="cart_totals"><div class="jluxe-checkout-btn-wrap"><a class="checkout-button" href="/checkout/">ثبت سفارش</a></div></div>',
+          },
+        },
+      });
+      for (let tick = 0; tick < 4; tick += 1) { await delay(0); await Promise.resolve(); }
+      assert.equal(assignedUrl, "https://shop.test/checkout/", "the latest saved checkout URL is followed after successful fragment replacement");
+    });
+  }
+});
+
+test("a queued cart checkout click is canceled and its spinner reset after errors or an emptied cart", async (t) => {
+  for (const outcome of ["error", "empty"]) {
+    await t.test(outcome, async (t) => {
+      const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-cart">
+        <div data-jluxe-cart-page-content>
+          <form class="woocommerce-cart-form"><div class="cart_item" data-jluxe-cart-item-key="line-1"><input class="qty" type="number" value="1"></div></form>
+          <div class="cart_totals"><div class="jluxe-checkout-btn-wrap"><a class="checkout-button" href="/checkout/">ثبت سفارش</a></div></div>
+        </div>
+      </body></html>`, { url: "https://shop.test/cart/", runScripts: "outside-only" });
+      t.after(() => dom.window.close());
+      const { window } = dom;
+      window.eval(checkoutNavigationScript);
+      let resolveCartRequest;
+      let assignedUrl = "";
+      const appWindow = {
+        JLuxeThemeSettings: { cart: { ajaxUrl: "/wp-admin/admin-ajax.php", nonce: "test" } },
+        location: { href: window.location.href, origin: window.location.origin, assign: (url) => { assignedUrl = url; }, reload: () => {} },
+        setTimeout: window.setTimeout.bind(window),
+        clearTimeout: window.clearTimeout.bind(window),
+        dispatchEvent: window.dispatchEvent.bind(window),
+        jluxeCartPost: () => new Promise((resolve) => { resolveCartRequest = resolve; }),
+      };
+      runInNewContext(cartMutationScript, {
+        window: appWindow, document: window.document, URL, URLSearchParams,
+        CustomEvent: window.CustomEvent, Map, WeakMap, Promise, Array, Number, String, Object, Math, parseInt,
+      });
+      const delay = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+      const qty = window.document.querySelector("input.qty");
+      qty.value = "0";
+      qty.dispatchEvent(new window.Event("change", { bubbles: true }));
+      const link = window.document.querySelector(".checkout-button");
+      const click = new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+      link.dispatchEvent(click);
+      assert.equal(click.defaultPrevented, true);
+      await delay(240);
+      if (outcome === "error") {
+        resolveCartRequest({ success: false, data: { message: "تغییر تعداد ناموفق بود." } });
+      } else {
+        resolveCartRequest({
+          success: true,
+          data: {
+            items: [], itemCount: 0, subtotalHtml: "0",
+            cartPage: { isEmpty: true, noticesHtml: "", emptyHtml: '<div data-jluxe-cart-page-content><p>سبد خالی است</p></div>' },
+          },
+        });
+      }
+      for (let tick = 0; tick < 4; tick += 1) { await delay(0); await Promise.resolve(); }
+      assert.equal(assignedUrl, "", "failed or emptied cart mutations never navigate to checkout");
+      assert.equal(link.textContent, "ثبت سفارش", "the original clicked control is no longer left in a loading state");
+      assert.equal(link.hasAttribute("aria-busy"), false);
+      assert.equal(link.classList.contains("is-loading"), false);
+    });
+  }
 });
 
 test("cart and checkout clicks get visual progress only; private-route prefetch remains blocked", async (t) => {

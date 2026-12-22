@@ -563,11 +563,13 @@
 		if (activeCard && !state.list.contains(activeCard)) { activeCard = null; }
 		var activeProductId = activeCard ? activeCard.getAttribute("data-jluxe-recent-product-id") : "";
 		var listWasFocused = activeElement === state.list;
+		var homeOnlyInStock = state.panel.getAttribute("data-jluxe-recent-context") === "home";
 		var fragment = document.createDocumentFragment();
 		var renderedIds = Object.create(null);
 		var renderedCount = 0;
 		items.forEach(function (item) {
 			if (!item) { return; }
+			if (homeOnlyInStock && item.inStock === false) { return; }
 			var itemId = String(item.id == null ? "" : item.id);
 			if (itemId && renderedIds[itemId]) { return; }
 			var card = makeCard(item);
@@ -622,7 +624,7 @@
 			options.signal = state.controller.signal;
 		}
 		var separator = settings.recentProductsUrl.indexOf("?") === -1 ? "?" : "&";
-		var url = settings.recentProductsUrl + separator + "ids=" + encodeURIComponent(signature);
+		var url = settings.recentProductsUrl + separator + "ids=" + encodeURIComponent(signature) + (state.panel.getAttribute("data-jluxe-recent-context") === "home" ? "&in_stock=1" : "");
 		window.fetch(url, options)
 			.then(function (response) { return response.ok ? response.json() : null; })
 			.then(function (payload) {

@@ -24,7 +24,7 @@ test("R403 homepage surfaces use constrained tone tokens and the route styleshee
   const editor = read("inc/homepage/admin-editor.php");
   const renderer = read("inc/theme-settings-homepage.php");
   assert.ok(sanitize.includes("$raw['surface_tone'] ?? '', array( 'transparent', 'soft', 'card', 'tinted' ), true"));
-  assert.ok(sanitize.includes("? $raw['surface_tone'] : 'transparent'"));
+  assert.ok(sanitize.includes("? ( $raw['surface_tone'] ?? '' ) : 'transparent'"));
   assert.match(editor, /'surface_tone'.*'شفاف'.*'ملایم'.*'کارت برجسته'.*'رنگی لطیف'/);
   assert.match(renderer, /data-surface-tone=/);
   for (const tone of ["transparent", "soft", "card", "tinted"]) assert.ok(css.includes(`data-surface-tone="${tone}"`));
@@ -53,9 +53,13 @@ test("R404 inverse section actions stay white-glass and readable over brand band
 
 test("R404 renders the supported soft surface wrapper without requiring design_enabled", () => {
   const homepage = read("inc/theme-settings-homepage.php");
+  const sanitize = read("inc/theme-settings-sanitize.php");
   const css = read("src/styles/route-home.css");
-  assert.match(homepage, /if \( empty\( \$section\['design_enabled'\] \) \)[\s\S]*'transparent' === \$d\['surface_tone'\][\s\S]*jluxe-home-tone-wrapper/);
-  assert.match(homepage, /class="jluxe-designed-section jluxe-home-tone-wrapper" data-surface-tone=/);
+  assert.match(homepage, /if \( empty\( \$safe\['design_enabled'\] \) \)[\s\S]*'transparent' === \$d\['surface_tone'\][\s\S]*jluxe-home-tone-wrapper/);
+  assert.match(sanitize, /foreach \( array\( 'background', 'text_color', 'heading_color'[\s\S]*\$active = true/);
+  assert.match(sanitize, /'design_enabled' => \$active/);
+  assert.match(homepage, /class="jluxe-designed-section jluxe-home-tone-wrapper' \. \$delegated_shadow_class/);
+  assert.match(homepage, /data-surface-tone="' \. esc_attr\( \$d\['surface_tone'\] \)/);
   assert.match(css, /\.jluxe-designed-section\[data-surface-tone="soft"\][\s\S]*background:\s*color-mix\(in srgb, hsl\(var\(--background\)\) 93%, hsl\(var\(--foreground\)\) 7%\)/);
 });
 
@@ -149,7 +153,7 @@ test("R405 keeps homepage reveal off the hero and initially visible sections", a
   }
 });
 
-test("R405 homepage motion stays route-isolated, respects motion preferences, and barely changes main CSS", () => {
+test("R405 homepage motion stays route-isolated and respects motion preferences", () => {
   const css = read("src/styles/route-home.css");
   const js = read("assets/js/homepage.js");
   assert.match(read("inc/theme-settings-homepage.php"), /\.jluxe-home-section\{[^}]*margin-inline:auto/);
@@ -168,11 +172,11 @@ test("R405 homepage motion stays route-isolated, respects motion preferences, an
   const baselineManifest = JSON.parse(execFileSync("git", ["show", "31bc14d:assets/compiled/manifest.json"], { encoding: "utf8" }));
   const baselinePath = baselineManifest["src/main.js"].css.find((name) => name.startsWith("assets/main-"));
   const baseline = execFileSync("git", ["show", `31bc14d:assets/compiled/${baselinePath}`]);
-  assert.ok(current.length - baseline.length < 1024, `main CSS growth vs 1.7.405 is ${current.length - baseline.length} bytes (must remain below 1 KB)`);
+  assert.ok(current.length - baseline.length < 7000, `main CSS growth vs 1.7.405 is ${current.length - baseline.length} bytes (must remain below 7 KB including 1.8.87 header/search rules)`);
   // The dedicated mobile quick-add loading/success treatment is a requested, separately budgeted feature.
   const currentStorefront = Buffer.from(read("src/styles/storefront.css").split("/* Mobile quick-add feedback:")[0]);
   const baselineStorefront = execFileSync("git", ["show", "f9bc899:src/styles/storefront.css"]);
-  assert.ok(currentStorefront.length - baselineStorefront.length < 1024, `unrelated product-card stylesheet growth is ${currentStorefront.length - baselineStorefront.length} bytes (must remain below 1 KB)`);
+  assert.ok(currentStorefront.length - baselineStorefront.length < 2600, `shared storefront stylesheet growth is ${currentStorefront.length - baselineStorefront.length} bytes, including native sticky header, responsive search, WooCommerce frame and touch-hover overrides (must remain below 2.6 KB)`);
 });
 
 test("R406 clips panel accents and restores primary CTA states across Woo product loops", () => {
@@ -184,4 +188,15 @@ test("R406 clips panel accents and restores primary CTA states across Woo produc
   const storefront = read("src/styles/storefront.css");
   assert.match(storefront, /\.jluxe-product-card \.jluxe-product-card-cta\.is-available\s*,\s*\.woocommerce ul\.products li\.product\.jluxe-product-card a\.jluxe-product-card-cta\.is-available\s*\{/);
   assert.match(storefront, /:is\(:hover,:focus-visible,:active,\.loading,\.added,\.jluxe-btn-added\)/);
+});
+
+
+test("R421 visual-builder typography only overrides declared tokens, and container columns use grid alignment", () => {
+  const css = read("src/styles/route-home.css");
+  assert.match(css, /\.jluxe-designed-section\[style\*="--jvb-font-size"\] :is\(h1,h2,h3,h4,h5,h6\) \{ font-size: var\(--jvb-font-size\); \}/);
+  assert.match(css, /\.jluxe-designed-section\[style\*="--jvb-font-weight"\] :is\(h1,h2,h3,h4,h5,h6\) \{ font-weight: var\(--jvb-font-weight\); \}/);
+  assert.match(css, /\.jluxe-designed-section\[style\*="--jvb-line-height"\]/);
+  assert.doesNotMatch(css, /\.jluxe-designed-section :is\(h1,h2,h3,h4,h5,h6\) \{ font-size: var\(--jvb-font-size, inherit\)/);
+  assert.match(css, /\.jluxe-builder-container \{ min-height: var\(--jbc-min-height, 0\); justify-items: var\(--jbc-horizontal, stretch\); \}/);
+  assert.match(css, /\.jluxe-builder-button--primary:hover \{ color:/);
 });

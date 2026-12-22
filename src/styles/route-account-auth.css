@@ -142,8 +142,8 @@ body.woocommerce-account .woocommerce-MyAccount-content .woocommerce-Address-tit
   flex: none;
   align-items: center;
   justify-content: center;
-  min-height: 32px;
-  padding: 5px 11px;
+  min-height: 40px;
+  padding: 8px 14px;
   border: 1px solid hsl(var(--primary) / .18);
   border-radius: 999px;
   background: hsl(var(--primary) / .07);
@@ -410,6 +410,27 @@ body.woocommerce-account .woocommerce-MyAccount-content .jluxe-phone-link {
   font-size: 1.0625rem;
   line-height: 1.5;
 }
+
+/* Keep the account grid's implicit track from inheriting a wide intrinsic
+   minimum (for example, long menu labels or WooCommerce endpoint content). */
+body.woocommerce-account .jluxe-account-layout {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+body.woocommerce-account .jluxe-account-layout > .jluxe-account-nav,
+body.woocommerce-account .jluxe-account-layout > .woocommerce-MyAccount-content {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+@media (min-width: 1024px) {
+  body.woocommerce-account .jluxe-account-layout {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+}
 .jluxe-order-gift-wrap {
   margin-block: 16px;
   padding: 14px;
@@ -427,3 +448,65 @@ body.woocommerce-account .woocommerce-MyAccount-content .jluxe-phone-link {
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
+
+@media (max-width: 1023.98px) {
+  .jluxe-account-nav > ul {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .jluxe-account-nav > ul::-webkit-scrollbar { display: none; }
+  .jluxe-account-nav > ul > li {
+    flex: none;
+    min-height: 44px;
+    margin: 0 !important;
+    white-space: nowrap;
+  }
+  .jluxe-account-nav > ul > li > a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    white-space: nowrap;
+  }
+  .jluxe-account-nav > ul > .jluxe-account-home-item > .jluxe-account-home-link {
+    min-height: 44px;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+  .jluxe-account-nav > ul > .jluxe-account-home-item > .jluxe-account-home-link > span:first-child {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 0.4rem;
+  }
+  .jluxe-account-nav > ul > .jluxe-account-home-item > .jluxe-account-home-link > span:first-child svg { width: 1rem; height: 1rem; }
+  .jluxe-account-nav > ul > .jluxe-account-home-item > .jluxe-account-home-link > span:nth-child(2) { flex: none; }
+  .jluxe-account-nav > ul > .jluxe-account-home-item > .jluxe-account-home-link > svg:last-child { display: none; }
+}
+
+@media (max-width: 767.98px) {
+  body.woocommerce-account :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
+    font-size: 16px !important;
+  }
+}
+
+/* Compact order tracking in account cards and copyable shipment codes. */
+.woocommerce-account .jluxe-account-order-progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:0 16px 12px;direction:rtl}
+.woocommerce-account .jluxe-account-order-progress__step{position:relative;display:flex;min-width:0;flex-direction:column;align-items:center;gap:5px;color:hsl(var(--text-muted));text-align:center}
+.woocommerce-account .jluxe-account-order-progress__step:not(:last-child)::after{position:absolute;top:6px;inset-inline-start:calc(50% + 10px);width:calc(100% - 20px);height:2px;background:hsl(var(--border));content:""}
+.woocommerce-account .jluxe-account-order-progress__step i{z-index:1;width:13px;height:13px;border:2px solid hsl(var(--border-strong));border-radius:50%;background:hsl(var(--surface))}
+.woocommerce-account .jluxe-account-order-progress__step.is-done i,.woocommerce-account .jluxe-account-order-progress__step.is-active i{border-color:hsl(var(--primary));background:hsl(var(--primary))}
+.woocommerce-account .jluxe-account-order-progress__step small{font-size:10px;line-height:1.4}
+.woocommerce-account .jluxe-account-order-progress__step.is-active small{color:hsl(var(--foreground));font-weight:800}
+.woocommerce-account .jluxe-account-order-tracking{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0 16px 12px;padding:9px 10px;border:1px solid hsl(var(--border));border-radius:12px;background:hsl(var(--muted)/.35);font-size:11px}
+.woocommerce-account .jluxe-account-order-tracking b{overflow-wrap:anywhere;font-family:monospace;font-size:12px}
+.woocommerce-account .jluxe-copy-tracking{min-height:30px;margin-inline-start:auto;padding:3px 10px;border:1px solid hsl(var(--border-strong));border-radius:8px;background:hsl(var(--surface));color:hsl(var(--foreground));font-size:11px;font-weight:700;cursor:pointer}
+.woocommerce-account .jluxe-copy-tracking:hover{border-color:hsl(var(--primary));color:hsl(var(--primary))}
+.jluxe-order-shipment__tracking-row{display:flex;align-items:center;gap:10px}.jluxe-order-shipment__tracking-row .jluxe-order-shipment__tracking-code{min-width:0;flex:1}.jluxe-order-shipment__tracking-row .jluxe-copy-tracking{margin:0}
+@media(max-width:480px){.woocommerce-account .jluxe-account-order-progress{padding-inline:10px}.woocommerce-account .jluxe-account-order-progress__step small{font-size:9px}.woocommerce-account .jluxe-account-order-tracking{margin-inline:10px}}

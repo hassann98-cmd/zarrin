@@ -171,6 +171,9 @@ function findFooterSlots(doc = typeof document === "undefined" ? null : document
   const features = pick("features");
   const columns = pick("columns");
   const bottom = pick("bottom");
+  // The PHP footer emits a usable no-JS copy. Remove that placeholder before
+  // the React portal paints the interactive/settings-aware footer columns.
+  doc.querySelector("[data-jluxe-footer-ssr-columns]")?.remove();
   return features && columns && bottom ? { features, columns, bottom } : null;
 }
 

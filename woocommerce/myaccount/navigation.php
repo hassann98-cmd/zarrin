@@ -27,6 +27,14 @@ $jluxe_account_icons = array(
 );
 
 $jluxe_current_user = wp_get_current_user();
+$jluxe_unpaid_orders_count = function_exists( 'jluxe_get_customer_unpaid_orders' ) ? count( jluxe_get_customer_unpaid_orders( (int) $jluxe_current_user->ID, 20 ) ) : 0;
+$jluxe_account_phone = '';
+if ( empty( $jluxe_current_user->user_email ) && function_exists( 'jluxe_checkout_identity_phone_from_meta' ) ) {
+	$jluxe_account_phone = jluxe_checkout_identity_phone_from_meta(
+		get_user_meta( $jluxe_current_user->ID, 'jluxe_phone', true ),
+		get_user_meta( $jluxe_current_user->ID, 'billing_phone', true )
+	);
+}
 
 do_action( 'woocommerce_before_account_navigation' );
 ?>
@@ -36,18 +44,22 @@ do_action( 'woocommerce_before_account_navigation' );
 		<?php echo get_avatar( $jluxe_current_user->ID, 44, '', '', array( 'class' => 'rounded-full' ) ); ?>
 		<div class="min-w-0">
 			<p class="truncate text-small font-bold text-foreground"><?php echo esc_html( $jluxe_current_user->display_name ); ?></p>
-			<p class="truncate text-caption text-text-secondary" dir="ltr"><?php echo esc_html( $jluxe_current_user->user_email ); ?></p>
+			<?php if ( ! empty( $jluxe_current_user->user_email ) ) : ?>
+				<p class="truncate text-caption text-text-secondary" dir="ltr"><?php echo esc_html( $jluxe_current_user->user_email ); ?></p>
+			<?php elseif ( '' !== $jluxe_account_phone ) : ?>
+				<p class="truncate text-caption text-text-secondary" dir="ltr"><?php echo esc_html( jluxe_fa_digits( $jluxe_account_phone ) ); ?></p>
+			<?php endif; ?>
 		</div>
 	</div>
 
 	<ul class="flex flex-col gap-1 rounded-2xl border border-border bg-surface p-2">
 		<li class="jluxe-account-home-item mb-1">
-			<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="jluxe-account-home-link group flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-3 text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5">
+			<a href="<?php echo esc_url( jluxe_account_home_url() ); ?>" class="jluxe-account-home-link group flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-3 text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5">
 				<span class="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
 					<svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?php echo $jluxe_account_icons['home']; ?></svg>
 				</span>
 				<span class="min-w-0 flex-1">
-					<strong class="block text-small font-bold">بازگشت به فروشگاه</strong>
+					<strong class="block text-small font-bold">صفحهٔ اصلی</strong>
 				</span>
 				<svg class="size-4 shrink-0 text-text-muted transition-colors group-hover:text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
 			</a>
@@ -63,7 +75,8 @@ do_action( 'woocommerce_before_account_navigation' );
 					class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-small font-medium transition-colors <?php echo $is_current ? 'bg-primary/10 text-primary' : 'text-text-secondary hover:bg-muted hover:text-foreground'; ?>"
 				>
 					<svg class="size-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><?php echo $icon_path; ?></svg>
-					<?php echo esc_html( $label ); ?>
+					<span class="jluxe-account-nav__label"><?php echo esc_html( $label ); ?></span>
+					<?php if ( 'orders' === $endpoint && $jluxe_unpaid_orders_count > 0 ) : ?><span class="jluxe-account-nav__badge" aria-label="<?php echo esc_attr( sprintf( 'سفارش پرداخت‌نشده: %d', $jluxe_unpaid_orders_count ) ); ?>"><?php echo esc_html( jluxe_fa_digits( (string) $jluxe_unpaid_orders_count ) ); ?></span><?php endif; ?>
 				</a>
 			</li>
 		<?php endforeach; ?>

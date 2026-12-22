@@ -1056,12 +1056,19 @@ function jluxe_sanitize_ai_comments( array $posted, array $defaults ): array {
 }
 
 function jluxe_sanitize_shop( array $posted, array $defaults ): array {
+	$archive_mode = sanitize_key( (string) ( $posted['archive_description_mode'] ?? $defaults['archive_description_mode'] ?? 'bottom_collapsed' ) );
+	if ( ! in_array( $archive_mode, array( 'bottom_collapsed', 'bottom_open', 'bottom_accordion' ), true ) ) { $archive_mode = 'bottom_collapsed'; }
 	return array(
+		'archive_description_enabled' => ! isset( $posted['archive_description_enabled'] ) ? false : ! empty( $posted['archive_description_enabled'] ),
+		'archive_description_mode' => $archive_mode,
+		'allow_logged_in_non_buyer_reviews' => ! isset( $posted['allow_logged_in_non_buyer_reviews'] ) ? false : ! empty( $posted['allow_logged_in_non_buyer_reviews'] ),
 		'products_per_page'          => max( 4, min( 48, absint( $posted['products_per_page'] ?? $defaults['products_per_page'] ) ) ),
 		'columns_desktop'            => max( 2, min( 6, absint( $posted['columns_desktop'] ?? $defaults['columns_desktop'] ) ) ),
 		'columns_tablet'             => max( 2, min( 4, absint( $posted['columns_tablet'] ?? $defaults['columns_tablet'] ) ) ),
 		'columns_mobile'             => max( 1, min( 3, absint( $posted['columns_mobile'] ?? $defaults['columns_mobile'] ) ) ),
 		'out_of_stock_last'            => ! empty( $posted['out_of_stock_last'] ),
+		'hide_out_of_stock_price'       => ! empty( $posted['hide_out_of_stock_price'] ),
+		'hide_out_of_stock_variations'  => ! empty( $posted['hide_out_of_stock_variations'] ),
 		'show_account_downloads_tab' => ! empty( $posted['show_account_downloads_tab'] ),
 		'mini_cart_show_coupon'        => ! empty( $posted['mini_cart_show_coupon'] ),
 		'mini_cart_show_free_shipping' => ! empty( $posted['mini_cart_show_free_shipping'] ),
@@ -1168,6 +1175,8 @@ function jluxe_sanitize_cart_checkout( array $posted, array $defaults ): array {
 			'summary'                  => sanitize_text_field( $summary ),
 			'description'              => sanitize_textarea_field( $description ),
 			'note'                     => sanitize_text_field( $note ),
+			'icon_background_color'    => $sanitize_color( $method_posted['icon_background_color'] ?? ( $default_method['icon_background_color'] ?? '#FACC15' ), (string) ( $default_method['icon_background_color'] ?? '#FACC15' ) ),
+			'icon_text_color'          => $sanitize_color( $method_posted['icon_text_color'] ?? ( $default_method['icon_text_color'] ?? '#1F2937' ), (string) ( $default_method['icon_text_color'] ?? '#1F2937' ) ),
 			'card_background_color'    => $sanitize_color( $method_posted['card_background_color'] ?? ( $default_method['card_background_color'] ?? '#FFFFFF' ), (string) ( $default_method['card_background_color'] ?? '#FFFFFF' ) ),
 			'card_border_color'        => $sanitize_color( $method_posted['card_border_color'] ?? ( $default_method['card_border_color'] ?? '#F5D1FA' ), (string) ( $default_method['card_border_color'] ?? '#F5D1FA' ) ),
 			'selected_card_background_color' => $sanitize_color( $method_posted['selected_card_background_color'] ?? ( $default_method['selected_card_background_color'] ?? '#FAE8FD' ), (string) ( $default_method['selected_card_background_color'] ?? '#FAE8FD' ) ),
@@ -1179,7 +1188,13 @@ function jluxe_sanitize_cart_checkout( array $posted, array $defaults ): array {
 		);
 	}
 
+	$pending_minutes_raw = $posted['pending_recovery_minutes'] ?? $defaults['pending_recovery_minutes'] ?? 60;
+	$pending_minutes = is_scalar( $pending_minutes_raw ) && is_numeric( $pending_minutes_raw ) ? (int) $pending_minutes_raw : (int) ( $defaults['pending_recovery_minutes'] ?? 60 );
+	$pending_minutes = max( 10, min( 1440, $pending_minutes ) );
+
 	return array(
+		'pending_recovery_enabled'           => array_key_exists( 'pending_recovery_enabled', $posted ) ? ! empty( $posted['pending_recovery_enabled'] ) : ! empty( $defaults['pending_recovery_enabled'] ),
+		'pending_recovery_minutes'            => $pending_minutes,
 		'show_share_cart'                   => array_key_exists( 'show_share_cart', $posted ) ? ! empty( $posted['show_share_cart'] ) : ! empty( $defaults['show_share_cart'] ),
 		'gift_wrap_enabled'                 => array_key_exists( 'gift_wrap_enabled', $posted ) ? ! empty( $posted['gift_wrap_enabled'] ) : ! empty( $defaults['gift_wrap_enabled'] ),
 		'gift_wrap_label'                   => jluxe_substr( sanitize_text_field( is_scalar( $posted['gift_wrap_label'] ?? null ) ? (string) $posted['gift_wrap_label'] : (string) ( $defaults['gift_wrap_label'] ?? 'بسته‌بندی هدیه ویژه' ) ), 0, 80 ),
@@ -1472,11 +1487,63 @@ function jluxe_verification_meta_tags_text( $tags ): string {
 }
 
 function jluxe_sanitize_seo( array $posted, array $defaults ): array {
+	$allowed_subtypes = array( '', 'HomeGoodsStore', 'JewelryStore', 'ClothingStore', 'ElectronicsStore', 'HardwareStore', 'Store' );
+	$subtype = isset( $posted['store_schema_subtype'] ) && is_scalar( $posted['store_schema_subtype'] ) ? sanitize_text_field( (string) $posted['store_schema_subtype'] ) : (string) ( $defaults['store_schema_subtype'] ?? '' );
+	if ( ! in_array( $subtype, $allowed_subtypes, true ) ) { $subtype = ''; }
+	$raw_same_as = $posted['entity_same_as_urls'] ?? ( $defaults['entity_same_as_urls'] ?? array() );
+	$raw_same_as = is_array( $raw_same_as ) ? $raw_same_as : ( is_string( $raw_same_as ) ? preg_split( '/\r\n|\r|\n/', $raw_same_as ) : array() );
+	$same_as = array();
+	foreach ( array_slice( (array) $raw_same_as, 0, 100 ) as $raw_url ) {
+		if ( ! is_scalar( $raw_url ) ) { continue; }
+		$url = esc_url_raw( trim( (string) $raw_url ), array( 'http', 'https' ) );
+		$parts = $url ? wp_parse_url( $url ) : false;
+		if ( ! is_array( $parts ) || ! in_array( strtolower( (string) ( $parts['scheme'] ?? '' ) ), array( 'http', 'https' ), true ) || empty( $parts['host'] ) ) { continue; }
+		if ( ! in_array( $url, $same_as, true ) ) { $same_as[] = $url; }
+		if ( count( $same_as ) >= 20 ) { break; }
+	}
+	$allowed_days = array( 'Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday' );
+	$raw_days = $posted['opening_hours_days'] ?? ( $defaults['opening_hours_days'] ?? array() );
+	$raw_days = is_array( $raw_days ) ? $raw_days : array();
+	$opening_days = array_values( array_intersect( $allowed_days, array_unique( array_map( 'sanitize_text_field', array_filter( $raw_days, 'is_scalar' ) ) ) ) );
+	$clean_time = static function ( $value ): string {
+		$value = is_scalar( $value ) ? trim( (string) $value ) : '';
+		return preg_match( '/^(?:[01]\\d|2[0-3]):[0-5]\\d$/', $value ) ? $value : '';
+	};
+	$opening_opens = $clean_time( $posted['opening_hours_opens'] ?? ( $defaults['opening_hours_opens'] ?? '' ) );
+	$opening_closes = $clean_time( $posted['opening_hours_closes'] ?? ( $defaults['opening_hours_closes'] ?? '' ) );
+	$clean_days = static function ( $value, int $minimum, int $maximum ): string {
+		if ( ! is_scalar( $value ) || '' === trim( (string) $value ) || ! preg_match( '/^\d+$/', trim( (string) $value ) ) ) { return ''; }
+		$number = (int) $value;
+		return $number >= $minimum && $number <= $maximum ? (string) $number : '';
+	};
+	$handling_max = $clean_days( $posted['default_handling_max_days'] ?? ( $defaults['default_handling_max_days'] ?? '' ), 0, 30 );
+	$delivery_min = $clean_days( $posted['default_delivery_min_days'] ?? ( $defaults['default_delivery_min_days'] ?? '' ), 1, 90 );
+	$delivery_max = $clean_days( $posted['default_delivery_max_days'] ?? ( $defaults['default_delivery_max_days'] ?? '' ), 1, 90 );
+	if ( '' !== $delivery_min && '' !== $delivery_max && (int) $delivery_max < (int) $delivery_min ) { $delivery_max = $delivery_min; }
 	return array(
-		'default_meta_title'       => isset( $posted['default_meta_title'] ) ? sanitize_text_field( $posted['default_meta_title'] ) : '',
-		'default_meta_description' => isset( $posted['default_meta_description'] ) ? sanitize_textarea_field( $posted['default_meta_description'] ) : '',
-		'og_image_id'              => isset( $posted['og_image_id'] ) ? absint( $posted['og_image_id'] ) : 0,
-		'verification_meta_tags'   => jluxe_sanitize_verification_meta_tags( $posted['verification_meta_tags'] ?? array() ),
+		'default_meta_title'        => isset( $posted['default_meta_title'] ) ? sanitize_text_field( $posted['default_meta_title'] ) : '',
+		'default_meta_description'  => isset( $posted['default_meta_description'] ) ? sanitize_textarea_field( $posted['default_meta_description'] ) : '',
+		'og_image_id'               => isset( $posted['og_image_id'] ) ? absint( $posted['og_image_id'] ) : 0,
+		'verification_meta_tags'    => jluxe_sanitize_verification_meta_tags( $posted['verification_meta_tags'] ?? array() ),
+		'llms_txt_enabled'          => array_key_exists( 'llms_txt_enabled', $posted ) ? ! empty( $posted['llms_txt_enabled'] ) : ! empty( $defaults['llms_txt_enabled'] ),
+		'schema_currency_irr'       => array_key_exists( 'schema_currency_irr', $posted ) ? ! empty( $posted['schema_currency_irr'] ) : ! empty( $defaults['schema_currency_irr'] ),
+		'schema_currency_irr_explicit' => array_key_exists( 'schema_currency_irr_explicit', $posted ) ? ! empty( $posted['schema_currency_irr_explicit'] ) : ! empty( $defaults['schema_currency_irr_explicit'] ),
+		'return_policy_days'        => max( 0, min( 90, isset( $posted['return_policy_days'] ) && is_scalar( $posted['return_policy_days'] ) ? absint( $posted['return_policy_days'] ) : absint( $defaults['return_policy_days'] ?? 7 ) ) ),
+		'default_shipping_rate'     => ( isset( $posted['default_shipping_rate'] ) && is_scalar( $posted['default_shipping_rate'] ) && '' !== trim( (string) $posted['default_shipping_rate'] ) && is_numeric( $posted['default_shipping_rate'] ) && (float) $posted['default_shipping_rate'] >= 0 ) ? (string) ( 0 + (float) $posted['default_shipping_rate'] ) : '',
+		'default_handling_max_days' => $handling_max,
+		'default_delivery_min_days' => $delivery_min,
+		'default_delivery_max_days' => $delivery_max,
+		'store_schema_subtype'      => $subtype,
+		'entity_same_as_urls'       => $same_as,
+		'opening_hours_days'        => $opening_days,
+		'opening_hours_opens'       => $opening_opens,
+		'opening_hours_closes'      => $opening_closes,
+		'robots_crawl_budget_enabled' => array_key_exists( 'robots_crawl_budget_enabled', $posted ) ? ! empty( $posted['robots_crawl_budget_enabled'] ) : ! empty( $defaults['robots_crawl_budget_enabled'] ),
+		'robots_ai_search_allow'    => array_key_exists( 'robots_ai_search_allow', $posted ) ? ! empty( $posted['robots_ai_search_allow'] ) : ! empty( $defaults['robots_ai_search_allow'] ),
+		'torob_emalls_meta_enabled' => array_key_exists( 'torob_emalls_meta_enabled', $posted ) ? ! empty( $posted['torob_emalls_meta_enabled'] ) : ! empty( $defaults['torob_emalls_meta_enabled'] ),
+		'marketplace_feed_enabled' => array_key_exists( 'marketplace_feed_enabled', $posted ) ? ! empty( $posted['marketplace_feed_enabled'] ) : ! empty( $defaults['marketplace_feed_enabled'] ),
+		'auto_image_alt'            => array_key_exists( 'auto_image_alt', $posted ) ? ! empty( $posted['auto_image_alt'] ) : ! empty( $defaults['auto_image_alt'] ),
+		'rankmath_sync_custom_data' => array_key_exists( 'rankmath_sync_custom_data', $posted ) ? ! empty( $posted['rankmath_sync_custom_data'] ) : ! empty( $defaults['rankmath_sync_custom_data'] ),
 	);
 }
 
@@ -1573,9 +1640,8 @@ function jluxe_sanitize_ai_assistant( array $posted, array $defaults ): array {
 	foreach ( array_keys( $defaults['tools'] ) as $key ) {
 		$tools[ $key ] = ! empty( $posted['tools'][ $key ] );
 	}
-	// The invoice action depends on live catalog and stock data; opting into it
-	// automatically enables those non-personal product sources so it can work.
-	if ( ! empty( $tools['create_cart_invoice'] ) ) {
+	$quote_tools_enabled = ! empty( $tools['create_cart_invoice'] );
+	if ( $quote_tools_enabled ) {
 		$knowledge['products'] = true;
 		$knowledge['stock']    = true;
 	}
@@ -1648,13 +1714,13 @@ function jluxe_sanitize_ai_assistant( array $posted, array $defaults ): array {
 		'avatar_id'        => isset( $posted['avatar_id'] ) ? absint( $posted['avatar_id'] ) : 0,
 		'button_id'        => isset( $posted['button_id'] ) ? absint( $posted['button_id'] ) : 0,
 		'show_desktop'     => ! empty( $posted['show_desktop'] ),
-		'show_mobile'      => ! empty( $posted['show_mobile'] ), // legacy
+		'show_mobile'      => ! ( isset( $posted['hide_mobile_launcher'] ) ? ! empty( $posted['hide_mobile_launcher'] ) : (bool) ( $defaults['hide_mobile_launcher'] ?? false ) ), // legacy mirror
 		'hide_mobile_launcher' => isset( $posted['hide_mobile_launcher'] ) ? ! empty( $posted['hide_mobile_launcher'] ) : (bool) ( $defaults['hide_mobile_launcher'] ?? false ),
 		'provider'         => in_array( $provider, array( '', 'openai', 'anthropic', 'gapgpt', 'custom' ), true ) ? $provider : '',
 		'base_url'         => isset( $posted['base_url'] ) ? esc_url_raw( trim( (string) $posted['base_url'] ) ) : '',
 		'model'            => isset( $posted['model'] ) ? sanitize_text_field( $posted['model'] ) : '',
 		'temperature'      => max( 0, min( 2, $temperature ) ),
-		'max_tokens'       => max( 50, min( 4000, $max_tokens ) ),
+		'max_tokens'       => max( 50, min( 16000, $max_tokens ) ),
 		'reasoning_effort' => in_array( $reasoning_effort, array( 'minimal', 'low', 'medium', 'high' ), true ) ? $reasoning_effort : $defaults['reasoning_effort'],
 		'system_prompt'    => isset( $posted['system_prompt'] ) ? jluxe_substr( sanitize_textarea_field( (string) $posted['system_prompt'] ), 0, 8000 ) : '',
 		'review_summary_enabled'   => ! empty( $posted['review_summary_enabled'] ),
@@ -1733,32 +1799,100 @@ function jluxe_sanitize_sms( array $posted, array $defaults ): array {
  * اساس نوع.
  */
 /** Strict shared visual controls; no raw CSS, selectors or executable values. */
+function jluxe_sanitize_visual_builder_color( $value ): string {
+	if ( ! is_string( $value ) ) { return ''; }
+	$value = trim( $value );
+	if ( preg_match( '/^#[a-fA-F0-9]{6}$/D', $value ) ) { return strtolower( $value ); }
+	if ( ! preg_match( '/^rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(0(?:\.\d+)?|1(?:\.0+)?)\s*\)$/iD', $value, $match ) ) { return ''; }
+	if ( (int) $match[1] > 255 || (int) $match[2] > 255 || (int) $match[3] > 255 ) { return ''; }
+	return sprintf( 'rgba(%d,%d,%d,%s)', (int) $match[1], (int) $match[2], (int) $match[3], rtrim( rtrim( $match[4], '0' ), '.' ) ?: '0' );
+}
+
+/** Clamp side maps while accepting only scalar numeric input. */
+function jluxe_sanitize_visual_builder_sides( $value, array $fallback = array(), int $minimum = 0, int $maximum = 500 ): array {
+	$value = is_array( $value ) ? $value : array();
+	$out   = array();
+	foreach ( array( 'top', 'right', 'bottom', 'left' ) as $side ) {
+		$raw = $value[ $side ] ?? ( $fallback[ $side ] ?? 0 );
+		$out[ $side ] = is_scalar( $raw ) && is_numeric( $raw ) ? max( $minimum, min( $maximum, (int) $raw ) ) : 0;
+	}
+	return $out;
+}
+
 function jluxe_sanitize_homepage_section_design( array $posted ): array {
 	$raw = is_array( $posted['design'] ?? null ) ? $posted['design'] : array();
 	$d = array();
 	foreach ( array( 'padding', 'mobile_padding', 'margin_top', 'margin_bottom', 'radius' ) as $key ) {
-		$d[ $key ] = is_scalar( $raw[ $key ] ?? null ) ? max( 0, min( 240, (int) $raw[ $key ] ) ) : 0;
+		$d[ $key ] = is_scalar( $raw[ $key ] ?? null ) && is_numeric( $raw[ $key ] ) ? max( 0, min( 240, (int) $raw[ $key ] ) ) : 0;
 	}
-	$bg = is_string( $raw['background'] ?? null ) ? $raw['background'] : '';
-	$d['background'] = preg_match( '/^#[a-fA-F0-9]{6}$/D', $bg ) ? $bg : '';
-	$d['align'] = in_array( $raw['align'] ?? '', array( 'start', 'center', 'end' ), true ) ? $raw['align'] : 'start';
-	$d['surface_tone'] = in_array( $raw['surface_tone'] ?? '', array( 'transparent', 'soft', 'card', 'tinted' ), true ) ? $raw['surface_tone'] : 'transparent';
-	foreach ( array( 'text_color', 'border_color' ) as $key ) {
-		$d[ $key ] = is_string( $raw[ $key ] ?? null ) && preg_match( '/^#[a-fA-F0-9]{6}$/D', $raw[ $key ] ) ? $raw[ $key ] : '';
+	$zero_sides = array( 'top' => 0, 'right' => 0, 'bottom' => 0, 'left' => 0 );
+	$legacy_desktop_padding = array_fill_keys( array( 'top', 'right', 'bottom', 'left' ), $d['padding'] );
+	$legacy_mobile_padding = array_fill_keys( array( 'top', 'right', 'bottom', 'left' ), $d['mobile_padding'] );
+	$legacy_margin = array( 'top' => $d['margin_top'], 'right' => 0, 'bottom' => $d['margin_bottom'], 'left' => 0 );
+	$d['padding_desktop'] = jluxe_sanitize_visual_builder_sides( $raw['padding_desktop'] ?? null, $legacy_desktop_padding );
+	$d['padding_tablet']  = jluxe_sanitize_visual_builder_sides( $raw['padding_tablet'] ?? null, $d['padding_desktop'] );
+	$d['padding_mobile']  = jluxe_sanitize_visual_builder_sides( $raw['padding_mobile'] ?? null, $legacy_mobile_padding );
+	$d['margin_desktop']  = jluxe_sanitize_visual_builder_sides( $raw['margin_desktop'] ?? null, $legacy_margin, -200, 500 );
+	$d['margin_tablet']   = jluxe_sanitize_visual_builder_sides( $raw['margin_tablet'] ?? null, $d['margin_desktop'], -200, 500 );
+	$d['margin_mobile']   = jluxe_sanitize_visual_builder_sides( $raw['margin_mobile'] ?? null, $d['margin_desktop'], -200, 500 );
+	$radius_fallback = array_fill_keys( array( 'top_left', 'top_right', 'bottom_right', 'bottom_left' ), $d['radius'] );
+	$d['radius_sides'] = array();
+	foreach ( array( 'top_left', 'top_right', 'bottom_right', 'bottom_left' ) as $corner ) {
+		$raw_corner = is_array( $raw['radius_sides'] ?? null ) ? ( $raw['radius_sides'][ $corner ] ?? null ) : null;
+		$d['radius_sides'][ $corner ] = is_scalar( $raw_corner ) && is_numeric( $raw_corner ) ? max( 0, min( 100, (int) $raw_corner ) ) : $radius_fallback[ $corner ];
 	}
-	$d['background_image'] = is_string( $raw['background_image'] ?? null ) && preg_match( '~^https?://~i', $raw['background_image'] ) ? esc_url_raw( $raw['background_image'], array( 'https', 'http' ) ) : '';
+	$d['background'] = jluxe_sanitize_visual_builder_color( $raw['background'] ?? '' );
+	$d['text_color'] = jluxe_sanitize_visual_builder_color( $raw['text_color'] ?? '' );
+	$d['heading_color'] = jluxe_sanitize_visual_builder_color( $raw['heading_color'] ?? '' );
+	$d['body_color'] = jluxe_sanitize_visual_builder_color( $raw['body_color'] ?? '' );
+	$d['border_color'] = jluxe_sanitize_visual_builder_color( $raw['border_color'] ?? '' );
+	$d['overlay_color'] = jluxe_sanitize_visual_builder_color( $raw['overlay_color'] ?? '' );
+	$d['gradient_start'] = jluxe_sanitize_visual_builder_color( $raw['gradient_start'] ?? '' );
+	$d['gradient_end'] = jluxe_sanitize_visual_builder_color( $raw['gradient_end'] ?? '' );
+	$d['background_type'] = in_array( $raw['background_type'] ?? 'solid', array( 'solid', 'gradient', 'image' ), true ) ? ( $raw['background_type'] ?? 'solid' ) : 'solid';
+	$d['gradient_angle'] = is_scalar( $raw['gradient_angle'] ?? null ) && is_numeric( $raw['gradient_angle'] ) ? max( 0, min( 360, (int) $raw['gradient_angle'] ) ) : 135;
+	$d['background_image_id'] = is_scalar( $raw['background_image_id'] ?? null ) ? absint( $raw['background_image_id'] ) : 0;
+	if ( $d['background_image_id'] && function_exists( 'wp_attachment_is_image' ) && ! wp_attachment_is_image( $d['background_image_id'] ) ) { $d['background_image_id'] = 0; }
+	$legacy_image = is_string( $raw['background_image'] ?? null ) ? trim( $raw['background_image'] ) : '';
+	$d['background_image'] = '' !== $legacy_image && preg_match( '~^https?://~i', $legacy_image ) ? esc_url_raw( $legacy_image, array( 'https', 'http' ) ) : '';
+	$d['background_size'] = in_array( $raw['background_size'] ?? 'cover', array( 'cover', 'contain' ), true ) ? ( $raw['background_size'] ?? 'cover' ) : 'cover';
+	$d['background_position'] = in_array( $raw['background_position'] ?? 'center', array( 'center', 'top', 'bottom' ), true ) ? ( $raw['background_position'] ?? 'center' ) : 'center';
+	$d['overlay_opacity'] = is_scalar( $raw['overlay_opacity'] ?? null ) && is_numeric( $raw['overlay_opacity'] ) ? max( 0, min( 90, (int) $raw['overlay_opacity'] ) ) : 0;
+	$d['border_style'] = in_array( $raw['border_style'] ?? 'none', array( 'none', 'solid', 'dashed', 'dotted' ), true ) ? ( $raw['border_style'] ?? 'none' ) : 'none';
+	$d['border_width'] = is_scalar( $raw['border_width'] ?? null ) && is_numeric( $raw['border_width'] ) ? max( 0, min( 12, (int) $raw['border_width'] ) ) : 0;
+	$d['align'] = in_array( $raw['align'] ?? '', array( 'start', 'center', 'end' ), true ) ? ( $raw['align'] ?? '' ) : 'start';
+	$d['surface_tone'] = in_array( $raw['surface_tone'] ?? '', array( 'transparent', 'soft', 'card', 'tinted' ), true ) ? ( $raw['surface_tone'] ?? '' ) : 'transparent';
 	$d['anchor'] = is_string( $raw['anchor'] ?? null ) ? preg_replace( '/[^A-Za-z0-9_-]/', '', substr( $raw['anchor'], 0, 80 ) ) : '';
 	$d['class_name'] = is_string( $raw['class_name'] ?? null ) ? implode( ' ', array_filter( array_map( static function ( $class ) { return preg_replace( '/[^A-Za-z0-9_-]/', '', $class ); }, preg_split( '/\s+/', substr( $raw['class_name'], 0, 300 ) ) ) ) ) : '';
 	$d['shadow'] = in_array( $raw['shadow'] ?? '', array( 'none', 'small', 'medium', 'large' ), true ) ? $raw['shadow'] : 'none';
 	$d['width'] = in_array( $raw['width'] ?? '', array( 'default', 'boxed', 'full' ), true ) ? $raw['width'] : 'default';
 	$d['animation'] = in_array( $raw['animation'] ?? '', array( 'none', 'fade', 'fade-up', 'fade-down', 'slide-right', 'slide-left', 'zoom' ), true ) ? $raw['animation'] : 'none';
-	$d['animation_duration'] = is_scalar( $raw['animation_duration'] ?? null ) ? max( 200, min( 1500, (int) $raw['animation_duration'] ) ) : 600;
-	$d['animation_delay'] = is_scalar( $raw['animation_delay'] ?? null ) ? max( 0, min( 1500, (int) $raw['animation_delay'] ) ) : 0;
+	$d['animation_duration'] = is_scalar( $raw['animation_duration'] ?? null ) && is_numeric( $raw['animation_duration'] ) ? max( 200, min( 1500, (int) $raw['animation_duration'] ) ) : 600;
+	$d['animation_delay'] = is_scalar( $raw['animation_delay'] ?? null ) && is_numeric( $raw['animation_delay'] ) ? max( 0, min( 1500, (int) $raw['animation_delay'] ) ) : 0;
 	$d['animation_repeat'] = ! empty( $raw['animation_repeat'] );
 	$d['hide_tablet'] = ! empty( $raw['hide_tablet'] );
 	$d['hide_mobile'] = ! empty( $raw['hide_mobile'] );
 	$d['hide_desktop'] = ! empty( $raw['hide_desktop'] );
-	return array( 'editor_label' => is_scalar( $posted['editor_label'] ?? null ) ? sanitize_text_field( (string) $posted['editor_label'] ) : '', 'design_enabled' => ! empty( $posted['design_enabled'] ), 'design' => $d );
+	$d['font_size'] = is_scalar( $raw['font_size'] ?? null ) && is_numeric( $raw['font_size'] ) && (int) $raw['font_size'] > 0 ? max( 14, min( 64, (int) $raw['font_size'] ) ) : 0;
+	$d['font_size_mobile'] = is_scalar( $raw['font_size_mobile'] ?? null ) && is_numeric( $raw['font_size_mobile'] ) && (int) $raw['font_size_mobile'] > 0 ? max( 14, min( 64, (int) $raw['font_size_mobile'] ) ) : 0;
+	$d['font_weight'] = in_array( (int) ( $raw['font_weight'] ?? 0 ), array( 0, 400, 500, 600, 700, 800, 900 ), true ) ? (int) ( $raw['font_weight'] ?? 0 ) : 0;
+	$d['line_height'] = is_scalar( $raw['line_height'] ?? null ) && is_numeric( $raw['line_height'] ) && (float) $raw['line_height'] > 0 ? max( 1.2, min( 2.4, (float) $raw['line_height'] ) ) : 0;
+	$d['shadow'] = in_array( $raw['shadow'] ?? '', array( 'none', 'small', 'medium', 'large' ), true ) ? $raw['shadow'] : 'none';
+
+	$active = ! empty( $posted['design_enabled'] );
+	foreach ( array( 'padding_desktop', 'padding_tablet', 'padding_mobile', 'margin_desktop', 'margin_tablet', 'margin_mobile' ) as $group ) {
+		foreach ( $d[ $group ] as $value ) { if ( 0 !== $value ) { $active = true; } }
+	}
+	foreach ( array( 'background', 'text_color', 'heading_color', 'body_color', 'border_color', 'overlay_color', 'gradient_start', 'gradient_end', 'background_image', 'anchor', 'class_name' ) as $key ) { if ( '' !== $d[ $key ] ) { $active = true; } }
+	foreach ( array( 'background_image_id', 'border_width', 'font_size', 'font_size_mobile', 'font_weight' ) as $key ) { if ( 0 !== $d[ $key ] ) { $active = true; } }
+	foreach ( $d['radius_sides'] as $value ) { if ( 0 !== $value ) { $active = true; } }
+	if ( 'solid' !== $d['background_type'] || 'none' !== $d['border_style'] || 'default' !== $d['width'] || 'start' !== $d['align'] || 'transparent' !== $d['surface_tone'] || 'none' !== $d['animation'] || $d['hide_tablet'] || $d['hide_mobile'] || $d['hide_desktop'] || $d['animation_repeat'] || 'none' !== $d['shadow'] || 0 !== $d['line_height'] || 0 !== $d['overlay_opacity'] || 135 !== $d['gradient_angle'] ) { $active = true; }
+	$type = sanitize_key( (string) ( $posted['type'] ?? '' ) );
+	if ( 'heading' === $type && ( ! empty( $posted['eyebrow'] ) || ! empty( $posted['subtitle'] ) || ! empty( $posted['title_color'] ) || ! empty( $posted['subtitle_color'] ) || ! empty( $posted['font_size'] ) || 'none' !== ( $posted['decoration'] ?? 'none' ) ) ) { $active = true; }
+	if ( 'button' === $type && ( ! empty( $posted['button_background'] ) || ! empty( $posted['button_color'] ) || 'primary' !== ( $posted['button_style'] ?? 'primary' ) || 'none' !== ( $posted['button_icon'] ?? 'none' ) ) ) { $active = true; }
+	if ( 'text' === $type && ( ! empty( $posted['text_color'] ) || ! empty( $posted['font_size'] ) || '680' !== (string) ( $posted['max_width'] ?? '680' ) || 'start' !== ( $posted['text_align'] ?? 'start' ) ) ) { $active = true; }
+	if ( 'container' === $type && ( ! empty( $posted['min_height'] ) || 'stretch' !== ( $posted['horizontal_align'] ?? 'stretch' ) ) ) { $active = true; }
+	return array( 'editor_label' => is_scalar( $posted['editor_label'] ?? null ) ? sanitize_text_field( (string) $posted['editor_label'] ) : '', 'design_enabled' => $active, 'design' => $d );
 }
 
 function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array {
@@ -1773,13 +1907,84 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 		'type'    => $type,
 		'enabled' => ! empty( $posted['enabled'] ),
 	);
+	$allowed_section_shadows = array( 'default', 'none', 'small', 'medium', 'large' );
+	$section_shadow_raw      = $posted['section_shadow'] ?? null;
+	if ( ! array_key_exists( 'section_shadow', $posted ) && ! empty( $posted['design_enabled'] ) && is_array( $posted['design'] ?? null ) ) {
+		$legacy_shadow = $posted['design']['shadow'] ?? null;
+		if ( is_string( $legacy_shadow ) && in_array( $legacy_shadow, $allowed_section_shadows, true ) ) {
+			$section_shadow_raw = $legacy_shadow;
+		}
+	}
+	$section['section_shadow'] = is_string( $section_shadow_raw ) && in_array( $section_shadow_raw, $allowed_section_shadows, true ) ? $section_shadow_raw : 'default';
 	if ( isset( $posted['design'] ) || isset( $posted['editor_label'] ) || isset( $posted['design_enabled'] ) ) {
 		$section = array_merge( $section, jluxe_sanitize_homepage_section_design( $posted ) );
 	}
 
 	switch ( $type ) {
+		case 'promo_card':
+			$section['image_id'] = absint( $posted['image_id'] ?? 0 );
+			$section['mobile_image_id'] = absint( $posted['mobile_image_id'] ?? 0 );
+			foreach ( array( 'title', 'description', 'badge', 'button' ) as $field ) { $section[ $field ] = isset( $posted[ $field ] ) ? sanitize_text_field( (string) $posted[ $field ] ) : ''; }
+			$section['url'] = esc_url_raw( trim( (string) ( $posted['url'] ?? '' ) ) );
+			$section['overlay_color'] = jluxe_sanitize_visual_builder_color( $posted['overlay_color'] ?? '#000000' ) ?: '#000000';
+			$section['overlay_opacity'] = max( 0, min( 90, absint( $posted['overlay_opacity'] ?? 35 ) ) );
+			$section['aspect'] = in_array( $posted['aspect'] ?? '', array( '16/9','4/3','3/2','1/1','3/1','auto' ), true ) ? $posted['aspect'] : '16/9';
+			$section['radius'] = max( 0, min( 48, absint( $posted['radius'] ?? 24 ) ) );
+			$section['content_position'] = in_array( $posted['content_position'] ?? '', array( 'start','center','end' ), true ) ? $posted['content_position'] : 'start';
+			$section['zoom'] = ! empty( $posted['zoom'] );
+			$section['overlay_gradient'] = ! empty( $posted['overlay_gradient'] );
+			break;
+		case 'icon_box':
+			foreach ( array( 'title', 'description', 'url' ) as $field ) { $section[ $field ] = 'url' === $field ? esc_url_raw( trim( (string) ( $posted[ $field ] ?? '' ) ) ) : sanitize_text_field( (string) ( $posted[ $field ] ?? '' ) ); }
+			$section['icon'] = in_array( $posted['icon'] ?? '', array( 'shield','spark','delivery','heart','clock','check' ), true ) ? $posted['icon'] : 'spark';
+			$section['icon_svg'] = isset( $posted['icon_svg'] ) ? jluxe_sanitize_svg_markup( (string) $posted['icon_svg'] ) : '';
+			$section['icon_color'] = jluxe_sanitize_visual_builder_color( $posted['icon_color'] ?? '#7E0820' ) ?: '#7E0820';
+			$section['icon_size'] = max( 20, min( 80, absint( $posted['icon_size'] ?? 40 ) ) );
+			$section['icon_image_id'] = absint( $posted['icon_image_id'] ?? 0 ); $section['frame'] = ! empty( $posted['frame'] );
+			$section['layout'] = in_array( $posted['layout'] ?? '', array( 'top','side' ), true ) ? $posted['layout'] : 'top';
+			break;
+		case 'divider':
+			$section['style'] = in_array( $posted['style'] ?? '', array( 'solid','dashed','dotted','gradient' ), true ) ? $posted['style'] : 'solid';
+			$section['width'] = max( 10, min( 100, absint( $posted['width'] ?? 100 ) ) );
+			$section['thickness'] = max( 1, min( 8, absint( $posted['thickness'] ?? 1 ) ) );
+			$section['color'] = jluxe_sanitize_visual_builder_color( $posted['color'] ?? '#E5E7EB' ) ?: '#E5E7EB';
+			$section['title'] = sanitize_text_field( (string) ( $posted['title'] ?? '' ) );
+			$section['icon'] = in_array( $posted['icon'] ?? '', array( 'none','shield','spark','delivery','heart','clock','check' ), true ) ? $posted['icon'] : 'none';
+			break;
+		case 'faq_accordion':
+			$section['title'] = sanitize_text_field( (string) ( $posted['title'] ?? '' ) );
+			$section['style'] = in_array( $posted['style'] ?? '', array( 'card','line' ), true ) ? $posted['style'] : 'card';
+			$section['first_open'] = ! empty( $posted['first_open'] ); $section['schema'] = ! empty( $posted['schema'] ); $section['items'] = array();
+			foreach ( array_slice( (array) ( $posted['items'] ?? array() ), 0, 12 ) as $item ) { if ( ! is_array( $item ) ) { continue; } $q = sanitize_text_field( (string) ( $item['question'] ?? '' ) ); $a = wp_kses_post( (string) ( $item['answer'] ?? '' ) ); if ( '' !== $q && '' !== $a ) { $section['items'][] = array( 'question' => $q, 'answer' => $a ); } }
+			break;
+		case 'video_embed':
+			$provider = in_array( $posted['provider'] ?? '', array( 'aparat','mp4' ), true ) ? $posted['provider'] : 'aparat';
+			$raw_video = trim( (string) ( $posted['video_url'] ?? '' ) ); $safe_video = '';
+			if ( 'mp4' === $provider ) { $parsed_video = wp_parse_url( $raw_video ); $video_scheme = strtolower( (string) ( $parsed_video['scheme'] ?? '' ) ); $safe_video = in_array( $video_scheme, array( 'http','https' ), true ) ? esc_url_raw( $raw_video, array( 'http','https' ) ) : ''; if ( '' === $safe_video || ! preg_match( '/\\.mp4(?:$|[?#])/i', $safe_video ) ) { $safe_video = ''; } }
+			else { $parts = wp_parse_url( $raw_video ); $host = strtolower( (string) ( $parts['host'] ?? '' ) ); $path = trim( (string) ( $parts['path'] ?? '' ), '/' ); if ( in_array( $host, array( 'aparat.com','www.aparat.com' ), true ) && preg_match( '~^(?:v/|video/video/embed/videohash/)?([A-Za-z0-9_-]{4,})(?:/vt/frame)?$~i', $path, $m ) ) { $safe_video = 'https://www.aparat.com/video/video/embed/videohash/' . rawurlencode( $m[1] ) . '/vt/frame'; } }
+			$section['provider'] = $provider; $section['video_url'] = $safe_video; $section['poster_id'] = absint( $posted['poster_id'] ?? 0 );
+			$section['ratio'] = in_array( $posted['ratio'] ?? '', array( '16/9','4/3','1/1','9/16' ), true ) ? $posted['ratio'] : '16/9'; $section['description'] = sanitize_text_field( (string) ( $posted['description'] ?? '' ) );
+			break;
+		case 'stats_counter':
+			$section['title'] = sanitize_text_field( (string) ( $posted['title'] ?? '' ) ); $section['style'] = in_array( $posted['style'] ?? '', array( 'card','plain','bordered' ), true ) ? $posted['style'] : 'card'; $section['columns'] = max( 1, min( 6, absint( $posted['columns'] ?? 3 ) ) ); $section['items'] = array();
+			foreach ( array_slice( (array) ( $posted['items'] ?? array() ), 0, 6 ) as $item ) { if ( is_array( $item ) ) { $section['items'][] = array( 'value'=>sanitize_text_field( (string) ( $item['value'] ?? '' ) ), 'suffix'=>sanitize_text_field( (string) ( $item['suffix'] ?? '' ) ), 'label'=>sanitize_text_field( (string) ( $item['label'] ?? '' ) ), 'icon'=>in_array( $item['icon'] ?? '', array( 'shield','spark','delivery','heart','clock','check' ), true ) ? $item['icon'] : 'spark' ); } }
+			break;
+		case 'testimonials':
+			$section['title'] = sanitize_text_field( (string) ( $posted['title'] ?? '' ) ); $section['layout'] = in_array( $posted['layout'] ?? '', array( 'grid','slider' ), true ) ? $posted['layout'] : 'grid'; $section['items'] = array();
+			foreach ( array_slice( (array) ( $posted['items'] ?? array() ), 0, 8 ) as $item ) { if ( is_array( $item ) ) { $section['items'][] = array( 'name'=>sanitize_text_field( (string) ( $item['name'] ?? '' ) ), 'role'=>sanitize_text_field( (string) ( $item['role'] ?? '' ) ), 'text'=>sanitize_textarea_field( (string) ( $item['text'] ?? '' ) ), 'stars'=>max( 1, min( 5, absint( $item['stars'] ?? 5 ) ) ), 'avatar_id'=>absint( $item['avatar_id'] ?? 0 ) ); } }
+			break;
+		case 'promo_strip':
+			foreach ( array( 'title','description','button','coupon','url' ) as $field ) { $section[ $field ] = 'url' === $field ? esc_url_raw( (string) ( $posted[ $field ] ?? '' ) ) : sanitize_text_field( (string) ( $posted[ $field ] ?? '' ) ); }
+			$section['icon'] = in_array( $posted['icon'] ?? '', array( 'shield','spark','delivery','heart','clock','check' ), true ) ? $posted['icon'] : 'spark'; $section['marquee'] = ! empty( $posted['marquee'] );
+			$section['background_color'] = jluxe_sanitize_visual_builder_color( $posted['background_color'] ?? '#7E0820' ) ?: '#7E0820'; $section['background_end_color'] = jluxe_sanitize_visual_builder_color( $posted['background_end_color'] ?? '' ); $section['accent_color'] = jluxe_sanitize_visual_builder_color( $posted['accent_color'] ?? '' );
+			break;
+		case 'product_spotlight':
+			$pid = absint( $posted['product_id'] ?? 0 ); $section['product_id'] = $pid && 'product' === get_post_type( $pid ) ? $pid : 0; $section['layout'] = in_array( $posted['layout'] ?? '', array( 'split','reverse','compact' ), true ) ? $posted['layout'] : 'split'; $section['badge'] = sanitize_text_field( (string) ( $posted['badge'] ?? '' ) ); $section['description'] = sanitize_text_field( (string) ( $posted['description'] ?? '' ) );
+			break;
 		case 'container':
 			$section = array_merge( $section, jluxe_builder_container_options( $posted ) );
+			$section['min_height'] = is_scalar( $posted['min_height'] ?? null ) && is_numeric( $posted['min_height'] ) ? max( 0, min( 1600, (int) $posted['min_height'] ) ) : 0;
+			$section['horizontal_align'] = in_array( $posted['horizontal_align'] ?? 'stretch', array( 'start', 'center', 'end', 'stretch' ), true ) ? ( $posted['horizontal_align'] ?? 'stretch' ) : 'stretch';
 			$section['children'] = array();
 			if ( ! isset( $posted['children'] ) && is_string( $posted['children_json'] ?? null ) && strlen( $posted['children_json'] ) <= 1048576 ) { $posted['children'] = json_decode( $posted['children_json'], true, 32 ); }
 			if ( $depth < 6 && is_array( $posted['children'] ?? null ) ) {
@@ -1995,10 +2200,90 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 			$section['columns_desktop'] = max( 2, min( 6, absint( $posted['columns_desktop'] ?? 4 ) ) );
 			$section['columns_tablet']  = max( 2, min( 4, absint( $posted['columns_tablet'] ?? 3 ) ) );
 			$section['columns_mobile']  = max( 1, min( 3, absint( $posted['columns_mobile'] ?? 2 ) ) );
+			$section['hide_out_of_stock'] = ! empty( $posted['hide_out_of_stock'] );
 			// layout: grid (چیدمان معمولی) | carousel (اسکرول افقی، مثل «فروش ویژه» مرجع).
 			$section['layout'] = in_array( $layout, array( 'grid', 'carousel' ), true ) ? $layout : 'grid';
 			// style: plain | highlight (پس‌زمینه‌ی گرادیانِ رنگ اصلی + عنوان سفید، برای برجسته‌کردن یک ردیف — مثل «فروش ویژه»).
 			$section['style'] = in_array( $style, array( 'plain', 'highlight' ), true ) ? $style : 'plain';
+			break;
+
+		case 'tabbed_products':
+			$tp_layout                   = isset( $posted['layout'] ) ? sanitize_key( $posted['layout'] ) : 'carousel';
+			$section['title']            = isset( $posted['title'] ) ? sanitize_text_field( (string) $posted['title'] ) : 'ویترین دسته‌بندی‌ها';
+			$section['subtitle']         = isset( $posted['subtitle'] ) ? sanitize_text_field( (string) $posted['subtitle'] ) : '';
+			$section['layout']           = in_array( $tp_layout, array( 'carousel', 'grid' ), true ) ? $tp_layout : 'carousel';
+			$section['count']            = max( 4, min( 16, absint( $posted['count'] ?? 8 ) ) );
+			$section['columns_desktop']  = max( 2, min( 6, absint( $posted['columns_desktop'] ?? 4 ) ) );
+			$section['columns_tablet']   = max( 2, min( 4, absint( $posted['columns_tablet'] ?? 3 ) ) );
+			$section['columns_mobile']   = max( 1, min( 3, absint( $posted['columns_mobile'] ?? 2 ) ) );
+			$section['hide_out_of_stock'] = array_key_exists( 'hide_out_of_stock', $posted ) ? ! empty( $posted['hide_out_of_stock'] ) : true;
+			$section['tabs']             = array();
+			$tp_queries                  = array( 'newest', 'bestseller', 'sale', 'featured', 'rating' );
+			foreach ( array_slice( (array) ( $posted['tabs'] ?? array() ), 0, 6 ) as $raw_tab ) {
+				if ( ! is_array( $raw_tab ) ) {
+					continue;
+				}
+				$cat_id   = absint( $raw_tab['category'] ?? 0 );
+				$tp_query = isset( $raw_tab['query'] ) ? sanitize_key( $raw_tab['query'] ) : 'newest';
+				$label    = isset( $raw_tab['label'] ) ? sanitize_text_field( (string) $raw_tab['label'] ) : '';
+				if ( $cat_id && ( ! function_exists( 'term_exists' ) || ! term_exists( $cat_id, 'product_cat' ) ) ) {
+					$cat_id = 0;
+				}
+				if ( ! $cat_id && '' === trim( $label ) && ! in_array( $tp_query, $tp_queries, true ) ) {
+					continue;
+				}
+				$section['tabs'][] = array(
+					'label'         => $label,
+					'category'      => $cat_id,
+					'query'         => in_array( $tp_query, $tp_queries, true ) ? $tp_query : 'newest',
+					'view_all_link' => isset( $raw_tab['view_all_link'] ) ? esc_url_raw( trim( (string) $raw_tab['view_all_link'] ) ) : '',
+				);
+			}
+			// Enforce minimum 2 tabs matching admin/docs contract even on incomplete POST payloads.
+			$tp_fallbacks = array(
+				array( 'label' => 'جدیدترین‌ها', 'category' => 0, 'query' => 'newest', 'view_all_link' => '' ),
+				array( 'label' => 'پرفروش‌ترین‌ها', 'category' => 0, 'query' => 'bestseller', 'view_all_link' => '' ),
+			);
+			foreach ( $tp_fallbacks as $tp_fb ) {
+				if ( count( $section['tabs'] ) >= 2 ) {
+					break;
+				}
+				$already = false;
+				foreach ( $section['tabs'] as $existing_tab ) {
+					if ( 0 === (int) $existing_tab['category'] && $existing_tab['query'] === $tp_fb['query'] ) {
+						$already = true;
+						break;
+					}
+				}
+				if ( ! $already ) {
+					$section['tabs'][] = $tp_fb;
+				}
+			}
+			break;
+
+		case 'countdown_deal':
+			$cd_source                     = isset( $posted['source'] ) ? sanitize_key( $posted['source'] ) : 'sale_strip';
+			$cd_tone                       = isset( $posted['tone'] ) ? sanitize_key( $posted['tone'] ) : 'brand';
+			$cd_expire                     = isset( $posted['expire_behavior'] ) ? sanitize_key( $posted['expire_behavior'] ) : 'hide';
+			$cd_cat                        = absint( $posted['category'] ?? 0 );
+			$cd_pid                        = absint( $posted['product_id'] ?? 0 );
+			$cd_end_raw                    = isset( $posted['end_at'] ) ? sanitize_text_field( trim( (string) $posted['end_at'] ) ) : '';
+			if ( '' !== $cd_end_raw && ! preg_match( '/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/', $cd_end_raw ) ) {
+				$cd_end_raw = '';
+			}
+			$section['eyebrow']            = isset( $posted['eyebrow'] ) ? sanitize_text_field( (string) $posted['eyebrow'] ) : 'زمان محدود';
+			$section['title']              = isset( $posted['title'] ) ? sanitize_text_field( (string) $posted['title'] ) : 'پیشنهاد ویژه لحظه‌ای';
+			$section['description']        = isset( $posted['description'] ) ? sanitize_textarea_field( (string) $posted['description'] ) : '';
+			$section['end_at']             = $cd_end_raw;
+			$section['expire_behavior']    = in_array( $cd_expire, array( 'hide', 'message' ), true ) ? $cd_expire : 'hide';
+			$section['expire_message']     = isset( $posted['expire_message'] ) ? sanitize_text_field( (string) $posted['expire_message'] ) : 'مهلت این پیشنهاد به پایان رسیده است.';
+			$section['source']             = in_array( $cd_source, array( 'sale_strip', 'product' ), true ) ? $cd_source : 'sale_strip';
+			$section['category']           = $cd_cat && term_exists( $cd_cat, 'product_cat' ) ? $cd_cat : 0;
+			$section['product_id']         = $cd_pid && 'product' === get_post_type( $cd_pid ) ? $cd_pid : 0;
+			$section['count']              = max( 2, min( 6, absint( $posted['count'] ?? 4 ) ) );
+			$section['button_label']       = isset( $posted['button_label'] ) ? sanitize_text_field( (string) $posted['button_label'] ) : 'مشاهده پیشنهادها';
+			$section['button_link']        = isset( $posted['button_link'] ) ? esc_url_raw( trim( (string) $posted['button_link'] ) ) : '';
+			$section['tone']               = in_array( $cd_tone, array( 'brand', 'dark', 'soft' ), true ) ? $cd_tone : 'brand';
 			break;
 
 		case 'category_grid':
@@ -2186,19 +2471,30 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 				$item     = $posted['items'][ $i ] ?? array();
 				$position = isset( $item['content_position'] ) ? sanitize_key( $item['content_position'] ) : 'bottom-start';
 				$b_style  = isset( $item['button_style'] ) ? sanitize_key( $item['button_style'] ) : 'solid';
-				$image_fit = sanitize_key( $item['image_fit'] ?? 'cover' );
+				$image_fit = sanitize_key( $item['image_fit'] ?? 'contain' );
+				$aspect_modes = array( 'section', 'original', '16/5', '16/9', '21/9', '3/1', '9/5', '4/3', '3/2', '1/1', '9/16', 'custom' );
+				$desktop_aspect = isset( $item['desktop_aspect'] ) ? sanitize_text_field( (string) $item['desktop_aspect'] ) : 'original';
+				$mobile_display = sanitize_key( $item['mobile_display'] ?? 'full' );
+				$mobile_aspect = sanitize_text_field( (string) ( $item['mobile_aspect'] ?? '4/3' ) );
 				$section['items'][] = array(
 					'image_id'         => isset( $item['image_id'] ) ? absint( $item['image_id'] ) : 0,
 					'mobile_image_id'  => isset( $item['mobile_image_id'] ) ? absint( $item['mobile_image_id'] ) : 0,
-					'image_fit'        => in_array( $image_fit, array( 'cover', 'contain', 'original' ), true ) ? $image_fit : 'cover',
+					'image_fit'        => 'contain' === $image_fit || 'original' === $image_fit ? 'contain' : 'cover',
+					'desktop_aspect'   => in_array( $desktop_aspect, $aspect_modes, true ) ? $desktop_aspect : 'original',
+					'desktop_aspect_width' => max( 1, min( 10000, absint( $item['desktop_aspect_width'] ?? 16 ) ) ),
+					'desktop_aspect_height' => max( 1, min( 10000, absint( $item['desktop_aspect_height'] ?? 5 ) ) ),
+					'mobile_display'   => in_array( $mobile_display, array( 'full', 'crop' ), true ) ? $mobile_display : 'full',
+					'mobile_aspect'    => in_array( $mobile_aspect, array( '16/9', '21/9', '3/1', '9/5', '4/3', '3/2', '1/1', '9/16', 'custom' ), true ) ? $mobile_aspect : '4/3',
+					'mobile_aspect_width' => max( 1, min( 10000, absint( $item['mobile_aspect_width'] ?? 4 ) ) ),
+					'mobile_aspect_height' => max( 1, min( 10000, absint( $item['mobile_aspect_height'] ?? 3 ) ) ),
 					'title'            => isset( $item['title'] ) ? sanitize_text_field( $item['title'] ) : '',
 					'subtitle'         => isset( $item['subtitle'] ) ? sanitize_text_field( $item['subtitle'] ) : '',
 					'button'           => isset( $item['button'] ) ? sanitize_text_field( $item['button'] ) : '',
 					'link'             => isset( $item['link'] ) ? esc_url_raw( $item['link'] ) : '',
 					// پیش‌فرض overlay=روشن تا رفتار قبلیِ سایت‌های موجود عوض نشه.
 					'overlay'          => ! empty( $item['overlay'] ),
-					'zoom_enabled'     => array_key_exists( 'zoom_enabled', $item ) ? ! empty( $item['zoom_enabled'] ) : true,
-					'shine_enabled'    => array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : true,
+					'zoom_enabled'     => array_key_exists( 'zoom_enabled', $item ) ? ! empty( $item['zoom_enabled'] ) : false,
+					'shine_enabled'    => array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : false,
 					'content_position' => in_array( $position, $positions, true ) ? $position : 'bottom-start',
 					'button_style'     => in_array( $b_style, $button_styles, true ) ? $b_style : 'solid',
 					'text_color'       => isset( $item['text_color'] ) ? ( sanitize_hex_color( $item['text_color'] ) ?: '' ) : '',
@@ -2224,8 +2520,12 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 			break;
 
 		case 'text':
-			$section['title']   = isset( $posted['title'] ) ? sanitize_text_field( $posted['title'] ) : '';
-			$section['content'] = isset( $posted['content'] ) ? wp_kses_post( $posted['content'] ) : '';
+			$section['title']   = is_scalar( $posted['title'] ?? null ) ? sanitize_text_field( (string) $posted['title'] ) : '';
+			$section['content'] = is_scalar( $posted['content'] ?? null ) ? wp_kses_post( (string) $posted['content'] ) : '';
+			$section['font_size'] = is_scalar( $posted['font_size'] ?? null ) && is_numeric( $posted['font_size'] ) && (int) $posted['font_size'] > 0 ? max( 14, min( 64, (int) $posted['font_size'] ) ) : 0;
+			$section['text_color'] = jluxe_sanitize_visual_builder_color( $posted['text_color'] ?? '' );
+			$section['max_width'] = in_array( (string) ( $posted['max_width'] ?? '680' ), array( 'full', '560', '600', '640', '680', '720', '800', '960' ), true ) ? (string) ( $posted['max_width'] ?? '680' ) : '680';
+			$section['text_align'] = in_array( $posted['text_align'] ?? 'start', array( 'start', 'center', 'end' ), true ) ? ( $posted['text_align'] ?? 'start' ) : 'start';
 			break;
 
 		case 'html':
@@ -2233,13 +2533,49 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 			break;
 
 		case 'heading':
+			$section['eyebrow'] = is_scalar( $posted['eyebrow'] ?? null ) ? sanitize_text_field( (string) $posted['eyebrow'] ) : '';
+			$section['title'] = is_scalar( $posted['title'] ?? null ) ? sanitize_text_field( (string) $posted['title'] ) : '';
+			$section['subtitle'] = is_scalar( $posted['subtitle'] ?? null ) ? sanitize_text_field( (string) $posted['subtitle'] ) : '';
+			$section['tag'] = in_array( $posted['tag'] ?? 'h2', array( 'h2', 'h3', 'h4', 'p' ), true ) ? ( $posted['tag'] ?? 'h2' ) : 'h2';
+			$section['font_size'] = is_scalar( $posted['font_size'] ?? null ) && is_numeric( $posted['font_size'] ) && (int) $posted['font_size'] > 0 ? max( 14, min( 64, (int) $posted['font_size'] ) ) : 0;
+			$section['font_size_mobile'] = is_scalar( $posted['font_size_mobile'] ?? null ) && is_numeric( $posted['font_size_mobile'] ) && (int) $posted['font_size_mobile'] > 0 ? max( 14, min( 64, (int) $posted['font_size_mobile'] ) ) : 0;
+			$section['font_weight'] = in_array( (int) ( $posted['font_weight'] ?? 0 ), array( 0, 400, 500, 600, 700, 800, 900 ), true ) ? (int) ( $posted['font_weight'] ?? 0 ) : 0;
+			$section['title_color'] = jluxe_sanitize_visual_builder_color( $posted['title_color'] ?? '' );
+			$section['subtitle_color'] = jluxe_sanitize_visual_builder_color( $posted['subtitle_color'] ?? '' );
+			$section['text_align'] = in_array( $posted['text_align'] ?? 'start', array( 'start', 'center', 'end' ), true ) ? ( $posted['text_align'] ?? 'start' ) : 'start';
+			$section['decoration'] = in_array( $posted['decoration'] ?? 'none', array( 'none', 'accent-bar', 'underline' ), true ) ? ( $posted['decoration'] ?? 'none' ) : 'none';
+			break;
+
 		case 'button':
-		case 'image':
 			$section['title'] = is_scalar( $posted['title'] ?? null ) ? sanitize_text_field( (string) $posted['title'] ) : '';
 			$section['url'] = is_scalar( $posted['url'] ?? null ) ? esc_url_raw( (string) $posted['url'] ) : '';
-			$section['alt'] = is_scalar( $posted['alt'] ?? null ) ? sanitize_text_field( (string) $posted['alt'] ) : '';
-			$section['image_id'] = is_scalar( $posted['image_id'] ?? null ) ? absint( $posted['image_id'] ) : 0;
-			$section['tag'] = in_array( $posted['tag'] ?? '', array( 'h2', 'h3', 'h4' ), true ) ? $posted['tag'] : 'h2';
+			$section['new_tab'] = ! empty( $posted['new_tab'] );
+			$section['button_style'] = in_array( $posted['button_style'] ?? 'primary', array( 'primary', 'outline', 'soft', 'ghost' ), true ) ? ( $posted['button_style'] ?? 'primary' ) : 'primary';
+			$section['button_size'] = in_array( $posted['button_size'] ?? 'medium', array( 'small', 'medium', 'large', 'full' ), true ) ? ( $posted['button_size'] ?? 'medium' ) : 'medium';
+			$section['button_background'] = jluxe_sanitize_visual_builder_color( $posted['button_background'] ?? '' );
+			$section['button_color'] = jluxe_sanitize_visual_builder_color( $posted['button_color'] ?? '' );
+			$section['button_radius'] = is_scalar( $posted['button_radius'] ?? null ) && is_numeric( $posted['button_radius'] ) ? max( 0, min( 999, (int) $posted['button_radius'] ) ) : 12;
+			$section['button_align'] = in_array( $posted['button_align'] ?? 'start', array( 'start', 'center', 'end' ), true ) ? ( $posted['button_align'] ?? 'start' ) : 'start';
+			$section['button_icon'] = in_array( $posted['button_icon'] ?? 'none', array( 'none', 'arrow-left', 'cart', 'phone', 'whatsapp', 'star', 'download' ), true ) ? ( $posted['button_icon'] ?? 'none' ) : 'none';
+			break;
+
+		case 'image':
+			$section['image_id'] = absint( $posted['image_id'] ?? 0 );
+			$section['mobile_image_id'] = absint( $posted['mobile_image_id'] ?? 0 );
+			$section['alt'] = sanitize_text_field( (string) ( $posted['alt'] ?? '' ) );
+			$section['url'] = esc_url_raw( (string) ( $posted['url'] ?? '' ) );
+			$section['new_tab'] = ! empty( $posted['new_tab'] );
+			$section['desktop_aspect'] = in_array( $posted['desktop_aspect'] ?? '', array( 'original', '16/5', '16/9', '21/9', '3/1', '9/5', '4/3', '3/2', '1/1', '9/16', 'custom' ), true ) ? ( $posted['desktop_aspect'] ?? 'original' ) : 'original';
+			$section['desktop_aspect_width'] = max( 1, min( 10000, absint( $posted['desktop_aspect_width'] ?? 16 ) ) );
+			$section['desktop_aspect_height'] = max( 1, min( 10000, absint( $posted['desktop_aspect_height'] ?? 5 ) ) );
+			$section['mobile_display'] = in_array( $posted['mobile_display'] ?? '', array( 'full', 'crop' ), true ) ? ( $posted['mobile_display'] ?? 'full' ) : 'full';
+			$section['mobile_aspect'] = in_array( $posted['mobile_aspect'] ?? '', array( '16/9', '21/9', '3/1', '9/5', '4/3', '3/2', '1/1', '9/16', 'custom' ), true ) ? ( $posted['mobile_aspect'] ?? '4/3' ) : '4/3';
+			$section['mobile_aspect_width'] = max( 1, min( 10000, absint( $posted['mobile_aspect_width'] ?? 4 ) ) );
+			$section['mobile_aspect_height'] = max( 1, min( 10000, absint( $posted['mobile_aspect_height'] ?? 3 ) ) );
+			$section['image_fit'] = in_array( $posted['image_fit'] ?? '', array( 'contain', 'cover' ), true ) ? ( $posted['image_fit'] ?? 'contain' ) : 'contain';
+			$section['max_width'] = max( 0, min( 2000, absint( $posted['max_width'] ?? 0 ) ) );
+			$section['align'] = in_array( $posted['align'] ?? '', array( 'start', 'center', 'end' ), true ) ? ( $posted['align'] ?? 'center' ) : 'center';
+			$section['radius'] = max( 0, min( 100, absint( $posted['radius'] ?? 0 ) ) );
 			break;
 
 		case 'spacer':

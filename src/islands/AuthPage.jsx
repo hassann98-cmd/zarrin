@@ -11,39 +11,61 @@ import { supportsWebOtp } from "../lib/web-otp.js";
 // older Android/iOS autofill services may update the input without an event.
 const OTP_AUTOFILL_SYNC_WINDOW_MS = 120_000;
 
-export function resolvePostAuthUrl() {
-  const fallback = siteUrl("home");
+const POST_AUTH_STORAGE_KEY = "jluxePostAuthDestination";
+
+function safePostAuthCandidate(candidate) {
+  if (!candidate || typeof window === "undefined") return "";
   try {
-    const query = new URLSearchParams(window.location.search);
-    const requested = query.get("redirect_to") || query.get("redirect");
-    if (!requested) return fallback;
     const home = new URL(siteUrl("home"), window.location.href);
-    const destination = new URL(requested, home);
-    const sitePath = home.pathname.replace(/\/+$/, "") || "/";
+    const destination = new URL(candidate, home);
+    const installPath = home.pathname.replace(/\/+$/, "") || "/";
+    let decodedPath = destination.pathname.toLowerCase();
+    try {
+      for (let decodePass = 0; decodePass < 3; decodePass += 1) {
+        const decoded = decodeURIComponent(decodedPath);
+        if (decoded === decodedPath) break;
+        decodedPath = decoded.toLowerCase();
+      }
+    } catch { /* malformed encodings stay guarded by URL */ }
+    const logoutAction = destination.searchParams.getAll("action").some((value) => value.toLowerCase() === "logout");
+    if (decodedPath.includes("wp-login.php") || decodedPath.includes("customer-logout") || logoutAction) return "";
     const dashboard = new URL(siteUrl("dashboard"), home);
     const dashboardPath = dashboard.pathname.replace(/\/+$/, "") || "/";
-    const insideSite =
-      sitePath === "/" ||
-      destination.pathname === sitePath ||
-      destination.pathname.startsWith(`${sitePath}/`);
-    const accountPath =
-      dashboard.origin === home.origin &&
-      dashboardPath !== sitePath &&
-      (destination.pathname === dashboardPath ||
-        destination.pathname.startsWith(`${dashboardPath}/`));
-    if (
-      destination.origin !== home.origin ||
-      destination.username ||
-      destination.password ||
-      !insideSite ||
-      accountPath
-    ) {
-      return fallback;
-    }
+    const path = destination.pathname.replace(/\/+$/, "") || "/";
+    const insideInstall = installPath === "/" || path === installPath || path.startsWith(`${installPath}/`);
+    const accountRoute = dashboard.origin === home.origin && dashboardPath !== installPath &&
+      (path === dashboardPath || path.startsWith(`${dashboardPath}/`));
+    const bareAccountRoot = accountRoute && path === dashboardPath && !destination.search && !destination.hash;
+    if (destination.origin !== home.origin || destination.username || destination.password || !insideInstall || bareAccountRoot) return "";
     return destination.href;
-  } catch {
-    return fallback;
-  }
+  } catch { return ""; }
+}
+
+function storePostAuthDestination() {
+  if (typeof window === "undefined") return;
+  try {
+    const params = new URLSearchParams(window.location.search || "");
+    const hasExplicitTarget = params.has("redirect_to") || params.has("redirect");
+    const candidate = params.get("redirect_to") || params.get("redirect");
+    const safe = safePostAuthCandidate(candidate);
+    if (safe) window.sessionStorage?.setItem(POST_AUTH_STORAGE_KEY, safe);
+    else if (hasExplicitTarget) window.sessionStorage?.removeItem(POST_AUTH_STORAGE_KEY);
+  } catch { /* storage may be disabled; URL parameters remain available */ }
+}
+
+export function resolvePostAuthUrl() {
+  const fallback = siteUrl("home");
+  if (typeof window === "undefined") return fallback;
+  storePostAuthDestination();
+  try {
+    const params = new URLSearchParams(window.location.search || "");
+    const queryTarget = safePostAuthCandidate(params.get("redirect_to") || params.get("redirect"));
+    if (queryTarget) return queryTarget;
+    const storedTarget = safePostAuthCandidate(window.sessionStorage?.getItem(POST_AUTH_STORAGE_KEY));
+    if (storedTarget) return storedTarget;
+    const referrer = safePostAuthCandidate(document.referrer || "");
+    return referrer || fallback;
+  } catch { return fallback; }
 }
 
 export default function AuthPage() {
@@ -55,6 +77,7 @@ export default function AuthPage() {
   const [method, setMethod] = useState(smsEnabled ? "phone" : "username");
   const [mode, setMode] = useState("login");
   const [sent, setSent] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [login, setLogin] = useState("");
@@ -81,7 +104,9 @@ export default function AuthPage() {
       if (session?.auth?.isLoggedIn !== true) {
         throw new Error("نشست ورود برقرار نشد. لطفاً کوکی‌های مرورگر را فعال کنید و دوباره وارد شوید.");
       }
-      window.location.assign(resolvePostAuthUrl());
+      const destination = resolvePostAuthUrl();
+      try { window.sessionStorage?.removeItem(POST_AUTH_STORAGE_KEY); } catch { /* private mode */ }
+      window.location.assign(destination);
     } catch (cause) {
       // Reloading remounts this component and resets its refs, so a local ref
       // cannot limit a document-level login loop. Stay here and allow a new OTP.
@@ -128,7 +153,7 @@ export default function AuthPage() {
         pendingWebOtp.current = "";
         cancelWebOtp();
         setAuthSuccess(true);
-        successTimer.current = window.setTimeout(completeAuth, 1000);
+        successTimer.current = window.setTimeout(completeAuth, 320);
       } catch (cause) {
         setCode("");
         setError(
@@ -189,6 +214,14 @@ export default function AuthPage() {
     cancelWebOtp();
     if (successTimer.current) window.clearTimeout(successTimer.current);
   }, [cancelWebOtp]);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return undefined;
+    const timer = window.setTimeout(() => {
+      setOtpCooldown((remaining) => Math.max(0, remaining - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [otpCooldown]);
 
   useEffect(() => {
     if (method === "phone" && sent && !busy && !code) otpInput.current?.focus();
@@ -273,12 +306,13 @@ export default function AuthPage() {
         otpRequestReady.current = false;
         pendingWebOtp.current = "";
         startWebOtp();
-        await restRequest(
+        const otpResponse = await restRequest(
           "auth/otp-request",
           { phone: normalizedPhone },
           { authenticated: false },
         );
         otpRequestReady.current = true;
+        setOtpCooldown(Number(otpResponse?.expiresIn) > 0 ? Number(otpResponse.expiresIn) : 120);
         setSent(true);
         const pendingCode = pendingWebOtp.current;
         pendingWebOtp.current = "";
@@ -313,10 +347,46 @@ export default function AuthPage() {
     }
   }
 
+  async function resendOtp() {
+    const normalizedPhone = normalizePhone(phone);
+    if (!normalizedPhone || busy || otpCooldown > 0) return;
+    setBusy(true);
+    setError("");
+    setCode("");
+    otpRequestReady.current = false;
+    pendingWebOtp.current = "";
+    startWebOtp();
+    try {
+      const otpResponse = await restRequest(
+        "auth/otp-request",
+        { phone: normalizedPhone },
+        { authenticated: false },
+      );
+      otpRequestReady.current = true;
+      setOtpCooldown(Number(otpResponse?.expiresIn) > 0 ? Number(otpResponse.expiresIn) : 120);
+      const pendingCode = pendingWebOtp.current;
+      pendingWebOtp.current = "";
+      if (pendingCode) {
+        setCode(pendingCode);
+        void verifyOtp(pendingCode);
+      } else {
+        otpInput.current?.focus();
+      }
+    } catch (cause) {
+      otpRequestReady.current = false;
+      pendingWebOtp.current = "";
+      cancelWebOtp();
+      setError(cause instanceof Error ? cause.message : "ارسال مجدد ناموفق بود.");
+    } finally {
+      if (!verifyingOtp.current) setBusy(false);
+    }
+  }
+
   function changeMethod(next) {
     cancelWebOtp();
     setMethod(next);
     setSent(false);
+    setOtpCooldown(0);
     otpRequestReady.current = false;
     pendingWebOtp.current = "";
     setCode("");
@@ -327,7 +397,7 @@ export default function AuthPage() {
   return (
     <main className="jluxe-auth-screen" dir="rtl">
       <section className="jluxe-auth-card" aria-labelledby="jluxe-auth-title">
-        <a className="jluxe-auth-back" href={siteUrl("home")}>
+        <a className="jluxe-auth-back" href={resolvePostAuthUrl()}>
           <ChevronRight size={16} aria-hidden="true" /> بازگشت به فروشگاه
         </a>
         <div className="jluxe-auth-brand">
@@ -458,21 +528,34 @@ export default function AuthPage() {
                     onAnimationStart={syncOtpFromDom}
                     placeholder="••••••"
                   />
-                  <button
-                    className="jluxe-auth-text-button"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      cancelWebOtp();
-                      setSent(false);
-                      otpRequestReady.current = false;
-                      pendingWebOtp.current = "";
-                      setCode("");
-                      setError("");
-                    }}
-                  >
-                    تغییر شماره یا درخواست کد جدید
-                  </button>
+                  <div className="jluxe-auth-otp-actions">
+                    <button
+                      className="jluxe-auth-text-button"
+                      type="button"
+                      disabled={busy || otpCooldown > 0}
+                      onClick={() => void resendOtp()}
+                    >
+                      {otpCooldown > 0
+                        ? `ارسال مجدد (${`${Math.floor(otpCooldown / 60)}:${String(otpCooldown % 60).padStart(2, "0")}`.replace(/[0-9]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[digit])})`
+                        : "ارسال مجدد کد"}
+                    </button>
+                    <button
+                      className="jluxe-auth-text-button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        cancelWebOtp();
+                        setSent(false);
+                        setOtpCooldown(0);
+                        otpRequestReady.current = false;
+                        pendingWebOtp.current = "";
+                        setCode("");
+                        setError("");
+                      }}
+                    >
+                      تغییر شماره موبایل
+                    </button>
+                  </div>
                 </>
               )}
             </>

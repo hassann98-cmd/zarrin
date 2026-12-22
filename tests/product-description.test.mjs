@@ -117,8 +117,9 @@ test("R320 block and shortcode galleries preserve chosen image size and honor al
   assert.match(r320Css, /height:\s*auto;/, "gallery images retain their full intrinsic proportions");
   assert.match(r320Css, /object-fit:\s*contain;/, "gallery images never use a crop fit");
   const imageRule = r320Css.match(/body\.single-product \.jluxe-product-description-content \.wp-block-gallery img,[\s\S]*?\{([^}]*)\}/)?.[1] ?? "";
-  assert.match(imageRule, /width:\s*auto;/, "WordPress thumbnail/medium/large/full image dimensions are not stretched to fill a card");
+  assert.doesNotMatch(imageRule, /width:\s*auto;/, "WordPress width attributes remain authoritative instead of being reset");
   assert.match(imageRule, /max-width:\s*100%;/, "larger image sizes shrink only when their responsive card requires it");
+  assert.match(imageRule, /height:\s*auto;/, "gallery images retain their full intrinsic proportions");
   assert.doesNotMatch(imageRule, /^\s*width:\s*100%;/m, "the gallery does not replace the editor-selected image size");
   assert.match(r320Css, /\.gallery-caption/);
   assert.match(r320Css, /\.wp-element-caption/);

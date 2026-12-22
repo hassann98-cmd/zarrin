@@ -18,7 +18,6 @@ assert.ok(
 );
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const themeSettingsAdminScript = await fs.readFile(path.join(repo, "assets/js/theme-settings-admin.js"), "utf8");
-const visualBuilderScript = await fs.readFile(path.join(repo, "assets/js/visual-builder.js"), "utf8");
 const archives = path.resolve(
   process.env.ZARRIN_INTEGRATION_DOWNLOADS ||
     path.join(repo, ".cache/integration/archives"),

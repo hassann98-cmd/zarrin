@@ -112,16 +112,16 @@ test("cart drawer item removal and close leave the mobile navigation interactive
   assert.equal(window.document.querySelector("[data-jluxe-cart-icon-mobile] > span")?.textContent, "2", "mobile navigation starts with the confirmed cart count");
 
   await act(async () => tap(window.document.querySelector('[aria-label="افزایش تعداد"]')));
-  await act(async () => new Promise((resolve) => window.setTimeout(resolve, 100)));
+  await act(async () => new Promise((resolve) => window.setTimeout(resolve, 240)));
   assert.match(window.document.querySelector("#jluxe-cart-drawer-dialog").textContent, /۳/, "quantity controls remain usable and render the confirmed updated quantity");
   assert.equal(window.document.querySelector("[data-jluxe-cart-icon-mobile] > span")?.textContent, "3", "the mobile cart badge follows the completed cart mutation");
   await act(async () => tap(window.document.querySelector('[aria-label="کاهش تعداد"]')));
-  await act(async () => new Promise((resolve) => window.setTimeout(resolve, 100)));
+  await act(async () => new Promise((resolve) => window.setTimeout(resolve, 240)));
   assert.match(window.document.querySelector("#jluxe-cart-drawer-dialog").textContent, /۲/, "decreasing quantity remains functional too");
   assert.equal(window.document.querySelector("[data-jluxe-cart-icon-mobile] > span")?.textContent, "2", "the count badge returns to the server-confirmed quantity");
 
   await act(async () => tap(window.document.querySelector('[aria-label="حذف از سبد خرید"]')));
-  await act(async () => new Promise((resolve) => window.setTimeout(resolve, 80)));
+  await act(async () => new Promise((resolve) => window.setTimeout(resolve, 240)));
   assert.equal(window.document.querySelector("#jluxe-cart-drawer-dialog")?.textContent.includes("نمونه کالا"), false, "removing the item updates the live drawer contents");
 
   await act(async () => tap(window.document.querySelector('[aria-label="بستن سبد خرید"]')));

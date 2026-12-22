@@ -10,6 +10,22 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/** Detect a guest that must authenticate before starting checkout without locking them out of /cart/. */
+function jluxe_cart_checkout_login_is_required(): bool {
+	if ( is_user_logged_in() || ! function_exists( 'WC' ) || ! WC() || ! isset( WC()->checkout ) || ! WC()->checkout ) { return false; }
+	return WC()->checkout->is_registration_required() && function_exists( 'jluxe_otp_available' ) && jluxe_otp_available();
+}
+
+/** Cart page now enters stage one of the checkout flow, except forced-login guests must first review /cart/. */
+function jluxe_cart_redirect_to_checkout_flow(): void {
+	if ( ! function_exists( 'is_cart' ) || ! is_cart() || ! function_exists( 'WC' ) || ! WC()->cart || WC()->cart->is_empty() ) { return; }
+	if ( jluxe_cart_checkout_login_is_required() ) { return; }
+	if ( function_exists( 'jluxe_checkout_login_redirect_needed' ) && jluxe_checkout_login_redirect_needed() ) { return; }
+	wp_safe_redirect( add_query_arg( 'step', 'cart', wc_get_checkout_url() ) );
+	exit;
+}
+add_action( 'template_redirect', 'jluxe_cart_redirect_to_checkout_flow', 10 );
+
 /**
  * مودال انتخاب سریع تنوع — دقیقاً همون سواچ‌ها + جعبه‌ی خرید صفحه‌ی محصول
  * (jluxe_render_variation_swatches، مشترک با content-single-product.php)
@@ -45,7 +61,7 @@ function jluxe_ajax_variation_picker(): void {
 
 	ob_start();
 	?>
-	<form class="variations_form cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype="multipart/form-data" data-product_id="<?php echo absint( $product->get_id() ); ?>" data-product_variations="<?php echo wc_esc_json( wp_json_encode( $available_variations ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>">
+	<form class="variations_form cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype="multipart/form-data" data-product_id="<?php echo absint( $product->get_id() ); ?>" data-product_variations="<?php echo wc_esc_json( wp_json_encode( $available_variations ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>" data-jluxe-hide-oos-variations="<?php echo jluxe_hide_out_of_stock_variations_enabled() ? '1' : '0'; ?>" data-jluxe-stock-variations="<?php echo esc_attr( jluxe_in_stock_variation_stock_map_json( $product ) ); ?>">
 		<?php if ( empty( $available_variations ) && false !== $available_variations ) : ?>
 			<p class="rounded-xl bg-muted px-3 py-2.5 text-center text-small font-medium text-text-secondary">این محصول در حال حاضر ناموجود است</p>
 		<?php else : ?>
@@ -68,7 +84,7 @@ function jluxe_ajax_variation_picker(): void {
 		array(
 			'html'  => $html,
 			'name'  => $product->get_name(),
-			'image' => $image_id ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : wc_placeholder_img_src( 'thumbnail' ),
+			'image' => $image_id ? jluxe_attachment_image_url_fallback( (int) $image_id, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) : wc_placeholder_img_src( 'thumbnail' ),
 			'url'   => get_permalink( $product->get_id() ),
 		)
 	);
@@ -125,7 +141,7 @@ function jluxe_cart_snapshot(): array {
 			'productId'     => $cart_item['product_id'],
 			'name'          => $product->get_name(),
 			'url'           => get_permalink( $cart_item['product_id'] ),
-			'image'         => $image_id ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : wc_placeholder_img_src( 'thumbnail' ),
+			'image'         => $image_id ? jluxe_attachment_image_url_fallback( (int) $image_id, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) : wc_placeholder_img_src( 'thumbnail' ),
 			'variation'     => implode( '، ', $variation ),
 			'qty'           => $cart_item['quantity'],
 			// get_product_subtotal() برخلاف get_subtotal() یک HTML آماده (با
@@ -167,8 +183,8 @@ function jluxe_cart_snapshot(): array {
 		'coupons'       => $coupons,
 		'discountHtml'  => $cart->get_discount_total() > 0 ? wc_price( $cart->get_discount_total() ) : null,
 		'freeShipping'  => jluxe_get_free_shipping_progress(),
-		'cartUrl'       => wc_get_cart_url(),
-		'checkoutUrl'   => wc_get_checkout_url(),
+		'cartUrl'       => jluxe_cart_checkout_login_is_required() ? wc_get_cart_url() : add_query_arg( 'step', 'cart', wc_get_checkout_url() ),
+		'checkoutUrl'   => jluxe_cart_checkout_login_is_required() ? wc_get_checkout_url() : add_query_arg( 'step', 'address', wc_get_checkout_url() ),
 	);
 }
 
@@ -523,7 +539,7 @@ function jluxe_ajax_cart(): void {
 			jluxe_cart_error( 'کد تخفیف در سبد نیست.' );
 		}
 	} elseif ( 'add' === $op ) {
-		jluxe_ajax_cart_add();
+		$cart_totals_are_current = jluxe_ajax_cart_add();
 	} elseif ( 'gift_wrap' === $op ) {
 		$config = jluxe_get_gift_wrap_config();
 		if ( ! $config['enabled'] ) { jluxe_cart_error( 'بسته‌بندی هدیه در دسترس نیست.', 403 ); }
@@ -584,17 +600,23 @@ function jluxe_ajax_cart(): void {
 			$snapshot['cartPage']['noticesHtml'] = $coupon_notices_html;
 		}
 	}
-	if ( in_array( $op, array( 'add', 'get' ), true ) ) {
-		/* A successful add already has a fresh snapshot. Native WooCommerce
-		 * loop adds request op=get with product_id, which returns that same
-		 * snapshot plus fresh suggestions without running add_to_cart again. */
+	$include_suggested = '1' === jluxe_cart_post_string( 'include_suggested' );
+	$pa_context_id = absint( jluxe_cart_post_string( 'pa_context_id' ) );
+	if ( '1' === jluxe_cart_post_string( 'checkout_step', '0' ) && function_exists( 'jluxe_render_checkout_cart_stage' ) ) {
+		ob_start();
+		jluxe_render_checkout_cart_stage();
+		$snapshot['checkoutCartHtml'] = (string) ob_get_clean();
+		$snapshot['checkoutCartEmptyHtml'] = $cart->is_empty() && function_exists( 'jluxe_checkout_cart_empty_html' ) ? jluxe_checkout_cart_empty_html() : '';
+	}
+	if ( 'get' === $op && jluxe_get_setting( 'purchase_addons.enabled', false ) && ( $include_suggested || $pa_context_id > 0 ) ) {
+		/* Build suggestions only on the follow-up read request. Successful product
+		 * adds return without running the recommendation query or renderer. */
 		$modal_product = wc_get_product( absint( jluxe_cart_post_string( 'product_id' ) ) );
 		if ( $modal_product instanceof WC_Product && $modal_product->is_type( 'variation' ) ) {
 			$modal_product = wc_get_product( $modal_product->get_parent_id() );
 		}
-		$context_id = absint( jluxe_cart_post_string( 'pa_context_id' ) );
-		if ( $context_id ) {
-			$context_product = wc_get_product( $context_id );
+		if ( $pa_context_id > 0 ) {
+			$context_product = wc_get_product( $pa_context_id );
 			if ( $context_product instanceof WC_Product && $context_product->is_type( 'variation' ) ) {
 				$context_product = wc_get_product( $context_product->get_parent_id() );
 			}
@@ -603,7 +625,12 @@ function jluxe_ajax_cart(): void {
 			}
 		}
 		if ( $modal_product instanceof WC_Product && function_exists( 'jluxe_product_is_public' ) && jluxe_product_is_public( $modal_product ) && function_exists( 'jluxe_suggested_modal_html_for' ) ) {
-			$snapshot['suggested_html'] = jluxe_suggested_modal_html_for( $modal_product );
+			// Suggestions are fetched by a separate background op=get after a
+			// successful add; the mutation response never waits for this renderer.
+			$suggested_html = jluxe_suggested_modal_html_for( $modal_product );
+			if ( '' !== $suggested_html ) {
+				$snapshot['suggested_html'] = $suggested_html;
+			}
 		}
 	}
 	wp_send_json_success( $snapshot );
@@ -637,7 +664,7 @@ function jluxe_cart_variation_attributes_from_request( WC_Product $product ): ar
 	return $variations;
 }
 
-function jluxe_ajax_cart_add(): void {
+function jluxe_ajax_cart_add(): bool {
 	$product_id = absint( jluxe_cart_post_string( 'product_id' ) );
 	$variation_id = absint( jluxe_cart_post_string( 'variation_id' ) );
 	$quantity = jluxe_cart_quantity( jluxe_cart_post_string( 'quantity', '1' ) );
@@ -685,4 +712,5 @@ function jluxe_ajax_cart_add(): void {
 	}
 	wc_clear_notices();
 	do_action( 'woocommerce_ajax_added_to_cart', $product_id );
+	return true;
 }

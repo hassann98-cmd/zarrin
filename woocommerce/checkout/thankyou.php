@@ -35,7 +35,9 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 	// P1 (audit): a pending/on-hold order is NOT a confirmed payment — the
 	// celebration hero would mislead the customer. Those orders get a
 	// neutral "awaiting confirmation" state instead.
-	$jluxe_ty_awaiting  = $order->has_status( array( 'pending', 'on-hold' ) );
+	$jluxe_ty_pending_payable = $order->has_status( 'pending' ) && $order->needs_payment();
+	$jluxe_ty_on_hold = $order->has_status( 'on-hold' );
+	$jluxe_ty_awaiting  = $jluxe_ty_pending_payable || $jluxe_ty_on_hold;
 	$jluxe_ty_cancelled = $order->has_status( 'cancelled' );
 	$jluxe_ty_refunded  = $order->has_status( 'refunded' );
 
@@ -57,8 +59,38 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 	<?php if ( $order ) : ?>
 		<?php do_action( 'woocommerce_before_thankyou', $order->get_id() ); ?>
 
+		<?php if ( is_user_logged_in() && (int) $order->get_customer_id() === get_current_user_id() && 'yes' === $order->get_meta( '_jluxe_welcome_auto_account' ) ) : ?>
+			<?php
+			$jluxe_ty_welcome_phone = (string) $order->get_billing_phone();
+			$jluxe_ty_normalized_phone = function_exists( 'jluxe_normalize_phone' ) ? jluxe_normalize_phone( $jluxe_ty_welcome_phone ) : '';
+			if ( '' !== $jluxe_ty_normalized_phone ) $jluxe_ty_welcome_phone = '0' . $jluxe_ty_normalized_phone;
+			?>
+			<aside class="jluxe-account-banner jluxe-account-banner--welcome" data-jluxe-auto-account-welcome role="status">
+				<div class="jluxe-account-banner__head">
+					<span class="jluxe-account-banner__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+					<strong class="jluxe-account-banner__title">حساب کاربری شما ساخته شد</strong>
+				</div>
+				<p class="jluxe-account-banner__text">حساب کاربری شما به‌صورت خودکار با شماره موبایل <bdi dir="ltr" class="font-bold"><?php echo esc_html( jluxe_fa_digits( $jluxe_ty_welcome_phone ) ); ?></bdi> ساخته شد. از این پس با ورود پیامکی به همهٔ سفارش‌ها، پیگیری و آدرس‌های ذخیره‌شدهٔ خود دسترسی دارید.</p>
+			</aside>
+		<?php endif; ?>
+
+		<?php if ( ! is_user_logged_in() && 'yes' === $order->get_meta( '_jluxe_phone_account_otp_required' ) ) : ?>
+			<?php
+			$jluxe_ty_login_return = function_exists( 'jluxe_checkout_current_url' ) ? jluxe_checkout_current_url() : $order->get_checkout_order_received_url();
+			$jluxe_ty_login_url = add_query_arg( 'redirect_to', $jluxe_ty_login_return, wc_get_page_permalink( 'myaccount' ) );
+			?>
+			<aside class="jluxe-account-banner jluxe-account-banner--otp" data-jluxe-order-otp-guidance role="status">
+				<div class="jluxe-account-banner__head">
+					<span class="jluxe-account-banner__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M9.5 7.5h5M10 17h4"/></svg></span>
+					<strong class="jluxe-account-banner__title">ورود امن به حساب کاربری</strong>
+				</div>
+				<p class="jluxe-account-banner__text">برای این شماره موبایل قبلاً حساب کاربری ثبت شده است. برای مشاهده و مدیریت یکجای این سفارش در کنار سفارش‌های قبلی، با کد پیامکی وارد شوید.</p>
+				<a class="jluxe-pending-button jluxe-pending-button--primary jluxe-account-banner__action" href="<?php echo esc_url( $jluxe_ty_login_url ); ?>">ورود پیامکی به حساب کاربری</a>
+			</aside>
+		<?php endif; ?>
+
 		<?php if ( $order->has_status( 'failed' ) ) : ?>
-			<div class="flex flex-col items-center gap-4 rounded-2xl border border-error/30 bg-error/5 py-16 text-center">
+			<div class="flex flex-col items-center gap-4 rounded-2xl border border-error/30 bg-error/5 px-5 py-12 text-center sm:p-8 sm:py-14">
 				<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.5" class="text-error" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
 				<h1 class="text-h2 text-foreground">پرداخت ناموفق بود</h1>
 				<?php
@@ -72,6 +104,11 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				}
 				?>
 				<p class="max-w-md text-body text-text-secondary"><?php echo wp_kses_post( $jluxe_failed_order_message ); ?></p>
+				<div class="inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full bg-surface px-4 py-2 text-small font-bold text-foreground shadow-sm">
+					<span>شماره سفارش</span>
+					<span class="text-primary" dir="ltr">#<?php echo esc_html( jluxe_fa_digits( $order->get_order_number() ) ); ?></span>
+					<button type="button" data-order-number-copy="<?php echo esc_attr( $order->get_order_number() ); ?>" class="jluxe-ty-copy-btn min-h-[38px] touch-manipulation rounded-full border border-border px-3.5 py-1 text-caption font-medium text-text-secondary transition-colors hover:bg-muted">کپی</button>
+				</div>
 				<?php do_action( 'woocommerce_thankyou_' . $order->get_payment_method(), $order->get_id() ); ?>
 				<?php
 				$jluxe_ty_details_priority = has_action( 'woocommerce_thankyou', 'woocommerce_order_details_table' );
@@ -84,7 +121,7 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				}
 				?>
 				<div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-					<?php if ( $order->needs_payment() && ! $order->has_status( 'cancelled' ) ) : ?>
+					<?php if ( $order->needs_payment() && ! $order->has_status( 'cancelled' ) && !( function_exists( 'jluxe_pending_recovery_enabled' ) && jluxe_pending_recovery_enabled() && is_user_logged_in() && (int) $order->get_customer_id() === get_current_user_id() ) ) : ?>
 						<a href="<?php echo esc_url( $order->get_checkout_payment_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-6 text-button text-primary-foreground sm:w-auto">تلاش مجدد برای پرداخت</a>
 					<?php endif; ?>
 					<a href="<?php echo esc_url( wc_get_cart_url() ); ?>" class="flex h-12 w-full items-center justify-center rounded-lg border border-border px-6 text-button text-foreground sm:w-auto">بازگشت به سبد خرید</a>
@@ -110,8 +147,9 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 					<div class="mx-auto mb-5 flex size-20 items-center justify-center rounded-full bg-muted text-foreground sm:size-24">
 						<svg class="size-10 sm:size-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
 					</div>
-					<h1 class="text-h1 font-extrabold text-foreground">سفارش شما ثبت شد — در انتظار تأیید</h1>
-					<p class="mx-auto mt-3 max-w-md text-body text-text-secondary">پرداخت یا تأیید نهایی سفارش هنوز انجام نشده است. پس از تأیید، وضعیت سفارش به‌روزرسانی می‌شود. برای پیگیری، از دکمهٔ «پیگیری سفارش» استفاده کنید.</p>
+					<h1 class="text-h1 font-extrabold text-foreground"><?php echo $jluxe_ty_pending_payable ? 'پرداخت سفارش تکمیل نشده است' : 'سفارش شما ثبت شد — در انتظار تأیید'; ?></h1>
+					<p class="mx-auto mt-3 max-w-md text-body text-text-secondary"><?php echo $jluxe_ty_pending_payable ? 'سفارش در انتظار پرداخت است؛ برای تکمیل ثبت سفارش، پرداخت را ادامه دهید.' : 'پرداخت یا تأیید نهایی سفارش هنوز انجام نشده است. پس از تأیید، وضعیت سفارش به‌روزرسانی می‌شود.'; ?> برای پیگیری، از دکمهٔ «پیگیری سفارش» استفاده کنید.</p>
+					<?php if ( $jluxe_ty_pending_payable ) : ?><a class="mt-4 inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-6 text-button text-primary-foreground" href="<?php echo esc_url( $order->get_checkout_payment_url() ); ?>">ادامه و پرداخت سفارش</a><?php endif; ?>
 			<?php elseif ( $jluxe_ty_cancelled ) : ?>
 				<div class="jluxe-ty-hero relative overflow-hidden rounded-3xl border border-border bg-surface px-6 py-10 text-center sm:py-14">
 					<div class="mx-auto mb-5 flex size-20 items-center justify-center rounded-full bg-muted text-text-secondary sm:size-24">
@@ -134,10 +172,10 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 				<h1 class="text-h1 font-extrabold text-foreground">سفارش شما با موفقیت ثبت شد 🎉</h1>
 				<p class="mx-auto mt-3 max-w-md text-body text-text-secondary">جزئیات واقعی سفارش در همین صفحه قرار دارد. برای پیگیری، از دکمهٔ «پیگیری سفارش» استفاده کنید.</p>
 			<?php endif; ?>
-				<div class="mt-6 inline-flex items-center gap-2 rounded-full bg-surface px-5 py-2 text-small font-bold text-foreground shadow-sm">
+				<div class="mt-6 inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full bg-surface px-5 py-2 text-small font-bold text-foreground shadow-sm">
 					شماره سفارش
 					<span class="text-primary" dir="ltr">#<?php echo esc_html( jluxe_fa_digits( $order->get_order_number() ) ); ?></span>
-					<button type="button" data-order-number-copy="<?php echo esc_attr( $order->get_order_number() ); ?>" class="rounded-full border border-border px-2.5 py-1 text-caption font-medium text-text-secondary transition-colors hover:bg-muted">کپی</button>
+					<button type="button" data-order-number-copy="<?php echo esc_attr( $order->get_order_number() ); ?>" class="jluxe-ty-copy-btn min-h-[38px] touch-manipulation rounded-full border border-border px-3.5 py-1 text-caption font-medium text-text-secondary transition-colors hover:bg-muted">کپی</button>
 				</div>
 			</div>
 
@@ -149,21 +187,21 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 			 */
 			?>
 			<div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-				<div class="flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
+				<div class="min-w-0 flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
 					<span class="text-caption text-text-muted">شماره سفارش</span>
-					<strong class="text-small text-foreground" dir="ltr">#<?php echo esc_html( jluxe_fa_digits( $order->get_order_number() ) ); ?></strong>
+					<strong class="block max-w-full break-words text-small text-foreground" dir="ltr">#<?php echo esc_html( jluxe_fa_digits( $order->get_order_number() ) ); ?></strong>
 				</div>
-				<div class="flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
+				<div class="min-w-0 flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
 					<span class="text-caption text-text-muted">تاریخ ثبت</span>
-					<strong class="text-small text-foreground"><?php echo esc_html( $jluxe_ty_date ); ?></strong>
+					<strong class="block max-w-full break-words text-small text-foreground"><?php echo esc_html( $jluxe_ty_date ); ?></strong>
 				</div>
-				<div class="flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
+				<div class="min-w-0 flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
 					<span class="text-caption text-text-muted">مبلغ کل</span>
-					<strong class="text-small text-foreground"><?php echo wp_kses_post( $order->get_formatted_order_total() ); ?></strong>
+					<strong class="block max-w-full break-words text-small text-foreground"><?php echo wp_kses_post( $order->get_formatted_order_total() ); ?></strong>
 				</div>
-				<div class="flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
+				<div class="min-w-0 flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface p-4 text-center">
 					<span class="text-caption text-text-muted">روش پرداخت</span>
-					<strong class="text-small text-foreground"><?php echo esc_html( function_exists( 'jluxe_get_payment_method_label' ) ? jluxe_get_payment_method_label( $order ) : ( $order->get_payment_method_title() ?: '—' ) ); ?></strong>
+					<strong class="block max-w-full break-words text-small text-foreground"><?php echo esc_html( function_exists( 'jluxe_get_payment_method_label' ) ? jluxe_get_payment_method_label( $order ) : ( $order->get_payment_method_title() ?: '—' ) ); ?></strong>
 				</div>
 			</div>
 
@@ -269,6 +307,13 @@ if ( $order && ! $order->has_status( 'failed' ) ) {
 		<?php endif; ?>
 
 	<?php else : ?>
-		<p class="text-body text-text-secondary">سفارشی یافت نشد.</p>
+		<div class="flex flex-col items-center gap-4 rounded-2xl border border-border bg-surface px-6 py-12 text-center">
+			<h1 class="text-h3 font-bold text-foreground">اطلاعات سفارش در این لینک یافت نشد</h1>
+			<p class="max-w-md text-body text-text-secondary">احتمالاً لینک پیگیری ناقص است یا نشست خرید منقضی شده است. می‌توانید وضعیت سفارش خود را از بخش پیگیری سفارش یا حساب کاربری مشاهده کنید.</p>
+			<div class="mt-2 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+				<a href="<?php echo esc_url( jluxe_route_url( 'thankyou_orders' ) ); ?>" class="flex h-11 items-center justify-center rounded-xl bg-primary px-6 text-button text-primary-foreground transition-colors hover:bg-primary-hover">پیگیری سفارش</a>
+				<a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>" class="flex h-11 items-center justify-center rounded-xl border border-border px-6 text-button text-foreground transition-colors hover:bg-muted">بازگشت به فروشگاه</a>
+			</div>
+		</div>
 	<?php endif; ?>
 </div>

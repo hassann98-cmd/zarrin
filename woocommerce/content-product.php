@@ -24,11 +24,12 @@ $is_variable = $product->is_type( 'variable' );
 // همان منبعی را استفاده کن که فرم/CTA محصول استفاده می‌کند: دست‌کم یک
 // تنوعِ قابل‌خرید و واقعاً موجود؛ در غیر این صورت کارت هم ناموجود است.
 $out_of_stock = $is_variable
-	? ( function_exists( 'jluxe_default_variation_pick' ) ? empty( jluxe_default_variation_pick( $product ) ) : ! $product->is_in_stock() )
+	? ( function_exists( 'jluxe_variable_has_available_variation' ) ? ! jluxe_variable_has_available_variation( $product ) : ( function_exists( 'jluxe_default_variation_pick' ) ? empty( jluxe_default_variation_pick( $product ) ) : ! $product->is_in_stock() ) )
 	: ! $product->is_in_stock();
 $regular_price = (float) $product->get_regular_price();
 $sale_price    = (float) $product->get_sale_price();
-$has_discount  = ! $is_variable && $product->is_on_sale() && $sale_price > 0 && $sale_price < $regular_price;
+$jluxe_hide_card_price = $out_of_stock && function_exists( 'jluxe_hide_out_of_stock_price_enabled' ) && jluxe_hide_out_of_stock_price_enabled();
+$has_discount  = ! $jluxe_hide_card_price && ! $is_variable && $product->is_on_sale() && $sale_price > 0 && $sale_price < $regular_price;
 $variable_card_price = null;
 if ( $is_variable && method_exists( $product, 'get_variation_prices' ) ) {
 	$variation_prices = $product->get_variation_prices( true );
@@ -40,7 +41,7 @@ if ( $is_variable && method_exists( $product, 'get_variation_prices' ) ) {
 		$variable_card_price = (float) min( $positive_prices );
 	}
 }
-$card_current_price = $has_discount ? $sale_price : ( $is_variable ? $variable_card_price : $regular_price );
+$card_current_price = $jluxe_hide_card_price ? null : ( $has_discount ? $sale_price : ( $is_variable ? $variable_card_price : $regular_price ) );
 $discount_pct  = $has_discount ? (int) round( 100 - ( $sale_price / $regular_price ) * 100 ) : 0;
 $rating        = (float) $product->get_average_rating();
 $review_count  = (int) $product->get_review_count();
@@ -50,11 +51,13 @@ $image_id      = $product->get_image_id();
  * src اصلیِ کارت همچنان از سایزِ uncropped «large» می‌آید: woocommerce_thumbnail
  * و jluxe-product-thumb-sm می‌توانند hard-crop شده باشند؛ در آن صورت
  * object-fit:contain هم محتوای بریده‌شده را برنمی‌گرداند. srcset یک کاندیدِ
- * uncropped با عرضِ 480px هم دارد تا تصویرِ ۲۲۱px در نمایشگر Retina مجبور
- * به انتخابِ فایلِ ۶۰۰px نشود؛ همهٔ کاندیدها نسبتِ ذاتی را حفظ می‌کنند و
- * نسبتِ قابِ کارت همچنان از تنظیمِ square / classic / portrait می‌آید.
+ * uncropped با عرضِ 480px هم دارد تا تصویرِ کارتِ ۱:۱ در نمایشگر Retina
+ * مجبور به انتخابِ فایلِ ۶۰۰px نشود. تنظیم‌های قدیمیِ نسبت تصویر برای
+ * سازگاری ذخیره می‌مانند، اما قابِ فرانت‌اند در این نسخه همیشه مربع است.
  */
-$image_data = $image_id ? wp_get_attachment_image_src( $image_id, 'large' ) : false;
+$image_data = $image_id ? wp_get_attachment_image_src( $image_id, 'jluxe-uncropped-480' ) : false;
+if ( $image_id && ! $image_data ) { $image_data = wp_get_attachment_image_src( $image_id, 'medium_large' ); }
+if ( $image_id && ! $image_data ) { $image_data = wp_get_attachment_image_src( $image_id, 'large' ); }
 if ( $image_id && ! $image_data ) {
 	$image_data = wp_get_attachment_image_src( $image_id, 'full' );
 }
@@ -180,7 +183,7 @@ $jluxe_radius   = $jluxe_radius_map[ $jluxe_pc['radius'] ?? 'lg' ] ?? $jluxe_rad
 $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounded' ) ) ? '' : $jluxe_radius['image_inner'];
 
 ?>
-<li <?php wc_product_class( 'jluxe-product-card group relative flex flex-col ' . esc_attr( $jluxe_radius['card'] ) . ' border border-border bg-surface transition-[transform,color,background-color,border-color] duration-300 hover:border-primary/30 ' . $jluxe_card_item_class, $product ); ?> data-jluxe-product-card-variant="<?php echo esc_attr( $jluxe_card_variant ); ?>">
+<li <?php wc_product_class( 'jluxe-product-card group relative flex flex-col ' . esc_attr( $jluxe_radius['card'] ) . ' border border-border bg-surface transition-[transform,color,background-color,border-color] duration-300 ' . $jluxe_card_item_class, $product ); ?> data-jluxe-product-card-variant="<?php echo esc_attr( $jluxe_card_variant ); ?>">
 	<?php
 	// گالری محصول (عکس‌های دیگه، غیر از تصویر شاخص) — با هاور (دسکتاپ) یا
 	// لمس طولانی (موبایل) به‌صورت ردیف تامبنیل کوچیک پایین باکس تصویر
@@ -221,24 +224,24 @@ $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounde
 	 */
 	?>
 	<div class="relative">
-		<a data-jluxe-product-link href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="jluxe-card-shine relative flex <?php echo esc_attr( $jluxe_ratio ); ?> overflow-hidden <?php echo esc_attr( $jluxe_radius['image'] ); ?>">
-			<div class="absolute inset-4">
+		<a data-jluxe-product-link href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="jluxe-card-shine relative flex aspect-square overflow-hidden <?php echo esc_attr( $jluxe_radius['image'] ); ?>">
+			<div class="absolute inset-4 overflow-hidden <?php echo esc_attr( $jluxe_image_inner_class ); ?>">
 				<img
 					data-jluxe-card-main-img
 					src="<?php echo esc_url( $image_url ); ?>"
 					<?php if ( $image_width > 0 && $image_height > 0 ) : ?>width="<?php echo esc_attr( (string) $image_width ); ?>" height="<?php echo esc_attr( (string) $image_height ); ?>"<?php endif; ?>
 					<?php if ( $image_srcset ) : ?>srcset="<?php echo esc_attr( $image_srcset ); ?>" sizes="<?php echo esc_attr( $image_sizes ); ?>"<?php endif; ?>
-					alt="<?php echo esc_attr( $product->get_name() ); ?>"
+					alt="<?php echo esc_attr( function_exists( 'jluxe_attachment_alt_text' ) ? jluxe_attachment_alt_text( (int) $image_id, $product->get_name() ) : $product->get_name() ); ?>"
 					<?php echo jluxe_lazy_attr( $jluxe_card_is_eager ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 					<?php // اولویت بالا فقط برای کارت اولِ آرشیو کاتالوگ است؛ صفحه اصلی/محصول تصویر LCP جداگانه دارد. ?>
 					<?php echo $jluxe_card_is_lcp_candidate ? ' fetchpriority="high"' : ''; ?>
 					<?php
 					/*
-					 * قابِ aspect-* نسبتِ تنظیم‌شده را نگه می‌دارد؛ خودِ منبع uncropped
-					 * است و object-contain کلِ کالا را بدونِ تغییرِ رنگ نمایش می‌دهد.
+					 * قاب همیشه مربع است؛ عکس با cover پر می‌شود و تنظیم‌های قدیمیِ
+					 * image_ratio در پنل صرفاً برای سازگاری نگه داشته شده‌اند.
 					 */
 					?>
-					class="size-full object-contain <?php echo esc_attr( $jluxe_image_inner_class ); ?><?php echo $out_of_stock ? ' opacity-60 grayscale' : ''; ?>"
+					class="size-full object-cover <?php echo esc_attr( $jluxe_image_inner_class ); ?><?php echo $out_of_stock ? ' opacity-60 grayscale' : ''; ?>"
 				/>
 			</div>
 
@@ -251,7 +254,7 @@ $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounde
 			<?php endif; ?>
 
 			<?php if ( ! empty( $jluxe_gallery_ids ) ) : ?>
-				<div data-jluxe-card-thumbs class="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex gap-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-hover:pointer-events-auto group-data-[thumbs-active]:opacity-100 group-data-[thumbs-active]:pointer-events-auto">
+				<div data-jluxe-card-thumbs class="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex gap-1 opacity-0 transition-opacity duration-200">
 					<?php foreach ( $jluxe_gallery_ids as $jluxe_gid ) :
 						$jluxe_thumb_image = jluxe_get_responsive_attachment_image( (int) $jluxe_gid, 'jluxe-uncropped-96', '48px' );
 						if ( empty( $jluxe_thumb_image['srcset'] ) && (int) ( $jluxe_thumb_image['width'] ?? 0 ) > 160 ) {
@@ -290,9 +293,12 @@ $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounde
 	</div>
 
 	<div class="flex flex-1 flex-col px-3 pb-3 md:px-4 md:pb-4">
-		<a href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="jluxe-product-card-title min-h-[40px] text-[13px] leading-5 line-clamp-2 break-words text-text-secondary hover:text-primary">
+		<?php $jluxe_card_heading = ( function_exists( 'is_front_page' ) && is_front_page() ) || ! $jluxe_is_catalog_context ? 'h3' : 'h2'; ?>
+		<<?php echo esc_html( $jluxe_card_heading ); ?> class="jluxe-product-card-heading min-h-[40px]">
+		<a href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="jluxe-product-card-title text-[13px] leading-5 line-clamp-2 break-words text-text-secondary hover:text-foreground">
 			<?php echo esc_html( $product->get_name() ); ?>
 		</a>
+		</<?php echo esc_html( $jluxe_card_heading ); ?>>
 
 		<?php
 		// عنوان پیش از امتیاز می‌آید تا کارت در اسکن سریع، اول خود محصول را

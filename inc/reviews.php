@@ -43,7 +43,7 @@ add_filter( 'comments_open', 'jluxe_product_reviews_keep_published_product_open'
  * @return mixed
  */
 function jluxe_product_review_verification_requirement( $pre_option, string $option, $default ) {
-	if ( 'woocommerce_review_rating_verification_required' !== $option || ! is_user_logged_in() ) {
+	if ( 'woocommerce_review_rating_verification_required' !== $option || ! is_user_logged_in() || ! jluxe_get_setting( 'shop.allow_logged_in_non_buyer_reviews', true ) ) {
 		return $pre_option;
 	}
 
@@ -91,6 +91,12 @@ function jluxe_review_form_criteria( array $args ): array {
 		$field .= '<label class="jluxe-review-upload-target" for="jluxe-review-photos"><span aria-hidden="true">＋</span><span>انتخاب عکس از دستگاه</span><small>حداکثر ' . esc_html( (string) $max_count ) . ' عکس، هرکدام تا ' . esc_html( (string) ( $max_bytes / MB_IN_BYTES ) ) . ' مگابایت؛ JPG، PNG یا WebP</small></label>';
 		$field .= '<input type="file" id="jluxe-review-photos" name="jluxe_review_photos[]" accept="image/jpeg,image/png,image/webp" multiple data-max-count="' . esc_attr( (string) $max_count ) . '" data-max-bytes="' . esc_attr( (string) $max_bytes ) . '" />';
 		$field .= '<div class="jluxe-review-upload-previews" aria-live="polite"></div><p class="jluxe-review-upload-error" role="alert" hidden></p></div>';
+	}
+	$product_id = function_exists( 'get_queried_object_id' ) ? (int) get_queried_object_id() : 0;
+	if ( $product_id && function_exists( 'get_permalink' ) ) {
+		$review_target = get_permalink( $product_id ) . '#sec-reviews';
+		$account_url   = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url();
+		$args['must_log_in'] = '<p class="must-log-in">برای ثبت دیدگاه، <a href="' . esc_url( add_query_arg( 'redirect_to', $review_target, $account_url ) ) . '">وارد حساب کاربری</a> شوید.</p>';
 	}
 	$args['comment_field'] = $field;
 	$args['enctype'] = 'multipart/form-data';
@@ -248,8 +254,8 @@ function jluxe_render_review_photo_thumbnails( $comment ): void {
 	echo '<div class="jluxe-review-photo-thumbnails" role="group" aria-label="تصاویر این دیدگاه">';
 	foreach ( $ids as $index => $id ) {
 		if ( '1' !== (string) get_post_meta( $id, '_jluxe_review_photo', true ) || (int) get_post_meta( $id, '_jluxe_review_comment_id', true ) !== (int) $comment->comment_ID || ! wp_attachment_is_image( $id ) ) { continue; }
-		$url = wp_get_attachment_image_url( $id, 'large' );
-		$thumb = wp_get_attachment_image_url( $id, 'thumbnail' );
+		$url = wp_get_attachment_image_url( $id, 'full' );
+		$thumb = jluxe_attachment_image_url_fallback( (int) $id, array( 'jluxe-uncropped-320', 'medium', 'thumbnail' ) );
 		if ( ! $url || ! $thumb ) { continue; }
 		printf( '<button type="button" class="jluxe-review-photo-thumb" data-jluxe-review-photo data-photo-src="%s" data-photo-caption="%s" data-photo-index="%d" aria-label="نمایش تصویر %d از دیدگاه %s"><img src="%s" alt="تصویر ارسالی خریدار" width="72" height="72" loading="lazy" decoding="async" /></button>', esc_url( $url ), esc_attr( (string) $comment->comment_author ), (int) $index, (int) $index + 1, esc_attr( (string) $comment->comment_author ), esc_url( $thumb ) );
 	}
@@ -269,8 +275,8 @@ function jluxe_get_review_photo_gallery( int $product_id ): array {
 		foreach ( is_array( $ids ) ? array_reverse( $ids ) : array() as $id ) {
 			$id = absint( $id );
 			if ( ! $id || '1' !== (string) get_post_meta( $id, '_jluxe_review_photo', true ) || (int) get_post_meta( $id, '_jluxe_review_comment_id', true ) !== (int) $comment->comment_ID || ! wp_attachment_is_image( $id ) ) { continue; }
-			$src = wp_get_attachment_image_url( $id, 'large' );
-			$thumb = wp_get_attachment_image_url( $id, 'thumbnail' );
+			$src = wp_get_attachment_image_url( $id, 'full' );
+			$thumb = jluxe_attachment_image_url_fallback( (int) $id, array( 'jluxe-uncropped-320', 'medium', 'thumbnail' ) );
 			if ( ! $src || ! $thumb ) { continue; }
 			$items[] = array( 'id' => $id, 'src' => $src, 'thumb' => $thumb, 'author' => (string) $comment->comment_author );
 			if ( count( $items ) >= 12 ) { break 2; }
