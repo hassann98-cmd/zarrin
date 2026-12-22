@@ -233,10 +233,10 @@ function jluxe_visual_builder_section_types(): array {
 
 /** گروه‌بندیِ سادهٔ کتابخانه بر اساس انواع واقعیِ صفحه‌سازِ موجود. */
 function jluxe_visual_builder_section_group( string $type ): string {
-	if ( in_array( $type, array( 'hero', 'stories', 'banner', 'banner_two', 'banner_three', 'banner_slider', 'banner_collage', 'brand_marquee', 'brand_video_campaigns' ), true ) ) {
+	if ( in_array( $type, array( 'hero', 'stories', 'banner', 'banner_two', 'banner_three', 'banner_slider', 'banner_collage', 'brand_marquee', 'brand_video_campaigns', 'promo_card', 'video_embed', 'promo_strip' ), true ) ) {
 		return 'بنر و رسانه';
 	}
-	if ( in_array( $type, array( 'product_grid', 'tabbed_products', 'countdown_deal', 'category_grid', 'category_showcase', 'brick_products', 'special_products', 'recommended_panels', 'trust', 'blog' ), true ) ) {
+	if ( in_array( $type, array( 'product_grid', 'tabbed_products', 'countdown_deal', 'category_grid', 'category_showcase', 'brick_products', 'special_products', 'recommended_panels', 'trust', 'blog', 'product_spotlight', 'stats_counter', 'testimonials', 'faq_accordion' ), true ) ) {
 		return 'محصول و دسته‌بندی';
 	}
 	return 'محتوای تکمیلی';
@@ -244,6 +244,15 @@ function jluxe_visual_builder_section_group( string $type ): string {
 
 function jluxe_visual_builder_section_icon( string $type ): string {
 	$icons = array(
+		'promo_card' => 'cover-image',
+		'icon_box' => 'star-filled',
+		'divider' => 'minus',
+		'faq_accordion' => 'editor-help',
+		'video_embed' => 'video-alt3',
+		'stats_counter' => 'chart-bar',
+		'testimonials' => 'format-quote',
+		'promo_strip' => 'megaphone',
+		'product_spotlight' => 'products',
 		'hero'               => 'format-image',
 		'stories'            => 'format-gallery',
 		'product_grid'       => 'grid-view',

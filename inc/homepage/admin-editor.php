@@ -888,6 +888,18 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					<?php
 					break;
 
+				case 'promo_card':
+				case 'icon_box':
+				case 'divider':
+				case 'faq_accordion':
+				case 'video_embed':
+				case 'stats_counter':
+				case 'testimonials':
+				case 'promo_strip':
+				case 'product_spotlight':
+					jluxe_render_builder_block_admin_fields( $name, $section, $type );
+					break;
+
 				case 'heading':
 					jluxe_hb_field_text( $name, 'eyebrow', 'برچسب کوچک بالای تیتر', $section['eyebrow'] ?? '' );
 					jluxe_hb_field_text( $name, 'title', 'متن تیتر', $section['title'] ?? '' );

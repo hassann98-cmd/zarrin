@@ -450,6 +450,35 @@ function jluxe_get_homepage_layout_presets_catalog(): array {
 				),
 			),
 		),
+		'modern_editorial_blocks' => array(
+			'id' => 'modern_editorial_blocks', 'label' => 'ادیتوریال مدرن — کمپین و اعتماد', 'badge' => 'صفحه‌ساز فاز ۳', 'audience' => 'چیدمان مجله‌ای با کمپین تصویری، مزیت‌های فروشگاه و پرسش‌های پرتکرار.',
+			'description' => 'کانتینر دو ستونه برای کارت کمپین و مزیت‌ها، نوار پیشنهاد کد تخفیف و FAQ قابل‌ویرایش.',
+			'preview' => array( array('kind'=>'hero','label'=>'کارت تصویری کمپین'), array('kind'=>'trust','label'=>'مزیت‌های فروشگاه'), array('kind'=>'cta','label'=>'نوار تخفیف'), array('kind'=>'faq','label'=>'پرسش‌های متداول') ),
+			'homepage' => array( 'mobile_category_swipe_hint_enabled'=>true, 'sections'=>array(
+				array('id'=>'jbb-editorial-row','type'=>'container','enabled'=>true,'columns'=>2,'column_ratios'=>'60,40','mobile_columns'=>1,'gap'=>20,'max_width'=>1320,'children'=>array(
+					array('id'=>'jbb-editorial-promo','type'=>'promo_card','enabled'=>true,'title'=>'خانه‌ای برای لحظه‌های خوب','description'=>'کالکشن‌های تازه را کشف کنید.','badge'=>'انتخاب سردبیر','button'=>'مشاهدهٔ محصولات','url'=>'/shop/','aspect'=>'4/3','radius'=>24,'overlay_color'=>'#17211D','overlay_opacity'=>50,'content_position'=>'start','zoom'=>true),
+					array('id'=>'jbb-editorial-benefit','type'=>'icon_box','enabled'=>true,'icon'=>'delivery','title'=>'ارسال مطمئن','description'=>'سفارش شما با بسته‌بندی ایمن به دستتان می‌رسد.','icon_color'=>'#356354','layout'=>'top'),
+				)),
+				array('id'=>'jbb-editorial-strip','type'=>'promo_strip','enabled'=>true,'title'=>'هدیهٔ خرید شما','description'=>'از کد خوش‌آمدگویی استفاده کنید.','coupon'=>'WELCOME10','button'=>'خرید کنید','url'=>'/shop/','icon'=>'spark','background_color'=>'#356354','background_end_color'=>'#688E72','accent_color'=>'#FFFFFF'),
+				array('id'=>'jbb-editorial-faq','type'=>'faq_accordion','enabled'=>true,'title'=>'پرسش‌های متداول','style'=>'line','first_open'=>false,'schema'=>false,'items'=>array(array('question'=>'چطور سفارش را پیگیری کنم؟','answer'=>'از حساب کاربری و بخش سفارش‌ها می‌توانید وضعیت را ببینید.'),array('question'=>'آیا امکان تعویض کالا وجود دارد؟','answer'=>'شرایط مرجوعی و تعویض در صفحهٔ راهنمای خرید درج شده است.'))),
+			)),
+		),
+		'modern_storefront' => array(
+			'id' => 'modern_storefront', 'label' => 'فروشگاه مدرن — شاخص و پاسخ‌گو', 'badge' => 'مناسب موبایل', 'audience' => 'ترکیب محصول شاخص، نوار اطلاع‌رسانی و پشتیبانی بصری.',
+			'description' => 'کارت محصول منتخب، سه دلیل خرید از فروشگاه، نوار کد تخفیف و FAQ؛ بدون تصویر ساختگی یا محصول شناسه‌دار از پیش تعیین‌شده.',
+			'preview' => array( array('kind'=>'carousel','label'=>'محصول شاخص'), array('kind'=>'trust','label'=>'مزایای خرید'), array('kind'=>'cta','label'=>'کد تخفیف'), array('kind'=>'faq','label'=>'پرسش‌های پرتکرار') ),
+			'homepage' => array( 'mobile_category_swipe_hint_enabled'=>true, 'sections'=>array(
+				array('id'=>'jbb-store-product','type'=>'product_spotlight','enabled'=>false,'product_id'=>0,'layout'=>'split','badge'=>'محصول منتخب','description'=>'یک محصول را از تنظیمات این سکشن انتخاب کنید.'),
+				array('id'=>'jbb-store-promo','type'=>'promo_card','enabled'=>true,'title'=>'برای خانه‌تان انتخابی ماندگار','description'=>'محصولات منتخب برای زندگی روزمره.','badge'=>'پیشنهاد ویژه','button'=>'همین حالا ببینید','url'=>'/shop/','aspect'=>'16/9','radius'=>24,'overlay_color'=>'#17211D','overlay_opacity'=>46,'content_position'=>'start','zoom'=>true),
+				array('id'=>'jbb-store-benefits','type'=>'container','enabled'=>true,'columns'=>3,'column_ratios'=>'33.3,33.3,33.3','mobile_columns'=>1,'gap'=>16,'max_width'=>1320,'children'=>array(
+					array('id'=>'jbb-store-icon-1','type'=>'icon_box','enabled'=>true,'icon'=>'shield','title'=>'خرید امن','description'=>'پرداخت مطمئن و پشتیبانی در دسترس.','icon_color'=>'#27466B'),
+					array('id'=>'jbb-store-icon-2','type'=>'icon_box','enabled'=>true,'icon'=>'delivery','title'=>'ارسال سریع','description'=>'ارسال شفاف و قابل پیگیری.','icon_color'=>'#27466B'),
+					array('id'=>'jbb-store-icon-3','type'=>'icon_box','enabled'=>true,'icon'=>'heart','title'=>'انتخاب باکیفیت','description'=>'کالاهای کاربردی و منتخب برای خانه.','icon_color'=>'#27466B'),
+				)),
+				array('id'=>'jbb-store-strip','type'=>'promo_strip','enabled'=>true,'title'=>'تخفیف خرید اول','description'=>'کد را هنگام تسویه وارد کنید.','coupon'=>'FIRST10','button'=>'شروع خرید','url'=>'/shop/','icon'=>'spark','background_color'=>'#27466B','background_end_color'=>'#4779A7','accent_color'=>'#FFFFFF'),
+				array('id'=>'jbb-store-faq','type'=>'faq_accordion','enabled'=>true,'title'=>'پاسخ پرسش‌های شما','style'=>'card','first_open'=>true,'schema'=>false,'items'=>array(array('question'=>'هزینه ارسال چگونه محاسبه می‌شود؟','answer'=>'هزینه در صفحهٔ تسویه‌حساب و بر اساس نشانی نمایش داده می‌شود.'),array('question'=>'چطور با پشتیبانی تماس بگیرم؟','answer'=>'از صفحهٔ تماس با ما راه‌های ارتباطی به‌روز را ببینید.'))),
+			)),
+		),
 	);
 }
 

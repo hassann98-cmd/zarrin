@@ -4713,9 +4713,9 @@ ob_start();
 jluxe_render_homepage_cta( array( 'title' => '<script>no</script>', 'content' => '<img src=x>', 'button_label' => '<b>متن</b>', 'button_url' => 'https://shop.test/' ) );
 $r362_escaped_cta_html = (string) ob_get_clean();
 check(
-	27 === count( $r362_homepage_types ) &&
-	27 === count( $r362_visual_builder_types ) &&
-	array( 'container', 'hero', 'stories', 'product_grid', 'tabbed_products', 'countdown_deal', 'category_grid', 'category_showcase', 'brand_marquee', 'brand_video_campaigns', 'cta', 'banner', 'banner_two', 'banner_three', 'banner_slider', 'brick_products', 'special_products', 'banner_collage', 'recommended_panels', 'trust', 'blog', 'text', 'heading', 'image', 'button', 'html', 'spacer' ) === $r362_homepage_types &&
+	36 === count( $r362_homepage_types ) &&
+	36 === count( $r362_visual_builder_types ) &&
+	array( 'promo_card', 'icon_box', 'divider', 'faq_accordion', 'video_embed', 'stats_counter', 'testimonials', 'promo_strip', 'product_spotlight', 'container', 'hero', 'stories', 'product_grid', 'tabbed_products', 'countdown_deal', 'category_grid', 'category_showcase', 'brand_marquee', 'brand_video_campaigns', 'cta', 'banner', 'banner_two', 'banner_three', 'banner_slider', 'brick_products', 'special_products', 'banner_collage', 'recommended_panels', 'trust', 'blog', 'text', 'heading', 'image', 'button', 'html', 'spacer' ) === $r362_homepage_types &&
 	$r362_homepage_types === $r362_visual_builder_types &&
 	! in_array( 'cta', $r362_default_home_types, true ) &&
 	'cta' === ( $r362_builder_sanitized['sections'][0]['type'] ?? '' ) &&
@@ -15239,5 +15239,39 @@ $GLOBALS['wc_orders_result'] = array( $r109_notice_pending, $r109_notice_failed,
 try { jluxe_pending_global_notice_ajax(); check( false, 'R109 private notice response expected' ); } catch ( JsonReply $reply ) { $r109_query = $GLOBALS['wc_order_queries'][count( $GLOBALS['wc_order_queries'] ) - 1]; check( true === $reply->success && true === $reply->data['has_pending'] && 2 === $reply->data['count'] && 42 === $r109_query['customer_id'] && array( 'wc-pending', 'wc-failed' ) === $r109_query['status'] && 10901 === $reply->data['latest']['order_id'] && $reply->data['latest']['expires_timestamp'] > $r109_now && ! empty( $GLOBALS['no_cache'] ), 'R109 private notice counts only owned, active, unexpired orders, returns latest payment/expiry data and forces no-cache headers' ); }
 ob_start(); jluxe_pending_global_notice_mount(); $r109_mount = ob_get_clean();
 check( strpos( $r109_mount, 'data-jluxe-pending-global-notice' ) !== false && strpos( $r109_mount, 'data-ajax-url=' ) !== false && false === strpos( $r109_mount, '10901' ) && false === strpos( $r109_mount, 'customer_id' ), 'R109 cacheable page markup contains only a neutral unpaid-order notice mount point' );
+
+// Phase 3 visual homepage blocks: safe input, render contracts, presets, and conditional assets.
+$phase3_types = array( 'promo_card','icon_box','divider','faq_accordion','video_embed','stats_counter','testimonials','promo_strip','product_spotlight' );
+foreach ( $phase3_types as $phase3_type ) { check( isset( jluxe_homepage_section_types()[ $phase3_type ] ), 'Phase 3 registered section type: ' . $phase3_type ); }
+$phase3_faq = jluxe_sanitize_homepage_section( array( 'type'=>'faq_accordion','title'=>'<script>alert(1)</script>Help','schema'=>'1','items'=>array( array('question'=>'<img src=x onerror=alert(1)>Question','answer'=>'<script>bad()</script>Answer'), array('question'=>'','answer'=>'skip') ) ) );
+check( false === strpos( $phase3_faq['title'], '<script>' ) && false === strpos( $phase3_faq['items'][0]['question'], 'onerror' ) && false === strpos( $phase3_faq['items'][0]['answer'], '<script>' ) && 1 === count( $phase3_faq['items'] ), 'Phase 3 FAQ sanitizer strips XSS and drops incomplete Q/A records' );
+$phase3_aparat = jluxe_sanitize_homepage_section( array( 'type'=>'video_embed','provider'=>'aparat','video_url'=>'https://www.aparat.com/v/AbC123' ) );
+$phase3_bad_video = jluxe_sanitize_homepage_section( array( 'type'=>'video_embed','provider'=>'aparat','video_url'=>'https://attacker.invalid/v/AbC123' ) );
+check( 'https://www.aparat.com/video/video/embed/videohash/AbC123/vt/frame' === $phase3_aparat['video_url'] && '' === $phase3_bad_video['video_url'], 'Phase 3 video sanitizer allowlists Aparat only and canonicalizes its embed URL' );
+$phase3_mp4 = jluxe_sanitize_homepage_section( array( 'type'=>'video_embed','provider'=>'mp4','video_url'=>'javascript:alert(1).mp4' ) );
+check( '' === $phase3_mp4['video_url'], 'Phase 3 MP4 sanitizer rejects non-HTTP video URLs' );
+$phase3_icon = jluxe_sanitize_homepage_section( array( 'type'=>'icon_box','icon_image_id'=>'88','frame'=>'1','icon_svg'=>'<svg onload="alert(1)"><script>x</script><path d="M0 0"/></svg>' ) );
+$phase3_strip = jluxe_sanitize_homepage_section( array( 'type'=>'promo_strip','background_end_color'=>'#abcdef;position:fixed' ) );
+check( 88 === $phase3_icon['icon_image_id'] && true === $phase3_icon['frame'] && function_exists( 'jluxe_sanitize_svg_markup' ), 'Phase 3 icon box persists custom icon media and frame controls while using the SVG sanitizer' );
+check( '' === $phase3_strip['background_end_color'], 'Phase 3 promo strip sanitizer permits only safe gradient endpoint colors' );
+$phase3_counter = jluxe_sanitize_homepage_section( array( 'type'=>'stats_counter','columns'=>99,'items'=>array_fill( 0, 9, array( 'value'=>'<b>99</b>','icon'=>'<script>' ) ) ) );
+check( 6 === count( $phase3_counter['items'] ) && 6 === $phase3_counter['columns'] && '99' === $phase3_counter['items'][0]['value'] && 'spark' === $phase3_counter['items'][0]['icon'], 'Phase 3 stats sanitizer caps items/columns and sanitizes labels and icon keys' );
+$phase3_block_markup = '';
+ob_start(); jluxe_render_homepage_builder_block( $phase3_faq ); $phase3_block_markup = (string) ob_get_clean();
+check( false !== strpos( $phase3_block_markup, '<details' ) && false !== strpos( $phase3_block_markup, 'application/ld+json' ) && false === strpos( $phase3_block_markup, '<script>bad()' ), 'Phase 3 FAQ renders semantic details, safe answers and optional JSON-LD' );
+$phase3_presets = jluxe_get_homepage_layout_presets_catalog();
+foreach ( array( 'modern_editorial_blocks','modern_storefront' ) as $phase3_preset_id ) {
+	$phase3_preset_types = array_column( $phase3_presets[ $phase3_preset_id ]['homepage']['sections'], 'type' );
+	$phase3_nodes = jluxe_builder_flatten( $phase3_presets[ $phase3_preset_id ]['homepage']['sections'] );
+	$phase3_node_types = array_column( $phase3_nodes, 'type' );
+	check( in_array( 'container', $phase3_preset_types, true ) && in_array( 'promo_strip', $phase3_preset_types, true ) && in_array( 'faq_accordion', $phase3_preset_types, true ) && in_array( 'promo_card', $phase3_node_types, true ) && in_array( 'icon_box', $phase3_node_types, true ), 'Phase 3 modern homepage preset health: ' . $phase3_preset_id );
+}
+$phase3_home_settings = jluxe_theme_settings_defaults();
+$phase3_home_settings['homepage']['sections'] = array();
+update_test_settings( $phase3_home_settings ); $GLOBALS['query_kind'] = 'front'; $GLOBALS['styles'] = array(); $GLOBALS['scripts'] = array(); jluxe_enqueue_homepage_assets();
+check( ! isset( $GLOBALS['styles']['jluxe-homepage-builder-blocks'] ) && ! isset( $GLOBALS['scripts']['jluxe-homepage-builder-blocks'] ), 'Phase 3 block CSS/JS is omitted when no enabled block is configured' );
+$phase3_home_settings['homepage']['sections'][] = array( 'type'=>'divider','enabled'=>true ); update_test_settings( $phase3_home_settings ); $GLOBALS['styles'] = array(); $GLOBALS['scripts'] = array(); jluxe_enqueue_homepage_assets();
+check( isset( $GLOBALS['styles']['jluxe-homepage-builder-blocks'] ) && isset( $GLOBALS['scripts']['jluxe-homepage-builder-blocks'] ), 'Phase 3 block CSS/JS is enqueued on the homepage only when an enabled block is present' );
+$GLOBALS['query_kind'] = 'home'; update_test_settings( jluxe_theme_settings_defaults() );
 
 echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

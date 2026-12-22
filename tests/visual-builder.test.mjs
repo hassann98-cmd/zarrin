@@ -64,6 +64,14 @@ test('CTA and visual design controls are patchable through the live preview brid
  assert.match(app, /if \(el\.dataset\.jbSelect\) \{ select\(el\.dataset\.jbSelect, true, true\)/);
 });
 
+test('Phase 3 sections are grouped in the visual library with purpose-built SVGs and attractive insertion defaults', () => {
+ const blocks=['promo_card','icon_box','divider','faq_accordion','video_embed','stats_counter','testimonials','promo_strip','product_spotlight'];
+ for(const type of blocks){assert.match(app,new RegExp(type+':'));assert.match(app,new RegExp("type === '"+type+"'"));}
+ assert.match(app,/چیدمان': \['container','spacer','divider'\]/);
+ assert.match(app,/WELCOME10/);
+ assert.match(app,/۱۲٬۰۰۰/);
+});
+
 test('classic section ratio preset derives the persisted columns field', () => {
  const admin=fs.readFileSync(new URL('../assets/js/theme-settings-admin.js',import.meta.url),'utf8');
  assert.match(admin,/columns = container\.querySelector\('\[name\$=\"\[columns\]\"\]'\)[\s\S]*columns\.value = ratioButton\.dataset\.jbRatio\.split\(','\)\.length/);
@@ -73,7 +81,7 @@ test('editor markup renders every library type with an individual SVG icon inste
  const dom = new JSDOM('<body></body>');
  try {
   const win = dom.window;
-  const typeKeys = ['container','spacer','heading','text','image','button','cta','html','hero','stories','product_grid','tabbed_products','countdown_deal','category_grid','category_showcase','banner','banner_two','banner_three','banner_slider','banner_collage','brand_marquee','brand_video_campaigns','brick_products','special_products','recommended_panels','trust','blog'];
+  const typeKeys = ['container','spacer','heading','text','image','button','cta','html','hero','stories','product_grid','tabbed_products','countdown_deal','category_grid','category_showcase','banner','banner_two','banner_three','banner_slider','banner_collage','brand_marquee','brand_video_campaigns','brick_products','special_products','recommended_panels','trust','blog','promo_card','icon_box','divider','faq_accordion','video_embed','stats_counter','testimonials','promo_strip','product_spotlight'];
   for (const type of typeKeys) assert.match(app, new RegExp(type+':'));
   assert.match(app,/createElementNS\('http:\/\/www\.w3\.org\/2000\/svg','svg'\)/);
  } finally { dom.window.close(); }

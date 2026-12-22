@@ -9,6 +9,15 @@ defined( 'ABSPATH' ) || exit;
  */
 function jluxe_homepage_section_types(): array {
 	return array(
+		'promo_card'          => 'کارت تبلیغاتی تصویری',
+		'icon_box'            => 'باکس آیکون',
+		'divider'             => 'جداکننده',
+		'faq_accordion'       => 'پرسش‌های متداول',
+		'video_embed'         => 'ویدیوی تعبیه‌شده',
+		'stats_counter'       => 'شمارندهٔ آمار',
+		'testimonials'        => 'نظرات مشتریان',
+		'promo_strip'         => 'نوار پیشنهاد ویژه',
+		'product_spotlight'   => 'محصول شاخص',
 		'container'           => 'کانتینر / ستون‌ها',
 		'hero'                => 'اسلایدر هیرو',
 		'stories'             => 'نوار استوری',
@@ -175,12 +184,15 @@ function jluxe_enqueue_homepage_assets(): void {
 	$needs_homepage_script = false;
 	$needs_hero_slider     = false;
 	$needs_cta_styles      = false;
+	$needs_builder_blocks  = false;
+	$builder_block_types   = array( 'promo_card', 'icon_box', 'divider', 'faq_accordion', 'video_embed', 'stats_counter', 'testimonials', 'promo_strip', 'product_spotlight' );
 	foreach ( $sections as $section ) {
 		if ( ! is_array( $section ) || empty( $section['enabled'] ) ) {
 			continue;
 		}
 
 		$type = $section['type'] ?? '';
+		if ( in_array( $type, $builder_block_types, true ) ) { $needs_builder_blocks = true; }
 		if ( 'cta' === $type ) {
 			$needs_cta_styles = true;
 		}
@@ -269,6 +281,13 @@ function jluxe_enqueue_homepage_assets(): void {
 			file_exists( $hero_path ) ? (string) filemtime( $hero_path ) : null,
 			array( 'in_footer' => true, 'strategy' => 'defer' )
 		);
+	}
+
+	if ( $needs_builder_blocks ) {
+		$blocks_css = JLUXE_THEME_DIR . '/assets/css/homepage-builder-blocks.css';
+		$blocks_js = JLUXE_THEME_DIR . '/assets/js/homepage-builder-blocks.js';
+		wp_enqueue_style( 'jluxe-homepage-builder-blocks', JLUXE_THEME_URI . '/assets/css/homepage-builder-blocks.css', array(), file_exists( $blocks_css ) ? (string) filemtime( $blocks_css ) : '1.0.0' );
+		wp_enqueue_script( 'jluxe-homepage-builder-blocks', JLUXE_THEME_URI . '/assets/js/homepage-builder-blocks.js', array(), file_exists( $blocks_js ) ? (string) filemtime( $blocks_js ) : '1.0.0', array( 'in_footer' => true, 'strategy' => 'defer' ) );
 	}
 
 	if ( $needs_cta_styles ) {
@@ -504,6 +523,18 @@ function jluxe_render_homepage_section_content( array $section ): void {
 			jluxe_render_homepage_blog( $section );
 			break;
 
+		case 'promo_card':
+		case 'icon_box':
+		case 'divider':
+		case 'faq_accordion':
+		case 'video_embed':
+		case 'stats_counter':
+		case 'testimonials':
+		case 'promo_strip':
+		case 'product_spotlight':
+			jluxe_render_homepage_builder_block( $section );
+			break;
+
 		case 'cta':
 			jluxe_render_homepage_cta( $section );
 			break;
@@ -639,6 +670,7 @@ function jluxe_enqueue_builder_animations(): void {
 }
 
 require_once __DIR__ . '/homepage/homepage-backup.php';
+require_once __DIR__ . '/homepage/block-admin-fields.php';
 if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
 	require_once __DIR__ . '/homepage/admin-editor.php';
 } else {
@@ -656,4 +688,5 @@ if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
 require_once __DIR__ . '/homepage/sections-products.php';
 require_once __DIR__ . '/homepage/sections-media.php';
 require_once __DIR__ . '/homepage/sections-catalog.php';
+require_once __DIR__ . '/homepage/sections-builder-blocks.php';
 require_once __DIR__ . '/homepage/hooks.php';
