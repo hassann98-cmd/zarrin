@@ -40,7 +40,6 @@ function jluxe_render_product_faq_meta_box( WP_Post $post ): void {
 		.jluxe-faq-bulk-import__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 		#jluxe-faq-bulk-status:empty { display: none; }
 	</style>
-	<p class="description">سوال‌وجواب‌هایی که اینجا می‌بینی همان موارد قابل‌نمایش هستند؛ دادهٔ قدیمی Boom برای شروع بارگذاری شده و تغییرات فقط در override پوسته ذخیره می‌شوند. کلید قدیمی Boom حذف یا بازنویسی نمی‌شود. FAQ نهایی زیرِ «معرفی محصول» نمایش داده می‌شود و برای همان محتوا FAQPage JSON-LD ساخته می‌شود.</p>
 	<div class="jluxe-faq-bulk-import">
 		<p><label for="jluxe-faq-bulk-paste"><strong>ورود یک‌جای سوال‌ها و جواب‌ها</strong></label></p>
 		<p class="description">کل متن را یک‌بار اینجا جای‌گذاری کنید؛ متن‌هایی مثل «**۱. سوال؟** جواب» و قالب پرسش‌وپاسخِ پررنگِ Word پشتیبانی می‌شوند. تیترهایی مثل «سوالات متداول خریداران» به‌عنوان سوال ثبت نمی‌شوند. بعد از تشخیص، برای جایگزینی یا افزودن به فهرست فعلی یکی از دکمه‌ها را بزنید.</p>

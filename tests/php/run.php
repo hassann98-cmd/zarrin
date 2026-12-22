@@ -12252,18 +12252,15 @@ check(
 	false !== strpos( $r272_editor_html, 'name="jluxe_product_specs[0][title]"' ) &&
 	false !== strpos( $r272_editor_html, 'name="jluxe_product_specs[0][items][0][label]"' ) &&
 	false !== strpos( $r272_editor_html, 'value="استیل ضدزنگ"' ) &&
-	false !== strpos( $r272_editor_html, 'متای اصلی Boom را دست‌نخورده نگه می‌دارد' ) &&
 	false !== strpos( $r272_editor_html, 'jluxe_product_specs_restore_boom' ),
-	'R272 specification editor preloads the legacy Boom groups and provides a separate override/reset control'
+	'R272 specification editor preloads legacy Boom groups and keeps the separate override/reset control'
 );
 check(
-	false !== strpos( $r272_editor_html, 'Google Sheets' ) &&
-	false !== strpos( $r272_editor_html, 'کادر «عنوان گروه»' ) &&
-	false !== strpos( $r272_editor_html, 'ردیف تک‌خانهٔ اول' ) &&
-	false !== strpos( $r272_editor_html, 'فقط متن سلول‌ها وارد می‌شود' ) &&
-	false !== strpos( $r272_editor_html, 'PropertyValue' ) &&
-	false !== strpos( $r272_editor_html, 'بلوک بومی «جدول» WordPress' ),
-	'R323 specification editor explains one-paste group import and the structured SEO-friendly route for descriptions'
+	false === strpos( $r272_editor_html, 'Google Sheets' ) &&
+	false === strpos( $r272_editor_html, 'متای اصلی Boom را دست‌نخورده نگه می‌دارد' ) &&
+	false === strpos( $r272_editor_html, 'PropertyValue' ) &&
+	false === strpos( $r272_editor_html, 'بلوک بومی «جدول» WordPress' ),
+	'R323 specification editor omits the long instructional descriptions to keep the product screen uncluttered'
 );
 check(
 	false !== strpos( $r272_editor_html, 'data-jluxe-spec-move-row="up"' ) &&
@@ -12706,11 +12703,15 @@ check(
 	false !== strpos( $r273_editor_html, 'value="پرسش Boom؟"' ) &&
 	false !== strpos( $r273_editor_html, 'value="پرسش قبلی پوسته؟"' ) &&
 	false !== strpos( $r273_editor_html, 'jluxe_product_faq_restore_boom' ) &&
-	false !== strpos( $r273_editor_html, 'FAQPage JSON-LD' ) &&
 	false !== strpos( $r273_editor_html, 'id="jluxe-faq-bulk-paste"' ) &&
 	false !== strpos( $r273_editor_html, 'id="jluxe-faq-import-replace"' ) &&
 	false !== strpos( $r273_editor_html, 'id="jluxe-faq-import-append"' ),
 	'R273/R324 FAQ editor preloads existing content, offers safe replace/append bulk-paste controls, and retains the reset control'
+);
+check(
+	false === strpos( $r273_editor_html, 'سوال‌وجواب‌هایی که اینجا می‌بینی' ) &&
+	false === strpos( $r273_editor_html, 'FAQ نهایی زیرِ «معرفی محصول»' ),
+	'R273 FAQ editor omits the long explanatory description'
 );
 $r273_previous_post = $_POST;
 $r273_previous_nonce = $GLOBALS['valid_wp_nonce'] ?? null;
