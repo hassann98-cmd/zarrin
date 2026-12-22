@@ -952,7 +952,9 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				<?php
 				jluxe_hb_field_select( $name . '[design]', 'surface_tone', 'سطح پس‌زمینه', $design['surface_tone'], array( 'transparent' => 'شفاف', 'soft' => 'ملایم', 'card' => 'کارت برجسته', 'tinted' => 'رنگی لطیف' ) );
 				jluxe_hb_field_select( $name . '[design]', 'background_type', 'نوع پس‌زمینه', $design['background_type'], array( 'solid' => 'رنگ ساده', 'gradient' => 'گرادیان', 'image' => 'تصویر' ) );
+				echo '<div class="jvb-solid-controls" data-jb-background-panel="solid">';
 				jluxe_hb_field_color_alpha( $name . '[design]', 'background', 'رنگ پس‌زمینه', $design['background'] );
+				echo '</div>';
 				echo '<div class="jvb-gradient-controls" data-jb-background-panel="gradient">';
 				jluxe_hb_field_color_alpha( $name . '[design]', 'gradient_start', 'رنگ شروع گرادیان', $design['gradient_start'] );
 				jluxe_hb_field_color_alpha( $name . '[design]', 'gradient_end', 'رنگ پایان گرادیان', $design['gradient_end'] );
@@ -963,9 +965,11 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				echo '<div class="jvb-image-controls" data-jb-background-panel="image">';
 				$image_id = absint( $design['background_image_id'] );
 				$image_src = $image_id && function_exists( 'wp_get_attachment_image_url' ) ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : '';
+				$image_url = $image_id && function_exists( 'wp_get_attachment_image_url' ) ? wp_get_attachment_image_url( $image_id, 'full' ) : '';
+				$image_url = is_string( $image_url ) && '' !== $image_url ? $image_url : $design['background_image'];
 				printf( '<input type="hidden" name="%s[background_image_id]" value="%d" data-jb-background-id />', esc_attr( $name . '[design]' ), $image_id );
-				printf( '<input type="hidden" name="%s[background_image]" value="%s" data-jb-background-url />', esc_attr( $name . '[design]' ), esc_attr( $design['background_image'] ) );
-				printf( '<button type="button" class="button" data-jb-background-media>انتخاب تصویر پس‌زمینه از رسانه</button><img data-jb-background-thumb src="%s" alt=""%s />', esc_url( is_string( $image_src ) ? $image_src : '' ), $image_src ? '' : ' hidden' );
+				printf( '<input type="hidden" name="%s[background_image]" value="%s" data-jb-background-url />', esc_attr( $name . '[design]' ), esc_attr( $image_url ) );
+				printf( '<button type="button" class="button" data-jb-background-media>انتخاب تصویر پس‌زمینه از رسانه</button> <button type="button" class="button" data-jb-background-clear>حذف تصویر</button><img data-jb-background-thumb src="%s" alt=""%s />', esc_url( is_string( $image_src ) ? $image_src : '' ), $image_src ? '' : ' hidden' );
 				jluxe_hb_field_select( $name . '[design]', 'background_size', 'اندازه تصویر', $design['background_size'], array( 'cover' => 'پوشش کامل', 'contain' => 'نمایش کامل' ) );
 				jluxe_hb_field_select( $name . '[design]', 'background_position', 'موقعیت تصویر', $design['background_position'], array( 'center' => 'وسط', 'top' => 'بالا', 'bottom' => 'پایین' ) );
 				jluxe_hb_field_color_alpha( $name . '[design]', 'overlay_color', 'رنگ لایه روی تصویر', $design['overlay_color'] );
@@ -982,6 +986,10 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				foreach ( array( 'top_right' => 'بالا-راست', 'top_left' => 'بالا-چپ', 'bottom_right' => 'پایین-راست', 'bottom_left' => 'پایین-چپ' ) as $corner => $caption ) { jluxe_hb_field_range( $name . '[design]', 'radius_sides][' . $corner, $caption, $design['radius_sides'][ $corner ], 0, 100, 1, 'px' ); }
 				echo '</div></fieldset>';
 				jluxe_hb_field_select( $name, 'section_shadow', 'سایهٔ مستقل بخش', $section_shadow, $shadow_options );
+				if ( ! in_array( $type, array( 'heading', 'text', 'button' ), true ) ) {
+					jluxe_hb_field_range( $name . '[design]', 'font_size', 'اندازه فونت بخش', $design['font_size'], 0, 64, 1, 'px' );
+					jluxe_hb_field_select( $name . '[design]', 'font_weight', 'وزن فونت بخش', (string) $design['font_weight'], array( '0' => 'پیش‌فرض پوسته', '400' => '۴۰۰', '500' => '۵۰۰', '600' => '۶۰۰', '700' => '۷۰۰', '800' => '۸۰۰', '900' => '۹۰۰' ) );
+				}
 				if ( 'heading' === $type ) {
 					jluxe_hb_field_range( $name, 'font_size', 'اندازه تیتر دسکتاپ', $section['font_size'] ?? 0, 0, 64, 1, 'px' );
 					jluxe_hb_field_range( $name, 'font_size_mobile', 'اندازه تیتر موبایل', $section['font_size_mobile'] ?? 0, 0, 64, 1, 'px' );

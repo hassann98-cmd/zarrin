@@ -111,11 +111,12 @@ function jluxe_render_homepage_sections(): void {
 	@media(prefers-reduced-motion:reduce){.jvb-entering{animation:none!important}}
 	.jluxe-designed-section{box-sizing:border-box;}
 	.jluxe-designed-section.jluxe-design-custom-padding{padding:var(--jvb-padding-desktop-top,0) var(--jvb-padding-desktop-right,0) var(--jvb-padding-desktop-bottom,0) var(--jvb-padding-desktop-left,0)}
-	.jluxe-designed-section.jluxe-design-custom-margin{margin:var(--jvb-margin-desktop-top,0) var(--jvb-margin-desktop-right,0) var(--jvb-margin-desktop-bottom,0) var(--jvb-margin-desktop-left,0)}
-	@media(min-width:768px) and (max-width:1023.98px){.jluxe-designed-section.jluxe-design-custom-padding{padding:var(--jvb-padding-tablet-top,0) var(--jvb-padding-tablet-right,0) var(--jvb-padding-tablet-bottom,0) var(--jvb-padding-tablet-left,0)}.jluxe-designed-section.jluxe-design-custom-margin{margin:var(--jvb-margin-tablet-top,0) var(--jvb-margin-tablet-right,0) var(--jvb-margin-tablet-bottom,0) var(--jvb-margin-tablet-left,0)}}
-	@media(max-width:767.98px){.jluxe-designed-section.jluxe-design-custom-padding{padding:var(--jvb-padding-mobile-top,0) var(--jvb-padding-mobile-right,0) var(--jvb-padding-mobile-bottom,0) var(--jvb-padding-mobile-left,0)}.jluxe-designed-section.jluxe-design-custom-margin{margin:var(--jvb-margin-mobile-top,0) var(--jvb-margin-mobile-right,0) var(--jvb-margin-mobile-bottom,0) var(--jvb-margin-mobile-left,0)}.jluxe-design-hide-mobile{display:none!important}}
+	.jluxe-designed-section.jluxe-design-custom-margin{margin-top:var(--jvb-margin-desktop-top,0);margin-right:var(--jvb-margin-desktop-right,auto);margin-bottom:var(--jvb-margin-desktop-bottom,0);margin-left:var(--jvb-margin-desktop-left,auto)}
+	@media(min-width:768px) and (max-width:1023.98px){.jluxe-designed-section.jluxe-design-custom-padding{padding:var(--jvb-padding-tablet-top,0) var(--jvb-padding-tablet-right,0) var(--jvb-padding-tablet-bottom,0) var(--jvb-padding-tablet-left,0)}.jluxe-designed-section.jluxe-design-custom-margin{margin-top:var(--jvb-margin-tablet-top,0);margin-right:var(--jvb-margin-tablet-right,auto);margin-bottom:var(--jvb-margin-tablet-bottom,0);margin-left:var(--jvb-margin-tablet-left,auto)}}
+	@media(max-width:767.98px){.jluxe-designed-section.jluxe-design-custom-padding{padding:var(--jvb-padding-mobile-top,0) var(--jvb-padding-mobile-right,0) var(--jvb-padding-mobile-bottom,0) var(--jvb-padding-mobile-left,0)}.jluxe-designed-section.jluxe-design-custom-margin{margin-top:var(--jvb-margin-mobile-top,0);margin-right:var(--jvb-margin-mobile-right,auto);margin-bottom:var(--jvb-margin-mobile-bottom,0);margin-left:var(--jvb-margin-mobile-left,auto)}.jluxe-design-hide-mobile{display:none!important}}
 	@media(min-width:1024px){.jluxe-design-hide-desktop{display:none!important}}
-	.jluxe-home-section h2:not(.text-white){color:hsl(var(--foreground));}
+	:where(.jluxe-home-section) h2:not(.text-white){color:hsl(var(--foreground));}
+	.jluxe-designed-section[style*="--jvb-heading-color"] :is(h1,h2,h3,h4,h5,h6){color:var(--jvb-heading-color);}
 	.jluxe-home-section .jluxe-home-card,.jluxe-home-section .jluxe-home-panel{transition:transform .24s cubic-bezier(.2,.7,.2,1),box-shadow .24s ease,border-color .24s ease;}
 	.jluxe-home-section .jluxe-home-card:hover,.jluxe-home-section .jluxe-home-panel:hover{transform:translateY(-2px);}
 	.jluxe-home-section .jluxe-home-media{transition:transform .42s cubic-bezier(.2,.7,.2,1),filter .25s ease;}
@@ -401,7 +402,8 @@ function jluxe_render_homepage_section_styled( array $section ): void {
 	foreach ( array( 'desktop', 'tablet', 'mobile' ) as $device ) {
 		foreach ( array( 'top', 'right', 'bottom', 'left' ) as $side ) {
 			$style .= '--jvb-padding-' . $device . '-' . $side . ':' . $d[ 'padding_' . $device ][ $side ] . 'px;';
-			$style .= '--jvb-margin-' . $device . '-' . $side . ':' . $d[ 'margin_' . $device ][ $side ] . 'px;';
+			$margin_value = $d[ 'margin_' . $device ][ $side ];
+			$style .= '--jvb-margin-' . $device . '-' . $side . ':' . ( in_array( $side, array( 'right', 'left' ), true ) && 0 === $margin_value ? 'auto' : $margin_value . 'px' ) . ';';
 		}
 	}
 	foreach ( $d['radius_sides'] as $corner => $value ) { $style .= '--jvb-radius-' . str_replace( '_', '-', $corner ) . ':' . $value . 'px;'; }

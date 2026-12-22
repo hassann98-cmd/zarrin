@@ -1747,3 +1747,18 @@
 	background: #3b0764;
 	color: #f5d0fe;
 }
+
+/* Classic homepage builder design controls are also used without Builder 2. */
+.jluxe-hb-section .jvb-color-field,.jluxe-hb-section .jvb-spacing,.jluxe-hb-section .jvb-corners{box-sizing:border-box;max-width:100%;margin:12px 0;padding:12px;border:1px solid #dbe3ec;border-radius:10px;background:#fff}
+.jluxe-hb-section .jvb-color-field legend,.jluxe-hb-section .jvb-spacing legend,.jluxe-hb-section .jvb-corners legend{padding:0 5px;font-weight:700}
+.jluxe-hb-section .jvb-color-field__controls,.jluxe-hb-section .jvb-color-field__tools,.jluxe-hb-section .jvb-spacing__toolbar,.jluxe-hb-section .jvb-gradient-presets{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.jluxe-hb-section .jvb-color-field__controls{justify-content:space-between}.jluxe-hb-section .jvb-color-field__controls label{display:flex;align-items:center;gap:8px}
+.jluxe-hb-section .jvb-color-field input[type=color]{width:42px;height:34px;padding:2px;border:1px solid #cbd5e1;border-radius:7px}
+.jluxe-hb-section .jvb-color-field input[type=range],.jluxe-hb-section .jvb-range-field input[type=range]{width:min(100%,360px);accent-color:var(--jluxe-admin-primary,#0f766e)}
+.jluxe-hb-section .jvb-color-field output,.jluxe-hb-section .jvb-range-field output{display:inline-block;min-width:3.5em;color:#475569;font-variant-numeric:tabular-nums}
+.jluxe-hb-section .jvb-color-field__tools{margin-top:9px}.jluxe-hb-section .jvb-color-swatch{width:28px;height:28px;padding:0;border:2px solid #fff;border-radius:50%;background:var(--jvb-swatch,#fff);box-shadow:0 0 0 1px #cbd5e1;cursor:pointer}
+.jluxe-hb-section [data-jb-background-panel][hidden],.jluxe-hb-section .jvb-spacing__device[hidden]{display:none!important}
+.jluxe-hb-section .jvb-image-controls img[data-jb-background-thumb]{display:block;max-width:100%;max-height:110px;margin:8px 0;object-fit:cover;border-radius:8px}
+.jluxe-hb-section .jvb-spacing__grid,.jluxe-hb-section .jvb-corners__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+.jluxe-hb-section .jvb-spacing__grid p,.jluxe-hb-section .jvb-corners__grid p{margin:5px 0}.jluxe-hb-section .jvb-spacing__grid input{max-width:100%}
+.jluxe-hb-section .jvb-range-field{margin:12px 0}.jluxe-hb-section .jvb-richtext-toolbar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.jluxe-hb-section .jvb-richtext-field textarea{width:100%;min-height:110px}

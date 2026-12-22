@@ -104,6 +104,7 @@ function jluxe_upload_overwrite_click_guard(): void {
 	    var link = getOverwriteLink(event);
 	    if (!link) return;
 	    if (link.getAttribute('data-jluxe-overwrite-locked') === 'true') {
+	      if (event.detail === 0 && link.getAttribute('data-jluxe-keyboard-click-pending') === 'true') { link.removeAttribute('data-jluxe-keyboard-click-pending'); return; }
 	      event.preventDefault(); event.stopImmediatePropagation(); return;
 	    }
 	    lock(link);
@@ -123,6 +124,8 @@ function jluxe_upload_overwrite_click_guard(): void {
 	    if (link.getAttribute('data-jluxe-overwrite-locked') === 'true') {
 	      event.preventDefault(); event.stopImmediatePropagation(); return;
 	    }
+	    lock(link);
+	    link.setAttribute('data-jluxe-keyboard-click-pending', 'true');
 	  }, true);
 	})();
 	</script>
@@ -278,11 +281,24 @@ function jluxe_set_theme_upload_replay_notice( int $user_id, int $package_id, st
 	);
 }
 
+/** Detect browser background-navigation requests that must never run an overwrite GET. */
+function jluxe_is_theme_upload_prefetch_request(): bool {
+	foreach ( array( 'HTTP_SEC_PURPOSE', 'HTTP_PURPOSE', 'HTTP_X_MOZ' ) as $header ) {
+		$value = $_SERVER[ $header ] ?? '';
+		if ( is_scalar( $value ) && preg_match( '/(?:prefetch|prerender)/i', (string) $value ) ) return true;
+	}
+	return false;
+}
+
 /**
- * Stop stale or concurrent uploaded-theme requests before core constructs
- * File_Upload_Upgrader, which otherwise dies when the ZIP attachment vanished.
+ * Stop stale, concurrent, or browser-prefetched uploaded-theme requests before
+ * core constructs File_Upload_Upgrader, which otherwise dies when the ZIP attachment vanished.
  */
 function jluxe_redirect_completed_theme_upload_replay(): void {
+	if ( jluxe_is_theme_upload_prefetch_request() && 'upload-theme' === ( $_GET['action'] ?? '' ) && ! empty( $_GET['overwrite'] ) ) {
+		status_header( 403 );
+		exit;
+	}
 	if (
 		'upload-theme' !== ( $_GET['action'] ?? '' ) ||
 		! empty( $_FILES['themezip']['name'] ) ||
@@ -411,7 +427,7 @@ function jluxe_theme_upload_replay_admin_notice(): void {
 	}
 
 	if ( 'completed' === $requested_status ) {
-		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'پوسته قبلاً با موفقیت جایگزین شده بود؛ درخواست تکراری نادیده گرفته شد.', 'jluxe' ) . '</p></div>';
+		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'پوسته با موفقیت نصب و جایگزین شد (درخواست تکراری مرورگر به‌صورت خودکار مهار شد).', 'jluxe' ) . '</p></div>';
 	} elseif ( 'in_progress' === $requested_status ) {
 		echo '<div class="notice notice-info is-dismissible"><p>' . esc_html__( 'درخواست جایگزینی این فایل در حال پردازش است؛ درخواست تکراری اجرا نشد. وضعیت پوسته را در همین صفحه بررسی کنید.', 'jluxe' ) . '</p></div>';
 	} else {

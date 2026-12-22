@@ -13521,6 +13521,21 @@ $jb_rich_markup = $jb_rich_controls->success ? $jb_rich_controls->data['html'] :
 check( false !== strpos( $jb_rich_markup, 'data-jb-color-clear' ) && substr_count( $jb_rich_markup, 'data-jb-color-swatch=' ) >= 4, 'Builder2 color fields expose a clear action and four palette swatches' );
 check( false !== strpos( $jb_rich_markup, 'data-jb-spacing-device="mobile"' ) && false !== strpos( $jb_rich_markup, 'data-jb-spacing-link' ) && false !== strpos( $jb_rich_markup, 'data-jb-spacing-value' ), 'Builder2 responsive spacing uses device switching and linked four-direction fields' );
 check( false !== strpos( $jb_rich_markup, 'data-jb-richtext-command="bold"' ) && false !== strpos( $jb_rich_markup, 'data-jb-richtext-command="italic"' ) && false !== strpos( $jb_rich_markup, 'data-jb-richtext-command="link"' ) && false !== strpos( $jb_rich_markup, 'data-jb-richtext-command="list"' ), 'Builder2 rich-text field renders all four formatting toolbar controls' );
+$jb_old_attachment_urls = $GLOBALS['attachment_image_urls'] ?? array();
+$jb_old_attachment_images = $GLOBALS['attachment_images'] ?? array();
+$GLOBALS['attachment_images'][88002] = true;
+$GLOBALS['attachment_image_urls'][88002] = array( 'thumbnail' => 'https://shop.test/thumb.jpg', 'full' => 'https://shop.test/full-background.jpg' );
+ob_start();
+jluxe_render_homepage_section_editor( 0, array( 'type' => 'product_grid', 'design_enabled' => true, 'design' => array( 'background_type' => 'image', 'background_image_id' => 88002, 'background_image' => '' ) ), jluxe_homepage_section_types() );
+$jb_classic_controls_markup = (string) ob_get_clean();
+$jb_homepage_style_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-homepage.php' );
+$jb_route_home_source = (string) file_get_contents( ABSPATH . 'src/styles/route-home.css' );
+check( false !== strpos( $jb_classic_controls_markup, 'data-jb-background-panel="solid"' ) && false !== strpos( $jb_classic_controls_markup, 'data-jb-background-clear' ), 'Classic homepage controls separate solid/image panels and expose image removal' );
+check( false !== strpos( $jb_classic_controls_markup, 'https://shop.test/full-background.jpg' ), 'Classic homepage controls restore the full-size URL for a saved attachment id' );
+check( false !== strpos( $jb_classic_controls_markup, 'homepage[sections][0][design][font_size]' ) && false !== strpos( $jb_classic_controls_markup, 'homepage[sections][0][design][font_weight]' ), 'Generic classic sections expose design font-size and weight fields' );
+check( false !== strpos( $jb_homepage_style_source, ':where(.jluxe-home-section) h2:not(.text-white)' ) && false !== strpos( $jb_homepage_style_source, '.jluxe-designed-section[style*="--jvb-heading-color"] :is(h1,h2,h3,h4,h5,h6)' ) && false !== strpos( $jb_homepage_style_source, 'margin-right:var(--jvb-margin-desktop-right,auto)' ) && false !== strpos( $jb_route_home_source, 'margin-right: var(--jvb-margin-desktop-right, auto)' ), 'Section heading color wins over generic headings and custom margins retain centered horizontal edges' );
+$GLOBALS['attachment_image_urls'] = $jb_old_attachment_urls;
+$GLOBALS['attachment_images'] = $jb_old_attachment_images;
 foreach ( jluxe_visual_builder_section_types() as $jb_type => $jb_label ) {
  $_POST = array( 'nonce' => 'test', 'operation' => 'inspect', 'document' => wp_json_encode( array( 'sections' => array( array( 'id' => 'inspect-' . $jb_type, 'type' => $jb_type, 'enabled' => true, 'children' => array() ) ) ) ) );
  $jb_inspected = json_call( 'jluxe_builder2_ajax' );
@@ -14068,12 +14083,22 @@ $overwrite_replay_old_get = $_GET;
 $overwrite_replay_old_post = $_POST;
 $overwrite_replay_old_request = $_REQUEST;
 $overwrite_replay_old_files = $_FILES;
+$overwrite_replay_old_server = $_SERVER;
 $overwrite_replay_old_user = $GLOBALS['authenticated_user'] ?? null;
 $overwrite_replay_old_nonce = $GLOBALS['valid_wp_nonce'] ?? null;
 $overwrite_replay_old_transients = $GLOBALS['transients'] ?? array();
 $overwrite_replay_old_posts = $GLOBALS['posts'] ?? array();
 $overwrite_replay_old_options = $GLOBALS['options'] ?? array();
 $overwrite_replay_old_autoload = $GLOBALS['option_autoload'] ?? array();
+foreach ( array( 'HTTP_SEC_PURPOSE', 'HTTP_PURPOSE', 'HTTP_X_MOZ' ) as $overwrite_prefetch_header ) {
+	foreach ( array( 'PrEfEtCh', 'PrErEnDeR' ) as $overwrite_prefetch_value ) {
+		$_SERVER = array( $overwrite_prefetch_header => $overwrite_prefetch_value );
+		check( jluxe_is_theme_upload_prefetch_request(), 'R595 rejects ' . strtolower( $overwrite_prefetch_value ) . ' from ' . $overwrite_prefetch_header );
+	}
+}
+$_SERVER = array( 'HTTP_SEC_PURPOSE' => 'navigate', 'HTTP_PURPOSE' => 'preview' );
+check( ! jluxe_is_theme_upload_prefetch_request(), 'R595 permits ordinary browser navigation purposes' );
+$_SERVER = $overwrite_replay_old_server;
 $overwrite_replay_user_id = 7701;
 $overwrite_replay_package_id = 88021;
 $overwrite_replay_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_package_id );
@@ -14223,7 +14248,7 @@ ob_start();
 jluxe_theme_upload_replay_admin_notice();
 $overwrite_valid_notice = (string) ob_get_clean();
 check(
-	false !== strpos( $overwrite_valid_notice, 'درخواست تکراری نادیده گرفته شد' ),
+	false !== strpos( $overwrite_valid_notice, 'پوسته با موفقیت نصب و جایگزین شد (درخواست تکراری مرورگر به‌صورت خودکار مهار شد).' ),
 	'R595 a package-bound durable marker authorizes the correct completed notice without a transient'
 );
 $GLOBALS['options'][ $overwrite_replay_lock_key ] = array( 'token' => 'live-lock', 'created_at' => time() );
@@ -14268,7 +14293,9 @@ check(
 	false !== strpos( $overwrite_click_guard_script, 'جایگزین' ) &&
 	false !== strpos( $overwrite_click_guard_script, "addEventListener('auxclick'" ) &&
 	false !== strpos( $overwrite_click_guard_script, "addEventListener('keydown'" ) &&
-	false !== strpos( $overwrite_click_guard_script, "event.key !== 'Enter'" ),
+	false !== strpos( $overwrite_click_guard_script, "event.key !== 'Enter'" ) &&
+	false !== strpos( $overwrite_click_guard_script, 'lock(link);' ) &&
+	false !== strpos( $overwrite_click_guard_script, "data-jluxe-keyboard-click-pending", strpos( $overwrite_click_guard_script, "addEventListener('keydown'" ) ),
 	'R595 click guard covers Persian Replace labels, middle-click, and repeated keyboard activation'
 );
 $_GET = array( 'action' => 'upload-theme' );
@@ -14281,8 +14308,15 @@ check(
 	'R595 authorized upload-theme/upload-plugin screens opt out of page caches before core upload processing'
 );
 $overwrite_guard_source = (string) file_get_contents( ABSPATH . 'inc/theme-upload-overwrite-guard.php' );
+$overwrite_redirect_function_position = strpos( $overwrite_guard_source, 'function jluxe_redirect_completed_theme_upload_replay' );
+$overwrite_prefetch_gate_position = false === $overwrite_redirect_function_position ? false : strpos( $overwrite_guard_source, 'jluxe_is_theme_upload_prefetch_request()', $overwrite_redirect_function_position );
+$overwrite_normal_gate_position = false === $overwrite_redirect_function_position ? false : strpos( $overwrite_guard_source, "'upload-theme' !== ( \$_GET['action'] ?? '' )", $overwrite_redirect_function_position );
 check(
 	false !== strpos( $overwrite_guard_source, "add_action( 'admin_init', 'jluxe_redirect_completed_theme_upload_replay', 0 )" ) &&
+	false !== strpos( $overwrite_guard_source, "'HTTP_SEC_PURPOSE', 'HTTP_PURPOSE', 'HTTP_X_MOZ'" ) &&
+	false !== strpos( $overwrite_guard_source, 'status_header( 403 );' ) &&
+	false !== strpos( $overwrite_guard_source, "\t\texit;" ) &&
+	false !== $overwrite_prefetch_gate_position && false !== $overwrite_normal_gate_position && $overwrite_prefetch_gate_position < $overwrite_normal_gate_position &&
 	false !== strpos( $overwrite_guard_source, "update_option(" ) &&
 	false !== strpos( $overwrite_guard_source, "'jluxe_pkg' => \$package_id" ) &&
 	false !== strpos( $overwrite_guard_source, "add_action( 'admin_footer', 'jluxe_clean_completed_theme_upload_url', 99 )" ),
