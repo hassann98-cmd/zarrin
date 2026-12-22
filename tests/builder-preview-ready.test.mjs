@@ -15,7 +15,9 @@ test('head-loaded preview bridge waits for body before ready and scrolls newly s
  const node=w.document.createElement('div');node.dataset.jvbNode='new-image';node.getBoundingClientRect=()=>({top:250});Object.defineProperty(w,'scrollY',{value:30,configurable:true});w.document.body.appendChild(node);
  w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
  assert.equal(messages.length,1);assert.deepEqual(Array.from(messages[0].message.nodes),['new-image']);
- w.dispatchEvent(new w.MessageEvent('message',{source:parent,origin:'https://shop.test',data:{source:'jluxe-builder-editor',type:'select',id:'new-image'}}));
+ w.dispatchEvent(new w.MessageEvent('message',{source:parent,origin:'https://shop.test',data:{source:'jluxe-builder-editor',type:'select',id:'new-image',scroll:false}}));
+ assert.equal(messages.some(item=>item.message.type==='selected-position'),false);
+ w.dispatchEvent(new w.MessageEvent('message',{source:parent,origin:'https://shop.test',data:{source:'jluxe-builder-editor',type:'select',id:'new-image',scroll:true}}));
  assert.ok(messages.some(item=>item.message.type==='selected-position'&&item.message.id==='new-image'&&item.message.top===280));assert.equal(node.hasAttribute('data-jb-selected'),true);
 });
 
@@ -61,6 +63,16 @@ test('preview toolbar actions keep the toolbar node target and design patches cl
  assert.equal(target.style.backgroundColor,'rgb(255, 255, 255)');assert.equal(target.style.color,'rgb(17, 34, 51)');assert.equal(target.style.padding,'16px');assert.equal(target.classList.contains('jluxe-section-shadow-large'),true);assert.equal(target.classList.contains('jluxe-section-shadow-medium'),false);
  w.dispatchEvent(new w.MessageEvent('message',{source:parent,origin:'https://shop.test',data:{source:'jluxe-builder-editor',type:'patch-node',node:{id:'one',type:'heading',title:'One',design_enabled:false,design:{padding_desktop:{top:24,right:12,bottom:8,left:12},padding_tablet:{top:16,right:8,bottom:8,left:8},padding_mobile:{top:8,right:4,bottom:8,left:4},radius_sides:{top_left:8,top_right:12,bottom_right:16,bottom_left:20},background_type:'gradient',gradient_start:'#123456',gradient_end:'#abcdef',gradient_angle:220,line_height:1.7}}}}));
  assert.equal(target.classList.contains('jluxe-design-custom-padding'),true);assert.equal(target.style.getPropertyValue('--jvb-padding-mobile-top'),'8px');assert.equal(target.style.getPropertyValue('--jvb-radius-bottom-left'),'20px');assert.equal(target.style.getPropertyValue('--jvb-line-height'),'1.7');assert.ok(target.style.backgroundImage.includes('linear-gradient(220deg'));
+});
+
+test('button live patches preserve the inline SVG icon and rgba overlays become valid rgba gradients',t=>{
+ const {w,parent}=boot(t,'<body><div class="jvb-node-preview" data-jvb-node="button-1" data-jvb-type="button"><section><a class="jluxe-builder-button jluxe-builder-button--primary"><span>Old</span><svg class="jluxe-builder-button__icon"><path d="M0 0"></path></svg></a></section></div><div class="jvb-node-preview" data-jvb-node="image-1" data-jvb-type="image"><section class="jluxe-designed-section"></section></div></body>');
+ const button=w.document.querySelector('.jluxe-builder-button'),icon=button.querySelector('svg');
+ w.dispatchEvent(new w.MessageEvent('message',{source:parent,origin:'https://shop.test',data:{source:'jluxe-builder-editor',type:'patch-node',node:{id:'button-1',type:'button',title:'New label'}}}));
+ assert.equal(button.querySelector('span').textContent,'New label');assert.equal(button.querySelector('svg'),icon);
+ const image=w.document.querySelector('[data-jvb-node="image-1"]');
+ w.dispatchEvent(new w.MessageEvent('message',{source:parent,origin:'https://shop.test',data:{source:'jluxe-builder-editor',type:'patch-node',node:{id:'image-1',type:'image',design_enabled:true,design:{background_type:'image',background_image:'https://shop.test/image.jpg',overlay_color:'rgba(12,34,56,0.5)',overlay_opacity:40}}}}));
+ assert.match(image.querySelector('section').style.backgroundImage,/rgba\(12,34,56,0\.2\)/);
 });
 
 test('drop indicator and drop message distinguish before, after, and inside container placement',t=>{

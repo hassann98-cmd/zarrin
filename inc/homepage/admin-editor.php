@@ -967,7 +967,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				jluxe_hb_field_range( $name . '[design]', 'border_width', 'ضخامت حاشیه', $design['border_width'], 0, 12, 1, 'px' );
 				jluxe_hb_field_color_alpha( $name . '[design]', 'border_color', 'رنگ حاشیه', $design['border_color'] );
 				echo '<fieldset class="jvb-corners" data-jb-corners data-linked="true"><legend>گردی گوشه‌ها (px)</legend><button type="button" class="button-link" data-jb-link-toggle aria-pressed="true">🔗 پیوند گوشه‌ها</button><div class="jvb-corners__grid">';
-				foreach ( array( 'top_left' => 'بالا-راست', 'top_right' => 'بالا-چپ', 'bottom_right' => 'پایین-چپ', 'bottom_left' => 'پایین-راست' ) as $corner => $caption ) { jluxe_hb_field_range( $name . '[design]', 'radius_sides][' . $corner, $caption, $design['radius_sides'][ $corner ], 0, 100, 1, 'px' ); }
+				foreach ( array( 'top_right' => 'بالا-راست', 'top_left' => 'بالا-چپ', 'bottom_right' => 'پایین-راست', 'bottom_left' => 'پایین-چپ' ) as $corner => $caption ) { jluxe_hb_field_range( $name . '[design]', 'radius_sides][' . $corner, $caption, $design['radius_sides'][ $corner ], 0, 100, 1, 'px' ); }
 				echo '</div></fieldset>';
 				jluxe_hb_field_select( $name, 'section_shadow', 'سایهٔ مستقل بخش', $section_shadow, $shadow_options );
 				if ( 'heading' === $type ) {
@@ -1021,7 +1021,11 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 }
 
 function jluxe_hb_field_richtext( string $prefix, string $key, string $label, string $value ): void {
-	printf( '<p><label>%s</label><br /><textarea name="%s[%s]" rows="5" class="large-text" data-jb-richtext>%s</textarea></p>', esc_html( $label ), esc_attr( $prefix ), esc_attr( $key ), esc_textarea( $value ) );
+	printf( '<div class="jvb-richtext-field"><label>%s</label><div class="jvb-richtext-toolbar" role="toolbar" aria-label="قالب‌بندی متن">', esc_html( $label ) );
+	foreach ( array( 'bold' => 'B', 'italic' => 'I', 'link' => 'پیوند', 'list' => 'فهرست' ) as $command => $caption ) {
+		printf( '<button type="button" class="button" data-jb-richtext-command="%s" aria-label="%s">%s</button>', esc_attr( $command ), esc_attr( $caption ), esc_html( $caption ) );
+	}
+	printf( '</div><textarea name="%s[%s]" rows="5" class="large-text" data-jb-richtext>%s</textarea></div>', esc_attr( $prefix ), esc_attr( $key ), esc_textarea( $value ) );
 }
 
 function jluxe_hb_field_color_alpha( string $prefix, string $key, string $label, string $value ): void {
@@ -1029,7 +1033,18 @@ function jluxe_hb_field_color_alpha( string $prefix, string $key, string $label,
 	$hex = '#ffffff'; $alpha = 100;
 	if ( preg_match( '/^#([a-f0-9]{6})$/i', $value ) ) { $hex = strtolower( $value ); }
 	elseif ( preg_match( '/^rgba\((\d+),(\d+),(\d+),([0-9.]+)\)$/i', $value, $m ) ) { $hex = sprintf( '#%02x%02x%02x', (int) $m[1], (int) $m[2], (int) $m[3] ); $alpha = (int) round( max( 0, min( 1, (float) $m[4] ) ) * 100 ); }
-	printf( '<fieldset class="jvb-color-field"><legend>%s</legend><input type="hidden" name="%s[%s]" value="%s" data-jb-color-value /><label>رنگ <input type="color" value="%s" data-jb-color /></label><label>شفافیت <input type="range" min="0" max="100" value="%d" data-jb-color-alpha /><output>%d%%</output></label></fieldset>', esc_html( $label ), esc_attr( $prefix ), esc_attr( $key ), esc_attr( $value ), esc_attr( $hex ), $alpha, $alpha );
+	$palette = jluxe_get_theme_settings()['colors'] ?? array();
+	$swatches = array(
+		'رنگ اصلی' => sanitize_hex_color( (string) ( $palette['primary'] ?? '#705522' ) ) ?: '#705522',
+		'پس‌زمینه' => sanitize_hex_color( (string) ( $palette['background'] ?? '#ffffff' ) ) ?: '#ffffff',
+		'رنگ متن' => sanitize_hex_color( (string) ( $palette['secondary'] ?? '#242321' ) ) ?: '#242321',
+		'تیره' => '#111827',
+	);
+	printf( '<fieldset class="jvb-color-field"><legend>%s</legend><input type="hidden" name="%s[%s]" value="%s" data-jb-color-value /><div class="jvb-color-field__controls"><label>رنگ <input type="color" value="%s" data-jb-color /></label><label>شفافیت <input type="range" min="0" max="100" value="%d" data-jb-color-alpha /><output>%d%%</output></label></div><div class="jvb-color-field__tools" role="group" aria-label="نمونه‌های رنگ">', esc_html( $label ), esc_attr( $prefix ), esc_attr( $key ), esc_attr( $value ), esc_attr( $hex ), $alpha, $alpha );
+	foreach ( $swatches as $caption => $swatch ) {
+		printf( '<button type="button" class="jvb-color-swatch" data-jb-color-swatch="%s" aria-label="%s" title="%s" style="--jvb-swatch:%s"></button>', esc_attr( $swatch ), esc_attr( $caption ), esc_attr( $caption ), esc_attr( $swatch ) );
+	}
+	echo '<button type="button" class="button-link jvb-color-clear" data-jb-color-clear>پاک کردن</button></div></fieldset>';
 }
 
 function jluxe_hb_field_range( string $prefix, string $key, string $label, $value, int $min, int $max, int $step = 1, string $unit = '' ): void {
@@ -1039,15 +1054,21 @@ function jluxe_hb_field_range( string $prefix, string $key, string $label, $valu
 function jluxe_hb_render_responsive_spacing( string $prefix, string $kind, string $label, array $design, bool $allow_negative = false ): void {
 	$groups = array( 'desktop' => 'دسکتاپ', 'tablet' => 'تبلت', 'mobile' => 'موبایل' );
 	$sides = array( 'top' => 'بالا', 'right' => 'راست', 'bottom' => 'پایین', 'left' => 'چپ' );
+	echo '<fieldset class="jvb-spacing" data-jb-spacing-link data-linked="true"><legend>' . esc_html( $label ) . '</legend><div class="jvb-spacing__toolbar" role="group" aria-label="دستگاه">';
+	foreach ( $groups as $device => $device_label ) {
+		printf( '<button type="button" class="button" data-jb-spacing-device="%s" aria-pressed="%s">%s</button>', esc_attr( $device ), 'desktop' === $device ? 'true' : 'false', esc_html( $device_label ) );
+	}
+	echo '<button type="button" class="button-link" data-jb-link-toggle aria-pressed="true">🔗 پیوند چهار جهت</button></div>';
 	foreach ( $groups as $device => $device_label ) {
 		$values = $design[ $kind . '_' . $device ] ?? array();
-		echo '<fieldset class="jvb-spacing"><legend>' . esc_html( $label . ' — ' . $device_label ) . '</legend><div class="jvb-spacing__grid">';
+		printf( '<div class="jvb-spacing__device" data-jb-spacing-panel="%s"%s><strong class="screen-reader-text">%s</strong><div class="jvb-spacing__grid">', esc_attr( $device ), 'desktop' === $device ? '' : ' hidden', esc_html( $device_label ) );
 		foreach ( $sides as $side => $side_label ) {
-			$key = $kind . '_' . $device . '][' . $side;
-			jluxe_hb_field_number( $prefix, $key, $side_label . ' (px)', $values[ $side ] ?? 0, $allow_negative ? -200 : 0, 500 );
+			$value = $values[ $side ] ?? 0;
+			printf( '<p><label>%s (px) <input type="number" name="%s[%s_%s][%s]" value="%s" min="%d" max="500" class="small-text" data-jb-spacing-value /></label></p>', esc_html( $side_label ), esc_attr( $prefix ), esc_attr( $kind ), esc_attr( $device ), esc_attr( $side ), esc_attr( (string) $value ), $allow_negative ? -200 : 0 );
 		}
-		echo '</div></fieldset>';
+		echo '</div></div>';
 	}
+	echo '</fieldset>';
 }
 
 function jluxe_hb_field_text( string $prefix, string $key, string $label, string $value, string $extra_class = '' ): void {

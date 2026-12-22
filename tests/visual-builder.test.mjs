@@ -59,6 +59,14 @@ test('CTA and visual design controls are patchable through the live preview brid
  assert.match(preview, /a\.jluxe-home-cta__button/);
  assert.match(app, /current\.list\.splice\(current\.index,1\)/);
  assert.match(app, /selected===event\.data\.id\)inspect\(selected\)/);
+ assert.match(app, /button:\['title','url','new_tab','button_style','button_size','button_background','button_color','button_radius','button_align'\]/);
+ assert.match(app, /function sendSelection\(scroll\)[\s\S]*scroll: scroll === true/);
+ assert.match(app, /if \(el\.dataset\.jbSelect\) \{ select\(el\.dataset\.jbSelect, true, true\)/);
+});
+
+test('classic section ratio preset derives the persisted columns field', () => {
+ const admin=fs.readFileSync(new URL('../assets/js/theme-settings-admin.js',import.meta.url),'utf8');
+ assert.match(admin,/columns = container\.querySelector\('\[name\$=\"\[columns\]\"\]'\)[\s\S]*columns\.value = ratioButton\.dataset\.jbRatio\.split\(','\)\.length/);
 });
 
 test('editor markup renders every library type with an individual SVG icon instead of the placeholder glyph', () => {

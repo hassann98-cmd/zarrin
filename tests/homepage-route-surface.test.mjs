@@ -189,3 +189,14 @@ test("R406 clips panel accents and restores primary CTA states across Woo produc
   assert.match(storefront, /\.jluxe-product-card \.jluxe-product-card-cta\.is-available\s*,\s*\.woocommerce ul\.products li\.product\.jluxe-product-card a\.jluxe-product-card-cta\.is-available\s*\{/);
   assert.match(storefront, /:is\(:hover,:focus-visible,:active,\.loading,\.added,\.jluxe-btn-added\)/);
 });
+
+
+test("R421 visual-builder typography only overrides declared tokens, and container columns use grid alignment", () => {
+  const css = read("src/styles/route-home.css");
+  assert.match(css, /\.jluxe-designed-section\[style\*="--jvb-font-size"\] :is\(h1,h2,h3,h4,h5,h6\) \{ font-size: var\(--jvb-font-size\); \}/);
+  assert.match(css, /\.jluxe-designed-section\[style\*="--jvb-font-weight"\] :is\(h1,h2,h3,h4,h5,h6\) \{ font-weight: var\(--jvb-font-weight\); \}/);
+  assert.match(css, /\.jluxe-designed-section\[style\*="--jvb-line-height"\]/);
+  assert.doesNotMatch(css, /\.jluxe-designed-section :is\(h1,h2,h3,h4,h5,h6\) \{ font-size: var\(--jvb-font-size, inherit\)/);
+  assert.match(css, /\.jluxe-builder-container \{ min-height: var\(--jbc-min-height, 0\); justify-items: var\(--jbc-horizontal, stretch\); \}/);
+  assert.match(css, /\.jluxe-builder-button--primary:hover \{ color:/);
+});

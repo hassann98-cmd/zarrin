@@ -122,6 +122,50 @@ test('save conflicts surface error and preserve editable document',async t=>{
  assert.equal(document.querySelector('[data-jb-action="save"]').disabled,false);
 });
 
+test('container ratio presets persist both column_ratios and derived columns count',async t=>{
+ const {document,requests}=boot(t,{reply:async(op,value)=>{
+  if(op==='inspect'&&value.sections[0].type==='container')return {ok:true,status:200,json:async()=>({success:true,data:{html:'<div class="jluxe-hb-section"><details><input type="number" name="homepage[sections][0][columns]" value="2"><input name="homepage[sections][0][column_ratios]" value="1,1"><button type="button" data-jb-ratio="25,50,25">سه ستون</button></details></div>'}})};
+ }});
+ click(document,'[data-jb-select="row"]'); await wait(); click(document,'[data-jb-ratio="25,50,25"]');
+ assert.equal(document.querySelector('[name$="[columns]"]').value,'3');assert.equal(document.querySelector('[name$="[column_ratios]"]').value,'25,50,25');
+ click(document,'[data-jb-action="save"]');await wait();
+ const saved=requests.findLast(r=>r.operation==='save').document.sections[0];assert.equal(saved.columns,'3');assert.equal(saved.column_ratios,'25,50,25');
+});
+
+test('color clear control removes the stored color instead of serializing the picker fallback',async t=>{
+ const {document,requests}=boot(t,{reply:async(op,value)=>{
+  if(op==='inspect'&&value.sections[0].id==='one')return {ok:true,status:200,json:async()=>({success:true,data:{html:'<div class="jluxe-hb-section"><details><fieldset class="jvb-color-field"><input type="hidden" name="homepage[sections][0][design][background]" value="#abcdef" data-jb-color-value><input type="color" value="#abcdef" data-jb-color><input type="range" value="100" data-jb-color-alpha><output>100%</output><button type="button" data-jb-color-clear>پاک کردن</button></fieldset></details></div>'}})};
+ }});
+ click(document,'[data-jb-select="one"]');await wait();click(document,'[data-jb-color-clear]');
+ assert.equal(document.querySelector('[data-jb-color-value]').value,'');
+ click(document,'[data-jb-action="save"]');await wait();
+ assert.equal(requests.findLast(r=>r.operation==='save').document.sections[0].children[0].design.background,'');
+});
+
+test('responsive spacing controls synchronize devices and link only four sides of the active device',async t=>{
+ const {document}=boot(t,{reply:async(op,value)=>{
+  if(op==='inspect'&&value.sections[0].id==='one')return {ok:true,status:200,json:async()=>({success:true,data:{html:'<div class="jluxe-hb-section"><details><fieldset data-jb-spacing-link data-linked="true"><button type="button" data-jb-link-toggle>link</button><button type="button" data-jb-spacing-device="desktop">desktop</button><button type="button" data-jb-spacing-device="tablet">tablet</button><button type="button" data-jb-spacing-device="mobile">mobile</button><div data-jb-spacing-panel="desktop"><input name="homepage[sections][0][design][padding_desktop][top]" value="1" data-jb-spacing-value><input name="homepage[sections][0][design][padding_desktop][right]" value="2" data-jb-spacing-value><input name="homepage[sections][0][design][padding_desktop][bottom]" value="3" data-jb-spacing-value><input name="homepage[sections][0][design][padding_desktop][left]" value="4" data-jb-spacing-value></div><div data-jb-spacing-panel="tablet" hidden><input name="homepage[sections][0][design][padding_tablet][top]" value="7" data-jb-spacing-value><input name="homepage[sections][0][design][padding_tablet][right]" value="8" data-jb-spacing-value></div><div data-jb-spacing-panel="mobile" hidden><input name="homepage[sections][0][design][padding_mobile][top]" value="9" data-jb-spacing-value></div></fieldset></details></div>'}})};
+ }});
+ click(document,'[data-jb-select="one"]');await wait();
+ const top=document.querySelector('[name$="[padding_desktop][top]"]');top.value='22';top.dispatchEvent(new document.defaultView.Event('input',{bubbles:true}));
+ assert.equal(document.querySelector('[name$="[padding_desktop][right]"]').value,'22');assert.equal(document.querySelector('[name$="[padding_tablet][top]"]').value,'7');
+ click(document,'[data-jb-spacing-device="mobile"]');
+ assert.equal(document.querySelector('#jluxe-builder2 .jb-frame-wrap').dataset.jbViewport,'mobile');assert.equal(document.querySelector('[data-jb-device="mobile"]').getAttribute('aria-pressed'),'true');assert.equal(document.querySelector('[data-jb-spacing-panel="mobile"]').hidden,false);
+});
+
+test('rich-text toolbar wraps selected text in semantic markup and routes updates through input',async t=>{
+ const {document,win,requests}=boot(t,{reply:async(op,value)=>{
+  if(op==='inspect'&&value.sections[0].id==='two')return {ok:true,status:200,json:async()=>({success:true,data:{html:'<div class="jluxe-hb-section jvb-richtext-field"><details><textarea name="homepage[sections][0][content]" data-jb-richtext></textarea><button type="button" data-jb-richtext-command="bold">B</button><button type="button" data-jb-richtext-command="italic">I</button><button type="button" data-jb-richtext-command="link">Link</button><button type="button" data-jb-richtext-command="list">List</button></details></div>'}})};
+ }});
+ win.prompt=()=> 'https://example.test/?a=1&b=2';click(document,'[data-jb-select="two"]');await wait();const editor=document.querySelector('[data-jb-richtext]');
+ const apply=(command)=>{editor.value='Hello';editor.setSelectionRange(0,5);click(document,'[data-jb-richtext-command="'+command+'"]');};
+ apply('bold');assert.equal(editor.value,'<strong>Hello</strong>');
+ apply('italic');assert.equal(editor.value,'<em>Hello</em>');
+ apply('link');assert.equal(editor.value,'<a href="https://example.test/?a=1&amp;b=2">Hello</a>');
+ apply('list');assert.equal(editor.value,'<ul>\n<li>Hello</li>\n</ul>');
+ await wait();click(document,'[data-jb-action="save"]');await wait();assert.equal(requests.findLast(r=>r.operation==='save').document.sections[1].content,'<ul>\n<li>Hello</li>\n</ul>');
+});
+
 test('preview messages require both the expected iframe and exact origin',async t=>{
  const {document,win}=boot(t);const frame=document.querySelector('[data-jb-frame]');
  win.dispatchEvent(new win.MessageEvent('message',{source:frame.contentWindow,origin:'https://evil.test',data:{source:'jluxe-builder-preview',type:'select',id:'one'}})); await wait();

@@ -512,7 +512,7 @@ function jluxe_render_homepage_section_content( array $section ): void {
 			$text_title = is_scalar( $section['title'] ?? null ) ? sanitize_text_field( (string) $section['title'] ) : '';
 			$text_content = is_scalar( $section['content'] ?? null ) ? wp_kses_post( (string) $section['content'] ) : '';
 			if ( '' === $text_title && '' === trim( wp_strip_all_tags( $text_content ) ) ) { return; }
-			$text_size = is_numeric( $section['font_size'] ?? null ) ? max( 14, min( 64, (int) $section['font_size'] ) ) : 0;
+			$text_size = is_numeric( $section['font_size'] ?? null ) && (int) $section['font_size'] > 0 ? max( 14, min( 64, (int) $section['font_size'] ) ) : 0;
 			$text_color = jluxe_sanitize_visual_builder_color( (string) ( $section['text_color'] ?? '' ) );
 			$max_width = in_array( (string) ( $section['max_width'] ?? '680' ), array( 'full', '560', '600', '640', '680', '720', '800', '960' ), true ) ? (string) $section['max_width'] : '680';
 			$text_align = in_array( $section['text_align'] ?? 'start', array( 'start', 'center', 'end' ), true ) ? ( $section['text_align'] ?? 'start' ) : 'start';
@@ -539,8 +539,8 @@ function jluxe_render_homepage_section_content( array $section ): void {
 			$eyebrow = is_scalar( $section['eyebrow'] ?? null ) ? sanitize_text_field( (string) $section['eyebrow'] ) : '';
 			$subtitle = is_scalar( $section['subtitle'] ?? null ) ? sanitize_text_field( (string) $section['subtitle'] ) : '';
 			if ( '' === $title && '' === $eyebrow && '' === $subtitle ) { break; }
-			$heading_size = is_numeric( $section['font_size'] ?? null ) ? max( 14, min( 64, (int) $section['font_size'] ) ) : 0;
-			$heading_mobile_size = is_numeric( $section['font_size_mobile'] ?? null ) ? max( 14, min( 64, (int) $section['font_size_mobile'] ) ) : 0;
+			$heading_size = is_numeric( $section['font_size'] ?? null ) && (int) $section['font_size'] > 0 ? max( 14, min( 64, (int) $section['font_size'] ) ) : 0;
+			$heading_mobile_size = is_numeric( $section['font_size_mobile'] ?? null ) && (int) $section['font_size_mobile'] > 0 ? max( 14, min( 64, (int) $section['font_size_mobile'] ) ) : 0;
 			$heading_weight = in_array( (int) ( $section['font_weight'] ?? 0 ), array( 0, 400, 500, 600, 700, 800, 900 ), true ) ? (int) ( $section['font_weight'] ?? 0 ) : 0;
 			$heading_color = jluxe_sanitize_visual_builder_color( (string) ( $section['title_color'] ?? '' ) );
 			$subtitle_color = jluxe_sanitize_visual_builder_color( (string) ( $section['subtitle_color'] ?? '' ) );

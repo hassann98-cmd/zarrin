@@ -961,7 +961,7 @@ jQuery(function ($) {
 		if (ratioButton && !document.getElementById('jluxe-builder2')) {
 			var container = ratioButton.closest('.jluxe-hb-section');
 			var ratios = container && container.querySelector('[name$="[column_ratios]"]');
-			if (ratios) { ratios.value = ratioButton.dataset.jbRatio; ratios.dispatchEvent(new Event('input', { bubbles: true })); ratios.dispatchEvent(new Event('change', { bubbles: true })); }
+			if (ratios) { ratios.value = ratioButton.dataset.jbRatio; var columns = container.querySelector('[name$="[columns]"]'); if (columns) { columns.value = ratioButton.dataset.jbRatio.split(',').length; columns.dispatchEvent(new Event('input', { bubbles: true })); columns.dispatchEvent(new Event('change', { bubbles: true })); } ratios.dispatchEvent(new Event('input', { bubbles: true })); ratios.dispatchEvent(new Event('change', { bubbles: true })); }
 			return;
 		}
 		var reset = event.target.closest('[data-jb-reset-design]');

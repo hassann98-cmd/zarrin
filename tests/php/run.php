@@ -13492,6 +13492,9 @@ $jb_layout = jluxe_builder_container_options( array( 'columns' => 100, 'mobile_c
 check( 6 === $jb_layout['columns'] && 1 === $jb_layout['mobile_columns'] && 100 === $jb_layout['gap'] && 1320 === $jb_layout['max_width'], 'Container CSS dimensions are allowlisted bounded integers' );
 $jb_get = $_GET; $_GET = array();
 ob_start(); jluxe_render_homepage_section_frontend( $jb_clean['sections'][0] ); $jb_rendered = ob_get_clean(); $_GET = $jb_get;
+ob_start(); jluxe_render_homepage_section_content( array( 'type' => 'text', 'title' => 'Zero text size', 'content' => 'Body', 'font_size' => 0, 'max_width' => '680', 'text_align' => 'start' ) ); $jb_zero_text_size = (string) ob_get_clean();
+ob_start(); jluxe_render_homepage_section_content( array( 'type' => 'heading', 'title' => 'Zero heading size', 'tag' => 'h2', 'font_size' => 0, 'font_size_mobile' => 0 ) ); $jb_zero_heading_size = (string) ob_get_clean();
+check( false === strpos( $jb_zero_text_size, '--jvb-text-font-size:14px' ) && false === strpos( $jb_zero_heading_size, '--jvb-heading-size:14px' ) && false === strpos( $jb_zero_heading_size, '--jvb-heading-size-mobile:14px' ), 'Builder section font_size=0 keeps theme defaults for heading and text without clamping to 14px' );
 check( false !== strpos( $jb_rendered, 'jluxe-builder-container' ) && false !== strpos( $jb_rendered, '<h3 class="jluxe-builder-heading__title">Nested title</h3>' ), 'Published nested layout uses actual server-rendered semantic content' );
 ob_start(); jluxe_render_visual_builder_page(); $jb_screen = ob_get_clean();
 check( false !== strpos( $jb_screen, 'id="jluxe-builder2"' ) && false !== strpos( $jb_screen, 'data-jb-inspector' ) && false !== strpos( $jb_screen, 'data-jb-layers' ) && false === strpos( $jb_screen, 'id="jluxe-hb-sections"' ), 'New screen uses independent inspector and tree, not legacy whole-document form mutation' );
@@ -13512,6 +13515,12 @@ check( $jb_saved->success && $jb_before_preview_options[JLUXE_SETTINGS_OPTION] =
 $_POST['operation'] = 'publish'; $_POST['revision'] = $jb_saved->data['revision'];
 $jb_published = json_call( 'jluxe_builder2_ajax' );
 check( $jb_published->success && 'row' === $GLOBALS['options'][JLUXE_SETTINGS_OPTION]['homepage']['sections'][0]['id'], 'Builder2 explicit publish updates the homepage through the existing settings API' );
+$_POST = array( 'nonce' => 'test', 'operation' => 'inspect', 'document' => wp_json_encode( array( 'sections' => array( array( 'id' => 'rich-controls', 'type' => 'text', 'enabled' => true, 'title' => 'Rich controls', 'content' => 'Body', 'design_enabled' => true, 'design' => array() ) ) ) ) );
+$jb_rich_controls = json_call( 'jluxe_builder2_ajax' );
+$jb_rich_markup = $jb_rich_controls->success ? $jb_rich_controls->data['html'] : '';
+check( false !== strpos( $jb_rich_markup, 'data-jb-color-clear' ) && substr_count( $jb_rich_markup, 'data-jb-color-swatch=' ) >= 4, 'Builder2 color fields expose a clear action and four palette swatches' );
+check( false !== strpos( $jb_rich_markup, 'data-jb-spacing-device="mobile"' ) && false !== strpos( $jb_rich_markup, 'data-jb-spacing-link' ) && false !== strpos( $jb_rich_markup, 'data-jb-spacing-value' ), 'Builder2 responsive spacing uses device switching and linked four-direction fields' );
+check( false !== strpos( $jb_rich_markup, 'data-jb-richtext-command="bold"' ) && false !== strpos( $jb_rich_markup, 'data-jb-richtext-command="italic"' ) && false !== strpos( $jb_rich_markup, 'data-jb-richtext-command="link"' ) && false !== strpos( $jb_rich_markup, 'data-jb-richtext-command="list"' ), 'Builder2 rich-text field renders all four formatting toolbar controls' );
 foreach ( jluxe_visual_builder_section_types() as $jb_type => $jb_label ) {
  $_POST = array( 'nonce' => 'test', 'operation' => 'inspect', 'document' => wp_json_encode( array( 'sections' => array( array( 'id' => 'inspect-' . $jb_type, 'type' => $jb_type, 'enabled' => true, 'children' => array() ) ) ) ) );
  $jb_inspected = json_call( 'jluxe_builder2_ajax' );
