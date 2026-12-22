@@ -670,8 +670,8 @@ function jluxe_enqueue_builder_animations(): void {
 }
 
 require_once __DIR__ . '/homepage/homepage-backup.php';
-require_once __DIR__ . '/homepage/block-admin-fields.php';
 if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
+	require_once __DIR__ . '/homepage/block-admin-fields.php';
 	require_once __DIR__ . '/homepage/admin-editor.php';
 } else {
 	// Page-builder preview authorization is available only after its module loads.
@@ -681,6 +681,7 @@ if ( is_admin() || ( defined( 'JLUXE_TESTING' ) && JLUXE_TESTING ) ) {
 			jluxe_visual_builder_preview_request_is_authorized() &&
 			current_user_can( 'manage_options' )
 		) {
+			require_once __DIR__ . '/homepage/block-admin-fields.php';
 			require_once __DIR__ . '/homepage/admin-editor.php';
 		}
 	}, 0 );

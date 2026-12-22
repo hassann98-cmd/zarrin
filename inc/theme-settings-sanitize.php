@@ -1955,13 +1955,13 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 			$section['title'] = sanitize_text_field( (string) ( $posted['title'] ?? '' ) );
 			$section['style'] = in_array( $posted['style'] ?? '', array( 'card','line' ), true ) ? $posted['style'] : 'card';
 			$section['first_open'] = ! empty( $posted['first_open'] ); $section['schema'] = ! empty( $posted['schema'] ); $section['items'] = array();
-			foreach ( array_slice( (array) ( $posted['items'] ?? array() ), 0, 12 ) as $item ) { if ( ! is_array( $item ) ) { continue; } $q = sanitize_text_field( (string) ( $item['question'] ?? '' ) ); $a = sanitize_textarea_field( (string) ( $item['answer'] ?? '' ) ); if ( '' !== $q && '' !== $a ) { $section['items'][] = array( 'question' => $q, 'answer' => $a ); } }
+			foreach ( array_slice( (array) ( $posted['items'] ?? array() ), 0, 12 ) as $item ) { if ( ! is_array( $item ) ) { continue; } $q = sanitize_text_field( (string) ( $item['question'] ?? '' ) ); $a = wp_kses_post( (string) ( $item['answer'] ?? '' ) ); if ( '' !== $q && '' !== $a ) { $section['items'][] = array( 'question' => $q, 'answer' => $a ); } }
 			break;
 		case 'video_embed':
 			$provider = in_array( $posted['provider'] ?? '', array( 'aparat','mp4' ), true ) ? $posted['provider'] : 'aparat';
 			$raw_video = trim( (string) ( $posted['video_url'] ?? '' ) ); $safe_video = '';
 			if ( 'mp4' === $provider ) { $parsed_video = wp_parse_url( $raw_video ); $video_scheme = strtolower( (string) ( $parsed_video['scheme'] ?? '' ) ); $safe_video = in_array( $video_scheme, array( 'http','https' ), true ) ? esc_url_raw( $raw_video, array( 'http','https' ) ) : ''; if ( '' === $safe_video || ! preg_match( '/\\.mp4(?:$|[?#])/i', $safe_video ) ) { $safe_video = ''; } }
-			else { $parts = wp_parse_url( $raw_video ); $host = strtolower( (string) ( $parts['host'] ?? '' ) ); $path = trim( (string) ( $parts['path'] ?? '' ), '/' ); if ( in_array( $host, array( 'aparat.com','www.aparat.com','www.aparat.com' ), true ) && preg_match( '~^(?:v/)?([A-Za-z0-9_-]{4,})$~', $path, $m ) ) { $safe_video = 'https://www.aparat.com/video/video/embed/videohash/' . rawurlencode( $m[1] ) . '/vt/frame'; } }
+			else { $parts = wp_parse_url( $raw_video ); $host = strtolower( (string) ( $parts['host'] ?? '' ) ); $path = trim( (string) ( $parts['path'] ?? '' ), '/' ); if ( in_array( $host, array( 'aparat.com','www.aparat.com' ), true ) && preg_match( '~^(?:v/|video/video/embed/videohash/)?([A-Za-z0-9_-]{4,})(?:/vt/frame)?$~i', $path, $m ) ) { $safe_video = 'https://www.aparat.com/video/video/embed/videohash/' . rawurlencode( $m[1] ) . '/vt/frame'; } }
 			$section['provider'] = $provider; $section['video_url'] = $safe_video; $section['poster_id'] = absint( $posted['poster_id'] ?? 0 );
 			$section['ratio'] = in_array( $posted['ratio'] ?? '', array( '16/9','4/3','1/1','9/16' ), true ) ? $posted['ratio'] : '16/9'; $section['description'] = sanitize_text_field( (string) ( $posted['description'] ?? '' ) );
 			break;
@@ -1976,7 +1976,7 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 		case 'promo_strip':
 			foreach ( array( 'title','description','button','coupon','url' ) as $field ) { $section[ $field ] = 'url' === $field ? esc_url_raw( (string) ( $posted[ $field ] ?? '' ) ) : sanitize_text_field( (string) ( $posted[ $field ] ?? '' ) ); }
 			$section['icon'] = in_array( $posted['icon'] ?? '', array( 'shield','spark','delivery','heart','clock','check' ), true ) ? $posted['icon'] : 'spark'; $section['marquee'] = ! empty( $posted['marquee'] );
-			$section['background_color'] = jluxe_sanitize_visual_builder_color( $posted['background_color'] ?? '#7E0820' ) ?: '#7E0820'; $section['background_end_color'] = jluxe_sanitize_visual_builder_color( $posted['background_end_color'] ?? '' ); $section['accent_color'] = jluxe_sanitize_visual_builder_color( $posted['accent_color'] ?? '#FFFFFF' ) ?: '#FFFFFF';
+			$section['background_color'] = jluxe_sanitize_visual_builder_color( $posted['background_color'] ?? '#7E0820' ) ?: '#7E0820'; $section['background_end_color'] = jluxe_sanitize_visual_builder_color( $posted['background_end_color'] ?? '' ); $section['accent_color'] = jluxe_sanitize_visual_builder_color( $posted['accent_color'] ?? '' );
 			break;
 		case 'product_spotlight':
 			$pid = absint( $posted['product_id'] ?? 0 ); $section['product_id'] = $pid && 'product' === get_post_type( $pid ) ? $pid : 0; $section['layout'] = in_array( $posted['layout'] ?? '', array( 'split','reverse','compact' ), true ) ? $posted['layout'] : 'split'; $section['badge'] = sanitize_text_field( (string) ( $posted['badge'] ?? '' ) ); $section['description'] = sanitize_text_field( (string) ( $posted['description'] ?? '' ) );

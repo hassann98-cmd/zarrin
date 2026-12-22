@@ -21,18 +21,23 @@ function jluxe_render_homepage_builder_block( array $s ): void {
 	$title = esc_html( (string) ( $s['title'] ?? '' ) );
 	$desc = esc_html( (string) ( $s['description'] ?? '' ) );
 	$style = '';
-	if ( ! empty( $s['background_color'] ) ) { $style = ' style="--jbb-bg:' . esc_attr( $s['background_color'] ) . ';--jbb-bg-end:' . esc_attr( $s['background_end_color'] ?? $s['background_color'] ) . ';--jbb-accent:' . esc_attr( $s['accent_color'] ?? '#7E0820' ) . '"'; }
-	if ( in_array( $type, array( 'promo_card', 'icon_box', 'divider', 'faq_accordion', 'video_embed', 'stats_counter', 'testimonials', 'promo_strip', 'product_spotlight' ), true ) ) {
-		echo '<section class="jluxe-jbb jluxe-jbb--' . esc_attr( $type ) . '"' . $style . '>';
+	if ( 'promo_strip' === $type ) {
+		$background = (string) ( $s['background_color'] ?? '' );
+		$background_end = '' !== (string) ( $s['background_end_color'] ?? '' ) ? (string) $s['background_end_color'] : $background;
+		$accent = '' !== (string) ( $s['accent_color'] ?? '' ) ? (string) $s['accent_color'] : 'transparent';
+		$style = ' style="--jbb-bg:' . esc_attr( '' !== $background ? $background : 'transparent' ) . ';--jbb-bg-end:' . esc_attr( '' !== $background_end ? $background_end : 'transparent' ) . ';--jbb-accent:' . esc_attr( $accent ) . '"';
 	}
+	ob_start();
 	switch ( $type ) {
 		case 'promo_card':
 			$id = absint( $s['image_id'] ?? 0 ); $mobile = absint( $s['mobile_image_id'] ?? 0 );
 			$radius = max( 0, min( 48, absint( $s['radius'] ?? 24 ) ) );
 			$aspect = in_array( $s['aspect'] ?? '', array( '16/9','4/3','3/2','1/1','3/1','auto' ), true ) ? $s['aspect'] : '16/9';
 			$pos = in_array( $s['content_position'] ?? '', array( 'start','center','end' ), true ) ? $s['content_position'] : 'start';
-			$overlay = esc_attr( $s['overlay_color'] ?? '#000000' ); $opacity = max( 0, min( 90, absint( $s['overlay_opacity'] ?? 35 ) ) );
-			echo '<a class="jbb-promo-card jbb-promo-card--' . esc_attr( $pos ) . ( ! empty( $s['zoom'] ) ? ' is-zoom' : '' ) . ( ! empty( $s['overlay_gradient'] ) ? ' is-gradient' : '' ) . '" href="' . esc_url( $s['url'] ?? '#' ) . '" style="--jbb-radius:' . $radius . 'px;--jbb-aspect:' . esc_attr( $aspect ) . ';--jbb-overlay:rgba(' . (int) hexdec( substr( $overlay, 1, 2 ) ) . ',' . (int) hexdec( substr( $overlay, 3, 2 ) ) . ',' . (int) hexdec( substr( $overlay, 5, 2 ) ) . ',' . ( $opacity / 100 ) . ')">';
+			$overlay_color = (string) ( $s['overlay_color'] ?? '#000000' ); $opacity = max( 0, min( 90, absint( $s['overlay_opacity'] ?? 35 ) ) );
+			$overlay = jluxe_homepage_visual_color_with_opacity( $overlay_color, $opacity );
+			$tag = ! empty( $s['url'] ) ? 'a' : 'div';
+			echo '<' . $tag . ' class="jbb-promo-card jbb-promo-card--' . esc_attr( $pos ) . ( ! empty( $s['zoom'] ) ? ' is-zoom' : '' ) . ( ! empty( $s['overlay_gradient'] ) ? ' is-gradient' : '' ) . '"' . ( 'a' === $tag ? ' href="' . esc_url( $s['url'] ) . '"' : '' ) . ' style="--jbb-radius:' . $radius . 'px;--jbb-aspect:' . esc_attr( $aspect ) . ';--jbb-overlay:' . esc_attr( $overlay ) . '">';
 			if ( $id && function_exists( 'wp_get_attachment_image' ) ) {
 				if ( $mobile ) { echo '<picture><source media="(max-width: 767px)" srcset="' . esc_url( wp_get_attachment_image_url( $mobile, 'large' ) ?: '' ) . '">'; }
 				echo wp_get_attachment_image( $id, 'large', false, array( 'class' => 'jbb-promo-card__image', 'loading' => 'lazy' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -42,7 +47,7 @@ function jluxe_render_homepage_builder_block( array $s ): void {
 			if ( ! empty( $s['badge'] ) ) { echo '<span class="jbb-badge">' . esc_html( $s['badge'] ) . '</span>'; }
 			if ( $title ) { echo '<strong>' . $title . '</strong>'; } if ( $desc ) { echo '<span>' . $desc . '</span>'; }
 			if ( ! empty( $s['button'] ) ) { echo '<span class="jbb-button">' . esc_html( $s['button'] ) . '</span>'; }
-			echo '</span></a>'; break;
+			echo '</span></' . $tag . '>'; break;
 		case 'icon_box':
 			$icon = jluxe_builder_block_icon( (string) ( $s['icon'] ?? 'spark' ), (string) ( $s['icon_svg'] ?? '' ) );
 			if ( ! empty( $s['icon_image_id'] ) && function_exists( 'wp_get_attachment_image' ) ) { $icon = wp_get_attachment_image( absint( $s['icon_image_id'] ), 'thumbnail', false, array( 'class'=>'jbb-icon-image','loading'=>'lazy' ) ); }
@@ -77,13 +82,17 @@ function jluxe_render_homepage_builder_block( array $s ): void {
 			}
 			echo '</div>'; break;
 		case 'promo_strip':
-			$marquee = ! empty( $s['marquee'] ); echo '<div class="jbb-strip' . ( $marquee ? ' is-marquee' : '' ) . '"><span>' . jluxe_builder_block_icon( (string) ( $s['icon'] ?? 'spark' ) ) . '</span><strong>' . $title . '</strong><span>' . $desc . '</span>';
+			$marquee = ! empty( $s['marquee'] ); echo '<div class="jbb-strip' . ( $marquee ? ' is-marquee' : '' ) . '"><div class="jbb-strip__track"><span>' . jluxe_builder_block_icon( (string) ( $s['icon'] ?? 'spark' ) ) . '</span><strong>' . $title . '</strong><span>' . $desc . '</span>';
 			if ( ! empty( $s['coupon'] ) ) { echo '<button type="button" class="jbb-coupon" data-jbb-copy="' . esc_attr( $s['coupon'] ) .'">' . esc_html( $s['coupon'] ) . ' <span>کپی</span></button>'; }
-			if ( ! empty( $s['button'] ) && ! empty( $s['url'] ) ) { echo '<a href="' . esc_url( $s['url'] ) . '">' . esc_html( $s['button'] ) . '</a>'; } echo '</div>'; break;
+			if ( ! empty( $s['button'] ) && ! empty( $s['url'] ) ) { echo '<a href="' . esc_url( $s['url'] ) . '">' . esc_html( $s['button'] ) . '</a>'; } echo '</div></div>'; break;
 		case 'product_spotlight':
 			$id = absint( $s['product_id'] ?? 0 ); $product = function_exists( 'wc_get_product' ) && $id ? wc_get_product( $id ) : false; if ( ! $product || ! $product->is_visible() ) { break; }
 			$img = $product->get_image( 'woocommerce_single', array( 'loading'=>'lazy' ) ); $price = $product->get_price_html(); $sale = $product->is_on_sale() && (float) $product->get_regular_price() > 0 ? round( ( 1 - (float)$product->get_price() / (float)$product->get_regular_price() ) * 100 ) : 0;
-			echo '<article class="jbb-spotlight jbb-spotlight--' . esc_attr( $s['layout'] ?? 'split' ) . '"><div class="jbb-spotlight__image">' . $img . '</div><div class="jbb-spotlight__content">'; if ( ! empty( $s['badge'] ) ) { echo '<span class="jbb-badge">' . esc_html( $s['badge'] ) . '</span>'; } echo '<h2>' . esc_html( $product->get_name() ) . '</h2>'; if ( $desc ) { echo '<p>' . $desc . '</p>'; } echo '<div class="jbb-price">' . wp_kses_post( $price ) . '</div>'; if ( $sale ) { echo '<span class="jbb-discount">' . esc_html( (string) $sale ) . '% تخفیف</span>'; } echo '<p class="jbb-stock">' . esc_html( $product->is_in_stock() ? 'موجود' : 'ناموجود' ) . '</p><a class="jbb-button" href="' . esc_url( $product->get_permalink() ) . '">مشاهده محصول</a> '; if ( $product->is_purchasable() && $product->is_in_stock() && $product->is_type( 'simple' ) ) { echo '<a class="jbb-button jbb-button--primary" href="' . esc_url( $product->add_to_cart_url() ) . '">افزودن به سبد</a>'; } echo '</div></article>'; break;
+			$spotlight_desc = trim( wp_strip_all_tags( (string) ( $s['description'] ?? '' ) ) );
+			if ( '' === $spotlight_desc && method_exists( $product, 'get_short_description' ) ) { $spotlight_desc = wp_trim_words( wp_strip_all_tags( (string) $product->get_short_description() ), 28 ); }
+			echo '<article class="jbb-spotlight jbb-spotlight--' . esc_attr( $s['layout'] ?? 'split' ) . '"><div class="jbb-spotlight__image">' . $img . '</div><div class="jbb-spotlight__content">'; if ( ! empty( $s['badge'] ) ) { echo '<span class="jbb-badge">' . esc_html( $s['badge'] ) . '</span>'; } echo '<h2>' . esc_html( $product->get_name() ) . '</h2>'; if ( '' !== $spotlight_desc ) { echo '<p>' . esc_html( $spotlight_desc ) . '</p>'; } echo '<div class="jbb-price">' . wp_kses_post( $price ) . '</div>'; if ( $sale ) { echo '<span class="jbb-discount">' . esc_html( jluxe_fa_digits( (string) $sale ) ) . '% تخفیف</span>'; } echo '<p class="jbb-stock">' . esc_html( $product->is_in_stock() ? 'موجود' : 'ناموجود' ) . '</p><a class="jbb-button" href="' . esc_url( $product->get_permalink() ) . '">مشاهده محصول</a> '; if ( $product->is_purchasable() && $product->is_in_stock() && $product->is_type( 'simple' ) ) { echo '<a class="jbb-button jbb-button--primary" href="' . esc_url( $product->add_to_cart_url() ) . '">افزودن به سبد</a>'; } echo '</div></article>'; break;
 	}
-	if ( in_array( $type, array( 'promo_card', 'icon_box', 'divider', 'faq_accordion', 'video_embed', 'stats_counter', 'testimonials', 'promo_strip', 'product_spotlight' ), true ) ) { echo '</section>'; }
+	$inner = (string) ob_get_clean();
+	if ( '' === trim( $inner ) ) { return; }
+	echo '<section class="jluxe-jbb jluxe-jbb--' . esc_attr( $type ) . '"' . $style . '>' . $inner . '</section>';
 }

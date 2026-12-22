@@ -15243,11 +15243,13 @@ check( strpos( $r109_mount, 'data-jluxe-pending-global-notice' ) !== false && st
 // Phase 3 visual homepage blocks: safe input, render contracts, presets, and conditional assets.
 $phase3_types = array( 'promo_card','icon_box','divider','faq_accordion','video_embed','stats_counter','testimonials','promo_strip','product_spotlight' );
 foreach ( $phase3_types as $phase3_type ) { check( isset( jluxe_homepage_section_types()[ $phase3_type ] ), 'Phase 3 registered section type: ' . $phase3_type ); }
-$phase3_faq = jluxe_sanitize_homepage_section( array( 'type'=>'faq_accordion','title'=>'<script>alert(1)</script>Help','schema'=>'1','items'=>array( array('question'=>'<img src=x onerror=alert(1)>Question','answer'=>'<script>bad()</script>Answer'), array('question'=>'','answer'=>'skip') ) ) );
-check( false === strpos( $phase3_faq['title'], '<script>' ) && false === strpos( $phase3_faq['items'][0]['question'], 'onerror' ) && false === strpos( $phase3_faq['items'][0]['answer'], '<script>' ) && 1 === count( $phase3_faq['items'] ), 'Phase 3 FAQ sanitizer strips XSS and drops incomplete Q/A records' );
+$phase3_faq = jluxe_sanitize_homepage_section( array( 'type'=>'faq_accordion','title'=>'<script>alert(1)</script>Help','schema'=>'1','items'=>array( array('question'=>'<img src=x onerror=alert(1)>Question','answer'=>'<strong>Answer</strong>'), array('question'=>'','answer'=>'skip') ) ) );
+check( false === strpos( $phase3_faq['title'], '<script>' ) && false === strpos( $phase3_faq['items'][0]['question'], 'onerror' ) && false !== strpos( $phase3_faq['items'][0]['answer'], '<strong>Answer</strong>' ) && 1 === count( $phase3_faq['items'] ), 'Phase 3 FAQ sanitizer preserves allowed rich formatting and drops incomplete Q/A records' );
 $phase3_aparat = jluxe_sanitize_homepage_section( array( 'type'=>'video_embed','provider'=>'aparat','video_url'=>'https://www.aparat.com/v/AbC123' ) );
 $phase3_bad_video = jluxe_sanitize_homepage_section( array( 'type'=>'video_embed','provider'=>'aparat','video_url'=>'https://attacker.invalid/v/AbC123' ) );
-check( 'https://www.aparat.com/video/video/embed/videohash/AbC123/vt/frame' === $phase3_aparat['video_url'] && '' === $phase3_bad_video['video_url'], 'Phase 3 video sanitizer allowlists Aparat only and canonicalizes its embed URL' );
+$phase3_aparat_saved_again = jluxe_sanitize_homepage_section( $phase3_aparat );
+$phase3_aparat_canonical_input = jluxe_sanitize_homepage_section( array( 'type'=>'video_embed','provider'=>'aparat','video_url'=>'https://www.aparat.com/video/video/embed/videohash/AbC123/vt/frame' ) );
+check( 'https://www.aparat.com/video/video/embed/videohash/AbC123/vt/frame' === $phase3_aparat['video_url'] && $phase3_aparat['video_url'] === $phase3_aparat_canonical_input['video_url'] && '' === $phase3_bad_video['video_url'] && $phase3_aparat['video_url'] === $phase3_aparat_saved_again['video_url'],  'Phase 3 video sanitizer allowlists Aparat, canonicalizes embed paths and is idempotent across saves' );
 $phase3_mp4 = jluxe_sanitize_homepage_section( array( 'type'=>'video_embed','provider'=>'mp4','video_url'=>'javascript:alert(1).mp4' ) );
 check( '' === $phase3_mp4['video_url'], 'Phase 3 MP4 sanitizer rejects non-HTTP video URLs' );
 $phase3_icon = jluxe_sanitize_homepage_section( array( 'type'=>'icon_box','icon_image_id'=>'88','frame'=>'1','icon_svg'=>'<svg onload="alert(1)"><script>x</script><path d="M0 0"/></svg>' ) );
@@ -15258,7 +15260,13 @@ $phase3_counter = jluxe_sanitize_homepage_section( array( 'type'=>'stats_counter
 check( 6 === count( $phase3_counter['items'] ) && 6 === $phase3_counter['columns'] && '99' === $phase3_counter['items'][0]['value'] && 'spark' === $phase3_counter['items'][0]['icon'], 'Phase 3 stats sanitizer caps items/columns and sanitizes labels and icon keys' );
 $phase3_block_markup = '';
 ob_start(); jluxe_render_homepage_builder_block( $phase3_faq ); $phase3_block_markup = (string) ob_get_clean();
-check( false !== strpos( $phase3_block_markup, '<details' ) && false !== strpos( $phase3_block_markup, 'application/ld+json' ) && false === strpos( $phase3_block_markup, '<script>bad()' ), 'Phase 3 FAQ renders semantic details, safe answers and optional JSON-LD' );
+check( false !== strpos( $phase3_block_markup, '<details' ) && false !== strpos( $phase3_block_markup, '<strong>Answer</strong>' ) && false !== strpos( $phase3_block_markup, 'application/ld+json' ), 'Phase 3 FAQ renders semantic details, retains safe rich formatting and emits optional JSON-LD' );
+$phase3_empty_spotlight = jluxe_sanitize_homepage_section( array( 'type'=>'product_spotlight','product_id'=>0 ) ); ob_start(); jluxe_render_homepage_builder_block( $phase3_empty_spotlight ); $phase3_empty_spotlight_markup = (string) ob_get_clean();
+check( '' === trim( $phase3_empty_spotlight_markup ), 'Phase 3 product spotlight without a selected product renders no empty section wrapper' );
+$phase3_promo_no_link = jluxe_sanitize_homepage_section( array( 'type'=>'promo_card','title'=>'پیشنهاد','url'=>'','overlay_color'=>'rgba(40,50,60,0.5)','overlay_opacity'=>50 ) ); ob_start(); jluxe_render_homepage_builder_block( $phase3_promo_no_link ); $phase3_promo_no_link_markup = (string) ob_get_clean();
+check( false !== strpos( $phase3_promo_no_link_markup, '<div class="jbb-promo-card' ) && false === strpos( $phase3_promo_no_link_markup, '<a class="jbb-promo-card' ) && false !== strpos( $phase3_promo_no_link_markup, '--jbb-overlay:rgba(40,50,60,0.25)' ), 'Phase 3 promo card uses a non-link wrapper and preserves RGBA alpha when applying overlay opacity' );
+$phase3_strip_fallback = jluxe_sanitize_homepage_section( array( 'type'=>'promo_strip','background_color'=>'#123456','background_end_color'=>'','accent_color'=>'' ) ); ob_start(); jluxe_render_homepage_builder_block( $phase3_strip_fallback ); $phase3_strip_fallback_markup = (string) ob_get_clean();
+check( false !== strpos( $phase3_strip_fallback_markup, '--jbb-bg:#123456;--jbb-bg-end:#123456;--jbb-accent:transparent' ), 'Phase 3 promo-strip empty endpoint preserves its selected background and transparent text-color fallback' );
 $phase3_presets = jluxe_get_homepage_layout_presets_catalog();
 foreach ( array( 'modern_editorial_blocks','modern_storefront' ) as $phase3_preset_id ) {
 	$phase3_preset_types = array_column( $phase3_presets[ $phase3_preset_id ]['homepage']['sections'], 'type' );
