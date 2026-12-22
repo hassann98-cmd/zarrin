@@ -12,11 +12,11 @@ function boot(t,html='<body></body>'){
 test('head-loaded preview bridge waits for body before ready and scrolls newly selected nodes',t=>{
  const {w,parent,messages}=boot(t,'<body></body>');
  assert.equal(messages.length,0);
- const node=w.document.createElement('div');node.dataset.jvbNode='new-image';let scrolled=false;node.scrollIntoView=()=>{scrolled=true;};w.document.body.appendChild(node);
+ const node=w.document.createElement('div');node.dataset.jvbNode='new-image';node.getBoundingClientRect=()=>({top:250});Object.defineProperty(w,'scrollY',{value:30,configurable:true});w.document.body.appendChild(node);
  w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
  assert.equal(messages.length,1);assert.deepEqual(Array.from(messages[0].message.nodes),['new-image']);
  w.dispatchEvent(new w.MessageEvent('message',{source:parent,origin:'https://shop.test',data:{source:'jluxe-builder-editor',type:'select',id:'new-image'}}));
- assert.equal(scrolled,true);assert.equal(node.hasAttribute('data-jb-selected'),true);
+ assert.ok(messages.some(item=>item.message.type==='selected-position'&&item.message.id==='new-image'&&item.message.top===280));assert.equal(node.hasAttribute('data-jb-selected'),true);
 });
 
 test('preview selection toolbar, inline text edit and live patch use the validated parent bridge',t=>{
@@ -33,6 +33,32 @@ test('preview selection toolbar, inline text edit and live patch use the validat
  assert.ok(messages.some(item=>item.message.type==='inline-edit'&&item.message.field==='title'&&item.message.value==='Edited text'));
  const context=new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:12,clientY:15});heading.dispatchEvent(context);
  assert.equal(w.document.querySelector('.jvb-context-menu').hidden,false);
+});
+
+test('CTA inline edits route title, description and button label to distinct fields and patch the matching controls',t=>{
+ const {w,parent,messages}=boot(t,'<body><div class="jvb-node-preview" data-jvb-node="cta-1" data-jvb-type="cta"><section class="jluxe-home-section jluxe-home-cta"><h2 class="jluxe-home-cta__title">Title</h2><p class="jluxe-home-cta__description">Description</p><a class="jluxe-home-cta__button">Button</a></section></div></body>');
+ const wrapper=w.document.querySelector('[data-jvb-node]'),title=wrapper.querySelector('h2'),description=wrapper.querySelector('p'),button=wrapper.querySelector('a');
+ for(const [element,field,value] of [[title,'title','New title'],[description,'content','New description'],[button,'button_label','New button']]){
+  element.dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true,cancelable:true}));
+  assert.equal(element.getAttribute('contenteditable'),'plaintext-only');element.textContent=value;
+  element.dispatchEvent(new w.FocusEvent('focusout',{bubbles:true}));
+  assert.ok(messages.some(item=>item.message.type==='inline-edit'&&item.message.id==='cta-1'&&item.message.field===field&&item.message.value===value));
+ }
+ w.dispatchEvent(new w.MessageEvent('message',{source:parent,origin:'https://shop.test',data:{source:'jluxe-builder-editor',type:'patch-node',node:{id:'cta-1',type:'cta',title:'Patched title',content:'Patched description',button_label:'Patched button'}}}));
+ assert.equal(title.textContent,'Patched title');assert.equal(description.textContent,'Patched description');assert.equal(button.textContent,'Patched button');
+});
+
+test('preview toolbar actions keep the toolbar node target and design patches clear stale inline styles and refresh shadow classes',t=>{
+ const {w,parent,messages}=boot(t,'<body><div class="jvb-node-preview" data-jvb-node="one" data-jvb-type="heading"><section class="jluxe-home-section jluxe-section-shadow-small" style="background-color: red; color: blue; padding: 12px; margin-top: 3px; margin-bottom: 4px; border-radius: 8px; text-align: center; border: 1px solid red; max-width: 500px; --jvb-text: red"><h2>One</h2></section></div><div class="jvb-node-preview" data-jvb-node="two" data-jvb-type="heading"><h2>Two</h2></div></body>');
+ const one=w.document.querySelector('[data-jvb-node="one"]'),two=w.document.querySelector('[data-jvb-node="two"]'),toolbar=w.document.querySelector('.jvb-hover-toolbar'),target=one.querySelector('section');
+ two.dispatchEvent(new w.MouseEvent('mouseover',{bubbles:true}));toolbar.dataset.nodeId='one';
+ toolbar.querySelector('[data-jvb-tool="up"]').dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true}));
+ assert.ok(messages.some(item=>item.message.type==='context-action'&&item.message.id==='one'&&item.message.action==='up'));
+ w.dispatchEvent(new w.MessageEvent('message',{source:parent,origin:'https://shop.test',data:{source:'jluxe-builder-editor',type:'patch-node',node:{id:'one',type:'heading',title:'One',design_enabled:false,section_shadow:'medium'}}}));
+ for(const property of ['backgroundColor','color','padding','marginTop','marginBottom','borderRadius','textAlign','border','maxWidth'])assert.equal(target.style[property],'',property+' should clear when design is disabled');
+ assert.equal(target.style.getPropertyValue('--jvb-text'),'');assert.equal(target.classList.contains('jluxe-section-shadow-small'),false);assert.equal(target.classList.contains('jluxe-section-shadow-medium'),true);
+ w.dispatchEvent(new w.MessageEvent('message',{source:parent,origin:'https://shop.test',data:{source:'jluxe-builder-editor',type:'patch-node',node:{id:'one',type:'heading',title:'One',design_enabled:true,design:{background:'#fff',text_color:'#123',padding:16,border_color:'#abc'},section_shadow:'large'}}}));
+ assert.equal(target.style.backgroundColor,'rgb(255, 255, 255)');assert.equal(target.style.color,'rgb(17, 34, 51)');assert.equal(target.style.padding,'16px');assert.equal(target.classList.contains('jluxe-section-shadow-large'),true);assert.equal(target.classList.contains('jluxe-section-shadow-medium'),false);
 });
 
 test('drop indicator and drop message distinguish before, after, and inside container placement',t=>{
