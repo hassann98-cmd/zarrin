@@ -22,10 +22,10 @@ function jluxe_render_homepage_builder_block( array $s ): void {
 	$desc = esc_html( (string) ( $s['description'] ?? '' ) );
 	$style = '';
 	if ( 'promo_strip' === $type ) {
-		$background = (string) ( $s['background_color'] ?? '' );
+		$background = '' !== (string) ( $s['background_color'] ?? '' ) ? (string) $s['background_color'] : '#7E0820';
 		$background_end = '' !== (string) ( $s['background_end_color'] ?? '' ) ? (string) $s['background_end_color'] : $background;
-		$accent = '' !== (string) ( $s['accent_color'] ?? '' ) ? (string) $s['accent_color'] : 'transparent';
-		$style = ' style="--jbb-bg:' . esc_attr( '' !== $background ? $background : 'transparent' ) . ';--jbb-bg-end:' . esc_attr( '' !== $background_end ? $background_end : 'transparent' ) . ';--jbb-accent:' . esc_attr( $accent ) . '"';
+		$accent = '' !== (string) ( $s['accent_color'] ?? '' ) ? (string) $s['accent_color'] : '#FFFFFF';
+		$style = ' style="--jbb-bg:' . esc_attr( $background ) . ';--jbb-bg-end:' . esc_attr( $background_end ) . ';--jbb-accent:' . esc_attr( $accent ) . '"';
 	}
 	ob_start();
 	switch ( $type ) {

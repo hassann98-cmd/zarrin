@@ -17,6 +17,13 @@ test('click-to-load Aparat iframe rejects any source outside the canonical HTTPS
   assert.ok(script.indexOf("src.indexOf('https://www.aparat.com/')!==0") < script.indexOf("document.createElement('iframe')"));
 });
 
+test('promo-strip CTA keeps its capsule styling and normal track wraps without horizontal overflow', () => {
+  const css = read('../assets/css/homepage-builder-blocks.css');
+  assert.match(css, /\.jbb-strip__track>a\{[^}]*border-radius:999px[^}]*background:#fff[^}]*color:#222/);
+  assert.match(css, /\.jbb-strip__track\{[^}]*width:100%[^}]*flex-wrap:wrap/);
+  assert.match(css, /\.jbb-strip\.is-marquee \.jbb-strip__track\{[^}]*width:max-content[^}]*flex-wrap:nowrap/);
+});
+
 test('promo-strip marquee animates only its inner track with a reversible, reduced-motion-aware cycle', () => {
   const css = read('../assets/css/homepage-builder-blocks.css');
   assert.match(css, /\.jbb-strip\.is-marquee \.jbb-strip__track\{[^}]*animation:[^}]*alternate/);
