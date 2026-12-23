@@ -39,7 +39,7 @@ function jluxe_product_manager_enqueue_assets( string $hook ): void {
 		$attribute_filters[] = array( 'taxonomy' => $taxonomy, 'label' => $attribute['label'] );
 	}
 	$ai_settings   = function_exists( 'jluxe_get_theme_settings' ) ? (array) ( jluxe_get_theme_settings()['ai_assistant'] ?? array() ) : array();
-	$ai_configured = ! empty( $ai_settings['provider'] ) && function_exists( 'jluxe_get_ai_api_key' ) && '' !== jluxe_get_ai_api_key();
+	$ai_configured = ! empty( $ai_settings['product_content_enabled'] ) && ! empty( $ai_settings['provider'] ) && function_exists( 'jluxe_get_ai_api_key' ) && '' !== jluxe_get_ai_api_key();
 	wp_localize_script(
 		'jluxe-product-manager',
 		'jluxeProductManager',

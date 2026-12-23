@@ -74,7 +74,7 @@
  function send(type, data) { if (!bridgeOriginValid) return; win.parent.postMessage(Object.assign({source:'jluxe-builder-preview',type:type},data),origin); }
  function nodeFor(id){return Array.from(doc.querySelectorAll('[data-jvb-node]')).find(function(item){return item.dataset.jvbNode===id;})||null;}
  function nodeType(node){return node?.dataset.jvbType||node?.querySelector('[data-jvb-preview-type]')?.dataset.jvbPreviewType||'';}
- function persianType(type){var names={promo_card:'کارت تبلیغاتی',icon_box:'باکس آیکون',divider:'جداکننده',faq_accordion:'پرسش‌های متداول',video_embed:'ویدیو',stats_counter:'شمارنده آمار',testimonials:'نظرات مشتریان',promo_strip:'نوار پیشنهاد',product_spotlight:'محصول شاخص',container:'کانتینر',spacer:'فاصله',heading:'تیتر',text:'متن',image:'تصویر',button:'دکمه',cta:'دعوت به اقدام',html:'کد HTML',hero:'قهرمان',stories:'داستان‌ها',product_grid:'گرید محصولات',tabbed_products:'محصولات زبانه‌ای',countdown_deal:'پیشنهاد زمان‌دار',category_grid:'گرید دسته‌ها',category_showcase:'نمایش دسته',banner:'بنر',banner_two:'دو بنر',banner_three:'سه بنر',banner_slider:'اسلایدر بنر',banner_collage:'کلاژ بنر',brand_marquee:'نوار برند',brand_video_campaigns:'ویدیوی برند',brick_products:'محصولات آجری',special_products:'محصولات ویژه',recommended_panels:'پنل پیشنهادی',trust:'اعتمادسازی',blog:'وبلاگ'};return names[type]||type||'المان';}
+ function persianType(type){var names={promo_card:'کارت تبلیغاتی',icon_box:'باکس آیکون',divider:'جداکننده',faq_accordion:'پرسش‌های متداول',video_embed:'ویدیو',stats_counter:'شمارنده آمار',testimonials:'نظرات مشتریان',promo_strip:'نوار پیشنهاد',product_spotlight:'محصول شاخص',container:'کانتینر',spacer:'فاصله',heading:'تیتر',text:'متن',image:'تصویر',button:'دکمه',cta:'دعوت به اقدام',html:'کد HTML',hero:'بنر اصلی',stories:'داستان‌ها',product_grid:'گرید محصولات',tabbed_products:'محصولات زبانه‌ای',countdown_deal:'پیشنهاد زمان‌دار',category_grid:'گرید دسته‌ها',category_showcase:'نمایش دسته',banner:'بنر',banner_two:'دو بنر',banner_three:'سه بنر',banner_slider:'اسلایدر بنر',banner_collage:'کلاژ بنر',brand_marquee:'نوار برند',brand_video_campaigns:'ویدیوی برند',brick_products:'محصولات آجری',special_products:'محصولات ویژه',recommended_panels:'پنل پیشنهادی',trust:'اعتمادسازی',blog:'وبلاگ'};return names[type]||type||'المان';}
  function rectOf(node){return node.getBoundingClientRect();}
  function placeToolbar(node){cancelToolbarHide();if(!node){toolbar.hidden=true;floatingInsert.hidden=true;return;}var r=rectOf(node);toolbar.hidden=false;toolbar.querySelector('[data-jvb-toolbar-label]').textContent=persianType(nodeType(node));var top=Math.max(2,r.top-toolbar.offsetHeight+2),left=Math.min(Math.max(4,r.left),Math.max(4,win.innerWidth-toolbar.offsetWidth-4));toolbar.style.top=top+'px';toolbar.style.left=left+'px';toolbar.dataset.nodeId=node.dataset.jvbNode;
   floatingInsert.hidden=false;floatingInsert.dataset.nodeId=node.dataset.jvbNode;floatingInsert.dataset.position=nodeType(node)==='container'?'inside':'after';floatingInsert.style.left=Math.max(12,Math.min(win.innerWidth-12,r.left+r.width/2))+'px';floatingInsert.style.top=Math.min(win.innerHeight-20,Math.max(24,r.bottom+4))+'px';
@@ -124,10 +124,71 @@
   if(event.data.type==='patch-node'&&event.data.node&&typeof event.data.node.id==='string'){applyPatch(event.data.node);}
  });
  function safeChromeColor(value){if(value==='')return '';if(typeof value!=='string')return null;if(/^#[a-f0-9]{6}$/i.test(value))return value;if(!/^rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*(?:0(?:\.\d+)?|1(?:\.0+)?)\s*\)$/i.test(value))return null;var numbers=value.match(/\d{1,3}/g).map(Number);return numbers.slice(0,3).every(function(number){return number<=255;})?value:null;}
- function applyChromePatch(data){var value=safeChromeColor(data.value);if(value===null)return;var key=data.key,section=data.section,root;if(section==='header'||section==='header_nav'){root=doc.getElementById('masthead');if(!root)return;var vars=section==='header'?{background_color:'--jluxe-header-background',text_color:'--jluxe-header-text'}:{nav_background_color:'--jluxe-header-nav-background',nav_text_color:'--jluxe-header-nav-text',nav_hover_color:'--jluxe-header-nav-hover'};var variable=vars[key];if(variable){if(value)root.style.setProperty(variable,value);else root.style.removeProperty(variable);}return;}if(section==='announcement_bar'){root=doc.getElementById('jluxe-announcement-bar');if(!root)return;root.dataset.jvbChromePatch='true';var announcementVars={background_color:'--jvb-announcement-bg',text_color:'--jvb-announcement-text'};if(announcementVars[key]){if(value)root.style.setProperty(announcementVars[key],value);else root.style.removeProperty(announcementVars[key]);}return;}if(section==='footer'){root=doc.getElementById('jluxe-footer-root');if(!root)return;root.dataset.jvbChromePatch='true';var footerVars={text_color:'--jvb-footer-text',link_color:'--jvb-footer-link',link_hover_color:'--jvb-footer-link-hover'};if(footerVars[key]){if(value)root.style.setProperty(footerVars[key],value);else root.style.removeProperty(footerVars[key]);if(!doc.querySelector('[data-jvb-chrome-patch-style]')){var style=doc.createElement('style');style.dataset.jvbChromePatchStyle='true';style.textContent='#jluxe-announcement-bar[data-jvb-chrome-patch]{background-color:var(--jvb-announcement-bg,inherit);color:var(--jvb-announcement-text,inherit)}#jluxe-footer-root[data-jvb-chrome-patch]{color:var(--jvb-footer-text,inherit)}#jluxe-footer-root[data-jvb-chrome-patch] a{color:var(--jvb-footer-link,inherit)}#jluxe-footer-root[data-jvb-chrome-patch] a:hover{color:var(--jvb-footer-link-hover,var(--jvb-footer-link,inherit))}';doc.head.appendChild(style);}}}}
+ function ensureChromePatchStyle(){
+  if(doc.querySelector('[data-jvb-chrome-patch-style]'))return;
+  var style=doc.createElement('style');style.dataset.jvbChromePatchStyle='true';
+  style.textContent='#jluxe-announcement-bar[data-jvb-chrome-patch]{background-color:var(--jvb-announcement-bg,var(--jvb-announcement-solid,inherit));color:var(--jvb-announcement-text,inherit)}#jluxe-footer-root[data-jvb-chrome-patch]{color:var(--jvb-footer-text,inherit)}#jluxe-footer-root[data-jvb-chrome-patch] a{color:var(--jvb-footer-link,inherit)}#jluxe-footer-root[data-jvb-chrome-patch] a:hover{color:var(--jvb-footer-link-hover,var(--jvb-footer-link,inherit))}';
+  doc.head.appendChild(style);
+ }
+ function applyChromePatch(data){
+  var value=safeChromeColor(data.value);if(value===null)return;
+  var key=data.key,section=data.section,root;
+  if(section==='announcement_bar'||section==='footer')ensureChromePatchStyle();
+  if(section==='header'||section==='header_nav'){
+   root=doc.getElementById('masthead');if(!root)return;
+   var vars=section==='header'?{background_color:'--jluxe-header-background',text_color:'--jluxe-header-text'}:{nav_background_color:'--jluxe-header-nav-background',nav_text_color:'--jluxe-header-nav-text',nav_hover_color:'--jluxe-header-nav-hover'};
+   var variable=vars[key];if(variable){if(value)root.style.setProperty(variable,value);else root.style.removeProperty(variable);}return;
+  }
+  if(section==='announcement_bar'){
+   root=doc.getElementById('jluxe-announcement-bar');if(!root)return;root.dataset.jvbChromePatch='true';
+   var announcementVars={background_color:'--jvb-announcement-bg',solid_color:'--jvb-announcement-solid',text_color:'--jvb-announcement-text'};
+   if(announcementVars[key]){if(value)root.style.setProperty(announcementVars[key],value);else root.style.removeProperty(announcementVars[key]);}return;
+  }
+  if(section==='footer'){
+   root=doc.getElementById('jluxe-footer-root');if(!root)return;root.dataset.jvbChromePatch='true';
+   var footerVars={text_color:'--jvb-footer-text',link_color:'--jvb-footer-link',link_hover_color:'--jvb-footer-link-hover'};
+   if(footerVars[key]){if(value)root.style.setProperty(footerVars[key],value);else root.style.removeProperty(footerVars[key]);}
+  }
+ }
  function isTruthy(value){return value===true||value===1||value==='1'||value==='true';}
+ function patchHeroSlides(host,node){
+  var slides=Array.from(host.querySelectorAll('[data-jluxe-hero-slide]'));
+  (Array.isArray(node.items)?node.items:[]).forEach(function(item,index){
+   var slide=slides[index];if(!slide||!item)return;var overlayHost=slide.querySelector('.jluxe-hero__card')||slide;
+   var oldX=['start','center','end'].includes(item.content_position)?item.content_position:'start';
+   var values={
+    xDesktop:['start','center','end'].includes(item.content_x_desktop)?item.content_x_desktop:oldX,
+    yDesktop:['top','center','bottom'].includes(item.content_y_desktop)?item.content_y_desktop:'center',
+    xMobile:['start','center','end'].includes(item.content_x_mobile)?item.content_x_mobile:oldX,
+    yMobile:['top','center','bottom'].includes(item.content_y_mobile)?item.content_y_mobile:'center',
+    offsetXDesktop:Math.max(0,Math.min(40,Number(item.offset_x_desktop??3))),offsetYDesktop:Math.max(0,Math.min(40,Number(item.offset_y_desktop??0))),
+    offsetXMobile:Math.max(0,Math.min(40,Number(item.offset_x_mobile??6))),offsetYMobile:Math.max(0,Math.min(40,Number(item.offset_y_mobile??0))),
+    opacity:Math.max(0,Math.min(80,Number(item.overlay_opacity??70)))
+   };
+   var title=typeof item.title==='string'?item.title:'',subtitle=typeof item.subtitle==='string'?item.subtitle:'',buttonText=typeof item.button==='string'?item.button:'';
+   if(!title&&!subtitle&&!buttonText){overlayHost.querySelector('[data-jvb-hero-overlay]')?.remove();overlayHost.querySelector('[data-jvb-hero-content]')?.remove();return;}
+   var overlay=overlayHost.querySelector('[data-jvb-hero-overlay]');
+   if(!overlay){overlay=doc.createElement('span');overlay.className='jluxe-hero__overlay';overlay.dataset.jvbHeroOverlay='true';overlay.setAttribute('aria-hidden','true');overlayHost.appendChild(overlay);}
+   overlay.style.setProperty('--jhb-overlay-opacity',String(values.opacity/100));
+   var content=overlayHost.querySelector('[data-jvb-hero-content]');
+   if(!content){content=doc.createElement('div');content.className='jluxe-hero__content';content.dataset.jvbHeroContent='true';overlayHost.appendChild(content);}
+   content.dataset.xDesktop=values.xDesktop;content.dataset.yDesktop=values.yDesktop;content.dataset.xMobile=values.xMobile;content.dataset.yMobile=values.yMobile;content.dataset.buttonAlign=['same','start','center','end'].includes(item.button_align)?item.button_align:'same';
+   content.style.setProperty('--jhb-offset-x-desktop',values.offsetXDesktop+'%');content.style.setProperty('--jhb-offset-y-desktop',values.offsetYDesktop+'%');content.style.setProperty('--jhb-offset-x-mobile',values.offsetXMobile+'%');content.style.setProperty('--jhb-offset-y-mobile',values.offsetYMobile+'%');
+   [['title',title,'span','jluxe-hero__title text-h2 font-extrabold text-white'],['subtitle',subtitle,'span','jluxe-hero__subtitle max-w-xs text-small text-white/85'],['button',buttonText,'span','jluxe-hero__button mt-2 rounded-lg bg-primary px-4 py-2 text-button font-bold text-primary-foreground']].forEach(function(spec){
+    var element=content.querySelector('[data-jvb-hero-'+spec[0]+']');
+    if(!spec[1]){element?.remove();return;}
+    if(!element){element=doc.createElement(spec[2]);element.className=spec[3];element.dataset['jvbHero'+spec[0][0].toUpperCase()+spec[0].slice(1)]='true';content.appendChild(element);}
+    element.textContent=spec[1];
+    if(spec[0]==='button'){
+     var background=safeChromeColor(item.button_color||''),foreground=safeChromeColor(item.button_text_color||'');
+     element.style.backgroundColor=background||'';element.style.color=foreground||'';
+    }
+   });
+  });
+ }
  function applyPatch(node){
   var host=nodeFor(node.id);if(!host)return;host.dataset.jvbType=node.type||host.dataset.jvbType;host.dataset.jvbDisabled=String(node.enabled===false||node.enabled==='0');
+  if(node.type==='hero'){patchHeroSlides(host,node);placeToolbar(activeNode());return;}
   var target=host.querySelector('[data-surface-tone],.jluxe-home-section,.jluxe-jbb,.jluxe-builder-container,.jluxe-designed-section')||host;
   if(node.type==='cta'){
    var ctaTitle=host.querySelector('h2.jluxe-home-cta__title'),ctaContent=host.querySelector('.jluxe-home-cta__description'),ctaButton=host.querySelector('a.jluxe-home-cta__button');

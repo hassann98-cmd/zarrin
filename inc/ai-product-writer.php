@@ -14,6 +14,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 const JLUXE_AI_WRITER_NONCE = 'jluxe_ai_product_writer';
 
+/** Whether product-content generation is enabled in the AI assistant settings. */
+function jluxe_ai_writer_product_content_enabled(): bool {
+	$settings = function_exists( 'jluxe_get_theme_settings' ) ? jluxe_get_theme_settings() : array();
+	// Existing installs without this newly introduced key retain the prior enabled behavior.
+	return (bool) ( $settings['ai_assistant']['product_content_enabled'] ?? true );
+}
+
 /** Collect grounded real product & store facts for AI generation (zero fabrication). */
 function jluxe_ai_writer_collect_facts( ?WC_Product $product, string $title_override = '', string $extra_notes = '' ): array {
 	$settings   = function_exists( 'jluxe_get_theme_settings' ) ? jluxe_get_theme_settings() : array();
@@ -430,6 +437,9 @@ function jluxe_ai_writer_generate_for_product( ?WC_Product $product, array $args
 
 /** AJAX: Generate preview draft of product content, SEO, specs, FAQ, tags & image alt. */
 function jluxe_ajax_ai_generate_product_content(): void {
+	if ( ! jluxe_ai_writer_product_content_enabled() ) {
+		wp_send_json_error( array( 'message' => 'تولید محتوای محصول با هوش مصنوعی از تنظیمات پوسته غیرفعال شده است.' ), 403 );
+	}
 	$nonce = isset( $_POST['nonce'] ) && is_scalar( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['nonce'] ) ) : '';
 	if ( '' === $nonce || ! wp_verify_nonce( $nonce, JLUXE_AI_WRITER_NONCE ) ) {
 		wp_send_json_error( array( 'message' => 'نشست ویرایش منقضی شده؛ صفحه را تازه‌سازی کنید.' ), 403 );
@@ -475,6 +485,9 @@ add_action( 'wp_ajax_jluxe_ai_generate_product_content', 'jluxe_ajax_ai_generate
 
 /** AJAX: Persist selected/edited AI product sections safely using WooCommerce CRUD. */
 function jluxe_ajax_ai_apply_product_content(): void {
+	if ( ! jluxe_ai_writer_product_content_enabled() ) {
+		wp_send_json_error( array( 'message' => 'اعمال محتوای تولیدشده با هوش مصنوعی از تنظیمات پوسته غیرفعال شده است.' ), 403 );
+	}
 	$nonce = isset( $_POST['nonce'] ) && is_scalar( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['nonce'] ) ) : '';
 	if ( '' === $nonce || ! wp_verify_nonce( $nonce, JLUXE_AI_WRITER_NONCE ) ) {
 		wp_send_json_error( array( 'message' => 'نشست ویرایش معتبر نیست.' ), 403 );
@@ -623,6 +636,9 @@ add_action( 'wp_ajax_jluxe_ai_apply_product_content', 'jluxe_ajax_ai_apply_produ
  * incomplete product, keeping request time bounded and content grounded in product facts.
  */
 function jluxe_ai_writer_bulk_queue_ajax(): void {
+	if ( ! jluxe_ai_writer_product_content_enabled() ) {
+		wp_send_json_error( array( 'message' => 'تکمیل دسته‌ای محتوای محصول با هوش مصنوعی غیرفعال است.' ), 403 );
+	}
 	$nonce = isset( $_POST['nonce'] ) && is_scalar( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['nonce'] ) ) : '';
 	if ( ! wp_verify_nonce( $nonce, JLUXE_AI_WRITER_NONCE ) || ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) ) ) wp_send_json_error( array( 'message' => 'دسترسی یا نشست معتبر نیست.' ), 403 );
 	if ( empty( $_POST['clear_only'] ) && isset( $_POST['sections'] ) && ( ! is_array( $_POST['sections'] ) || empty( $_POST['sections'] ) ) ) wp_send_json_error( array( 'message' => 'حداقل یک بخش را برای تکمیل انتخاب کنید.' ), 400 );
@@ -728,10 +744,16 @@ function jluxe_ai_writer_bulk_candidates( bool $count_only = false ): array|int 
 	return array_map( 'intval', (array) $wpdb->get_col( "SELECT p.ID FROM {$wpdb->posts} p WHERE {$condition} ORDER BY p.ID ASC" ) );
 }
 function jluxe_ai_writer_register_bulk_page(): void {
+	if ( ! jluxe_ai_writer_product_content_enabled() ) {
+		return;
+	}
 	add_submenu_page( 'edit.php?post_type=product', 'تکمیل دسته‌ای با هوش مصنوعی', 'تکمیل دسته‌ای AI', 'edit_products', 'jluxe-ai-bulk-writer', 'jluxe_ai_writer_render_bulk_page' );
 }
 add_action( 'admin_menu', 'jluxe_ai_writer_register_bulk_page', 40 );
 function jluxe_ai_writer_render_bulk_page(): void {
+	if ( ! jluxe_ai_writer_product_content_enabled() ) {
+		wp_die( 'تولید محتوای محصول با هوش مصنوعی غیرفعال است.' );
+	}
 	if ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) ) wp_die( 'دسترسی غیرمجاز.' );
 	$count = (int) jluxe_ai_writer_bulk_candidates( true );
 	?>
@@ -755,7 +777,7 @@ function jluxe_ai_writer_render_bulk_page(): void {
 	<?php
 }
 function jluxe_ai_writer_enqueue_bulk_page( string $hook ): void {
-	if ( 'product_page_jluxe-ai-bulk-writer' !== $hook || ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) ) ) return;
+	if ( ! jluxe_ai_writer_product_content_enabled() || 'product_page_jluxe-ai-bulk-writer' !== $hook || ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) ) ) return;
 	$ids = jluxe_ai_writer_bulk_candidates();
 	$path = JLUXE_THEME_DIR . '/assets/js/ai-product-writer-bulk.js';
 	wp_enqueue_script( 'jluxe-ai-writer-bulk', JLUXE_THEME_URI . '/assets/js/ai-product-writer-bulk.js', array(), (string) filemtime( $path ), true );
@@ -767,7 +789,7 @@ add_action( 'admin_enqueue_scripts', 'jluxe_ai_writer_enqueue_bulk_page' );
 
 /** Register WooCommerce Product Editor Metabox for AI SEO & Content Studio. */
 function jluxe_ai_writer_register_metabox(): void {
-	if ( ! current_user_can( 'edit_products' ) ) {
+	if ( ! jluxe_ai_writer_product_content_enabled() || ! current_user_can( 'edit_products' ) ) {
 		return;
 	}
 	add_meta_box(
@@ -783,7 +805,7 @@ add_action( 'add_meta_boxes', 'jluxe_ai_writer_register_metabox' );
 
 /** Enqueue interactive AI Product Studio JS on WooCommerce product edit screens. */
 function jluxe_ai_writer_enqueue_admin_assets( string $hook ): void {
-	if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {
+	if ( ! jluxe_ai_writer_product_content_enabled() || ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {
 		return;
 	}
 	global $post;
@@ -816,6 +838,9 @@ add_action( 'admin_enqueue_scripts', 'jluxe_ai_writer_enqueue_admin_assets' );
 
 /** Render WooCommerce Product Edit Metabox HTML cleanly. */
 function jluxe_ai_writer_render_metabox( WP_Post $post ): void {
+	if ( ! jluxe_ai_writer_product_content_enabled() ) {
+		return;
+	}
 	$product     = function_exists( 'wc_get_product' ) ? wc_get_product( $post->ID ) : null;
 	$health      = $product instanceof WC_Product ? jluxe_ai_writer_seo_health( $product ) : array();
 	$ai_settings = function_exists( 'jluxe_get_theme_settings' ) ? (array) ( jluxe_get_theme_settings()['ai_assistant'] ?? array() ) : array();

@@ -2751,6 +2751,26 @@ $r101_ai_defaults = jluxe_theme_settings_defaults()['ai_assistant'];
 $r101_ai_clean = jluxe_sanitize_ai_assistant( array( 'hide_mobile_launcher' => '1' ), $r101_ai_defaults );
 $r101_ai_visible = jluxe_sanitize_ai_assistant( array(), $r101_ai_defaults );
 check( false === $r101_ai_clean['show_mobile'] && true === $r101_ai_visible['show_mobile'] && ! array_key_exists( 'create_order_from_quote', $r101_ai_clean['tools'] ), 'R1.8.101 assistant sanitizer mirrors mobile launcher visibility and omits retired settings fields' );
+$r101_product_ai_enabled = jluxe_sanitize_ai_assistant( array( 'product_content_enabled' => '1' ), $r101_ai_defaults );
+$r101_product_ai_disabled = jluxe_sanitize_ai_assistant( array( 'product_content_enabled' => '0' ), $r101_ai_defaults );
+check( true === $r101_ai_defaults['product_content_enabled'] && true === $r101_product_ai_enabled['product_content_enabled'] && false === $r101_product_ai_disabled['product_content_enabled'], 'Product content AI setting defaults on for compatibility and reliably sanitizes both checkbox states' );
+$r101_product_ai_old_settings = $GLOBALS['options'][JLUXE_SETTINGS_OPTION] ?? array();
+$r101_product_ai_settings = jluxe_theme_settings_defaults();
+$r101_product_ai_settings['ai_assistant']['product_content_enabled'] = false;
+update_test_settings( $r101_product_ai_settings );
+$GLOBALS['meta_boxes'] = array();
+jluxe_ai_writer_register_metabox();
+$r101_product_ai_generate_disabled = json_call( 'jluxe_ajax_ai_generate_product_content' );
+$r101_product_ai_apply_disabled = json_call( 'jluxe_ajax_ai_apply_product_content' );
+$r101_product_ai_bulk_disabled = json_call( 'jluxe_ai_writer_bulk_queue_ajax' );
+check( empty( $GLOBALS['meta_boxes'] ) && ! jluxe_ai_writer_product_content_enabled() && 403 === $r101_product_ai_generate_disabled->status && 403 === $r101_product_ai_apply_disabled->status && 403 === $r101_product_ai_bulk_disabled->status, 'Disabled product AI hides its metabox and blocks generate, apply, and bulk AJAX endpoints server-side' );
+$r101_product_ai_settings['ai_assistant']['product_content_enabled'] = true;
+update_test_settings( $r101_product_ai_settings );
+$GLOBALS['meta_boxes'] = array();
+jluxe_ai_writer_register_metabox();
+check( jluxe_ai_writer_product_content_enabled() && 1 === count( $GLOBALS['meta_boxes'] ), 'Enabling product content AI restores the product editor metabox' );
+$GLOBALS['options'][JLUXE_SETTINGS_OPTION] = $r101_product_ai_old_settings;
+jluxe_get_theme_settings( true );
 $r32_woo_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/product-single.php' );
 $r32_hooks_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/hooks.php' );
 $r32_card_source = (string) file_get_contents( ABSPATH . 'woocommerce/content-product.php' );
@@ -8313,12 +8333,28 @@ check( array( 'slide', 'fade', 'zoom', 'vertical', 'none' ) === array_keys( jlux
 $h89s = jluxe_sanitize_homepage_section( array( 'type' => 'hero', 'id' => 'hero-x', 'enabled' => '1', 'effect' => 'fade', 'speed_ms' => '800', 'desktop_height' => '400', 'mobile_height' => '300', 'width_mode' => 'container', 'radius' => 'small', 'indicators' => 'dots', 'top_spacing' => 'compact', 'items' => array( array( 'image_id' => 5 ) ) ) );
 check( 'fade' === $h89s['effect'] && 800 === $h89s['speed_ms'] && 400 === $h89s['desktop_height'] && 300 === $h89s['mobile_height'] && 'small' === $h89s['radius'] && 'dots' === $h89s['indicators'] && 'compact' === $h89s['top_spacing'], 'R89 sanitizer stores the new hero options' );
 check( false === $h89s['autoplay'] && false === $h89s['loop'] && false === $h89s['show_arrows'] && false === $h89s['border'], 'R89 unchecked hero boxes are stored as false (not reset to the default)' );
+$h133 = jluxe_sanitize_homepage_section( array( 'type' => 'hero', 'items' => array(
+	array( 'image_id' => 901, 'content_position' => 'end' ),
+	array( 'image_id' => 902, 'content_position' => 'start', 'content_x_desktop' => 'center', 'content_y_desktop' => 'bottom', 'offset_x_desktop' => '80', 'offset_y_desktop' => '12', 'content_x_mobile' => 'end', 'content_y_mobile' => 'top', 'offset_x_mobile' => '4', 'offset_y_mobile' => '-5', 'button_align' => 'center', 'overlay_opacity' => '95', 'button_color' => '#123456', 'button_text_color' => '#ffffff' ),
+) ) );
+$h133_old = $h133['items'][0];
+check( 'end' === $h133_old['content_position'] && 'end' === $h133_old['content_x_desktop'] && 'end' === $h133_old['content_x_mobile'] && 'center' === $h133_old['content_y_desktop'] && 'center' === $h133_old['content_y_mobile'], 'R133 legacy hero content position migrates to both x positions and keeps vertical placement centered' );
+check( 40 === $h133['items'][1]['offset_x_desktop'] && 12 === $h133['items'][1]['offset_y_desktop'] && 4 === $h133['items'][1]['offset_x_mobile'] && 0 === $h133['items'][1]['offset_y_mobile'] && 80 === $h133['items'][1]['overlay_opacity'], 'R133 hero offsets and overlay opacity are clamped to their allowed ranges' );
+check( 'center' === $h133['items'][1]['content_x_desktop'] && 'bottom' === $h133['items'][1]['content_y_desktop'] && 'end' === $h133['items'][1]['content_x_mobile'] && 'top' === $h133['items'][1]['content_y_mobile'] && 'center' === $h133['items'][1]['button_align'] && '#123456' === $h133['items'][1]['button_color'] && '#ffffff' === $h133['items'][1]['button_text_color'], 'R133 independent desktop/mobile hero placement and button color controls are sanitized' );
+$h133_invalid = jluxe_sanitize_homepage_section( array( 'type' => 'hero', 'items' => array( array( 'image_id' => 903, 'content_position' => 'invalid', 'content_x_desktop' => 'invalid', 'content_y_mobile' => 'left', 'overlay_opacity' => 'unsafe', 'button_color' => 'url(javascript:alert(1))' ) ) ) );
+check( 'start' === $h133_invalid['items'][0]['content_x_desktop'] && 'center' === $h133_invalid['items'][0]['content_y_mobile'] && 70 === $h133_invalid['items'][0]['overlay_opacity'] && '' === $h133_invalid['items'][0]['button_color'], 'R133 invalid hero controls fall back safely and legacy slides keep the default overlay' );
 $h89d = jluxe_theme_settings_defaults()['homepage']['sections'][0];
 check( 'hero' === $h89d['type'] && 'container' === $h89d['width_mode'] && 360 === $h89d['desktop_height'] && 'slide' === $h89d['effect'], 'R89 fresh installs start with the reference layout' );
 
 $h89items = array( array( 'image_id' => 11, 'mobile_image_id' => 12, 'link' => '/sale/' ), array( 'image_id' => 21, 'title' => 'دو' ), array( 'image_id' => 31 ) );
 ob_start(); jluxe_render_homepage_hero( array( 'effect' => 'vertical', 'width_mode' => 'container', 'speed_ms' => 700, 'duration_sec' => 4, 'items' => $h89items ) ); $h89html = (string) ob_get_clean();
 check( 1 === substr_count( $h89html, 'id="jluxe-hero-style"' ) && false !== strpos( $h89html, 'data-effect="vertical"' ) && false !== strpos( $h89html, 'data-speed="700"' ) && false !== strpos( $h89html, 'data-autoplay-ms="4000"' ), 'R89 hero prints its CSS once + effect/speed/duration data' );
+ob_start(); jluxe_render_homepage_hero( array( 'items' => array( array( 'image_id' => 11, 'button' => 'تنها دکمه', 'button_color' => '#123456', 'button_text_color' => '#ffffff', 'content_position' => 'end', 'content_x_desktop' => 'center', 'content_y_desktop' => 'top', 'offset_x_desktop' => 10, 'content_x_mobile' => 'start', 'content_y_mobile' => 'bottom', 'offset_y_mobile' => 8, 'button_align' => 'center', 'overlay_opacity' => 35 ) ) ) ); $h133_markup = (string) ob_get_clean();
+check( false !== strpos( $h133_markup, 'data-x-desktop="center"' ) && false !== strpos( $h133_markup, 'data-y-desktop="top"' ) && false !== strpos( $h133_markup, 'data-x-mobile="start"' ) && false !== strpos( $h133_markup, 'data-y-mobile="bottom"' ) && false !== strpos( $h133_markup, 'data-button-align="center"' ), 'R133 hero rendering emits independent responsive placement attributes' );
+check( false !== strpos( $h133_markup, '--jhb-offset-x-desktop:10%;' ) && false !== strpos( $h133_markup, '--jhb-offset-y-mobile:8%;' ) && false !== strpos( $h133_markup, '--jhb-overlay-opacity:0.35' ), 'R133 hero rendering emits bounded offset and overlay variables' );
+check( false !== strpos( $h133_markup, 'data-jvb-hero-button' ) && false === strpos( $h133_markup, 'data-jvb-hero-title' ) && false !== strpos( $h133_markup, 'background-color:#123456;color:#ffffff;' ), 'R133 a button-only hero slide renders alone with independent foreground/background colors' );
+ob_start(); jluxe_render_homepage_hero( array( 'items' => array( array( 'image_id' => 11 ) ) ) ); $h133_empty = (string) ob_get_clean();
+check( false === strpos( $h133_empty, 'data-jvb-hero-overlay' ) && false === strpos( $h133_empty, 'data-jvb-hero-content' ), 'R133 empty hero slide content emits neither dark overlay nor empty wrapper' );
 check( false !== strpos( $h89html, '.jluxe-hero[data-jluxe-mobile-center="true"]{left:var(--jluxe-hero-mobile-shift,0px)}' ), 'R118 mobile hero centering uses a measured, section-scoped horizontal correction' );
 check( false !== strpos( $h89html, '--jh-h-m:320px;--jh-h-d:360px;--jh-r-m:24px;--jh-r-d:32px;--jh-mt-m:16px;--jh-mt-d:64px' ), 'R89 reference dimensions reach the markup as CSS variables' );
 check( 3 === substr_count( $h89html, 'data-jluxe-hero-slide ' ) && 3 === substr_count( $h89html, '<picture>' ) && 3 === substr_count( $h89html, '<source media="(min-width: 768px)"' ), 'R89 one <picture> per slide: the browser downloads only the mobile OR the desktop image' );

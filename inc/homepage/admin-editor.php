@@ -1332,10 +1332,31 @@ function jluxe_render_hero_item_fields( string $name, int $index, array $item ):
 		</div>
 		<?php jluxe_hb_field_text( "{$name}[items][{$index}]", 'title', 'عنوان (اختیاری)', $item['title'] ?? '' ); ?>
 		<?php jluxe_hb_field_text( "{$name}[items][{$index}]", 'subtitle', 'زیرعنوان (اختیاری)', $item['subtitle'] ?? '' ); ?>
-		<?php jluxe_hb_field_select( "{$name}[items][{$index}]", 'content_position', 'محل نوشته/دکمه روی اسلاید', $item['content_position'] ?? 'start', array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) ); ?>
-		<?php jluxe_hb_field_text( "{$name}[items][{$index}]", 'button', 'متن دکمه (اختیاری)', $item['button'] ?? '' ); ?>
-		<?php jluxe_hb_field_color( "{$name}[items][{$index}]", 'button_color', 'رنگ دکمه', $item['button_color'] ?? '' ); ?>
-		<?php jluxe_hb_field_text( "{$name}[items][{$index}]", 'link', 'لینک (اختیاری)', $item['link'] ?? '' ); ?>
+		<?php
+		$legacy_position = in_array( $item['content_position'] ?? '', array( 'start', 'center', 'end' ), true ) ? $item['content_position'] : 'start';
+		$hero_prefix = "{$name}[items][{$index}]";
+		jluxe_hb_field_select( $hero_prefix, 'content_position', 'جایگاه افقی قدیمی (برای سازگاری)', $legacy_position, array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) );
+		?>
+		<fieldset class="jluxe-hero-content-position">
+			<legend><strong>جایگاه متن و دکمه — دسکتاپ</strong></legend>
+			<?php jluxe_hb_field_select( $hero_prefix, 'content_x_desktop', 'جایگاه افقی (شروع = راست)', $item['content_x_desktop'] ?? $legacy_position, array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) ); ?>
+			<?php jluxe_hb_field_select( $hero_prefix, 'content_y_desktop', 'جایگاه عمودی', $item['content_y_desktop'] ?? 'center', array( 'top' => 'بالا', 'center' => 'وسط', 'bottom' => 'پایین' ) ); ?>
+			<?php jluxe_hb_field_number( $hero_prefix, 'offset_x_desktop', 'فاصلهٔ افقی از لبه (٪)', $item['offset_x_desktop'] ?? 3, 0, 40 ); ?>
+			<?php jluxe_hb_field_number( $hero_prefix, 'offset_y_desktop', 'فاصلهٔ عمودی از لبه (٪)', $item['offset_y_desktop'] ?? 0, 0, 40 ); ?>
+		</fieldset>
+		<fieldset class="jluxe-hero-content-position">
+			<legend><strong>جایگاه متن و دکمه — موبایل</strong></legend>
+			<?php jluxe_hb_field_select( $hero_prefix, 'content_x_mobile', 'جایگاه افقی (شروع = راست)', $item['content_x_mobile'] ?? $legacy_position, array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) ); ?>
+			<?php jluxe_hb_field_select( $hero_prefix, 'content_y_mobile', 'جایگاه عمودی', $item['content_y_mobile'] ?? 'center', array( 'top' => 'بالا', 'center' => 'وسط', 'bottom' => 'پایین' ) ); ?>
+			<?php jluxe_hb_field_number( $hero_prefix, 'offset_x_mobile', 'فاصلهٔ افقی از لبه (٪)', $item['offset_x_mobile'] ?? 6, 0, 40 ); ?>
+			<?php jluxe_hb_field_number( $hero_prefix, 'offset_y_mobile', 'فاصلهٔ عمودی از لبه (٪)', $item['offset_y_mobile'] ?? 0, 0, 40 ); ?>
+		</fieldset>
+		<?php jluxe_hb_field_select( $hero_prefix, 'button_align', 'چیدمان دکمه', $item['button_align'] ?? 'same', array( 'same' => 'هم‌راستا با متن', 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) ); ?>
+		<?php jluxe_hb_field_number( $hero_prefix, 'overlay_opacity', 'شدت لایهٔ تیرهٔ خوانایی (٪)', $item['overlay_opacity'] ?? 70, 0, 80 ); ?>
+		<?php jluxe_hb_field_text( $hero_prefix, 'button', 'متن دکمه (اختیاری)', $item['button'] ?? '' ); ?>
+		<?php jluxe_hb_field_color( $hero_prefix, 'button_color', 'رنگ دکمه', $item['button_color'] ?? '' ); ?>
+		<?php jluxe_hb_field_color( $hero_prefix, 'button_text_color', 'رنگ متن دکمه (اختیاری)', $item['button_text_color'] ?? '' ); ?>
+		<?php jluxe_hb_field_text( $hero_prefix, 'link', 'لینک (اختیاری)', $item['link'] ?? '' ); ?>
 	</div>
 	<?php
 }

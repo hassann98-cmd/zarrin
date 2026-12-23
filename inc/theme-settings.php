@@ -1083,6 +1083,7 @@ function jluxe_theme_settings_defaults(): array {
 		),
 		'ai_assistant' => array(
 			'enabled'          => false,
+			'product_content_enabled' => true,
 			'name'             => 'دستیار فروشگاه',
 			'welcome_message'  => 'سلام! چطور می‌تونم کمکتون کنم؟',
 			'avatar_id'        => 0,

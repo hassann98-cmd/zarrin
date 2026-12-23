@@ -44,6 +44,29 @@ test('nested Chrome repeaters support nested child editing and add, reorder, and
   assert.match(app, /arrayAction==='1'/);
 });
 
+test('chrome controls use typed Persian options and color picker/clear while stale inspections cannot overwrite edits', () => {
+  assert.match(app, /variant:\{current:'فعلی',premium:'پیشرفته'\}/);
+  assert.match(app, /display_mode:\{text:'متن ساده',ticker:'پیام چرخشی',image:'تصویر'\}/);
+  assert.match(app, /mode:\{default:'پیش‌فرض',solid:'یک‌رنگ',gradient:'گرادیان'\}/);
+  assert.match(app, /picker\.type='color'/);
+  assert.match(app, /data-jb-chrome-clear/);
+  assert.match(app, /JSON\.stringify\(chromeState\)===snapshot/);
+  assert.match(app, /schedulePreview\(1000\)/);
+  assert.match(app, /setTimeout\(function\(\)\{record\(\);updateStatus\(\);\},500\)/);
+});
+
+test('text input and Chrome typing defer history work, and hero is consistently labelled بنر اصلی', () => {
+  const inputHandler = app.slice(app.indexOf('function onInput(event)'), app.indexOf('function formatRichText'));
+  const chromeHandler = app.slice(app.indexOf('function chromeInput(event)'), app.indexOf('async function selectChrome'));
+  const synchronousInput = inputHandler.slice(0, inputHandler.indexOf('if (textInput)'));
+  assert.doesNotMatch(synchronousInput, /readInspector\(\)|record\(\)|updateStatus\(\)|renderLayers\(\)/);
+  assert.match(inputHandler, /inspectorReadTimer\s*=\s*win\.setTimeout\([\s\S]*?\},180\)/);
+  assert.match(inputHandler, /inspectorHistoryTimer\s*=\s*win\.setTimeout\([\s\S]*?\},500\)/);
+  assert.match(chromeHandler, /chromeHistoryTimer=win\.setTimeout\(function\(\)\{record\(\);updateStatus\(\);\},500\)/);
+  assert.match(preview, /hero:'بنر اصلی'/);
+  assert.doesNotMatch(preview, /قهرمان/);
+});
+
 test('iframe remains link-locked while selection and live patch messages remain available', () => {
   assert.match(preview, /lockNavigation\(event, 'click'\); \}, true\)/);
   assert.match(preview, /type==='patch-node'/);
@@ -54,5 +77,5 @@ test('iframe remains link-locked while selection and live patch messages remain 
   assert.match(app, /event\.data\.type === 'select-chrome'/);
   assert.match(preview, /event\.data\.type==='patch-chrome'/);
   assert.match(preview, /function safeChromeColor\(value\)/);
-  assert.match(app, /type:'patch-chrome',section:path\[0\],key:path\[1\],value:value/);
+  assert.match(app, /type:'patch-chrome',section:path\[0\],key:colorKey,value:value/);
 });

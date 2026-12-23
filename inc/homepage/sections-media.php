@@ -1345,23 +1345,31 @@ function jluxe_render_homepage_hero( array $section ): void {
 				$item = $slide['item'];
 				$tag  = ! empty( $item['link'] ) ? 'a' : 'div';
 				$href = ! empty( $item['link'] ) ? ' href="' . esc_url( jluxe_resolve_site_link( (string) $item['link'] ) ) . '"' : '';
-				switch ( $item['content_position'] ?? 'start' ) {
-					case 'center':
-						$pos_class = 'inset-0 items-center justify-center px-6 text-center';
-						break;
-					case 'end':
-						$pos_class = 'inset-y-0 end-6 sm:end-10 items-end justify-center text-end';
-						break;
-					default:
-						$pos_class = 'inset-y-0 start-6 sm:start-10 items-start justify-center text-start';
+				$legacy_position = in_array( $item['content_position'] ?? '', array( 'start', 'center', 'end' ), true ) ? $item['content_position'] : 'start';
+				$position_keys = array(
+					'x_desktop' => in_array( $item['content_x_desktop'] ?? '', array( 'start', 'center', 'end' ), true ) ? $item['content_x_desktop'] : $legacy_position,
+					'y_desktop' => in_array( $item['content_y_desktop'] ?? '', array( 'top', 'center', 'bottom' ), true ) ? $item['content_y_desktop'] : 'center',
+					'x_mobile'  => in_array( $item['content_x_mobile'] ?? '', array( 'start', 'center', 'end' ), true ) ? $item['content_x_mobile'] : $legacy_position,
+					'y_mobile'  => in_array( $item['content_y_mobile'] ?? '', array( 'top', 'center', 'bottom' ), true ) ? $item['content_y_mobile'] : 'center',
+				);
+				$offsets = array();
+				foreach ( array( 'x_desktop' => 3, 'y_desktop' => 0, 'x_mobile' => 6, 'y_mobile' => 0 ) as $key => $fallback ) {
+					$raw_offset = $item[ 'offset_' . $key ] ?? $fallback;
+					$offsets[ $key ] = is_numeric( $raw_offset ) ? max( 0, min( 40, (int) $raw_offset ) ) : $fallback;
 				}
-				$button_style = ! empty( $item['button_color'] ) ? ' style="background-color:' . esc_attr( $item['button_color'] ) . '"' : '';
+				$button_align = in_array( $item['button_align'] ?? '', array( 'same', 'start', 'center', 'end' ), true ) ? $item['button_align'] : 'same';
+				$overlay_opacity = is_numeric( $item['overlay_opacity'] ?? null ) ? max( 0, min( 80, (int) $item['overlay_opacity'] ) ) : 70;
+				$button_color = isset( $item['button_color'] ) && is_scalar( $item['button_color'] ) ? sanitize_hex_color( (string) $item['button_color'] ) : null;
+				$button_text_color = isset( $item['button_text_color'] ) && is_scalar( $item['button_text_color'] ) ? sanitize_hex_color( (string) $item['button_text_color'] ) : null;
+				$button_style = ( $button_color ? 'background-color:' . $button_color . ';' : '' ) . ( $button_text_color ? 'color:' . $button_text_color . ';' : '' );
+				$content_style = sprintf( '--jhb-offset-x-desktop:%d%%;--jhb-offset-y-desktop:%d%%;--jhb-offset-x-mobile:%d%%;--jhb-offset-y-mobile:%d%%;--jhb-overlay-opacity:%s;', $offsets['x_desktop'], $offsets['y_desktop'], $offsets['x_mobile'], $offsets['y_mobile'], (string) ( $overlay_opacity / 100 ) );
+				$has_content = ! empty( $item['title'] ) || ! empty( $item['subtitle'] ) || ! empty( $item['button'] );
 				$alt          = (string) ( $item['title'] ?? '' );
 				$first        = 0 === $i;
 				/* translators: 1: slide number, 2: slide count */
 				$label = sprintf( '%1$s از %2$s', jluxe_fa_digits( $i + 1 ), jluxe_fa_digits( $count ) );
 				?>
-				<div class="jluxe-hero__slide" data-jluxe-hero-slide data-active="<?php echo $first ? 'true' : 'false'; ?>" role="group" aria-roledescription="slide" aria-label="<?php echo esc_attr( $label ); ?>"<?php echo $first ? '' : ' aria-hidden="true" inert'; ?>>
+				<div class="jluxe-hero__slide" data-jluxe-hero-slide data-jvb-hero-index="<?php echo (int) $i; ?>" data-active="<?php echo $first ? 'true' : 'false'; ?>" role="group" aria-roledescription="slide" aria-label="<?php echo esc_attr( $label ); ?>"<?php echo $first ? '' : ' aria-hidden="true" inert'; ?>>
 					<<?php echo esc_html( $tag ) . $href; ?> class="jluxe-hero__card"<?php echo 'a' === $tag && '' === $alt ? ' aria-label="' . esc_attr( 'بنر ' . $label ) . '"' : ''; ?>>
 						<picture>
 							<source media="(min-width: 768px)" srcset="<?php echo esc_attr( $slide['desktop_srcset'] ?: $slide['desktop_url'] ); ?>" sizes="<?php echo esc_attr( $sizes['desktop'] ); ?>"<?php if ( ! empty( $slide['desktop']['width'] ) && ! empty( $slide['desktop']['height'] ) ) : ?> width="<?php echo absint( $slide['desktop']['width'] ); ?>" height="<?php echo absint( $slide['desktop']['height'] ); ?>"<?php endif; ?>>
@@ -1378,12 +1386,12 @@ function jluxe_render_homepage_hero( array $section ): void {
 								<?php echo $first ? 'data-no-lazy="1"' : ''; ?>
 							/>
 						</picture>
-						<?php if ( ! empty( $item['title'] ) || ! empty( $item['subtitle'] ) || ! empty( $item['button'] ) ) : ?>
-							<div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
-							<div class="absolute flex flex-col gap-1.5 <?php echo esc_attr( $pos_class ); ?>">
-								<?php if ( ! empty( $item['title'] ) ) : ?><span class="text-h2 font-extrabold text-white"><?php echo esc_html( $item['title'] ); ?></span><?php endif; ?>
-								<?php if ( ! empty( $item['subtitle'] ) ) : ?><span class="max-w-xs text-small text-white/85"><?php echo esc_html( $item['subtitle'] ); ?></span><?php endif; ?>
-								<?php if ( ! empty( $item['button'] ) ) : ?><span class="mt-2 rounded-lg bg-primary px-4 py-2 text-button font-bold text-primary-foreground"<?php echo $button_style; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?>><?php echo esc_html( $item['button'] ); ?></span><?php endif; ?>
+						<?php if ( $has_content ) : ?>
+							<span class="jluxe-hero__overlay" data-jvb-hero-overlay aria-hidden="true" style="--jhb-overlay-opacity:<?php echo esc_attr( (string) ( $overlay_opacity / 100 ) ); ?>"></span>
+							<div class="jluxe-hero__content" data-jvb-hero-content data-x-desktop="<?php echo esc_attr( $position_keys['x_desktop'] ); ?>" data-y-desktop="<?php echo esc_attr( $position_keys['y_desktop'] ); ?>" data-x-mobile="<?php echo esc_attr( $position_keys['x_mobile'] ); ?>" data-y-mobile="<?php echo esc_attr( $position_keys['y_mobile'] ); ?>" data-button-align="<?php echo esc_attr( $button_align ); ?>" style="<?php echo esc_attr( $content_style ); ?>">
+								<?php if ( ! empty( $item['title'] ) ) : ?><span class="jluxe-hero__title text-h2 font-extrabold text-white" data-jvb-hero-title><?php echo esc_html( $item['title'] ); ?></span><?php endif; ?>
+								<?php if ( ! empty( $item['subtitle'] ) ) : ?><span class="jluxe-hero__subtitle max-w-xs text-small text-white/85" data-jvb-hero-subtitle><?php echo esc_html( $item['subtitle'] ); ?></span><?php endif; ?>
+								<?php if ( ! empty( $item['button'] ) ) : ?><span class="jluxe-hero__button mt-2 rounded-lg bg-primary px-4 py-2 text-button font-bold text-primary-foreground" data-jvb-hero-button<?php echo $button_style ? ' style="' . esc_attr( $button_style ) . '"' : ''; ?>><?php echo esc_html( $item['button'] ); ?></span><?php endif; ?>
 							</div>
 						<?php endif; ?>
 					</<?php echo esc_html( $tag ); ?>>

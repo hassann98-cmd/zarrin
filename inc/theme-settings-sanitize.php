@@ -1714,8 +1714,9 @@ function jluxe_sanitize_ai_assistant( array $posted, array $defaults ): array {
 	}
 
 	return array(
-		'enabled'          => ! empty( $posted['enabled'] ),
-		'name'             => isset( $posted['name'] ) ? sanitize_text_field( $posted['name'] ) : $defaults['name'],
+		'enabled'                 => ! empty( $posted['enabled'] ),
+		'product_content_enabled' => array_key_exists( 'product_content_enabled', $posted ) ? ! empty( $posted['product_content_enabled'] ) : (bool) ( $defaults['product_content_enabled'] ?? true ),
+		'name'                    => isset( $posted['name'] ) ? sanitize_text_field( $posted['name'] ) : $defaults['name'],
 		'welcome_message'  => isset( $posted['welcome_message'] ) ? sanitize_textarea_field( $posted['welcome_message'] ) : $defaults['welcome_message'],
 		'avatar_id'        => isset( $posted['avatar_id'] ) ? absint( $posted['avatar_id'] ) : 0,
 		'button_id'        => isset( $posted['button_id'] ) ? absint( $posted['button_id'] ) : 0,
@@ -2028,19 +2029,40 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 				if ( ! $image_id ) {
 					continue; // اسلایدی که حتی عکس دسکتاپ هم نداره، خالیه — نگه‌داشتنش فایده نداره.
 				}
-				$position = isset( $item['content_position'] ) ? sanitize_key( $item['content_position'] ) : 'start';
+				$position = isset( $item['content_position'] ) && is_scalar( $item['content_position'] ) ? sanitize_key( (string) $item['content_position'] ) : 'start';
+				$position = in_array( $position, array( 'start', 'center', 'end' ), true ) ? $position : 'start';
+				$pick_position = static function ( $value, array $allowed, string $fallback ): string {
+					$value = is_scalar( $value ) ? sanitize_key( (string) $value ) : '';
+					return in_array( $value, $allowed, true ) ? $value : $fallback;
+				};
+				$percent = static function ( $value, int $fallback ): int {
+					return is_scalar( $value ) && is_numeric( $value ) ? max( 0, min( 40, (int) $value ) ) : $fallback;
+				};
+				$button_color = isset( $item['button_color'] ) && is_scalar( $item['button_color'] ) ? sanitize_hex_color( (string) $item['button_color'] ) : null;
+				$button_text_color = isset( $item['button_text_color'] ) && is_scalar( $item['button_text_color'] ) ? sanitize_hex_color( (string) $item['button_text_color'] ) : null;
 				$section['items'][] = array(
 					'image_id'         => $image_id,
 					// خالی = روی موبایل هم از همون عکس دسکتاپ استفاده می‌شه
 					// (object-contain، بدون کراپ) — دقیقاً fallback فعلی، پس
 					// اسلایدهای قدیمیِ تک‌عکسی خراب نمی‌شن.
 					'mobile_image_id'  => isset( $item['mobile_image_id'] ) ? absint( $item['mobile_image_id'] ) : 0,
-					'title'            => isset( $item['title'] ) ? sanitize_text_field( $item['title'] ) : '',
-					'subtitle'         => isset( $item['subtitle'] ) ? sanitize_text_field( $item['subtitle'] ) : '',
-					'button'           => isset( $item['button'] ) ? sanitize_text_field( $item['button'] ) : '',
-					'button_color'     => isset( $item['button_color'] ) ? ( sanitize_hex_color( $item['button_color'] ) ?: '' ) : '',
-					'content_position' => in_array( $position, array( 'start', 'center', 'end' ), true ) ? $position : 'start',
-					'link'             => isset( $item['link'] ) ? esc_url_raw( $item['link'] ) : '',
+					'title'            => isset( $item['title'] ) ? sanitize_text_field( (string) $item['title'] ) : '',
+					'subtitle'         => isset( $item['subtitle'] ) ? sanitize_text_field( (string) $item['subtitle'] ) : '',
+					'button'           => isset( $item['button'] ) ? sanitize_text_field( (string) $item['button'] ) : '',
+					'button_color'     => $button_color ?: '',
+					'button_text_color'=> $button_text_color ?: '',
+					'content_position' => $position,
+					'content_x_desktop'=> $pick_position( $item['content_x_desktop'] ?? null, array( 'start', 'center', 'end' ), $position ),
+					'content_y_desktop'=> $pick_position( $item['content_y_desktop'] ?? null, array( 'top', 'center', 'bottom' ), 'center' ),
+					'offset_x_desktop' => $percent( $item['offset_x_desktop'] ?? null, 3 ),
+					'offset_y_desktop' => $percent( $item['offset_y_desktop'] ?? null, 0 ),
+					'content_x_mobile' => $pick_position( $item['content_x_mobile'] ?? null, array( 'start', 'center', 'end' ), $position ),
+					'content_y_mobile' => $pick_position( $item['content_y_mobile'] ?? null, array( 'top', 'center', 'bottom' ), 'center' ),
+					'offset_x_mobile'  => $percent( $item['offset_x_mobile'] ?? null, 6 ),
+					'offset_y_mobile'  => $percent( $item['offset_y_mobile'] ?? null, 0 ),
+					'button_align'     => $pick_position( $item['button_align'] ?? null, array( 'same', 'start', 'center', 'end' ), 'same' ),
+					'overlay_opacity'  => is_scalar( $item['overlay_opacity'] ?? null ) && is_numeric( $item['overlay_opacity'] ) ? max( 0, min( 80, (int) $item['overlay_opacity'] ) ) : 70,
+					'link'             => isset( $item['link'] ) && is_scalar( $item['link'] ) ? esc_url_raw( (string) $item['link'] ) : '',
 				);
 			}
 			break;
