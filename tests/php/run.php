@@ -15548,4 +15548,11 @@ check( false !== strpos( $r138_home_style, '--jvb-heading-color,var(--jvb-text)'
 check( false !== strpos( $r138_home_css, '.jluxe-design-custom-radius' ) && false !== strpos( $r138_home_css, '.jluxe-category-showcase-v2' ) && false !== strpos( $r138_home_css, '.jluxe-recommended-panels-frame .jluxe-home-panel' ), 'R138 compiled-source route styles cover inner section frames, category showcase, and recommendation panels' );
 check( false !== strpos( $r138_builder_js, 'type:\'patch-node\',node:node' ) && false !== strpos( $r138_builder_js, 'var livePatched=' ) && false !== strpos( $r138_builder_js, 'fastControl' ), 'R138 preview message clone, Chrome live patch allowlist, and fast-control path remain source-driven' );
 
+
+// R139 divider regression: the selected icon remains the primary center content even when a title exists.
+ob_start();
+jluxe_render_homepage_builder_block( array( 'type'=>'divider', 'icon'=>'spark', 'title'=>'Should not replace the icon' ) );
+$r139_icon_divider = (string) ob_get_clean();
+check( false !== strpos( $r139_icon_divider, '<svg' ) && false !== strpos( $r139_icon_divider, '<path d="m12 2' ) && false === strpos( $r139_icon_divider, 'data-jbb-title' ) && false === strpos( $r139_icon_divider, 'Should not replace the icon' ), 'R139 divider preserves its selected icon when a title is also present' );
+
 echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

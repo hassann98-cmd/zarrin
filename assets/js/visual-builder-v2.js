@@ -222,7 +222,7 @@
     var group=doc.createElement('fieldset'),title=doc.createElement('legend');title.textContent=chromeLabel(key);group.appendChild(title);Object.keys(value).forEach(function(child){renderValue(value[child],child,path.concat(child),group);});host.appendChild(group);return;
    }
    var label=doc.createElement('label');label.className='jb-chrome-field';label.appendChild(doc.createTextNode(chromeLabel(key)));
-   var input,choices=enumOptions[key],isColor=/_color$/.test(key)||key==='solid_color';
+   var input,choices=enumOptions[key],isColor=/_color$/.test(key)||key==='solid_color'||path.indexOf('gradient_colors')>=0;
    if(choices){
     input=doc.createElement('select');Object.keys(choices).forEach(function(choice){var option=doc.createElement('option');option.value=choice;option.textContent=choices[choice];input.appendChild(option);});input.value=String(value||Object.keys(choices)[0]);
    }else if(typeof value==='boolean'){input=doc.createElement('input');input.type='checkbox';input.checked=value;}

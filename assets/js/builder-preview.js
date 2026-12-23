@@ -227,7 +227,10 @@
   }
   if(node.type==='brand_video_campaigns'){
    if(typeof node.title==='string')patchCopy('.jluxe-bvc-heading h2',node.title);
-   if(typeof node.eyebrow==='string')patchCopy('.jluxe-bvc-eyebrow',node.eyebrow);
+   if(typeof node.eyebrow==='string'){
+    var campaignEyebrow=host.querySelector('.jluxe-bvc-eyebrow');
+    if(campaignEyebrow){campaignEyebrow.textContent=node.eyebrow;if(node.eyebrow){campaignEyebrow.appendChild(doc.createTextNode(' '));var bullet=doc.createElement('span');bullet.setAttribute('aria-hidden','true');bullet.textContent='•';campaignEyebrow.appendChild(bullet);}}
+   }
    if(typeof node.background_color==='string'){var campaign=host.querySelector('.jluxe-brand-campaigns');if(campaign){var campaignColor=safeColor(node.background_color);campaign.style.setProperty('--bvc-background',campaignColor||'');campaign.style.setProperty('--bvc-active-bg',campaignColor||'');}}
   }
   if(node.type==='category_showcase'){

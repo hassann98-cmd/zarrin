@@ -81,3 +81,10 @@ test('live patches update homepage headings, builder blocks, showcase RGBA varia
  patch(window,parent,{id:'strip',type:'promo_strip',enabled:true,title:'Live title',description:'Live description',background_color:'#123456',design:{}});assert.equal(document.querySelector('[data-jbb-title]').textContent,'Live title');assert.equal(document.querySelector('[data-jbb-description]').textContent,'Live description');assert.equal(document.querySelector('.jluxe-jbb--promo_strip').style.getPropertyValue('--jbb-bg'),'#123456');
  patch(window,parent,{id:'showcase',type:'category_showcase',enabled:true,card_text_color:'rgba(12,34,56,0.5)',image_frame_color:'#abcdef',design:{}});assert.equal(document.querySelector('.jluxe-category-showcase-v2').style.getPropertyValue('--jluxe-showcase-card-text'),'rgba(12,34,56,0.5)');assert.equal(document.querySelector('.jluxe-category-showcase-v2').style.getPropertyValue('--jluxe-showcase-image-frame-color'),'#abcdef');
 });
+
+test('R139 brand video campaign eyebrow live patches retain or rebuild the aria-hidden decorative bullet',t=>{
+ const{window,document,parent}=boot('<article data-jvb-node="campaign" data-jvb-type="brand_video_campaigns"><section class="jluxe-brand-campaigns"><div class="jluxe-bvc-heading"><span class="jluxe-bvc-eyebrow">Before <span aria-hidden="true">•</span></span><h2>Campaign</h2></div></section></article>');t.after(()=>window.close());
+ patch(window,parent,{id:'campaign',type:'brand_video_campaigns',enabled:true,eyebrow:'Fresh eyebrow',design:{}});
+ const eyebrow=document.querySelector('.jluxe-bvc-eyebrow');assert.equal(eyebrow.firstChild.nodeValue,'Fresh eyebrow');assert.equal(eyebrow.childNodes[1].nodeValue,' ');assert.equal(eyebrow.querySelector('span[aria-hidden="true"]')?.textContent,'•');
+ patch(window,parent,{id:'campaign',type:'brand_video_campaigns',enabled:true,eyebrow:'',design:{}});assert.equal(eyebrow.textContent,'');assert.equal(eyebrow.querySelector('span[aria-hidden="true"]'),null);
+});

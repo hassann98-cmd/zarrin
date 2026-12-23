@@ -54,8 +54,7 @@ function jluxe_render_homepage_builder_block( array $s ): void {
 			$tag = ! empty( $s['url'] ) ? 'a' : 'div'; echo '<' . $tag . ' class="jbb-icon-box jbb-icon-box--' . esc_attr( $s['layout'] ?? 'top' ) . ( ! empty( $s['frame'] ) ? ' has-frame' : '' ) . '"' . ( 'a' === $tag ? ' href="' . esc_url( $s['url'] ) . '"' : '' ) . '><span class="jbb-icon-box__icon" style="--jbb-icon-size:' . max( 20, min( 80, absint( $s['icon_size'] ?? 40 ) ) ) . 'px;--jbb-icon-color:' . esc_attr( $s['icon_color'] ?? '#7E0820' ) . '">' . $icon . '</span><span><strong data-jbb-title>' . $title . '</strong><span data-jbb-description>' . $desc . '</span></span></' . $tag . '>'; break;
 		case 'divider':
 			$kind = in_array( $s['style'] ?? '', array( 'solid','dashed','dotted','gradient' ), true ) ? $s['style'] : 'solid'; $width = max( 10, min( 100, absint( $s['width'] ?? 100 ) ) );
-			$divider_center = ! empty( $s['icon'] ) && 'none' !== $s['icon'] ? jluxe_builder_block_icon( (string) $s['icon'] ) : ( $title ? '<b>' . $title . '</b>' : '' );
-			if ( $title ) { $divider_center = '<b data-jbb-title>' . $title . '</b>'; }
+			$divider_center = ! empty( $s['icon'] ) && 'none' !== $s['icon'] ? jluxe_builder_block_icon( (string) $s['icon'] ) : ( $title ? '<b data-jbb-title>' . $title . '</b>' : '' );
 			echo '<div class="jbb-divider jbb-divider--' . esc_attr( $kind ) . '" style="--jbb-divider-width:' . $width . '%;--jbb-divider-color:' . esc_attr( $s['color'] ?? '#e5e7eb' ) . ';--jbb-divider-thickness:' . max( 1, min( 8, absint( $s['thickness'] ?? 1 ) ) ) . 'px"><span></span>' . $divider_center . '<span></span></div>'; break;
 		case 'faq_accordion':
 			if ( $title ) { echo '<h2 class="jbb-section-title">' . $title . '</h2>'; }
