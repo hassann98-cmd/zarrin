@@ -24,6 +24,8 @@ $jluxe_about_why_html        = $jluxe_about_info['why_html'] ?? '';
 $jluxe_about_cta_text        = $jluxe_about_info['cta_text'] ?? '';
 $jluxe_about_cta_button_text = $jluxe_about_info['cta_button_text'] ?? '';
 $jluxe_about_cta_button_url  = $jluxe_about_info['cta_button_url'] ?? '/shop/';
+$jluxe_about_cta_button_color = function_exists( 'sanitize_hex_color' ) ? sanitize_hex_color( (string) ( $jluxe_about_info['cta_button_color'] ?? '' ) ) : '';
+$jluxe_about_cta_button_style = $jluxe_about_cta_button_color ? ' style="background-color:' . esc_attr( $jluxe_about_cta_button_color ) . '"' : '';
 ?>
 
 <main id="primary" class="site-main">
@@ -64,7 +66,7 @@ $jluxe_about_cta_button_url  = $jluxe_about_info['cta_button_url'] ?? '/shop/';
 					<p class="mb-5 text-[16px] font-bold leading-8 text-primary-foreground sm:text-[18px]"><?php echo esc_html( $jluxe_about_cta_text ); ?></p>
 				<?php endif; ?>
 				<?php if ( $jluxe_about_cta_button_text ) : ?>
-					<a href="<?php echo esc_url( jluxe_resolve_site_link( (string) $jluxe_about_cta_button_url ) ); ?>" class="inline-block rounded-full bg-surface px-8 py-3.5 text-[14px] font-bold text-foreground shadow-sm transition-transform hover:scale-[1.03] hover:bg-muted active:scale-95"><?php echo esc_html( $jluxe_about_cta_button_text ); ?></a>
+					<a href="<?php echo esc_url( jluxe_resolve_site_link( (string) $jluxe_about_cta_button_url ) ); ?>" class="inline-block rounded-full bg-surface px-8 py-3.5 text-[14px] font-bold text-foreground shadow-sm transition-transform hover:scale-[1.03] hover:bg-muted active:scale-95"<?php echo $jluxe_about_cta_button_style; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>><?php echo esc_html( $jluxe_about_cta_button_text ); ?></a>
 				<?php endif; ?>
 			</div>
 		<?php endif; ?>

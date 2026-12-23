@@ -73,4 +73,7 @@ test('blog and comment dates only switch to Persian day-month-year under the exa
   assert.match(read('inc/homepage/sections-catalog.php'), /'F j, Y' === \(string\) get_option\( 'date_format' \) \? jluxe_fa_digits\( get_the_date\( 'j F Y', \$p \) \)/);
   assert.match(read('inc/reviews.php'), /'F j, Y' !== \( '' === \$format \? \(string\) get_option\( 'date_format', '' \) : \$format \)/);
   assert.ok(read('inc/reviews.php').includes("date_i18n( 'j F Y', $timestamp )"));
+  assert.match(read('inc/reviews.php'), /\( \$extract_year\( \$date \) \?\? 0 \) >= 1900/);
+  assert.match(read('inc/reviews.php'), /\( \$extract_year\( \$display \) \?\? 1600 \) < 1600/);
+  assert.match(read('inc/reviews.php'), /\$date = \$matches\[2\] \. ' ' \. \$matches\[1\] \. ' ' \. \$matches\[3\]/);
 });

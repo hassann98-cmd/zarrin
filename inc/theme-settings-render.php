@@ -2830,7 +2830,7 @@ function jluxe_render_guide_pages_page(): void {
 		?>
 		<?php if ( $pages_with_editor_content ) : ?>
 		<div class="notice notice-warning inline" role="status"><p><strong>توجه: محتوای اصلی این صفحه‌ها در تنظیمات «صفحات راهنما» مدیریت می‌شود.</strong> محتوای ویرایشگر برگه در این قالب‌ها به‌صورت پیش‌فرض نمایش داده نمی‌شود؛ متن‌های موجود حذف یا تغییر داده نشده‌اند. در صورت نیاز، نمایش محتوای غیرتکراری را از گزینهٔ پایین فعال کنید.</p><ul>
-			<?php foreach ( $pages_with_editor_content as $editor_page ) : ?><li><a href="<?php echo esc_url( get_edit_post_link( $editor_page->ID ) ); ?>"><?php echo esc_html( get_the_title( $editor_page ) ); ?></a> — محتوای ویرایشگر اصلی دارد.</li><?php endforeach; ?>
+			<?php foreach ( $pages_with_editor_content as $editor_page ) : ?><li><a href="<?php echo esc_url( (string) get_edit_post_link( $editor_page->ID ) ); ?>"><?php echo esc_html( get_the_title( $editor_page ) ); ?></a> — محتوای ویرایشگر اصلی دارد.</li><?php endforeach; ?>
 		</ul></div>
 		<?php endif; ?>
 		<form method="post" class="jluxe-guide-editor-form">

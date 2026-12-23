@@ -42,6 +42,7 @@ test("R125 header DOM and keyboard order match each breakpoint's visual order", 
   const account = headerIsland.indexOf('"data-jluxe-header-grid": "account"');
   const cart = headerIsland.indexOf('"data-jluxe-header-grid": "cart"');
   assert.ok(desktopSearch >= 0 && desktopSearch < account && account < cart, "desktop order remains logo, search, account, cart");
+  assert.match(headerIsland, /r > 0\s+\? e\.jsx\("span", \{[\s\S]*?bg-primary text-caption font-bold[\s\S]*?: null/);
 });
 
 test("R123 RTL header keeps the accepted order and lets search shrink around fixed controls", () => {

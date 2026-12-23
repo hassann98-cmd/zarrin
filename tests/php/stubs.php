@@ -80,6 +80,7 @@ function sanitize_text_field($v){if(!is_scalar($v))return '';return preg_replace
 function sanitize_textarea_field($v){return sanitize_text_field($v);}
 function sanitize_key($s){return preg_replace('/[^a-z0-9_-]/','',strtolower($s));}
 function sanitize_hex_color($s){return preg_match('/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i',$s)?$s:null;}
+function date_i18n($format,$timestamp=false,$gmt=false){if(array_key_exists('date_i18n_mock',$GLOBALS))return (string)$GLOBALS['date_i18n_mock'];return date((string)$format,(int)$timestamp);}
 function sanitize_email($s){return $s;}
 function absint($v){return abs((int)$v);}
 function wp_unslash($v){return is_array($v)?array_map('wp_unslash',$v):stripslashes($v);}

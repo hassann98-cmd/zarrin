@@ -32,11 +32,11 @@ test("licensed UIcons do not inject a public attribution block into the About pa
   assert.doesNotMatch(navSource, /flaticon-uicons\.json/);
 });
 
-test("About page CTA uses its accessible surface colors instead of a stored inline override", () => {
+test("About page CTA sanitizes and applies its configurable button color", () => {
   const about = fs.readFileSync(new URL("../page-about-us.php", import.meta.url), "utf8");
-  assert.match(about, /rounded-full bg-surface[^\"]*text-foreground/);
-  assert.match(about, /hover:bg-muted/);
-  assert.doesNotMatch(about, /cta_button_style|background-color:/);
+  assert.match(about, /sanitize_hex_color\( \(string\) \( \$jluxe_about_info\['cta_button_color'\] \?\? '' \) \)/);
+  assert.match(about, /background-color:' \. esc_attr\( \$jluxe_about_cta_button_color \)/);
+  assert.match(about, /class="inline-block rounded-full bg-surface[^\"]*text-foreground[^\"]*"<\?php echo \$jluxe_about_cta_button_style/);
 });
 
 test("R360 React icons use active SVG glyphs via currentColor and keep Lucide fallbacks", () => {

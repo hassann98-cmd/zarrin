@@ -21,7 +21,9 @@ test('advanced inspector tab has no legacy hide-all CSS and all three accessible
 });
 
 test('homepage typography CSS prioritizes explicit heading/body colors and the preview uses PHP horizontal alignment values', () => {
- assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-text"] :is(.jluxe-home-section-heading :is(h1,h2,h3,h4,h5,h6,.jluxe-home-section-view-all)'));
+ assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-text"] :is(.jluxe-home-section-heading :is(h1,h2,h3,h4,h5,h6,.jluxe-home-section-view-all:not(.jluxe-home-section-view-all--inverse))'));
+ assert.ok(homepageSettings.includes('.jluxe-home-section-view-all:not(.jluxe-home-section-view-all--inverse)'));
+ assert.equal((homepageSettings.match(/jluxe-home-section-view-all:not\(\.jluxe-home-section-view-all--inverse\)/g) || []).length, 4, 'all heading/text color selectors exclude the white inverse button');
  assert.ok(routeHome.includes('.jluxe-designed-section[style*="--jvb-text"] :is(.jluxe-home-section-heading'));
  assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-text"] :is(p,li,.jluxe-product-description){color:var(--jvb-body-color,var(--jvb-text))}'));
  assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-body-color"] :is(p,li,.jluxe-product-description){color:var(--jvb-body-color)}'));

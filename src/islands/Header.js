@@ -416,11 +416,13 @@ function J() {
                 requestCartDrawerOpen(window);
               },
               children: [
-                e.jsx("span", {
-                  className:
-                    "flex size-5 items-center justify-center rounded-full bg-primary text-caption font-bold text-primary-foreground",
-                  children: r.toLocaleString("fa-IR"),
-                }),
+                r > 0
+                  ? e.jsx("span", {
+                      className:
+                        "flex size-5 items-center justify-center rounded-full bg-primary text-caption font-bold text-primary-foreground",
+                      children: r.toLocaleString("fa-IR"),
+                    })
+                  : null,
                 e.jsx("span", {
                   className: "hidden text-button md:inline",
                   children: "سبد خرید",

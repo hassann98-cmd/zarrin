@@ -2711,7 +2711,13 @@ $public_glyphs = jluxe_public_icon_glyphs(array(
 check(array_keys($public_glyphs)===array('bed','home','sofa','gift','brand-instagram'), 'R360 React receives only active glyphs and preserves custom social SVGs');
 $about_page_template = (string) file_get_contents( ABSPATH . 'page-about-us.php' );
 check( false === strpos( $about_page_template, 'jluxe_uicons_attribution' ) && false === strpos( $about_page_template, 'Uicons by Flaticon' ), 'Licensed UIcons do not add a public credit block to the About page' );
-check( false !== strpos( $about_page_template, 'bg-surface' ) && false !== strpos( $about_page_template, 'hover:bg-muted' ) && false === strpos( $about_page_template, 'cta_button_style' ), 'About page CTA uses the theme surface palette without a saved inline color override' );
+$guide_settings_render_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-render.php' );
+check( false !== strpos( $guide_settings_render_source, 'esc_url( (string) get_edit_post_link( $editor_page->ID ) )' ), 'Guide-page editor links cast a possibly false edit URL before escaping' );
+check( false !== strpos( $about_page_template, 'sanitize_hex_color( (string) (' ) && false !== strpos( $about_page_template, "['cta_button_color'] ?? ''" ) && false !== strpos( $about_page_template, 'background-color:' ) && false !== strpos( $about_page_template, 'echo $jluxe_about_cta_button_style' ), 'About page CTA sanitizes and applies its configured hex color' );
+$GLOBALS['date_i18n_mock'] = '5 October 2026';
+$r631_jalali_comment_date = jluxe_localize_comment_display_date( 'اکتبر ۵, ۱۴۰۵', 'F j, Y', (object) array( 'comment_date' => '2026-10-05 12:00:00' ) );
+unset( $GLOBALS['date_i18n_mock'] );
+check( '۵ اکتبر ۱۴۰۵' === $r631_jalali_comment_date, 'R631 a Gregorian date_i18n result does not replace an existing Jalali year; month-day order is converted and digits localized' );
 $r429_checkout_icon_names = array( 'map-pin', 'map', 'credit-card', 'package', 'wallet', 'locate', 'edit' );
 $r429_checkout_icons = array_map( static fn( $name ) => jluxe_icon_svg_markup( $name, 'size-5' ), $r429_checkout_icon_names );
 check(
