@@ -27,6 +27,13 @@ test('homepage typography CSS prioritizes explicit heading/body colors and the p
  assert.ok(preview.includes("'--jbc-horizontal',({start:'start',center:'center',end:'end',stretch:'stretch'})"));
 });
 
+test('new jluxe-jbb elements support full width and container sizing in the homepage stylesheet', () => {
+ assert.ok(homepageSettings.includes('.jluxe-builder-container>.jluxe-jbb,.jluxe-builder-container>.jvb-node-preview>.jluxe-jbb{width:100%;margin:0;padding-inline:0;min-width:0}'));
+ assert.ok(homepageSettings.includes('.jluxe-design-width-full>.jluxe-jbb{width:100%;max-width:none!important}'));
+ assert.ok(preview.includes("host.querySelector('[data-surface-tone],.jluxe-home-section,.jluxe-jbb,.jluxe-builder-container,.jluxe-designed-section')"));
+ assert.ok(preview.includes("host.querySelector('.jluxe-home-section,.jluxe-jbb,.jluxe-builder-container')"));
+});
+
 test('CTA live patching forces a preview refresh when changed copy has no corresponding DOM element', () => {
  assert.match(app, /ctaFields = \{title:'.jluxe-home-cta__title',content:'.jluxe-home-cta__description',button_label:'.jluxe-home-cta__button'\}/);
  assert.match(app, /after\[ctaField\] && after\[ctaField\] !== before\[ctaField\] && !previewNode\?\.querySelector/);

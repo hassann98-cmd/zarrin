@@ -362,7 +362,13 @@
    var previousBorderStyle = target.dataset.jbPreviousBorderStyle || 'none';
    if (previousBorderStyle === 'none' && ['solid','dashed','dotted'].includes(target.value)) {
     var borderWidthField = form.querySelector('[name$="[border_width]"]'), borderColorField = form.querySelector('[name$="[border_color]"]');
-    if (borderWidthField && Number(borderWidthField.value) === 0) { borderWidthField.value = '1'; if (borderColorField && !borderColorField.value) borderColorField.value = '#d1d5db'; }
+    if (borderWidthField && Number(borderWidthField.value) === 0) borderWidthField.value = '1';
+    if (borderColorField && !borderColorField.value) {
+     borderColorField.value = '#d1d5db';
+     var borderColorGroup = borderColorField.closest('.jvb-color-field'), borderColorPicker = borderColorGroup?.querySelector('[data-jb-color]'), borderColorAlpha = borderColorGroup?.querySelector('[data-jb-color-alpha]');
+     if (borderColorPicker) borderColorPicker.value = '#d1d5db';
+     if (borderColorAlpha) borderColorAlpha.value = '100';
+    }
    }
    target.dataset.jbPreviousBorderStyle = target.value;
   }
