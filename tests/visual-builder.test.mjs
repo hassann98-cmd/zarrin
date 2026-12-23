@@ -31,7 +31,11 @@ test('new jluxe-jbb elements support full width and container sizing in the home
  assert.ok(homepageSettings.includes('.jluxe-builder-container>.jluxe-jbb,.jluxe-builder-container>.jvb-node-preview>.jluxe-jbb{width:100%;margin:0;padding-inline:0;min-width:0}'));
  assert.ok(homepageSettings.includes('.jluxe-design-width-full>.jluxe-jbb{width:100%;max-width:none!important}'));
  assert.ok(preview.includes("host.querySelector('[data-surface-tone],.jluxe-home-section,.jluxe-jbb,.jluxe-builder-container,.jluxe-designed-section')"));
- assert.ok(preview.includes("host.querySelector('.jluxe-home-section,.jluxe-jbb,.jluxe-builder-container')"));
+ assert.match(preview,/Array\.from\(host\.querySelectorAll\('\.jluxe-home-section,\.jluxe-jbb,\.jluxe-builder-container'\)\)\.find\(function\(element\)\{return element\.closest\('\[data-jvb-node\]'\)===host;\}\)/);
+ assert.match(preview,/shadowNodes=\[host,target,shadowTarget\]\.concat\(Array\.from\(host\.querySelectorAll\('\*'\)\)\.filter\(function\(element\)\{return element\.closest\('\[data-jvb-node\]'\)===host;\}\)\)/);
+ assert.match(preview,/target\.style\.boxShadow='';target\.classList\.toggle\('jluxe-section-shadow-delegated',shadow!=='default'\)/);
+ assert.ok(homepageSettings.includes('.jluxe-builder-container .jluxe-designed-section > .jluxe-home-section{width:100%;margin:0;min-width:0}'));
+ assert.ok(homepageSettings.includes('.jluxe-builder-container .jluxe-designed-section > .jluxe-jbb{width:100%;margin:0;padding-inline:0;min-width:0}'));
 });
 
 test('CTA live patching forces a preview refresh when changed copy has no corresponding DOM element', () => {
@@ -67,6 +71,13 @@ test('manual zoom, stage scroll preservation, and layer selection use the scaled
  assert.match(preview, /send\('selected-position',\{id:id,top:r\.top\+win\.scrollY\}\)/);
  assert.match(style, /overflow-x:auto;scroll-behavior:smooth/);
  assert.match(style, /max-width:none;overflow:hidden/);
+});
+
+test('frame wrap keeps wide canvases scrollable while centering narrower viewports', () => {
+ const rule=[...style.matchAll(/#jluxe-builder2 \.jb-frame-wrap\{[^}]+\}/g)].findLast(match=>match[0].includes('align-self'))?.[0]||'';
+ assert.match(rule,/align-self:flex-start/);
+ assert.match(rule,/margin-inline:auto/);
+ assert.doesNotMatch(rule,/align-self:center/);
 });
 
 test('sidebar toggle remains visible at the RTL edge and insert/select operations reopen the inspector', () => {

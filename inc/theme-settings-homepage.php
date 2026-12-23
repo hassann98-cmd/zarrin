@@ -80,6 +80,8 @@ function jluxe_render_homepage_sections(): void {
 	.jluxe-builder-container{box-sizing:border-box;display:grid;grid-template-columns:var(--jbc-tracks,repeat(var(--jbc-cols,2),minmax(0,1fr)));gap:var(--jbc-gap,20px);width:calc(100% - 32px);margin:24px auto;align-items:var(--jbc-align,start);min-height:40px}
 	.jluxe-builder-container>.jluxe-home-section,.jluxe-builder-container>.jvb-node-preview>.jluxe-home-section{width:100%;margin:0;min-width:0}
 	.jluxe-builder-container>.jluxe-jbb,.jluxe-builder-container>.jvb-node-preview>.jluxe-jbb{width:100%;margin:0;padding-inline:0;min-width:0}
+	.jluxe-builder-container .jluxe-designed-section > .jluxe-home-section{width:100%;margin:0;min-width:0}
+	.jluxe-builder-container .jluxe-designed-section > .jluxe-jbb{width:100%;margin:0;padding-inline:0;min-width:0}
 	.jluxe-builder-container>*{min-width:0}
 	@media(max-width:767.98px){.jluxe-builder-container:not(.jluxe-stack-never){grid-template-columns:repeat(var(--jbc-mobile,1),minmax(0,1fr));width:calc(100% - 24px)}.jluxe-builder-reverse-mobile:not(.jluxe-stack-never)[style*="--jbc-mobile:1"]{display:flex;flex-direction:column-reverse}.jluxe-builder-reverse-mobile:not(.jluxe-stack-never)[style*="--jbc-mobile:1"]>*{width:100%}}
 	@media(min-width:768px) and (max-width:1023.98px){.jluxe-stack-tablet{grid-template-columns:repeat(var(--jbc-mobile,1),minmax(0,1fr))}.jluxe-design-hide-tablet{display:none!important}}
