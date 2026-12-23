@@ -229,7 +229,7 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 	$cols_m = max( 1, $cols_m );
 	?>
 	<section class="jluxe-home-section mx-auto max-w-[1320px] px-3 md:px-4 py-6">
-		<div class="<?php echo $highlight ? 'rounded-2xl p-3 sm:p-4' : ''; ?>" <?php echo $highlight ? 'style="background:linear-gradient(hsl(var(--primary)) 0%, hsl(var(--primary-hover)) 45%, hsl(var(--primary-active)) 100%)"' : ''; ?>>
+		<div class="jluxe-home-product-band<?php echo $highlight ? ' jluxe-home-product-band--highlight rounded-2xl p-3 sm:p-4' : ''; ?>">
 			<?php jluxe_render_homepage_section_header( (string) ( $section['title'] ?? '' ), $grid_view_all, (string) ( $section['title'] ?? 'محصولات' ), (string) ( $section['subtitle'] ?? '' ), $highlight ); ?>
 
 			<?php if ( $is_carousel ) : ?>
@@ -687,7 +687,7 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>{border:0!important;background:hsl(var(--muted)/.45)!important}
 			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>>*{border-color:transparent!important}
 		</style>
-		<div class="<?php echo esc_attr( $grid_class ); ?> grid grid-cols-<?php echo esc_attr( (string) $cols_m ); ?> overflow-hidden rounded-2xl border border-border bg-surface [&>*]:border-b [&>*]:border-border [&>*:last-child]:border-b-0">
+		<div class="jluxe-home-brick-grid <?php echo esc_attr( $grid_class ); ?> grid grid-cols-<?php echo esc_attr( (string) $cols_m ); ?> overflow-hidden rounded-2xl border border-border bg-surface [&>*]:border-b [&>*]:border-border [&>*:last-child]:border-b-0">
 			<?php foreach ( $products as $product ) : ?>
 				<?php jluxe_render_homepage_brick_card( $product ); ?>
 			<?php endforeach; ?>

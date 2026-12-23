@@ -166,7 +166,27 @@ foreach ( array( 'cart', 'checkout', 'account' ) as $motion_kind ) {
 	check( ! jluxe_page_motion_allowed(), 'native page motion excludes ' . $motion_kind );
 }
 $GLOBALS['query_kind'] = 'product';
+
 check( jluxe_page_motion_allowed(), 'native page motion is available on public product pages' );
+$r128_old_get = $_GET; $r128_old_uri = $_SERVER['REQUEST_URI'] ?? ''; $r128_old_kind = $GLOBALS['query_kind'] ?? ''; $r128_old_admin = $GLOBALS['is_admin'] ?? null; $r128_old_user = $GLOBALS['authenticated_user'] ?? null; $r128_old_nonce = $GLOBALS['valid_wp_nonce'] ?? null; $r128_old_can_manage = $GLOBALS['can_manage'] ?? null;
+$_GET = array( 'jluxe_builder_preview' => 'live', 'jvb_nonce' => 'valid' ); $_SERVER['REQUEST_URI'] = '/store/'; $GLOBALS['query_kind'] = 'front'; $GLOBALS['is_admin'] = false; $GLOBALS['authenticated_user'] = 128; $GLOBALS['can_manage'] = true; $GLOBALS['valid_wp_nonce'] = true;
+$r128_preview_authorized = jluxe_visual_builder_preview_request_is_authorized();
+$r128_motion_allowed = jluxe_page_motion_allowed();
+$_GET = $r128_old_get; $_SERVER['REQUEST_URI'] = $r128_old_uri; $GLOBALS['query_kind'] = $r128_old_kind;
+if ( null === $r128_old_admin ) { unset( $GLOBALS['is_admin'] ); } else { $GLOBALS['is_admin'] = $r128_old_admin; }
+if ( null === $r128_old_user ) { unset( $GLOBALS['authenticated_user'] ); } else { $GLOBALS['authenticated_user'] = $r128_old_user; }
+if ( null === $r128_old_nonce ) { unset( $GLOBALS['valid_wp_nonce'] ); } else { $GLOBALS['valid_wp_nonce'] = $r128_old_nonce; }
+if ( null === $r128_old_can_manage ) { unset( $GLOBALS['can_manage'] ); } else { $GLOBALS['can_manage'] = $r128_old_can_manage; }
+$r128_preview_script_tag = jluxe_builder_preview_script_loader_tag( '<script src="preview.js"></script>', 'jluxe-builder-preview' );
+$r128_unrelated_script_tag = jluxe_builder_preview_script_loader_tag( '<script src="other.js"></script>', 'jluxe-page-motion' );
+check( $r128_preview_authorized && ! $r128_motion_allowed, 'R128 authorized visual-builder previews never enable page-motion transitions' );
+check( false !== strpos( $r128_preview_script_tag, 'data-no-optimize="1"' ) && false !== strpos( $r128_preview_script_tag, 'data-no-defer="1"' ) && false !== strpos( $r128_preview_script_tag, 'data-litespeed-no-optimize="1"' ) && false === strpos( $r128_unrelated_script_tag, 'data-no-optimize' ), 'R128 only the builder preview bridge opts out of defer/delay optimizers' );
+ob_start(); jluxe_render_visual_builder_page(); $r128_builder_markup = (string) ob_get_clean();
+$r128_quick_links = array( 'jluxe-product-page', 'jluxe-product-card', 'jluxe-header', 'jluxe-footer', 'jluxe-colors' );
+$r128_quick_links_present = false !== strpos( $r128_builder_markup, 'بخش‌های دیگر ▾' );
+foreach ( $r128_quick_links as $r128_page ) { $r128_quick_links_present = $r128_quick_links_present && false !== strpos( $r128_builder_markup, 'admin.php?page=' . $r128_page ) && false !== strpos( $r128_builder_markup, 'target="_blank" rel="noopener noreferrer"' ); }
+check( $r128_quick_links_present, 'R128 editor topbar offers separate-tab shortcuts to product page/card, header, footer, and site colors' );
+
 $motion_clean = jluxe_sanitize_performance( array( 'page_transitions' => '1', 'page_prefetch' => '1' ), jluxe_theme_settings_defaults()['performance'] );
 check( $motion_clean['page_transitions'] && $motion_clean['page_prefetch'], 'page transitions and prefetch are saved as separate switches' );
 $GLOBALS['options'][JLUXE_SETTINGS_OPTION] = array( 'version' => JLUXE_SETTINGS_VERSION, 'performance' => array( 'page_transitions' => false, 'page_prefetch' => false ) );
@@ -13400,6 +13420,29 @@ check(
 	$r422_featured_eligibility,
 	'R422 featured homepage section defaults and migrates non-destructively, queries WooCommerce featured/in-stock/visible products, hides backorders and stale variable parents, and renders no empty row'
 );
+
+
+// R128 — highlighted product bands remain theme-colored by default, while the section Style tab colors the rendered inner band.
+$r128_old_product_handler = $GLOBALS['product_query_handler'] ?? null;
+$r128_had_product_global = array_key_exists( 'product', $GLOBALS ); $r128_old_product_global = $GLOBALS['product'] ?? null;
+$r128_test_product = new WC_Product( 128128 );
+$GLOBALS['product_query_handler'] = static function ( $args ) use ( $r128_test_product ) { return array( $r128_test_product ); };
+$r128_product_section = array( 'id' => 'r128-grid', 'type' => 'product_grid', 'enabled' => true, 'query' => 'newest', 'style' => 'highlight', 'layout' => 'grid', 'count' => 1, 'title' => 'Newest', 'design' => array( 'background' => '#1d4ed8' ) );
+ob_start(); jluxe_render_homepage_section_styled( $r128_product_section ); $r128_solid_markup = (string) ob_get_clean();
+$r128_gradient_section = $r128_product_section;
+$r128_gradient_section['design'] = array( 'background_type' => 'gradient', 'gradient_start' => '#123456', 'gradient_end' => '#abcdef', 'gradient_angle' => 120 );
+ob_start(); jluxe_render_homepage_section_styled( $r128_gradient_section ); $r128_gradient_markup = (string) ob_get_clean();
+check(
+	false !== strpos( $r128_solid_markup, 'jluxe-design-has-custom-bg' ) &&
+	false !== strpos( $r128_solid_markup, '--jvb-surface-bg-color:#1d4ed8' ) &&
+	false !== strpos( $r128_solid_markup, 'jluxe-home-product-band--highlight' ) &&
+	false === strpos( $r128_solid_markup, 'style="background:linear-gradient(' ) &&
+	false !== strpos( $r128_gradient_markup, 'jluxe-design-has-custom-bg' ) &&
+	false !== strpos( $r128_gradient_markup, '--jvb-surface-bg-image:linear-gradient(120deg,#123456,#abcdef)' ),
+	'R128 product-grid uses a class-based default highlight band and PHP renders solid/gradient design backgrounds as surface variables'
+);
+if ( null === $r128_old_product_handler ) { unset( $GLOBALS['product_query_handler'] ); } else { $GLOBALS['product_query_handler'] = $r128_old_product_handler; }
+if ( $r128_had_product_global ) { $GLOBALS['product'] = $r128_old_product_global; } else { unset( $GLOBALS['product'] ); }
 
 $r422_old_admin = $GLOBALS['is_admin'] ?? null;
 $r422_old_get = $_GET;

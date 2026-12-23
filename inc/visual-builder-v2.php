@@ -44,6 +44,11 @@ function jluxe_render_visual_builder_page(): void {
 		<header class="jb-topbar">
 			<a href="<?php echo esc_url( admin_url( 'admin.php?page=jluxe-homepage' ) ); ?>" class="jb-exit">خروج از ویرایشگر</a>
 			<strong>سازندهٔ صفحهٔ اصلی <small>پیش‌نویس صفحهٔ اصلی</small></strong>
+			<details class="jb-quick-links"><summary>بخش‌های دیگر ▾</summary><nav aria-label="تنظیمات بخش‌های دیگر">
+				<?php foreach ( array( 'jluxe-product-page' => 'تنظیمات صفحهٔ محصول', 'jluxe-product-card' => 'تنظیمات کارت محصول', 'jluxe-header' => 'هدر و منو', 'jluxe-footer' => 'فوتر', 'jluxe-colors' => 'رنگ و تایپوگرافی سایت' ) as $page => $label ) : ?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . $page ) ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $label ); ?></a>
+				<?php endforeach; ?>
+			</nav></details>
 			<div class="jb-devices" role="group" aria-label="اندازه پیش‌نمایش">
 				<button type="button" data-jb-device="desktop" aria-pressed="true">دسکتاپ</button><button type="button" data-jb-device="tablet" aria-pressed="false">تبلت</button><button type="button" data-jb-device="mobile" aria-pressed="false">موبایل</button>
 			</div>
@@ -115,6 +120,12 @@ function jluxe_builder2_ajax(): void {
 	wp_send_json_success( array( 'homepage' => $doc, 'revision' => jluxe_builder2_revision() ) );
 }
 add_action( 'wp_ajax_jluxe_builder2', 'jluxe_builder2_ajax' );
+
+function jluxe_builder_preview_script_loader_tag( string $tag, string $handle, string $src = '' ): string {
+	if ( 'jluxe-builder-preview' !== $handle || false !== strpos( $tag, 'data-no-optimize=' ) ) { return $tag; }
+	return preg_replace( '/^<script\b/', '<script data-no-optimize="1" data-no-defer="1" data-litespeed-no-optimize="1"', $tag, 1 ) ?? $tag;
+}
+add_filter( 'script_loader_tag', 'jluxe_builder_preview_script_loader_tag', 10, 2 );
 
 function jluxe_builder2_preview_bridge(): void {
 	if ( ! jluxe_visual_builder_preview_request_is_authorized() ) { return; }

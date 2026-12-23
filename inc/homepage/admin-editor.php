@@ -282,6 +282,9 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					jluxe_hb_field_select( $name, 'layout', 'چیدمان', $section['layout'] ?? 'grid', array( 'grid' => 'شبکه‌ای (ثابت)', 'carousel' => 'کاروسل (اسکرول افقی)' ) );
 					jluxe_hb_field_select( $name, 'category', 'فیلتر دسته (اختیاری)', $section['category'] ?? '', array( '' => 'همه دسته‌ها' ) + jluxe_hb_category_options() );
 					jluxe_hb_field_select( $name, 'style', 'استایل', $section['style'] ?? 'plain', array( 'plain' => 'ساده', 'highlight' => 'برجسته (پس‌زمینه‌ی رنگ اصلی، مثل «فروش ویژه»)' ) );
+					?>
+					<p class="description">حالت «برجسته» به‌طور پیش‌فرض از رنگ اصلی سایت استفاده می‌کند؛ از تب «استایل» می‌توانید رنگ یا گرادیان دلخواه را جایگزین کنید.</p>
+					<?php
 					jluxe_hb_field_select( $name, 'hide_out_of_stock', 'وضعیت موجودی در صفحهٔ اصلی', '1', array( '1' => 'فقط کالاهای موجود (الزامی در صفحهٔ اصلی)' ) );
 					jluxe_hb_field_number( $name, 'count', 'تعداد محصول', $section['count'] ?? 8, 2, 16 );
 					jluxe_hb_field_number( $name, 'columns_desktop', 'ستون دسکتاپ', $section['columns_desktop'] ?? 4, 2, 6 );

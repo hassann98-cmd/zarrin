@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {JSDOM} from 'jsdom';
 const source=fs.readFileSync(new URL('../assets/js/builder-preview.js',import.meta.url),'utf8');
 function boot(t,html='<body></body>'){
- const dom=new JSDOM('<html><head></head>'+html+'</html>',{runScripts:'outside-only',url:'https://shop.test/?preview=1'});t.after(()=>dom.window.close());
+ const dom=new JSDOM('<html><head></head>'+html+'</html>',{runScripts:'outside-only',url:'https://shop.test/?preview=1',referrer:'https://shop.test/wp-admin/admin.php'});t.after(()=>dom.window.close());
  const w=dom.window,messages=[],parent={postMessage:(message,origin)=>messages.push({message,origin})};
  Object.defineProperty(w,'parent',{value:parent});w.jluxeBuilderPreview={parentOrigin:'https://shop.test'};w.eval(source);
  return {dom,w,parent,messages};

@@ -8,6 +8,7 @@ const style = fs.readFileSync(new URL('../assets/css/visual-builder-v2.css', imp
 const app = fs.readFileSync(new URL('../assets/js/visual-builder-v2.js', import.meta.url), 'utf8');
 const preview = fs.readFileSync(new URL('../assets/js/builder-preview.js', import.meta.url), 'utf8');
 const homepageSettings = fs.readFileSync(new URL('../inc/theme-settings-homepage.php', import.meta.url), 'utf8');
+const routeHome = fs.readFileSync(new URL('../src/styles/route-home.css', import.meta.url), 'utf8');
 const markup = php.slice(php.indexOf('<div id="jluxe-builder2"'), php.indexOf('\n\t<?php\n}', php.indexOf('<div id="jluxe-builder2"')));
 
 test('advanced inspector tab has no legacy hide-all CSS and all three accessible tabs remain visible', () => {
@@ -36,6 +37,29 @@ test('new jluxe-jbb elements support full width and container sizing in the home
  assert.match(preview,/target\.style\.boxShadow='';target\.classList\.toggle\('jluxe-section-shadow-delegated',shadow!=='default'\)/);
  assert.ok(homepageSettings.includes('.jluxe-builder-container .jluxe-designed-section > .jluxe-home-section{width:100%;margin:0;min-width:0}'));
  assert.ok(homepageSettings.includes('.jluxe-builder-container .jluxe-designed-section > .jluxe-jbb{width:100%;margin:0;padding-inline:0;min-width:0}'));
+});
+
+test('all six band sections accept the same custom surface background and highlighted headings override inverse colors', () => {
+ const targets=['.jluxe-home-product-band--highlight','.jluxe-home-special-band','.jluxe-cd-wrap','.jluxe-home-cta__panel','.jluxe-home-brick-grid','.jluxe-brand-campaigns'];
+ for(const target of targets){assert.ok(routeHome.includes(`.jluxe-designed-section.jluxe-design-has-custom-bg ${target}`),`${target} receives custom backgrounds in route-home.css`);assert.ok(homepageSettings.includes(`.jluxe-designed-section.jluxe-design-has-custom-bg ${target}`),`${target} receives custom backgrounds in homepage system CSS`);}
+ assert.match(routeHome,/\.jluxe-home-product-band--highlight\{background:linear-gradient\(hsl\(var\(--primary\)\) 0%,hsl\(var\(--primary-hover\)\) 45%,hsl\(var\(--primary-active\)\) 100%\)\}/);
+ assert.match(routeHome,/--bvc-active-bg:var\(--jvb-surface-bg-color,transparent\)!important/);
+ assert.match(routeHome,/\.jluxe-designed-section\[style\*="--jvb-heading-color"\].*\.jluxe-home-section-view-all/);
+ assert.match(routeHome,/\.jluxe-designed-section\[style\*="--jvb-text"\].*\.jluxe-home-section-view-all/);
+ assert.match(preview,/jluxe-design-has-custom-bg/);
+ assert.match(preview,/--jvb-surface-bg-color/);
+ assert.match(preview,/--jvb-surface-bg-image/);
+ assert.match(preview,/--jvb-surface-bg-size/);
+ assert.match(preview,/--jvb-surface-bg-position/);
+});
+
+test('builder preview disables click, auxiliary-click, keyboard, and popup navigation while retaining strict messaging origin checks', () => {
+ assert.match(preview,/lockNavigation\(event, 'click'\); \}, true\)/);
+ assert.match(preview,/lockNavigation\(event, 'auxclick'\); \}, true\)/);
+ assert.match(preview,/lockNavigation\(event, 'keydown'\); \}, true\)/);
+ assert.match(preview,/win\.open = function \(\) \{ return null; \}/);
+ assert.match(preview,/event\.source!==win\.parent\|\|event\.origin!==origin/);
+ assert.match(php,/data-no-optimize="1"/);
 });
 
 test('CTA live patching forces a preview refresh when changed copy has no corresponding DOM element', () => {

@@ -450,3 +450,24 @@ body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-item:hover .jluxe-c
  .jluxe-builder-heading__title { font-size:var(--jvb-heading-size-mobile,var(--jvb-heading-size,clamp(1.35rem,7vw,2rem))); }
 }
 @media(prefers-reduced-motion:reduce){.jluxe-builder-button{transition:none!important}}
+
+
+/* The visual builder owns navigation: custom section backgrounds are painted on each section's inner band. */
+.jluxe-home-product-band--highlight{background:linear-gradient(hsl(var(--primary)) 0%,hsl(var(--primary-hover)) 45%,hsl(var(--primary-active)) 100%)}
+.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-home-product-band--highlight,
+.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-home-special-band,
+.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-cd-wrap,
+.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-home-cta__panel,
+.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-home-brick-grid,
+.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-brand-campaigns{
+  background-color:var(--jvb-surface-bg-color,transparent)!important;
+  background-image:var(--jvb-surface-bg-image,none)!important;
+  background-size:var(--jvb-surface-bg-size,cover)!important;
+  background-position:var(--jvb-surface-bg-position,center)!important;
+}
+.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-brand-campaigns{
+  --bvc-background:var(--jvb-surface-bg-color,transparent)!important;
+  --bvc-active-bg:var(--jvb-surface-bg-color,transparent)!important;
+}
+.jluxe-designed-section[style*="--jvb-heading-color"] :is(h1,h2,h3,h4,h5,h6,.jluxe-home-section-view-all),
+.jluxe-designed-section[style*="--jvb-text"] :is(h1,h2,h3,h4,h5,h6,.jluxe-home-section-view-all){color:var(--jvb-heading-color,var(--jvb-text))!important}
