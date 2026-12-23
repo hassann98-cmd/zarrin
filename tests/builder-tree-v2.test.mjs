@@ -71,6 +71,8 @@ function boot(t, options={}) {
 }
 function click(document, selector) {const el=document.querySelector(selector);assert.ok(el,selector);el.click();}
 
+test('canvas notices reach both status regions and quick links close only after an outside click',t=>{const{win,document}=boot(t);const frame=document.querySelector('[data-jb-frame]'),previewStatus=document.querySelector('[data-jb-preview-status]'),status=document.querySelector('[data-jb-status]');const notice='برای ویرایش این بخش از منوی بالای ویرایشگر استفاده کنید.';win.dispatchEvent(new win.MessageEvent('message',{source:frame.contentWindow,origin:'https://shop.test',data:{source:'jluxe-builder-preview',type:'canvas-notice',message:notice}}));assert.equal(previewStatus.textContent,notice);assert.equal(status.textContent,notice);const before=previewStatus.textContent;win.dispatchEvent(new win.MessageEvent('message',{source:frame.contentWindow,origin:'https://shop.test',data:{source:'jluxe-builder-preview',type:'canvas-notice',message:{unexpected:true}}}));assert.equal(previewStatus.textContent,before);const details=document.querySelector('details.jb-quick-links');assert.ok(details);details.open=true;const inside=new win.MouseEvent('click',{bubbles:true,cancelable:true});details.querySelector('nav').dispatchEvent(inside);assert.equal(details.open,true);document.body.dispatchEvent(new win.MouseEvent('click',{bubbles:true,cancelable:true}));assert.equal(details.open,false);});
+
 test('new PHP screen boots with every library entry and a real full-width inspector', async t=>{
  const {document}=boot(t); assert.equal(document.querySelectorAll('[data-jb-add]:not([data-jb-preset])').length,5);
  click(document,'[data-jb-select="one"]'); await wait();

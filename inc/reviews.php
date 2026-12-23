@@ -2,6 +2,17 @@
 /** Review criteria UI and bounded asynchronous aggregates. */
 defined( 'ABSPATH' ) || exit;
 
+/** Use a Persian day-month-year label for comment dates when the site uses the English F j, Y format. */
+function jluxe_localize_comment_display_date( string $display, string $format, $comment ): string {
+	if ( 'F j, Y' !== ( '' === $format ? (string) get_option( 'date_format', '' ) : $format ) || ! is_object( $comment ) || empty( $comment->comment_date ) ) { return $display; }
+	$timestamp = strtotime( (string) $comment->comment_date );
+	if ( ! $timestamp ) { return $display; }
+	$date = function_exists( 'date_i18n' ) ? date_i18n( 'j F Y', $timestamp ) : date( 'j F Y', $timestamp );
+	return function_exists( 'jluxe_fa_digits' ) ? jluxe_fa_digits( $date ) : $date;
+}
+add_filter( 'get_comment_date', 'jluxe_localize_comment_display_date', 10, 3 );
+
+
 function jluxe_product_reviews_available( int $product_id ): bool {
 	return function_exists( 'wc_get_product' )
 		&& ( ! function_exists( 'wc_reviews_enabled' ) || wc_reviews_enabled() )

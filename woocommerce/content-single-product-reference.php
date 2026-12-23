@@ -580,6 +580,12 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 }
 @media (max-width:319.98px){.jluxe-cp3 .cp3-tabs{-webkit-overflow-scrolling:touch;scroll-behavior:smooth;overscroll-behavior-x:contain}}
 @media(max-width:767.98px){.jluxe-product-reference .cp3-details-main{box-sizing:border-box;padding-inline:12px}.jluxe-product-reference .cp3-related{box-sizing:border-box;padding-inline:12px}}
+
+/* R130: avoid duplicate Woo heading; keep section badges and mobile jump controls consistent. */
+.cp3-related .related.products > h2{display:none!important}
+.jluxe-cp3 .cp3-faq-title-row{display:flex;align-items:center;gap:10px}
+@media(max-width:767.98px){.jluxe-cp3 .cp3-short-toggle{min-height:30px;padding:4px 10px;font-size:11px;line-height:1.4;opacity:.88}}
+ .jluxe-product-reference .reference-key-feature:last-child:nth-child(odd):nth-child(n + 3){grid-column:1 / -1}
 </style>
 
 <div id="product-<?php the_ID(); ?>" <?php wc_product_class( 'jluxe-cp3 jluxe-product-reference', $product ); ?> data-jluxe-layout="reference" data-jluxe-mobile-layout="<?php echo esc_attr( ( jluxe_get_theme_settings()['product_page']['mobile_layout'] ?? 'standard' ) === 'layered' ? 'layered' : 'standard' ); ?>" data-jluxe-product-id="<?php echo esc_attr( (string) $product->get_id() ); ?>" data-jluxe-product-in-stock="<?php echo $cp3_is_in_stock ? 'true' : 'false'; ?>">
@@ -1036,7 +1042,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<!-- ۱) توضیحات -->
 			<section id="sec-desc" class="cp3-sec" data-cp3-section="توضیحات">
 				<div class="cp3-sechead">
-					<span class="cp3-num" dir="ltr">1</span>
+					<span class="cp3-num" dir="rtl"><?php echo esc_html( jluxe_fa_digits( '1' ) ); ?></span>
 					<h2>توضیحات</h2>
 					<span class="line" aria-hidden="true"></span>
 				</div>
@@ -1057,7 +1063,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<?php if ( $cp3_has_specs ) : ?>
 			<section id="sec-specs" class="cp3-sec" data-cp3-section="مشخصات">
 				<div class="cp3-sechead">
-					<span class="cp3-num" dir="ltr">2</span>
+					<span class="cp3-num" dir="rtl"><?php echo esc_html( jluxe_fa_digits( '2' ) ); ?></span>
 					<h2>مشخصات</h2>
 					<span class="line" aria-hidden="true"></span>
 				</div>
@@ -1101,7 +1107,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<!-- ۳) دیدگاه‌ها -->
 			<section id="sec-reviews" class="cp3-sec" data-cp3-section="دیدگاه‌ها">
 				<div class="cp3-sechead">
-					<span class="cp3-num" dir="ltr"><?php echo $cp3_has_specs ? '3' : '2'; ?></span>
+					<span class="cp3-num" dir="rtl"><?php echo esc_html( jluxe_fa_digits( $cp3_has_specs ? '3' : '2' ) ); ?></span>
 					<h2>دیدگاه‌ها</h2>
 					<span class="line" aria-hidden="true"></span>
 				</div>
@@ -1171,6 +1177,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 					<div class="cp3-faq-head">
 						<div>
 							<div class="cp3-faq-title-row">
+								<span class="cp3-num" dir="rtl"><?php echo esc_html( jluxe_fa_digits( $cp3_has_specs ? '5' : '4' ) ); ?></span>
 								<span class="ic" aria-hidden="true">
 									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.6 1.4c-.8 1-2.2 1.2-2.2 2.6"/><path d="M12 16.5h.01"/></svg>
 								</span>
@@ -1227,7 +1234,10 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 					</button>
 				</div>
 			</div>
-			<?php woocommerce_output_related_products(); ?>
+			<?php
+			add_filter( 'woocommerce_product_related_products_heading', '__return_empty_string' );
+			try { woocommerce_output_related_products(); } finally { remove_filter( 'woocommerce_product_related_products_heading', '__return_empty_string' ); }
+			?>
 		</div>
 		<?php if ( function_exists( 'jluxe_render_recent_products_panel' ) ) { jluxe_render_recent_products_panel( 'product' ); } ?>
 

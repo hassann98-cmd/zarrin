@@ -1,4 +1,3 @@
-import { readStorefrontCss } from "./helpers/storefront-css.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -26,15 +25,18 @@ test("R360 shared Flaticon catalog has normalized, colorable paths and attributi
   }
 });
 
-test("R360 keeps required public attribution on the About page, outside the global footer", () => {
-  const footer = fs.readFileSync(new URL("../footer.php", import.meta.url), "utf8");
+test("licensed UIcons do not inject a public attribution block into the About page", () => {
   const about = fs.readFileSync(new URL("../page-about-us.php", import.meta.url), "utf8");
-  assert.doesNotMatch(footer, /jluxe_uicons_attribution/);
-  assert.match(about, /jluxe_uicons_attribution\(\s*true\s*\)/);
+  assert.doesNotMatch(about, /jluxe_uicons_attribution|Uicons by Flaticon/);
   const navSource = fs.readFileSync(new URL("../src/components/nav-icons.js", import.meta.url), "utf8");
   assert.doesNotMatch(navSource, /flaticon-uicons\.json/);
-  const css = readStorefrontCss();
-  assert.match(css, /\.jluxe-uicons-attribution--standalone[\s\S]*?safe-area-inset-bottom/);
+});
+
+test("About page CTA uses its accessible surface colors instead of a stored inline override", () => {
+  const about = fs.readFileSync(new URL("../page-about-us.php", import.meta.url), "utf8");
+  assert.match(about, /rounded-full bg-surface[^\"]*text-foreground/);
+  assert.match(about, /hover:bg-muted/);
+  assert.doesNotMatch(about, /cta_button_style|background-color:/);
 });
 
 test("R360 React icons use active SVG glyphs via currentColor and keep Lucide fallbacks", () => {

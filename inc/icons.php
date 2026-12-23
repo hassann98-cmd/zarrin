@@ -129,16 +129,6 @@ function jluxe_uicon( string $name, string $class = 'size-5' ): void {
 	echo jluxe_uicon_svg_markup( $name, $class ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- خروجی از glyphهای ثابت و escapeشده ساخته می‌شود.
 }
 
-/** پیوند انتسابِ لازم برای استفادهٔ رایگان از UIcons. */
-function jluxe_uicons_attribution( bool $standalone = false ): void {
-	$class = $standalone ? 'jluxe-uicons-attribution jluxe-uicons-attribution--standalone' : 'jluxe-uicons-attribution';
-	printf(
-		'<div class="%1$s" style="padding:0 .75rem .75rem;text-align:center;font-size:11px;line-height:1.5;color:hsl(var(--muted-foreground));"><a href="%2$s" style="color:inherit;text-decoration:underline;text-underline-offset:2px">Uicons by Flaticon</a></div>',
-		esc_attr( $class ),
-		esc_url( 'https://www.flaticon.com/uicons' )
-	);
-}
-
 /** چاپ آیکون عمومی؛ شکل‌های قدیمی حفظ می‌شوند و نام‌های جدید از UIcons می‌آیند. */
 function jluxe_icon( string $name, string $class = 'size-5' ): void {
 	echo jluxe_icon_svg_markup( $name, $class ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- خروجی از markup ثابت و escapeشده ساخته می‌شود.

@@ -21,7 +21,8 @@ test('advanced inspector tab has no legacy hide-all CSS and all three accessible
 });
 
 test('homepage typography CSS prioritizes explicit heading/body colors and the preview uses PHP horizontal alignment values', () => {
- assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-text"] :is(h1,h2,h3,h4,h5,h6){color:var(--jvb-heading-color,var(--jvb-text))}'));
+ assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-text"] :is(.jluxe-home-section-heading :is(h1,h2,h3,h4,h5,h6,.jluxe-home-section-view-all)'));
+ assert.ok(routeHome.includes('.jluxe-designed-section[style*="--jvb-text"] :is(.jluxe-home-section-heading'));
  assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-text"] :is(p,li,.jluxe-product-description){color:var(--jvb-body-color,var(--jvb-text))}'));
  assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-body-color"] :is(p,li,.jluxe-product-description){color:var(--jvb-body-color)}'));
  assert.ok(homepageSettings.includes('--jbc-horizontal:%s;'));
@@ -39,10 +40,13 @@ test('new jluxe-jbb elements support full width and container sizing in the home
  assert.ok(homepageSettings.includes('.jluxe-builder-container .jluxe-designed-section > .jluxe-jbb{width:100%;margin:0;padding-inline:0;min-width:0}'));
 });
 
-test('all six band sections accept the same custom surface background and highlighted headings override inverse colors', () => {
- const targets=['.jluxe-home-product-band--highlight','.jluxe-home-special-band','.jluxe-cd-wrap','.jluxe-home-cta__panel','.jluxe-home-brick-grid','.jluxe-brand-campaigns'];
+test('custom backgrounds cover plain and highlighted product bands, all special bands, and same-root brand campaigns', () => {
+ const targets=['.jluxe-home-product-band','.jluxe-home-special-band','.jluxe-cd-wrap','.jluxe-home-cta__panel','.jluxe-home-brick-grid','.jluxe-brand-campaigns'];
  for(const target of targets){assert.ok(routeHome.includes(`.jluxe-designed-section.jluxe-design-has-custom-bg ${target}`),`${target} receives custom backgrounds in route-home.css`);assert.ok(homepageSettings.includes(`.jluxe-designed-section.jluxe-design-has-custom-bg ${target}`),`${target} receives custom backgrounds in homepage system CSS`);}
+ assert.ok(routeHome.includes('.jluxe-designed-section.jluxe-design-has-custom-bg.jluxe-brand-campaigns'));
+ assert.ok(homepageSettings.includes('.jluxe-designed-section.jluxe-design-has-custom-bg.jluxe-brand-campaigns'));
  assert.match(routeHome,/\.jluxe-home-product-band--highlight\{background:linear-gradient\(hsl\(var\(--primary\)\) 0%,hsl\(var\(--primary-hover\)\) 45%,hsl\(var\(--primary-active\)\) 100%\)\}/);
+ assert.match(routeHome,/\.jluxe-home-product-band:not\(\.jluxe-home-product-band--highlight\).*border-radius:1rem; padding:1rem/);
  assert.match(routeHome,/--bvc-active-bg:var\(--jvb-surface-bg-color,transparent\)!important/);
  assert.match(routeHome,/\.jluxe-designed-section\[style\*="--jvb-heading-color"\].*\.jluxe-home-section-view-all/);
  assert.match(routeHome,/\.jluxe-designed-section\[style\*="--jvb-text"\].*\.jluxe-home-section-view-all/);
@@ -51,6 +55,14 @@ test('all six band sections accept the same custom surface background and highli
  assert.match(preview,/--jvb-surface-bg-image/);
  assert.match(preview,/--jvb-surface-bg-size/);
  assert.match(preview,/--jvb-surface-bg-position/);
+});
+
+test('scoped section heading color rules leave countdown product-card h3 titles dark', () => {
+ const importantRule=[...routeHome.matchAll(/\.jluxe-designed-section\[style\*="--jvb-heading-color"\][\s\S]*?\{[^}]*!important[^}]*\}/g)].at(-1)?.[0]||'';
+ assert.ok(importantRule,'scoped important heading color rule exists');
+ assert.doesNotMatch(importantRule,/\.jluxe-cd-card/);
+ const dom=new JSDOM(`<style>.jluxe-cd-card-body h3{color:#1f2937}${importantRule}</style><section class="jluxe-designed-section" style="--jvb-heading-color:#ffffff"><a class="jluxe-cd-card"><div class="jluxe-cd-card-body"><h3 id="product-title">Product title</h3></div></a><div class="jluxe-home-section-heading"><h2 id="section-title">Section title</h2></div></section>`);
+ try {const {document}=dom.window;assert.equal(document.querySelector('#product-title').matches(importantRule.slice(0,importantRule.indexOf('{')).trim()),false);assert.equal(dom.window.getComputedStyle(document.querySelector('#product-title')).color,'rgb(31, 41, 55)');assert.equal(document.querySelector('#section-title').matches(importantRule.slice(0,importantRule.indexOf('{')).trim()),true);} finally {dom.window.close();}
 });
 
 test('builder preview disables click, auxiliary-click, keyboard, and popup navigation while retaining strict messaging origin checks', () => {

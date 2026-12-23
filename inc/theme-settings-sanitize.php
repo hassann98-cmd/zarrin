@@ -780,8 +780,9 @@ function jluxe_sanitize_info_pages( array $posted, array $defaults ): array {
  * wp_editor واقعاً HTML تولید می‌کنه (h2/p/strong/ul و...).
  */
 function jluxe_sanitize_guide_pages( array $posted, array $defaults ): array {
-	$out = array();
+	$out = array( 'show_editor_content' => ! empty( $posted['show_editor_content'] ) );
 	foreach ( array_keys( $defaults ) as $page_key ) {
+		if ( 'show_editor_content' === $page_key ) { continue; }
 		$row         = isset( $posted[ $page_key ] ) && is_array( $posted[ $page_key ] ) ? $posted[ $page_key ] : array();
 		$default_row = isset( $defaults[ $page_key ] ) && is_array( $defaults[ $page_key ] ) ? $defaults[ $page_key ] : array();
 

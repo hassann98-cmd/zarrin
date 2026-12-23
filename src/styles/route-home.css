@@ -214,6 +214,7 @@ html.jluxe-lite .jluxe-brand-marquee-track { animation: none !important; }
   body.front-page .jluxe-home-section-heading,
   html body .jvb-preview-section .jluxe-home-section-heading { align-items: center; margin-bottom: .85rem; gap: .5rem; }
 }
+@media (max-width: 767.98px) { .jluxe-home-section .jluxe-home-scroll-arrow { display:none!important; } }
 @media (max-width: 639px) {
   .jluxe-home-section-view-all { min-height: 2.25rem; padding-inline: .7rem; }
   .jluxe-home-section .jluxe-home-scroll-arrow,
@@ -358,6 +359,9 @@ body:not(.jluxe-design-neumorphism) .jluxe-home-trust-icon {
 body:not(.jluxe-design-neumorphism) .jluxe-home-section :is(.jluxe-home-card,.jluxe-home-panel,.jluxe-home-blog-card,.jluxe-home-trust-card) { border: 0; background: hsl(var(--muted) / .42); box-shadow: none; }
 body:not(.jluxe-design-neumorphism) .jluxe-home-section .jluxe-product-card{border:0;background:hsl(var(--muted) / .42);box-shadow:none}
 body:not(.jluxe-design-neumorphism) .jluxe-home-special-band .jluxe-product-card{border:0;background:#fff;box-shadow:none}
+body:not(.jluxe-design-neumorphism) .jluxe-home-product-band--highlight :is(.jluxe-product-card,.jluxe-home-product-card,.jluxe-home-special-card,.product){border:0;background:#fff;box-shadow:none}
+body:not(.jluxe-design-neumorphism) .jluxe-home-product-band--highlight .jluxe-home-section-view-all--inverse{border-color:transparent!important;background:rgba(255,255,255,.94)!important;color:#1f2937!important;box-shadow:none!important}
+body:not(.jluxe-design-neumorphism) .jluxe-home-product-band--highlight .jluxe-home-section-view-all--inverse:hover{background:#fff!important;color:#1f2937!important}
 
 /* 1.8.85: preserve the native colored special-sale treatment; quiet only adjacent controls. */
 body:not(.jluxe-design-neumorphism) .jluxe-home-special-band {
@@ -411,8 +415,8 @@ body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-item:hover .jluxe-c
 .jluxe-designed-section[style*="--jvb-font-size"] :is(h1,h2,h3,h4,h5,h6) { font-size: var(--jvb-font-size); }
 .jluxe-designed-section[style*="--jvb-font-weight"] :is(h1,h2,h3,h4,h5,h6) { font-weight: var(--jvb-font-weight); }
 .jluxe-designed-section[style*="--jvb-line-height"] :is(h1,h2,h3,h4,h5,h6,p,li,.jluxe-product-description) { line-height: var(--jvb-line-height); }
-.jluxe-designed-section[style*="--jvb-heading-color"] :is(h1,h2,h3,h4,h5,h6),
-.jluxe-designed-section[style*="--jvb-text"] :is(h1,h2,h3,h4,h5,h6) { color: var(--jvb-heading-color, var(--jvb-text)); }
+.jluxe-designed-section[style*="--jvb-heading-color"] :is(.jluxe-home-section-heading :is(h1,h2,h3,h4,h5,h6,.jluxe-home-section-view-all),.jluxe-cd-info :is(h1,h2,h3,h4,h5,h6),.jluxe-home-cta__copy :is(h1,h2,h3,h4,h5,h6),.jluxe-bvc-heading :is(h1,h2,h3,h4,h5,h6),.jluxe-builder-heading :is(h1,h2,h3,h4,h5,h6),h2:not(.jluxe-product-card *)),
+.jluxe-designed-section[style*="--jvb-text"] :is(.jluxe-home-section-heading :is(h1,h2,h3,h4,h5,h6,.jluxe-home-section-view-all),.jluxe-cd-info :is(h1,h2,h3,h4,h5,h6),.jluxe-home-cta__copy :is(h1,h2,h3,h4,h5,h6),.jluxe-bvc-heading :is(h1,h2,h3,h4,h5,h6),.jluxe-builder-heading :is(h1,h2,h3,h4,h5,h6),h2:not(.jluxe-product-card *)) { color: var(--jvb-heading-color, var(--jvb-text)); }
 .jluxe-designed-section[style*="--jvb-body-color"] :is(p,li,.jluxe-product-description),
 .jluxe-designed-section[style*="--jvb-text"] :is(p,li,.jluxe-product-description) { color: var(--jvb-body-color, var(--jvb-text)); }
 .jluxe-builder-container { min-height: var(--jbc-min-height, 0); justify-items: var(--jbc-horizontal, stretch); }
@@ -454,20 +458,27 @@ body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-item:hover .jluxe-c
 
 /* The visual builder owns navigation: custom section backgrounds are painted on each section's inner band. */
 .jluxe-home-product-band--highlight{background:linear-gradient(hsl(var(--primary)) 0%,hsl(var(--primary-hover)) 45%,hsl(var(--primary-active)) 100%)}
-.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-home-product-band--highlight,
+.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-home-product-band,
 .jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-home-special-band,
 .jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-cd-wrap,
 .jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-home-cta__panel,
 .jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-home-brick-grid,
-.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-brand-campaigns{
+.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-brand-campaigns,
+.jluxe-designed-section.jluxe-design-has-custom-bg.jluxe-brand-campaigns{
   background-color:var(--jvb-surface-bg-color,transparent)!important;
   background-image:var(--jvb-surface-bg-image,none)!important;
   background-size:var(--jvb-surface-bg-size,cover)!important;
   background-position:var(--jvb-surface-bg-position,center)!important;
 }
-.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-brand-campaigns{
+.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-home-product-band:not(.jluxe-home-product-band--highlight) { border-radius:1rem; padding:1rem; }
+.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-brand-campaigns,
+.jluxe-designed-section.jluxe-design-has-custom-bg.jluxe-brand-campaigns{
   --bvc-background:var(--jvb-surface-bg-color,transparent)!important;
   --bvc-active-bg:var(--jvb-surface-bg-color,transparent)!important;
 }
-.jluxe-designed-section[style*="--jvb-heading-color"] :is(h1,h2,h3,h4,h5,h6,.jluxe-home-section-view-all),
-.jluxe-designed-section[style*="--jvb-text"] :is(h1,h2,h3,h4,h5,h6,.jluxe-home-section-view-all){color:var(--jvb-heading-color,var(--jvb-text))!important}
+.jluxe-designed-section[style*="--jvb-heading-color"] :is(.jluxe-home-section-heading :is(h1,h2,h3,h4,h5,h6,.jluxe-home-section-view-all),.jluxe-cd-info :is(h1,h2,h3,h4,h5,h6),.jluxe-home-cta__copy :is(h1,h2,h3,h4,h5,h6),.jluxe-bvc-heading :is(h1,h2,h3,h4,h5,h6),.jluxe-builder-heading :is(h1,h2,h3,h4,h5,h6),h2:not(.jluxe-product-card *)),
+.jluxe-designed-section[style*="--jvb-text"] :is(.jluxe-home-section-heading :is(h1,h2,h3,h4,h5,h6,.jluxe-home-section-view-all),.jluxe-cd-info :is(h1,h2,h3,h4,h5,h6),.jluxe-home-cta__copy :is(h1,h2,h3,h4,h5,h6),.jluxe-bvc-heading :is(h1,h2,h3,h4,h5,h6),.jluxe-builder-heading :is(h1,h2,h3,h4,h5,h6),h2:not(.jluxe-product-card *)){color:var(--jvb-heading-color,var(--jvb-text))!important}
+
+/* R130: retain the explicit contrast treatment after the base inverse-link theme overrides. */
+body:not(.jluxe-design-neumorphism) .jluxe-home-product-band--highlight .jluxe-home-section-view-all--inverse{border-color:transparent!important;background:rgba(255,255,255,.94)!important;color:#1f2937!important;box-shadow:none!important}
+body:not(.jluxe-design-neumorphism) .jluxe-home-product-band--highlight .jluxe-home-section-view-all--inverse:hover{background:#fff!important;color:#1f2937!important}

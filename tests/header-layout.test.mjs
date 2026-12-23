@@ -127,7 +127,7 @@ test("R126 header controls stay aligned and mobile flex has no gaps when optiona
   assert.doesNotMatch(headerIsland, /document\.addEventListener\("scroll"/);
   assert.match(headerTemplate, /data-jluxe-island="header-mobile-search" data-jluxe-header-grid="search"/);
   assert.doesNotMatch(headerTemplate, /jluxe-header-spacer|fixed inset-x-0/);
-  assert.match(settingsDefaults, /'search_placeholder'\s*=>\s*'جستجو در فروشگاه'/);
+  assert.match(settingsDefaults, /'search_placeholder'\s*=>\s*'دنبال چی می‌گردی؟'/);
   assert.match(settingsAdmin, /name="header\[search_placeholder\]"/);
   assert.match(settingsSanitize, /sanitize_text_field\( \(string\) \$posted\['search_placeholder'\] \)/);
   assert.match(headerTemplate, /get_mobile_logo_image_data/);

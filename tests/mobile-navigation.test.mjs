@@ -149,7 +149,7 @@ test("R121 the mobile dock adds the safe-area inset outside its configured touch
   assert.equal(mobileNavContainerStyle("120").height, `calc(82px + ${safeArea})`);
   assert.equal(mobileNavContainerStyle("invalid").height, `calc(68px + ${safeArea})`);
   assert.match(footerTemplate, /jluxe-footer-content-wrap/);
-  assert.match(storefrontStyles, /margin-bottom: calc\(90px \+ env\(safe-area-inset-bottom, 0px\)\)/);
+  assert.match(storefrontStyles, /padding-bottom: calc\(90px \+ env\(safe-area-inset-bottom, 0px\)\)/);
 });
 
 test("R242 both mobile menu layouts inset from screen edges and the purchase dock has four rounded corners", () => {

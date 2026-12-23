@@ -354,7 +354,7 @@ function jluxe_render_homepage_blog( array $section ): void {
 						<?php else : ?><span class="grid size-full place-items-center text-text-muted" aria-hidden="true"><span class="text-3xl">▧</span></span><?php endif; ?>
 					</span>
 					<div class="flex flex-1 flex-col gap-1.5 p-4">
-						<span class="text-caption text-text-muted"><?php echo esc_html( get_the_date( '', $p ) ); ?></span>
+						<span class="text-caption text-text-muted"><?php $jluxe_blog_display_date = 'F j, Y' === (string) get_option( 'date_format' ) ? jluxe_fa_digits( get_the_date( 'j F Y', $p ) ) : get_the_date( '', $p ); echo esc_html( $jluxe_blog_display_date ); ?></span>
 						<span class="line-clamp-2 text-body font-bold text-foreground group-hover:text-primary"><?php echo esc_html( get_the_title( $p ) ); ?></span>
 						<p class="line-clamp-2 text-small text-text-secondary"><?php echo esc_html( wp_strip_all_tags( get_the_excerpt( $p ) ) ); ?></p>
 					</div>

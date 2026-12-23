@@ -5,7 +5,7 @@
  if (win.parent === win) return;
  var referrerOrigin = '';
  try { referrerOrigin = doc.referrer ? new URL(doc.referrer).origin : ''; } catch (ignore) {}
- var bridgeOriginValid = typeof origin === 'string' && origin.length > 0 && referrerOrigin === origin;
+ var bridgeOriginValid = typeof origin === 'string' && origin.length > 0 && (referrerOrigin ? referrerOrigin === origin : win.location.origin === origin);
  win.open = function () { return null; };
  function editorControl(target) { return !!target?.closest?.('[data-jvb-resizers],.jvb-hover-toolbar,.jvb-floating-insert,.jvb-context-menu'); }
  function lockNavigation(event, kind) {

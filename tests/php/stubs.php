@@ -725,7 +725,7 @@ function wp_date($format,$timestamp,$timezone=null){return (new DateTimeImmutabl
 const OBJECT='OBJECT';
 const ARRAY_A='ARRAY_A';
 function dbDelta($sql){$GLOBALS['dbdelta_calls'][]=$sql;return [];}
-class WP_Post { public $ID=1; public $post_status='publish'; public $post_password=''; public $post_type='product'; public $post_title=''; }
+class WP_Post { public $ID=1; public $post_status='publish'; public $post_password=''; public $post_type='product'; public $post_title=''; public $post_name=''; public $post_content=''; }
 function get_page_by_path($slug,...$args){return $GLOBALS['existing_pages'][$slug]??null;}
 function taxonomy_exists($taxonomy){return array_key_exists($taxonomy,$GLOBALS['taxonomies']??[]);}
 function get_object_taxonomies($object_type,$output='names'){$taxonomies=$GLOBALS['object_taxonomies'][$object_type]??('product'===$object_type?array('product_cat','product_tag','product_brand','pa_color'):array());return is_array($taxonomies)?$taxonomies:array();}

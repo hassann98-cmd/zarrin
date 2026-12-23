@@ -2882,7 +2882,7 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-qty .quantity
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-mobile-quantity-value{background:hsl(var(--muted)/.75)!important;box-shadow:none!important}
 
 /* Zarrin 1.8.85: final standard-skin product surfaces and controls. */
-:root { --jluxe-product-route-release: "1.8.128"; }
+:root { --jluxe-product-route-release: "1.8.130"; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-active) { border:0!important;border-color:transparent!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-active):hover { border:0!important;border-color:transparent!important;background:hsl(var(--muted)/.72)!important;color:hsl(var(--foreground))!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox { border:0!important;border-radius:20px!important;background:hsl(var(--panel))!important;box-shadow:none!important; }
@@ -2963,4 +2963,9 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .ref
     box-shadow: none !important;
     padding: 0 !important;
   }
+}
+
+@media (max-width: 767.98px) {
+  body.single-product:has([data-jluxe-mobile-price-bar]:not(.hidden)) #jluxe-footer-root .jluxe-footer-content-wrap,
+  body.single-product:has([data-jluxe-sticky-cta-mode-toggle]:not([hidden])) #jluxe-footer-root .jluxe-footer-content-wrap { padding-bottom: calc(var(--jluxe-active-dock-height, 76px) + 58px + env(safe-area-inset-bottom, 0px)); }
 }

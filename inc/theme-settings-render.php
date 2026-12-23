@@ -2816,9 +2816,27 @@ function jluxe_render_guide_pages_page(): void {
 			<p><strong>{site_name}</strong> در عنوان و متن‌ها با نام سایت جایگزین می‌شود.</p>
 		</div>
 
+		<?php
+		$guide_page_slugs = array( 'shopping-guide', 'payment-guide', 'shipping-and-order-tracking', 'returns-and-exchanges', 'faq', 'jluxe-help-center', 'about-us', 'contact-us' );
+		$editor_content_pages = function_exists( 'get_pages' ) ? get_pages( array( 'post_status' => array( 'publish', 'draft', 'private' ), 'number' => 500 ) ) : array();
+		$pages_with_editor_content = array();
+		$guide_page_templates = array( 'page-shopping-guide.php', 'page-payment-guide.php', 'page-shipping-and-order-tracking.php', 'page-returns-and-exchanges.php', 'page-faq.php', 'page-jluxe-help-center.php', 'page-about-us.php', 'page-contact-us.php' );
+		foreach ( $editor_content_pages as $editor_page ) {
+			if ( ! $editor_page instanceof WP_Post || '' === trim( wp_strip_all_tags( (string) $editor_page->post_content ) ) ) { continue; }
+			$editor_template = function_exists( 'get_page_template_slug' ) ? basename( (string) get_page_template_slug( $editor_page ) ) : '';
+			if ( ! in_array( (string) $editor_page->post_name, $guide_page_slugs, true ) && ! in_array( $editor_template, $guide_page_templates, true ) ) { continue; }
+			$pages_with_editor_content[] = $editor_page;
+		}
+		?>
+		<?php if ( $pages_with_editor_content ) : ?>
+		<div class="notice notice-warning inline" role="status"><p><strong>توجه: محتوای اصلی این صفحه‌ها در تنظیمات «صفحات راهنما» مدیریت می‌شود.</strong> محتوای ویرایشگر برگه در این قالب‌ها به‌صورت پیش‌فرض نمایش داده نمی‌شود؛ متن‌های موجود حذف یا تغییر داده نشده‌اند. در صورت نیاز، نمایش محتوای غیرتکراری را از گزینهٔ پایین فعال کنید.</p><ul>
+			<?php foreach ( $pages_with_editor_content as $editor_page ) : ?><li><a href="<?php echo esc_url( get_edit_post_link( $editor_page->ID ) ); ?>"><?php echo esc_html( get_the_title( $editor_page ) ); ?></a> — محتوای ویرایشگر اصلی دارد.</li><?php endforeach; ?>
+		</ul></div>
+		<?php endif; ?>
 		<form method="post" class="jluxe-guide-editor-form">
 			<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
 			<input type="hidden" name="_jluxe_guide_editor" value="1" />
+			<p><label><input type="checkbox" name="guide_pages[show_editor_content]" value="1" <?php checked( ! empty( $settings['guide_pages']['show_editor_content'] ) ); ?> /> نمایش متن ویرایشگر اصلی برگه در پایین قالب (محتوای تکراری همچنان پنهان می‌ماند)</label></p>
 
 			<details class="jluxe-hb-section-details" id="jluxe-sec-guide-intro" open>
 				<summary class="jluxe-hb-section-head"><span class="dashicons dashicons-welcome-learn-more"></span><strong class="jluxe-hb-type-label">محتوای اصلی صفحه</strong><span class="dashicons dashicons-arrow-down-alt2 jluxe-hb-chevron"></span></summary>

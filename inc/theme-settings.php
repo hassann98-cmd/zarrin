@@ -562,7 +562,7 @@ function jluxe_theme_settings_defaults(): array {
 		'header' => array(
 			'variant'              => 'current', // current | premium — premium is an opt-in design alternative.
 			'sticky'               => true,
-			'search_placeholder'   => 'جستجو در فروشگاه',
+			'search_placeholder'   => 'دنبال چی می‌گردی؟',
 			'trending_searches'    => array(),
 			'show_search_desktop'  => true,
 			'show_search_mobile'   => true,
@@ -582,7 +582,7 @@ function jluxe_theme_settings_defaults(): array {
 			'message'          => '',
 			'ticker_label'     => 'ارسال سریع',
 			'ticker_label_enabled'         => true, // عنوان و جداکنندهٔ مربوط به آن را می‌توان مستقل خاموش کرد.
-			'ticker_messages'  => "ارسال سفارشات ثبت شده\nقبل از ساعت 11\nدر همان روز",
+			'ticker_messages'  => "ارسال سفارش‌های ثبت‌شده\nقبل از ساعت ۱۱\nدر همان روز ارسال می‌شود",
 			'ticker_logo_id'               => 0, // در صورت خالی بودن، آیکون سایت استفاده می‌شود.
 			'ticker_logo_enabled'          => true, // رفتار پیش‌فرض فعلی را حفظ می‌کند.
 			'ticker_logo_frame'            => true, // قاب دایره‌ای پیش‌فرض قابل خاموش‌کردن است.
@@ -840,6 +840,7 @@ function jluxe_theme_settings_defaults(): array {
 		 * تأمین شوند. HTML از پنل sanitize می‌شود و server-rendered و قابل‌خزش است.
 		 */
 		'guide_pages' => array(
+			'show_editor_content' => false,
 			'shopping_guide' => array(
 				'eyebrow'       => '— راهنمای خرید',
 				'title'         => 'راهنمای گام‌به‌گام خرید از جهیزیه لوکس',
@@ -955,7 +956,7 @@ function jluxe_theme_settings_defaults(): array {
 				array( 'id' => 'support', 'label' => 'پشتیبانی', 'icon' => 'headphones', 'action' => 'assistant', 'url' => '', 'target_blank' => false, 'enabled' => true ),
 				array( 'id' => 'categories', 'label' => 'دسته‌ها', 'icon' => 'menu', 'action' => 'categories', 'url' => '', 'target_blank' => false, 'enabled' => true ),
 				array( 'id' => 'home', 'label' => 'خانه', 'icon' => 'home', 'action' => 'home', 'url' => '', 'target_blank' => false, 'enabled' => true ),
-				array( 'id' => 'account', 'label' => 'اکانت', 'icon' => 'user', 'action' => 'account', 'url' => '', 'target_blank' => false, 'enabled' => true ),
+				array( 'id' => 'account', 'label' => 'حساب', 'icon' => 'user', 'action' => 'account', 'url' => '', 'target_blank' => false, 'enabled' => true ),
 				array( 'id' => 'cart', 'label' => 'سبد خرید', 'icon' => 'cart', 'action' => 'cart', 'url' => '', 'target_blank' => false, 'enabled' => true ),
 			),
 			'nav_style' => array(

@@ -13,6 +13,7 @@
  var zoomSelect = root.querySelector('[data-jb-zoom]'), desktopWidth = root.querySelector('[data-jb-desktop-width]'), zoomReadout = root.querySelector('[data-jb-zoom-readout]');
  var pendingScrollY = 0, frameObserver = null, insertPoint = null, copiedStyle = null;
  var status = root.querySelector('[data-jb-status]'), previewStatus = root.querySelector('[data-jb-preview-status]');
+ var quickLinks = root.querySelector('details.jb-quick-links');
  function message(text, error) { status.textContent = text; status.dataset.error = error ? 'true' : 'false'; }
  function label(node) { return node.editor_label || node.title || types[node.type] || node.type; }
  function button(text, attrs) { var el = doc.createElement('button'); el.type = 'button'; el.textContent = text; Object.keys(attrs || {}).forEach(function (key) { el.setAttribute(key, attrs[key]); }); return el; }
@@ -519,6 +520,13 @@
  });
  win.addEventListener('message', function (event) {
   if (event.source !== frame.contentWindow || event.origin !== config.previewOrigin || event.data?.source !== 'jluxe-builder-preview') return;
+  if (event.data.type === 'canvas-notice') {
+   if (typeof event.data.message === 'string' && event.data.message.trim()) {
+    message(event.data.message);
+    previewStatus.textContent = event.data.message;
+   }
+   return;
+  }
   if (event.data.type === 'resize') {
    flush(); var target = T.find(state,event.data.id), ratios=event.data.ratios;
    if (!target || target.node.type!=='container' || !Array.isArray(ratios) || ratios.length!==Number(target.node.columns || 2) || ratios.some(function(value){return typeof value!=='number' || !Number.isFinite(value) || value<1 || value>100;})) return;
@@ -581,6 +589,9 @@
   if (event.data.type === 'ready' && event.data.url === frame.src) { win.clearTimeout(previewTimeout); previewStatus.textContent = 'پیش‌نمایش آماده است؛ برای انتخاب روی المان کلیک کنید.'; root.querySelector('[data-jb-frame-loading]').hidden = true; frame.style.opacity = '1'; updateScale(); stage.scrollTop = pendingScrollY;
    if (selected && Array.isArray(event.data.nodes) && !event.data.nodes.includes(selected)) previewStatus.textContent = 'المان در سند اضافه شده ولی در خروجی پیش‌نمایش پیدا نشد؛ چیدمان را ذخیره و پاسخ پیش‌نمایش/کش را بررسی کنید.';
    sendSelection(false); }
+ });
+ doc.addEventListener('click', function (event) {
+  if (quickLinks?.open && !quickLinks.contains(event.target)) quickLinks.open = false;
  });
  doc.addEventListener('keydown', function (event) {
   if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'h') { event.preventDefault(); root.querySelector('[data-jb-toggle-sidebar]').click(); return; }
