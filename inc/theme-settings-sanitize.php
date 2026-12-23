@@ -2038,8 +2038,8 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 				$percent = static function ( $value, int $fallback ): int {
 					return is_scalar( $value ) && is_numeric( $value ) ? max( 0, min( 40, (int) $value ) ) : $fallback;
 				};
-				$button_color = isset( $item['button_color'] ) && is_scalar( $item['button_color'] ) ? sanitize_hex_color( (string) $item['button_color'] ) : null;
-				$button_text_color = isset( $item['button_text_color'] ) && is_scalar( $item['button_text_color'] ) ? sanitize_hex_color( (string) $item['button_text_color'] ) : null;
+				$button_color = isset( $item['button_color'] ) && is_scalar( $item['button_color'] ) ? jluxe_sanitize_visual_builder_color( (string) $item['button_color'] ) : '';
+				$button_text_color = isset( $item['button_text_color'] ) && is_scalar( $item['button_text_color'] ) ? jluxe_sanitize_visual_builder_color( (string) $item['button_text_color'] ) : '';
 				$section['items'][] = array(
 					'image_id'         => $image_id,
 					// خالی = روی موبایل هم از همون عکس دسکتاپ استفاده می‌شه

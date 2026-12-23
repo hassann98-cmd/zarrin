@@ -1359,8 +1359,8 @@ function jluxe_render_homepage_hero( array $section ): void {
 				}
 				$button_align = in_array( $item['button_align'] ?? '', array( 'same', 'start', 'center', 'end' ), true ) ? $item['button_align'] : 'same';
 				$overlay_opacity = is_numeric( $item['overlay_opacity'] ?? null ) ? max( 0, min( 80, (int) $item['overlay_opacity'] ) ) : 70;
-				$button_color = isset( $item['button_color'] ) && is_scalar( $item['button_color'] ) ? sanitize_hex_color( (string) $item['button_color'] ) : null;
-				$button_text_color = isset( $item['button_text_color'] ) && is_scalar( $item['button_text_color'] ) ? sanitize_hex_color( (string) $item['button_text_color'] ) : null;
+				$button_color = isset( $item['button_color'] ) && is_scalar( $item['button_color'] ) ? jluxe_sanitize_visual_builder_color( (string) $item['button_color'] ) : '';
+				$button_text_color = isset( $item['button_text_color'] ) && is_scalar( $item['button_text_color'] ) ? jluxe_sanitize_visual_builder_color( (string) $item['button_text_color'] ) : '';
 				$button_style = ( $button_color ? 'background-color:' . $button_color . ';' : '' ) . ( $button_text_color ? 'color:' . $button_text_color . ';' : '' );
 				$content_style = sprintf( '--jhb-offset-x-desktop:%d%%;--jhb-offset-y-desktop:%d%%;--jhb-offset-x-mobile:%d%%;--jhb-offset-y-mobile:%d%%;--jhb-overlay-opacity:%s;', $offsets['x_desktop'], $offsets['y_desktop'], $offsets['x_mobile'], $offsets['y_mobile'], (string) ( $overlay_opacity / 100 ) );
 				$has_content = ! empty( $item['title'] ) || ! empty( $item['subtitle'] ) || ! empty( $item['button'] );
