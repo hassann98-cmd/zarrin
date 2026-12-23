@@ -9459,4 +9459,4 @@ body:not(.jluxe-design-neumorphism) .jluxe-recent-card:hover{background:hsl(var(
 
 /* R137 live header color contract: navigation surface spans the viewport, while controls inherit text color. */
 #masthead>.hidden{background-color:var(--jluxe-header-nav-background,transparent)}
-#masthead .jluxe-header-bar :is(a,button,span,svg):not(.bg-primary){color:var(--jluxe-header-text,inherit)}
+#masthead[style*="--jluxe-header-text"] .jluxe-header-row :is(a,button,span,svg):not(.bg-primary):not(.bg-primary *){color:var(--jluxe-header-text)!important}

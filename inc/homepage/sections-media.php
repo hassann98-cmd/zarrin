@@ -254,7 +254,7 @@ function jluxe_render_collage_slot( array $slot, string $id, int $slot_index, st
 	}
 	$img_url  = $image['src'];
 	$fit      = 'contain' === ( $slot['image_fit'] ?? 'cover' ) ? 'contain' : 'cover';
-	$bg       = ! empty( $slot['bg'] ) ? $slot['bg'] : 'hsl(var(--muted))';
+	$bg       = jluxe_sanitize_visual_builder_color( (string) ( $slot['bg'] ?? '' ) ) ?: 'hsl(var(--muted))';
 	$shadow   = ! empty( $slot['shadow'] ) ? 'box-shadow:0 8px 24px rgba(15,23,42,.15);' : '';
 	$link     = ! empty( $slot['link'] ) ? esc_url( jluxe_resolve_site_link( (string) $slot['link'] ) ) : '';
 	?>
@@ -285,7 +285,7 @@ function jluxe_render_collage_slot( array $slot, string $id, int $slot_index, st
 			$nowrap    = array_key_exists( 'nowrap', $layer ) && empty( $layer['nowrap'] );
 			$wrap_style = $nowrap ? 'white-space:normal;max-width:85%;' : 'white-space:nowrap;';
 			$btn_style  = ! empty( $layer['as_button'] ) ? 'background:#fff;padding:6px 16px;border-radius:20px;' : '';
-			$color      = ! empty( $layer['color'] ) ? $layer['color'] : '#1F2937';
+			$color      = jluxe_sanitize_visual_builder_color( (string) ( $layer['color'] ?? '' ) ) ?: '#1F2937';
 			$x          = max( 0, min( 100, (int) ( $layer['desktop_x'] ?? 50 ) ) );
 			$y          = max( 0, min( 100, (int) ( $layer['desktop_y'] ?? 82 ) ) );
 			$fs         = max( 10, min( 48, (int) ( $layer['desktop_font_size'] ?? 20 ) ) );
@@ -679,9 +679,10 @@ function jluxe_banner_button_classes( string $style ): string {
 }
 
 function jluxe_banner_button_style_attr( string $style, string $button_color ): string {
-	if ( empty( $button_color ) ) {
+	if ( '' === jluxe_sanitize_visual_builder_color( $button_color ) ) {
 		return '';
 	}
+	$button_color = jluxe_sanitize_visual_builder_color( $button_color );
 	if ( in_array( $style, array( 'outline-white', 'outline-primary' ), true ) ) {
 		return ' style="border-color:' . esc_attr( $button_color ) . ';color:' . esc_attr( $button_color ) . '"';
 	}
@@ -909,11 +910,12 @@ function jluxe_render_homepage_banners( array $section ): void {
 				$shine_enabled = array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : false;
 				$pos_class   = jluxe_banner_position_classes( $item['content_position'] ?? 'bottom-start' );
 				$btn_style   = $item['button_style'] ?? 'solid';
-				$text_style  = ! empty( $item['text_color'] ) ? ' style="color:' . esc_attr( $item['text_color'] ) . '"' : '';
+				$safe_item_text_color = jluxe_sanitize_visual_builder_color( (string) ( $item['text_color'] ?? '' ) );
+				$text_style  = '' !== $safe_item_text_color ? ' style="color:' . esc_attr( $safe_item_text_color ) . '"' : '';
 				// وقتی رنگ متن دستی انتخاب نشده، پیش‌فرض سفیده (چون معمولاً روی
 				// عکس/هاله‌ی تیره می‌شینه) مگر overlay خاموش باشه که سفید روی
 				// عکسِ روشن ممکنه ناخوانا بشه — در اون حالت رنگ پیش‌فرض متن اصلی سایته.
-				$text_color_class = empty( $item['text_color'] ) ? ( $has_overlay ? 'text-white' : 'text-foreground' ) : '';
+				$text_color_class = '' === $safe_item_text_color ? ( $has_overlay ? 'text-white' : 'text-foreground' ) : '';
 				?>
 					<<?php echo esc_html( $tag ) . $href; ?> class="jluxe-home-card jluxe-home-banner group relative block overflow-hidden rounded-2xl<?php echo $shine_enabled ? ' jluxe-banner-shine' : ''; ?><?php echo esc_attr( $no_zoom_class . $mobile_display_class ); ?>" style="<?php echo esc_attr( $img_ratio_style ); ?>">
 						<picture class="absolute inset-0 block size-full">
@@ -965,7 +967,7 @@ function jluxe_render_homepage_stories( array $section ): void {
 		.jluxe-story-cta{bottom:28px;left:50%;white-space:nowrap}
 		</style>
 	<?php endif; ?>
-	<section class="jluxe-home-section mx-auto max-w-[1320px] px-3 md:px-4 py-5">
+	<section class="jluxe-home-section jluxe-stories mx-auto max-w-[1320px] px-3 md:px-4 py-5">
 		<div class="jluxe-scroll-x jluxe-hide-scrollbar flex gap-4 overflow-x-auto scroll-smooth pb-1" data-jluxe-stories id="<?php echo esc_attr( $uid ); ?>">
 			<?php foreach ( $items as $item ) :
 				$thumb_url = wp_get_attachment_image_url( (int) $item['thumb_id'], 'thumbnail' );

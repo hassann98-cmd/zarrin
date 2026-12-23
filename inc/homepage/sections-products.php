@@ -845,7 +845,8 @@ function jluxe_render_homepage_recommended_panels( array $section ): void {
 				<?php foreach ( $panels as $panel ) :
 				$term_link   = get_term_link( $panel['term'] );
 				$button_link = ! empty( $panel['button_link'] ) ? $panel['button_link'] : ( is_wp_error( $term_link ) ? '' : $term_link );
-				$arrow_style = ! empty( $panel['button_color'] ) ? ' style="background-color:' . esc_attr( $panel['button_color'] ) . '"' : '';
+				$arrow_color = jluxe_sanitize_visual_builder_color( (string) ( $panel['button_color'] ?? '' ) );
+			$arrow_style = '' !== $arrow_color ? ' style="background-color:' . esc_attr( $arrow_color ) . '"' : '';
 				?>
 				<div class="jluxe-home-panel snap-start shrink-0 basis-full rounded-3xl border border-border bg-surface p-4 lg:basis-0 lg:flex-1">
 					<div class="mb-3">

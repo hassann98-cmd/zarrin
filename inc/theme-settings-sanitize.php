@@ -2167,7 +2167,7 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 					$bc_layers[] = array(
 						'text'              => isset( $bc_layer['text'] ) ? sanitize_text_field( $bc_layer['text'] ) : '',
 						'link'              => isset( $bc_layer['link'] ) ? esc_url_raw( $bc_layer['link'] ) : '',
-						'color'             => isset( $bc_layer['color'] ) ? ( sanitize_hex_color( $bc_layer['color'] ) ?: '' ) : '',
+						'color'             => jluxe_sanitize_visual_builder_color( $bc_layer['color'] ?? '' ),
 						'bold'              => ! empty( $bc_layer['bold'] ),
 						'nowrap'            => ! empty( $bc_layer['nowrap'] ),
 						'as_button'         => ! empty( $bc_layer['as_button'] ),
@@ -2186,7 +2186,7 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 					'mobile_image_id' => isset( $bc_slot['mobile_image_id'] ) ? absint( $bc_slot['mobile_image_id'] ) : 0,
 					'link'            => isset( $bc_slot['link'] ) ? esc_url_raw( $bc_slot['link'] ) : '',
 					'image_fit' => in_array( $bc_fit, array( 'cover', 'contain' ), true ) ? $bc_fit : 'cover',
-					'bg'        => isset( $bc_slot['bg'] ) ? ( sanitize_hex_color( $bc_slot['bg'] ) ?: '' ) : '',
+					'bg'        => jluxe_sanitize_visual_builder_color( $bc_slot['bg'] ?? '' ),
 					'shadow'    => ! empty( $bc_slot['shadow'] ),
 					'layers'    => $bc_layers,
 				);
@@ -2211,7 +2211,7 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 					'sort'         => in_array( $rp_sort, $rp_sorts, true ) ? $rp_sort : 'date',
 					'button_text'  => isset( $panel['button_text'] ) ? sanitize_text_field( $panel['button_text'] ) : 'بیشتر',
 					'button_link'  => isset( $panel['button_link'] ) ? esc_url_raw( $panel['button_link'] ) : '',
-					'button_color' => isset( $panel['button_color'] ) ? ( sanitize_hex_color( $panel['button_color'] ) ?: '' ) : '',
+					'button_color' => jluxe_sanitize_visual_builder_color( $panel['button_color'] ?? '' ),
 				);
 			}
 			break;
@@ -2358,9 +2358,11 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 			} else {
 				$frame_mode = sanitize_key( $posted['image_frame_mode'] ?? 'none' );
 				$section['image_frame_mode'] = in_array( $frame_mode, array( 'none', 'transparent', 'color' ), true ) ? $frame_mode : 'none';
-				$section['image_frame_color'] = sanitize_hex_color( $posted['image_frame_color'] ?? '' ) ?: '#E5E7EB';
+				$frame_color = is_string( $posted['image_frame_color'] ?? null ) ? sanitize_hex_color( $posted['image_frame_color'] ) : '';
+				$section['image_frame_color'] = $frame_color ?: ( jluxe_sanitize_visual_builder_color( $posted['image_frame_color'] ?? '' ) ?: '#E5E7EB' );
 				$section['show_category_names'] = ! array_key_exists( 'show_category_names', $posted ) || '1' === (string) $posted['show_category_names'];
-				$section['card_text_color'] = sanitize_hex_color( $posted['card_text_color'] ?? '' ) ?: '#1F2937';
+				$card_text_color = is_string( $posted['card_text_color'] ?? null ) ? sanitize_hex_color( $posted['card_text_color'] ) : '';
+				$section['card_text_color'] = $card_text_color ?: ( jluxe_sanitize_visual_builder_color( $posted['card_text_color'] ?? '' ) ?: '#1F2937' );
 			}
 			// دسته‌بندی‌ها دیگه خودکار از همه‌ی ترم‌های ووکامرس pull نمی‌شن
 			// (باگ واقعی: با hide_empty=true، دسته‌های تازه‌ساخته‌شده‌ی بدون
@@ -2525,8 +2527,8 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 					'shine_enabled'    => array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : false,
 					'content_position' => in_array( $position, $positions, true ) ? $position : 'bottom-start',
 					'button_style'     => in_array( $b_style, $button_styles, true ) ? $b_style : 'solid',
-					'text_color'       => isset( $item['text_color'] ) ? ( sanitize_hex_color( $item['text_color'] ) ?: '' ) : '',
-					'button_color'     => isset( $item['button_color'] ) ? ( sanitize_hex_color( $item['button_color'] ) ?: '' ) : '',
+					'text_color'       => jluxe_sanitize_visual_builder_color( $item['text_color'] ?? '' ),
+					'button_color'     => jluxe_sanitize_visual_builder_color( $item['button_color'] ?? '' ),
 				);
 			}
 			break;

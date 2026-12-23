@@ -23,10 +23,10 @@ test('advanced inspector tab has no legacy hide-all CSS and all three accessible
 test('homepage typography CSS prioritizes explicit heading/body colors and the preview uses PHP horizontal alignment values', () => {
  assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-text"] :is(.jluxe-home-section-heading :is(h1,h2,h3,h4,h5,h6,.jluxe-home-section-view-all:not(.jluxe-home-section-view-all--inverse))'));
  assert.ok(homepageSettings.includes('.jluxe-home-section-view-all:not(.jluxe-home-section-view-all--inverse)'));
- assert.equal((homepageSettings.match(/jluxe-home-section-view-all:not\(\.jluxe-home-section-view-all--inverse\)/g) || []).length, 4, 'all heading/text color selectors exclude the white inverse button');
+ assert.equal((homepageSettings.match(/jluxe-home-section-view-all:not\(\.jluxe-home-section-view-all--inverse\)/g) || []).length, 2, 'builder heading color selectors exclude the white inverse button');
  assert.ok(routeHome.includes('.jluxe-designed-section[style*="--jvb-text"] :is(.jluxe-home-section-heading'));
- assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-text"] :is(p,li,.jluxe-product-description){color:var(--jvb-body-color,var(--jvb-text))}'));
- assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-body-color"] :is(p,li,.jluxe-product-description){color:var(--jvb-body-color)}'));
+ assert.ok(homepageSettings.includes('var(--jvb-body-color,var(--jvb-text))!important'));
+ assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-body-color"]'));
  assert.ok(homepageSettings.includes('--jbc-horizontal:%s;'));
  assert.ok(preview.includes("'--jbc-horizontal',({start:'start',center:'center',end:'end',stretch:'stretch'})"));
 });
@@ -76,8 +76,8 @@ test('builder preview disables click, auxiliary-click, keyboard, and popup navig
 });
 
 test('CTA live patching forces a preview refresh when changed copy has no corresponding DOM element', () => {
- assert.match(app, /ctaFields = \{title:'.jluxe-home-cta__title',content:'.jluxe-home-cta__description',button_label:'.jluxe-home-cta__button'\}/);
- assert.match(app, /after\[ctaField\] && after\[ctaField\] !== before\[ctaField\] && !previewNode\?\.querySelector/);
+ assert.match(app, /var ctaFields=\{title:'.jluxe-home-cta__title',content:'.jluxe-home-cta__description',button_label:'.jluxe-home-cta__button'\}/);
+ assert.match(app, /after\[ctaField\]!==before\[ctaField\]&&after\[ctaField\]&&!previewNode\?\.querySelector/);
 });
 
 test('v2 canvas includes selectable desktop widths, zoom-to-fit and sidebar collapse controls', () => {
@@ -129,8 +129,7 @@ test('sidebar toggle remains visible at the RTL edge and insert/select operation
 
 test('CTA and visual design controls are patchable through the live preview bridge', () => {
  assert.match(app, /cta:\['title','content','button_label'\]/);
- assert.match(app, /Design controls are sanitized by the server on save/);
- assert.match(app, /if \(key === 'design'\)/);
+ assert.match(preview, /function safeColor\(value\)/);
  assert.match(app, /data-jb-inspector-group/);
  assert.match(preview, /h2\.jluxe-home-cta__title/);
  assert.match(preview, /\.jluxe-home-cta__description/);
@@ -165,7 +164,7 @@ test('editor markup renders every library type with an individual SVG icon inste
  } finally { dom.window.close(); }
 });
 
-test('R137 Chrome controls, fast preview inputs, homepage surfaces, and full-width header colors remain regression-covered', () => {
+test('R138 Chrome controls, fast preview inputs, homepage surfaces, and full-width header colors remain regression-covered', () => {
  assert.match(app, /ticker_theme:\{classic:[\s\S]*?custom:/);
  assert.match(app, /ticker_layout:\{classic:[\s\S]*?cards:/);
  assert.match(app, /ticker_texture:\{waves:[\s\S]*?none:/);
@@ -183,10 +182,34 @@ test('R137 Chrome controls, fast preview inputs, homepage surfaces, and full-wid
   assert.ok(preview.includes(`'${type}'`));
   assert.ok(homepageSettings.includes(`'${type}'`));
  }
- assert.ok(homepageSettings.includes('.jluxe-home-section [class*="text-"]'));
+ assert.ok(homepageSettings.includes('[class*="text-"]'));
  assert.ok(homepageSettings.includes(':not(.jluxe-product-card *)'));
  const storefront = fs.readFileSync(new URL('../src/styles/storefront.css', import.meta.url), 'utf8');
  assert.ok(storefront.includes('#masthead>.hidden{background-color:var(--jluxe-header-nav-background'));
- assert.ok(storefront.includes(':not(.bg-primary){color:var(--jluxe-header-text'));
+ assert.ok(storefront.includes('#masthead[style*="--jluxe-header-text"] .jluxe-header-row'));
  assert.match(fs.readFileSync(new URL('../inc/homepage/admin-editor.php', import.meta.url), 'utf8'), /'سفید'\s*=>\s*'#ffffff'/);
+});
+
+test('R138 section controls keep optional RGBA fields, fast input throttling, and live Chrome scope regression-covered', () => {
+ const admin=fs.readFileSync(new URL('../inc/homepage/admin-editor.php',import.meta.url),'utf8');
+ const sanitize=fs.readFileSync(new URL('../inc/theme-settings-sanitize.php',import.meta.url),'utf8');
+ const media=fs.readFileSync(new URL('../inc/homepage/sections-builder-blocks.php',import.meta.url),'utf8');
+ const products=fs.readFileSync(new URL('../inc/homepage/sections-products.php',import.meta.url),'utf8');
+ const catalog=fs.readFileSync(new URL('../inc/homepage/sections-catalog.php',import.meta.url),'utf8');
+ const storefront=fs.readFileSync(new URL('../src/styles/storefront.css',import.meta.url),'utf8');
+ for(const input of ["'text_color'","'button_color'","'bg'","'color'"])assert.ok(admin.includes(`jluxe_hb_field_color_alpha( "{$name}[items][{$b}]", ${input}`)||admin.includes(`jluxe_hb_field_color_alpha( "{$name}[slots][{$bc}]", ${input}`)||admin.includes(`jluxe_hb_field_color_alpha( "{$name}[panels][{$p}]", ${input}`)||admin.includes(`jluxe_hb_field_color_alpha( "{$prefix}[layers][{$index}]", ${input}`),`${input} uses an alpha-capable optional color input`);
+ for(const property of ["$item['text_color']","$item['button_color']","$bc_layer['color']","$bc_slot['bg']","$panel['button_color']"])assert.ok(sanitize.includes(`jluxe_sanitize_visual_builder_color( ${property}`),`${property} uses strict hex/rgba sanitation`);
+ assert.match(media,/data-jbb-title/);assert.match(media,/data-jbb-description/);
+ assert.match(products,/jluxe_sanitize_visual_builder_color\( \(string\) \( \$panel\['button_color'\]/);
+ assert.match(catalog,/--jluxe-showcase-card-text:' \./);
+ assert.match(catalog,/sanitize_hex_color\( \$raw_text_color \) \?: jluxe_sanitize_visual_builder_color\( \$raw_text_color \)/);
+ assert.match(storefront,/#masthead\[style\*="--jluxe-header-text"\] \.jluxe-header-row/);
+ assert.doesNotMatch(storefront,/#masthead \.jluxe-header-bar :is\(a,button,span,svg\)/);
+ assert.match(app,/node:node\},config\.previewOrigin/);
+ assert.doesNotMatch(app,/type:'patch-node',node:T\.copy\(node\)/);
+ assert.match(app,/var livePatched=\(\{header:\['background_color','text_color','nav_background_color','nav_text_color','nav_hover_color'\],announcement_bar:\['background_color','text_color'\],footer:\['solid_color','text_color','link_color','link_hover_color'\]\}\)\[path\[0\]\]/);
+ const fast=app.slice(app.indexOf('if(fastControl){'),app.indexOf('inspectorHistoryTimer=win.setTimeout',app.indexOf('if(fastControl){')));
+ assert.doesNotMatch(fast,/updateStatus\(\)/,'the animation-frame fast path does not trigger status/layout painting');
+ assert.match(app,/function previewNodeFor\(id\)/);
+ assert.match(app,/previewNode\?\.querySelector\(requiredFields\[field\]\)/);
 });

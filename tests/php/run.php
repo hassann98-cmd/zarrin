@@ -15525,4 +15525,27 @@ check( false !== strpos( (string) file_get_contents( ABSPATH . 'inc/homepage/adm
 check( false !== strpos( $vb_render_source, '--jluxe-header-background' ) && false !== strpos( $vb_render_source, '$jluxe_header_inline_styles ?' ) && false !== strpos( $vb_render_source, 'jluxe_sanitize_visual_builder_color' ), 'Header emits only sanitized non-empty optional CSS variables' );
 
 
+
+// R138 visual builder regressions: exact release, independent heading/body colors, surfaces, radius and optional alpha inputs.
+$r138_rgba = 'rgba(12,34,56,0.5)';
+$r138_two = jluxe_sanitize_homepage_section( array( 'type'=>'banner_two', 'items'=>array( array( 'image_id'=>81, 'text_color'=>$r138_rgba, 'button_color'=>'rgba(90,80,70,0.25)' ) ) ) );
+$r138_collage = jluxe_sanitize_homepage_section( array( 'type'=>'banner_collage', 'slots'=>array( array( 'image_id'=>82, 'bg'=>$r138_rgba, 'layers'=>array( array( 'text'=>'عنوان', 'color'=>$r138_rgba ) ) ) ) ) );
+$r138_panels = jluxe_sanitize_homepage_section( array( 'type'=>'recommended_panels', 'panels'=>array( array( 'category'=>7, 'button_color'=>$r138_rgba ) ) ) );
+$r138_showcase = jluxe_sanitize_homepage_section( array( 'type'=>'category_showcase', 'card_text_color'=>$r138_rgba, 'image_frame_mode'=>'color', 'image_frame_color'=>$r138_rgba ) );
+check( $r138_rgba === $r138_two['items'][0]['text_color'] && 'rgba(90,80,70,0.25)' === $r138_two['items'][0]['button_color'], 'R138 banner two retains valid optional text/button RGBA colors' );
+check( $r138_rgba === $r138_collage['slots'][0]['bg'] && $r138_rgba === $r138_collage['slots'][0]['layers'][0]['color'], 'R138 collage slot and text-layer color inputs retain valid RGBA colors' );
+check( $r138_rgba === $r138_panels['panels'][0]['button_color'], 'R138 recommended-panel arrow color retains valid RGBA' );
+check( $r138_rgba === $r138_showcase['card_text_color'] && $r138_rgba === $r138_showcase['image_frame_color'], 'R138 category showcase card/frame controls accept safe RGBA' );
+check( '' === jluxe_sanitize_visual_builder_color( 'rgba(999,0,0,2)' ) && '' === jluxe_sanitize_visual_builder_color( 'red;position:fixed' ), 'R138 strict shared color sanitation rejects out-of-range and executable input' );
+check( ' style="background-color:rgba(12,34,56,0.5)"' === jluxe_banner_button_style_attr( 'solid', $r138_rgba ), 'R138 banner renderer emits sanitized RGBA button style' );
+$r138_design = jluxe_sanitize_homepage_section_design( array( 'design'=>array( 'radius_sides'=>array( 'top_left'=>6, 'top_right'=>10, 'bottom_right'=>14, 'bottom_left'=>18 ) ) ) );
+check( array( 'top_left'=>6, 'top_right'=>10, 'bottom_right'=>14, 'bottom_left'=>18 ) === $r138_design['design']['radius_sides'], 'R138 section corner radius sanitization keeps independent corner values' );
+$r138_home_style = (string) file_get_contents( ABSPATH . 'inc/theme-settings-homepage.php' );
+$r138_home_css = (string) file_get_contents( ABSPATH . 'src/styles/route-home.css' );
+$r138_builder_js = (string) file_get_contents( ABSPATH . 'assets/js/visual-builder-v2.js' );
+check( false !== strpos( $r138_home_style, 'background-image:none;' ) && false !== strpos( $r138_home_style, 'jluxe-design-custom-radius' ) && false !== strpos( $r138_home_style, '--jvb-radius-' ), 'R138 solid custom surfaces clear tinted gradients and section corners are conditionally styled' );
+check( false !== strpos( $r138_home_style, '--jvb-heading-color,var(--jvb-text)' ) && false !== strpos( $r138_home_style, '--jvb-body-color,var(--jvb-text)' ) && false === strpos( $r138_home_style, '.jluxe-designed-section[style*="--jvb-text"] :is(.jluxe-home-section p, .jluxe-home-section label' ), 'R138 heading and body color roles are separated without the former generic text override' );
+check( false !== strpos( $r138_home_css, '.jluxe-design-custom-radius' ) && false !== strpos( $r138_home_css, '.jluxe-category-showcase-v2' ) && false !== strpos( $r138_home_css, '.jluxe-recommended-panels-frame .jluxe-home-panel' ), 'R138 compiled-source route styles cover inner section frames, category showcase, and recommendation panels' );
+check( false !== strpos( $r138_builder_js, 'type:\'patch-node\',node:node' ) && false !== strpos( $r138_builder_js, 'var livePatched=' ) && false !== strpos( $r138_builder_js, 'fastControl' ), 'R138 preview message clone, Chrome live patch allowlist, and fast-control path remain source-driven' );
+
 echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

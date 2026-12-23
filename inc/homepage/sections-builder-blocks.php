@@ -51,10 +51,11 @@ function jluxe_render_homepage_builder_block( array $s ): void {
 		case 'icon_box':
 			$icon = jluxe_builder_block_icon( (string) ( $s['icon'] ?? 'spark' ), (string) ( $s['icon_svg'] ?? '' ) );
 			if ( ! empty( $s['icon_image_id'] ) && function_exists( 'wp_get_attachment_image' ) ) { $icon = wp_get_attachment_image( absint( $s['icon_image_id'] ), 'thumbnail', false, array( 'class'=>'jbb-icon-image','loading'=>'lazy' ) ); }
-			$tag = ! empty( $s['url'] ) ? 'a' : 'div'; echo '<' . $tag . ' class="jbb-icon-box jbb-icon-box--' . esc_attr( $s['layout'] ?? 'top' ) . ( ! empty( $s['frame'] ) ? ' has-frame' : '' ) . '"' . ( 'a' === $tag ? ' href="' . esc_url( $s['url'] ) . '"' : '' ) . '><span class="jbb-icon-box__icon" style="--jbb-icon-size:' . max( 20, min( 80, absint( $s['icon_size'] ?? 40 ) ) ) . 'px;--jbb-icon-color:' . esc_attr( $s['icon_color'] ?? '#7E0820' ) . '">' . $icon . '</span><span><strong>' . $title . '</strong><span>' . $desc . '</span></span></' . $tag . '>'; break;
+			$tag = ! empty( $s['url'] ) ? 'a' : 'div'; echo '<' . $tag . ' class="jbb-icon-box jbb-icon-box--' . esc_attr( $s['layout'] ?? 'top' ) . ( ! empty( $s['frame'] ) ? ' has-frame' : '' ) . '"' . ( 'a' === $tag ? ' href="' . esc_url( $s['url'] ) . '"' : '' ) . '><span class="jbb-icon-box__icon" style="--jbb-icon-size:' . max( 20, min( 80, absint( $s['icon_size'] ?? 40 ) ) ) . 'px;--jbb-icon-color:' . esc_attr( $s['icon_color'] ?? '#7E0820' ) . '">' . $icon . '</span><span><strong data-jbb-title>' . $title . '</strong><span data-jbb-description>' . $desc . '</span></span></' . $tag . '>'; break;
 		case 'divider':
 			$kind = in_array( $s['style'] ?? '', array( 'solid','dashed','dotted','gradient' ), true ) ? $s['style'] : 'solid'; $width = max( 10, min( 100, absint( $s['width'] ?? 100 ) ) );
 			$divider_center = ! empty( $s['icon'] ) && 'none' !== $s['icon'] ? jluxe_builder_block_icon( (string) $s['icon'] ) : ( $title ? '<b>' . $title . '</b>' : '' );
+			if ( $title ) { $divider_center = '<b data-jbb-title>' . $title . '</b>'; }
 			echo '<div class="jbb-divider jbb-divider--' . esc_attr( $kind ) . '" style="--jbb-divider-width:' . $width . '%;--jbb-divider-color:' . esc_attr( $s['color'] ?? '#e5e7eb' ) . ';--jbb-divider-thickness:' . max( 1, min( 8, absint( $s['thickness'] ?? 1 ) ) ) . 'px"><span></span>' . $divider_center . '<span></span></div>'; break;
 		case 'faq_accordion':
 			if ( $title ) { echo '<h2 class="jbb-section-title">' . $title . '</h2>'; }
@@ -82,7 +83,7 @@ function jluxe_render_homepage_builder_block( array $s ): void {
 			}
 			echo '</div>'; break;
 		case 'promo_strip':
-			$marquee = ! empty( $s['marquee'] ); echo '<div class="jbb-strip' . ( $marquee ? ' is-marquee' : '' ) . '"><div class="jbb-strip__track"><span>' . jluxe_builder_block_icon( (string) ( $s['icon'] ?? 'spark' ) ) . '</span><strong>' . $title . '</strong><span>' . $desc . '</span>';
+			$marquee = ! empty( $s['marquee'] ); echo '<div class="jbb-strip' . ( $marquee ? ' is-marquee' : '' ) . '"><div class="jbb-strip__track"><span>' . jluxe_builder_block_icon( (string) ( $s['icon'] ?? 'spark' ) ) . '</span><strong data-jbb-title>' . $title . '</strong><span data-jbb-description>' . $desc . '</span>';
 			if ( ! empty( $s['coupon'] ) ) { echo '<button type="button" class="jbb-coupon" data-jbb-copy="' . esc_attr( $s['coupon'] ) .'">' . esc_html( $s['coupon'] ) . ' <span>کپی</span></button>'; }
 			if ( ! empty( $s['button'] ) && ! empty( $s['url'] ) ) { echo '<a href="' . esc_url( $s['url'] ) . '">' . esc_html( $s['button'] ) . '</a>'; } echo '</div></div>'; break;
 		case 'product_spotlight':
