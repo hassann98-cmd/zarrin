@@ -62,3 +62,13 @@ test('live patches preserve zero-valued radius and gradient angle and fall back 
  patch(window,parent,{id:'gradient-zero',type:'banner',design:{background_type:'gradient',gradient_start:'#000000',gradient_end:'#ffffff',gradient_angle:0}});assert.match(document.querySelector('[data-jvb-node="gradient-zero"] .jluxe-jbb').style.backgroundImage,/0deg/);
  patch(window,parent,{id:'text-color',type:'text',text_color:'',design:{body_color:'#a1b2c3'}});assert.equal(document.querySelector('.jluxe-builder-text').style.getPropertyValue('--jvb-body-color'),'#a1b2c3');
 });
+
+
+test('R137 Chrome live colors patch ticker/footer styles without iframe reload and shadow patching avoids a full DOM walk',t=>{
+ const{window,document,parent}=boot('<aside id="jluxe-announcement-bar" class="jluxe-announcement-bar--ticker" data-ticker-theme="classic"><div class="jluxe-announcement-bar__ticker-visual"></div></aside><header id="masthead"><div class="hidden"></div></header><footer id="jluxe-footer-root"><p>Footer</p><div class="jluxe-site-badge-card"><span>Badge</span></div></footer><article data-jvb-node="section" data-jvb-type="product_grid"><section class="jluxe-home-section"></section><div class="nested"><span>many nodes</span></div></article>');t.after(()=>window.close());
+ const patchChrome=(section,key,value)=>window.dispatchEvent(new window.MessageEvent('message',{source:parent,origin:'https://editor.test',data:{source:'jluxe-builder-editor',type:'patch-chrome',section,key,value}}));
+ patchChrome('announcement_bar','background_color','#123456');assert.equal(document.querySelector('#jluxe-announcement-bar').style.getPropertyValue('--jvb-announcement-bg'),'#123456');assert.equal(document.querySelector('#jluxe-announcement-bar').style.getPropertyValue('--jluxe-ticker-gradient-start'),'#123456');
+ patchChrome('footer','text_color','#334455');assert.equal(document.querySelector('#jluxe-footer-root').style.getPropertyValue('--jvb-footer-text'),'#334455');assert.match(document.querySelector('style[data-jvb-chrome-patch-style]')?.textContent||'',/jluxe-site-badge-card/);
+ const host=document.querySelector('[data-jvb-node="section"]'),original=host.querySelectorAll.bind(host);let fullWalk=false;host.querySelectorAll=function(selector){if(selector==='*')fullWalk=true;return original(selector);};
+ patch(window,parent,{id:'section',type:'product_grid',enabled:true,section_shadow:'medium',design:{background:'#abcdef'}});assert.equal(fullWalk,false);assert.ok(document.querySelector('[data-jvb-node="section"] .jluxe-home-section').classList.contains('jluxe-section-shadow-medium'));
+});

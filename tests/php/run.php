@@ -15521,6 +15521,7 @@ $vb_revision = wp_generate_uuid4();
 jluxe_visual_builder_store_live_preview( 77, $vb_revision, array( 'sections' => array() ), $vb_clean_chrome );
 check( $vb_live_before === ( $GLOBALS['options'][JLUXE_SETTINGS_OPTION] ?? null ) && '#123456' === $GLOBALS['transients'][ jluxe_visual_builder_live_preview_transient_key( 77, $vb_revision ) ]['chrome']['header']['background_color'], 'Chrome preview stores the sanitized snapshot in a transient without changing live WordPress settings' );
 $vb_render_source = (string) file_get_contents( ABSPATH . 'header.php' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'inc/homepage/admin-editor.php' ), "'سفید' => '#ffffff'" ), 'R137 homepage alpha color controls expose an explicit white swatch for blank color values' );
 check( false !== strpos( $vb_render_source, '--jluxe-header-background' ) && false !== strpos( $vb_render_source, '$jluxe_header_inline_styles ?' ) && false !== strpos( $vb_render_source, 'jluxe_sanitize_visual_builder_color' ), 'Header emits only sanitized non-empty optional CSS variables' );
 
 

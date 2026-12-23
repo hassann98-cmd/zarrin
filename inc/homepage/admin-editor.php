@@ -1062,6 +1062,7 @@ function jluxe_hb_field_color_alpha( string $prefix, string $key, string $label,
 		'پس‌زمینه' => sanitize_hex_color( (string) ( $palette['background'] ?? '#ffffff' ) ) ?: '#ffffff',
 		'رنگ متن' => sanitize_hex_color( (string) ( $palette['secondary'] ?? '#242321' ) ) ?: '#242321',
 		'تیره' => '#111827',
+		'سفید' => '#ffffff',
 	);
 	printf( '<fieldset class="jvb-color-field"><legend>%s</legend><input type="hidden" name="%s[%s]" value="%s" data-jb-color-value /><div class="jvb-color-field__controls"><label>رنگ <input type="color" value="%s" data-jb-color /></label><label>شفافیت <input type="range" min="0" max="100" value="%d" data-jb-color-alpha /><output>%d%%</output></label></div><div class="jvb-color-field__tools" role="group" aria-label="نمونه‌های رنگ">', esc_html( $label ), esc_attr( $prefix ), esc_attr( $key ), esc_attr( $value ), esc_attr( $hex ), $alpha, $alpha );
 	foreach ( $swatches as $caption => $swatch ) {

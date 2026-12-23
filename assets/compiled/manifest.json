@@ -191,7 +191,7 @@
     ]
   },
   "src/main.js": {
-    "file": "assets/main-DPphqXpG.js",
+    "file": "assets/main-DmWvZlfL.js",
     "name": "main",
     "src": "src/main.js",
     "isEntry": true,
@@ -216,7 +216,7 @@
       "node_modules/lenis/dist/lenis.mjs"
     ],
     "css": [
-      "assets/main-Ds1ErujU.css"
+      "assets/main-CFaWBPSt.css"
     ],
     "assets": [
       "assets/IRANYekanMobileRegular-BdVpDEyu.woff2",
@@ -309,7 +309,7 @@
     "isEntry": true
   },
   "src/styles/route-product.css": {
-    "file": "assets/route-product-rJ4E-rog.css",
+    "file": "assets/route-product-BnxAmg-s.css",
     "name": "route-product",
     "names": [
       "route-product.css"

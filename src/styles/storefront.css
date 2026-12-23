@@ -9455,3 +9455,11 @@ body:not(.jluxe-design-neumorphism) .jluxe-recent-card:hover{background:hsl(var(
   #masthead .jluxe-header-bar,
   #masthead .jluxe-header-bar-sticky { background-color: var(--jluxe-header-background, hsl(var(--surface) / .98)); }
 }
+
+
+/* R137 live header color contract: navigation surface spans the viewport, while controls inherit text color. */
+#masthead > .hidden { background-color: var(--jluxe-header-nav-background, transparent); }
+#masthead > .hidden > nav { color: var(--jluxe-header-nav-text, inherit); }
+#masthead .jluxe-header-bar :is(a,button,span,svg):not(.bg-primary):not(.jluxe-header-search-field) { color: var(--jluxe-header-text, inherit); }
+#masthead .jluxe-header-bar .jluxe-header-search-field { color: hsl(var(--foreground)) !important; }
+#masthead .jluxe-header-bar [data-jluxe-cart-icon-desktop] span.bg-primary { color: hsl(var(--primary-foreground)) !important; }

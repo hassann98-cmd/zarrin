@@ -35,8 +35,7 @@ test('new jluxe-jbb elements support full width and container sizing in the home
  assert.ok(homepageSettings.includes('.jluxe-builder-container>.jluxe-jbb,.jluxe-builder-container>.jvb-node-preview>.jluxe-jbb{width:100%;margin:0;padding-inline:0;min-width:0}'));
  assert.ok(homepageSettings.includes('.jluxe-design-width-full>.jluxe-jbb{width:100%;max-width:none!important}'));
  assert.ok(preview.includes("host.querySelector('[data-surface-tone],.jluxe-home-section,.jluxe-jbb,.jluxe-builder-container,.jluxe-designed-section')"));
- assert.match(preview,/Array\.from\(host\.querySelectorAll\('\.jluxe-home-section,\.jluxe-jbb,\.jluxe-builder-container'\)\)\.find\(function\(element\)\{return element\.closest\('\[data-jvb-node\]'\)===host;\}\)/);
- assert.match(preview,/shadowNodes=\[host,target,shadowTarget\]\.concat\(Array\.from\(host\.querySelectorAll\('\*'\)\)\.filter\(function\(element\)\{return element\.closest\('\[data-jvb-node\]'\)===host;\}\)\)/);
+ assert.ok(preview.includes("host.querySelectorAll('[class*=\"jluxe-section-shadow-\"]')"));
  assert.match(preview,/target\.style\.boxShadow='';target\.classList\.toggle\('jluxe-section-shadow-delegated',shadow!=='default'\)/);
  assert.ok(homepageSettings.includes('.jluxe-builder-container .jluxe-designed-section > .jluxe-home-section{width:100%;margin:0;min-width:0}'));
  assert.ok(homepageSettings.includes('.jluxe-builder-container .jluxe-designed-section > .jluxe-jbb{width:100%;margin:0;padding-inline:0;min-width:0}'));
@@ -164,4 +163,30 @@ test('editor markup renders every library type with an individual SVG icon inste
   for (const type of typeKeys) assert.match(app, new RegExp(type+':'));
   assert.match(app,/createElementNS\('http:\/\/www\.w3\.org\/2000\/svg','svg'\)/);
  } finally { dom.window.close(); }
+});
+
+test('R137 Chrome controls, fast preview inputs, homepage surfaces, and full-width header colors remain regression-covered', () => {
+ assert.match(app, /ticker_theme:\{classic:[\s\S]*?custom:/);
+ assert.match(app, /ticker_layout:\{classic:[\s\S]*?cards:/);
+ assert.match(app, /ticker_texture:\{waves:[\s\S]*?none:/);
+ assert.match(app, /ticker_effect:\{fade:[\s\S]*?zoom:/);
+ assert.match(app, /gradient_direction:\{'to bottom'/);
+ assert.match(app, /chromePatchFrame=win\.requestAnimationFrame/);
+ assert.match(app, /inspectorHistoryTimer=win\.setTimeout\(function\(\)\{record\(\);updateStatus\(\);\},400\)/);
+ assert.match(app, /fastControl[\s\S]*?requestAnimationFrame[\s\S]*?return;/);
+ const fastInput = app.slice(app.indexOf('if(fastControl){'), app.indexOf('if (readInspector())', app.indexOf('if(fastControl){')));
+ assert.doesNotMatch(fastInput, /renderLayers\(/);
+ assert.match(app, /target\.closest\('label,fieldset'\)\?\.querySelector\('output'\)/);
+ assert.match(preview, /host\.querySelectorAll\('\[class\*="jluxe-section-shadow-"\]'\)/);
+ assert.doesNotMatch(preview, /host\.querySelectorAll\('\*'\)/);
+ for (const type of ['brand_marquee','category_grid','tabbed_products','stories','promo_strip','product_spotlight','recommended_panels']) {
+  assert.ok(preview.includes(`'${type}'`));
+  assert.ok(homepageSettings.includes(`'${type}'`));
+ }
+ assert.ok(homepageSettings.includes('.jluxe-home-section [class*="text-"]'));
+ assert.ok(homepageSettings.includes(':not(.jluxe-product-card *)'));
+ const storefront = fs.readFileSync(new URL('../src/styles/storefront.css', import.meta.url), 'utf8');
+ assert.ok(storefront.includes('#masthead > .hidden { background-color: var(--jluxe-header-nav-background'));
+ assert.ok(storefront.includes('.jluxe-header-bar [data-jluxe-cart-icon-desktop] span.bg-primary'));
+ assert.match(fs.readFileSync(new URL('../inc/homepage/admin-editor.php', import.meta.url), 'utf8'), /'سفید'\s*=>\s*'#ffffff'/);
 });
