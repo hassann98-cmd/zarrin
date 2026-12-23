@@ -186,7 +186,7 @@ test('R137 Chrome controls, fast preview inputs, homepage surfaces, and full-wid
  assert.ok(homepageSettings.includes('.jluxe-home-section [class*="text-"]'));
  assert.ok(homepageSettings.includes(':not(.jluxe-product-card *)'));
  const storefront = fs.readFileSync(new URL('../src/styles/storefront.css', import.meta.url), 'utf8');
- assert.ok(storefront.includes('#masthead > .hidden { background-color: var(--jluxe-header-nav-background'));
- assert.ok(storefront.includes('.jluxe-header-bar [data-jluxe-cart-icon-desktop] span.bg-primary'));
+ assert.ok(storefront.includes('#masthead>.hidden{background-color:var(--jluxe-header-nav-background'));
+ assert.ok(storefront.includes(':not(.bg-primary){color:var(--jluxe-header-text'));
  assert.match(fs.readFileSync(new URL('../inc/homepage/admin-editor.php', import.meta.url), 'utf8'), /'سفید'\s*=>\s*'#ffffff'/);
 });
