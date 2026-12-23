@@ -59,7 +59,7 @@ jQuery(function ($) {
 		}
 	}
 
-	$(document).on("select2:select select2:unselect", ".jluxe-select2-search, .wc-product-search", function () {
+	$(document).on("select2:select select2:unselect select2:clear", ".jluxe-select2-search, .wc-product-search", function () {
 		notifyFieldChange($(this));
 	});
 
@@ -1000,13 +1000,14 @@ jQuery(function ($) {
 		section.querySelectorAll('[data-jb-background-panel]').forEach(function (panel) { panel.hidden = panel.dataset.jbBackgroundPanel !== type; });
 	}
 	document.querySelectorAll('.jluxe-hb-section').forEach(classicJbSyncBackground);
-	function classicJbSetColor(group, color, alpha) {
+	function classicJbSetColor(group, color, alpha, clear) {
 		if (!group) return;
 		var hidden = group.querySelector('[data-jb-color-value]'), picker = group.querySelector('[data-jb-color]'), opacity = group.querySelector('[data-jb-color-alpha]'), output = group.querySelector('output');
 		if (picker && /^#[0-9a-f]{6}$/i.test(color)) picker.value = color;
 		if (opacity) opacity.value = String(alpha);
 		if (output) output.textContent = alpha + '%';
 		if (hidden) {
+			if (clear === true) { hidden.value = ''; classicJbEmit(hidden); return; }
 			var rgb = color.match(/[a-f0-9]{2}/ig)?.map(function (pair) { return parseInt(pair, 16); }) || [255,255,255];
 			hidden.value = alpha >= 100 ? color : 'rgba(' + rgb.join(',') + ',' + (alpha <= 0 ? '0' : (alpha / 100).toFixed(2).replace(/0+$/, '').replace(/\.$/, '')) + ')';
 			classicJbEmit(hidden);
@@ -1041,7 +1042,7 @@ jQuery(function ($) {
 	document.addEventListener('click', function (event) {
 		var el = event.target.closest('button');
 		if (!el || !classicJbSection(el)) return;
-		if (el.matches('[data-jb-color-clear]')) { event.preventDefault(); classicJbSetColor(el.closest('.jvb-color-field'), '#ffffff', 0); return; }
+		if (el.matches('[data-jb-color-clear]')) { event.preventDefault(); classicJbSetColor(el.closest('.jvb-color-field'), '#ffffff', 0, true); return; }
 		if (el.matches('[data-jb-color-swatch]')) { event.preventDefault(); classicJbSetColor(el.closest('.jvb-color-field'), el.dataset.jbColorSwatch, 100); return; }
 		if (el.matches('[data-jb-gradient-preset]')) {
 			event.preventDefault(); var values = el.dataset.jbGradientPreset.split(','), section = el.closest('.jluxe-hb-section');
@@ -1082,7 +1083,7 @@ jQuery(function ($) {
 			var command = el.dataset.jbRichtextCommand, start = editor.selectionStart, end = editor.selectionEnd, selected = editor.value.slice(start, end) || 'متن', open = '', close = '';
 			if (command === 'bold') { open = '<strong>'; close = '</strong>'; } else if (command === 'italic') { open = '<em>'; close = '</em>'; }
 			else if (command === 'link') { var href = window.prompt('نشانی پیوند را وارد کنید:', 'https://'); if (!href) return; href = href.trim(); if (!/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(href)) href = 'https://' + href; open = '<a href="' + href.replace(/[&"<>]/g, function (ch) { return { '&':'&amp;', '"':'&quot;', '<':'&lt;', '>':'&gt;' }[ch]; }) + '">'; close = '</a>'; }
-			else if (command === 'list') { open = '<ul>\\n<li>'; close = '</li>\\n</ul>'; } else return;
+			else if (command === 'list') { open = '<ul>\n<li>'; close = '</li>\n</ul>';  } else return;
 			editor.value = editor.value.slice(0, start) + open + selected + close + editor.value.slice(end); editor.focus(); editor.dispatchEvent(new Event('input', { bubbles: true })); editor.dispatchEvent(new Event('change', { bubbles: true })); return;
 		}
 	});

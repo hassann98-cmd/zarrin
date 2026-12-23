@@ -7,7 +7,30 @@ const php = fs.readFileSync(new URL('../inc/visual-builder-v2.php', import.meta.
 const style = fs.readFileSync(new URL('../assets/css/visual-builder-v2.css', import.meta.url), 'utf8');
 const app = fs.readFileSync(new URL('../assets/js/visual-builder-v2.js', import.meta.url), 'utf8');
 const preview = fs.readFileSync(new URL('../assets/js/builder-preview.js', import.meta.url), 'utf8');
+const homepageSettings = fs.readFileSync(new URL('../inc/theme-settings-homepage.php', import.meta.url), 'utf8');
 const markup = php.slice(php.indexOf('<div id="jluxe-builder2"'), php.indexOf('\n\t<?php\n}', php.indexOf('<div id="jluxe-builder2"')));
+
+test('advanced inspector tab has no legacy hide-all CSS and all three accessible tabs remain visible', () => {
+ assert.doesNotMatch(style, /\.jluxe-hb-section-body\s*>\s*\*:not\(\.jvb-design-controls\)\s*\{\s*display\s*:\s*none/i);
+ assert.doesNotMatch(style, /data-view=advanced[^}]*display\s*:\s*none/i);
+ assert.match(style, /#jluxe-builder2 \.jb-inspector-tabs \[role=tab\]/);
+ assert.match(style, /#jluxe-builder2 \.jb-inspector-tabs \[role=tab\]\[aria-selected=true\]/);
+ const dom=new JSDOM(`<style>${style}</style><body>${markup}</body>`,{pretendToBeVisual:true});
+ try {const tabs=[...dom.window.document.querySelectorAll('#jluxe-builder2 .jb-inspector-tabs [role=tab]')];assert.deepEqual(tabs.map(tab=>tab.dataset.jbInspectorTab),['content','style','advanced']);assert.ok(tabs.every(tab=>!tab.hidden&&dom.window.getComputedStyle(tab).display!=='none'));} finally {dom.window.close();}
+});
+
+test('homepage typography CSS prioritizes explicit heading/body colors and the preview uses PHP horizontal alignment values', () => {
+ assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-text"] :is(h1,h2,h3,h4,h5,h6){color:var(--jvb-heading-color,var(--jvb-text))}'));
+ assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-text"] :is(p,li,.jluxe-product-description){color:var(--jvb-body-color,var(--jvb-text))}'));
+ assert.ok(homepageSettings.includes('.jluxe-designed-section[style*="--jvb-body-color"] :is(p,li,.jluxe-product-description){color:var(--jvb-body-color)}'));
+ assert.ok(homepageSettings.includes('--jbc-horizontal:%s;'));
+ assert.ok(preview.includes("'--jbc-horizontal',({start:'start',center:'center',end:'end',stretch:'stretch'})"));
+});
+
+test('CTA live patching forces a preview refresh when changed copy has no corresponding DOM element', () => {
+ assert.match(app, /ctaFields = \{title:'.jluxe-home-cta__title',content:'.jluxe-home-cta__description',button_label:'.jluxe-home-cta__button'\}/);
+ assert.match(app, /after\[ctaField\] && after\[ctaField\] !== before\[ctaField\] && !previewNode\?\.querySelector/);
+});
 
 test('v2 canvas includes selectable desktop widths, zoom-to-fit and sidebar collapse controls', () => {
  assert.match(markup, /data-jb-desktop-width/);
