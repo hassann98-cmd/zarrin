@@ -1354,8 +1354,8 @@ function jluxe_render_hero_item_fields( string $name, int $index, array $item ):
 		<?php jluxe_hb_field_select( $hero_prefix, 'button_align', 'چیدمان دکمه', $item['button_align'] ?? 'same', array( 'same' => 'هم‌راستا با متن', 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) ); ?>
 		<?php jluxe_hb_field_number( $hero_prefix, 'overlay_opacity', 'شدت لایهٔ تیرهٔ خوانایی (٪)', $item['overlay_opacity'] ?? 70, 0, 80 ); ?>
 		<?php jluxe_hb_field_text( $hero_prefix, 'button', 'متن دکمه (اختیاری)', $item['button'] ?? '' ); ?>
-		<?php jluxe_hb_field_color( $hero_prefix, 'button_color', 'رنگ دکمه', $item['button_color'] ?? '' ); ?>
-		<?php jluxe_hb_field_color( $hero_prefix, 'button_text_color', 'رنگ متن دکمه (اختیاری)', $item['button_text_color'] ?? '' ); ?>
+		<?php jluxe_hb_field_color_alpha( $hero_prefix, 'button_color', 'رنگ دکمه', $item['button_color'] ?? '' ); ?>
+		<?php jluxe_hb_field_color_alpha( $hero_prefix, 'button_text_color', 'رنگ متن دکمه (اختیاری)', $item['button_text_color'] ?? '' ); ?>
 		<?php jluxe_hb_field_text( $hero_prefix, 'link', 'لینک (اختیاری)', $item['link'] ?? '' ); ?>
 	</div>
 	<?php

@@ -39,7 +39,7 @@ test('nested Chrome repeaters support nested child editing and add, reorder, and
   assert.match(app, /renderValue\(value\[child\],child,path\.concat\(child\),group\)/);
   assert.match(app, /renderValue\(item,String\(index\),path\.concat\(index\),row\)/);
   assert.match(app, /arrayValue\.splice\(arrayIndex,1\)/);
-  assert.match(app, /arrayValue\.push\(JSON\.parse\(JSON\.stringify\(prototype\)\)\)/);
+  assert.match(app, /newArrayItem=JSON\.parse\(JSON\.stringify\(prototype\)\)[\s\S]*?arrayValue\.push\(newArrayItem\)/);
   assert.match(app, /arrayAction==='0'/);
   assert.match(app, /arrayAction==='1'/);
 });

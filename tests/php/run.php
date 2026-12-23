@@ -14243,12 +14243,22 @@ $_POST = array();
 $_FILES = array();
 $_REQUEST = array( '_wpnonce' => 'valid-theme-upload-nonce' );
 unset( $GLOBALS['posts'][ $overwrite_replay_package_id ] );
-$overwrite_replay_unrelated_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_package_id + 1 );
+$overwrite_replay_plugin_id = $overwrite_replay_package_id + 1;
+$overwrite_replay_plugin_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_plugin_id, 'plugin' );
+$_GET = array( 'action' => 'upload-plugin', 'package' => (string) $overwrite_replay_plugin_id, 'overwrite' => 'update-plugin' );
 jluxe_record_completed_theme_upload_overwrite( '/tmp/plugin.zip', array(), 'plugin' );
 check(
-	! array_key_exists( $overwrite_replay_key, $GLOBALS['options'] ) && ! array_key_exists( $overwrite_replay_unrelated_key, $GLOBALS['options'] ),
-	'R572 does not mark plugin installs or unrelated packages as completed theme replacements'
+	isset( $GLOBALS['options'][ $overwrite_replay_plugin_key ] ) && $GLOBALS['options'][ $overwrite_replay_plugin_key ] > time(),
+	'R1.8.135 successfully replaced plugin packages receive a durable completion marker'
 );
+$_GET = array( 'action' => 'upload-plugin', 'package' => (string) ( $overwrite_replay_package_id + 2 ), 'overwrite' => 'install-plugin' );
+$overwrite_replay_unrelated_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_package_id + 2, 'plugin' );
+jluxe_record_completed_theme_upload_overwrite( '/tmp/plugin.zip', array(), 'plugin' );
+check(
+	! array_key_exists( $overwrite_replay_unrelated_key, $GLOBALS['options'] ),
+	'R1.8.135 plugin installs that are not overwrite operations do not receive replay markers'
+);
+$_GET = array( 'action' => 'upload-theme', 'package' => (string) $overwrite_replay_package_id, 'overwrite' => 'update-theme' );
 jluxe_record_completed_theme_upload_overwrite( '/tmp/theme.zip', array(), 'theme' );
 check(
 	isset( $GLOBALS['options'][ $overwrite_replay_key ] ) &&
@@ -14297,6 +14307,10 @@ $GLOBALS['options'][ jluxe_theme_upload_lock_key( $overwrite_replay_user_id, $ov
 $overwrite_replay_recovered_lock = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id );
 check( '' !== $overwrite_replay_recovered_lock, 'R572 an abandoned lock can be recovered after its lease expires' );
 jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id, $overwrite_replay_recovered_lock );
+$overwrite_plugin_lock_token = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_plugin_id, 'plugin' );
+$overwrite_plugin_duplicate_lock = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_plugin_id, 'plugin' );
+check( '' !== $overwrite_plugin_lock_token && '' === $overwrite_plugin_duplicate_lock, 'R1.8.135 plugin overwrite uses its own atomic per-user/package concurrency lock' );
+jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_plugin_id, $overwrite_plugin_lock_token, 'plugin' );
 
 // Completed replay with an expired nonce redirects without writing any state.
 $GLOBALS['valid_wp_nonce'] = false;
@@ -14320,7 +14334,48 @@ check(
 	'R595 completed replay with stale nonce redirects to themes.php with package identity and no database writes'
 );
 
+// Completed plugin replacements use the matching capability and the plugins.php landing page.
+$_GET = array( 'action' => 'upload-plugin', 'package' => (string) $overwrite_replay_plugin_id, 'overwrite' => 'update-plugin', '_wpnonce' => 'expired-plugin-upload-nonce' );
+$overwrite_plugin_options_before_redirect = $GLOBALS['options'];
+$GLOBALS['throw_redirect'] = true;
+$overwrite_plugin_redirect_url = '';
+try {
+	jluxe_redirect_completed_theme_upload_replay();
+} catch ( RuntimeException $overwrite_redirect_exception ) {
+	$overwrite_plugin_redirect_url = substr( $overwrite_redirect_exception->getMessage(), strlen( 'TEST_REDIRECT:' ) );
+}
+$GLOBALS['throw_redirect'] = false;
+parse_str( (string) parse_url( $overwrite_plugin_redirect_url, PHP_URL_QUERY ), $overwrite_plugin_redirect_query );
+check( str_ends_with( (string) parse_url( $overwrite_plugin_redirect_url, PHP_URL_PATH ), '/wp-admin/plugins.php' ), 'R1.8.135 completed plugin overwrite returns to plugins.php: ' . $overwrite_plugin_redirect_url );
+check( 'plugin' === ( $overwrite_plugin_redirect_query['jluxe_upload_type'] ?? '' ), 'R1.8.135 plugin replay redirects carry the plugin notice type' );
+check( (string) $overwrite_replay_plugin_id === (string) ( $overwrite_plugin_redirect_query['jluxe_pkg'] ?? '' ) && $GLOBALS['options'] === $overwrite_plugin_options_before_redirect, 'R1.8.135 completed plugin replay preserves package identity without state writes' );
+$_GET = array( 'jluxe_upload_type' => 'plugin', 'jluxe_theme_upload_replayed' => '1', 'jluxe_pkg' => (string) $overwrite_replay_plugin_id );
+ob_start();
+jluxe_theme_upload_replay_admin_notice();
+$overwrite_plugin_notice = (string) ob_get_clean();
+check( false !== strpos( $overwrite_plugin_notice, 'افزونه با موفقیت نصب و جایگزین شد' ), 'R1.8.135 completed plugin overwrite notice appears on the plugins page' );
+$overwrite_plugin_inflight_id = $overwrite_replay_plugin_id + 3;
+$overwrite_plugin_inflight_lock_key = jluxe_theme_upload_lock_key( $overwrite_replay_user_id, $overwrite_plugin_inflight_id, 'plugin' );
+$GLOBALS['options'][ $overwrite_plugin_inflight_lock_key ] = array( 'token' => 'plugin-live-lock', 'created_at' => time() );
+$_GET = array( 'action' => 'upload-plugin', 'package' => (string) $overwrite_plugin_inflight_id, 'overwrite' => 'downgrade-plugin', '_wpnonce' => 'expired-plugin-upload-nonce' );
+$GLOBALS['throw_redirect'] = true;
+$overwrite_plugin_lock_url = '';
+try { jluxe_redirect_completed_theme_upload_replay(); } catch ( RuntimeException $overwrite_redirect_exception ) { $overwrite_plugin_lock_url = substr( $overwrite_redirect_exception->getMessage(), strlen( 'TEST_REDIRECT:' ) ); }
+$GLOBALS['throw_redirect'] = false;
+parse_str( (string) parse_url( $overwrite_plugin_lock_url, PHP_URL_QUERY ), $overwrite_plugin_lock_query );
+check( str_ends_with( (string) parse_url( $overwrite_plugin_lock_url, PHP_URL_PATH ), '/wp-admin/plugins.php' ) && 'in_progress' === ( $overwrite_plugin_lock_query['jluxe_theme_upload_status'] ?? '' ), 'R1.8.135 active plugin replacement lock redirects duplicate requests back to plugins.php' );
+unset( $GLOBALS['options'][ $overwrite_plugin_inflight_lock_key ] );
+$_GET = array( 'action' => 'upload-plugin', 'package' => (string) $overwrite_replay_plugin_id, 'overwrite' => 'update-plugin' );
+ob_start();
+jluxe_clean_completed_theme_upload_url();
+$overwrite_plugin_clean_url_script = (string) ob_get_clean();
+check(
+	false !== strpos( $overwrite_plugin_clean_url_script, wp_json_encode( admin_url( 'plugins.php' ) ) ),
+	'R1.8.135 completed plugin overwrite replaces its query-heavy browser URL with plugins.php'
+);
+
 // An active lock also permits a read-only in-progress redirect despite nonce failure.
+$_GET = array( 'action' => 'upload-theme', 'package' => (string) $overwrite_replay_package_id, 'overwrite' => 'update-theme', '_wpnonce' => 'expired-theme-upload-nonce' );
 delete_option( $overwrite_replay_key );
 $overwrite_replay_lock_key = jluxe_theme_upload_lock_key( $overwrite_replay_user_id, $overwrite_replay_package_id );
 $GLOBALS['options'][ $overwrite_replay_lock_key ] = array( 'token' => 'live-lock', 'created_at' => time() );
@@ -14439,14 +14494,17 @@ check(
 $overwrite_guard_source = (string) file_get_contents( ABSPATH . 'inc/theme-upload-overwrite-guard.php' );
 $overwrite_redirect_function_position = strpos( $overwrite_guard_source, 'function jluxe_redirect_completed_theme_upload_replay' );
 $overwrite_prefetch_gate_position = false === $overwrite_redirect_function_position ? false : strpos( $overwrite_guard_source, 'jluxe_is_theme_upload_prefetch_request()', $overwrite_redirect_function_position );
-$overwrite_normal_gate_position = false === $overwrite_redirect_function_position ? false : strpos( $overwrite_guard_source, "'upload-theme' !== ( \$_GET['action'] ?? '' )", $overwrite_redirect_function_position );
+$overwrite_config_gate_position = false === $overwrite_redirect_function_position ? false : strpos( $overwrite_guard_source, 'jluxe_upload_overwrite_config(', $overwrite_redirect_function_position );
 check(
 	false !== strpos( $overwrite_guard_source, "add_action( 'admin_init', 'jluxe_redirect_completed_theme_upload_replay', 0 )" ) &&
 	false !== strpos( $overwrite_guard_source, "'HTTP_SEC_PURPOSE', 'HTTP_PURPOSE', 'HTTP_X_MOZ'" ) &&
 	false !== strpos( $overwrite_guard_source, 'status_header( 403 );' ) &&
 	false !== strpos( $overwrite_guard_source, "\t\texit;" ) &&
-	false !== $overwrite_prefetch_gate_position && false !== $overwrite_normal_gate_position && $overwrite_prefetch_gate_position < $overwrite_normal_gate_position &&
-	false !== strpos( $overwrite_guard_source, "update_option(" ) &&
+		false !== $overwrite_prefetch_gate_position && false !== $overwrite_config_gate_position && $overwrite_config_gate_position < $overwrite_prefetch_gate_position &&
+		false !== strpos( $overwrite_guard_source, "'upload-plugin' => array( 'type' => 'plugin'" ) &&
+		false !== strpos( $overwrite_guard_source, "'update-plugin', 'downgrade-plugin'" ) &&
+		false !== strpos( $overwrite_guard_source, "'page' => 'plugins.php'" ) &&
+		false !== strpos( $overwrite_guard_source, "update_option(" ) &&
 	false !== strpos( $overwrite_guard_source, "'jluxe_pkg' => \$package_id" ) &&
 	false !== strpos( $overwrite_guard_source, "add_action( 'admin_footer', 'jluxe_clean_completed_theme_upload_url', 99 )" ),
 	'R595 server preflight and clean-history hooks run before core validation and after successful completion'

@@ -988,7 +988,7 @@ jQuery(function ($) {
 	});
 
 	function classicJbSection(target) {
-		return document.getElementById('jluxe-builder2') ? null : target.closest('.jluxe-hb-section');
+		return document.getElementById('jluxe-builder2') ? null : target.closest('.jluxe-hb-section, .jluxe-settings-page, form');
 	}
 	function classicJbEmit(field) {
 		if (!field) return;

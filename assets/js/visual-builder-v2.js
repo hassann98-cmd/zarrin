@@ -184,11 +184,21 @@
   root.querySelector('[data-jb-chrome-title]').textContent=({announcement_bar:'نوار اعلان',header:'هدر',header_nav:'ناوبری هدر',footer:'فوتر'})[selectedChrome]||selectedChrome;
   chromeForm.replaceChildren();
   var enumOptions={variant:{current:'فعلی',premium:'پیشرفته'},display_mode:{text:'متن ساده',ticker:'پیام چرخشی',image:'تصویر'},mode:{default:'پیش‌فرض',solid:'یک‌رنگ',gradient:'گرادیان'}};
+  function uniqueChromeMenuId(existing){var id;do{id='menu-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);}while(existing.some(function(item){return item&&item.id===id;}));return id;}
+  function defaultChromeArrayItem(path,existing){
+   var key=path.join('.');
+   if(key==='header.trending_searches')return '';
+   if(key==='header_nav.items')return {id:uniqueChromeMenuId(existing),type:'link',label:'',url:'',icon:'',children:[]};
+   if(/^header_nav\.items\.\d+\.children$/.test(key))return {label:'',url:'',icon:'',svg:''};
+   if(/^footer\.link_columns\.\d+\.links$/.test(key))return {label:'',url:'',icon:''};
+   if(key==='footer.trust_badges')return {html:'',link:''};
+   return '';
+  }
   function renderValue(value,key,path,host){
    if(Array.isArray(value)){
-    var box=doc.createElement('fieldset'),legend=doc.createElement('legend');legend.textContent=chromeLabel(key);box.appendChild(legend);
-    value.forEach(function(item,index){var row=doc.createElement('fieldset'),rowTitle=doc.createElement('legend');rowTitle.textContent=chromeLabel(key)+' '+(index+1);row.appendChild(rowTitle);renderValue(item,String(index),path.concat(index),row);['↑','↓','حذف'].forEach(function(label,action){var b=button(label,{'data-jb-chrome-array':JSON.stringify(path),'data-index':String(index),'data-action':String(action)});b.disabled=(action===0&&index===0)||(action===1&&index===value.length-1);row.appendChild(b);});box.appendChild(row);});
-    box.appendChild(button('افزودن '+chromeLabel(key),{'data-jb-chrome-array':JSON.stringify(path),'data-index':String(value.length),'data-action':'add'}));host.appendChild(box);return;
+    var box=doc.createElement('fieldset'),legend=doc.createElement('legend'),arrayKey=path.join('.'),fixedArray=['footer.feature_cards','footer.link_columns','footer.background.gradient_colors'].includes(arrayKey);legend.textContent=chromeLabel(key);box.appendChild(legend);
+    value.forEach(function(item,index){var row=doc.createElement('fieldset'),rowTitle=doc.createElement('legend');rowTitle.textContent=chromeLabel(key)+' '+(index+1);row.appendChild(rowTitle);renderValue(item,String(index),path.concat(index),row);['↑','↓','حذف'].forEach(function(label,action){var b=button(label,{'data-jb-chrome-array':JSON.stringify(path),'data-index':String(index),'data-action':String(action)});b.disabled=(action===0&&index===0)||(action===1&&index===value.length-1);if(fixedArray&&action===2)b.hidden=true;row.appendChild(b);});box.appendChild(row);});
+    var addArrayItem=button('افزودن '+chromeLabel(key),{'data-jb-chrome-array':JSON.stringify(path),'data-index':String(value.length),'data-action':'add'});addArrayItem.hidden=fixedArray;box.appendChild(addArrayItem);host.appendChild(box);return;
    }
    if(value&&typeof value==='object'){
     var group=doc.createElement('fieldset'),title=doc.createElement('legend');title.textContent=chromeLabel(key);group.appendChild(title);Object.keys(value).forEach(function(child){renderValue(value[child],child,path.concat(child),group);});host.appendChild(group);return;
@@ -213,12 +223,16 @@
  }
  function chromeInput(event){
   var input=event.target.closest('[data-jb-chrome-path]');if(!input)return;
-  if(event.type==='change'&&input.tagName!=='SELECT')return;
+  if(event.type==='change'&&input.tagName!=='SELECT'&&input.type!=='color')return;
   var path=JSON.parse(input.dataset.jbChromePath),value=input.type==='checkbox'?input.checked:input.type==='number'?Number(input.value):input.value;
+  var colorKey=String(path[path.length-1]),isColor=/_color$/.test(colorKey)||colorKey==='solid_color';
+  if(isColor){
+   var peers=Array.from(chromeForm.querySelectorAll('[data-jb-chrome-path]')).filter(function(field){return field!==input&&equal(JSON.parse(field.dataset.jbChromePath),path);});
+   peers.forEach(function(peer){if(peer.type==='color'){peer.value=/^#[a-f0-9]{6}$/i.test(String(value))?String(value):'#ffffff';}else if(peer.type==='text'){peer.value=String(value);}});
+  }
   if(equal(pathValue(chromeState,path),value))return;
   pathSet(chromeState,path,value);
-  var colorKey=String(path[path.length-1]);
-  if(typeof value==='string'&&(/_color$/.test(colorKey)||colorKey==='solid_color'))frame.contentWindow?.postMessage({source:'jluxe-builder-editor',type:'patch-chrome',section:path[0],key:colorKey,value:value},config.previewOrigin);
+  if(typeof value==='string'&&isColor)frame.contentWindow?.postMessage({source:'jluxe-builder-editor',type:'patch-chrome',section:path[0],key:colorKey,value:value},config.previewOrigin);
   generation++;pendingLabel='ویرایش '+chromeLabel(colorKey||selectedChrome);
   win.clearTimeout(chromeHistoryTimer);chromeHistoryTimer=win.setTimeout(function(){record();updateStatus();},500);
   schedulePreview(1000);
@@ -438,7 +452,7 @@
    var changedAreas=[]; if(!equal(state,config.liveHomepage||{}))changedAreas.push(labels.homepage);
    changedChromeSections().forEach(function(key){changedAreas.push(labels[key]);});
    if (!changedAreas.length) changedAreas.push('هیچ بخشی (مقادیر با نسخهٔ زنده یکسان‌اند)');
-   if (!win.confirm('بخش‌های در حال انتشار:\\n• '+changedAreas.join('\\n• ')+'\\n\\nبخش‌های Chrome به‌صورت سراسری روی همهٔ صفحات سایت اثر می‌گذارند. ادامه می‌دهید؟')) return;
+   if (!win.confirm('بخش‌های در حال انتشار:\n• '+changedAreas.join('\n• ')+'\n\nبخش‌های Chrome به‌صورت سراسری روی همهٔ صفحات سایت اثر می‌گذارند. ادامه می‌دهید؟')) return;
   }
   busy = true; var ticket = generation, submitted = T.copy(state);
   root.querySelectorAll('[data-jb-action=save],[data-jb-action=publish]').forEach(function (el) { el.disabled = true; });
@@ -522,11 +536,12 @@
   var el = event.target.closest('button'); if (!el) return;
   if (el.dataset.jbChromeSelect) { selectChrome(el.dataset.jbChromeSelect); return; }
   if (el.dataset.jbChromeClear) {
-   var clearPath=JSON.parse(el.dataset.jbChromeClear),clearField=Array.from(chromeForm.querySelectorAll('[data-jb-chrome-path][type="text"]')).find(function(field){return equal(JSON.parse(field.dataset.jbChromePath),clearPath);});
+   var clearPath=JSON.parse(el.dataset.jbChromeClear),clearFields=Array.from(chromeForm.querySelectorAll('[data-jb-chrome-path]')).filter(function(field){return equal(JSON.parse(field.dataset.jbChromePath),clearPath);}),clearField=clearFields.find(function(field){return field.type==='text';}),clearPicker=clearFields.find(function(field){return field.type==='color';});
+   if(clearPicker)clearPicker.value='#ffffff';
    if(clearField){clearField.value='';clearField.dispatchEvent(new win.Event('input',{bubbles:true}));}
    return;
   }
-  if (el.dataset.jbChromeArray) { var arrayPath=JSON.parse(el.dataset.jbChromeArray),arrayValue=pathValue(chromeState,arrayPath),arrayIndex=Number(el.dataset.index),arrayAction=el.dataset.action;if(!Array.isArray(arrayValue))return;if(arrayAction==='add'){var prototype=arrayValue.length?arrayValue[arrayValue.length-1]:{};arrayValue.push(JSON.parse(JSON.stringify(prototype)));}else if(arrayAction==='2'){arrayValue.splice(arrayIndex,1);}else if(arrayAction==='0'&&arrayIndex>0){arrayValue.splice(arrayIndex-1,0,arrayValue.splice(arrayIndex,1)[0]);}else if(arrayAction==='1'&&arrayIndex<arrayValue.length-1){arrayValue.splice(arrayIndex+1,0,arrayValue.splice(arrayIndex,1)[0]);}generation++;pendingLabel='ویرایش فهرست '+selectedChrome;record();renderChromeInspector();updateStatus();schedulePreview();return;}
+  if (el.dataset.jbChromeArray) { var arrayPath=JSON.parse(el.dataset.jbChromeArray),arrayValue=pathValue(chromeState,arrayPath),arrayIndex=Number(el.dataset.index),arrayAction=el.dataset.action;if(!Array.isArray(arrayValue))return;if(arrayAction==='add'){var prototype=arrayValue.length?arrayValue[arrayValue.length-1]:defaultChromeArrayItem(arrayPath,arrayValue),newArrayItem=JSON.parse(JSON.stringify(prototype));if(arrayPath.join('.')==='header_nav.items'&&newArrayItem&&typeof newArrayItem==='object')newArrayItem.id=uniqueChromeMenuId(arrayValue);arrayValue.push(newArrayItem);}else if(arrayAction==='2'){arrayValue.splice(arrayIndex,1);}else if(arrayAction==='0'&&arrayIndex>0){arrayValue.splice(arrayIndex-1,0,arrayValue.splice(arrayIndex,1)[0]);}else if(arrayAction==='1'&&arrayIndex<arrayValue.length-1){arrayValue.splice(arrayIndex+1,0,arrayValue.splice(arrayIndex,1)[0]);}generation++;pendingLabel='ویرایش فهرست '+selectedChrome;record();renderChromeInspector();updateStatus();schedulePreview();return;}
   if(el.dataset.jbRichtextCommand){var editor=el.closest('.jvb-richtext-field')?.querySelector('[data-jb-richtext]');if(editor)formatRichText(el.dataset.jbRichtextCommand,editor);return;}
   if (el.dataset.jbHistoryIndex !== undefined) {
    flush(); var target = Number(el.dataset.jbHistoryIndex);
@@ -599,7 +614,7 @@
    if (!config.liveHomepage || !Array.isArray(config.liveHomepage.sections)) { message('چیدمان فعال سایت در دسترس نیست.', true); return; }
    if (!win.confirm('چیدمان فعلی منتشرشده در سایت جایگزین پیش‌نویس شود؟')) return;
    pendingLabel = 'همگام‌سازی از نسخهٔ فعال سایت';
-   if (transaction(function () { state = T.normalize(config.liveHomepage); chromeState = config.liveChrome || chromeState; })) { renderChromeInspector(); select(null, false); tab('chrome'); message('نسخهٔ فعال صفحه و بخش‌های Chrome در پیش‌نویس بارگذاری شد.'); }
+   if (transaction(function () { state = T.normalize(config.liveHomepage); chromeState = T.copy(config.liveChrome || chromeState); })) { renderChromeInspector(); select(null, false); tab('chrome'); message('نسخهٔ فعال صفحه و بخش‌های Chrome در پیش‌نویس بارگذاری شد.'); }
    return;
   }
   if (action === 'root') { select(null, false); tab('library'); message('انتخاب پاک شد — المان بعدی به انتهای صفحه اضافه می‌شود.'); return; }
@@ -653,7 +668,7 @@
  win.addEventListener('message', function (event) {
   if (event.source !== frame.contentWindow || event.origin !== config.previewOrigin || event.data?.source !== 'jluxe-builder-preview') return;
   if (event.data.type === 'select-chrome') {
-   if (typeof event.data.section === 'string' && ['announcement_bar','header','header_nav','footer'].includes(event.data.section)) { selectChrome(event.data.section); message('بخش سراسری برای ویرایش انتخاب شد.'); }
+   if (typeof event.data.section === 'string' && ['announcement_bar','header','header_nav','footer'].includes(event.data.section)) { expandSidebar(); selectChrome(event.data.section); message('بخش سراسری برای ویرایش انتخاب شد.'); }
    return;
   }
   if (event.data.type === 'canvas-notice') {

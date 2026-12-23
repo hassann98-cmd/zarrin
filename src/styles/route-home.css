@@ -496,7 +496,7 @@ body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-item:hover .jluxe-c
 }
 .jluxe-hero__content[data-x-desktop="start"] { inset-inline-start: var(--jhb-offset-x-desktop,3%); inset-inline-end: auto; align-items: flex-start; text-align: start; }
 .jluxe-hero__content[data-x-desktop="end"] { inset-inline-end: var(--jhb-offset-x-desktop,3%); inset-inline-start: auto; align-items: flex-end; text-align: end; }
-.jluxe-hero__content[data-x-desktop="center"] { inset-inline-start: 50%; inset-inline-end: auto; align-items: center; text-align: center; transform: translateX(-50%); }
+.jluxe-hero__content[data-x-desktop="center"] { left: 50%; right: auto; align-items: center; text-align: center; transform: translateX(-50%); }
 .jluxe-hero__content[data-y-desktop="top"] { top: var(--jhb-offset-y-desktop,0%); bottom: auto; }
 .jluxe-hero__content[data-y-desktop="bottom"] { bottom: var(--jhb-offset-y-desktop,0%); top: auto; }
 .jluxe-hero__content[data-y-desktop="center"] { top: 50%; bottom: auto; translate: 0 -50%; }
@@ -509,7 +509,7 @@ body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-item:hover .jluxe-c
 @media (max-width: 767.98px) {
   .jluxe-hero__content[data-x-mobile="start"] { inset-inline-start: var(--jhb-offset-x-mobile,6%); inset-inline-end: auto; align-items: flex-start; text-align: start; transform: none; }
   .jluxe-hero__content[data-x-mobile="end"] { inset-inline-end: var(--jhb-offset-x-mobile,6%); inset-inline-start: auto; align-items: flex-end; text-align: end; transform: none; }
-  .jluxe-hero__content[data-x-mobile="center"] { inset-inline-start: 50%; inset-inline-end: auto; align-items: center; text-align: center; transform: translateX(-50%); }
+  .jluxe-hero__content[data-x-mobile="center"] { left: 50%; right: auto; align-items: center; text-align: center; transform: translateX(-50%); }
   .jluxe-hero__content[data-y-mobile="top"] { top: var(--jhb-offset-y-mobile,0%); bottom: auto; translate: none; }
   .jluxe-hero__content[data-y-mobile="bottom"] { bottom: var(--jhb-offset-y-mobile,0%); top: auto; translate: none; }
   .jluxe-hero__content[data-y-mobile="center"] { top: 50%; bottom: auto; translate: 0 -50%; }
