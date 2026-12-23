@@ -9434,3 +9434,22 @@ html,body{font-synthesis:none}
 
 body:not(.jluxe-design-neumorphism) .jluxe-recent-card{border:0;background:hsl(var(--muted)/.45);box-shadow:none}
 body:not(.jluxe-design-neumorphism) .jluxe-recent-card:hover{background:hsl(var(--muted)/.72)}
+
+/* Optional per-header colors; unset variables preserve each theme/variant fallback. */
+#masthead .jluxe-header-bar-sticky {
+  background-color: var(--jluxe-header-background, hsl(var(--surface) / .94));
+  color: var(--jluxe-header-text, inherit);
+}
+#masthead > .hidden > nav {
+  background-color: var(--jluxe-header-nav-background, transparent);
+  color: var(--jluxe-header-nav-text, inherit);
+}
+#masthead > .hidden > nav a,
+#masthead > .hidden > nav button { color: var(--jluxe-header-nav-text, inherit); }
+#masthead > .hidden > nav a:hover,
+#masthead > .hidden > nav button:hover,
+#masthead > .hidden > nav a:focus-visible,
+#masthead > .hidden > nav button:focus-visible { color: var(--jluxe-header-nav-hover, var(--jluxe-header-nav-text, currentColor)); }
+@media (max-width: 767.98px) {
+  #masthead .jluxe-header-bar-sticky { background-color: var(--jluxe-header-background, hsl(var(--surface) / .98)); }
+}

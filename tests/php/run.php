@@ -13601,6 +13601,13 @@ check( $jb_saved->success && $jb_before_preview_options[JLUXE_SETTINGS_OPTION] =
 $_POST['operation'] = 'publish'; $_POST['revision'] = $jb_saved->data['revision'];
 $jb_published = json_call( 'jluxe_builder2_ajax' );
 check( $jb_published->success && 'row' === $GLOBALS['options'][JLUXE_SETTINGS_OPTION]['homepage']['sections'][0]['id'], 'Builder2 explicit publish updates the homepage through the existing settings API' );
+$jb_selective_chrome = array_intersect_key( jluxe_get_theme_settings( true ), array_flip( array( 'announcement_bar', 'header', 'header_nav', 'footer' ) ) );
+$jb_selective_chrome['header']['background_color'] = '#445566';
+$jb_selective_before = $GLOBALS['options'][JLUXE_SETTINGS_OPTION];
+$_POST = array( 'nonce' => 'test', 'operation' => 'publish', 'revision' => jluxe_builder2_revision(), 'chrome_changed' => wp_json_encode( array( 'header' ) ), 'document' => wp_json_encode( array( 'homepage' => jluxe_get_theme_settings()['homepage'], 'chrome' => $jb_selective_chrome ) ) );
+$jb_selective_publish = json_call( 'jluxe_builder2_ajax' );
+$jb_selective_after = $GLOBALS['options'][JLUXE_SETTINGS_OPTION];
+check( $jb_selective_publish->success && '#445566' === ( $jb_selective_after['header']['background_color'] ?? '' ) && jluxe_builder2_canonicalize( $jb_selective_before['footer'] ) === jluxe_builder2_canonicalize( $jb_selective_after['footer'] ) && jluxe_builder2_canonicalize( $jb_selective_before['header_nav'] ) === jluxe_builder2_canonicalize( $jb_selective_after['header_nav'] ) && jluxe_builder2_canonicalize( $jb_selective_before['announcement_bar'] ) === jluxe_builder2_canonicalize( $jb_selective_after['announcement_bar'] ), 'Builder2 publish updates only the changed Chrome section and leaves other global sections untouched' );
 $_POST = array( 'nonce' => 'test', 'operation' => 'inspect', 'document' => wp_json_encode( array( 'sections' => array( array( 'id' => 'rich-controls', 'type' => 'text', 'enabled' => true, 'title' => 'Rich controls', 'content' => 'Body', 'design_enabled' => true, 'design' => array() ) ) ) ) );
 $jb_rich_controls = json_call( 'jluxe_builder2_ajax' );
 $jb_rich_markup = $jb_rich_controls->success ? $jb_rich_controls->data['html'] : '';
@@ -15401,5 +15408,22 @@ check( ! isset( $GLOBALS['styles']['jluxe-homepage-builder-blocks'] ) && ! isset
 $phase3_home_settings['homepage']['sections'][] = array( 'type'=>'divider','enabled'=>true ); update_test_settings( $phase3_home_settings ); $GLOBALS['styles'] = array(); $GLOBALS['scripts'] = array(); jluxe_enqueue_homepage_assets();
 check( isset( $GLOBALS['styles']['jluxe-homepage-builder-blocks'] ) && isset( $GLOBALS['scripts']['jluxe-homepage-builder-blocks'] ), 'Phase 3 block CSS/JS is enqueued on the homepage only when an enabled block is present' );
 $GLOBALS['query_kind'] = 'home'; update_test_settings( jluxe_theme_settings_defaults() );
+
+// Chrome builder regressions: strict optional colors, private snapshots and selective section publication.
+$vb_defaults = jluxe_theme_settings_defaults();
+$vb_header_clean = jluxe_sanitize_header( array( 'background_color' => '#A1B2C3', 'text_color' => 'rgba(12, 34, 56, 0.5)', 'nav_background_color' => 'red;position:fixed', 'nav_text_color' => '', 'nav_hover_color' => '#fff' ), $vb_defaults['header'] );
+check( '' === $vb_defaults['header']['background_color'] && '#a1b2c3' === $vb_header_clean['background_color'] && 'rgba(12,34,56,0.5)' === $vb_header_clean['text_color'] && '' === $vb_header_clean['nav_background_color'] && '' === $vb_header_clean['nav_hover_color'], 'Visual Builder header colors default empty and use the strict shared sanitizer' );
+$vb_live_before = $GLOBALS['options'][JLUXE_SETTINGS_OPTION] ?? null;
+$vb_chrome = array_intersect_key( jluxe_get_theme_settings(), array_flip( array( 'announcement_bar', 'header', 'header_nav', 'footer' ) ) );
+$vb_chrome['header']['background_color'] = '#123456';
+$vb_clean_chrome = jluxe_visual_builder_sanitize_chrome( $vb_chrome, jluxe_get_theme_settings() );
+$vb_doc = jluxe_builder2_parse_document( wp_json_encode( array( 'homepage' => jluxe_get_theme_settings()['homepage'], 'chrome' => $vb_chrome ) ) );
+check( '#123456' === $vb_clean_chrome['header']['background_color'] && '#123456' === $vb_doc['chrome']['header']['background_color'], 'Builder2 accepts and sanitizes a combined homepage plus global chrome document' );
+$vb_revision = wp_generate_uuid4();
+jluxe_visual_builder_store_live_preview( 77, $vb_revision, array( 'sections' => array() ), $vb_clean_chrome );
+check( $vb_live_before === ( $GLOBALS['options'][JLUXE_SETTINGS_OPTION] ?? null ) && '#123456' === $GLOBALS['transients'][ jluxe_visual_builder_live_preview_transient_key( 77, $vb_revision ) ]['chrome']['header']['background_color'], 'Chrome preview stores the sanitized snapshot in a transient without changing live WordPress settings' );
+$vb_render_source = (string) file_get_contents( ABSPATH . 'header.php' );
+check( false !== strpos( $vb_render_source, '--jluxe-header-background' ) && false !== strpos( $vb_render_source, '$jluxe_header_inline_styles ?' ) && false !== strpos( $vb_render_source, 'jluxe_sanitize_visual_builder_color' ), 'Header emits only sanitized non-empty optional CSS variables' );
+
 
 echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

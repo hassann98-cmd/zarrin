@@ -69,7 +69,8 @@ test('review photo lightbox locks and restores scrolling, uses Persian counts, a
   assert.match(lightbox, /data-photo-next[^>]*>‹/);
 });
 
-test('R406 product media styles are present in the compiled bundle', () => {
+const has31bc14d = (() => { try { execFileSync('git', ['cat-file', '-e', '31bc14d^{commit}'], { stdio: 'ignore' }); return true; } catch { return false; } })();
+test('R406 product media styles are present in the compiled bundle', { skip: has31bc14d ? false : 'historical baseline 31bc14d is absent from this checkout' }, () => {
   const route = read('src/styles/route-product.css');
   const manifest = JSON.parse(read('assets/compiled/manifest.json'));
   const mainCss = manifest['src/main.js'].css.find((name) => name.startsWith('assets/main-'));

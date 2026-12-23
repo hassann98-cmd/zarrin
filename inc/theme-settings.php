@@ -570,6 +570,11 @@ function jluxe_theme_settings_defaults(): array {
 			'show_account_mobile'  => true,
 			'show_cart_desktop'    => true,
 			'show_cart_mobile'     => true,
+			'background_color'     => '',
+			'text_color'           => '',
+			'nav_background_color' => '',
+			'nav_text_color'       => '',
+			'nav_hover_color'      => '',
 		),
 		// نوارِ سراسریِ اطلاع‌رسانی — پیش‌فرض خاموش است تا ارتقا از 1.64.20
 		// هیچ محتوای ناخواسته‌ای به بالای سایت اضافه نکند.

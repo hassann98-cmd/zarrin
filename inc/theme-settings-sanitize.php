@@ -215,6 +215,11 @@ function jluxe_sanitize_header( array $posted, array $defaults ): array {
 		'show_account_mobile'  => ! empty( $posted['show_account_mobile'] ),
 		'show_cart_desktop'    => ! empty( $posted['show_cart_desktop'] ),
 		'show_cart_mobile'     => ! empty( $posted['show_cart_mobile'] ),
+		'background_color'     => jluxe_sanitize_visual_builder_color( $posted['background_color'] ?? '' ),
+		'text_color'           => jluxe_sanitize_visual_builder_color( $posted['text_color'] ?? '' ),
+		'nav_background_color' => jluxe_sanitize_visual_builder_color( $posted['nav_background_color'] ?? '' ),
+		'nav_text_color'       => jluxe_sanitize_visual_builder_color( $posted['nav_text_color'] ?? '' ),
+		'nav_hover_color'      => jluxe_sanitize_visual_builder_color( $posted['nav_hover_color'] ?? '' ),
 	);
 }
 

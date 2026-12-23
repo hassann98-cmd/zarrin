@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 
 const read = (path) => fs.readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const hasHistoricalBaselines = ["31bc14d", "f9bc899"].every((ref) => { try { execFileSync("git", ["cat-file", "-e", `${ref}^{commit}`], { stdio: "ignore" }); return true; } catch { return false; } });
 
 test("R403 homepage CSS is a standalone route entry and only enqueued for home", () => {
   const vite = read("vite.config.js");
@@ -153,7 +154,7 @@ test("R405 keeps homepage reveal off the hero and initially visible sections", a
   }
 });
 
-test("R405 homepage motion stays route-isolated and respects motion preferences", () => {
+test("R405 homepage motion stays route-isolated and respects motion preferences", { skip: hasHistoricalBaselines ? false : "historical CSS baselines are absent from this checkout" }, () => {
   const css = read("src/styles/route-home.css");
   const js = read("assets/js/homepage.js");
   assert.match(read("inc/theme-settings-homepage.php"), /\.jluxe-home-section\{[^}]*margin-inline:auto/);

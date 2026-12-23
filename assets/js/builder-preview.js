@@ -12,7 +12,13 @@
   if (editorControl(event.target)) return;
   if (inlineEdit && inlineEdit.target.contains(event.target)) return;
   var node = event.target?.closest?.('[data-jvb-node]') || null;
+  var chrome = kind === 'click' ? event.target?.closest?.('#jluxe-announcement-bar,#masthead,#jluxe-footer-root') : null;
   var actionable = kind === 'keydown' ? event.target?.closest?.('a[href]') : event.target?.closest?.('a[href],button,[role="link"],[onclick]');
+  if (kind === 'click' && chrome && !node) {
+   event.preventDefault(); event.stopImmediatePropagation();
+   var area = chrome.id === 'jluxe-announcement-bar' ? 'announcement_bar' : chrome.id === 'jluxe-footer-root' ? 'footer' : (event.target.closest('#masthead nav') ? 'header_nav' : 'header');
+   send('select-chrome', { section: area }); return;
+  }
   if (kind === 'keydown' && !actionable) return;
   if (kind !== 'keydown' && kind !== 'click' && !node && !actionable) return;
   if (kind === 'click' && !node && !actionable) return;
@@ -113,9 +119,12 @@
  doc.addEventListener('submit',function(event){event.preventDefault();event.stopImmediatePropagation();},true);
  win.addEventListener('resize',function(){placeToolbar(activeNode());resizers();});win.addEventListener('scroll',function(){placeToolbar(activeNode());resizers();},true);
  win.addEventListener('message',function(event){if(event.source!==win.parent||event.origin!==origin||event.data?.source!=='jluxe-builder-editor')return;
+  if(event.data.type==='patch-chrome'){applyChromePatch(event.data);return;}
   if(event.data.type==='select'){updateSelected(event.data.id,event.data.scroll===true);}
   if(event.data.type==='patch-node'&&event.data.node&&typeof event.data.node.id==='string'){applyPatch(event.data.node);}
  });
+ function safeChromeColor(value){if(value==='')return '';if(typeof value!=='string')return null;if(/^#[a-f0-9]{6}$/i.test(value))return value;if(!/^rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*(?:0(?:\.\d+)?|1(?:\.0+)?)\s*\)$/i.test(value))return null;var numbers=value.match(/\d{1,3}/g).map(Number);return numbers.slice(0,3).every(function(number){return number<=255;})?value:null;}
+ function applyChromePatch(data){var value=safeChromeColor(data.value);if(value===null)return;var key=data.key,section=data.section,root;if(section==='header'||section==='header_nav'){root=doc.getElementById('masthead');if(!root)return;var vars=section==='header'?{background_color:'--jluxe-header-background',text_color:'--jluxe-header-text'}:{nav_background_color:'--jluxe-header-nav-background',nav_text_color:'--jluxe-header-nav-text',nav_hover_color:'--jluxe-header-nav-hover'};var variable=vars[key];if(variable){if(value)root.style.setProperty(variable,value);else root.style.removeProperty(variable);}return;}if(section==='announcement_bar'){root=doc.getElementById('jluxe-announcement-bar');if(!root)return;root.dataset.jvbChromePatch='true';var announcementVars={background_color:'--jvb-announcement-bg',text_color:'--jvb-announcement-text'};if(announcementVars[key]){if(value)root.style.setProperty(announcementVars[key],value);else root.style.removeProperty(announcementVars[key]);}return;}if(section==='footer'){root=doc.getElementById('jluxe-footer-root');if(!root)return;root.dataset.jvbChromePatch='true';var footerVars={text_color:'--jvb-footer-text',link_color:'--jvb-footer-link',link_hover_color:'--jvb-footer-link-hover'};if(footerVars[key]){if(value)root.style.setProperty(footerVars[key],value);else root.style.removeProperty(footerVars[key]);if(!doc.querySelector('[data-jvb-chrome-patch-style]')){var style=doc.createElement('style');style.dataset.jvbChromePatchStyle='true';style.textContent='#jluxe-announcement-bar[data-jvb-chrome-patch]{background-color:var(--jvb-announcement-bg,inherit);color:var(--jvb-announcement-text,inherit)}#jluxe-footer-root[data-jvb-chrome-patch]{color:var(--jvb-footer-text,inherit)}#jluxe-footer-root[data-jvb-chrome-patch] a{color:var(--jvb-footer-link,inherit)}#jluxe-footer-root[data-jvb-chrome-patch] a:hover{color:var(--jvb-footer-link-hover,var(--jvb-footer-link,inherit))}';doc.head.appendChild(style);}}}}
  function isTruthy(value){return value===true||value===1||value==='1'||value==='true';}
  function applyPatch(node){
   var host=nodeFor(node.id);if(!host)return;host.dataset.jvbType=node.type||host.dataset.jvbType;host.dataset.jvbDisabled=String(node.enabled===false||node.enabled==='0');

@@ -30,7 +30,8 @@ test("R402 thank-you keeps extension hooks, suppresses only Woo's duplicate tabl
   assert.equal((thankyou.match(/do_action\( 'woocommerce_thankyou_' \. \$order->get_payment_method\(\)/g) ?? []).length, 2);
 });
 
-test("order-pay styling stays route-isolated and shared CSS growth remains below 1.6KB", () => {
+const hasF9bc899 = (() => { try { execFileSync("git", ["cat-file", "-e", "f9bc899^{commit}"], { stdio: "ignore" }); return true; } catch { return false; } })();
+test("order-pay styling stays route-isolated and shared CSS growth remains below 1.6KB", { skip: hasF9bc899 ? false : "historical baseline f9bc899 is absent from this checkout" }, () => {
   const route = read("src/styles/route-cart-checkout.css");
   const accountRoute = read("src/styles/route-account-auth.css");
   assert.match(route, /body\.woocommerce-order-pay #order_review\s*\{[^}]*max-width:\s*760px;[^}]*margin:\s*24px auto 48px;[^}]*padding:\s*0 16px;/s);

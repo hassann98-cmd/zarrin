@@ -142,9 +142,9 @@ test('current release retains variation safety, product UI, and aligned metadata
     assert.match(source, /scrollIntoView\( \{ behavior: 'smooth'/);
     assert.match(source, /is-open \.cp3-descfade\{position:static;height:auto;margin-top:16px;background:none;padding:0/);
   }
-  assert.equal(pkg.version, '1.8.131');
-  assert.equal(lock.version, '1.8.131');
-  assert.equal(lock.packages[''].version, '1.8.131');
+  assert.equal(pkg.version, '1.8.132');
+  assert.equal(lock.version, '1.8.132');
+  assert.equal(lock.packages[''].version, '1.8.132');
 });
 
 test('1.8.84 product description images keep their HTML medium width', () => {

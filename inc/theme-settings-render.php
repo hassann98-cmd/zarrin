@@ -566,6 +566,11 @@ function jluxe_render_header_page(): void {
 			<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
 
 			<h2>رفتار هدر</h2>
+			<?php if ( function_exists( 'jluxe_hb_field_color_alpha' ) ) : ?>
+				<fieldset><legend>رنگ‌های اختصاصی هدر (اختیاری)</legend><p class="description">خالی‌گذاشتن هر گزینه، رنگ فعلی پوسته را حفظ می‌کند.</p>
+					<?php foreach ( array( 'background_color' => 'پس‌زمینهٔ ردیف هدر', 'text_color' => 'متن و آیکون‌های هدر', 'nav_background_color' => 'پس‌زمینهٔ ناوبری', 'nav_text_color' => 'متن ناوبری', 'nav_hover_color' => 'رنگ تأکید ناوبری' ) as $jluxe_color_key => $jluxe_color_label ) { jluxe_hb_field_color_alpha( 'header', $jluxe_color_key, $jluxe_color_label, (string) ( $settings['header'][ $jluxe_color_key ] ?? '' ) ); } ?>
+				</fieldset>
+			<?php endif; ?>
 			<table class="form-table" role="presentation">
 				<tr>
 					<th scope="row"><label for="jluxe-header-variant">طرح هدر</label></th>

@@ -55,16 +55,18 @@ const wait = (ms=25)=>new Promise(resolve=>setTimeout(resolve,ms));
 function boot(t, options={}) {
  const dom=new JSDOM(markup,{url:'https://shop.test/wp-admin/admin.php?page=jluxe-visual-builder',runScripts:'outside-only',pretendToBeVisual:true}); t.after(()=>dom.window.close()); const win=dom.window;
  win.eval(model); win.confirm=()=>true;
- win.jluxeBuilder2={ajaxUrl:'https://shop.test/wp-admin/admin-ajax.php',nonce:'nonce',homepage:options.homepage||layout(),types:Object.assign({},types,options.types||{}),revision:'r1',previewOrigin:'https://shop.test'};
+ const chrome={announcement_bar:{enabled:false,message:''},header:{variant:'current'},header_nav:{items:[]},footer:{enabled:true,link_columns:[]}};
+ win.jluxeBuilder2={ajaxUrl:'https://shop.test/wp-admin/admin-ajax.php',nonce:'nonce',homepage:options.homepage||layout(),chrome,liveHomepage:options.homepage||layout(),liveChrome:JSON.parse(JSON.stringify(chrome)),types:Object.assign({},types,options.types||{}),revision:'r1',previewOrigin:'https://shop.test'};
  const requests=[]; let revision=1;
  const esc = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
  win.fetch=async (_url,init)=>{
-  const operation=init.body.get('operation'), document=JSON.parse(init.body.get('document')); requests.push({operation,document,revision:init.body.get('revision')});
+  const operation=init.body.get('operation'), payload=JSON.parse(init.body.get('document')), document=payload.homepage||payload; requests.push({operation,document,payload,revision:init.body.get('revision')});
   if(options.reply){const override=await options.reply(operation,document,init);if(override)return override;}
   let data={};
   if(operation==='inspect') {const n=document.sections[0]; data.html=`<div class="jluxe-hb-section"><details><summary><label class="jluxe-hb-enabled"><input type="checkbox" name="homepage[sections][0][enabled]" value="1" checked></label></summary><input name="homepage[sections][0][title]" value="${esc(n.title)}"><input type="hidden" name="homepage[sections][0][type]" value="${n.type}"><textarea name="homepage[sections][0][content]">${esc(n.content)}</textarea></details></div>`;}
+  if(operation==='inspect-chrome'||operation==='validate') data={homepage:document,chrome:payload.chrome};
   if(operation==='preview') data.url='https://shop.test/?jluxe_builder_preview=live&jvb_revision='+requests.length;
-  if(operation==='save'||operation==='publish') data={homepage:document,revision:'r'+(++revision)};
+  if(operation==='save'||operation==='publish') data={homepage:document,chrome:payload.chrome,revision:'r'+(++revision)};
   return {ok:true,status:200,json:async()=>({success:true,data})};
  };
  win.eval(app); return {dom,win,document:win.document,requests,T:win.JLuxeBuilderTree};
