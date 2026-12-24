@@ -128,9 +128,11 @@ function jluxe_render_homepage_category_showcase( array $section ): void {
 	$shape = jluxe_homepage_section_choice( $section, 'image_shape', array( 'circle', 'square', 'none' ), 'none' );
 	$frame_mode = jluxe_homepage_section_choice( $section, 'image_frame_mode', array( 'none', 'transparent', 'color' ), 'none' );
 	$frame_width = 'none' === $frame_mode ? '0px' : '1px';
-	$frame_color = 'color' === $frame_mode ? ( sanitize_hex_color( $section['image_frame_color'] ?? '' ) ?: 'hsl(var(--border))' ) : 'transparent';
+	$raw_frame_color = (string) ( $section['image_frame_color'] ?? '' );
+	$frame_color = 'color' === $frame_mode ? ( sanitize_hex_color( $raw_frame_color ) ?: jluxe_sanitize_visual_builder_color( $raw_frame_color ) ?: 'hsl(var(--border))' ) : 'transparent';
 	$image_radius = 'circle' === $shape ? '9999px' : ( 'square' === $shape ? '14px' : '0px' );
-	$text_color = sanitize_hex_color( $section['card_text_color'] ?? '' ) ?: '#1F2937';
+	$raw_text_color = (string) ( $section['card_text_color'] ?? '' );
+	$text_color = sanitize_hex_color( $raw_text_color ) ?: jluxe_sanitize_visual_builder_color( $raw_text_color ) ?: '#1F2937';
 	$show_names = ! array_key_exists( 'show_category_names', $section ) || ! empty( $section['show_category_names'] );
 	$grid_class = 'row' === $desktop_layout ? 'jluxe-category-showcase-row' : 'jluxe-category-showcase-grid';
 	$show_arrows = 'row' === $desktop_layout || 'row' === $mobile_layout;
@@ -354,7 +356,7 @@ function jluxe_render_homepage_blog( array $section ): void {
 						<?php else : ?><span class="grid size-full place-items-center text-text-muted" aria-hidden="true"><span class="text-3xl">▧</span></span><?php endif; ?>
 					</span>
 					<div class="flex flex-1 flex-col gap-1.5 p-4">
-						<span class="text-caption text-text-muted"><?php echo esc_html( get_the_date( '', $p ) ); ?></span>
+						<span class="text-caption text-text-muted"><?php $jluxe_blog_display_date = 'F j, Y' === (string) get_option( 'date_format' ) ? jluxe_fa_digits( get_the_date( 'j F Y', $p ) ) : get_the_date( '', $p ); echo esc_html( $jluxe_blog_display_date ); ?></span>
 						<span class="line-clamp-2 text-body font-bold text-foreground group-hover:text-primary"><?php echo esc_html( get_the_title( $p ) ); ?></span>
 						<p class="line-clamp-2 text-small text-text-secondary"><?php echo esc_html( wp_strip_all_tags( get_the_excerpt( $p ) ) ); ?></p>
 					</div>

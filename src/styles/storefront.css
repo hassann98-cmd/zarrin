@@ -7257,12 +7257,8 @@ body:has(#masthead .jluxe-header-bar-sticky) {
 
 @media (max-width: 767.98px) {
   body:has([data-jluxe-mobile-nav-dock]:not([hidden])) #jluxe-footer-root .jluxe-footer-content-wrap,
-  body:has([data-jluxe-mobile-price-bar]:not(.hidden)) #jluxe-footer-root .jluxe-footer-content-wrap {
-    margin-bottom: calc(90px + env(safe-area-inset-bottom, 0px));
-  }
-  body:has([data-jluxe-sticky-cta-mode-toggle]:not([hidden])) #jluxe-footer-root .jluxe-footer-content-wrap {
-    margin-bottom: 0;
-  }
+  body:has([data-jluxe-mobile-price-bar]:not(.hidden)) #jluxe-footer-root .jluxe-footer-content-wrap { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
+  body:has([data-jluxe-sticky-cta-mode-toggle]:not([hidden])) #jluxe-footer-root .jluxe-footer-content-wrap { padding-bottom: 0; }
 
   /* انتخابِ دومِ نوار موبایل: کپسولِ شناور، مستقل از نوار تمام‌عرضِ قبلی. */
   .jluxe-mobile-nav.jluxe-mobile-nav--floating {
@@ -8127,13 +8123,13 @@ body:not(.jluxe-design-neumorphism) .jluxe-blog-card:hover {
 }
 @media (max-width: 639px) {
   .jluxe-recent-products { width: calc(100% - 20px); margin-block: 22px 30px; padding: 15px 13px 12px; border-radius: 18px; }
-  .jluxe-recent-products__heading { gap: 10px; margin-bottom: 14px; }
+
   .jluxe-recent-products__intro { align-items: flex-start; gap: 9px; }
   .jluxe-recent-products__tools { gap: 5px; }
-  .jluxe-recent-products__eyebrow { margin-bottom: 6px; font-size: 11px; }
-  .jluxe-recent-products__title { font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
-  .jluxe-recent-products__subtitle { max-width: 34ch; margin-top: 3px; font-size: 12px; line-height: 1.75; }
-  .jluxe-recent-products__icon { flex-basis: 42px; width: 42px; height: 42px; border-radius: 13px; }
+  .jluxe-recent-products__eyebrow { margin-bottom: 3px; font-size: 10px; }
+  .jluxe-recent-products__title { font-size: 17px; font-weight: 700; letter-spacing: -.02em; line-height: 1.4; }
+  .jluxe-recent-products__subtitle { max-width: 34ch; margin-top: 2px; font-size: 11px; line-height: 1.55; }
+  .jluxe-recent-products__icon { flex-basis: 38px; width: 38px; height: 38px; border-radius: 13px; }
   .jluxe-recent-products__icon svg { width: 20px; height: 20px; }
   .jluxe-recent-products__list { gap: 11px; margin-inline: -2px; padding: 3px 2px 9px; scroll-padding-inline: 2px; }
   .jluxe-recent-card { flex-basis: min(78vw, 296px); border-radius: 16px; }
@@ -8168,13 +8164,13 @@ body:not(.jluxe-design-neumorphism) .jluxe-blog-card:hover {
 @media (max-width: 379.98px) {
   .jluxe-recent-products { width: calc(100% - 16px); margin-block: 18px 26px; padding: 13px 11px 10px; border-radius: 16px; }
   .jluxe-recent-products__heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 12px; }
-  .jluxe-recent-products__intro { width: 100%; align-items: flex-start; gap: 8px; }
+    .jluxe-recent-products__intro { width: 100%; align-items: flex-start; gap: 8px; }
   .jluxe-recent-products__tools { width: 100%; justify-content: space-between; gap: 4px; }
   .jluxe-recent-products__icon { flex-basis: 36px; width: 36px; height: 36px; border-radius: 11px; }
   .jluxe-recent-products__icon svg { width: 18px; height: 18px; }
-  .jluxe-recent-products__eyebrow { margin-bottom: 4px; padding: 3px 7px; font-size: 11px; }
-  .jluxe-recent-products__title { font-size: 17px; }
-  .jluxe-recent-products__subtitle { font-size: 11px; }
+  .jluxe-recent-products__eyebrow { margin-bottom: 3px; padding: 3px 7px; font-size: 9px; }
+  .jluxe-recent-products__title { font-size: 15px; line-height: 1.4; }
+  .jluxe-recent-products__subtitle { font-size: 10px; line-height: 1.5; }
   .jluxe-recent-products__count { min-height: 26px; padding-inline: 7px; font-size: 11px; }
   .jluxe-recent-products__nav { gap: 3px; }
   .jluxe-recent-products__nav-button { width: 38px; height: 38px; border-radius: 10px; }
@@ -9201,14 +9197,6 @@ body:not(.jluxe-design-neumorphism) .jluxe-blog-card:hover {
 
 /* R328 — پیوندهای عکس همواره شفاف می‌مانند؛ ظاهر دکمه فقط برای پیوند متنی است. */
 
-/* R360: keep the legal icon credit above the fixed mobile navigation when the
-   storefront footer itself is disabled. */
-@media (max-width: 767.98px) {
-  .jluxe-uicons-attribution--standalone {
-    padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important;
-  }
-}
-
 /* Consistent, fine-weight navigation glyphs in both mobile dock variants. */
 .jluxe-mobile-nav-icon > svg {
   width: 22px !important;
@@ -9446,3 +9434,29 @@ html,body{font-synthesis:none}
 
 body:not(.jluxe-design-neumorphism) .jluxe-recent-card{border:0;background:hsl(var(--muted)/.45);box-shadow:none}
 body:not(.jluxe-design-neumorphism) .jluxe-recent-card:hover{background:hsl(var(--muted)/.72)}
+
+/* Optional per-header colors; unset variables preserve each theme/variant fallback. */
+#masthead .jluxe-header-bar,
+#masthead .jluxe-header-bar-sticky {
+  background-color: var(--jluxe-header-background, hsl(var(--surface) / .94));
+  color: var(--jluxe-header-text, inherit);
+}
+#masthead > .hidden > nav {
+  background-color: var(--jluxe-header-nav-background, transparent);
+  color: var(--jluxe-header-nav-text, inherit);
+}
+#masthead > .hidden > nav a,
+#masthead > .hidden > nav button { color: var(--jluxe-header-nav-text, inherit); }
+#masthead > .hidden > nav a:hover,
+#masthead > .hidden > nav button:hover,
+#masthead > .hidden > nav a:focus-visible,
+#masthead > .hidden > nav button:focus-visible { color: var(--jluxe-header-nav-hover, var(--jluxe-header-nav-text, currentColor)); }
+@media (max-width: 767.98px) {
+  #masthead .jluxe-header-bar,
+  #masthead .jluxe-header-bar-sticky { background-color: var(--jluxe-header-background, hsl(var(--surface) / .98)); }
+}
+
+
+/* R137 live header color contract: navigation surface spans the viewport, while controls inherit text color. */
+#masthead>.hidden{background-color:var(--jluxe-header-nav-background,transparent)}
+#masthead[style*="--jluxe-header-text"] .jluxe-header-row :is(a,button,span,svg):not(.bg-primary):not(.bg-primary *){color:var(--jluxe-header-text)!important}

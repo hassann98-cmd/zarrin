@@ -90,10 +90,10 @@
     else { if (!obj[key] || typeof obj[key] !== 'object') obj[key] = /^\d+$/.test(path[index + 1]) ? [] : {}; obj = obj[key]; }
    });
   }
-  form.querySelectorAll('.jluxe-repeater-list[data-group]').forEach(function (list) {
+  form.querySelectorAll('.jluxe-repeater-list[data-group],.jluxe-repeater-list[data-group-path]').forEach(function (list) {
    var groupPath = list.getAttribute('data-group-path') || list.getAttribute('data-group');
    if (!groupPath) return;
-   var resetKeys = groupPath.includes('[') ? Array.from(('[' + groupPath).matchAll(/\[([^\]]+)\]/g), function (m) { return m[1]; }) : [groupPath];
+   var resetKeys = groupPath.includes('[') ? groupPath.replace(/\]/g, '').split('[').filter(Boolean) : [groupPath];
    if (!resetKeys.length) return;
    var target = out;
    for (var i = 0; i < resetKeys.length - 1; i++) { if (!target || typeof target !== 'object') return; target = target[resetKeys[i]]; }
@@ -106,6 +106,7 @@
    var suffix = field.name.replace(/^homepage\[sections\]\[0\]/, ''); if (suffix === field.name) return;
    var isMulti = field.tagName === 'SELECT' && field.multiple;
    var cleanSuffix = isMulti ? suffix.replace(/\[\]$/, '') : suffix;
+   if (out.type === 'container' && cleanSuffix === '[children_json]') return;
    var path = Array.from(cleanSuffix.matchAll(/\[([^\]]+)\]/g), function (match) { return match[1]; });
    if (!path.length) return;
    paths.push(path);

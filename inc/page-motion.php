@@ -4,6 +4,7 @@ defined( 'ABSPATH' ) || exit;
 
 function jluxe_page_motion_allowed(): bool {
 	if ( is_admin() ) { return false; }
+	if ( function_exists( 'jluxe_visual_builder_preview_request_is_authorized' ) && jluxe_visual_builder_preview_request_is_authorized() ) { return false; }
 	foreach ( array( 'is_cart', 'is_checkout', 'is_account_page', 'is_order_received_page', 'is_feed', 'is_preview' ) as $check ) {
 		if ( function_exists( $check ) && $check() ) { return false; }
 	}

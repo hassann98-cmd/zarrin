@@ -857,7 +857,7 @@ function Assistant() {
   const safeAreaSide = configuredSide === "insetInlineStart" ? "right" : "left";
   const bottom = isMobile ? assistant.offsetBottomMobile : assistant.offsetBottomDesktop;
   const offset = isMobile ? assistant.offsetSideMobile : assistant.offsetSideDesktop;
-  const launcherBottom = Math.max(Number(bottom) || 0, dockClearance);
+  const launcherBottom = Math.max(Number(bottom) || 0, dockClearance) + (isMobile && isProductPage ? 56 : 0);
   const assistantAccent = assistant.primaryColor || DEFAULT_ASSISTANT_ACCENT;
   // Keep the launcher below other overlays; an open mobile sheet must cover sticky chrome and drawers.
   const rootStyle = {

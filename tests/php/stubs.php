@@ -80,6 +80,7 @@ function sanitize_text_field($v){if(!is_scalar($v))return '';return preg_replace
 function sanitize_textarea_field($v){return sanitize_text_field($v);}
 function sanitize_key($s){return preg_replace('/[^a-z0-9_-]/','',strtolower($s));}
 function sanitize_hex_color($s){return preg_match('/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i',$s)?$s:null;}
+function date_i18n($format,$timestamp=false,$gmt=false){if(array_key_exists('date_i18n_mock',$GLOBALS))return (string)$GLOBALS['date_i18n_mock'];return date((string)$format,(int)$timestamp);}
 function sanitize_email($s){return $s;}
 function absint($v){return abs((int)$v);}
 function wp_unslash($v){return is_array($v)?array_map('wp_unslash',$v):stripslashes($v);}
@@ -725,7 +726,7 @@ function wp_date($format,$timestamp,$timezone=null){return (new DateTimeImmutabl
 const OBJECT='OBJECT';
 const ARRAY_A='ARRAY_A';
 function dbDelta($sql){$GLOBALS['dbdelta_calls'][]=$sql;return [];}
-class WP_Post { public $ID=1; public $post_status='publish'; public $post_password=''; public $post_type='product'; public $post_title=''; }
+class WP_Post { public $ID=1; public $post_status='publish'; public $post_password=''; public $post_type='product'; public $post_title=''; public $post_name=''; public $post_content=''; }
 function get_page_by_path($slug,...$args){return $GLOBALS['existing_pages'][$slug]??null;}
 function taxonomy_exists($taxonomy){return array_key_exists($taxonomy,$GLOBALS['taxonomies']??[]);}
 function get_object_taxonomies($object_type,$output='names'){$taxonomies=$GLOBALS['object_taxonomies'][$object_type]??('product'===$object_type?array('product_cat','product_tag','product_brand','pa_color'):array());return is_array($taxonomies)?$taxonomies:array();}

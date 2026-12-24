@@ -4,15 +4,17 @@
  var root = doc.getElementById('jluxe-builder2');
  if (!root) return;
  var config = win.jluxeBuilder2 || {}, T = win.JLuxeBuilderTree;
- var types = config.types || {}, state, selected = null, inspectorId = null, inspectorRequest = 0, inspectorBase = null, inspectorPreviewMode = 'reload';
+ var types = config.types || {}, state, chromeState = config.chrome || {}, selectedChrome = 'header', selected = null, inspectorId = null, inspectorRequest = 0, inspectorBase = null, inspectorPreviewMode = 'reload';
  var inspectorDirty = false;
  var revision = config.revision, generation = 0, saved, history = [], historyMeta = [], pendingLabel = 'بازکردن صفحه', cursor = -1;
- var inputTimer, previewTimer, previewTimeout, previewRequest = 0, previewAbort, busy = false, dragId = null;
+ var previewTimer, previewTimeout, previewRequest = 0, previewAbort, busy = false, dragId = null;
  var form = root.querySelector('[data-jb-inspector]'), frame = root.querySelector('[data-jb-frame]');
  var stage = root.querySelector('.jb-stage'), frameWrap = root.querySelector('.jb-frame-wrap'), frameScale = root.querySelector('[data-jb-frame-scale]');
  var zoomSelect = root.querySelector('[data-jb-zoom]'), desktopWidth = root.querySelector('[data-jb-desktop-width]'), zoomReadout = root.querySelector('[data-jb-zoom-readout]');
- var pendingScrollY = 0, frameObserver = null, insertPoint = null, copiedStyle = null;
+ var pendingScrollY = 0, frameObserver = null, scaleFrame = null, lastScaleSignature = '', insertPoint = null, copiedStyle = null;
+ var inspectorReadTimer, inspectorHistoryTimer, chromeHistoryTimer, chromeInspectRequest = 0;
  var status = root.querySelector('[data-jb-status]'), previewStatus = root.querySelector('[data-jb-preview-status]');
+ var quickLinks = root.querySelector('details.jb-quick-links');
  function message(text, error) { status.textContent = text; status.dataset.error = error ? 'true' : 'false'; }
  function label(node) { return node.editor_label || node.title || types[node.type] || node.type; }
  function button(text, attrs) { var el = doc.createElement('button'); el.type = 'button'; el.textContent = text; Object.keys(attrs || {}).forEach(function (key) { el.setAttribute(key, attrs[key]); }); return el; }
@@ -21,46 +23,112 @@
   if (!frameScale || !frameWrap || !stage) return;
   var logical = logicalViewportWidth(), available = Math.max(1, stage.clientWidth - 32);
   var fitScale = Math.min(1, available / logical), zoom = zoomSelect?.value || 'fit';
-  var scale = zoom === 'fit' ? fitScale : (Number(zoom) || 1);
-  scale = Math.max(.1, scale);
+  var scale = Math.max(.1, zoom === 'fit' ? fitScale : (Number(zoom) || 1));
   var frameDoc = frame.contentDocument, docHeight = Math.max(frameDoc?.documentElement?.scrollHeight || 0, frameDoc?.body?.scrollHeight || 0, 720);
-  frameScale.style.setProperty('--jb-logical-width', logical + 'px');
-  frameScale.style.setProperty('--jb-content-height', docHeight + 'px');
-  frameScale.style.setProperty('--jb-scale', String(scale));
-  frameWrap.style.width = Math.ceil(logical * scale + (frameWrap.dataset.jbViewport === 'desktop' ? 0 : 14)) + 'px';
-  frameWrap.style.height = Math.ceil(docHeight * scale + (frameWrap.dataset.jbViewport === 'desktop' ? 0 : 14)) + 'px';
-  if (zoomReadout) zoomReadout.textContent = (frameWrap.dataset.jbViewport === 'desktop' ? 'دسکتاپ ' + logical.toLocaleString('fa-IR') : frameWrap.dataset.jbViewport === 'tablet' ? 'تبلت ۷۶۸' : 'موبایل ۳۹۰') + 'px · ' + Math.round(scale * 100).toLocaleString('fa-IR') + '٪';
+  var desktop = frameWrap.dataset.jbViewport === 'desktop';
+  var width = Math.ceil(logical * scale + (desktop ? 0 : 14)), height = Math.ceil(docHeight * scale + (desktop ? 0 : 14));
+  var readout = (desktop ? 'دسکتاپ ' + logical.toLocaleString('fa-IR') : frameWrap.dataset.jbViewport === 'tablet' ? 'تبلت ۷۶۸' : 'موبایل ۳۹۰') + 'px · ' + Math.round(scale * 100).toLocaleString('fa-IR') + '٪';
+  var signature = [logical,docHeight,scale,width,height,readout].join('|');
+  if (signature === lastScaleSignature) return;
+  lastScaleSignature = signature;
+  if (frameScale.style.getPropertyValue('--jb-logical-width') !== logical + 'px') frameScale.style.setProperty('--jb-logical-width', logical + 'px');
+  if (frameScale.style.getPropertyValue('--jb-content-height') !== docHeight + 'px') frameScale.style.setProperty('--jb-content-height', docHeight + 'px');
+  if (frameScale.style.getPropertyValue('--jb-scale') !== String(scale)) frameScale.style.setProperty('--jb-scale', String(scale));
+  if (frameWrap.style.width !== width + 'px') frameWrap.style.width = width + 'px';
+  if (frameWrap.style.height !== height + 'px') frameWrap.style.height = height + 'px';
+  if (zoomReadout && zoomReadout.textContent !== readout) zoomReadout.textContent = readout;
  }
- function sendPatch(node) { if (node && frame.contentWindow) frame.contentWindow.postMessage({source:'jluxe-builder-editor',type:'patch-node',node:T.copy(node)},config.previewOrigin); }
- function equal(a,b) { return JSON.stringify(a) === JSON.stringify(b); }
- var typeStyleKeys = { heading:['font_size','font_size_mobile','font_weight','title_color','subtitle_color','text_align','decoration'], text:['font_size','font_weight','line_height','text_color','max_width','text_align'], button:['button_style','button_size','button_background','button_color','button_radius','button_align','button_icon'], container:['min_height','horizontal_align'] };
- function copyVisualStyle(node) { var value={type:node.type,design:T.copy(node.design||{}),section_shadow:node.section_shadow};(typeStyleKeys[node.type]||[]).forEach(function(key){if(Object.hasOwn(node,key))value[key]=T.copy(node[key]);});return value; }
- function pasteVisualStyle(node,value) { node.design=T.copy(value.design||{});node.section_shadow=value.section_shadow||'default';(typeStyleKeys[node.type]||[]).forEach(function(key){if(Object.hasOwn(value,key))node[key]=T.copy(value[key]);else delete node[key];}); }
- function patchable(before, after) {
-  if (!before || !after || before.type !== after.type) return false;
-  var typeKeys = {heading:['title','tag','eyebrow','subtitle','font_size','font_size_mobile','font_weight','line_height','title_color','subtitle_color','decoration','text_align'],text:['title','content','font_size','font_weight','line_height','text_color','max_width','text_align'],button:['title','url','new_tab','button_style','button_size','button_background','button_color','button_radius','button_align'],cta:['title','content','button_label'],spacer:['height'],container:['column_ratios','min_height','horizontal_align']};
-  var allowed = new Set(['id','type','editor_label','design_enabled','design','section_shadow'].concat(typeKeys[after.type] || []));
-  var keys = new Set(Object.keys(before).concat(Object.keys(after)));
-  for (var key of keys) {
-   if (equal(before[key],after[key])) continue;
-   if (!allowed.has(key)) return false;
-   if (key === 'design') {
-    // Design controls are sanitized by the server on save; the bridge applies only allowlisted CSS values.
+ function scheduleScale() {
+  if (scaleFrame !== null) return;
+  var request = win.requestAnimationFrame || function (callback) { return win.setTimeout(callback, 16); };
+  scaleFrame = request(function () { scaleFrame = null; updateScale(); });
+ }
+ function sendPatch(node) { if (!node || !frame.contentWindow) return;var names=[];function collect(value){if(Array.isArray(value)){value.forEach(collect);return;}if(!value||typeof value!=='object')return;if(typeof value.icon==='string')names.push(value.icon);if(typeof value.button_icon==='string')names.push(value.button_icon);Object.keys(value).forEach(function(key){if(value[key]&&typeof value[key]==='object')collect(value[key]);});}collect(node);var glyphs={};Array.from(new Set(names)).forEach(function(name){if(config.icons?.[name]?.d)glyphs[name]={d:config.icons[name].d,render:config.icons[name].render};});frame.contentWindow.postMessage({source:'jluxe-builder-editor',type:'patch-node',node:node,glyphs:glyphs},config.previewOrigin); }
+ function equal(a,b) {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+  var pending = [[a,b]];
+  while (pending.length) {
+   var pair = pending.pop(), left = pair[0], right = pair[1];
+   if (left === right) continue;
+   if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object' || Array.isArray(left) !== Array.isArray(right)) return false;
+   var leftKeys = Object.keys(left), rightKeys = Object.keys(right);
+   if (leftKeys.length !== rightKeys.length) return false;
+   for (var i = 0; i < leftKeys.length; i++) {
+    var key = leftKeys[i];
+    if (!Object.hasOwn(right,key)) return false;
+    if (left[key] !== right[key]) pending.push([left[key],right[key]]);
    }
   }
   return true;
  }
+ var typeStyleKeys = { heading:['font_size','font_size_mobile','font_weight','title_color','subtitle_color','text_align','decoration'], text:['font_size','font_weight','line_height','text_color','max_width','text_align'], button:['button_style','button_size','button_background','button_color','button_radius','button_align','button_icon'], container:['min_height','horizontal_align'] };
+ function copyVisualStyle(node) { var value={type:node.type,design:T.copy(node.design||{}),section_shadow:node.section_shadow};(typeStyleKeys[node.type]||[]).forEach(function(key){if(Object.hasOwn(node,key))value[key]=T.copy(node[key]);});return value; }
+ function pasteVisualStyle(node,value) { node.design=T.copy(value.design||{});node.section_shadow=value.section_shadow||'default';if(value.type===node.type)(typeStyleKeys[node.type]||[]).forEach(function(key){if(Object.hasOwn(value,key))node[key]=T.copy(value[key]);else delete node[key];}); }
+ function heroItemsPatchable(beforeItems,afterItems) {
+  if (!Array.isArray(beforeItems)||!Array.isArray(afterItems)||beforeItems.length!==afterItems.length) return false;
+  var fields=new Set(['title','subtitle','button','button_color','button_text_color','content_position','content_x_desktop','content_y_desktop','offset_x_desktop','offset_y_desktop','content_x_mobile','content_y_mobile','offset_x_mobile','offset_y_mobile','button_align','overlay_opacity']);
+  for(var i=0;i<beforeItems.length;i++){
+   var before=beforeItems[i],after=afterItems[i];if(!before||!after||typeof before!=='object'||typeof after!=='object')return false;
+   var keys=new Set(Object.keys(before).concat(Object.keys(after)));
+   for(var key of keys)if(!equal(before[key],after[key])&&!fields.has(key))return false;
+  }
+  return true;
+ }
+ function previewNodeFor(id) { try { return Array.from(frame?.contentDocument?.querySelectorAll('[data-jvb-node]') || []).find(function (item) { return item.dataset.jvbNode === id; }) || null; } catch (_) { return null; } }
+ function patchable(before, after) {
+  if (!before || !after || before.type !== after.type) return false;
+  if (after.type === 'text' && /<[a-z]/i.test(after.content || '')) return false;
+  var previewNode=previewNodeFor(after.id);
+  if(after.type==='cta'){
+   var ctaFields={title:'.jluxe-home-cta__title',content:'.jluxe-home-cta__description',button_label:'.jluxe-home-cta__button'};
+   for(var ctaField of Object.keys(ctaFields))if(after[ctaField]!==before[ctaField]&&after[ctaField]&&!previewNode?.querySelector(ctaFields[ctaField]))return false;
+  }
+  var requiredFields={
+   promo_strip:{title:'[data-jbb-title]',description:'[data-jbb-description]'},
+   icon_box:{title:'[data-jbb-title]',description:'[data-jbb-description]'},
+   stats_counter:{title:'.jbb-section-title'},
+   divider:{title:'[data-jbb-title]'},
+   brand_video_campaigns:{title:'.jluxe-bvc-heading h2',eyebrow:'.jluxe-bvc-eyebrow'},
+   product_grid:{title:'.jluxe-home-section-heading h2',subtitle:'.jluxe-home-section-heading p'},
+   special_products:{title:'.jluxe-home-section-heading h2',subtitle:'.jluxe-home-section-heading p'},
+   brick_products:{title:'.jluxe-home-section-heading h2',subtitle:'.jluxe-home-section-heading p'},
+   recommended_panels:{title:'.jluxe-home-section-heading h2',subtitle:'.jluxe-home-section-heading p'},
+   trust:{title:'.jluxe-home-section-heading h2',subtitle:'.jluxe-home-section-heading p'},
+   blog:{title:'.jluxe-home-section-heading h2',subtitle:'.jluxe-home-section-heading p'}
+  }[after.type]||{};
+  for(var field of Object.keys(requiredFields))if(after[field]!==before[field]&&!previewNode?.querySelector(requiredFields[field]))return false;
+  if(after.type==='brand_video_campaigns'&&after.background_color!==before.background_color&&((after.design?.background&&safeEqualColor(after.design.background))||['gradient','image'].includes(after.design?.background_type)))return false;
+  if(after.type==='stats_counter'&&(before.items||[]).length!==(after.items||[]).length)return false;
+  var typeKeys={
+   heading:['title','tag','eyebrow','subtitle','font_size','font_size_mobile','font_weight','line_height','title_color','subtitle_color','decoration','text_align'],
+   text:['title','content','font_size','font_weight','line_height','text_color','max_width','text_align'],
+   button:['title','url','new_tab','button_style','button_size','button_background','button_color','button_radius','button_align','button_icon'],
+   stats_counter:['title','style','columns','items'],
+   cta:['title','content','button_label'],spacer:['height'],container:['column_ratios','min_height','horizontal_align'],hero:['items'],
+   promo_strip:['title','description','icon','background_color','background_end_color','accent_color'],icon_box:['title','description','icon','icon_color','icon_size','icon_frame_style','icon_motion'],divider:['title','icon','color','width','thickness'],
+   brand_video_campaigns:['title','eyebrow','background_color'],category_showcase:['card_text_color','image_frame_color'],
+   product_grid:['title','subtitle'],special_products:['title','subtitle'],brick_products:['title','subtitle'],recommended_panels:['title','subtitle'],trust:['title','subtitle'],blog:['title','subtitle']
+  };
+  if(after.type==='category_showcase'&&Object.keys(typeKeys.category_showcase).some(function(key){return before[key]!==after[key];})&&!previewNode?.querySelector('.jluxe-category-showcase-v2'))return false;
+  var allowed=new Set(['id','type','editor_label','design_enabled','design','section_shadow'].concat(typeKeys[after.type]||[]));
+  var keys=new Set(Object.keys(before).concat(Object.keys(after)));
+  for(var key of keys){if(equal(before[key],after[key]))continue;if(after.type==='hero'&&key==='items'){if(!heroItemsPatchable(before.items,after.items))return false;continue;}if(!allowed.has(key))return false;}
+  return true;
+ }
+ function safeEqualColor(value){return typeof value==='string'&&(/^#[0-9a-f]{6}$/i.test(value)||/^rgba\(/i.test(value));}
  function patchOrRefresh(before, node) { if (patchable(before,node)) sendPatch(node); else schedulePreview(); }
  function installScaleObserver() {
-  if (win.ResizeObserver && stage) { var observer = new win.ResizeObserver(updateScale); observer.observe(stage); }
-  win.addEventListener('resize', updateScale); frame.addEventListener('load', function () {
+  if (win.ResizeObserver && stage) { var observer = new win.ResizeObserver(scheduleScale); observer.observe(stage); }
+  win.addEventListener('resize', scheduleScale); frame.addEventListener('load', function () {
    if (frameObserver) frameObserver.disconnect();
-   try { if (win.ResizeObserver && frame.contentDocument?.documentElement) { frameObserver = new win.ResizeObserver(updateScale); frameObserver.observe(frame.contentDocument.documentElement); } } catch (_) {}
-   updateScale();
+   try { if (win.ResizeObserver && frame.contentDocument?.documentElement) { frameObserver = new win.ResizeObserver(scheduleScale); frameObserver.observe(frame.contentDocument.documentElement); } } catch (_) {}
+   scheduleScale();
   });
   updateScale();
  }
- function serialize() { return JSON.stringify(state); }
+ function serialize() { return JSON.stringify({homepage:state,chrome:chromeState}); }
+ function changedChromeSections() { return ['announcement_bar','header','header_nav','footer'].filter(function(key){return !equal(chromeState[key]||{},(config.liveChrome||{})[key]||{});}); }
  function updateStatus() { message(serialize() === saved ? 'پیش‌نویس بدون تغییر ذخیره‌نشده' : 'تغییرهای ذخیره‌نشده — سایت هنوز تغییر نکرده است'); }
  function record() {
   var value = serialize();
@@ -77,7 +145,10 @@
    var time = doc.createElement('small'); time.textContent = entry.time; item.appendChild(time); host.appendChild(item);
   }
  }
+ var activeInspectorTab = 'content', inspectorPaintFrame = 0, chromePatchFrame = 0, pendingChromePatch = null;
  function inspectorTab(name) {
+  activeInspectorTab = ['content','style','advanced'].includes(name) ? name : 'content';
+  name = activeInspectorTab;
   form.dataset.view = name;
   form.querySelectorAll('[data-jb-inspector-group]').forEach(function (group) { group.hidden = group.dataset.jbInspectorGroup !== name; });
   root.querySelectorAll('[data-jb-inspector-tab]').forEach(function (item) {
@@ -104,7 +175,8 @@
   var paste = root.querySelector('[data-jb-style-action="paste"]'); if (paste) paste.disabled = !copiedStyle;
  }
  async function api(operation, documentValue, extra, signal) {
-  var body = new win.URLSearchParams({ action: 'jluxe_builder2', nonce: config.nonce, operation: operation, document: JSON.stringify(documentValue) });
+  var payload = documentValue && Object.hasOwn(documentValue, 'homepage') ? documentValue : {homepage:documentValue,chrome:chromeState};
+  var body = new win.URLSearchParams({ action: 'jluxe_builder2', nonce: config.nonce, operation: operation, document: JSON.stringify(payload) });
   Object.keys(extra || {}).forEach(function (key) { body.set(key, extra[key]); });
   var controller = signal ? null : new win.AbortController();
   var timeout = controller ? win.setTimeout(function () { controller.abort(); }, 25000) : null;
@@ -121,6 +193,87 @@
   root.querySelectorAll('[data-jb-panel]').forEach(function (el) { el.hidden = el.dataset.jbPanel !== name; });
   root.querySelectorAll('.jb-tabs [data-jb-tab]').forEach(function (el) { el.setAttribute('aria-pressed', String(el.dataset.jbTab === name)); });
  }
+ var chromeForm = root.querySelector('[data-jb-chrome-inspector]');
+ var chromeLabels = {enabled:'فعال‌سازی',sticky:'چسبان',variant:'طرح',background_color:'رنگ پس‌زمینه',text_color:'رنگ متن',nav_background_color:'پس‌زمینهٔ ناوبری',nav_text_color:'متن ناوبری',nav_hover_color:'رنگ تأکید',message:'پیام',ticker_label:'عنوان نوار',ticker_messages:'پیام‌های چرخشی',link_text:'متن پیوند',link_url:'نشانی پیوند',search_placeholder:'متن راهنمای جستجو',trending_searches:'جستجوهای پرطرفدار',items:'آیتم‌ها',children:'زیرآیتم‌ها',label:'عنوان',url:'نشانی',icon:'آیکون',svg:'SVG سفارشی',display_mode:'شیوهٔ نمایش',mode:'حالت رنگ',solid_color:'رنگ ثابت',dismissible:'امکان بستن',show_search_desktop:'جستجو در دسکتاپ',show_search_mobile:'جستجو در موبایل',show_account_desktop:'حساب در دسکتاپ',show_account_mobile:'حساب در موبایل',show_cart_desktop:'سبد در دسکتاپ',show_cart_mobile:'سبد در موبایل',brand_description:'معرفی برند',support_hours:'ساعات پشتیبانی',support_text:'متن پشتیبانی',feature_cards:'کارت‌های مزیت',columns:'ستون‌ها',title:'عنوان',subtitle:'زیرعنوان',description:'توضیح',content:'محتوا',background:'پس‌زمینه',text_color:'رنگ متن',link_color:'رنگ پیوند',link_hover_color:'رنگ هاور پیوند'};
+ function pathValue(object,path){return path.reduce(function(value,key){return value==null?undefined:value[key];},object);}
+ function pathSet(object,path,value){if(!path.length)return;var target=object;for(var i=0;i<path.length-1;i++){if(!target[path[i]]||typeof target[path[i]]!=='object')target[path[i]]=typeof path[i+1]==='number'?[]:{};target=target[path[i]];}target[path[path.length-1]]=value;}
+ function chromeLabel(key){return chromeLabels[key]||String(key).replace(/_/g,' ');}
+ function uniqueChromeMenuId(existing){var id;do{id='menu-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);}while(existing.some(function(item){return item&&item.id===id;}));return id;}
+ function defaultChromeArrayItem(path,existing){
+  var key=path.join('.');
+  if(key==='header.trending_searches')return '';
+  if(key==='header_nav.items')return {id:uniqueChromeMenuId(existing),type:'link',label:'',url:'',icon:'',children:[]};
+  if(/^header_nav\.items\.\d+\.children$/.test(key))return {label:'',url:'',icon:'',svg:''};
+  if(/^footer\.link_columns\.\d+\.links$/.test(key))return {label:'',url:'',icon:''};
+  if(key==='footer.trust_badges')return {html:'',link:''};
+  return '';
+ }
+ function renderChromeInspector(){
+  if(!chromeForm)return;
+  var section=chromeState[selectedChrome]||{};
+  root.querySelector('[data-jb-chrome-title]').textContent=({announcement_bar:'نوار اعلان',header:'هدر',header_nav:'ناوبری هدر',footer:'فوتر'})[selectedChrome]||selectedChrome;
+  chromeForm.replaceChildren();
+  var enumOptions={variant:{current:'فعلی',premium:'پیشرفته'},display_mode:{text:'متن ساده',ticker:'پیام چرخشی',image:'تصویر'},mode:{default:'پیش‌فرض',solid:'یک‌رنگ',gradient:'گرادیان'},ticker_theme:{classic:'کلاسیک',info:'اطلاع‌رسانی',warning:'هشدار',discount:'تخفیف',success:'موفقیت',custom:'سفارشی'},ticker_layout:{classic:'نوار کلاسیک',cards:'کارت‌های اطلاع‌رسانی'},ticker_texture:{waves:'موج',glow:'درخشش',diagonal:'مورب',dots:'نقطه‌ای',grid:'شبکه',none:'بدون بافت'},ticker_effect:{fade:'محو',vertical:'عمودی',horizontal:'افقی',zoom:'بزرگ‌نمایی'},gradient_direction:{'to bottom':'پایین','to top':'بالا','to right':'راست','to left':'چپ','to bottom right':'پایین راست','to bottom left':'پایین چپ'}};
+  function renderValue(value,key,path,host){
+   if(Array.isArray(value)){
+    var box=doc.createElement('fieldset'),legend=doc.createElement('legend'),arrayKey=path.join('.'),fixedArray=['footer.feature_cards','footer.link_columns','footer.background.gradient_colors'].includes(arrayKey);legend.textContent=chromeLabel(key);box.appendChild(legend);
+    value.forEach(function(item,index){var row=doc.createElement('fieldset'),rowTitle=doc.createElement('legend');rowTitle.textContent=chromeLabel(key)+' '+(index+1);row.appendChild(rowTitle);renderValue(item,String(index),path.concat(index),row);['↑','↓','حذف'].forEach(function(label,action){var b=button(label,{'data-jb-chrome-array':JSON.stringify(path),'data-index':String(index),'data-action':String(action)});b.disabled=(action===0&&index===0)||(action===1&&index===value.length-1);if(fixedArray&&action===2)b.hidden=true;row.appendChild(b);});box.appendChild(row);});
+    var addArrayItem=button('افزودن '+chromeLabel(key),{'data-jb-chrome-array':JSON.stringify(path),'data-index':String(value.length),'data-action':'add'});addArrayItem.hidden=fixedArray;box.appendChild(addArrayItem);host.appendChild(box);return;
+   }
+   if(value&&typeof value==='object'){
+    var group=doc.createElement('fieldset'),title=doc.createElement('legend');title.textContent=chromeLabel(key);group.appendChild(title);Object.keys(value).forEach(function(child){renderValue(value[child],child,path.concat(child),group);});host.appendChild(group);return;
+   }
+   var label=doc.createElement('label');label.className='jb-chrome-field';label.appendChild(doc.createTextNode(chromeLabel(key)));
+   var input,choices=enumOptions[key],isColor=/_color$/.test(key)||key==='solid_color'||path.indexOf('gradient_colors')>=0;
+   if(choices){
+    input=doc.createElement('select');Object.keys(choices).forEach(function(choice){var option=doc.createElement('option');option.value=choice;option.textContent=choices[choice];input.appendChild(option);});input.value=String(value||Object.keys(choices)[0]);
+   }else if(typeof value==='boolean'){input=doc.createElement('input');input.type='checkbox';input.checked=value;}
+   else if(typeof value==='number'){input=doc.createElement('input');input.type='number';input.value=String(value);}
+   else if(String(value||'').length>100||['message','content','description','brand_description','support_hours','ticker_messages'].includes(key)){input=doc.createElement('textarea');input.value=value==null?'':String(value);}
+   else{input=doc.createElement('input');input.type='text';input.value=value==null?'':String(value);}
+   input.dataset.jbChromePath=JSON.stringify(path);label.appendChild(input);
+   if(isColor){
+    var colorRow=doc.createElement('span');colorRow.className='jb-chrome-color-controls';
+    var picker=doc.createElement('input');picker.type='color';picker.setAttribute('aria-label','انتخاب '+chromeLabel(key));picker.value=/^#[a-f0-9]{6}$/i.test(String(value||''))?String(value):'#ffffff';picker.dataset.jbChromePath=JSON.stringify(path);colorRow.appendChild(picker);
+    colorRow.appendChild(button('پاک کردن',{'data-jb-chrome-clear':JSON.stringify(path)}));label.appendChild(colorRow);
+   }
+   host.appendChild(label);
+  }
+  Object.keys(section).forEach(function(key){renderValue(section[key],key,[selectedChrome,key],chromeForm);});
+ }
+ function chromeInput(event){
+  var input=event.target.closest('[data-jb-chrome-path]');if(!input)return;
+  if(event.type==='change'&&input.tagName!=='SELECT'&&input.type!=='color')return;
+  var path=JSON.parse(input.dataset.jbChromePath),value=input.type==='checkbox'?input.checked:input.type==='number'?Number(input.value):input.value;
+  var colorKey=String(path[path.length-1]),isColor=/_color$/.test(colorKey)||colorKey==='solid_color'||path.indexOf('gradient_colors')>=0;
+  if(isColor){
+   var peers=Array.from(chromeForm.querySelectorAll('[data-jb-chrome-path]')).filter(function(field){return field!==input&&equal(JSON.parse(field.dataset.jbChromePath),path);});
+   peers.forEach(function(peer){if(peer.type==='color'){peer.value=/^#[a-f0-9]{6}$/i.test(String(value))?String(value):'#ffffff';}else if(peer.type==='text'){peer.value=String(value);}});
+  }
+  if(equal(pathValue(chromeState,path),value))return;
+  pathSet(chromeState,path,value);
+  var livePatched=({header:['background_color','text_color','nav_background_color','nav_text_color','nav_hover_color'],announcement_bar:['background_color','text_color'],footer:['solid_color','text_color','link_color','link_hover_color']})[path[0]]?.includes(colorKey)||false;
+  if(typeof value==='string'&&isColor&&livePatched){
+   if(path[0]==='announcement_bar'&&colorKey==='background_color'){pathSet(chromeState,['announcement_bar','ticker_theme'],'custom');var themeField=Array.from(chromeForm.querySelectorAll('[data-jb-chrome-path]')).find(function(field){return equal(JSON.parse(field.dataset.jbChromePath),['announcement_bar','ticker_theme']);});if(themeField)themeField.value='custom';}
+   if(path[0]==='footer'&&colorKey==='solid_color'){var bg=chromeState.footer.background||{};if(value&&bg.mode==='default'){bg.mode='solid';}else if(!value&&bg.mode==='solid'&&!(bg.gradient_colors||[]).some(Boolean)){bg.mode='default';}var modeField=Array.from(chromeForm.querySelectorAll('[data-jb-chrome-path]')).find(function(field){return equal(JSON.parse(field.dataset.jbChromePath),['footer','background','mode']);});if(modeField)modeField.value=bg.mode;}
+   pendingChromePatch={source:'jluxe-builder-editor',type:'patch-chrome',section:path[0],key:colorKey,value:value};if(!chromePatchFrame)chromePatchFrame=win.requestAnimationFrame(function(){chromePatchFrame=0;if(pendingChromePatch)frame.contentWindow?.postMessage(pendingChromePatch,config.previewOrigin);});
+  }
+  generation++;pendingLabel='ویرایش '+chromeLabel(colorKey||selectedChrome);
+  win.clearTimeout(chromeHistoryTimer);chromeHistoryTimer=win.setTimeout(function(){record();updateStatus();},500);
+  if(isColor&&!livePatched)schedulePreview(700);else if(!isColor)schedulePreview(1000);
+ }
+ async function selectChrome(section){
+  if(!Object.hasOwn(chromeState,section))return;
+  frame.contentWindow?.postMessage({source:'jluxe-builder-editor',type:'select-chrome',section:section},config.previewOrigin);
+  selectedChrome=section;var request=++chromeInspectRequest,snapshot=JSON.stringify(chromeState);
+  root.querySelectorAll('[data-jb-chrome-select]').forEach(function(el){el.setAttribute('aria-pressed',String(el.dataset.jbChromeSelect===section));});
+  renderChromeInspector();tab('chrome');
+  try{
+   var result=await api('inspect-chrome',{homepage:state,chrome:chromeState},{section:section});
+   if(request===chromeInspectRequest&&selectedChrome===section&&JSON.stringify(chromeState)===snapshot&&result.chrome){chromeState=result.chrome;renderChromeInspector();}
+  }catch(error){if(request===chromeInspectRequest)message(error.message,true);}
+ }
+ chromeForm?.addEventListener('input',chromeInput);chromeForm?.addEventListener('change',chromeInput);
  function expandSidebar() {
   if (root.dataset.sidebarCollapsed !== 'true') return;
   var toggle = root.querySelector('[data-jb-toggle-sidebar]');
@@ -138,7 +291,12 @@
   if (inspectorPreviewMode === 'patch') sendPatch(node);
   return true;
  }
- function flush() { win.clearTimeout(inputTimer); if (readInspector()) { renderLayers(); if (inspectorPreviewMode === 'reload') schedulePreview(); } record(); }
+ function flush() {
+  win.clearTimeout(inspectorReadTimer); win.clearTimeout(inspectorHistoryTimer); win.clearTimeout(chromeHistoryTimer);
+  var didRead=readInspector();
+  if(didRead){renderLayers();if(inspectorPreviewMode==='reload')schedulePreview();}
+  record(); updateStatus();
+ }
  function changed(previewMode) { generation++; record(); renderLayers(); updateStatus(); if (previewMode === 'patch') { var found = T.find(state,selected); if (found) sendPatch(found.node); } else schedulePreview(); }
  function transaction(action, previewMode) {
   flush(); var before = T.copy(state);
@@ -146,7 +304,10 @@
   catch (error) { state = before; message(error.message, true); return false; }
  }
  function sendSelection(scroll) { frame.contentWindow?.postMessage({ source: 'jluxe-builder-editor', type: 'select', id: selected, scroll: scroll === true }, config.previewOrigin); }
- async function inspect(id) {
+ function replayAnimation(node) { if(!node||!frame.contentWindow)return;var design=node.design||{};frame.contentWindow.postMessage({source:'jluxe-builder-editor',type:'replay-animation',id:node.id,animation:design.animation||'none',duration:design.animation_duration,delay:design.animation_delay},config.previewOrigin); }
+ function replaySelectedAnimation() { var found=T.find(state,selected);if(found)replayAnimation(found.node); }
+ async function inspect(id, keepTab) {
+  var inspectorTabToRestore = keepTab && id === selected ? activeInspectorTab : 'content';
   var sequence = ++inspectorRequest;
   inspectorId = null; inspectorDirty = false; delete form.dataset.loaded;
   form.replaceChildren();
@@ -160,11 +321,13 @@
    if (sequence !== inspectorRequest || id !== selected) return;
    // HTML is generated by authenticated PHP field renderers, not arbitrary imported markup.
    form.innerHTML = result.html;
+   form.querySelectorAll('[data-jb-icon-value]').forEach(function(field){field.disabled=false;});
+   form.querySelectorAll('[data-jb-icon-fallback]').forEach(function(field){field.disabled=true;});
    if (win.jluxeInitAdminSection && win.jQuery) win.jluxeInitAdminSection(win.jQuery(form));
    var details = form.querySelector('details'); if (details) details.open = true;
    var enabled = form.querySelector('.jluxe-hb-enabled');
    if (enabled) { enabled.style.display = 'block'; form.prepend(enabled); }
-   inspectorId = id; inspectorBase = T.copy(found.node); form.dataset.loaded = id; inspectorTab('content'); updateInspectorControls();
+   inspectorId = id; inspectorBase = T.copy(found.node); form.dataset.loaded = id; inspectorTab(inspectorTabToRestore); updateInspectorControls(); syncIconFieldPreviews(); updateContrastWarning();
    if (win.jQuery?.fn.sortable) win.jQuery(form).find('.jluxe-repeater-list').sortable({ handle: '.jluxe-repeater-handle', axis: 'y', update: function () {
     // Native manager renumbers on add/remove; sorting needs the same group-aware renumbering.
     var list = this, group = list.dataset.group;
@@ -182,9 +345,9 @@
    message(error.message, true);
   }
  }
- function select(id, openInspector, scrollPreview) {
+ function select(id, openInspector, scrollPreview, keepInspectorTab) {
   flush(); insertPoint = null; selected = T.find(state, id) ? id : null;
-  renderLayers(); inspect(selected); sendSelection(scrollPreview === true);
+  renderLayers(); inspect(selected, keepInspectorTab === true); sendSelection(scrollPreview === true);
   if (openInspector) tab('inspector');
  }
  function renderLayers() {
@@ -214,12 +377,14 @@
   (libraryIconPaths[type] || libraryIconPaths.text).split('|').forEach(function(pathData){var path=doc.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',pathData);svg.appendChild(path);});
   return svg;
  }
+ function renderSavedTemplates(){var host=root.querySelector('[data-jb-saved-templates]');if(!host)return;host.replaceChildren();(Array.isArray(config.savedBlocks)?config.savedBlocks:[]).forEach(function(item){if(!item||typeof item.id!=='string'||!item.node)return;var row=doc.createElement('div'),title=doc.createElement('span'),insert=button('درج',{'data-jb-template-insert':item.id}),remove=button('حذف',{'data-jb-template-delete':item.id});row.className='jb-saved-template';title.textContent=item.title||'الگوی من';row.append(title,insert,remove);host.appendChild(row);});}
  function renderLibrary(query) {
   var host = root.querySelector('[data-jb-library]'); host.replaceChildren();
+  var normalizedQuery = String(query || '').toLowerCase();
   var groups = {'چیدمان': ['container','spacer','divider'], 'پایه': ['heading','text','image','button','cta','html','icon_box'], 'رسانه و کمپین': ['hero','stories','banner','banner_two','banner_three','banner_slider','banner_collage','brand_marquee','brand_video_campaigns','promo_card','video_embed','promo_strip'], 'فروشگاه و اعتماد': ['product_grid','tabbed_products','countdown_deal','category_grid','category_showcase','brick_products','special_products','recommended_panels','trust','blog','faq_accordion','stats_counter','testimonials','product_spotlight']};
   var used = new Set();
   function group(title, keys) {
-   keys = keys.filter(function (type) { return Object.hasOwn(types,type) && (!query || (types[type]+' '+type).includes(query)); });
+   keys = keys.filter(function (type) { return Object.hasOwn(types,type) && (!normalizedQuery || (types[type]+' '+type).toLowerCase().includes(normalizedQuery)); });
    if (!keys.length) return;
    var section = doc.createElement('details'); section.open = true;
    var summary = doc.createElement('summary'); summary.textContent = title + ' (' + keys.length.toLocaleString('fa-IR') + ')'; section.appendChild(summary);
@@ -289,10 +454,11 @@
   if (type === 'stats_counter') Object.assign(node, { title: 'اعتماد هزاران خانواده', style: 'card', columns: 3, items: [{value:'۱۲٬۰۰۰',suffix:'+',label:'سفارش موفق',icon:'check'},{value:'۹۸٪',suffix:'',label:'رضایت مشتریان',icon:'heart'},{value:'۲۴',suffix:'ساعت',label:'پشتیبانی',icon:'clock'}] });
   if (type === 'testimonials') Object.assign(node, { title: 'مشتریان ما چه می‌گویند؟', layout: 'grid', items: [{name:'سارا محمدی',role:'خریدار تأییدشده',text:'تجربهٔ خرید خیلی خوبی داشتم؛ بسته‌بندی و کیفیت محصول عالی بود.',stars:5}] });
   if (type === 'promo_strip') Object.assign(node, { title: 'هدیه‌ای برای خرید بعدی شما', description: 'با وارد کردن این کد در سبد خرید تخفیف بگیرید.', coupon: 'WELCOME10', button: 'خرید کنید', url: '/shop/', icon: 'spark', background_color: '#7E0820', background_end_color: '#B6533C', accent_color: '#FFFFFF' });
+  if (type === 'shoppable_image') Object.assign(node, { title: 'چیدمان پیشنهادی', subtitle: 'روی هر نقطه کلیک کنید تا محصول را ببینید', image_id: 0, aspect: '16/9', radius: 24, pins: [] });
   if (type === 'product_spotlight') Object.assign(node, { badge: 'انتخاب محبوب', description: 'محصول منتخب این هفته؛ جزئیات و قیمت به‌روز از فروشگاه خوانده می‌شود.', layout: 'split', product_id: 0 });
   if (transaction(function () { if (targetId !== undefined) T.insertAt(state,node,targetId,position); else if (insertPoint) T.insertAt(state,node,insertPoint.id,insertPoint.position); else T.insert(state,node,selected); })) { insertPoint=null; select(node.id,true); }
  }
- function schedulePreview() { win.clearTimeout(previewTimer); previewTimer = win.setTimeout(refreshPreview, 650); }
+ function schedulePreview(delay) { win.clearTimeout(previewTimer); previewTimer = win.setTimeout(refreshPreview, Number.isFinite(delay) ? delay : 650); }
  async function refreshPreview() {
   win.clearTimeout(previewTimer); readInspector();
   var request = ++previewRequest;
@@ -313,49 +479,104 @@
  }
  async function save(publish) {
   if (busy) return; flush();
-  if (publish && !win.confirm('این چیدمان جایگزین صفحهٔ اصلی فعال سایت شود؟')) return;
+  if (publish) {
+   var labels={homepage:'صفحهٔ اصلی',announcement_bar:'نوار اعلان (سراسری)',header:'هدر (سراسری)',header_nav:'ناوبری هدر (سراسری)',footer:'فوتر (سراسری)'};
+   var changedAreas=[]; if(!equal(state,config.liveHomepage||{}))changedAreas.push(labels.homepage);
+   changedChromeSections().forEach(function(key){changedAreas.push(labels[key]);});
+   if (!changedAreas.length) changedAreas.push('هیچ بخشی (مقادیر با نسخهٔ زنده یکسان‌اند)');
+   if (!win.confirm('بخش‌های در حال انتشار:\n• '+changedAreas.join('\n• ')+'\n\nبخش‌های Chrome به‌صورت سراسری روی همهٔ صفحات سایت اثر می‌گذارند. ادامه می‌دهید؟')) return;
+  }
   busy = true; var ticket = generation, submitted = T.copy(state);
   root.querySelectorAll('[data-jb-action=save],[data-jb-action=publish]').forEach(function (el) { el.disabled = true; });
   message('در حال ' + (publish ? 'انتشار' : 'ذخیرهٔ پیش‌نویس') + '…');
   try {
    T.validate(submitted, types);
-   var result = await api(publish ? 'publish' : 'save', submitted, { revision: revision });
+   var result = await api(publish ? 'publish' : 'save', submitted, { revision: revision, chrome_changed: JSON.stringify(changedChromeSections()) });
    revision = result.revision;
-   if (ticket === generation) { state = result.homepage; saved = serialize(); record(); renderLayers(); inspect(selected); }
-   else saved = JSON.stringify(result.homepage);
-   message((publish ? 'صفحهٔ اصلی منتشر شد.' : 'پیش‌نویس ذخیره شد؛ سایت تغییر نکرد.') + (ticket !== generation ? ' تغییرهای جدیدتر هنوز ذخیره نشده‌اند.' : ''));
+   if (publish) { config.liveHomepage = T.copy(result.homepage); config.liveChrome = T.copy(result.chrome || chromeState); }
+   if (ticket === generation) { state = result.homepage; chromeState = result.chrome || chromeState; saved = serialize(); record(); renderLayers(); renderChromeInspector(); inspect(selected,true); }
+   else saved = JSON.stringify({homepage:result.homepage,chrome:result.chrome || chromeState});
+   message((publish ? 'صفحهٔ اصلی و بخش‌های سراسریِ تغییرکرده منتشر شدند.' : 'پیش‌نویس صفحه و Chrome ذخیره شد؛ سایت تغییر نکرد.') + (ticket !== generation ? ' تغییرهای جدیدتر هنوز ذخیره نشده‌اند.' : ''));
   } catch (error) { message(error.message, true); }
   finally { busy = false; root.querySelectorAll('[data-jb-action=save],[data-jb-action=publish]').forEach(function (el) { el.disabled = false; }); }
  }
  function undo(direction) {
   flush(); var next = cursor + direction;
   if (next < 0 || next >= history.length) return;
-  cursor = next; state = JSON.parse(history[cursor]); generation++;
+  cursor = next; var snapshot = JSON.parse(history[cursor]); state = snapshot.homepage || snapshot; chromeState = snapshot.chrome || chromeState; generation++; renderChromeInspector();
   if (!T.find(state, selected)) selected = null;
   record(); renderLayers(); inspect(selected); sendSelection(); updateStatus(); schedulePreview();
  }
  function exportFile() {
-  flush(); var blob = new win.Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-  var url = win.URL.createObjectURL(blob), a = doc.createElement('a'); a.href = url; a.download = 'homepage-layout.json'; a.click(); win.setTimeout(function () { win.URL.revokeObjectURL(url); }, 1000);
+  flush(); var blob = new win.Blob([JSON.stringify({homepage:state,chrome:chromeState}, null, 2)], { type: 'application/json' });
+  var url = win.URL.createObjectURL(blob), a = doc.createElement('a'); a.href = url; a.download = 'site-layout.json'; a.click(); win.setTimeout(function () { win.URL.revokeObjectURL(url); }, 1000);
  }
+ function contrastColor(value){
+  if(typeof value!=='string')return null;var hex=value.trim().match(/^#([a-f0-9]{6})$/i),rgba=value.trim().match(/^rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(0(?:\.\d+)?|1(?:\.0+)?)\s*\)$/i),channels;
+  if(hex)channels=[parseInt(hex[1].slice(0,2),16),parseInt(hex[1].slice(2,4),16),parseInt(hex[1].slice(4,6),16)];else if(rgba){var alpha=Math.max(0,Math.min(1,Number(rgba[4])));channels=rgba.slice(1,4).map(function(channel){return Math.max(0,Math.min(255,Number(channel)))*alpha+255*(1-alpha);});}else return null;
+  return channels.map(function(channel){var v=channel/255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);});
+ }
+ function contrastRatio(foreground,background){var fg=contrastColor(foreground),bg=contrastColor(background);if(!fg||!bg)return null;var a=fg[0]*.2126+fg[1]*.7152+fg[2]*.0722,b=bg[0]*.2126+bg[1]*.7152+bg[2]*.0722;return(Math.max(a,b)+.05)/(Math.min(a,b)+.05);}
+ function updateContrastWarning(){var box=form.querySelector('[data-jb-contrast-warning]');if(!box)return;var value=function(key){return form.querySelector('[name$="['+key+']"]')?.value||'';},backgroundType=value('background_type'),background='gradient'===backgroundType?value('gradient_start'):value('background'),bodyForeground=value('text_color')||value('body_color'),headingForeground=value('heading_color')||bodyForeground,bodyRatio=contrastRatio(bodyForeground,background),headingRatio=contrastRatio(headingForeground,background),checks=[];if(bodyRatio!==null)checks.push({ratio:bodyRatio,minimum:4.5,label:'متن'});if(headingRatio!==null)checks.push({ratio:headingRatio,minimum:3,label:'تیتر'});var failed=checks.filter(function(item){return item.ratio<item.minimum;});box.dataset.level=checks.length?(failed.length?'warning':'pass'):'unknown';if(!checks.length){box.textContent='برای بررسی WCAG AA، رنگ متن و پس‌زمینهٔ یک‌دست را مشخص کنید؛ هدف متن ۴٫۵:۱ و تیتر ۳:۱ است.';return;}box.textContent=(failed.length?'هشدار کنتراست: ':'کنتراست مناسب WCAG AA: ')+checks.map(function(item){return item.label+' '+item.ratio.toFixed(2)+':1 (هدف '+item.minimum+':1)';}).join('، ');}
  function onInput(event) {
   var target = event?.target;
+  var contrastField=!!target?.matches?.('[data-jb-color],[data-jb-color-alpha],[data-jb-color-value],[name$=\"[text_color]\"],[name$=\"[body_color]\"],[name$=\"[heading_color]\"],[name$=\"[background]\"],[name$=\"[gradient_start]\"],[name$=\"[background_type]\"]');
+  var replayAnimationField=/\[design\]\[(?:animation|animation_duration|animation_delay)\]$/.test(target?.name||'');
   if (target?.matches?.('[data-jb-color],[data-jb-color-alpha]')) {
    var colorGroup = target.closest('.jvb-color-field'), colorPicker = colorGroup?.querySelector('[data-jb-color]'), opacity = colorGroup?.querySelector('[data-jb-color-alpha]'), valueField = colorGroup?.querySelector('[data-jb-color-value]');
-   if (colorPicker && opacity && valueField) { var rgb = colorPicker.value.match(/[a-f0-9]{2}/ig).map(function (pair) { return parseInt(pair,16); }), alpha = Number(opacity.value)/100; valueField.value = alpha >= 1 ? colorPicker.value : 'rgba(' + rgb.join(',') + ',' + alpha.toFixed(2).replace(/0+$/,'').replace(/\\.$/,'') + ')'; }
+   if (target.matches('[data-jb-color]') && opacity && Number(opacity.value) <= 0) { opacity.value = '100'; var alphaOutput = colorGroup?.querySelector('output'); if (alphaOutput) alphaOutput.textContent = '100%'; }
+   if (colorPicker && opacity && valueField) { var rgb = colorPicker.value.match(/[a-f0-9]{2}/ig).map(function (pair) { return parseInt(pair,16); }), alpha = Number(opacity.value)/100; valueField.value = alpha >= 1 ? colorPicker.value : alpha <= 0 ? 'rgba(' + rgb.join(',') + ',0)' : 'rgba(' + rgb.join(',') + ',' + alpha.toFixed(2).replace(/0+$/,'').replace(/\.$/,'') + ')'; }
   }
-  if (target?.matches?.('[data-jb-spacing-value]')) { var spacingSet=target.closest('[data-jb-spacing-link]'),spacingPanel=target.closest('[data-jb-spacing-panel]'); if(spacingSet?.dataset.linked!=='false') (spacingPanel||spacingSet).querySelectorAll('[data-jb-spacing-value]').forEach(function(input){if(input!==target)input.value=target.value;}); }
+  if(contrastField)updateContrastWarning();
+  if (target?.matches?.('[data-jb-spacing-value]')) { var spacingSet=target.closest('[data-jb-spacing-link]'),spacingPanel=target.closest('[data-jb-spacing-panel]'); if(spacingSet && spacingSet.dataset.linked !== 'false') (spacingPanel||spacingSet).querySelectorAll('[data-jb-spacing-value]').forEach(function(input){if(input!==target)input.value=target.value;}); }
+  if (target?.matches?.('[name$="[border_style]"]')) {
+   var previousBorderStyle = target.dataset.jbPreviousBorderStyle || 'none';
+   if (previousBorderStyle === 'none' && ['solid','dashed','dotted'].includes(target.value)) {
+    var borderWidthField = form.querySelector('[name$="[border_width]"]'), borderColorField = form.querySelector('[name$="[border_color]"]');
+    if (borderWidthField && Number(borderWidthField.value) === 0) borderWidthField.value = '1';
+    if (borderColorField && !borderColorField.value) {
+     borderColorField.value = '#d1d5db';
+     var borderColorGroup = borderColorField.closest('.jvb-color-field'), borderColorPicker = borderColorGroup?.querySelector('[data-jb-color]'), borderColorAlpha = borderColorGroup?.querySelector('[data-jb-color-alpha]');
+     if (borderColorPicker) borderColorPicker.value = '#d1d5db';
+     if (borderColorAlpha) borderColorAlpha.value = '100';
+    }
+   }
+   target.dataset.jbPreviousBorderStyle = target.value;
+  }
   if (target?.matches?.('[data-jb-range]')) {
    var cornerSet = event.target.closest('[data-jb-corners]');
-   if (cornerSet?.dataset.linked !== 'false') cornerSet.querySelectorAll('[data-jb-range]').forEach(function (input) { if (input !== event.target) input.value = event.target.value; });
+   if (cornerSet && cornerSet.dataset.linked !== 'false') cornerSet.querySelectorAll('[data-jb-range]').forEach(function (input) {
+    if (input !== event.target) input.value = event.target.value;
+    var output = input.closest('label,fieldset')?.querySelector('output');
+    if (output) output.textContent = input.value + (input.dataset.jbUnit || 'px');
+   });
   }
-  updateInspectorControls();
+  var fastControl=!!target?.matches?.('[data-jb-color],[data-jb-color-alpha],[data-jb-color-value],[data-jb-range],input[type="color"],input[type="number"],[data-jluxe-bvc-bg-value]');
+  if(target?.matches?.('[data-jb-range],[data-jb-color-alpha]')){var ownOutput=target.closest('label,fieldset')?.querySelector('output');if(ownOutput)ownOutput.textContent=target.value+(target.dataset.jbUnit||(target.hasAttribute('data-jb-color-alpha')?'%':''));}
   pendingLabel = 'ویرایش تنظیمات المان';
   inspectorDirty = true;
-  var before = T.find(state,inspectorId); before = before ? T.copy(before.node) : null;
-  if (readInspector()) { updateStatus(); renderLayers(); if (inspectorPreviewMode === 'reload') schedulePreview(); }
-  win.clearTimeout(inputTimer);
-  inputTimer = win.setTimeout(function () { record(); renderLayers(); }, 300);
+  var textInput = !!target?.matches?.('input[type="text"],input[type="url"],input[type="search"],textarea');
+  if (!textInput && !fastControl) updateInspectorControls();
+  win.clearTimeout(inspectorReadTimer); win.clearTimeout(inspectorHistoryTimer);
+  if (textInput) {
+   win.clearTimeout(previewTimer);
+   inspectorReadTimer = win.setTimeout(function () {
+    if (readInspector() && inspectorPreviewMode === 'reload') schedulePreview(1200);
+   },180);
+   inspectorHistoryTimer = win.setTimeout(function () {
+    if (inspectorDirty) { if (readInspector() && inspectorPreviewMode === 'reload') schedulePreview(1200); }
+    updateInspectorControls(); updateContrastWarning(); record(); updateStatus(); renderLayers();
+   },500);
+   return;
+  }
+  if(fastControl){
+   if(inspectorPaintFrame)win.cancelAnimationFrame(inspectorPaintFrame);
+   inspectorPaintFrame=win.requestAnimationFrame(function(){inspectorPaintFrame=0;var changed=readInspector();if(changed&&replayAnimationField)replaySelectedAnimation();if(changed&&inspectorPreviewMode==='reload')schedulePreview();});
+   inspectorHistoryTimer=win.setTimeout(function(){updateContrastWarning();record();updateStatus();},400);return;
+  }
+  var inspectorChanged=readInspector();
+  if (inspectorChanged) { updateStatus(); renderLayers(); if(replayAnimationField)replaySelectedAnimation(); if (inspectorPreviewMode === 'reload') schedulePreview(); }
+  inspectorHistoryTimer = win.setTimeout(function () { updateContrastWarning(); record(); renderLayers(); updateStatus(); },300);
  }
  function formatRichText(command, textarea) {
   var start=textarea.selectionStart,end=textarea.selectionEnd,selectedText=textarea.value.slice(start,end)||'متن',before=textarea.value.slice(0,start),after=textarea.value.slice(end),open='',close='';
@@ -365,8 +586,47 @@
   else if(command==='list'){open='<ul>\n<li>';close='</li>\n</ul>';}
   textarea.value=before+open+selectedText+close+after;textarea.focus();textarea.setSelectionRange(start+open.length,start+open.length+selectedText.length);textarea.dispatchEvent(new win.Event('input',{bubbles:true}));
  }
+ var iconDialog=null,iconTarget=null,iconSearch='',iconCategory='all';
+ function styleIconSvg(svg,icon){if(icon?.render==='line'){svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.65');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');}else svg.setAttribute('fill','currentColor');}
+ function syncIconFieldPreviews(scope){(scope||form).querySelectorAll('[data-jb-icon-value]').forEach(function(hidden){var wrap=hidden.closest('.jvb-icon-picker-field'),preview=wrap?.querySelector('[data-jb-icon-preview]'),caption=wrap?.querySelector('[data-jb-icon-label]'),fallback=wrap?.querySelector('[data-jb-icon-fallback]'),icon=config.icons?.[hidden.value];if(fallback)fallback.value=hidden.value;if(preview){preview.replaceChildren();if(icon){var svg=doc.createElementNS('http://www.w3.org/2000/svg','svg'),path=doc.createElementNS('http://www.w3.org/2000/svg','path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');styleIconSvg(svg,icon);path.setAttribute('d',icon.d);svg.appendChild(path);preview.appendChild(svg);}}if(caption)caption.textContent=icon?(icon.label+' · '+icon.key):(hidden.value==='none'?'بدون آیکون':'انتخاب نشده');});}
+ function ensureIconDialog(){
+  if(iconDialog)return iconDialog;iconDialog=doc.createElement('section');iconDialog.className='jb-icon-dialog';iconDialog.hidden=true;iconDialog.setAttribute('role','dialog');iconDialog.setAttribute('aria-modal','true');iconDialog.setAttribute('aria-label','انتخاب آیکون');
+  var heading=doc.createElement('h2');heading.textContent='انتخاب آیکون';iconDialog.appendChild(heading);
+  var search=doc.createElement('input');search.type='search';search.placeholder='جست‌وجوی آیکون';search.setAttribute('aria-label','جست‌وجوی آیکون');search.dataset.jbIconSearch='';iconDialog.appendChild(search);
+  var category=doc.createElement('select');category.setAttribute('aria-label','دسته‌بندی آیکون');category.dataset.jbIconCategory='';[['all','همهٔ دسته‌ها']].concat(Array.from(new Set(Object.values(config.icons||{}).map(function(item){return item.category;}))).map(function(name){return[name,name];})).forEach(function(pair){var option=doc.createElement('option');option.value=pair[0];option.textContent=pair[1];category.appendChild(option);});iconDialog.appendChild(category);
+  var grid=doc.createElement('div');grid.className='jb-icon-grid';grid.setAttribute('role','listbox');grid.setAttribute('aria-label','آیکون‌ها');iconDialog.appendChild(grid);
+  var close=button('بستن',{'data-jb-icon-close':'','aria-label':'بستن انتخاب آیکون'});iconDialog.appendChild(close);root.appendChild(iconDialog);
+  search.addEventListener('input',function(){iconSearch=search.value.trim().toLocaleLowerCase();renderIconGrid();});category.addEventListener('change',function(){iconCategory=category.value;renderIconGrid();});
+  iconDialog.addEventListener('keydown',function(event){if(event.key==='Escape'){event.preventDefault();closeIconDialog();return;}if(event.key==='Tab'){var focusable=Array.from(iconDialog.querySelectorAll('input,select,button:not([disabled])'));if(focusable.length){var first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&doc.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&doc.activeElement===last){event.preventDefault();first.focus();}}return;}if(['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(event.key)){var items=Array.from(grid.querySelectorAll('button')),at=items.indexOf(doc.activeElement);if(at>=0){event.preventDefault();items[(at+(event.key==='ArrowLeft'||event.key==='ArrowUp'?-1:1)+items.length)%items.length]?.focus();}}});return iconDialog;
+ }
+ function renderIconGrid(){if(!iconDialog)return;var grid=iconDialog.querySelector('.jb-icon-grid');grid.replaceChildren();var list=Object.values(config.icons||{}).filter(function(icon){return(iconCategory==='all'||icon.category===iconCategory)&&(!iconSearch||(icon.label+' '+icon.key+' '+icon.category).toLocaleLowerCase().includes(iconSearch));});if(iconTarget?.dataset.allowNone==='1'){var none=button('بدون آیکون',{'data-jb-icon-choice':'none','role':'option','aria-label':'بدون آیکون'});grid.appendChild(none);}list.forEach(function(icon){var item=button('',{'data-jb-icon-choice':icon.key,'role':'option','aria-label':icon.label+' ('+icon.key+')'});var svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');styleIconSvg(svg,icon);var path=doc.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',icon.d);svg.appendChild(path);item.appendChild(svg);var label=doc.createElement('span');label.textContent=icon.label;item.appendChild(label);grid.appendChild(item);});if(!list.length&&iconTarget?.dataset.allowNone!=='1'){var empty=doc.createElement('p');empty.textContent='آیکونی پیدا نشد.';grid.appendChild(empty);}}
+ win.jluxeBuilder2SyncIconFieldPreviews=syncIconFieldPreviews;
+ function openIconDialog(trigger){iconTarget=trigger.closest('.jvb-icon-picker-field');if(!iconTarget)return;var dialog=ensureIconDialog(),search=dialog.querySelector('[data-jb-icon-search]'),category=dialog.querySelector('[data-jb-icon-category]');iconSearch='';iconCategory='all';search.value='';category.value='all';renderIconGrid();dialog.hidden=false;search.focus();}
+ function closeIconDialog(){if(!iconDialog)return;iconDialog.hidden=true;iconTarget?.querySelector('[data-jb-icon-picker]')?.focus();iconTarget=null;}
  root.addEventListener('click', function (event) {
   var el = event.target.closest('button'); if (!el) return;
+  if(el.dataset.jbTemplateInsert){var template=(config.savedBlocks||[]).find(function(item){return item.id===el.dataset.jbTemplateInsert;});if(!template?.node)return;var clone=T.copy(template.node);(function rekey(node){if(!node||typeof node!=='object')return;if(Array.isArray(node)){node.forEach(rekey);return;}node.id=T.uid();if(Array.isArray(node.children))node.children.forEach(rekey);})(clone);if(transaction(function(){T.insert(state,clone,selected);}))select(clone.id,true);return;}
+  if(el.dataset.jbTemplateDelete){if(!win.confirm('این الگو حذف شود؟'))return;api('delete-template',T.copy(state),{template_id:el.dataset.jbTemplateDelete}).then(function(result){config.savedBlocks=result.templates||[];renderSavedTemplates();}).catch(function(error){message(error.message,true);});return;}
+  if(el.dataset.jbAction==='save-template'){var found=T.find(state,selected),title=win.prompt('نام الگوی ذخیره‌شده را وارد کنید:','الگوی من');if(!found||!title||!title.trim())return;api('save-template',{sections:[T.copy(found.node)]},{title:title.trim()}).then(function(result){config.savedBlocks=result.templates||[];renderSavedTemplates();message('الگو ذخیره شد.');}).catch(function(error){message(error.message,true);});return;}
+
+  if(el.hasAttribute('data-jb-icon-picker')){openIconDialog(el);return;}
+  if(el.hasAttribute('data-jb-icon-close')){closeIconDialog();return;}
+  if(el.dataset.jbIconChoice&&iconTarget){var choice=el.dataset.jbIconChoice,icon=config.icons?.[choice];if(choice!=='none'&&!icon)return;var hidden=iconTarget.querySelector('[data-jb-icon-value]'),fallback=iconTarget.querySelector('[data-jb-icon-fallback]'),preview=iconTarget.querySelector('[data-jb-icon-preview]'),caption=iconTarget.querySelector('[data-jb-icon-label]');if(fallback){fallback.value=choice;fallback.disabled=true;}if(hidden){hidden.disabled=false;hidden.value=choice;hidden.dispatchEvent(new win.Event('input',{bubbles:true}));hidden.dispatchEvent(new win.Event('change',{bubbles:true}));}if(preview){preview.replaceChildren();if(icon){var selectedSvg=doc.createElementNS('http://www.w3.org/2000/svg','svg'),selectedPath=doc.createElementNS('http://www.w3.org/2000/svg','path');selectedSvg.setAttribute('viewBox','0 0 24 24');selectedSvg.setAttribute('aria-hidden','true');styleIconSvg(selectedSvg,icon);selectedPath.setAttribute('d',icon.d);selectedSvg.appendChild(selectedPath);preview.appendChild(selectedSvg);}}if(caption)caption.textContent=icon?(icon.label+' · '+icon.key):'بدون آیکون';closeIconDialog();return;}
+
+  if (el.hasAttribute('data-jb-replay-animation')) { flush(); replaySelectedAnimation(); return; }
+  if (el.dataset.jbChromeSelect) { selectChrome(el.dataset.jbChromeSelect); return; }
+  if(el.dataset.jbDesignPreset){
+   if(!T.find(state,selected))return;var uniformSides=function(value){return{top:value,right:value,bottom:value,left:value};},roundCorners=function(value){return{top_left:value,top_right:value,bottom_right:value,bottom_left:value};},makeDesign=function(options){var padding=options.padding||24,mobile=options.mobile||16,text=options.text;return{surface_tone:options.tone,background_type:options.type,background:options.background,gradient_start:options.start,gradient_end:options.end,gradient_angle:options.angle||135,text_color:text,body_color:text,heading_color:options.heading,padding_desktop:uniformSides(padding),padding_tablet:uniformSides(Math.max(16,padding-4)),padding_mobile:uniformSides(mobile),radius_sides:roundCorners(options.radius),};};
+   var presets={'soft-minimal':{design:makeDesign({tone:'soft',type:'solid',background:'#f8fafc',start:'',end:'',text:'#1f2937',heading:'#0f172a',padding:24,mobile:16,radius:18}),shadow:'small'},'warm-editorial':{design:makeDesign({tone:'tinted',type:'gradient',background:'',start:'#fff7ed',end:'#ffedd5',angle:135,text:'#431407',heading:'#7c2d12',padding:28,mobile:18,radius:22}),shadow:'medium'},'midnight-glass':{design:makeDesign({tone:'glass',type:'solid',background:'rgba(15,23,42,0.78)',start:'',end:'',text:'#f8fafc',heading:'#ffffff',padding:28,mobile:18,radius:24}),shadow:'large'},'brand-card':{design:makeDesign({tone:'card',type:'solid',background:'#ffffff',start:'',end:'',text:'#334155',heading:'#7e0820',padding:24,mobile:16,radius:20}),shadow:'medium'},'soft-gradient':{design:makeDesign({tone:'tinted',type:'gradient',background:'',start:'#fdf2f8',end:'#eff6ff',angle:120,text:'#1f2937',heading:'#831843',padding:24,mobile:16,radius:24}),shadow:'small'}}[el.dataset.jbDesignPreset];if(!presets)return;flush();pendingLabel='اعمال پیش‌تنظیم استایل';if(transaction(function(){var current=T.find(state,selected);if(!current)throw new Error('المان دیگر در دسترس نیست.');current.node.design=Object.assign({},current.node.design||{},presets.design);current.node.section_shadow=presets.shadow;current.node.design_enabled=true;},'patch'))inspect(selected,true);return;
+  }
+
+  if (el.dataset.jbChromeClear) {
+   var clearPath=JSON.parse(el.dataset.jbChromeClear),clearFields=Array.from(chromeForm.querySelectorAll('[data-jb-chrome-path]')).filter(function(field){return equal(JSON.parse(field.dataset.jbChromePath),clearPath);}),clearField=clearFields.find(function(field){return field.type==='text';}),clearPicker=clearFields.find(function(field){return field.type==='color';});
+   if(clearPicker)clearPicker.value='#ffffff';
+   if(clearField){clearField.value='';clearField.dispatchEvent(new win.Event('input',{bubbles:true}));}
+   return;
+  }
+  if (el.dataset.jbChromeArray) { var arrayPath=JSON.parse(el.dataset.jbChromeArray),arrayValue=pathValue(chromeState,arrayPath),arrayIndex=Number(el.dataset.index),arrayAction=el.dataset.action;if(!Array.isArray(arrayValue))return;if(arrayAction==='add'){var prototype=arrayValue.length?arrayValue[arrayValue.length-1]:defaultChromeArrayItem(arrayPath,arrayValue),newArrayItem=JSON.parse(JSON.stringify(prototype));if(arrayPath.join('.')==='header_nav.items'&&newArrayItem&&typeof newArrayItem==='object')newArrayItem.id=uniqueChromeMenuId(arrayValue);arrayValue.push(newArrayItem);}else if(arrayAction==='2'){arrayValue.splice(arrayIndex,1);}else if(arrayAction==='0'&&arrayIndex>0){arrayValue.splice(arrayIndex-1,0,arrayValue.splice(arrayIndex,1)[0]);}else if(arrayAction==='1'&&arrayIndex<arrayValue.length-1){arrayValue.splice(arrayIndex+1,0,arrayValue.splice(arrayIndex,1)[0]);}generation++;pendingLabel='ویرایش فهرست '+selectedChrome;record();renderChromeInspector();updateStatus();schedulePreview();return;}
   if(el.dataset.jbRichtextCommand){var editor=el.closest('.jvb-richtext-field')?.querySelector('[data-jb-richtext]');if(editor)formatRichText(el.dataset.jbRichtextCommand,editor);return;}
   if (el.dataset.jbHistoryIndex !== undefined) {
    flush(); var target = Number(el.dataset.jbHistoryIndex);
@@ -378,15 +638,19 @@
   if (el.dataset.jbStyleAction) {
    flush(); var current = T.find(state, selected); if (!current) return;
    if (el.dataset.jbStyleAction === 'copy') { copiedStyle = copyVisualStyle(current.node); updateInspectorControls(); message('استایل کپی شد.'); return; }
-   if (el.dataset.jbStyleAction === 'paste' && copiedStyle) { pendingLabel = 'چسباندن استایل'; if (transaction(function () { pasteVisualStyle(T.find(state, selected).node, copiedStyle); })) select(selected, true); return; }
+   if (el.dataset.jbStyleAction === 'paste' && copiedStyle) { pendingLabel = 'چسباندن استایل'; if (transaction(function () { pasteVisualStyle(T.find(state, selected).node, copiedStyle); })) select(selected, true, false, true); return; }
   }
   if (el.hasAttribute('data-jb-reset-design')) {
    flush(); if (!T.find(state, selected)) return;
    if (win.confirm('تمام استایل‌های این المان به حالت پیش‌فرض بازگردند؟')) {
     pendingLabel = 'بازنشانی استایل المان';
-    if (transaction(function () { var node = T.find(state, selected).node; node.design = {}; node.design_enabled = false; node.section_shadow = 'default'; ['font_size','font_size_mobile','font_weight','line_height','title_color','subtitle_color','decoration','button_style','button_size','button_background','button_color','button_radius','button_align','button_icon','text_color','max_width','text_align','min_height','horizontal_align'].forEach(function (key) { delete node[key]; }); })) select(selected, true);
+    if (transaction(function () { var node = T.find(state, selected).node; node.design = {}; node.design_enabled = false; node.section_shadow = 'default'; ['font_size','font_size_mobile','font_weight','line_height','title_color','subtitle_color','decoration','button_style','button_size','button_background','button_color','button_radius','button_align','button_icon','text_color','max_width','text_align','min_height','horizontal_align'].forEach(function (key) { delete node[key]; }); })) select(selected, true, false, true);
    }
    return;
+  }
+  if (el.hasAttribute('data-jb-background-clear')) {
+   var clearedId=form.querySelector('[data-jb-background-id]'),clearedUrl=form.querySelector('[data-jb-background-url]'),clearedThumb=form.querySelector('[data-jb-background-thumb]'),backgroundType=form.querySelector('[name$="[background_type]"]');
+   if(clearedId)clearedId.value='0';if(clearedUrl)clearedUrl.value='';if(clearedThumb){clearedThumb.hidden=true;clearedThumb.removeAttribute('src');}if(backgroundType)backgroundType.value='solid';onInput();return;
   }
   if (el.hasAttribute('data-jb-background-media')) {
    if (!win.wp?.media) { message('کتابخانه رسانه در دسترس نیست؛ صفحه را تازه کنید.', true); return; }
@@ -405,7 +669,7 @@
   if (el.dataset.jbToggle) {
    pendingLabel = 'تغییر نمایش المان';
    transaction(function () { var node = T.find(state, el.dataset.jbToggle).node; node.enabled = node.enabled === false || node.enabled === '0'; });
-   if (selected === el.dataset.jbToggle) inspect(selected); return;
+   if (selected === el.dataset.jbToggle) inspect(selected,true); return;
   }
   if (el.dataset.jbTab) { flush(); tab(el.dataset.jbTab); return; }
   if (el.dataset.jbSelect) { select(el.dataset.jbSelect, true, true); return; }
@@ -435,12 +699,14 @@
    if (!config.liveHomepage || !Array.isArray(config.liveHomepage.sections)) { message('چیدمان فعال سایت در دسترس نیست.', true); return; }
    if (!win.confirm('چیدمان فعلی منتشرشده در سایت جایگزین پیش‌نویس شود؟')) return;
    pendingLabel = 'همگام‌سازی از نسخهٔ فعال سایت';
-   if (transaction(function () { state = T.normalize(config.liveHomepage); })) { select(null, false); tab('layers'); message('نسخهٔ فعال سایت در پیش‌نویس بارگذاری شد.'); }
+   if (transaction(function () { state = T.normalize(config.liveHomepage); chromeState = T.copy(config.liveChrome || chromeState); })) { renderChromeInspector(); select(null, false); tab('chrome'); message('نسخهٔ فعال صفحه و بخش‌های Chrome در پیش‌نویس بارگذاری شد.'); }
    return;
   }
   if (action === 'root') { select(null, false); tab('library'); message('انتخاب پاک شد — المان بعدی به انتهای صفحه اضافه می‌شود.'); return; }
   flush(); var found = T.find(state, selected); if (!found) { message('ابتدا یک المان انتخاب کنید.', true); return; }
   if (action === 'parent') { select(found.parent?.id || null, true); return; }
+  if (action === 'up' && found.index === 0) return;
+  if (action === 'down' && found.index >= found.list.length - 1) return;
   if (action === 'remove' && !win.confirm('این المان و فرزندانش از پیش‌نویس حذف شوند؟ با واگرد قابل بازیابی است.')) return;
   var nextSelected = selected;
   if (transaction(function () {
@@ -449,13 +715,13 @@
    if (action === 'move') T.move(state, selected, root.querySelector('[data-jb-destination]').value || null);
    if (action === 'up' && found.index > 0) T.move(state, selected, found.parent?.id, found.list[found.index - 1].id);
    if (action === 'down' && found.index < found.list.length - 1) T.move(state, found.list[found.index + 1].id, found.parent?.id, selected);
-  })) select(nextSelected, true);
+  })) select(nextSelected, action !== 'move', false, action === 'move' || action === 'up' || action === 'down');
  });
  root.querySelector('[data-jb-search]').addEventListener('input', function (event) { renderLibrary(event.target.value.trim()); });
  desktopWidth?.addEventListener('change',updateScale); zoomSelect?.addEventListener('change',updateScale); installScaleObserver();
  form.addEventListener('submit', function (event) { event.preventDefault(); });
+ form.addEventListener('focusin', function (event) { if (event.target?.matches?.('[name$="[border_style]"]')) event.target.dataset.jbPreviousBorderStyle = event.target.value; });
  form.addEventListener('input', onInput); form.addEventListener('change', onInput);
- if (win.jQuery) win.jQuery(form).on('input change', onInput);
  // Repeater add/remove and media selection now dispatch native change in theme-settings-admin.js.
  root.addEventListener('dragstart', function (event) {
   var layer = event.target.closest('[data-node-id]'), addButton = event.target.closest('[data-jb-add]');
@@ -477,20 +743,31 @@
   var file = event.target.files[0]; if (!file) return;
   try {
    if (file.size > 1048576) throw new Error('حداکثر حجم چیدمان یک مگابایت است.');
-   var value = JSON.parse(await file.text()); value = T.normalize(value); T.validate(value, types);
-   var result = await api('validate', value);
-   if (!win.confirm('چیدمان واردشده جایگزین پیش‌نویس داخل ویرایشگر شود؟ سایت تا انتشار تغییر نمی‌کند.')) return;
-   transaction(function () { state = result.homepage; }); select(null, false); tab('layers');
+   var value = JSON.parse(await file.text()); var importedChrome = value.chrome && typeof value.chrome === 'object' ? value.chrome : chromeState; value = T.normalize(value.homepage || value); T.validate(value, types);
+   var result = await api('validate', {homepage:value,chrome:importedChrome});
+   if (!win.confirm('چیدمان صفحه و Chrome واردشده جایگزین پیش‌نویس شوند؟ سایت تا انتشار تغییر نمی‌کند.')) return;
+   transaction(function () { state = result.homepage; chromeState = result.chrome || importedChrome; }); renderChromeInspector(); select(null, false); tab('chrome');
   } catch (error) { message(error.message, true); }
   finally { event.target.value = ''; }
  });
  win.addEventListener('message', function (event) {
   if (event.source !== frame.contentWindow || event.origin !== config.previewOrigin || event.data?.source !== 'jluxe-builder-preview') return;
+  if (event.data.type === 'select-chrome') {
+   if (typeof event.data.section === 'string' && ['announcement_bar','header','header_nav','footer'].includes(event.data.section)) { expandSidebar(); selectChrome(event.data.section); message('بخش سراسری برای ویرایش انتخاب شد.'); }
+   return;
+  }
+  if (event.data.type === 'canvas-notice') {
+   if (typeof event.data.message === 'string' && event.data.message.trim()) {
+    message(event.data.message);
+    previewStatus.textContent = event.data.message;
+   }
+   return;
+  }
   if (event.data.type === 'resize') {
    flush(); var target = T.find(state,event.data.id), ratios=event.data.ratios;
    if (!target || target.node.type!=='container' || !Array.isArray(ratios) || ratios.length!==Number(target.node.columns || 2) || ratios.some(function(value){return typeof value!=='number' || !Number.isFinite(value) || value<1 || value>100;})) return;
    pendingLabel='تغییر عرض ستون‌ها روی بوم';
-   if(transaction(function(){target.node.column_ratios=ratios.join(',');},'patch')) { if(selected===target.node.id)inspect(selected); }
+   if(transaction(function(){target.node.column_ratios=ratios.join(',');},'patch')) { if(selected===target.node.id)inspect(selected,true); }
    return;
   }
   if (event.data.type === 'drop') {
@@ -515,7 +792,7 @@
    return;
   }
   if (event.data.type === 'inline-edit') {
-   var inlineTarget=T.find(state,event.data.id), fieldMap={heading:['title'],text:['title','content'],button:['title'],cta:['title','content','button_label']};
+   var inlineTarget=T.find(state,event.data.id), fieldMap={heading:['title','eyebrow','subtitle'],text:['title','content'],button:['title'],cta:['title','content','button_label']};
    if(!inlineTarget || !fieldMap[inlineTarget.node.type]?.includes(event.data.field) || typeof event.data.value!=='string' || event.data.value.length>5000) return;
    var fieldLabel={title:'عنوان',content:'توضیح',button_label:'متن دکمه'}[event.data.field] || 'متن';
    pendingLabel='ویرایش درجا: '+fieldLabel;
@@ -531,9 +808,9 @@
    if(actionName==='parent'){select(contextNode.parent?.id||null,true);return;}
    if(actionName==='duplicate'){var duplicateId=null;if(transaction(function(){duplicateId=T.duplicate(state,event.data.id);}))select(duplicateId,false);return;}
    if(actionName==='up'||actionName==='down'){var neighbor=contextNode.list[contextNode.index+(actionName==='up'?-1:1)];if(neighbor&&transaction(function(){if(actionName==='up')T.move(state,event.data.id,contextNode.parent?.id,neighbor.id);else T.move(state,neighbor.id,contextNode.parent?.id,event.data.id);}))select(event.data.id,false);return;}
-   if(actionName==='toggle'){if(transaction(function(){var current=T.find(state,event.data.id);if(!current)throw new Error('المان دیگر در دسترس نیست.');current.node.enabled=!(current.node.enabled===false||current.node.enabled==='0');})&&selected===event.data.id)inspect(selected);return;}
+   if(actionName==='toggle'){if(transaction(function(){var current=T.find(state,event.data.id);if(!current)throw new Error('المان دیگر در دسترس نیست.');current.node.enabled=(current.node.enabled===false||current.node.enabled==='0');})&&selected===event.data.id)inspect(selected,true);return;}
    if(actionName==='copy-style'){copiedStyle=copyVisualStyle(contextNode.node);updateInspectorControls();message('استایل کپی شد.');return;}
-   if(actionName==='paste-style'&&copiedStyle){if(transaction(function(){var current=T.find(state,event.data.id);if(!current)throw new Error('المان دیگر در دسترس نیست.');pasteVisualStyle(current.node,copiedStyle);}))select(event.data.id,true);return;}
+   if(actionName==='paste-style'&&copiedStyle){if(transaction(function(){var current=T.find(state,event.data.id);if(!current)throw new Error('المان دیگر در دسترس نیست.');pasteVisualStyle(current.node,copiedStyle);}))select(event.data.id,true,false,true);return;}
    if(actionName==='remove'){if(!win.confirm('این المان و فرزندانش حذف شوند؟'))return;var parentId=contextNode.parent?.id||null;if(transaction(function(){var current=T.find(state,event.data.id);if(!current)throw new Error('المان دیگر در دسترس نیست.');current.list.splice(current.index,1);}))select(parentId,false);return;}
   }
   if (event.data.type === 'selected-position') {
@@ -549,6 +826,9 @@
    if (selected && Array.isArray(event.data.nodes) && !event.data.nodes.includes(selected)) previewStatus.textContent = 'المان در سند اضافه شده ولی در خروجی پیش‌نمایش پیدا نشد؛ چیدمان را ذخیره و پاسخ پیش‌نمایش/کش را بررسی کنید.';
    sendSelection(false); }
  });
+ doc.addEventListener('click', function (event) {
+  if (quickLinks?.open && !quickLinks.contains(event.target)) quickLinks.open = false;
+ });
  doc.addEventListener('keydown', function (event) {
   if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'h') { event.preventDefault(); root.querySelector('[data-jb-toggle-sidebar]').click(); return; }
   if (!(event.ctrlKey || event.metaKey)) return;
@@ -557,6 +837,6 @@
   if (event.key.toLowerCase() === 'z') { event.preventDefault(); undo(event.shiftKey ? 1 : -1); }
  });
  win.addEventListener('beforeunload', function (event) { if (!state) return; readInspector(); if (serialize() !== saved) { event.preventDefault(); event.returnValue = ''; } });
- try { state = T.normalize(config.homepage); T.validate(state, types); saved = serialize(); record(); renderLibrary(''); renderPresets(); renderLayers(); inspect(null); updateStatus(); schedulePreview(); }
+ try { state = T.normalize(config.homepage); chromeState = config.chrome || {}; T.validate(state, types); saved = serialize(); record(); renderLibrary(''); renderSavedTemplates(); renderPresets(); renderLayers(); renderChromeInspector(); inspect(null); updateStatus(); schedulePreview(); }
  catch (error) { message('بارگذاری چیدمان متوقف شد: ' + error.message + ' داده‌های ذخیره‌شده تغییر نکردند.', true); }
 })(window, document);

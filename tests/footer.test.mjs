@@ -78,6 +78,16 @@ function dom(markup, footer = {}) {
   return win;
 }
 
+async function renderAt(iso) {
+  const NativeDate = globalThis.Date;
+  class FixedDate extends NativeDate {
+    constructor(...args) { super(...(args.length ? args : [iso])); }
+    static now() { return new NativeDate(iso).getTime(); }
+  }
+  globalThis.Date = FixedDate;
+  try { await render(); } finally { globalThis.Date = NativeDate; }
+}
+
 async function render() {
   const { default: Footer } = await import(
     `../src/islands/Footer.js?case=${Math.random()}`
@@ -159,7 +169,7 @@ test("R305 footer displays the requested brand, phone hours, and ordered support
     phone_secondary: "09362420232",
   };
   win.JLuxeThemeSettings.social = {};
-  await render();
+  await renderAt("2026-06-15T12:00:00Z");
 
   const columns = document.querySelector('[data-jluxe-footer-slot="columns"]');
   assert.equal(
@@ -280,7 +290,7 @@ test("R192 configured footer copy, optional features, phone links, and touch/foc
     phone: "021-12345678",
     phone_secondary: "۰۹۱۲۱۲۳۴۵۶۷",
   };
-  await render();
+  await renderAt("2026-06-15T12:00:00Z");
 
   const columns = document.querySelector('[data-jluxe-footer-slot="columns"]');
   assert.match(

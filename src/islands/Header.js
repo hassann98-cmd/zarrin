@@ -304,7 +304,7 @@ function J() {
       typeof (s == null ? void 0 : s.search_placeholder) === "string" &&
       s.search_placeholder.trim()
         ? s.search_placeholder.trim()
-        : "جستجو در فروشگاه";
+        : "دنبال چی می‌گردی؟";
   function S(a, k) {
     return a && k ? "" : a ? "hidden md:inline-flex" : k ? "md:hidden" : "";
   }
@@ -337,7 +337,7 @@ function J() {
                     onFocus: () => { d(!0); loadRecentSearches(); },
                     onBlur: () => d(!1),
                     placeholder: searchPlaceholder,
-                    "aria-label": "جستجو در فروشگاه",
+                    "aria-label": "دنبال چی می‌گردی؟",
                     enterKeyHint: "search",
                     "data-dialog-initial-focus": "",
                     className:
@@ -416,11 +416,13 @@ function J() {
                 requestCartDrawerOpen(window);
               },
               children: [
-                e.jsx("span", {
-                  className:
-                    "flex size-5 items-center justify-center rounded-full bg-primary text-caption font-bold text-primary-foreground",
-                  children: r.toLocaleString("fa-IR"),
-                }),
+                r > 0
+                  ? e.jsx("span", {
+                      className:
+                        "flex size-5 items-center justify-center rounded-full bg-primary text-caption font-bold text-primary-foreground",
+                      children: r.toLocaleString("fa-IR"),
+                    })
+                  : null,
                 e.jsx("span", {
                   className: "hidden text-button md:inline",
                   children: "سبد خرید",
@@ -449,7 +451,7 @@ function MobileSearch() {
       typeof (headerSettings == null ? void 0 : headerSettings.search_placeholder) ===
         "string" && headerSettings.search_placeholder.trim()
         ? headerSettings.search_placeholder.trim()
-        : "جستجو در فروشگاه";
+        : "دنبال چی می‌گردی؟";
   const { recentSearches, loadRecentSearches, saveRecentSearch, removeRecentSearch: removeRecent, clearRecentSearches } = useRecentSearches();
   const trendingSearches = Array.isArray(headerSettings?.trending_searches) ? headerSettings.trending_searches.filter((term) => typeof term === "string" && term.trim()).slice(0, 10) : [];
   const discoveryAvailable = hasSearchDiscovery(recentSearches, trendingSearches);
@@ -493,7 +495,7 @@ function MobileSearch() {
                 onFocus: () => { setFocused(!0); loadRecentSearches(); },
                 onBlur: () => setFocused(!1),
                 placeholder: searchPlaceholder,
-                "aria-label": "جستجو در فروشگاه",
+                "aria-label": "دنبال چی می‌گردی؟",
                 enterKeyHint: "search",
                 className:
                   "jluxe-header-search-field h-10 w-full rounded-2xl border border-transparent bg-muted ps-10 pe-3 text-small text-foreground placeholder:text-text-muted focus:border-primary focus:bg-surface focus:outline-none",

@@ -52,12 +52,29 @@ function jluxe_visual_builder_get_homepage(): array {
 	$settings = jluxe_get_theme_settings();
 	$live     = isset( $settings['homepage'] ) && is_array( $settings['homepage'] ) ? $settings['homepage'] : array();
 	$stored   = get_option( JLUXE_VISUAL_BUILDER_DRAFT_OPTION, null );
-
-	if ( ! is_array( $stored ) || ! isset( $stored['homepage'] ) || ! is_array( $stored['homepage'] ) ) {
-		return $live;
-	}
-
+	if ( ! is_array( $stored ) || ! isset( $stored['homepage'] ) || ! is_array( $stored['homepage'] ) ) { return $live; }
 	return jluxe_sanitize_homepage( $stored['homepage'], $live );
+}
+
+/** Return validated global chrome draft data, falling back to the live sections. */
+function jluxe_visual_builder_get_chrome(): array {
+	$settings = jluxe_get_theme_settings();
+	$live = array_intersect_key( $settings, array_flip( array( 'announcement_bar', 'header', 'header_nav', 'footer' ) ) );
+	$stored = get_option( JLUXE_VISUAL_BUILDER_DRAFT_OPTION, array() );
+	return jluxe_visual_builder_sanitize_chrome( is_array( $stored['chrome'] ?? null ) ? $stored['chrome'] : $live, $live );
+}
+
+/** Sanitize each global section through its established theme sanitizer. */
+function jluxe_visual_builder_sanitize_chrome( array $chrome, array $fallback = array() ): array {
+	$defaults = jluxe_theme_settings_defaults();
+	$clean = array();
+	$sanitizers = array( 'announcement_bar' => 'jluxe_sanitize_announcement_bar', 'header' => 'jluxe_sanitize_header', 'header_nav' => 'jluxe_sanitize_header_nav', 'footer' => 'jluxe_sanitize_footer' );
+	foreach ( $sanitizers as $section => $sanitizer ) {
+		$base = is_array( $fallback[ $section ] ?? null ) ? $fallback[ $section ] : $defaults[ $section ];
+		$posted = is_array( $chrome[ $section ] ?? null ) ? $chrome[ $section ] : $base;
+		$clean[ $section ] = $sanitizer( $posted, $defaults[ $section ] );
+	}
+	return $clean;
 }
 
 /** متادیتای ذخیره، بدون واردشدن به option اصلی تنظیمات. */
@@ -66,16 +83,10 @@ function jluxe_visual_builder_get_draft_metadata(): array {
 	return is_array( $stored ) ? $stored : array();
 }
 
-function jluxe_visual_builder_store_draft( array $homepage ): void {
-	update_option(
-		JLUXE_VISUAL_BUILDER_DRAFT_OPTION,
-		array(
-			'schema'     => 1,
-			'homepage'   => $homepage,
-			'updated_at' => current_time( 'mysql' ),
-		),
-		false
-	);
+function jluxe_visual_builder_store_draft( array $homepage, ?array $chrome = null ): void {
+	$existing = get_option( JLUXE_VISUAL_BUILDER_DRAFT_OPTION, array() );
+	$chrome = null === $chrome ? ( is_array( $existing['chrome'] ?? null ) ? $existing['chrome'] : jluxe_visual_builder_get_chrome() ) : $chrome;
+	update_option( JLUXE_VISUAL_BUILDER_DRAFT_OPTION, array( 'schema' => 2, 'homepage' => $homepage, 'chrome' => $chrome, 'updated_at' => current_time( 'mysql' ) ), false );
 }
 
 /** نوع پیش‌نمایش باید در صفحهٔ اصلی و با نشستِ معتبرِ مدیر باز شود. */
@@ -146,7 +157,7 @@ function jluxe_visual_builder_live_preview_transient_key( int $user_id = 0, stri
 }
 
 /** Keep just the newest short-lived snapshot for each manager. */
-function jluxe_visual_builder_store_live_preview( int $user_id, string $revision, array $homepage ): void {
+function jluxe_visual_builder_store_live_preview( int $user_id, string $revision, array $homepage, ?array $chrome = null ): void {
 	if ( $user_id < 1 || '' === $revision ) {
 		return;
 	}
@@ -157,14 +168,14 @@ function jluxe_visual_builder_store_live_preview( int $user_id, string $revision
 	}
 	set_transient(
 		jluxe_visual_builder_live_preview_transient_key( $user_id, $revision ),
-		array( 'revision' => $revision, 'homepage' => $homepage ),
+		array( 'revision' => $revision, 'homepage' => $homepage, 'chrome' => $chrome ?? jluxe_visual_builder_get_chrome() ),
 		15 * MINUTE_IN_SECONDS
 	);
 	update_user_meta( $user_id, $meta_key, $revision );
 }
 
-/** دریافتِ تنها دادهٔ مجاز برای preview؛ هیچ option عمومی در این مسیر نوشته نمی‌شود. */
-function jluxe_visual_builder_get_authorized_preview_homepage(): ?array {
+/** Private preview payload; no live option is written on this path. */
+function jluxe_visual_builder_get_authorized_preview_document(): ?array {
 	if ( ! jluxe_visual_builder_preview_request_is_authorized() ) {
 		return null;
 	}
@@ -188,7 +199,18 @@ function jluxe_visual_builder_get_authorized_preview_homepage(): ?array {
 		return null;
 	}
 
-	return $data['homepage'];
+	$defaults = jluxe_theme_settings_defaults();
+	$live = get_option( JLUXE_SETTINGS_OPTION, array() );
+	$live = is_array( $live ) ? jluxe_array_merge_deep( $defaults, $live ) : $defaults;
+	return array(
+		'homepage' => jluxe_sanitize_homepage( $data['homepage'], $live['homepage'] ?? array() ),
+		'chrome' => jluxe_visual_builder_sanitize_chrome( is_array( $data['chrome'] ?? null ) ? $data['chrome'] : array(), $live ),
+	);
+}
+
+function jluxe_visual_builder_get_authorized_preview_homepage(): ?array {
+	$document = jluxe_visual_builder_get_authorized_preview_document();
+	return is_array( $document ) ? $document['homepage'] : null;
 }
 
 /**
@@ -199,14 +221,12 @@ function jluxe_visual_builder_get_authorized_preview_homepage(): ?array {
  * جاری می‌بریم تا migration دادهٔ پیش‌نمایش روی option اصلی نوشته نشود.
  */
 function jluxe_visual_builder_filter_frontend_settings_for_preview( $settings ) {
-	$homepage = jluxe_visual_builder_get_authorized_preview_homepage();
-	if ( null === $homepage ) {
-		return $settings;
-	}
-
-	$settings            = is_array( $settings ) ? $settings : array();
-	$settings['homepage'] = $homepage;
-	$settings['version']  = JLUXE_SETTINGS_VERSION;
+	$document = jluxe_visual_builder_get_authorized_preview_document();
+	if ( null === $document ) { return $settings; }
+	$settings = is_array( $settings ) ? $settings : array();
+	$settings['homepage'] = $document['homepage'];
+	foreach ( $document['chrome'] as $section => $value ) { $settings[ $section ] = $value; }
+	$settings['version'] = JLUXE_SETTINGS_VERSION;
 	return $settings;
 }
 
@@ -236,7 +256,7 @@ function jluxe_visual_builder_section_group( string $type ): string {
 	if ( in_array( $type, array( 'hero', 'stories', 'banner', 'banner_two', 'banner_three', 'banner_slider', 'banner_collage', 'brand_marquee', 'brand_video_campaigns', 'promo_card', 'video_embed', 'promo_strip' ), true ) ) {
 		return 'بنر و رسانه';
 	}
-	if ( in_array( $type, array( 'product_grid', 'tabbed_products', 'countdown_deal', 'category_grid', 'category_showcase', 'brick_products', 'special_products', 'recommended_panels', 'trust', 'blog', 'product_spotlight', 'stats_counter', 'testimonials', 'faq_accordion' ), true ) ) {
+	if ( in_array( $type, array( 'product_grid', 'tabbed_products', 'countdown_deal', 'category_grid', 'category_showcase', 'brick_products', 'special_products', 'recommended_panels', 'trust', 'blog', 'product_spotlight', 'shoppable_image', 'stats_counter', 'testimonials', 'faq_accordion' ), true ) ) {
 		return 'محصول و دسته‌بندی';
 	}
 	return 'محتوای تکمیلی';
@@ -253,6 +273,7 @@ function jluxe_visual_builder_section_icon( string $type ): string {
 		'testimonials' => 'format-quote',
 		'promo_strip' => 'megaphone',
 		'product_spotlight' => 'products',
+		'shoppable_image' => 'location-alt',
 		'hero'               => 'format-image',
 		'stories'            => 'format-gallery',
 		'product_grid'       => 'grid-view',
