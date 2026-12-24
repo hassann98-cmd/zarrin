@@ -536,10 +536,10 @@ function jluxe_render_homepage_section_content( array $section ): void {
 				$child_schedule = jluxe_homepage_section_schedule_state( $child );
 				if ( ! $builder_preview && in_array( $child_schedule, array( 'upcoming', 'expired' ), true ) ) { continue; }
 				if ( ! empty( $child['enabled'] ) ) {
-					if ( $builder_preview && in_array( $child_schedule, array( 'upcoming', 'expired' ), true ) ) { echo '<div data-jvb-schedule="' . esc_attr( $child_schedule ) . '">'; } jluxe_render_homepage_section_frontend( $child ); if ( $builder_preview && in_array( $child_schedule, array( 'upcoming', 'expired' ), true ) ) { echo '<span class="jvb-schedule-badge">زمان‌بندی‌شده: ' . ( 'upcoming' === $child_schedule ? 'در انتظار شروع' : 'منقضی' ) . '</span></div>'; }
+					if ( $builder_preview && in_array( $child_schedule, array( 'upcoming', 'expired' ), true ) ) { echo '<div data-jvb-schedule="' . esc_attr( $child_schedule ) . '" style="position:relative">'; } jluxe_render_homepage_section_frontend( $child ); if ( $builder_preview && in_array( $child_schedule, array( 'upcoming', 'expired' ), true ) ) { echo '<span class="jvb-schedule-badge">زمان‌بندی‌شده: ' . ( 'upcoming' === $child_schedule ? 'در انتظار شروع' : 'منقضی' ) . '</span></div>'; }
 				} elseif ( $builder_preview ) {
 					$child_type = isset( $child['type'] ) ? sanitize_key( (string) $child['type'] ) : '';
-					if ( in_array( $child_schedule, array( 'upcoming', 'expired' ), true ) ) { echo '<div data-jvb-schedule="' . esc_attr( $child_schedule ) . '">'; } echo '<div class="jvb-node-preview" data-jvb-node="' . esc_attr( (string) ( $child['id'] ?? '' ) ) . '" data-jvb-type="' . esc_attr( $child_type ) . '">';
+					if ( in_array( $child_schedule, array( 'upcoming', 'expired' ), true ) ) { echo '<div data-jvb-schedule="' . esc_attr( $child_schedule ) . '" style="position:relative">'; } echo '<div class="jvb-node-preview" data-jvb-node="' . esc_attr( (string) ( $child['id'] ?? '' ) ) . '" data-jvb-type="' . esc_attr( $child_type ) . '">';
 					jluxe_visual_builder_render_preview_placeholder( $child, 'disabled' );
 					echo '</div>'; if ( in_array( $child_schedule, array( 'upcoming', 'expired' ), true ) ) { echo '<span class="jvb-schedule-badge">زمان‌بندی‌شده: ' . ( 'upcoming' === $child_schedule ? 'در انتظار شروع' : 'منقضی' ) . '</span></div>'; }
 				}

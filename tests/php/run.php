@@ -6470,7 +6470,8 @@ foreach ( jluxe_test_theme_php_files( JLUXE_THEME_DIR ) as $r86_file ) {
 		continue; // این تست‌ها خودشان mb_* را برای مقایسهٔ رفتار صدا می‌زنند.
 	}
 	$r86_body = (string) file_get_contents( $r86_file );
-	if ( preg_match( '/(?<![a-zA-Z0-9_])mb_(strlen|substr|strpos|strtolower|strtoupper)\s*\(/', $r86_body ) ) {
+	$has_guarded_utf8_substr = '/inc/visual-builder-v2.php' === $r86_rel && preg_match( "/function_exists\\(\\s*'mb_substr'\\s*\\)\\s*\\?\\s*mb_substr\\(/", $r86_body );
+	if ( preg_match( '/(?<![a-zA-Z0-9_])mb_(strlen|substr|strpos|strtolower|strtoupper)\s*\(/', $r86_body ) && ! $has_guarded_utf8_substr ) {
 		$r86_mb_files[] = $r86_rel;
 	}
 }

@@ -27,6 +27,7 @@ for (const [file, marker] of [
   ["tests/php/lint.php", "PHP_LINT_OK:"],
   ["tests/php/homepage-shadow.php", "HOMEPAGE_SHADOW_TESTS_PASSED:"],
   ["tests/php/homepage-builder-r144.php", "HOMEPAGE_BUILDER_R144_TESTS_PASSED:"],
+  ["tests/php/homepage-builder-r145.php", "HOMEPAGE_BUILDER_R145_TESTS_PASSED:"],
   ["tests/php/homepage-builder-r143.php", "HOMEPAGE_BUILDER_R143_TESTS_PASSED:"],
   ["tests/php/ai-regressions.php", "AI_REGRESSION_TESTS_PASSED:"],
   ["tests/php/invoice-product-resolution.php", "INVOICE_PRODUCT_RESOLUTION_TESTS_PASSED:"],

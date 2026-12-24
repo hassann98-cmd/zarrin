@@ -900,6 +900,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				case 'testimonials':
 				case 'promo_strip':
 				case 'product_spotlight':
+				case 'shoppable_image':
 					jluxe_render_builder_block_admin_fields( $name, $section, $type );
 					break;
 
@@ -1038,7 +1039,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				jluxe_hb_field_checkbox( $name . '[design]', 'hide_desktop', 'پنهان در دسکتاپ', ! empty( $design['hide_desktop'] ) );
 				jluxe_hb_field_checkbox( $name . '[design]', 'hide_tablet', 'پنهان در تبلت', ! empty( $design['hide_tablet'] ) );
 				jluxe_hb_field_checkbox( $name . '[design]', 'hide_mobile', 'پنهان در موبایل', ! empty( $design['hide_mobile'] ) );
-				echo '<fieldset class="jvb-schedule-fields"><legend>زمان‌بندی خودکار نمایش (اختیاری)</legend>'; foreach ( array( 'schedule_start' => 'شروع نمایش', 'schedule_end' => 'پایان نمایش' ) as $schedule_key => $schedule_label ) { $schedule_value = (string) ( $design[ $schedule_key ] ?? '' ); printf( '<label>%s <input type="datetime-local" name="%s[design][%s]" value="%s" /></label>', esc_html( $schedule_label ), esc_attr( $name ), esc_attr( $schedule_key ), esc_attr( $schedule_value ) ); if ( $schedule_value && function_exists( 'jluxe_gregorian_timestamp_to_jalali_string' ) ) { $schedule_time = strtotime( $schedule_value ); if ( $schedule_time ) { echo '<small>' . esc_html( jluxe_gregorian_timestamp_to_jalali_string( $schedule_time ) ) . '</small>'; } } } echo '</fieldset>';
+				echo '<fieldset class="jvb-schedule-fields"><legend>زمان‌بندی خودکار نمایش (اختیاری)</legend>'; foreach ( array( 'schedule_start' => 'شروع نمایش', 'schedule_end' => 'پایان نمایش' ) as $schedule_key => $schedule_label ) { $schedule_value = (string) ( $design[ $schedule_key ] ?? '' ); printf( '<label>%s <input type="datetime-local" name="%s[design][%s]" value="%s" /></label>', esc_html( $schedule_label ), esc_attr( $name ), esc_attr( $schedule_key ), esc_attr( $schedule_value ) ); if ( $schedule_value && function_exists( 'jluxe_gregorian_timestamp_to_jalali_string' ) ) { $schedule_dt = DateTimeImmutable::createFromFormat( 'Y-m-d\\TH:i', $schedule_value, function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'Asia/Tehran' ) ); if ( $schedule_dt ) { echo '<small>' . esc_html( jluxe_gregorian_timestamp_to_jalali_string( $schedule_dt->getTimestamp() ) ) . '</small>'; } } } echo '</fieldset>';
 				jluxe_hb_field_select( $name . '[design]', 'animation', 'حرکت هنگام ورود', $design['animation'], array( 'none' => 'بدون حرکت', 'fade' => 'محو', 'fade-up' => 'محو از پایین', 'fade-down' => 'محو از بالا', 'slide-right' => 'ورود از راست', 'slide-left' => 'ورود از چپ', 'zoom' => 'بزرگ‌نمایی' ) );
 				echo '<button type="button" class="button" data-jb-replay-animation>▶ تست انیمیشن روی بوم</button>';
 				jluxe_hb_field_range( $name . '[design]', 'animation_duration', 'مدت انیمیشن', $design['animation_duration'], 200, 1500, 50, 'ms' );
