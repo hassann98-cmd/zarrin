@@ -15555,4 +15555,10 @@ jluxe_render_homepage_builder_block( array( 'type'=>'divider', 'icon'=>'spark', 
 $r139_icon_divider = (string) ob_get_clean();
 check( false !== strpos( $r139_icon_divider, '<svg' ) && false !== strpos( $r139_icon_divider, '<path d="m12 2' ) && false === strpos( $r139_icon_divider, 'data-jbb-title' ) && false === strpos( $r139_icon_divider, 'Should not replace the icon' ), 'R139 divider preserves its selected icon when a title is also present' );
 
+// R141: animation pending remains progressive-enhancement-only and the inspector exposes a canvas replay control.
+$r141_admin_editor = (string) file_get_contents( ABSPATH . 'inc/homepage/admin-editor.php' );
+$r141_home_style = (string) file_get_contents( ABSPATH . 'inc/theme-settings-homepage.php' );
+check( false !== strpos( $r141_admin_editor, 'data-jb-replay-animation' ) && false !== strpos( $r141_admin_editor, '▶ تست انیمیشن روی بوم' ), 'R141 advanced inspector offers a replay-animation button for the canvas' );
+check( false !== strpos( $r141_home_style, 'html.jvb-anim-ready .jvb-anim-pending{opacity:0}' ), 'R141 entrance-animation pending opacity is hidden only after the progressive-enhancement ready class' );
+
 echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

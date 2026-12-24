@@ -7,6 +7,7 @@ const php = fs.readFileSync(new URL('../inc/visual-builder-v2.php', import.meta.
 const style = fs.readFileSync(new URL('../assets/css/visual-builder-v2.css', import.meta.url), 'utf8');
 const app = fs.readFileSync(new URL('../assets/js/visual-builder-v2.js', import.meta.url), 'utf8');
 const preview = fs.readFileSync(new URL('../assets/js/builder-preview.js', import.meta.url), 'utf8');
+const adminEditor = fs.readFileSync(new URL('../inc/homepage/admin-editor.php', import.meta.url), 'utf8');
 const homepageSettings = fs.readFileSync(new URL('../inc/theme-settings-homepage.php', import.meta.url), 'utf8');
 const routeHome = fs.readFileSync(new URL('../src/styles/route-home.css', import.meta.url), 'utf8');
 const markup = php.slice(php.indexOf('<div id="jluxe-builder2"'), php.indexOf('\n\t<?php\n}', php.indexOf('<div id="jluxe-builder2"')));
@@ -128,6 +129,21 @@ test('v2 canvas bridge supports safe selection, drag targets, live patches and i
  assert.doesNotMatch(app, /textContent\s*=\s*type\s*===.*◇/);
 });
 
+test('animation inspector replay button and live controls use the authenticated preview bridge; Chrome click checks origin first', () => {
+ assert.match(adminEditor,/class="button" data-jb-replay-animation>▶ تست انیمیشن روی بوم<\/button>/);
+ assert.match(app,/type:'replay-animation',id:node\.id,animation:design\.animation\|\|'none',duration:design\.animation_duration,delay:design\.animation_delay/);
+ assert.ok(app.includes('var replayAnimationField='));
+ assert.match(app,/animation_duration\|animation_delay/);
+ assert.match(app,/el\.hasAttribute\('data-jb-replay-animation'\)\) \{ flush\(\); replaySelectedAnimation\(\); return; \}/);
+ assert.match(app,/if\(changed&&replayAnimationField\)replaySelectedAnimation\(\)/);
+ assert.match(preview,/event\.data\.type==='replay-animation'\)\{replayCanvasAnimation\(event\.data\);return;\}/);
+ assert.match(preview,/target\.classList\.remove\('jvb-anim-pending','jvb-entering'\);void target\.offsetWidth;target\.classList\.add\('jvb-entering'\)/);
+ const chromeClickStart=preview.indexOf("if (kind === 'click' && chrome && !node)");
+ const chromeClick=preview.slice(chromeClickStart,preview.indexOf("if (kind === 'keydown' && !actionable)",chromeClickStart));
+ assert.ok(chromeClick.indexOf('if (!bridgeOriginValid) return;')>=0);
+ assert.ok(chromeClick.indexOf('if (!bridgeOriginValid) return;')<chromeClick.indexOf('selectChromeCanvas(area)'));
+});
+
 test('manual zoom, stage scroll preservation, and layer selection use the scaled parent canvas coordinates', () => {
  assert.match(app, /zoom === 'fit' \? fitScale : \(Number\(zoom\) \|\| 1\)/);
  assert.match(app, /pendingScrollY = stage\.scrollTop/);
@@ -201,7 +217,7 @@ test('R138 Chrome controls, fast preview inputs, homepage surfaces, and full-wid
  assert.match(app, /chromePatchFrame=win\.requestAnimationFrame/);
  assert.match(app, /inspectorHistoryTimer=win\.setTimeout\(function\(\)\{record\(\);updateStatus\(\);\},400\)/);
  assert.match(app, /fastControl[\s\S]*?requestAnimationFrame[\s\S]*?return;/);
- const fastInput = app.slice(app.indexOf('if(fastControl){'), app.indexOf('if (readInspector())', app.indexOf('if(fastControl){')));
+ const fastInput = app.slice(app.indexOf('if(fastControl){'), app.indexOf('var inspectorChanged=readInspector();', app.indexOf('if(fastControl){')));
  assert.doesNotMatch(fastInput, /renderLayers\(/);
  assert.match(app, /target\.closest\('label,fieldset'\)\?\.querySelector\('output'\)/);
  assert.match(preview, /host\.querySelectorAll\('\[class\*="jluxe-section-shadow-"\]'\)/);

@@ -18,6 +18,7 @@
   if (kind === 'click' && chrome && !node) {
    event.preventDefault(); event.stopImmediatePropagation();
    var area = chrome.id === 'jluxe-announcement-bar' ? 'announcement_bar' : chrome.id === 'jluxe-footer-root' ? 'footer' : (event.target.closest('#masthead nav') ? 'header_nav' : 'header');
+   if (!bridgeOriginValid) return;
    selectChromeCanvas(area);
    send('select-chrome', { section: area }); return;
   }
@@ -77,6 +78,7 @@
  [['parent','انتخاب والد'],['duplicate','تکثیر'],['toggle','مخفی / نمایش'],['copy-style','کپی استایل'],['paste-style','چسباندن استایل'],['remove','حذف']].forEach(function(item){var b=doc.createElement('button');b.type='button';b.dataset.jvbContextAction=item[0];b.setAttribute('role','menuitem');b.textContent=item[1];contextMenu.appendChild(b);});doc.documentElement.appendChild(contextMenu);
  function send(type, data) { if (!bridgeOriginValid) return; win.parent.postMessage(Object.assign({source:'jluxe-builder-preview',type:type},data),origin); }
  function nodeFor(id){return Array.from(doc.querySelectorAll('[data-jvb-node]')).find(function(item){return item.dataset.jvbNode===id;})||null;}
+ function replayCanvasAnimation(data){if(!data||typeof data.id!=='string')return;var host=nodeFor(data.id);if(!host)return;var target=host.querySelector('[data-surface-tone],.jluxe-home-section,.jluxe-jbb,.jluxe-builder-container,.jluxe-designed-section')||host,animations=['none','fade','fade-up','fade-down','slide-right','slide-left','zoom'],animation=animations.includes(data.animation)?data.animation:'none',duration=Number(data.duration),delay=Number(data.delay);target.dataset.jvbAnimation=animation;target.style.setProperty('--jvb-duration',(Number.isFinite(duration)?Math.max(200,Math.min(1500,duration)):600)+'ms');target.style.setProperty('--jvb-delay',(Number.isFinite(delay)?Math.max(0,Math.min(1500,delay)):0)+'ms');target.classList.remove('jvb-anim-pending','jvb-entering');void target.offsetWidth;target.classList.add('jvb-entering');}
  function nodeType(node){return node?.dataset.jvbType||node?.querySelector('[data-jvb-preview-type]')?.dataset.jvbPreviewType||'';}
  function persianType(type){var names={promo_card:'کارت تبلیغاتی',icon_box:'باکس آیکون',divider:'جداکننده',faq_accordion:'پرسش‌های متداول',video_embed:'ویدیو',stats_counter:'شمارنده آمار',testimonials:'نظرات مشتریان',promo_strip:'نوار پیشنهاد',product_spotlight:'محصول شاخص',container:'کانتینر',spacer:'فاصله',heading:'تیتر',text:'متن',image:'تصویر',button:'دکمه',cta:'دعوت به اقدام',html:'کد HTML',hero:'بنر اصلی',stories:'داستان‌ها',product_grid:'گرید محصولات',tabbed_products:'محصولات زبانه‌ای',countdown_deal:'پیشنهاد زمان‌دار',category_grid:'گرید دسته‌ها',category_showcase:'نمایش دسته',banner:'بنر',banner_two:'دو بنر',banner_three:'سه بنر',banner_slider:'اسلایدر بنر',banner_collage:'کلاژ بنر',brand_marquee:'نوار برند',brand_video_campaigns:'ویدیوی برند',brick_products:'محصولات آجری',special_products:'محصولات ویژه',recommended_panels:'پنل پیشنهادی',trust:'اعتمادسازی',blog:'وبلاگ'};return names[type]||type||'المان';}
  function rectOf(node){return node.getBoundingClientRect();}
@@ -125,6 +127,7 @@
  win.addEventListener('resize',function(){placeToolbar(activeNode());resizers();});win.addEventListener('scroll',function(){placeToolbar(activeNode());resizers();},true);
  win.addEventListener('message',function(event){if(event.source!==win.parent||event.origin!==origin||event.data?.source!=='jluxe-builder-editor')return;
   if(event.data.type==='patch-chrome'){applyChromePatch(event.data);return;}
+  if(event.data.type==='replay-animation'){replayCanvasAnimation(event.data);return;}
   if(event.data.type==='select-chrome'){selectChromeCanvas(event.data.section);return;}
   if(event.data.type==='select'){updateSelected(event.data.id,event.data.scroll===true);}
   if(event.data.type==='patch-node'&&event.data.node&&typeof event.data.node.id==='string'){applyPatch(event.data.node);}

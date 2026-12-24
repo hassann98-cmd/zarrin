@@ -302,6 +302,8 @@
   catch (error) { state = before; message(error.message, true); return false; }
  }
  function sendSelection(scroll) { frame.contentWindow?.postMessage({ source: 'jluxe-builder-editor', type: 'select', id: selected, scroll: scroll === true }, config.previewOrigin); }
+ function replayAnimation(node) { if(!node||!frame.contentWindow)return;var design=node.design||{};frame.contentWindow.postMessage({source:'jluxe-builder-editor',type:'replay-animation',id:node.id,animation:design.animation||'none',duration:design.animation_duration,delay:design.animation_delay},config.previewOrigin); }
+ function replaySelectedAnimation() { var found=T.find(state,selected);if(found)replayAnimation(found.node); }
  async function inspect(id, keepTab) {
   var inspectorTabToRestore = keepTab && id === selected ? activeInspectorTab : 'content';
   var sequence = ++inspectorRequest;
@@ -505,6 +507,7 @@
  }
  function onInput(event) {
   var target = event?.target;
+  var replayAnimationField=/\[design\]\[(?:animation|animation_duration|animation_delay)\]$/.test(target?.name||'');
   if (target?.matches?.('[data-jb-color],[data-jb-color-alpha]')) {
    var colorGroup = target.closest('.jvb-color-field'), colorPicker = colorGroup?.querySelector('[data-jb-color]'), opacity = colorGroup?.querySelector('[data-jb-color-alpha]'), valueField = colorGroup?.querySelector('[data-jb-color-value]');
    if (target.matches('[data-jb-color]') && opacity && Number(opacity.value) <= 0) { opacity.value = '100'; var alphaOutput = colorGroup?.querySelector('output'); if (alphaOutput) alphaOutput.textContent = '100%'; }
@@ -553,10 +556,11 @@
   }
   if(fastControl){
    if(inspectorPaintFrame)win.cancelAnimationFrame(inspectorPaintFrame);
-   inspectorPaintFrame=win.requestAnimationFrame(function(){inspectorPaintFrame=0;if(readInspector()&&inspectorPreviewMode==='reload')schedulePreview();});
+   inspectorPaintFrame=win.requestAnimationFrame(function(){inspectorPaintFrame=0;var changed=readInspector();if(changed&&replayAnimationField)replaySelectedAnimation();if(changed&&inspectorPreviewMode==='reload')schedulePreview();});
    inspectorHistoryTimer=win.setTimeout(function(){record();updateStatus();},400);return;
   }
-  if (readInspector()) { updateStatus(); renderLayers(); if (inspectorPreviewMode === 'reload') schedulePreview(); }
+  var inspectorChanged=readInspector();
+  if (inspectorChanged) { updateStatus(); renderLayers(); if(replayAnimationField)replaySelectedAnimation(); if (inspectorPreviewMode === 'reload') schedulePreview(); }
   inspectorHistoryTimer = win.setTimeout(function () { record(); renderLayers(); updateStatus(); },300);
  }
  function formatRichText(command, textarea) {
@@ -569,6 +573,7 @@
  }
  root.addEventListener('click', function (event) {
   var el = event.target.closest('button'); if (!el) return;
+  if (el.hasAttribute('data-jb-replay-animation')) { flush(); replaySelectedAnimation(); return; }
   if (el.dataset.jbChromeSelect) { selectChrome(el.dataset.jbChromeSelect); return; }
   if (el.dataset.jbChromeClear) {
    var clearPath=JSON.parse(el.dataset.jbChromeClear),clearFields=Array.from(chromeForm.querySelectorAll('[data-jb-chrome-path]')).filter(function(field){return equal(JSON.parse(field.dataset.jbChromePath),clearPath);}),clearField=clearFields.find(function(field){return field.type==='text';}),clearPicker=clearFields.find(function(field){return field.type==='color';});

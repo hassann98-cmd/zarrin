@@ -1030,6 +1030,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				jluxe_hb_field_checkbox( $name . '[design]', 'hide_tablet', 'پنهان در تبلت', ! empty( $design['hide_tablet'] ) );
 				jluxe_hb_field_checkbox( $name . '[design]', 'hide_mobile', 'پنهان در موبایل', ! empty( $design['hide_mobile'] ) );
 				jluxe_hb_field_select( $name . '[design]', 'animation', 'حرکت هنگام ورود', $design['animation'], array( 'none' => 'بدون حرکت', 'fade' => 'محو', 'fade-up' => 'محو از پایین', 'fade-down' => 'محو از بالا', 'slide-right' => 'ورود از راست', 'slide-left' => 'ورود از چپ', 'zoom' => 'بزرگ‌نمایی' ) );
+				echo '<button type="button" class="button" data-jb-replay-animation>▶ تست انیمیشن روی بوم</button>';
 				jluxe_hb_field_range( $name . '[design]', 'animation_duration', 'مدت انیمیشن', $design['animation_duration'], 200, 1500, 50, 'ms' );
 				jluxe_hb_field_range( $name . '[design]', 'animation_delay', 'تأخیر انیمیشن', $design['animation_delay'], 0, 1500, 50, 'ms' );
 				jluxe_hb_field_checkbox( $name . '[design]', 'animation_repeat', 'تکرار انیمیشن', ! empty( $design['animation_repeat'] ) );

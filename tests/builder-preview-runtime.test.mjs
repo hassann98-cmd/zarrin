@@ -102,6 +102,13 @@ test('clearing the final announcement and footer Chrome color removes the live-p
  patchChrome('footer','text_color','#334455');const footer=document.querySelector('#jluxe-footer-root');assert.equal(footer.dataset.jvbChromePatch,'true');patchChrome('footer','text_color','');assert.equal(footer.hasAttribute('data-jvb-chrome-patch'),false);
 });
 
+test('replay-animation messages immediately restart the selected section animation with validated timing',t=>{
+ const{window,document,parent}=boot('<article data-jvb-node="animated" data-jvb-type="product_grid"><section class="jluxe-home-section jvb-entering jvb-anim-pending" data-surface-tone="soft" data-jvb-animation="fade-up"></section></article>');t.after(()=>window.close());
+ const target=document.querySelector('.jluxe-home-section');let reflowedWithoutEntering=false;Object.defineProperty(target,'offsetWidth',{configurable:true,get(){reflowedWithoutEntering=!target.classList.contains('jvb-entering');return 120;}});
+ window.dispatchEvent(new window.MessageEvent('message',{source:parent,origin:'https://editor.test',data:{source:'jluxe-builder-editor',type:'replay-animation',id:'animated',animation:'zoom',duration:750,delay:250}}));
+ assert.equal(target.dataset.jvbAnimation,'zoom');assert.equal(target.style.getPropertyValue('--jvb-duration'),'750ms');assert.equal(target.style.getPropertyValue('--jvb-delay'),'250ms');assert.equal(target.classList.contains('jvb-anim-pending'),false);assert.equal(target.classList.contains('jvb-entering'),true);assert.equal(reflowedWithoutEntering,true);
+});
+
 test('select-chrome messages from the editor clear body selection and mark the matching Chrome canvas root',t=>{
  const{window,document,parent,messages}=boot('<article data-jvb-node="section" data-jvb-type="product_grid"><div class="jluxe-home-section">Products</div></article><aside id="jluxe-announcement-bar"></aside><header id="masthead"></header><footer id="jluxe-footer-root"></footer>');t.after(()=>window.close());
  window.dispatchEvent(new window.MessageEvent('message',{source:parent,origin:'https://editor.test',data:{source:'jluxe-builder-editor',type:'select',id:'section'}}));assert.equal(document.querySelector('[data-jvb-node="section"]').hasAttribute('data-jb-selected'),true);
