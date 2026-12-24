@@ -82,6 +82,33 @@ test('live patches update homepage headings, builder blocks, showcase RGBA varia
  patch(window,parent,{id:'showcase',type:'category_showcase',enabled:true,card_text_color:'rgba(12,34,56,0.5)',image_frame_color:'#abcdef',design:{}});assert.equal(document.querySelector('.jluxe-category-showcase-v2').style.getPropertyValue('--jluxe-showcase-card-text'),'rgba(12,34,56,0.5)');assert.equal(document.querySelector('.jluxe-category-showcase-v2').style.getPropertyValue('--jluxe-showcase-image-frame-color'),'#abcdef');
 });
 
+test('hero live patches keep title-subtitle-button DOM order and use finite position and opacity defaults',t=>{
+ const{window,document,parent}=boot('<article data-jvb-node="hero" data-jvb-type="hero"><div data-jluxe-hero-slide><div class="jluxe-hero__card"><div data-jvb-hero-content><span data-jvb-hero-button>Old button</span><span data-jvb-hero-title>Old title</span><span data-jvb-hero-subtitle>Old subtitle</span></div></div></div></article>');t.after(()=>window.close());
+ patch(window,parent,{id:'hero',type:'hero',enabled:true,items:[{title:'Fresh title',subtitle:'Fresh subtitle',button:'Fresh button',offset_x_desktop:'not-a-number',offset_y_desktop:Infinity,offset_x_mobile:'',offset_y_mobile:'bad',overlay_opacity:'NaN'}],design:{}});
+ const content=document.querySelector('[data-jvb-hero-content]');assert.deepEqual([...content.children].map(element=>element.hasAttribute('data-jvb-hero-title')?'title':element.hasAttribute('data-jvb-hero-subtitle')?'subtitle':'button'),['title','subtitle','button']);
+ assert.equal(content.style.getPropertyValue('--jhb-offset-x-desktop'),'3%');assert.equal(content.style.getPropertyValue('--jhb-offset-y-desktop'),'0%');assert.equal(content.style.getPropertyValue('--jhb-offset-x-mobile'),'0%');assert.equal(content.style.getPropertyValue('--jhb-offset-y-mobile'),'0%');assert.equal(document.querySelector('[data-jvb-hero-overlay]').style.getPropertyValue('--jhb-overlay-opacity'),'0.7');assert.doesNotMatch(content.getAttribute('style')+' '+document.querySelector('[data-jvb-hero-overlay]').getAttribute('style'),/NaN/);
+});
+
+test('campaign live patches retain an active tab specific background while changing the global background',t=>{
+ const{window,document,parent}=boot('<article data-jvb-node="campaign" data-jvb-type="brand_video_campaigns"><section class="jluxe-brand-campaigns" style="--bvc-background:#445566;--bvc-active-bg:#112233"><button class="jluxe-bvc-tab is-active" data-bg-color="#112233"></button><div class="jluxe-bvc-heading"><span class="jluxe-bvc-eyebrow">Brand</span><h2>Campaign</h2></div></section></article>');t.after(()=>window.close());
+ patch(window,parent,{id:'campaign',type:'brand_video_campaigns',enabled:true,title:'New title',eyebrow:'New eyebrow',background_color:'#abcdef',design:{}});
+ const campaign=document.querySelector('.jluxe-brand-campaigns');assert.equal(campaign.style.getPropertyValue('--bvc-background'),'#abcdef');assert.equal(campaign.style.getPropertyValue('--bvc-active-bg'),'#112233');
+});
+
+test('clearing the final announcement and footer Chrome color removes the live-patch dataset flag',t=>{
+ const{window,document,parent}=boot('<aside id="jluxe-announcement-bar"></aside><footer id="jluxe-footer-root"><p>Footer</p></footer>');t.after(()=>window.close());
+ const patchChrome=(section,key,value)=>window.dispatchEvent(new window.MessageEvent('message',{source:parent,origin:'https://editor.test',data:{source:'jluxe-builder-editor',type:'patch-chrome',section,key,value}}));
+ patchChrome('announcement_bar','background_color','#123456');patchChrome('announcement_bar','text_color','#ffffff');const announcement=document.querySelector('#jluxe-announcement-bar');assert.equal(announcement.dataset.jvbChromePatch,'true');patchChrome('announcement_bar','background_color','');assert.equal(announcement.dataset.jvbChromePatch,'true');patchChrome('announcement_bar','text_color','');assert.equal(announcement.hasAttribute('data-jvb-chrome-patch'),false);
+ patchChrome('footer','text_color','#334455');const footer=document.querySelector('#jluxe-footer-root');assert.equal(footer.dataset.jvbChromePatch,'true');patchChrome('footer','text_color','');assert.equal(footer.hasAttribute('data-jvb-chrome-patch'),false);
+});
+
+test('select-chrome messages from the editor clear body selection and mark the matching Chrome canvas root',t=>{
+ const{window,document,parent,messages}=boot('<article data-jvb-node="section" data-jvb-type="product_grid"><div class="jluxe-home-section">Products</div></article><aside id="jluxe-announcement-bar"></aside><header id="masthead"></header><footer id="jluxe-footer-root"></footer>');t.after(()=>window.close());
+ window.dispatchEvent(new window.MessageEvent('message',{source:parent,origin:'https://editor.test',data:{source:'jluxe-builder-editor',type:'select',id:'section'}}));assert.equal(document.querySelector('[data-jvb-node="section"]').hasAttribute('data-jb-selected'),true);
+ window.dispatchEvent(new window.MessageEvent('message',{source:parent,origin:'https://editor.test',data:{source:'jluxe-builder-editor',type:'select-chrome',section:'footer'}}));assert.equal(document.querySelector('[data-jvb-node="section"]').hasAttribute('data-jb-selected'),false);assert.equal(document.querySelector('#jluxe-footer-root').hasAttribute('data-jb-chrome-selected'),true);assert.equal(document.querySelector('.jvb-hover-toolbar').hidden,true);
+ window.dispatchEvent(new window.MessageEvent('message',{source:parent,origin:'https://editor.test',data:{source:'jluxe-builder-editor',type:'select',id:'section'}}));const click=new window.MouseEvent('click',{bubbles:true,cancelable:true});document.querySelector('#masthead').dispatchEvent(click);assert.equal(click.defaultPrevented,true);assert.equal(document.querySelector('[data-jvb-node="section"]').hasAttribute('data-jb-selected'),false);assert.equal(document.querySelector('#masthead').hasAttribute('data-jb-chrome-selected'),true);assert.equal(messages.findLast(message=>message.data.type==='select-chrome').data.section,'header');
+});
+
 test('R139 brand video campaign eyebrow live patches retain or rebuild the aria-hidden decorative bullet',t=>{
  const{window,document,parent}=boot('<article data-jvb-node="campaign" data-jvb-type="brand_video_campaigns"><section class="jluxe-brand-campaigns"><div class="jluxe-bvc-heading"><span class="jluxe-bvc-eyebrow">Before <span aria-hidden="true">•</span></span><h2>Campaign</h2></div></section></article>');t.after(()=>window.close());
  patch(window,parent,{id:'campaign',type:'brand_video_campaigns',enabled:true,eyebrow:'Fresh eyebrow',design:{}});

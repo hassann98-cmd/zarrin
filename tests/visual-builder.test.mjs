@@ -31,6 +31,31 @@ test('homepage typography CSS prioritizes explicit heading/body colors and the p
  assert.ok(preview.includes("'--jbc-horizontal',({start:'start',center:'center',end:'end',stretch:'stretch'})"));
 });
 
+test('fast inspector controls cover native and campaign color inputs and linked corner ranges keep all outputs in sync', () => {
+ const fastControl=app.match(/var fastControl=!!target\?\.matches\?\.\('([^']+)'\)/)?.[1]||'';
+ assert.ok(fastControl.includes('input[type="color"]'));
+ assert.ok(fastControl.includes('[data-jluxe-bvc-bg-value]'));
+ const linked=app.slice(app.indexOf("if (target?.matches?.('[data-jb-range]'))"),app.indexOf('var fastControl=',app.indexOf("if (target?.matches?.('[data-jb-range]'))")));
+ assert.match(linked,/cornerSet\.querySelectorAll\('\[data-jb-range\]'\)\.forEach/);
+ assert.match(linked,/if \(input !== event\.target\) input\.value = event\.target\.value/);
+ assert.match(linked,/input\.closest\('label,fieldset'\)\?\.querySelector\('output'\)/);
+ assert.match(linked,/output\.textContent = input\.value \+ \(input\.dataset\.jbUnit \|\| 'px'\)/);
+ const dom=new JSDOM('<fieldset data-jb-corners data-linked="true">'+['top-right','top-left','bottom-right','bottom-left'].map(name=>`<label>${name}<output>0px</output><input type="range" data-jb-range data-jb-unit="px" value="0"></label>`).join('')+'</fieldset>');
+ try {const inputs=[...dom.window.document.querySelectorAll('[data-jb-range]')];for(const input of inputs){input.value='18';const cornerSet=input.closest('[data-jb-corners]');cornerSet.querySelectorAll('[data-jb-range]').forEach(peer=>{if(peer!==input)peer.value=input.value;const output=peer.closest('label,fieldset')?.querySelector('output');if(output)output.textContent=peer.value+(peer.dataset.jbUnit||'px');});}assert.deepEqual([...dom.window.document.querySelectorAll('output')].map(output=>output.textContent),['18px','18px','18px','18px']);} finally {dom.window.close();}
+});
+
+test('custom-background product cards stay white in product grids and tabbed products, and heading subtitle selectors stay exempt from body colors', () => {
+ const selector='body:not(.jluxe-design-neumorphism) .jluxe-designed-section.jluxe-design-has-custom-bg :is(.jluxe-product-card,.jluxe-home-product-card,.jluxe-home-special-card)';
+ const whiteRule=selector+'{background:#fff;border:0;box-shadow:none}';
+ assert.ok(homepageSettings.includes(whiteRule));assert.ok(routeHome.includes(whiteRule));
+ const dom=new JSDOM(`<style>${whiteRule}</style><body><section class="jluxe-designed-section jluxe-design-has-custom-bg"><div class="jluxe-home-section"><article class="jluxe-product-card" id="grid"></article><div class="jluxe-tabbed-products"><article class="jluxe-product-card" id="tab"></article></div></div></section></body>`);
+ try {for(const id of ['grid','tab']){const card=dom.window.document.getElementById(id);assert.equal(card.matches(selector),true);assert.equal(dom.window.getComputedStyle(card).backgroundColor,'rgb(255, 255, 255)');assert.equal(dom.window.getComputedStyle(card).borderTopWidth,'0px');assert.equal(dom.window.getComputedStyle(card).boxShadow,'none');}} finally {dom.window.close();}
+ for(const css of [homepageSettings,routeHome]){assert.ok(css.includes(':not(.jluxe-builder-heading__title):not(.jluxe-builder-heading__subtitle)'));assert.ok(css.includes('.jluxe-designed-section[style*="--jvb-body-color"]'));}
+ const bodyRuleStart=routeHome.indexOf('.jluxe-designed-section[style*="--jvb-body-color"]');const bodyRuleEnd=routeHome.indexOf('{color:var(--jvb-body-color',bodyRuleStart);assert.ok(bodyRuleStart>=0&&bodyRuleEnd>bodyRuleStart);
+ const bodySelector=routeHome.slice(bodyRuleStart,bodyRuleEnd).trim();const headingDom=new JSDOM(`<style>${bodySelector}{color:rgb(1,2,3)!important}</style><section class="jluxe-designed-section" style="--jvb-body-color:#010203"><div class="jluxe-builder-heading"><p class="jluxe-builder-heading__title" id="title">Title</p><p class="jluxe-builder-heading__subtitle" id="subtitle">Subtitle</p><p id="ordinary">Body</p></div></section>`);
+ try {const {document}=headingDom.window;assert.equal(document.querySelector('#title').matches(bodySelector),false);assert.equal(document.querySelector('#subtitle').matches(bodySelector),false);assert.equal(document.querySelector('#ordinary').matches(bodySelector),true);} finally {headingDom.window.close();}
+});
+
 test('new jluxe-jbb elements support full width and container sizing in the homepage stylesheet', () => {
  assert.ok(homepageSettings.includes('.jluxe-builder-container>.jluxe-jbb,.jluxe-builder-container>.jvb-node-preview>.jluxe-jbb{width:100%;margin:0;padding-inline:0;min-width:0}'));
  assert.ok(homepageSettings.includes('.jluxe-design-width-full>.jluxe-jbb{width:100%;max-width:none!important}'));
@@ -93,6 +118,9 @@ test('v2 canvas includes selectable desktop widths, zoom-to-fit and sidebar coll
 test('v2 canvas bridge supports safe selection, drag targets, live patches and inline text edits', () => {
  assert.match(preview, /event\.source!==win\.parent\|\|event\.origin!==origin/);
  assert.match(preview, /type==='patch-node'/);
+ assert.match(app,/postMessage\(\{source:'jluxe-builder-editor',type:'select-chrome',section:section\},config\.previewOrigin\)/);
+ assert.match(preview,/event\.data\.type==='select-chrome'\)\{selectChromeCanvas\(event\.data\.section\);return;\}/);
+ assert.match(preview,/function selectChromeCanvas\(section\).*?updateSelected\(null,false\);selectedChromeElement/);
  assert.match(preview, /send\('inline-edit'/);
  assert.match(preview, /text\/x-jb-node/);
  assert.match(preview, /data-position/);
