@@ -56,11 +56,11 @@ function boot(t, options={}) {
  const dom=new JSDOM(markup,{url:'https://shop.test/wp-admin/admin.php?page=jluxe-visual-builder',runScripts:'outside-only',pretendToBeVisual:true}); t.after(()=>dom.window.close()); const win=dom.window;
  win.eval(model); win.confirm=()=>true;
  const chrome={announcement_bar:{enabled:false,message:''},header:{variant:'current'},header_nav:{items:[]},footer:{enabled:true,link_columns:[]}};
- win.jluxeBuilder2={ajaxUrl:'https://shop.test/wp-admin/admin-ajax.php',nonce:'nonce',homepage:options.homepage||layout(),chrome,liveHomepage:options.homepage||layout(),liveChrome:JSON.parse(JSON.stringify(chrome)),types:Object.assign({},types,options.types||{}),revision:'r1',previewOrigin:'https://shop.test'};
+ win.jluxeBuilder2={ajaxUrl:'https://shop.test/wp-admin/admin-ajax.php',nonce:'nonce',homepage:options.homepage||layout(),chrome,liveHomepage:options.homepage||layout(),liveChrome:JSON.parse(JSON.stringify(chrome)),types:Object.assign({},types,options.types||{}),revision:'r1',previewOrigin:'https://shop.test',postId:options.postId||0,pageTitle:options.pageTitle||''};
  const requests=[]; let revision=1;
  const esc = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
  win.fetch=async (_url,init)=>{
-  const operation=init.body.get('operation'), payload=JSON.parse(init.body.get('document')), document=payload.homepage||payload; requests.push({operation,document,payload,revision:init.body.get('revision')});
+  const operation=init.body.get('operation'), payload=JSON.parse(init.body.get('document')), document=payload.homepage||payload; requests.push({operation,document,payload,revision:init.body.get('revision'),postId:init.body.get('post_id')});
   if(options.reply){const override=await options.reply(operation,document,init);if(override)return override;}
   let data={};
   if(operation==='inspect') {const n=document.sections[0]; data.html=`<div class="jluxe-hb-section"><details><summary><label class="jluxe-hb-enabled"><input type="checkbox" name="homepage[sections][0][enabled]" value="1" checked></label></summary><input name="homepage[sections][0][title]" value="${esc(n.title)}"><input type="hidden" name="homepage[sections][0][type]" value="${n.type}"><textarea name="homepage[sections][0][content]">${esc(n.content)}</textarea></details></div>`;}
@@ -281,4 +281,29 @@ test('saved templates show their empty state and save the latest unsaved inspect
  click(document,'[data-jb-action="save-template"]');await wait();
  const request=requests.findLast(item=>item.operation==='save-template');
  assert.equal(request.document.sections[0].title,'آخرین تغییر ذخیره‌شده');
+});
+
+
+test('visual builder shortcuts copy whole subtree with fresh ids, undo, redo, confirm deletion and help dialog',async t=>{
+ const {document,win,requests}=boot(t,{homepage:{sections:[{id:'box',type:'container',enabled:true,children:[{id:'leaf',type:'heading',title:'Leaf',enabled:true}]}]}});
+ click(document,'[data-jb-select="box"]');await wait();document.body.focus();document.dispatchEvent(new win.KeyboardEvent('keydown',{key:'c',ctrlKey:true,bubbles:true,cancelable:true}));assert.match(document.querySelector('[data-jb-status]').textContent,/کپی شد/);
+ document.dispatchEvent(new win.KeyboardEvent('keydown',{key:'v',ctrlKey:true,bubbles:true,cancelable:true}));await wait();click(document,'[data-jb-action="save"]');await wait();
+ let latest=requests.findLast(r=>r.operation==='save')?.document;const ids=[];const visit=nodes=>(nodes||[]).forEach(node=>{ids.push(node.id);visit(node.children);});visit(latest?.sections);assert.equal(ids.length,4);assert.equal(new Set(ids).size,4);
+ document.dispatchEvent(new win.KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true,cancelable:true}));await wait();
+ document.dispatchEvent(new win.KeyboardEvent('keydown',{key:'y',ctrlKey:true,bubbles:true,cancelable:true}));await wait();
+ const cloneId=requests.findLast(r=>r.operation==='save').document.sections[0].children[1].id;click(document,`[data-jb-select="${cloneId}"]`);await wait();win.confirm=()=>false;document.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Delete',bubbles:true,cancelable:true}));click(document,'[data-jb-action="save"]');await wait();assert.equal(requests.findLast(r=>r.operation==='save').document.sections[0].children.length,2);
+ win.confirm=()=>true;click(document,`[data-jb-select="${cloneId}"]`);await wait();document.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Delete',bubbles:true,cancelable:true}));await wait();click(document,'[data-jb-action="save"]');await wait();assert.equal(requests.findLast(r=>r.operation==='save').document.sections[0].children.length,1);
+ document.dispatchEvent(new win.KeyboardEvent('keydown',{key:'?',bubbles:true,cancelable:true}));assert.ok(document.querySelector('[role="dialog"][aria-modal="true"]'));document.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));assert.equal(document.querySelector('[role="dialog"]'),null);
+});
+
+test('layer search, collapsed containers and inline label rename preserve undo history',async t=>{
+ const {document,win,requests}=boot(t,{homepage:{sections:[{id:'box',type:'container',editor_label:'Main',enabled:true,children:[{id:'leaf',type:'heading',title:'Matching title',enabled:true}]},{id:'other',type:'text',title:'Elsewhere',enabled:true}]}});
+ click(document,'[data-jb-tab="layers"]');click(document,'[data-jb-select="box"]');const search=document.querySelector('[data-jb-layers-search]');search.value='matching';search.dispatchEvent(new win.Event('input',{bubbles:true}));assert.ok(document.querySelector('[data-jb-select="box"]'));assert.ok(document.querySelector('[data-jb-select="leaf"]'));assert.equal(document.querySelector('[data-jb-select="other"]'),null);
+ search.value='';search.dispatchEvent(new win.Event('input',{bubbles:true}));document.querySelector('[data-jb-collapse="box"]').click();assert.equal(document.querySelector('[data-jb-select="leaf"]').closest('.jb-layer-children').hidden,true);
+ const name=document.querySelector('[data-jb-select="box"] .jb-layer-name');name.dispatchEvent(new win.MouseEvent('dblclick',{bubbles:true,cancelable:true}));const input=document.querySelector('.jb-layer-rename');assert.ok(input);input.value='Renamed box';input.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await wait();click(document,'[data-jb-action="save"]');await wait();
+ assert.equal(requests.at(-1).document.sections[0].editor_label,'Renamed box');click(document,'[data-jb-action="undo"]');await wait();click(document,'[data-jb-action="save"]');await wait();assert.equal(requests.at(-1).document.sections[0].editor_label,'Main');
+});
+
+test('landing builder API pins post_id for draft save and publish without exposing site chrome UI',async t=>{
+ const {document,requests}=boot(t,{postId:77,pageTitle:'Landing page'});click(document,'[data-jb-action="save"]');await wait();const saved=requests.findLast(r=>r.operation==='save');assert.equal(saved.document.sections.length,2);assert.equal(saved.postId,'77');click(document,'[data-jb-action="publish"]');await wait();const published=requests.findLast(r=>r.operation==='publish');assert.ok(published);assert.equal(published.postId,'77');assert.equal(published.document.sections.length,2);assert.equal(document.querySelector('[data-jb-panel="chrome"]'),null);assert.equal(document.querySelector('[data-jb-tab="chrome"]'),null);
 });

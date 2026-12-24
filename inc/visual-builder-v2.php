@@ -8,6 +8,24 @@ function jluxe_builder2_revision(): string {
 	return hash( 'sha256', wp_json_encode( get_option( JLUXE_VISUAL_BUILDER_DRAFT_OPTION, array() ) ) );
 }
 
+function jluxe_builder2_landing_revision( int $post_id ): string {
+	$draft = get_post_meta( $post_id, JLUXE_LANDING_BUILDER_DRAFT_META, true );
+	return hash( 'sha256', wp_json_encode( is_array( $draft ) ? $draft : array() ) );
+}
+
+function jluxe_builder2_landing_access_allowed( int $post_id ): bool {
+	return $post_id > 0 && 'page' === get_post_type( $post_id ) && current_user_can( 'edit_post', $post_id ) && current_user_can( 'manage_options' );
+}
+
+/** Missing post_id means the homepage; malformed values are explicitly rejected. */
+function jluxe_builder2_requested_post_id( $raw ): int {
+	if ( null === $raw ) { return 0; }
+	if ( ! is_scalar( $raw ) ) { return -1; }
+	if ( '0' === (string) $raw ) { return 0; }
+	$id = jluxe_visual_builder_landing_request_id( $raw );
+	return $id > 0 ? $id : -1;
+}
+
 /** Stable semantic comparison that preserves list order but ignores map key ordering. */
 function jluxe_builder2_canonicalize( $value ) {
 	if ( ! is_array( $value ) ) { return $value; }
@@ -18,6 +36,13 @@ function jluxe_builder2_canonicalize( $value ) {
 }
 
 function jluxe_builder2_enqueue(): void {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	$post_id = jluxe_builder2_requested_post_id( $_GET['post_id'] ?? null );
+	if ( $post_id < 0 || ( $post_id > 0 && ! jluxe_builder2_landing_access_allowed( $post_id ) ) ) { wp_die( 'به این برگه دسترسی ندارید.', '', array( 'response' => 403 ) ); return; }
+	if ( $post_id > 0 && ! jluxe_builder2_landing_access_allowed( $post_id ) ) { wp_die( 'به این برگه دسترسی ندارید.', '', array( 'response' => 403 ) ); return; }
+	$page_title = $post_id > 0 ? get_the_title( $post_id ) : '';
+	$page_homepage = $post_id > 0 ? jluxe_visual_builder_get_landing_page_homepage( $post_id, true ) : null;
+	$page_live_homepage = $post_id > 0 ? jluxe_visual_builder_get_landing_page_homepage( $post_id, false ) : null;
 	wp_enqueue_media();
 	$base = JLUXE_THEME_URI . '/assets/';
 	foreach ( array( 'builder-tree', 'visual-builder-v2' ) as $file ) {
@@ -43,24 +68,30 @@ function jluxe_builder2_enqueue(): void {
 	wp_localize_script( 'jluxe-visual-builder-v2', 'jluxeBuilder2', array(
 		'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'jluxe_builder2' ),
 		'savedBlocks' => array_values( (array) get_option( JLUXE_BUILDER2_SAVED_BLOCKS_OPTION, array() ) ),
-		'homepage' => jluxe_visual_builder_get_homepage(),
-		'chrome' => jluxe_visual_builder_get_chrome(),
-		'liveHomepage' => $live_settings['homepage'] ?? array(),
-		'liveChrome' => $live_chrome,
+		'homepage' => $post_id > 0 ? $page_homepage : jluxe_visual_builder_get_homepage(),
+		'chrome' => $post_id > 0 ? array() : jluxe_visual_builder_get_chrome(),
+		'liveHomepage' => $post_id > 0 ? $page_live_homepage : ( $live_settings['homepage'] ?? array() ),
+		'liveChrome' => $post_id > 0 ? array() : $live_chrome,
+		'postId' => $post_id, 'pageTitle' => $page_title,
 		'presets' => $presets_js,
 		'icons' => function_exists( 'jluxe_builder_icon_catalog' ) ? jluxe_builder_icon_catalog() : array(),
 		'types' => jluxe_visual_builder_section_types(),
-		'revision' => jluxe_builder2_revision(), 'previewOrigin' => wp_parse_url( home_url(), PHP_URL_SCHEME ) . '://' . wp_parse_url( home_url(), PHP_URL_HOST ) . ( wp_parse_url( home_url(), PHP_URL_PORT ) ? ':' . wp_parse_url( home_url(), PHP_URL_PORT ) : '' ),
+		'revision' => $post_id > 0 ? jluxe_builder2_landing_revision( $post_id ) : jluxe_builder2_revision(), 'previewOrigin' => wp_parse_url( home_url(), PHP_URL_SCHEME ) . '://' . wp_parse_url( home_url(), PHP_URL_HOST ) . ( wp_parse_url( home_url(), PHP_URL_PORT ) ? ':' . wp_parse_url( home_url(), PHP_URL_PORT ) : '' ),
 	) );
 }
 
 function jluxe_render_visual_builder_page(): void {
 	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'دسترسی ندارید.', '', array( 'response' => 403 ) ); }
+	$post_id = jluxe_builder2_requested_post_id( $_GET['post_id'] ?? null );
+	if ( $post_id < 0 || ( $post_id > 0 && ! jluxe_builder2_landing_access_allowed( $post_id ) ) ) { wp_die( 'به این برگه دسترسی ندارید.', '', array( 'response' => 403 ) ); return; }
+	if ( $post_id > 0 && ! jluxe_builder2_landing_access_allowed( $post_id ) ) { wp_die( 'به این برگه دسترسی ندارید.', '', array( 'response' => 403 ) ); return; }
+	$page_title = $post_id > 0 ? get_the_title( $post_id ) : '';
+	$exit_url = $post_id > 0 ? admin_url( 'post.php?post=' . $post_id . '&action=edit' ) : admin_url( 'admin.php?page=jluxe-homepage' );
 	?>
-	<div id="jluxe-builder2" dir="rtl">
+	<div id="jluxe-builder2" dir="rtl" data-page-mode="<?php echo $post_id > 0 ? 'landing' : 'home'; ?>">
 		<header class="jb-topbar">
-			<a href="<?php echo esc_url( admin_url( 'admin.php?page=jluxe-homepage' ) ); ?>" class="jb-exit">خروج از ویرایشگر</a>
-			<strong>سازندهٔ صفحهٔ اصلی <small>پیش‌نویس صفحهٔ اصلی</small></strong>
+			<a href="<?php echo esc_url( $exit_url ); ?>" class="jb-exit">خروج از ویرایشگر</a>
+			<strong><?php echo $post_id > 0 ? 'سازندهٔ برگه: ' . esc_html( $page_title ) : 'سازندهٔ صفحهٔ اصلی'; ?> <small><?php echo $post_id > 0 ? 'پیش‌نویس همین برگه' : 'پیش‌نویس صفحهٔ اصلی'; ?></small></strong>
 			<details class="jb-quick-links"><summary>بخش‌های دیگر ▾</summary><nav aria-label="تنظیمات بخش‌های دیگر">
 				<?php foreach ( array( 'jluxe-product-page' => 'تنظیمات صفحهٔ محصول', 'jluxe-product-card' => 'تنظیمات کارت محصول', 'jluxe-header' => 'هدر و منو', 'jluxe-footer' => 'فوتر', 'jluxe-colors' => 'رنگ و تایپوگرافی سایت' ) as $page => $label ) : ?>
 					<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . $page ) ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $label ); ?></a>
@@ -75,16 +106,16 @@ function jluxe_render_visual_builder_page(): void {
 		<div class="jb-status" role="status" aria-live="polite" data-jb-status>در حال آماده‌سازی…</div>
 		<div class="jb-workspace">
 			<aside class="jb-sidebar" aria-label="المان‌ها و تنظیمات">
-				<nav class="jb-tabs" aria-label="پنل ویرایشگر"><button type="button" data-jb-tab="library" aria-pressed="true">المان‌ها</button><button type="button" data-jb-tab="presets" aria-pressed="false">چیدمان‌ها</button><button type="button" data-jb-tab="inspector" aria-pressed="false">تنظیمات</button><button type="button" data-jb-tab="layers" aria-pressed="false">ساختار</button><button type="button" data-jb-tab="history" aria-pressed="false">تاریخچه</button><button type="button" data-jb-tab="page" aria-pressed="false">برگه</button><button type="button" data-jb-tab="chrome" aria-pressed="false">ساختار کلی سایت</button></nav>
+				<nav class="jb-tabs" aria-label="پنل ویرایشگر"><button type="button" data-jb-tab="library" aria-pressed="true">المان‌ها</button><button type="button" data-jb-tab="presets" aria-pressed="false">چیدمان‌ها</button><button type="button" data-jb-tab="inspector" aria-pressed="false">تنظیمات</button><button type="button" data-jb-tab="layers" aria-pressed="false">ساختار</button><button type="button" data-jb-tab="history" aria-pressed="false">تاریخچه</button><button type="button" data-jb-tab="page" aria-pressed="false">برگه</button><?php if ( $post_id < 1 ) : ?><button type="button" data-jb-tab="chrome" aria-pressed="false">ساختار کلی سایت</button><?php endif; ?></nav>
 				<section data-jb-panel="library"><label class="jb-search">جست‌وجوی المان<input type="search" data-jb-search placeholder="تیتر، تصویر، محصول…" /></label><p>برای افزودن داخل کانتینر، ابتدا آن را انتخاب کنید. انتخاب سایر المان‌ها، درج بعد از همان المان را انجام می‌دهد.</p><button type="button" data-jb-action="root">درج در انتهای صفحه</button><details class="jb-saved-templates" open><summary>الگوهای ذخیره‌شدهٔ من</summary><div data-jb-saved-templates></div></details><div class="jb-library" data-jb-library></div></section>
 				<section data-jb-panel="presets" hidden><h2>مدل‌های چیدمان پیشنهادی</h2><p class="description">پیش‌نمایش ساختار هر مدل را ببینید و با یک کلیک در پیش‌نویس بارگذاری کنید (تا «انتشار»، سایت زنده تغییر نمی‌کند و واگرد همیشه در دسترس است).</p><div class="jb-presets-grid" data-jb-presets></div></section>
 				<section data-jb-panel="inspector" hidden><h2 data-jb-selected>المانی انتخاب نشده</h2><div class="jb-actions" data-jb-node-actions><button type="button" data-jb-action="parent">والد</button><button type="button" data-jb-action="up">بالا</button><button type="button" data-jb-action="down">پایین</button><button type="button" data-jb-action="duplicate">تکثیر</button><button type="button" data-jb-action="save-template">ذخیره در الگوهای من</button><button type="button" data-jb-style-action="copy">کپی استایل</button><button type="button" data-jb-style-action="paste" disabled>چسباندن استایل</button><button type="button" data-jb-action="remove">حذف</button><button type="button" data-jb-tab="library">افزودن المان</button></div><div class="jb-inspector-tabs" role="tablist" aria-label="تنظیمات المان"><button type="button" role="tab" data-jb-inspector-tab="content" aria-selected="true">محتوا</button><button type="button" role="tab" data-jb-inspector-tab="style" aria-selected="false">استایل</button><button type="button" role="tab" data-jb-inspector-tab="advanced" aria-selected="false">پیشرفته</button></div><form data-jb-inspector aria-label="مشخصات المان انتخاب‌شده"></form></section>
-				<section data-jb-panel="layers" hidden><p>المان را روی نام کانتینر رها کنید تا داخل آن قرار بگیرد؛ روی المان‌های دیگر، پیش از آن درج می‌شود. برای صفحه‌کلید از ابزار انتقال زیر استفاده کنید.</p><div data-jb-layers></div><label>انتقال انتخاب به کانتینر<select data-jb-destination></select></label><button type="button" data-jb-action="move">انتقال به انتهای مقصد</button></section>
+				<section data-jb-panel="layers" hidden><p>المان را روی نام کانتینر رها کنید تا داخل آن قرار بگیرد؛ روی المان‌های دیگر، پیش از آن درج می‌شود. برای صفحه‌کلید از ابزار انتقال زیر استفاده کنید.</p><div class="jb-layer-tools"><input type="search" data-jb-layers-search placeholder="جست‌وجو در لایه‌ها…" aria-label="جست‌وجو در لایه‌ها" /><button type="button" data-jb-layers-collapse-all aria-expanded="true">جمع کردن کانتینرها</button></div><div data-jb-layers></div><label>انتقال انتخاب به کانتینر<select data-jb-destination></select></label><button type="button" data-jb-action="move">انتقال به انتهای مقصد</button></section>
 				<section data-jb-panel="history" hidden><h2>تاریخچهٔ این نشست</h2><p class="description">برای بازگشت به هر وضعیت روی آن کلیک کنید. تاریخچه پس از بستن صفحه حفظ نمی‌شود؛ بازگشت به گذشته سایت را منتشر نمی‌کند.</p><div data-jb-history></div></section>
-                <section data-jb-panel="chrome" hidden><h2>ساختار کلی سایت</h2><p class="description">این تغییرها سراسری‌اند و پس از انتشار روی همهٔ صفحات اثر می‌گذارند.</p><div class="jb-chrome-areas" role="group" aria-label="انتخاب ناحیهٔ سراسری">
+                <?php if ( $post_id < 1 ) : ?><section data-jb-panel="chrome" hidden><h2>ساختار کلی سایت</h2><p class="description">این تغییرها سراسری‌اند و پس از انتشار روی همهٔ صفحات اثر می‌گذارند.</p><div class="jb-chrome-areas" role="group" aria-label="انتخاب ناحیهٔ سراسری">
 					<?php foreach ( array( 'announcement_bar' => 'نوار اعلان', 'header' => 'هدر', 'header_nav' => 'ناوبری هدر', 'footer' => 'فوتر' ) as $jluxe_chrome_key => $jluxe_chrome_label ) : ?><button type="button" data-jb-chrome-select="<?php echo esc_attr( $jluxe_chrome_key ); ?>"><?php echo esc_html( $jluxe_chrome_label ); ?></button><?php endforeach; ?>
-				</div><h3 data-jb-chrome-title>یک ناحیه را انتخاب کنید</h3><form class="jb-chrome-inspector" data-jb-chrome-inspector></form></section>
-                <section data-jb-panel="page" hidden><h2>صفحهٔ اصلی</h2><div class="jb-page-notice">این ویرایشگر بدنهٔ صفحهٔ اصلی پوسته را می‌سازد. تغییرها فقط با انتشار در سایت نمایش داده می‌شوند.</div><p>برای تنظیم سئو و نام برگه، از ویرایشگر برگه و افزونهٔ سئوی سایت استفاده کنید؛ این پنل آن‌ها را بازنویسی نمی‌کند.</p><footer class="jb-document-tools"><button type="button" data-jb-action="sync-live">بارگذاری نسخهٔ فعال سایت در پیش‌نویس</button><button type="button" data-jb-action="export">خروجی پشتیبان JSON</button><label>ورود چیدمان<input type="file" data-jb-import accept="application/json,.json" /></label><button type="button" data-jb-action="preview">تلاش مجدد پیش‌نمایش</button><a data-jb-open target="_blank" rel="noopener" hidden>بازکردن پیش‌نمایش در تب جدید</a></footer></section>
+				</div><h3 data-jb-chrome-title>یک ناحیه را انتخاب کنید</h3><form class="jb-chrome-inspector" data-jb-chrome-inspector></form></section><?php endif; ?>
+                <section data-jb-panel="page" hidden><h2><?php echo $post_id > 0 ? 'برگه: ' . esc_html( $page_title ) : 'صفحهٔ اصلی'; ?></h2><div class="jb-page-notice"><?php echo $post_id > 0 ? 'این ویرایشگر فقط محتوای همین برگه را می‌سازد؛ صفحهٔ اصلی و ساختار کلی سایت جدا و دست‌نخورده می‌مانند.' : 'این ویرایشگر بدنهٔ صفحهٔ اصلی پوسته را می‌سازد. تغییرها فقط با انتشار در سایت نمایش داده می‌شوند.'; ?></div><p>برای تنظیم سئو و نام برگه، از ویرایشگر برگه و افزونهٔ سئوی سایت استفاده کنید؛ این پنل آن‌ها را بازنویسی نمی‌کند.</p><footer class="jb-document-tools"><button type="button" data-jb-action="sync-live">بارگذاری نسخهٔ فعال سایت در پیش‌نویس</button><button type="button" data-jb-action="export">خروجی پشتیبان JSON</button><label>ورود چیدمان<input type="file" data-jb-import accept="application/json,.json" /></label><button type="button" data-jb-action="preview">تلاش مجدد پیش‌نمایش</button><a data-jb-open target="_blank" rel="noopener" hidden>بازکردن پیش‌نمایش در تب جدید</a></footer></section>
 			</aside>
 			<button type="button" class="jb-sidebar-toggle" data-jb-toggle-sidebar aria-expanded="true" aria-label="جمع کردن پنل کناری" title="جمع/باز کردن پنل · Ctrl+Shift+H"><span aria-hidden="true">›</span></button>
 			<main class="jb-stage" aria-label="بوم واقعی سایت">
@@ -95,7 +126,7 @@ function jluxe_render_visual_builder_page(): void {
 					<span class="jb-zoom-readout" data-jb-zoom-readout>دسکتاپ ۱۴۴۰px · در حال محاسبه…</span>
 					<a class="jb-stage-open" data-jb-open target="_blank" rel="noopener" hidden>پیش‌نمایش در تب جدید ↗</a>
 				</div>
-				<div class="jb-frame-wrap" data-jb-viewport="desktop"><div class="jb-frame-scale" data-jb-frame-scale><iframe title="پیش‌نمایش صفحهٔ اصلی" data-jb-frame></iframe></div><div class="jb-frame-loading" data-jb-frame-loading hidden>در حال به‌روزرسانی پیش‌نمایش…</div></div>
+				<div class="jb-frame-wrap" data-jb-viewport="desktop"><div class="jb-frame-scale" data-jb-frame-scale><iframe title="<?php echo esc_attr( $post_id > 0 ? 'پیش‌نمایش برگه: ' . $page_title : 'پیش‌نمایش صفحهٔ اصلی' ); ?>" data-jb-frame></iframe></div><div class="jb-frame-loading" data-jb-frame-loading hidden>در حال به‌روزرسانی پیش‌نمایش…</div></div>
 				<div class="jb-empty" data-jb-empty hidden>صفحه خالی است؛ از پنل المان‌ها یا چیدمان‌ها شروع کنید.</div><p class="jb-preview-status" data-jb-preview-status role="status"></p>
 			</main>
 		</div>
@@ -124,6 +155,8 @@ function jluxe_builder2_ajax(): void {
 	}
 	$op = is_string( $_POST['operation'] ?? null ) ? $_POST['operation'] : '';
 	if ( ! in_array( $op, array( 'inspect', 'inspect-chrome', 'validate', 'preview', 'save', 'publish', 'list-templates', 'save-template', 'delete-template' ), true ) ) { wp_send_json_error( array( 'message' => 'عملیات ناشناخته است.' ), 400 ); return; }
+	$post_id = jluxe_builder2_requested_post_id( $_POST['post_id'] ?? null );
+	if ( $post_id < 0 || ( $post_id > 0 && ! jluxe_builder2_landing_access_allowed( $post_id ) ) ) { wp_send_json_error( array( 'message' => 'به این برگه دسترسی ندارید.' ), 403 ); return; }
 	if ( 'list-templates' === $op ) { $saved = get_option( JLUXE_BUILDER2_SAVED_BLOCKS_OPTION, array() ); wp_send_json_success( array( 'templates' => is_array( $saved ) ? array_values( $saved ) : array() ) ); return; }
 	$doc = jluxe_builder2_parse_document( isset( $_POST['document'] ) ? wp_unslash( $_POST['document'] ) : null );
 	if ( null === $doc ) { wp_send_json_error( array( 'message' => 'ساختار معتبر نیست؛ شناسه یکتا، حداکثر ۱۵۰ المان و عمق ۶ رعایت شود.' ), 400 ); return; }
@@ -141,12 +174,24 @@ function jluxe_builder2_ajax(): void {
 	if ( 'validate' === $op ) { wp_send_json_success( $doc ); return; }
 	if ( 'preview' === $op ) {
 		$revision = wp_generate_uuid4();
-		jluxe_visual_builder_store_live_preview( (int) get_current_user_id(), $revision, $doc['homepage'], $doc['chrome'] );
-		$url = add_query_arg( array( 'jluxe_builder_preview' => 'live', 'jvb_nonce' => wp_create_nonce( 'jluxe_visual_builder_preview' ), 'jvb_revision' => $revision ), home_url( '/' ) );
+		if ( $post_id > 0 ) {
+			jluxe_visual_builder_store_live_preview( (int) get_current_user_id(), $revision, $doc['homepage'], array(), $post_id );
+			$url = add_query_arg( array( 'jluxe_builder_preview' => 'live', 'jvb_nonce' => wp_create_nonce( 'jluxe_visual_builder_preview' ), 'jvb_revision' => $revision, 'jvb_post_id' => $post_id ), get_permalink( $post_id ) );
+		} else {
+			jluxe_visual_builder_store_live_preview( (int) get_current_user_id(), $revision, $doc['homepage'], $doc['chrome'] );
+			$url = add_query_arg( array( 'jluxe_builder_preview' => 'live', 'jvb_nonce' => wp_create_nonce( 'jluxe_visual_builder_preview' ), 'jvb_revision' => $revision ), home_url( '/' ) );
+		}
 		wp_send_json_success( array( 'url' => esc_url_raw( $url ) ) ); return;
 	}
 	$base = is_string( $_POST['revision'] ?? null ) ? $_POST['revision'] : '';
-	if ( ! hash_equals( jluxe_builder2_revision(), $base ) ) { wp_send_json_error( array( 'message' => 'پیش‌نویس در تب یا توسط مدیر دیگر تغییر کرده؛ ابتدا خروجی پشتیبان بگیرید و صفحه را تازه کنید.' ), 409 ); return; }
+	$expected_revision = $post_id > 0 ? jluxe_builder2_landing_revision( $post_id ) : jluxe_builder2_revision();
+	if ( ! hash_equals( $expected_revision, $base ) ) { wp_send_json_error( array( 'message' => 'پیش‌نویس در تب یا توسط مدیر دیگر تغییر کرده؛ ابتدا خروجی پشتیبان بگیرید و صفحه را تازه کنید.' ), 409 ); return; }
+	if ( $post_id > 0 ) {
+		$landing_doc = $doc['homepage'];
+		update_post_meta( $post_id, JLUXE_LANDING_BUILDER_DRAFT_META, $landing_doc );
+		if ( 'publish' === $op ) { update_post_meta( $post_id, JLUXE_LANDING_BUILDER_LIVE_META, $landing_doc ); update_post_meta( $post_id, JLUXE_LANDING_BUILDER_ENABLED_META, '1' ); }
+		wp_send_json_success( array( 'homepage' => $landing_doc, 'chrome' => array(), 'revision' => jluxe_builder2_landing_revision( $post_id ) ) ); return;
+	}
 	if ( 'publish' === $op ) {
 		$live = jluxe_get_theme_settings( true );
 		if ( ( $live['homepage'] ?? array() ) !== $doc['homepage'] ) { jluxe_update_settings_section( 'homepage', $doc['homepage'] ); }

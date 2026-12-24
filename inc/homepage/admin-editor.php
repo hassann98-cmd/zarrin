@@ -961,7 +961,10 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				jluxe_hb_field_select( $name . '[design]', 'shape_divider_top', 'شکل جداکنندهٔ بالا', $design['shape_divider_top'], array( 'none'=>'بدون شکل', 'wave'=>'موج', 'curve'=>'قوس', 'angle'=>'زاویه‌دار' ) );
 				jluxe_hb_field_select( $name . '[design]', 'shape_divider_bottom', 'شکل جداکنندهٔ پایین', $design['shape_divider_bottom'], array( 'none'=>'بدون شکل', 'wave'=>'موج', 'curve'=>'قوس', 'angle'=>'زاویه‌دار' ) );
 				jluxe_hb_field_color_alpha( $name . '[design]', 'shape_divider_color', 'رنگ شکل جداکننده', $design['shape_divider_color'] );
+				jluxe_hb_field_range( $name . '[design]', 'shape_divider_height', 'ارتفاع شکل جداکننده', $design['shape_divider_height'], 20, 120, 2, 'px' );
+				jluxe_hb_field_select( $name . '[design]', 'hover_effect', 'افکت هاور سکشن/کارت', $design['hover_effect'], array( 'none' => 'بدون افکت', 'lift' => 'بالا آمدن نرم', 'glow' => 'درخشش حاشیه', 'scale' => 'بزرگ‌نمایی ملایم' ) );
 				jluxe_hb_field_checkbox( $name . '[design]', 'heading_gradient', 'گرادیان روی تیترها', $design['heading_gradient'] );
+				jluxe_hb_field_select( $name . '[design]', 'heading_gradient_preset', 'پالت گرادیان تیتر', $design['heading_gradient_preset'], array( 'brand' => 'رنگ برند', 'gold' => 'طلایی زرین', 'emerald' => 'زمردی مدرن', 'coral' => 'مرجانی گرم' ) );
 				jluxe_hb_field_checkbox( $name . '[design]', 'button_shine', 'درخشش لطیف دکمه‌ها', $design['button_shine'] );
 				jluxe_hb_field_checkbox( $name . '[design]', 'pulse_badge', 'نبض نشان‌های تبلیغاتی', $design['pulse_badge'] );
 				jluxe_hb_field_select( $name . '[design]', 'background_type', 'نوع پس‌زمینه', $design['background_type'], array( 'solid' => 'رنگ ساده', 'gradient' => 'گرادیان', 'image' => 'تصویر' ) );

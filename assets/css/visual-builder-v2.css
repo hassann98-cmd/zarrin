@@ -183,3 +183,18 @@ body.jluxe-visual-builder-screen #wpbody-content{padding:0!important;float:none}
 .jvb-contrast-warning[data-level="warning"]{background:#fee2e2;color:#7f1d1d}.jvb-contrast-warning[data-level="pass"]{background:#dcfce7;color:#14532d}.jvb-contrast-warning[data-level="unknown"]{background:#fef3c7;color:#78350f}
 
 .jvb-design-presets__buttons{display:flex;flex-wrap:wrap;gap:6px}.jb-saved-template{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px;border-bottom:1px solid #e5e7eb}.jb-saved-templates{margin:12px 0;padding:8px;border:1px solid #d9e1e8;border-radius:10px}
+/* Layer controls and accessible shortcut help. */
+#jluxe-builder2 .jb-layer-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin:10px 0}
+#jluxe-builder2 .jb-layer-tools input{margin:0}
+#jluxe-builder2 .jb-layer-name{display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+#jluxe-builder2 .jb-layer-rename{box-sizing:border-box!important;width:min(100%,220px)!important;min-height:32px!important;margin:0!important;padding:4px 7px!important}
+#jluxe-builder2 .jb-layer-children[hidden]{display:none!important}
+#jluxe-builder2 .jb-layer>button[data-jb-collapse]{flex:0 0 32px;padding:3px 6px;border-color:transparent;color:#475569;font-size:14px}
+#jluxe-builder2 .jb-shortcuts-dialog{position:fixed;z-index:200000;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));max-height:min(80vh,620px);overflow:auto;padding:22px;border:1px solid #cbd5e1;border-radius:16px;background:#fff;color:#111827;box-shadow:0 24px 80px #0f172a55}
+#jluxe-builder2 .jb-shortcuts-dialog h2{margin:0 0 14px;font-size:18px}
+#jluxe-builder2 .jb-shortcuts-dialog ul{display:grid;gap:8px;margin:0 0 18px;padding-inline-start:20px}
+#jluxe-builder2 .jb-shortcuts-dialog li{display:flex;justify-content:space-between;gap:12px;line-height:1.7}
+#jluxe-builder2 .jb-shortcuts-dialog kbd{flex:0 0 auto;border:1px solid #cbd5e1;border-radius:6px;padding:1px 6px;background:#f8fafc;font:12px/1.8 monospace;direction:ltr}
+#jluxe-builder2 .jb-shortcuts-dialog [data-jb-shortcuts-close]{display:block;margin-inline-start:auto}
+@media(max-width:500px){#jluxe-builder2 .jb-layer-tools{grid-template-columns:1fr}#jluxe-builder2 .jb-shortcuts-dialog li{align-items:flex-start;flex-direction:column;gap:2px}}
+@media(prefers-reduced-motion:reduce){#jluxe-builder2 .jb-shortcuts-dialog{scroll-behavior:auto}}

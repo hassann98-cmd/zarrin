@@ -122,3 +122,16 @@ test('R139 brand video campaign eyebrow live patches retain or rebuild the aria-
  const eyebrow=document.querySelector('.jluxe-bvc-eyebrow');assert.equal(eyebrow.firstChild.nodeValue,'Fresh eyebrow');assert.equal(eyebrow.childNodes[1].nodeValue,' ');assert.equal(eyebrow.querySelector('span[aria-hidden="true"]')?.textContent,'•');
  patch(window,parent,{id:'campaign',type:'brand_video_campaigns',enabled:true,eyebrow:'',design:{}});assert.equal(eyebrow.textContent,'');assert.equal(eyebrow.querySelector('span[aria-hidden="true"]'),null);
 });
+
+test('promo-card inline edit routes title, description, and button copy to bounded plain-text fields',t=>{
+ const{window,document,messages}=boot('<article data-jvb-node="promo" data-jvb-type="promo_card"><div class="jbb-promo-card__content"><strong>Old title</strong><span>Old description</span><span class="jbb-button">Old button</span></div></article>');t.after(()=>window.close());
+ for(const [selector,field,value] of [['strong','title','Fresh title'],['span:not(.jbb-button)','description','Fresh description'],['.jbb-button','button','Fresh button']]){
+  const target=document.querySelector(`[data-jvb-node="promo"] ${selector}`),begin=new window.MouseEvent('dblclick',{bubbles:true,cancelable:true});target.dispatchEvent(begin);assert.equal(begin.defaultPrevented,true);assert.equal(target.getAttribute('contenteditable'),'plaintext-only');target.textContent=value;document.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));const sent=messages.findLast(message=>message.data.type==='inline-edit');assert.equal(sent.data.id,'promo');assert.equal(sent.data.field,field);assert.equal(sent.data.value,value);assert.equal(target.hasAttribute('contenteditable'),false);
+ }
+});
+
+test('live design patches validate heading palettes and clamp shape-divider height',t=>{
+ const{window,document,parent}=boot('<article data-jvb-node="styled" data-jvb-type="product_grid"><section class="jluxe-designed-section" data-surface-tone="soft"><div class="jluxe-home-section-heading"><h2>Heading</h2></div><svg class="jvb-shape-divider jvb-shape-divider--bottom"></svg></section></article>');t.after(()=>window.close());
+ const section=document.querySelector('.jluxe-designed-section');patch(window,parent,{id:'styled',type:'product_grid',enabled:true,design:{heading_gradient:true,heading_gradient_preset:'emerald',hover_effect:'lift',shape_divider_height:500}});assert.equal(section.dataset.headingGradientPreset,'emerald');assert.equal(section.dataset.hoverEffect,'lift');assert.equal(section.style.getPropertyValue('--jvb-shape-height'),'120px');
+ patch(window,parent,{id:'styled',type:'product_grid',enabled:true,design:{heading_gradient:true,heading_gradient_preset:'url(javascript:bad)',hover_effect:'pulse',shape_divider_height:1}});assert.equal(section.dataset.headingGradientPreset,'brand');assert.equal(section.dataset.hoverEffect,'none');assert.equal(section.style.getPropertyValue('--jvb-shape-height'),'20px');
+});
