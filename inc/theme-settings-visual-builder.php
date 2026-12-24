@@ -263,7 +263,7 @@ function jluxe_visual_builder_get_authorized_preview_document(): ?array {
 	}
 
 	$raw_post_id = $_GET['jvb_post_id'] ?? null;
-	if ( null !== $raw_post_id && ! is_scalar( $raw_post_id ) ) { return false; }
+	if ( null !== $raw_post_id && ! is_scalar( $raw_post_id ) ) { return null; }
 	$post_id = jluxe_visual_builder_landing_request_id( $raw_post_id ?? 0 );
 	if ( $post_id > 0 ) {
 		if ( (int) ( $data['post_id'] ?? 0 ) !== $post_id ) { return null; }

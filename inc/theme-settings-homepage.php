@@ -193,7 +193,7 @@ function jluxe_render_homepage_sections( ?array $override_homepage = null ): voi
 	</style>
 	<?php
 	$builder_preview = function_exists( 'jluxe_visual_builder_get_authorized_preview_homepage' ) && null !== jluxe_visual_builder_get_authorized_preview_homepage();
-	foreach ( $settings['homepage']['sections'] as $index => $section ) {
+	foreach ( $sections as $index => $section ) {
 		if ( ! is_array( $section ) ) {
 			continue;
 		}

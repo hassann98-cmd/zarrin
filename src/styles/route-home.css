@@ -577,7 +577,5 @@ body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-item:hover .jluxe-c
   .jluxe-designed-section[data-hover-effect="scale"]:hover { transform: scale(1.015); }
 }
 
-/* Opt-in landing pages retain page.php but omit the shared site chrome. */
-body.jluxe-landing-builder-page :is(#jluxe-announcement-bar,#masthead,#jluxe-header-root,#jluxe-footer-root,.jluxe-sticky-header-spacer){display:none!important}
 body.jluxe-landing-builder-page #primary{width:100%;max-width:none;margin:0;padding:0}
 body.jluxe-landing-builder-page #primary>article{width:100%;max-width:none;margin:0;padding:0}

@@ -390,8 +390,9 @@
  function editLayerLabel(nameElement) {
   var row = nameElement.closest('.jb-layer'), id = row?.dataset.nodeId, found = T.find(state, id);
   if (!found) return;
+  var pick = nameElement.closest('button'); if (!pick) return;
   var input = doc.createElement('input'); input.type = 'text'; input.className = 'jb-layer-rename'; input.maxLength = 100; input.value = String(found.node.editor_label || ''); input.setAttribute('aria-label', 'نام نمایشی لایه');
-  nameElement.replaceWith(input); input.focus(); input.select(); var finished = false;
+  pick.hidden = true; pick.parentNode.insertBefore(input, pick); input.addEventListener('click', function (event) { event.stopPropagation(); }); input.addEventListener('dblclick', function (event) { event.stopPropagation(); }); input.focus(); input.select(); var finished = false;
   function finish(commit) {
    if (finished) return; finished = true;
    if (commit) { var value = input.value.trim().slice(0, 100); if (value !== String(found.node.editor_label || '')) { pendingLabel = 'تغییر نام لایه'; transaction(function () { var current = T.find(state, id); if (!current) throw new Error('لایه دیگر در دسترس نیست.'); if (value) current.node.editor_label = value; else delete current.node.editor_label; }); } }
@@ -893,7 +894,7 @@
   }
   if (!(event.ctrlKey || event.metaKey)) return;
   var key=event.key.toLowerCase();
-  if (key === 'c') { var selectedNode=T.find(state,selected);if(!selectedNode)return;event.preventDefault();flush();selectedNode=T.find(state,selected);if(selectedNode){copiedNode=T.copy(selectedNode.node);message('المان کپی شد');}return; }
+  if (key === 'c') { if (win.getSelection && String(win.getSelection().toString() || '').trim()) return; var selectedNode=T.find(state,selected);if(!selectedNode)return;event.preventDefault();flush();selectedNode=T.find(state,selected);if(selectedNode){copiedNode=T.copy(selectedNode.node);message('المان کپی شد');}return; }
   if (key === 'v') { if(!copiedNode)return;event.preventDefault();var clone=T.copy(copiedNode);rekeyCopiedNode(clone);pendingLabel='چسباندن المان';if(transaction(function(){T.insert(state,clone,selected);}))select(clone.id,true);return; }
   if (key === 'd') { event.preventDefault();duplicateSelected();return; }
   if (key === 'y') { event.preventDefault();undo(1);return; }

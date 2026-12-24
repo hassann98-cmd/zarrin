@@ -39,7 +39,6 @@ function jluxe_builder2_enqueue(): void {
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
 	$post_id = jluxe_builder2_requested_post_id( $_GET['post_id'] ?? null );
 	if ( $post_id < 0 || ( $post_id > 0 && ! jluxe_builder2_landing_access_allowed( $post_id ) ) ) { wp_die( 'به این برگه دسترسی ندارید.', '', array( 'response' => 403 ) ); return; }
-	if ( $post_id > 0 && ! jluxe_builder2_landing_access_allowed( $post_id ) ) { wp_die( 'به این برگه دسترسی ندارید.', '', array( 'response' => 403 ) ); return; }
 	$page_title = $post_id > 0 ? get_the_title( $post_id ) : '';
 	$page_homepage = $post_id > 0 ? jluxe_visual_builder_get_landing_page_homepage( $post_id, true ) : null;
 	$page_live_homepage = $post_id > 0 ? jluxe_visual_builder_get_landing_page_homepage( $post_id, false ) : null;
@@ -84,7 +83,6 @@ function jluxe_render_visual_builder_page(): void {
 	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'دسترسی ندارید.', '', array( 'response' => 403 ) ); }
 	$post_id = jluxe_builder2_requested_post_id( $_GET['post_id'] ?? null );
 	if ( $post_id < 0 || ( $post_id > 0 && ! jluxe_builder2_landing_access_allowed( $post_id ) ) ) { wp_die( 'به این برگه دسترسی ندارید.', '', array( 'response' => 403 ) ); return; }
-	if ( $post_id > 0 && ! jluxe_builder2_landing_access_allowed( $post_id ) ) { wp_die( 'به این برگه دسترسی ندارید.', '', array( 'response' => 403 ) ); return; }
 	$page_title = $post_id > 0 ? get_the_title( $post_id ) : '';
 	$exit_url = $post_id > 0 ? admin_url( 'post.php?post=' . $post_id . '&action=edit' ) : admin_url( 'admin.php?page=jluxe-homepage' );
 	?>
