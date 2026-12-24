@@ -501,8 +501,13 @@ function jluxe_render_homepage_section_styled( array $section ): void {
 	}
 	if ( 'none' !== $d['border_style'] && $d['border_width'] > 0 && '' !== $d['border_color'] ) { $style .= 'border:' . $d['border_width'] . 'px ' . $d['border_style'] . ' ' . $d['border_color'] . ';'; }
 	if ( 'default' !== $d['width'] ) { $style .= 'max-width:' . ( 'full' === $d['width'] ? 'none' : '1320px' ) . ';'; }
-	echo '<div data-surface-tone="' . esc_attr( $d['surface_tone'] ) . '" data-jvb-animation="' . esc_attr( $d['animation'] ) . '" data-jvb-repeat="' . ( $d['animation_repeat'] ? '1' : '0' ) . '"' . ( $d['anchor'] ? ' id="' . esc_attr( $d['anchor'] ) . '"' : '' ) . ' class="' . esc_attr( $classes ) . '" style="' . esc_attr( $style ) . '">';
+	if ( '' !== $d['shape_divider_color'] ) { $style .= '--jvb-shape-color:' . $d['shape_divider_color'] . ';'; }
+	$style .= '--jvb-heading-gradient:' . ( $d['heading_gradient'] ? '1' : '0' ) . ';--jvb-button-shine:' . ( $d['button_shine'] ? '1' : '0' ) . ';--jvb-pulse-badge:' . ( $d['pulse_badge'] ? '1' : '0' ) . ';';
+	echo '<div data-surface-tone="' . esc_attr( $d['surface_tone'] ) . '" data-jvb-animation="' . esc_attr( $d['animation'] ) . '" data-jvb-repeat="' . ( $d['animation_repeat'] ? '1' : '0' ) . '" data-heading-gradient="' . ( $d['heading_gradient'] ? '1' : '0' ) . '" data-button-shine="' . ( $d['button_shine'] ? '1' : '0' ) . '" data-pulse-badge="' . ( $d['pulse_badge'] ? '1' : '0' ) . '" data-shape-top="' . esc_attr( $d['shape_divider_top'] ) . '" data-shape-bottom="' . esc_attr( $d['shape_divider_bottom'] ) . '"' . ( $d['anchor'] ? ' id="' . esc_attr( $d['anchor'] ) . '"' : '' ) . ' class="' . esc_attr( $classes ) . '" style="' . esc_attr( $style ) . '">';
+	$shapes = array( 'wave' => 'M0 0H1000V18C780 90 620 0 420 56 240 108 120 42 0 78Z', 'curve' => 'M0 0H1000V52C720 120 280 120 0 52Z', 'angle' => 'M0 0H1000V72L0 0Z' );
+	if ( isset( $shapes[ $d['shape_divider_top'] ] ) ) { echo '<svg class="jvb-shape-divider jvb-shape-divider--top" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true"><path d="' . esc_attr( $shapes[ $d['shape_divider_top'] ] ) . '"/></svg>'; }
 	echo $content;
+	if ( isset( $shapes[ $d['shape_divider_bottom'] ] ) ) { echo '<svg class="jvb-shape-divider jvb-shape-divider--bottom" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true"><path d="' . esc_attr( $shapes[ $d['shape_divider_bottom'] ] ) . '"/></svg>'; }
 	echo '</div>';
 }
 
@@ -716,7 +721,8 @@ function jluxe_render_homepage_section_content( array $section ): void {
 				$button_radius = is_numeric( $section['button_radius'] ?? null ) ? max( 0, min( 999, (int) $section['button_radius'] ) ) : 12;
 				$button_bg = jluxe_sanitize_visual_builder_color( (string) ( $section['button_background'] ?? '' ) );
 				$button_color = jluxe_sanitize_visual_builder_color( (string) ( $section['button_color'] ?? '' ) );
-				$button_icon = in_array( $section['button_icon'] ?? 'none', array( 'none', 'arrow-left', 'cart', 'phone', 'whatsapp', 'star', 'download' ), true ) ? ( $section['button_icon'] ?? 'none' ) : 'none';
+				$button_icon_raw = $section['button_icon'] ?? 'none';
+				$button_icon = ( 'none' === $button_icon_raw || in_array( $button_icon_raw, array( 'arrow-left', 'whatsapp' ), true ) || ( is_string( $button_icon_raw ) && in_array( $button_icon_raw, jluxe_icon_names(), true ) ) ) ? $button_icon_raw : 'none';
 				$button_icons = array(
 					'arrow-left' => '<path d="M5 12h14m-6-6 6 6-6 6"/>',
 					'cart' => '<path d="M3 4h2l2 12h11l2-8H6M9 20h.01M17 20h.01"/>',
@@ -729,7 +735,7 @@ function jluxe_render_homepage_section_content( array $section ): void {
 				if ( $button_bg ) { $button_style_attr .= '--jvb-button-background:' . $button_bg . ';'; }
 				if ( $button_color ) { $button_style_attr .= '--jvb-button-color:' . $button_color . ';'; }
 				printf( '<section class="jluxe-home-section jluxe-builder-button-wrap jluxe-builder-button-wrap--%s"><a class="jluxe-builder-button jluxe-builder-button--%s jluxe-builder-button--%s" style="%s" href="%s"%s%s>', esc_attr( $button_align ), esc_attr( $button_style ), esc_attr( $button_size ), esc_attr( $button_style_attr ), $url ? $url : '#', ! $url ? ' data-jvb-preview-no-link="true"' : '', ! empty( $section['new_tab'] ) && $url ? ' target="_blank" rel="noopener noreferrer"' : '' );
-				if ( 'none' !== $button_icon && isset( $button_icons[ $button_icon ] ) ) { echo '<svg class="jluxe-builder-button__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' . $button_icons[ $button_icon ] . '</svg>'; }
+				if ( 'none' !== $button_icon && isset( $button_icons[ $button_icon ] ) ) { echo '<svg class="jluxe-builder-button__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' . $button_icons[ $button_icon ] . '</svg>'; } elseif ( 'none' !== $button_icon ) { echo jluxe_icon_svg_markup( $button_icon, 'jluxe-builder-button__icon' ); }
 				echo '<span>' . esc_html( $title ) . '</span></a></section>';
 			}
 			break;

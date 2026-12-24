@@ -45,6 +45,7 @@ function jluxe_builder2_enqueue(): void {
 		'liveHomepage' => $live_settings['homepage'] ?? array(),
 		'liveChrome' => $live_chrome,
 		'presets' => $presets_js,
+		'icons' => function_exists( 'jluxe_builder_icon_catalog' ) ? jluxe_builder_icon_catalog() : array(),
 		'types' => jluxe_visual_builder_section_types(),
 		'revision' => jluxe_builder2_revision(), 'previewOrigin' => wp_parse_url( home_url(), PHP_URL_SCHEME ) . '://' . wp_parse_url( home_url(), PHP_URL_HOST ) . ( wp_parse_url( home_url(), PHP_URL_PORT ) ? ':' . wp_parse_url( home_url(), PHP_URL_PORT ) : '' ),
 	) );

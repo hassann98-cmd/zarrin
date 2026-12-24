@@ -15561,4 +15561,23 @@ $r141_home_style = (string) file_get_contents( ABSPATH . 'inc/theme-settings-hom
 check( false !== strpos( $r141_admin_editor, 'data-jb-replay-animation' ) && false !== strpos( $r141_admin_editor, '▶ تست انیمیشن روی بوم' ), 'R141 advanced inspector offers a replay-animation button for the canvas' );
 check( false !== strpos( $r141_home_style, 'html.jvb-anim-ready .jvb-anim-pending{opacity:0}' ), 'R141 entrance-animation pending opacity is hidden only after the progressive-enhancement ready class' );
 
-echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";
+// R142: icon catalog and new homepage design controls retain secure compatibility defaults.
+$r142_icons = jluxe_builder_icon_catalog();
+check( count( $r142_icons ) >= 70 && isset( $r142_icons['home'], $r142_icons['brand-whatsapp'], $r142_icons['shield'], $r142_icons['spark'], $r142_icons['delivery'], $r142_icons['heart'], $r142_icons['clock'], $r142_icons['check'] ), 'R142 builder icon catalog includes UIcons and all six legacy icon keys' );
+check( 'ارسال کالا' === $r142_icons['truck']['label'] && 'خرید و تخفیف' === $r142_icons['cart']['category'] && preg_match( '/^[Mm]/', $r142_icons['home']['d'] ), 'R142 icon catalog carries Persian labels, categories, and local path data' );
+$r142_icon_section = jluxe_sanitize_homepage_section( array( 'type'=>'icon_box', 'icon'=>'brand-whatsapp', 'icon_frame_style'=>'gradient', 'icon_motion'=>'pulse', 'design_enabled'=>true ) );
+check( 'brand-whatsapp' === $r142_icon_section['icon'] && 'gradient' === $r142_icon_section['icon_frame_style'] && 'pulse' === $r142_icon_section['icon_motion'], 'R142 icon_box sanitizer accepts catalog keys and only supported frame/motion options' );
+$r142_legacy_icon = jluxe_sanitize_homepage_section( array( 'type'=>'icon_box', 'icon'=>'spark' ) );
+$r142_bad_icon = jluxe_sanitize_homepage_section( array( 'type'=>'icon_box', 'icon'=>'<svg onload=alert(1)>' ) );
+check( 'spark' === $r142_legacy_icon['icon'] && 'spark' === $r142_bad_icon['icon'], 'R142 icon sanitation preserves legacy key and rejects markup as an icon name' );
+$r142_design = jluxe_sanitize_homepage_section_design( array( 'design_enabled'=>true, 'design'=>array( 'surface_tone'=>'glass', 'shape_divider_top'=>'wave', 'shape_divider_bottom'=>'curve', 'shape_divider_color'=>'#123456', 'heading_gradient'=>'1', 'button_shine'=>'1', 'pulse_badge'=>'1' ) ) );
+check( 'glass' === $r142_design['design']['surface_tone'] && 'wave' === $r142_design['design']['shape_divider_top'] && 'curve' === $r142_design['design']['shape_divider_bottom'], 'R142 design sanitizer supports glass surfaces and safe top/bottom shape dividers' );
+check( $r142_design['design']['heading_gradient'] && $r142_design['design']['button_shine'] && $r142_design['design']['pulse_badge'], 'R142 design sanitizer persists title gradient, button shine, and pulse options' );
+$r142_styled_markup = '';
+ob_start(); jluxe_render_homepage_section_styled( array( 'type'=>'heading', 'title'=>'R142', 'tag'=>'h2', 'design_enabled'=>true, 'design'=>array( 'surface_tone'=>'glass', 'shape_divider_top'=>'wave', 'shape_divider_bottom'=>'angle', 'shape_divider_color'=>'#123456', 'heading_gradient'=>true, 'button_shine'=>true, 'pulse_badge'=>true ) ) ); $r142_styled_markup = (string) ob_get_clean();
+check( false !== strpos( $r142_styled_markup, 'data-surface-tone="glass"' ) && false !== strpos( $r142_styled_markup, 'jvb-shape-divider--top' ) && false !== strpos( $r142_styled_markup, 'jvb-shape-divider--bottom' ) && false !== strpos( $r142_styled_markup, 'data-heading-gradient="1"' ), 'R142 renderer emits glass tone, static safe SVG separators, and enhancement flags' );
+$r142_counter = jluxe_sanitize_homepage_section( array( 'type'=>'stats_counter', 'items'=>array( array( 'value'=>'۱۲٬۳۴۵', 'label'=>'سفارش', 'icon'=>'cart' ) ) ) );
+ob_start(); jluxe_render_homepage_builder_block( $r142_counter ); $r142_counter_markup = (string) ob_get_clean();
+check( '۱۲٬۳۴۵' === $r142_counter['items'][0]['value'] && false !== strpos( $r142_counter_markup, 'data-jbb-counter' ) && false !== strpos( $r142_counter_markup, 'data-target="12345"' ), 'R142 stat counter emits normalized target metadata for Persian digits and grouped values' );
+
+ echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

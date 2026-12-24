@@ -13,6 +13,7 @@ function jluxe_builder_block_icon( string $key, string $custom = '' ): string {
 	);
 	if ( '' !== $custom ) { return jluxe_sanitize_svg_markup( $custom ); }
 	if ( isset( $icons[ $key ] ) ) { return $icons[ $key ]; }
+	if ( function_exists( 'jluxe_uicon_paths' ) && isset( jluxe_uicon_paths()[ $key ] ) ) { return jluxe_uicon_svg_markup( $key, 'jbb-icon-glyph' ); }
 	return $icons['spark'];
 }
 
@@ -51,7 +52,8 @@ function jluxe_render_homepage_builder_block( array $s ): void {
 		case 'icon_box':
 			$icon = jluxe_builder_block_icon( (string) ( $s['icon'] ?? 'spark' ), (string) ( $s['icon_svg'] ?? '' ) );
 			if ( ! empty( $s['icon_image_id'] ) && function_exists( 'wp_get_attachment_image' ) ) { $icon = wp_get_attachment_image( absint( $s['icon_image_id'] ), 'thumbnail', false, array( 'class'=>'jbb-icon-image','loading'=>'lazy' ) ); }
-			$tag = ! empty( $s['url'] ) ? 'a' : 'div'; echo '<' . $tag . ' class="jbb-icon-box jbb-icon-box--' . esc_attr( $s['layout'] ?? 'top' ) . ( ! empty( $s['frame'] ) ? ' has-frame' : '' ) . '"' . ( 'a' === $tag ? ' href="' . esc_url( $s['url'] ) . '"' : '' ) . '><span class="jbb-icon-box__icon" style="--jbb-icon-size:' . max( 20, min( 80, absint( $s['icon_size'] ?? 40 ) ) ) . 'px;--jbb-icon-color:' . esc_attr( $s['icon_color'] ?? '#7E0820' ) . '">' . $icon . '</span><span><strong data-jbb-title>' . $title . '</strong><span data-jbb-description>' . $desc . '</span></span></' . $tag . '>'; break;
+			$tag = ! empty( $s['url'] ) ? 'a' : 'div'; $frame_style = in_array( $s['icon_frame_style'] ?? '', array( 'none', 'soft', 'outline', 'solid', 'gradient' ), true ) ? $s['icon_frame_style'] : ( ! empty( $s['frame'] ) ? 'soft' : 'none' ); $icon_motion = in_array( $s['icon_motion'] ?? '', array( 'none', 'float', 'pulse', 'rotate' ), true ) ? $s['icon_motion'] : 'none';
+			$tag = ! empty( $s['url'] ) ? 'a' : 'div'; echo '<' . $tag . ' class="jbb-icon-box jbb-icon-box--' . esc_attr( $s['layout'] ?? 'top' ) . ' jbb-icon-box--frame-' . esc_attr( $frame_style ) . ' jbb-icon-box--motion-' . esc_attr( $icon_motion ) . ( ! empty( $s['frame'] ) ? ' has-frame' : '' ) . '"' . ( 'a' === $tag ? ' href="' . esc_url( $s['url'] ) . '"' : '' ) . '><span class="jbb-icon-box__icon" style="--jbb-icon-size:' . max( 20, min( 80, absint( $s['icon_size'] ?? 40 ) ) ) . 'px;--jbb-icon-color:' . esc_attr( $s['icon_color'] ?? '#7E0820' ) . '">' . $icon . '</span><span><strong data-jbb-title>' . $title . '</strong><span data-jbb-description>' . $desc . '</span></span></' . $tag . '>'; break;
 		case 'divider':
 			$kind = in_array( $s['style'] ?? '', array( 'solid','dashed','dotted','gradient' ), true ) ? $s['style'] : 'solid'; $width = max( 10, min( 100, absint( $s['width'] ?? 100 ) ) );
 			$divider_center = ! empty( $s['icon'] ) && 'none' !== $s['icon'] ? jluxe_builder_block_icon( (string) $s['icon'] ) : ( $title ? '<b data-jbb-title>' . $title . '</b>' : '' );
@@ -70,7 +72,7 @@ function jluxe_render_homepage_builder_block( array $s ): void {
 			if ( $desc ) { echo '<p class="jbb-caption">' . $desc . '</p>'; } break;
 		case 'stats_counter':
 			if ( $title ) { echo '<h2 class="jbb-section-title">' . $title . '</h2>'; }
-			echo '<div class="jbb-stats jbb-stats--' . esc_attr( $s['style'] ?? 'card' ) . '" style="--jbb-cols:' . max( 1, min( 6, absint( $s['columns'] ?? 3 ) ) ) . '">'; foreach ( (array) ( $s['items'] ?? array() ) as $item ) { echo '<article><span class="jbb-stat-icon">' . jluxe_builder_block_icon( (string) ( $item['icon'] ?? 'spark' ) ) . '</span><strong>' . esc_html( $item['value'] ?? '' ) . '<small>' . esc_html( $item['suffix'] ?? '' ) . '</small></strong><span>' . esc_html( $item['label'] ?? '' ) . '</span></article>'; } echo '</div>'; break;
+			echo '<div class="jbb-stats jbb-stats--' . esc_attr( $s['style'] ?? 'card' ) . '" style="--jbb-cols:' . max( 1, min( 6, absint( $s['columns'] ?? 3 ) ) ) . '">'; foreach ( (array) ( $s['items'] ?? array() ) as $item ) { $raw_value = sanitize_text_field( (string) ( $item['value'] ?? '' ) ); $numeric_value = preg_replace( '/[^0-9]/', '', strtr( $raw_value, array( '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٬'=>'' ) ) ); echo '<article><span class="jbb-stat-icon">' . jluxe_builder_block_icon( (string) ( $item['icon'] ?? 'spark' ) ) . '</span><strong data-jbb-counter data-target="' . esc_attr( $numeric_value ) . '">' . esc_html( $raw_value ) . '<small>' . esc_html( $item['suffix'] ?? '' ) . '</small></strong><span>' . esc_html( $item['label'] ?? '' ) . '</span></article>'; } echo '</div>'; break;
 		case 'testimonials':
 			if ( $title ) { echo '<h2 class="jbb-section-title">' . $title . '</h2>'; }
 			echo '<div class="jbb-testimonials jbb-testimonials--' . esc_attr( $s['layout'] ?? 'grid' ) . '" data-jbb-testimonials>';

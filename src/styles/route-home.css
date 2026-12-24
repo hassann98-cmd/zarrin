@@ -534,3 +534,15 @@ body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-item:hover .jluxe-c
   .jluxe-hero__content[data-button-align="same"][data-x-mobile="end"] .jluxe-hero__button,
   .jluxe-hero__content[data-button-align="end"] .jluxe-hero__button { align-self: flex-end; }
 }
+/* Flexible homepage surface finish and safe decorative separators. */
+.jluxe-designed-section[data-surface-tone="glass"],.jluxe-home-tone-wrapper[data-surface-tone="glass"]{background:rgb(255 255 255 / .68);border:1px solid rgb(255 255 255 / .48);box-shadow:0 4px 14px rgb(15 23 42 / .05),0 18px 48px rgb(15 23 42 / .08)}
+@supports ((backdrop-filter:blur(12px)) or (-webkit-backdrop-filter:blur(12px))){.jluxe-designed-section[data-surface-tone="glass"],.jluxe-home-tone-wrapper[data-surface-tone="glass"]{-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15)}}
+.jvb-shape-divider{position:absolute;z-index:2;inset-inline:0;width:100%;height:clamp(24px,5vw,72px);pointer-events:none;fill:var(--jvb-shape-color,hsl(var(--surface)))}
+.jvb-shape-divider--top{top:-1px;transform:rotate(180deg)}.jvb-shape-divider--bottom{bottom:-1px}
+.jluxe-designed-section:has(>.jvb-shape-divider){position:relative;isolation:isolate}
+.jluxe-designed-section[data-pulse-badge="1"] :is(.jbb-badge,.jluxe-home-banner [class*="badge"],.jluxe-home-section-heading .jluxe-home-section-eyebrow){animation:jluxe-design-badge-pulse 2.8s ease-in-out infinite}
+.jluxe-designed-section[data-heading-gradient="1"] :is(.jluxe-home-section-heading h2,.jluxe-builder-heading__title){background:linear-gradient(110deg,currentColor,hsl(var(--primary)),currentColor);background-clip:text;color:transparent}
+.jluxe-designed-section[data-button-shine="1"] :is(.jbb-button,.jluxe-builder-button)::after{position:absolute;inset:-40% auto -40% -35%;width:22%;background:linear-gradient(90deg,transparent,#fff9,transparent);content:"";transform:skewX(-18deg);animation:jluxe-design-shine 5s ease-in-out infinite}
+.jluxe-designed-section[data-button-shine="1"] :is(.jbb-button,.jluxe-builder-button){position:relative;overflow:hidden}
+@keyframes jluxe-design-badge-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}@keyframes jluxe-design-shine{0%,70%,100%{left:-35%}88%{left:120%}}
+@media(prefers-reduced-motion:reduce){.jluxe-designed-section[data-pulse-badge="1"] :is(.jbb-badge,.jluxe-home-banner [class*="badge"],.jluxe-home-section-heading .jluxe-home-section-eyebrow),.jluxe-designed-section[data-button-shine="1"] :is(.jbb-button,.jluxe-builder-button)::after{animation:none!important}}

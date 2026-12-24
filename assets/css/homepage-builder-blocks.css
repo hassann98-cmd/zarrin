@@ -12,3 +12,16 @@
 .jbb-promo-card--end .jbb-promo-card__content{align-self:flex-start;align-items:flex-end;text-align:end}
 
 @media(max-width:639px){.jbb-testimonials{grid-template-columns:1fr}}
+/* New visual-builder finish: filled UIcons keep their own glyph treatment. */
+.jbb-icon-box__icon svg.jbb-icon-glyph,.jbb-stat-icon svg.jbb-icon-glyph,.jbb-strip svg.jbb-icon-glyph{fill:currentColor;stroke:none}
+.jbb-icon-box.has-frame{box-shadow:0 6px 18px #1423320b,0 18px 44px #14233212}
+.jbb-stats--card article{box-shadow:0 5px 16px #1423320a,0 16px 38px #1423320d}
+.jbb-icon-box__icon{border-radius:var(--jbb-icon-radius,16px)}
+.jbb-stat-icon{color:var(--jbb-icon-color,#7e0820)}
+@keyframes jluxe-badge-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+@keyframes jluxe-button-shine{0%,70%,100%{left:-35%}88%{left:120%}}
+.jluxe-design-heading-gradient :is(h1,h2,h3,.jluxe-builder-heading__title){background:linear-gradient(110deg,currentColor,hsl(var(--primary)),currentColor);background-clip:text;color:transparent}
+.jluxe-design-button-shine .jluxe-builder-button::after,.jluxe-design-button-shine .jbb-button::after{position:absolute;inset:-40% auto -40% -35%;width:22%;background:linear-gradient(90deg,transparent,#fff9,transparent);content:"";transform:skewX(-18deg);animation:jluxe-button-shine 5s ease-in-out infinite}
+.jluxe-design-button-shine :is(.jluxe-builder-button,.jbb-button){position:relative;overflow:hidden}
+@media(prefers-reduced-motion:reduce){.jbb-strip .jbb-badge,.jbb-promo-card .jbb-badge,.jbb-strip .jbb-button::after,.jluxe-design-button-shine :is(.jluxe-builder-button,.jbb-button)::after{animation:none!important}.jbb-strip .jbb-badge,.jbb-promo-card .jbb-badge{transform:none!important}}
+.jbb-icon-box--frame-outline .jbb-icon-box__icon{border:1px solid currentColor;border-radius:15px;padding:10px}.jbb-icon-box--frame-solid .jbb-icon-box__icon{border-radius:15px;background:color-mix(in srgb,currentColor 12%,transparent);padding:10px}.jbb-icon-box--frame-gradient .jbb-icon-box__icon{border-radius:15px;background:linear-gradient(135deg,color-mix(in srgb,currentColor 16%,transparent),transparent);padding:10px}.jbb-icon-box--frame-soft .jbb-icon-box__icon{border-radius:15px;background:color-mix(in srgb,currentColor 8%,transparent);padding:10px}.jbb-icon-box--motion-float .jbb-icon-box__icon{animation:jbb-icon-float 3.2s ease-in-out infinite}.jbb-icon-box--motion-pulse .jbb-icon-box__icon{animation:jluxe-badge-pulse 2.5s ease-in-out infinite}.jbb-icon-box--motion-rotate .jbb-icon-box__icon{animation:jbb-icon-rotate 12s linear infinite}@keyframes jbb-icon-float{50%{transform:translateY(-5px)}}@keyframes jbb-icon-rotate{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.jbb-icon-box--motion-float .jbb-icon-box__icon,.jbb-icon-box--motion-pulse .jbb-icon-box__icon,.jbb-icon-box--motion-rotate .jbb-icon-box__icon{animation:none!important;transform:none!important}}

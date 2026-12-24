@@ -953,7 +953,16 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 			<div class="jvb-inspector-group" data-jb-inspector-group="style">
 				<div class="jvb-inspector-group__heading"><strong>استایل</strong><button type="button" class="button" data-jb-reset-design>بازنشانی استایل این بخش</button></div>
 				<?php
-				jluxe_hb_field_select( $name . '[design]', 'surface_tone', 'سطح پس‌زمینه', $design['surface_tone'], array( 'transparent' => 'شفاف', 'soft' => 'ملایم', 'card' => 'کارت برجسته', 'tinted' => 'رنگی لطیف' ) );
+				jluxe_hb_field_select( $name . '[design]', 'surface_tone', 'سطح پس‌زمینه', $design['surface_tone'], array( 'transparent' => 'شفاف', 'soft' => 'ملایم', 'card' => 'کارت برجسته', 'tinted' => 'رنگی لطیف', 'glass' => 'شیشه‌ای (با fallback)' ) );
+				echo '<fieldset class="jvb-design-presets"><legend>پیش‌تنظیم سریع طراحی</legend><div class="jvb-design-presets__buttons">';
+				foreach ( array( 'soft-minimal' => 'مینیمال روشن', 'warm-editorial' => 'گرم و تحریریه‌ای', 'midnight-glass' => 'شیشه‌ای شبانه', 'brand-card' => 'کارت برند', 'soft-gradient' => 'گرادیان لطیف' ) as $preset_key => $preset_label ) { printf( '<button type="button" class="button" data-jb-design-preset="%s">%s</button>', esc_attr( $preset_key ), esc_html( $preset_label ) ); }
+				echo '</div></fieldset><p class="jvb-contrast-warning" data-jb-contrast-warning role="status" aria-live="polite">کنتراست رنگ متن را بررسی کنید.</p>';
+				jluxe_hb_field_select( $name . '[design]', 'shape_divider_top', 'شکل جداکنندهٔ بالا', $design['shape_divider_top'], array( 'none'=>'بدون شکل', 'wave'=>'موج', 'curve'=>'قوس', 'angle'=>'زاویه‌دار' ) );
+				jluxe_hb_field_select( $name . '[design]', 'shape_divider_bottom', 'شکل جداکنندهٔ پایین', $design['shape_divider_bottom'], array( 'none'=>'بدون شکل', 'wave'=>'موج', 'curve'=>'قوس', 'angle'=>'زاویه‌دار' ) );
+				jluxe_hb_field_color_alpha( $name . '[design]', 'shape_divider_color', 'رنگ شکل جداکننده', $design['shape_divider_color'] );
+				jluxe_hb_field_checkbox( $name . '[design]', 'heading_gradient', 'گرادیان روی تیترها', $design['heading_gradient'] );
+				jluxe_hb_field_checkbox( $name . '[design]', 'button_shine', 'درخشش لطیف دکمه‌ها', $design['button_shine'] );
+				jluxe_hb_field_checkbox( $name . '[design]', 'pulse_badge', 'نبض نشان‌های تبلیغاتی', $design['pulse_badge'] );
 				jluxe_hb_field_select( $name . '[design]', 'background_type', 'نوع پس‌زمینه', $design['background_type'], array( 'solid' => 'رنگ ساده', 'gradient' => 'گرادیان', 'image' => 'تصویر' ) );
 				echo '<div class="jvb-solid-controls" data-jb-background-panel="solid">';
 				jluxe_hb_field_color_alpha( $name . '[design]', 'background', 'رنگ پس‌زمینه', $design['background'] );
@@ -1009,7 +1018,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					jluxe_hb_field_color_alpha( $name, 'button_color', 'رنگ متن دکمه', $section['button_color'] ?? '' );
 					jluxe_hb_field_range( $name, 'button_radius', 'گردی دکمه', $section['button_radius'] ?? 12, 0, 999, 1, 'px' );
 					jluxe_hb_field_select( $name, 'button_align', 'تراز دکمه', $section['button_align'] ?? 'start', array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) );
-					jluxe_hb_field_select( $name, 'button_icon', 'آیکون', $section['button_icon'] ?? 'none', array( 'none' => 'بدون آیکون', 'arrow-left' => 'فلش چپ', 'cart' => 'سبد خرید', 'phone' => 'تلفن', 'whatsapp' => 'واتساپ', 'star' => 'ستاره', 'download' => 'دانلود' ) );
+					jluxe_builder_icon_picker_field( $name, 'button_icon', 'آیکون', $section['button_icon'] ?? 'none', true );
 				}
 				if ( 'text' === $type ) {
 					jluxe_hb_field_range( $name, 'font_size', 'اندازه متن', $section['font_size'] ?? 0, 0, 64, 1, 'px' );

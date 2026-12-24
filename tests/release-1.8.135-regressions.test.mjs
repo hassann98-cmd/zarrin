@@ -14,7 +14,7 @@ test('hero button colors stay empty by default, center positioning is physical, 
   assert.match(homeCss, /\.jluxe-hero__content\[data-x-desktop="center"\] \{ left: 50%; right: auto;[^}]*transform: translateX\(-50%\);/);
   assert.match(homeCss, /\.jluxe-hero__content\[data-x-mobile="center"\] \{ left: 50%; right: auto;[^}]*transform: translateX\(-50%\);/);
   const preview = read('assets/js/builder-preview.js');
-  const applyPatch = preview.slice(preview.indexOf(' function applyPatch(node)'), preview.indexOf('\n doc.addEventListener(\'DOMContentLoaded\''));
+  const applyPatch = preview.slice(preview.indexOf(' function applyPatch(node,'), preview.indexOf('\n doc.addEventListener(\'DOMContentLoaded\''));
   assert.match(applyPatch, /if\(node\.type==='hero'\)patchHeroSlides\(host,node\);[\s\S]*?var target=/);
   assert.doesNotMatch(applyPatch, /if\(node\.type==='hero'\)\{patchHeroSlides\(host,node\);[^}]*return;/);
 });

@@ -24,7 +24,7 @@ test("R403 homepage surfaces use constrained tone tokens and the route styleshee
   const sanitize = read("inc/theme-settings-sanitize.php");
   const editor = read("inc/homepage/admin-editor.php");
   const renderer = read("inc/theme-settings-homepage.php");
-  assert.ok(sanitize.includes("$raw['surface_tone'] ?? '', array( 'transparent', 'soft', 'card', 'tinted' ), true"));
+  assert.ok(sanitize.includes("$raw['surface_tone'] ?? '', array( 'transparent', 'soft', 'card', 'tinted', 'glass' ), true"));
   assert.ok(sanitize.includes("? ( $raw['surface_tone'] ?? '' ) : 'transparent'"));
   assert.match(editor, /'surface_tone'.*'شفاف'.*'ملایم'.*'کارت برجسته'.*'رنگی لطیف'/);
   assert.match(renderer, /data-surface-tone=/);

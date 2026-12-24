@@ -1868,7 +1868,13 @@ function jluxe_sanitize_homepage_section_design( array $posted ): array {
 	$d['border_style'] = in_array( $raw['border_style'] ?? 'none', array( 'none', 'solid', 'dashed', 'dotted' ), true ) ? ( $raw['border_style'] ?? 'none' ) : 'none';
 	$d['border_width'] = is_scalar( $raw['border_width'] ?? null ) && is_numeric( $raw['border_width'] ) ? max( 0, min( 12, (int) $raw['border_width'] ) ) : 0;
 	$d['align'] = in_array( $raw['align'] ?? '', array( 'start', 'center', 'end' ), true ) ? ( $raw['align'] ?? '' ) : 'start';
-	$d['surface_tone'] = in_array( $raw['surface_tone'] ?? '', array( 'transparent', 'soft', 'card', 'tinted' ), true ) ? ( $raw['surface_tone'] ?? '' ) : 'transparent';
+	$d['surface_tone'] = in_array( $raw['surface_tone'] ?? '', array( 'transparent', 'soft', 'card', 'tinted', 'glass' ), true ) ? ( $raw['surface_tone'] ?? '' ) : 'transparent';
+	$d['shape_divider_top'] = in_array( $raw['shape_divider_top'] ?? 'none', array( 'none', 'wave', 'curve', 'angle' ), true ) ? ( $raw['shape_divider_top'] ?? 'none' ) : 'none';
+	$d['shape_divider_bottom'] = in_array( $raw['shape_divider_bottom'] ?? 'none', array( 'none', 'wave', 'curve', 'angle' ), true ) ? ( $raw['shape_divider_bottom'] ?? 'none' ) : 'none';
+	$d['shape_divider_color'] = jluxe_sanitize_visual_builder_color( $raw['shape_divider_color'] ?? '' );
+	$d['heading_gradient'] = ! empty( $raw['heading_gradient'] );
+	$d['button_shine'] = ! empty( $raw['button_shine'] );
+	$d['pulse_badge'] = ! empty( $raw['pulse_badge'] );
 	$d['anchor'] = is_string( $raw['anchor'] ?? null ) ? preg_replace( '/[^A-Za-z0-9_-]/', '', substr( $raw['anchor'], 0, 80 ) ) : '';
 	$d['class_name'] = is_string( $raw['class_name'] ?? null ) ? implode( ' ', array_filter( array_map( static function ( $class ) { return preg_replace( '/[^A-Za-z0-9_-]/', '', $class ); }, preg_split( '/\s+/', substr( $raw['class_name'], 0, 300 ) ) ) ) ) : '';
 	$d['shadow'] = in_array( $raw['shadow'] ?? '', array( 'none', 'small', 'medium', 'large' ), true ) ? $raw['shadow'] : 'none';
@@ -1893,7 +1899,7 @@ function jluxe_sanitize_homepage_section_design( array $posted ): array {
 	foreach ( array( 'background', 'text_color', 'heading_color', 'body_color', 'border_color', 'overlay_color', 'gradient_start', 'gradient_end', 'background_image', 'anchor', 'class_name' ) as $key ) { if ( '' !== $d[ $key ] ) { $active = true; } }
 	foreach ( array( 'background_image_id', 'border_width', 'font_size', 'font_size_mobile', 'font_weight' ) as $key ) { if ( 0 !== $d[ $key ] ) { $active = true; } }
 	foreach ( $d['radius_sides'] as $value ) { if ( 0 !== $value ) { $active = true; } }
-	if ( 'solid' !== $d['background_type'] || 'none' !== $d['border_style'] || 'default' !== $d['width'] || 'start' !== $d['align'] || 'transparent' !== $d['surface_tone'] || 'none' !== $d['animation'] || $d['hide_tablet'] || $d['hide_mobile'] || $d['hide_desktop'] || $d['animation_repeat'] || 'none' !== $d['shadow'] || 0 !== $d['line_height'] || 0 !== $d['overlay_opacity'] || 135 !== $d['gradient_angle'] ) { $active = true; }
+	if ( 'solid' !== $d['background_type'] || 'none' !== $d['border_style'] || 'default' !== $d['width'] || 'start' !== $d['align'] || 'transparent' !== $d['surface_tone'] || 'none' !== $d['shape_divider_top'] || 'none' !== $d['shape_divider_bottom'] || '' !== $d['shape_divider_color'] || $d['heading_gradient'] || $d['button_shine'] || $d['pulse_badge'] || 'none' !== $d['animation'] || $d['hide_tablet'] || $d['hide_mobile'] || $d['hide_desktop'] || $d['animation_repeat'] || 'none' !== $d['shadow'] || 0 !== $d['line_height'] || 0 !== $d['overlay_opacity'] || 135 !== $d['gradient_angle'] ) { $active = true; }
 	$type = sanitize_key( (string) ( $posted['type'] ?? '' ) );
 	if ( 'heading' === $type && ( ! empty( $posted['eyebrow'] ) || ! empty( $posted['subtitle'] ) || ! empty( $posted['title_color'] ) || ! empty( $posted['subtitle_color'] ) || ! empty( $posted['font_size'] ) || 'none' !== ( $posted['decoration'] ?? 'none' ) ) ) { $active = true; }
 	if ( 'button' === $type && ( ! empty( $posted['button_background'] ) || ! empty( $posted['button_color'] ) || 'primary' !== ( $posted['button_style'] ?? 'primary' ) || 'none' !== ( $posted['button_icon'] ?? 'none' ) ) ) { $active = true; }
@@ -1943,11 +1949,13 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 			break;
 		case 'icon_box':
 			foreach ( array( 'title', 'description', 'url' ) as $field ) { $section[ $field ] = 'url' === $field ? esc_url_raw( trim( (string) ( $posted[ $field ] ?? '' ) ) ) : sanitize_text_field( (string) ( $posted[ $field ] ?? '' ) ); }
-			$section['icon'] = in_array( $posted['icon'] ?? '', array( 'shield','spark','delivery','heart','clock','check' ), true ) ? $posted['icon'] : 'spark';
+$section['icon'] = is_string( $posted['icon'] ?? null ) && in_array( $posted['icon'], jluxe_icon_names(), true ) ? $posted['icon'] : 'spark';
 			$section['icon_svg'] = isset( $posted['icon_svg'] ) ? jluxe_sanitize_svg_markup( (string) $posted['icon_svg'] ) : '';
 			$section['icon_color'] = jluxe_sanitize_visual_builder_color( $posted['icon_color'] ?? '#7E0820' ) ?: '#7E0820';
 			$section['icon_size'] = max( 20, min( 80, absint( $posted['icon_size'] ?? 40 ) ) );
 			$section['icon_image_id'] = absint( $posted['icon_image_id'] ?? 0 ); $section['frame'] = ! empty( $posted['frame'] );
+			$section['icon_frame_style'] = in_array( $posted['icon_frame_style'] ?? '', array( 'none', 'soft', 'outline', 'solid', 'gradient' ), true ) ? $posted['icon_frame_style'] : ( ! empty( $posted['frame'] ) ? 'soft' : 'none' );
+			$section['icon_motion'] = in_array( $posted['icon_motion'] ?? '', array( 'none', 'float', 'pulse', 'rotate' ), true ) ? $posted['icon_motion'] : 'none';
 			$section['layout'] = in_array( $posted['layout'] ?? '', array( 'top','side' ), true ) ? $posted['layout'] : 'top';
 			break;
 		case 'divider':
@@ -1956,7 +1964,7 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 			$section['thickness'] = max( 1, min( 8, absint( $posted['thickness'] ?? 1 ) ) );
 			$section['color'] = jluxe_sanitize_visual_builder_color( $posted['color'] ?? '#E5E7EB' ) ?: '#E5E7EB';
 			$section['title'] = sanitize_text_field( (string) ( $posted['title'] ?? '' ) );
-			$section['icon'] = in_array( $posted['icon'] ?? '', array( 'none','shield','spark','delivery','heart','clock','check' ), true ) ? $posted['icon'] : 'none';
+			$section['icon'] = ( 'none' === ( $posted['icon'] ?? '' ) || ( is_string( $posted['icon'] ?? null ) && in_array( $posted['icon'], jluxe_icon_names(), true ) ) ) ? $posted['icon'] : 'none';
 			break;
 		case 'faq_accordion':
 			$section['title'] = sanitize_text_field( (string) ( $posted['title'] ?? '' ) );
@@ -1974,7 +1982,7 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 			break;
 		case 'stats_counter':
 			$section['title'] = sanitize_text_field( (string) ( $posted['title'] ?? '' ) ); $section['style'] = in_array( $posted['style'] ?? '', array( 'card','plain','bordered' ), true ) ? $posted['style'] : 'card'; $section['columns'] = max( 1, min( 6, absint( $posted['columns'] ?? 3 ) ) ); $section['items'] = array();
-			foreach ( array_slice( (array) ( $posted['items'] ?? array() ), 0, 6 ) as $item ) { if ( is_array( $item ) ) { $section['items'][] = array( 'value'=>sanitize_text_field( (string) ( $item['value'] ?? '' ) ), 'suffix'=>sanitize_text_field( (string) ( $item['suffix'] ?? '' ) ), 'label'=>sanitize_text_field( (string) ( $item['label'] ?? '' ) ), 'icon'=>in_array( $item['icon'] ?? '', array( 'shield','spark','delivery','heart','clock','check' ), true ) ? $item['icon'] : 'spark' ); } }
+			foreach ( array_slice( (array) ( $posted['items'] ?? array() ), 0, 6 ) as $item ) { if ( is_array( $item ) ) { $section['items'][] = array( 'value'=>sanitize_text_field( (string) ( $item['value'] ?? '' ) ), 'suffix'=>sanitize_text_field( (string) ( $item['suffix'] ?? '' ) ), 'label'=>sanitize_text_field( (string) ( $item['label'] ?? '' ) ), 'icon'=>( is_string( $item['icon'] ?? null ) && in_array( $item['icon'], jluxe_icon_names(), true ) ) ? $item['icon'] : 'spark' ); } }
 			break;
 		case 'testimonials':
 			$section['title'] = sanitize_text_field( (string) ( $posted['title'] ?? '' ) ); $section['layout'] = in_array( $posted['layout'] ?? '', array( 'grid','slider' ), true ) ? $posted['layout'] : 'grid'; $section['items'] = array();
@@ -1982,7 +1990,7 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 			break;
 		case 'promo_strip':
 			foreach ( array( 'title','description','button','coupon','url' ) as $field ) { $section[ $field ] = 'url' === $field ? esc_url_raw( (string) ( $posted[ $field ] ?? '' ) ) : sanitize_text_field( (string) ( $posted[ $field ] ?? '' ) ); }
-			$section['icon'] = in_array( $posted['icon'] ?? '', array( 'shield','spark','delivery','heart','clock','check' ), true ) ? $posted['icon'] : 'spark'; $section['marquee'] = ! empty( $posted['marquee'] );
+			$section['icon'] = ( is_string( $posted['icon'] ?? null ) && in_array( $posted['icon'], jluxe_icon_names(), true ) ) ? $posted['icon'] : 'spark'; $section['marquee'] = ! empty( $posted['marquee'] );
 			$section['background_color'] = jluxe_sanitize_visual_builder_color( $posted['background_color'] ?? '#7E0820' ) ?: '#7E0820'; $section['background_end_color'] = jluxe_sanitize_visual_builder_color( $posted['background_end_color'] ?? '' ); $section['accent_color'] = jluxe_sanitize_visual_builder_color( $posted['accent_color'] ?? '' );
 			break;
 		case 'product_spotlight':
@@ -2586,7 +2594,8 @@ function jluxe_sanitize_homepage_section( array $posted, int $depth = 0 ): array
 			$section['button_color'] = jluxe_sanitize_visual_builder_color( $posted['button_color'] ?? '' );
 			$section['button_radius'] = is_scalar( $posted['button_radius'] ?? null ) && is_numeric( $posted['button_radius'] ) ? max( 0, min( 999, (int) $posted['button_radius'] ) ) : 12;
 			$section['button_align'] = in_array( $posted['button_align'] ?? 'start', array( 'start', 'center', 'end' ), true ) ? ( $posted['button_align'] ?? 'start' ) : 'start';
-			$section['button_icon'] = in_array( $posted['button_icon'] ?? 'none', array( 'none', 'arrow-left', 'cart', 'phone', 'whatsapp', 'star', 'download' ), true ) ? ( $posted['button_icon'] ?? 'none' ) : 'none';
+			$button_icon_posted = is_string( $posted['button_icon'] ?? null ) ? $posted['button_icon'] : 'none';
+			$section['button_icon'] = ( 'none' === $button_icon_posted || in_array( $button_icon_posted, array( 'arrow-left', 'whatsapp' ), true ) || in_array( $button_icon_posted, jluxe_icon_names(), true ) ) ? $button_icon_posted : 'none';
 			break;
 
 		case 'image':
