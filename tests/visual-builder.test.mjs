@@ -137,7 +137,7 @@ test('animation inspector replay button and live controls use the authenticated 
  assert.match(app,/el\.hasAttribute\('data-jb-replay-animation'\)\) \{ flush\(\); replaySelectedAnimation\(\); return; \}/);
  assert.match(app,/if\(changed&&replayAnimationField\)replaySelectedAnimation\(\)/);
  assert.match(preview,/event\.data\.type==='replay-animation'\)\{replayCanvasAnimation\(event\.data\);return;\}/);
- assert.match(preview,/target\.classList\.remove\('jvb-anim-pending','jvb-entering'\);void target\.offsetWidth;target\.classList\.add\('jvb-entering'\)/);
+ assert.match(preview,/target\.classList\.remove\('jvb-anim-pending','jvb-entering'\);if\(animation==='none'\)return;void target\.offsetWidth;target\.classList\.add\('jvb-entering'\)/);
  const chromeClickStart=preview.indexOf("if (kind === 'click' && chrome && !node)");
  const chromeClick=preview.slice(chromeClickStart,preview.indexOf("if (kind === 'keydown' && !actionable)",chromeClickStart));
  assert.ok(chromeClick.indexOf('if (!bridgeOriginValid) return;')>=0);
@@ -215,7 +215,7 @@ test('R138 Chrome controls, fast preview inputs, homepage surfaces, and full-wid
  assert.match(app, /ticker_effect:\{fade:[\s\S]*?zoom:/);
  assert.match(app, /gradient_direction:\{'to bottom'/);
  assert.match(app, /chromePatchFrame=win\.requestAnimationFrame/);
- assert.match(app, /inspectorHistoryTimer=win\.setTimeout\(function\(\)\{record\(\);updateStatus\(\);\},400\)/);
+ assert.match(app, /inspectorHistoryTimer=win\.setTimeout\(function\(\)\{updateContrastWarning\(\);record\(\);updateStatus\(\);\},400\)/);
  assert.match(app, /fastControl[\s\S]*?requestAnimationFrame[\s\S]*?return;/);
  const fastInput = app.slice(app.indexOf('if(fastControl){'), app.indexOf('var inspectorChanged=readInspector();', app.indexOf('if(fastControl){')));
  assert.doesNotMatch(fastInput, /renderLayers\(/);

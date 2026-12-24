@@ -27,7 +27,8 @@ test('R142 live design presets are reversible transactions and expose a WCAG AA 
  for (const preset of ['soft-minimal','warm-editorial','midnight-glass','brand-card','soft-gradient']) assert.ok(admin.includes(`'${preset}'`));
  assert.match(app, /pendingLabel='اعمال پیش‌تنظیم استایل'[\s\S]*transaction\(function\(\)[\s\S]*current\.node\.design=Object\.assign/);
  assert.match(app, /function contrastRatio\(foreground,background\)/);
- assert.match(app, /ratio>=4\.5/);
+ assert.match(app, /minimum:4\.5/);
+ assert.match(app, /minimum:3/);
  assert.match(admin, /data-jb-contrast-warning/);
  assert.match(preview, /surface_tone\)\?design\.surface_tone/);
 });

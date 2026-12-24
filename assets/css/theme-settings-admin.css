@@ -1762,3 +1762,5 @@
 .jluxe-hb-section .jvb-spacing__grid,.jluxe-hb-section .jvb-corners__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
 .jluxe-hb-section .jvb-spacing__grid p,.jluxe-hb-section .jvb-corners__grid p{margin:5px 0}.jluxe-hb-section .jvb-spacing__grid input{max-width:100%}
 .jluxe-hb-section .jvb-range-field{margin:12px 0}.jluxe-hb-section .jvb-richtext-toolbar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.jluxe-hb-section .jvb-richtext-field textarea{width:100%;min-height:110px}
+/* Icon picker is active only in the dedicated visual builder; classic editors keep the native select. */
+body:not(.jluxe-visual-builder-screen) .jvb-icon-picker-field [data-jb-icon-picker]{display:none!important}

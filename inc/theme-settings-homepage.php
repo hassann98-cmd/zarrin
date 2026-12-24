@@ -101,9 +101,9 @@ function jluxe_render_homepage_sections(): void {
 	body .jluxe-section-shadow-none .jluxe-home-blog-card:hover,
 	body .jluxe-section-shadow-none .jluxe-home-trust-card,
 	body .jluxe-section-shadow-none .jluxe-home-trust-card:hover{box-shadow:none!important}
-	body .jluxe-section-shadow-small{box-shadow:0 2px 8px rgba(15, 23, 42, .08)!important}
-	body .jluxe-section-shadow-medium{box-shadow:0 8px 24px rgba(15, 23, 42, .12)!important}
-	body .jluxe-section-shadow-large{box-shadow:0 16px 48px rgba(15, 23, 42, .18)!important}
+	body .jluxe-section-shadow-small{box-shadow:0 1px 2px rgba(15,23,42,.04),0 5px 14px -3px rgba(15,23,42,.09)!important}
+	body .jluxe-section-shadow-medium{box-shadow:0 2px 6px rgba(15,23,42,.05),0 14px 32px -7px rgba(15,23,42,.14)!important}
+	body .jluxe-section-shadow-large{box-shadow:0 4px 10px rgba(15,23,42,.06),0 24px 56px -12px rgba(15,23,42,.2)!important}
 	body .jluxe-section-shadow-wrap.jluxe-section-shadow-small > .jluxe-home-section,
 	body .jluxe-section-shadow-wrap.jluxe-section-shadow-medium > .jluxe-home-section,
 	body .jluxe-section-shadow-wrap.jluxe-section-shadow-large > .jluxe-home-section{box-shadow:none!important}
