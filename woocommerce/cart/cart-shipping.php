@@ -63,7 +63,7 @@ if ( ! in_array( $shipping_card_radius, array( 10, 12, 16, 18, 22, 26 ), true ) 
 									<span class="jluxe-shipping-card__icon" aria-hidden="true"><?php echo jluxe_icon_svg_markup( $shipping_icon, 'size-5' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- خروجی فقط از آیکون‌های ثابت و escapeشدهٔ پوسته ساخته می‌شود. ?></span>
 								<?php endif; ?>
 <div class="jluxe-shipping-card__text">
-<span class="jluxe-shipping-card__label"><?php echo wc_cart_totals_shipping_method_label( $method ); // phpcs:ignore ?><?php if ( 'post' === $kind && ! is_cart() ) : ?><span class="jluxe-shipping-card__postcode-tag">کد پستی توصیه‌شده</span><span class="jluxe-shipping-postcode-hint">برای ارسال پستی وارد کنید؛ اختیاری</span><?php endif; ?></span>
+<span class="jluxe-shipping-card__label"><?php echo wc_cart_totals_shipping_method_label( $method ); // phpcs:ignore ?></span>
 <?php if ( $has_method_note ) : ?>
 <span class="jluxe-shipping-note jluxe-shipping-note--<?php echo esc_attr( $kind ); ?>" style="--jluxe-shipping-note-bg: <?php echo esc_attr( $method_copy['note_background_color'] ); ?>; --jluxe-shipping-note-color: <?php echo esc_attr( $method_copy['note_text_color'] ); ?>;"><?php echo esc_html( trim( (string) $method_copy['note'] ) ); ?></span>
 <?php endif; ?>

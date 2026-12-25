@@ -38,7 +38,7 @@ test("R148 postcode summary, unified postal wording, and reachable cashback logi
   assert.match(checkoutTemplate, /data-jluxe-postcode-summary/);
   assert.match(checkoutJs, /data-jluxe-postcode-edit/);
   assert.match(checkoutJs, /postcodeSummary\.hidden = !\(isPost && postcodeValid && !postcodeMirrorEditing\)/);
-  assert.match(shippingTemplate, />کد پستی توصیه‌شده</);
+  assert.doesNotMatch(shippingTemplate, /jluxe-shipping-card__postcode-tag|jluxe-shipping-postcode-hint/);
   assert.doesNotMatch(checkoutTemplate + shippingTemplate + checkoutJs, /کدپستی/);
   assert.match(checkoutPhp, /JLuxeCheckoutNoticeData.*loginUrl/s);
   assert.match(read("assets/js/checkout-notices.js"), /data-jluxe-checkout-cashback-login/);

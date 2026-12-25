@@ -1406,17 +1406,6 @@ body.woocommerce-checkout .jluxe-shipping-card__label {
   align-items: center;
   gap: 0.4rem;
 }
-body.woocommerce-checkout .jluxe-shipping-card__postcode-tag {
-  font-size: 0.7rem;
-  font-weight: 600;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: hsl(var(--warning, 38 92% 50%) / 0.14);
-  color: hsl(var(--foreground));
-  border: 1px solid hsl(var(--warning, 38 92% 50%) / 0.35);
-  white-space: nowrap;
-}
-
 /* Default/current checkout selection is indicated by a crisp neutral outline, not the brand color. */
 body.woocommerce-checkout:not(.jluxe-design-neumorphism) #payment input.payment_method:checked + label.jluxe-payment-card {
   border: 1.5px solid hsl(var(--foreground)) !important;
@@ -1747,8 +1736,7 @@ body.woocommerce-checkout .jluxe-shipping-card__text {
   min-width: 0;
   gap: 0.2rem;
 }
-body.woocommerce-checkout .jluxe-shipping-note,
-body.woocommerce-checkout .jluxe-shipping-card__postcode-tag {
+body.woocommerce-checkout .jluxe-shipping-note {
   box-sizing: border-box;
   display: inline-flex;
   width: fit-content;
@@ -1765,11 +1753,6 @@ body.woocommerce-checkout .jluxe-shipping-card__postcode-tag {
 body.woocommerce-checkout .jluxe-shipping-note {
   background: var(--jluxe-shipping-note-bg, hsl(var(--muted)));
   color: var(--jluxe-shipping-note-color, hsl(var(--text-secondary)));
-}
-body.woocommerce-checkout .jluxe-shipping-card--post .jluxe-shipping-card__postcode-tag {
-  border-color: #FDE68A;
-  background: #FEF3C7;
-  color: #92400E;
 }
 body.woocommerce-checkout .jluxe-shipping-method-desc {
   width: auto;
@@ -1980,8 +1963,8 @@ body.woocommerce-checkout:not(.jluxe-design-neumorphism) :is(.jluxe-checkout-shi
 body.woocommerce-checkout:not(.jluxe-design-neumorphism) .jluxe-checkout-summary [data-jluxe-order-total] { border:0!important;background:hsl(var(--muted)/.55)!important;box-shadow:none!important; }
 body.woocommerce-cart:not(.jluxe-design-neumorphism) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]):not(.jluxe-qty-fa-input):not(.qty),textarea,select),
 body.woocommerce-checkout:not(.jluxe-design-neumorphism) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]):not(.jluxe-qty-fa-input):not(.qty),textarea,select) { background:hsl(var(--surface))!important; }
-body.woocommerce-cart:not(.jluxe-design-neumorphism) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]):not(.jluxe-qty-fa-input):not(.qty),textarea,select):focus-visible,
-body.woocommerce-checkout:not(.jluxe-design-neumorphism) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]):not(.jluxe-qty-fa-input):not(.qty),textarea,select):focus-visible { outline:2px solid hsl(var(--primary))!important;outline-offset:2px;box-shadow:0 0 0 4px hsl(var(--primary)/.16)!important; }
+body.woocommerce-cart:not(.jluxe-design-neumorphism) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]):not(.jluxe-qty-fa-input):not(.qty),textarea,select):focus-visible:not([aria-invalid="true"]),
+body.woocommerce-checkout:not(.jluxe-design-neumorphism) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]):not(.jluxe-qty-fa-input):not(.qty),textarea,select):focus-visible:not([aria-invalid="true"]) { outline:none!important;outline-offset:2px;border-color:hsl(var(--foreground)/.45)!important;box-shadow:0 0 0 3px hsl(var(--foreground)/.08)!important; }
 body.woocommerce-cart:not(.jluxe-design-neumorphism) .jluxe-qty-fa-input,
 body.woocommerce-checkout:not(.jluxe-design-neumorphism) .jluxe-qty-fa-input,
 body.woocommerce-cart:not(.jluxe-design-neumorphism) .quantity.jluxe-qty input.qty,
@@ -2105,10 +2088,4 @@ body.woocommerce-checkout .jluxe-checkout-postcode-hint {
   color: hsl(var(--text-secondary));
   font-size: .78rem;
   line-height: 1.7;
-}
-
-body.woocommerce-checkout .jluxe-shipping-postcode-hint {
-  color: hsl(var(--text-secondary));
-  font-size: .72rem;
-  line-height: 1.5;
 }

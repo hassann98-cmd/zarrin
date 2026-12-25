@@ -1430,8 +1430,8 @@ function jluxe_account_edit_address_country_value( $value, string $key, string $
  * پیش از ذخیره بررسی می‌شود تا مقدار ناقص وارد سفارش نشود.
  */
 function jluxe_optional_checkout_postcodes( array $fields ): array {
-	$postcode_placeholder = 'کد پستی (اختیاری)';
-	$postcode_description  = 'برای ارسال پستی، واردکردن کد پستی توصیه می‌شود؛ اگر در دسترس نیست، خالی بگذارید.';
+	$postcode_placeholder = 'برای ارسال پستی الزامی است';
+	$postcode_description  = 'برای ارسال پستی الزامی است.';
 	$field_requirements = array(
 		'first_name' => 'require_first_name',
 		'last_name'  => 'require_last_name',
@@ -1717,7 +1717,7 @@ function jluxe_enqueue_woocommerce_assets(): void {
 		wp_enqueue_style(
 			'jluxe-woocommerce-ui',
 			JLUXE_THEME_URI . '/assets/css/woocommerce-ui.css',
-			array( 'jluxe-main' ),
+			wp_style_is( 'jluxe-main-0', 'registered' ) ? array( 'jluxe-main-0' ) : array(),
 			(string) filemtime( $jluxe_wc_ui_css )
 		);
 	}

@@ -140,8 +140,8 @@
   height: 7px;
   flex: 0 0 7px;
   border-radius: 50%;
-  background: var(--aia-primary, hsl(var(--primary)));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aia-primary, hsl(var(--primary))) 22%, transparent);
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, .28);
 }
 .jluxe-ai-header-action {
   flex: 0 0 auto;

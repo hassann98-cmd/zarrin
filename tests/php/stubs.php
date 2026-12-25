@@ -131,6 +131,7 @@ function wp_generate_password(...$a){return bin2hex(random_bytes(16));}
 function wp_generate_uuid4(){return bin2hex(random_bytes(16));}
 function wp_enqueue_script($h,...$a){$GLOBALS['scripts'][$h]=$a;}
 function wp_enqueue_style($h,...$a){$GLOBALS['styles'][$h]=$a;}
+function wp_style_is($h,$state='enqueued'){if('registered'===$state){return isset($GLOBALS['registered_styles'][$h]);}return isset($GLOBALS['styles'][$h]);}
 function wp_register_script($h,$src,...$a){$GLOBALS['registered_scripts'][$h]=array_merge(array($src),$a);}
 function wp_register_style($h,$src,...$a){$GLOBALS['registered_styles'][$h]=array_merge(array($src),$a);}
 function wp_add_inline_style($h,$css){$GLOBALS['inline_styles'][$h][]=$css;return true;}

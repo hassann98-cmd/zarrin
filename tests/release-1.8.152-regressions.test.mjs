@@ -11,17 +11,18 @@ const [checkoutFields, checkoutTemplate, shippingTemplate, checkoutJs, checkoutC
   read("woocommerce/content-single-product-reference.php"), read("src/styles/route-product.css"), read("src/islands/Footer.js"), read("assets/css/woocommerce-ui.css"), read("footer.php"), read("inc/theme-settings.php"), read("style.css"), read("package.json"), read("package-lock.json"),
 ]);
 
-test("R152 postcode messaging identifies postal delivery as recommended and optional", () => {
-  const copy = "برای ارسال پستی، واردکردن کد پستی توصیه می‌شود؛ اگر در دسترس نیست، خالی بگذارید.";
+test("R153 postcode guidance is consistent and cart shipping has no repeated postcode label", () => {
+  const copy = "برای ارسال پستی الزامی است";
   assert.ok(checkoutFields.includes(copy));
   assert.ok(checkoutTemplate.includes(copy));
-  assert.match(shippingTemplate, /کد پستی توصیه‌شده[\s\S]*?برای ارسال پستی وارد کنید؛ اختیاری/);
+  assert.doesNotMatch(shippingTemplate, /jluxe-shipping-card__postcode-tag|jluxe-shipping-postcode-hint/);
   assert.match(checkoutFields, /\$fields\[ \$address_type \]\[ \$key \]\['description'\] = \$postcode_description/);
 });
 
-test("R152 checkout disclosure preserves optional wording and healthy controls use neutral focus", () => {
-  assert.match(checkoutJs, /var subject = closed\.replace[\s\S]*?button\.textContent = expanded \? "− بستن " \+ subject/s);
-  assert.doesNotMatch(checkoutJs, /replace\(\/\\s\*\\\(اختیاری\\\)\$\//);
+test("R153 checkout disclosure normalizes its source label and healthy controls use neutral focus", () => {
+  assert.match(checkoutJs, /String\(button\.textContent \|\| ""\)\.trim\(\)\.replace/);
+  assert.ok(checkoutJs.includes('replace(/\\s*\\(اختیاری\\)$/, "").trim()'));
+  assert.match(checkoutJs, /button\.textContent = expanded \? "− بستن " \+ subject : closed/);
   assert.match(checkoutLoginCss, /input:focus:not\(\[aria-invalid="true"\]\)[\s\S]*?hsl\(var\(--foreground\) \/ \.45\)/);
   assert.match(checkoutCss, /focus-visible:not\(\[aria-invalid="true"\]\)/);
   assert.match(checkoutCss, /payment_box::before[\s\S]*?display: none !important/);
@@ -47,11 +48,12 @@ test("R152 category page defaults to two phone columns and uses a horizontal odd
   assert.match(categories, /jluxe-cats-grid--odd-count>li:last-child \.jluxe-cats-card\{flex-direction:row-reverse/);
 });
 
-test("R152 assistant lightbox, live dot, avatar padding, and primary inheritance are theme-aware", () => {
+test("R153 assistant colors fall back from legacy purple and the online dot remains green", () => {
   assert.match(aiCss, /\.jluxe-ai-lightbox \{[\s\S]*?background: color-mix\(in srgb, var\(--aia-primary, hsl\(var\(--primary\)\)\)/);
-  assert.match(aiCss, /\.jluxe-ai-live-dot[\s\S]*?background: var\(--aia-primary, hsl\(var\(--primary\)\)\)/);
+  assert.match(aiCss, /\.jluxe-ai-live-dot[\s\S]*?background: #4ade80;/);
   assert.match(aiCss, /\.jluxe-ai-avatar[\s\S]*?padding: 3px/);
   assert.match(settings, /'primary_color'\s*=> ''/);
+  assert.match(settings, /\$legacy_ai_purples[\s\S]*?in_array\( \$ai_primary, \$legacy_ai_purples, true \)/);
   assert.match(settings, /\$settings\['colors'\]\['primary'\]/);
   assert.doesNotMatch(aiJs.slice(aiJs.indexOf("const rootStyle"), aiJs.indexOf("const rootStyle") + 600), /"--aia-primary"/);
 });
@@ -70,8 +72,30 @@ test("R152 footer SSR columns have responsive grid CSS and all odd social tails 
 });
 
 test("R152 package and theme metadata agree", () => {
-  assert.equal(JSON.parse(pkg).version, "1.8.152");
-  assert.equal(JSON.parse(lock).version, "1.8.152");
-  assert.equal(JSON.parse(lock).packages[""].version, "1.8.152");
-  assert.match(style, /Version: 1\.8\.152/);
+  assert.equal(JSON.parse(pkg).version, "1.8.153");
+  assert.equal(JSON.parse(lock).version, "1.8.153");
+  assert.equal(JSON.parse(lock).packages[""].version, "1.8.153");
+  assert.match(style, /Version: 1\.8\.153/);
+});
+
+test("R153 disclosure label is stable across padded and already-expanded Persian source text", () => {
+  const source = checkoutJs.match(/function updateCheckoutDisclosureLabel\(button, expanded\) \{[\s\S]*?(?=\n  function revealOptionalGroupFor)/)?.[0];
+  assert.ok(source, "the checkout disclosure label updater exists");
+  const update = new Function(`return (${source})`)();
+  const button = { textContent: "  \n+ بستن کد پستی (اختیاری)  \t", dataset: {} };
+  update(button, true);
+  assert.equal(button.textContent, "− بستن کد پستی");
+  update(button, false);
+  assert.equal(button.textContent, "+ افزودن کد پستی (اختیاری)");
+});
+
+test("R153 enqueues WooCommerce CSS after a registered main CSS handle only", async () => {
+  const php = await read("inc/woocommerce/checkout-fields.php");
+  assert.match(php, /wp_style_is\( 'jluxe-main-0', 'registered' \) \? array\( 'jluxe-main-0' \) : array\(\)/);
+});
+
+test("R153 healthy cart and checkout focus is neutral while invalid controls retain error styling", () => {
+  assert.match(checkoutCss, /focus-visible:not\(\[aria-invalid="true"\]\)[\s\S]*?outline:none!important/);
+  assert.match(checkoutCss, /:is\(\.input-text, select, textarea\)\[aria-invalid="true"\][\s\S]*?var\(--error/);
+  assert.match(checkoutCss, /:focus-visible:not\(\[aria-invalid="true"\]\)/);
 });

@@ -4608,6 +4608,11 @@ function jluxe_get_ai_public_settings(): array {
 	);
 	// If the active floating menu already opens the assistant, suppress the duplicate mobile bubble.
 	$hide_mobile_launcher = ! empty( $ai['hide_mobile_launcher'] ) || $mobile_menu_opens_assistant;
+	$legacy_ai_purples = array( '#6366f1', '#7c3aed', '#a313b9', '#5100ff', '#5b4ef0', '#4f46e5', '#6d28d9' );
+	$ai_primary        = strtolower( trim( (string) ( $ai['primary_color'] ?? '' ) ) );
+	$ai_primary_color  = '' === $ai_primary || in_array( $ai_primary, $legacy_ai_purples, true )
+		? $settings['colors']['primary']
+		: $ai_primary;
 	return array(
 		'enabled'            => (bool) $ai['enabled'] && '' !== jluxe_get_ai_api_key(),
 		'name'               => $ai['name'],
@@ -4620,7 +4625,7 @@ function jluxe_get_ai_public_settings(): array {
 		// Floating launcher stays out of the cart/category UI; explicit support links can still open chat.
 		'hideLauncherOnPage' => ( function_exists( 'is_cart' ) && is_cart() ) || ( function_exists( 'is_product_category' ) && is_product_category() ),
 		'quickReplies'       => array_values( $ai['quick_replies'] ),
-		'primaryColor'       => '' !== (string) $ai['primary_color'] ? $ai['primary_color'] : $settings['colors']['primary'],
+		'primaryColor'       => $ai_primary_color,
 		'textColor'          => $ai['text_color'],
 		'bgUserColor'        => $ai['bg_user_color'],
 		'bgBotColor'         => $ai['bg_bot_color'],

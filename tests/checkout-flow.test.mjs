@@ -665,7 +665,7 @@ test("postcode guidance remains optional with the same label and placeholder for
         <input id="courier-rate" class="shipping_method" type="radio" data-jluxe-shipping-kind="tipax">
       </section>
       <p class="form-row validate-required" id="billing_postcode_field"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode" placeholder="کد پستی" required aria-required="true"></p>
-      <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی (اختیاری)</label><input id="shipping_postcode" name="shipping_postcode" placeholder="کد پستی (اختیاری)" required aria-required="true"></p>
+      <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی</label><input id="shipping_postcode" name="shipping_postcode" placeholder="برای ارسال پستی الزامی است" required aria-required="true"></p>
     </form></body></html>`,
     { url: "https://shop.test/checkout/", runScripts: "outside-only" },
   );
@@ -678,7 +678,7 @@ test("postcode guidance remains optional with the same label and placeholder for
   const courierRate = window.document.getElementById("courier-rate");
   const originalCopy = new Map([
     [billingPostcode, { placeholder: "کد پستی", label: "کد پستی" }],
-    [shippingPostcode, { placeholder: "کد پستی (اختیاری)", label: "کد پستی (اختیاری)" }],
+    [shippingPostcode, { placeholder: "برای ارسال پستی الزامی است", label: "کد پستی" }],
   ]);
 
   for (const postcode of [billingPostcode, shippingPostcode]) {
@@ -948,7 +948,7 @@ test("shipping cards are responsive and customizable without changing real WooCo
   assert.match(shippingTemplate, /class="jluxe-shipping-method-desc jluxe-shipping-method-desc--<\?php echo esc_attr\( \$kind \); \?>"/);
   assert.match(shippingTemplate, /--jluxe-shipping-details-bg:[\s\S]*?--jluxe-shipping-details-color:[\s\S]*?--jluxe-shipping-card-selected-border: <\?php echo esc_attr\( \$method_copy\['selected_card_border_color'\] \); \?>;/, "method descriptions use their carrier card's selected border color for the accent stripe");
   assert.match(shippingTemplate, /show_shipping_accordions/);
-  assert.match(shippingTemplate, /'post' === \$kind && ! is_cart\(\)[\s\S]*?class="jluxe-shipping-card__postcode-tag"[^>]*>کد پستی توصیه‌شده/);
+  assert.doesNotMatch(shippingTemplate, /jluxe-shipping-card__postcode-tag|jluxe-shipping-postcode-hint/);
   assert.doesNotMatch(shippingTemplate, /<details\b|<summary\b|jluxe-shipping-method-accordion/);
   assert.doesNotMatch(source, /jluxe-shipping-method-accordion/, "the cart/checkout JavaScript has no accordion dependency");
   assert.doesNotMatch(shippingTemplate, /jluxe_guided_shipping/);
@@ -1667,7 +1667,7 @@ test("VPN warning background/text and payment-card colors come from validated ch
   assert.match(settingsRenderSource, /پس‌زمینهٔ کارت درگاه انتخاب‌شده/);
 });
 
-test("postcode guidance and checkout postal-method tag use readable route styles", () => {
+test("postcode guidance uses readable route styles and does not duplicate checkout shipping labels", () => {
   assert.match(storefrontStyles, /#billing_postcode_field input::-webkit-input-placeholder/);
   assert.match(storefrontStyles, /#shipping_postcode_field input:-ms-input-placeholder/);
   assert.match(storefrontStyles, /#billing_postcode_field input::-moz-placeholder/);
@@ -1679,7 +1679,7 @@ test("postcode guidance and checkout postal-method tag use readable route styles
   assert.doesNotMatch(storefrontStyles, /body\.woocommerce-checkout :is\(#billing_postcode_field, #shipping_postcode_field\) \.description\s*\{/);
   const routeStyles = fs.readFileSync(new URL("../src/styles/route-cart-checkout.css", import.meta.url), "utf8");
   assert.match(routeStyles, /body\.woocommerce-checkout \.jluxe-shipping-card__label\s*\{[^}]*display:\s*inline-flex;[^}]*flex-wrap:\s*wrap;[^}]*align-items:\s*center;[^}]*gap:\s*0\.4rem;/s);
-  assert.match(routeStyles, /\.jluxe-shipping-card__postcode-tag\s*\{[^}]*font-size:\s*0\.7rem;[^}]*font-weight:\s*600;[^}]*border-radius:\s*999px;[^}]*white-space:\s*nowrap;/s);
+  assert.doesNotMatch(routeStyles, /jluxe-shipping-card__postcode-tag|jluxe-shipping-postcode-hint/);
 });
 
 test("cart and checkout retain their stacked-mobile and two-column desktop layouts", () => {

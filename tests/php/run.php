@@ -5051,6 +5051,20 @@ $GLOBALS['query_kind'] = 'front';
 $GLOBALS['scripts'] = array();
 $GLOBALS['query_kind'] = 'front';
  jluxe_enqueue_woocommerce_assets();
+$GLOBALS['styles'] = array();
+$GLOBALS['registered_styles'] = array();
+jluxe_enqueue_woocommerce_assets();
+$r153_woo_ui_unregistered_dependencies = $GLOBALS['styles']['jluxe-woocommerce-ui'][1] ?? null;
+$GLOBALS['registered_styles']['jluxe-main-0'] = true;
+$GLOBALS['styles'] = array();
+jluxe_enqueue_woocommerce_assets();
+$r153_woo_ui_registered_dependencies = $GLOBALS['styles']['jluxe-woocommerce-ui'][1] ?? null;
+check(
+	array() === $r153_woo_ui_unregistered_dependencies && array( 'jluxe-main-0' ) === $r153_woo_ui_registered_dependencies,
+	'R153 WooCommerce UI CSS depends on the main CSS handle only when that handle is registered'
+);
+unset( $GLOBALS['registered_styles'] );
+$GLOBALS['styles'] = array();
 $woo_home_handles = array_keys( $GLOBALS['scripts'] );
 $GLOBALS['scripts'] = array();
 $GLOBALS['query_kind'] = 'product';
@@ -9273,6 +9287,24 @@ $r96_public_settings['ai_assistant']['handoff_form_url'] = 'https://shop.test/sh
 update_test_settings( $r96_public_settings );
 $r96_public_ai = jluxe_get_ai_public_settings();
 check( false === $r96_public_ai['hideMobileLauncher'] && true === $r96_public_ai['enableTicketForm'] && '' === $r96_public_ai['handoffFormUrl'], 'R96 public settings show the mobile launcher and suppress stale external URLs when the internal support form is enabled' );
+$r153_ai_settings = jluxe_theme_settings_defaults();
+$r153_ai_settings['colors']['primary'] = '#B85C38';
+$r153_ai_settings['ai_assistant']['primary_color'] = '#A313B9';
+update_test_settings( $r153_ai_settings );
+$r153_ai_legacy_color = jluxe_get_ai_public_settings();
+$r153_ai_settings['ai_assistant']['primary_color'] = '#2468AC';
+update_test_settings( $r153_ai_settings );
+$r153_ai_custom_color = jluxe_get_ai_public_settings();
+$r153_ai_settings['ai_assistant']['primary_color'] = '';
+update_test_settings( $r153_ai_settings );
+$r153_ai_empty_color = jluxe_get_ai_public_settings();
+check(
+	'#B85C38' === $r153_ai_legacy_color['primaryColor'] &&
+	'#2468ac' === $r153_ai_custom_color['primaryColor'] &&
+	'#B85C38' === $r153_ai_empty_color['primaryColor'],
+	'R153 the assistant falls back to the site primary color for legacy purple or empty values while preserving custom colors'
+);
+update_test_settings( jluxe_theme_settings_defaults() );
 $r305_support_nav_settings = jluxe_theme_settings_defaults();
 $r305_support_nav_settings['mobile']['nav_variant'] = 'floating';
 update_test_settings( $r305_support_nav_settings );
@@ -11009,7 +11041,7 @@ check(
 );
 
 // R276/R309 — optional postal codes, native placeholder guidance, shared responsive actions, and tidy shipping-rate cards.
-$r276_postcode_placeholder = 'کد پستی (اختیاری)';
+$r276_postcode_placeholder = 'برای ارسال پستی الزامی است';
 $r276_postcode_fields = jluxe_optional_checkout_postcodes(
 	array(
 		'billing' => array(
@@ -11028,8 +11060,8 @@ check(
 	false === $r276_postcode_fields['shipping']['shipping_postcode']['required'] &&
 	$r276_postcode_placeholder === $r276_postcode_fields['billing']['billing_postcode']['placeholder'] &&
 	$r276_postcode_placeholder === $r276_postcode_fields['shipping']['shipping_postcode']['placeholder'] &&
-	'برای ارسال پستی، واردکردن کد پستی توصیه می‌شود؛ اگر در دسترس نیست، خالی بگذارید.' === $r276_postcode_fields['billing']['billing_postcode']['description'] &&
-	'برای ارسال پستی، واردکردن کد پستی توصیه می‌شود؛ اگر در دسترس نیست، خالی بگذارید.' === $r276_postcode_fields['shipping']['shipping_postcode']['description'] &&
+	'برای ارسال پستی الزامی است.' === $r276_postcode_fields['billing']['billing_postcode']['description'] &&
+	'برای ارسال پستی الزامی است.' === $r276_postcode_fields['shipping']['shipping_postcode']['description'] &&
 	false === $r276_postcode_fields['billing']['billing_postcode']['desc_tip'] &&
 	10 === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['maxlength'] &&
 	'numeric' === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['inputmode'] &&
@@ -11597,7 +11629,7 @@ check(
 	'' === ( $r307_loaded_addresses[0]['address']['postcode'] ?? null ) &&
 	false === $r307_postcode_fields['billing']['billing_postcode']['required'] &&
 	false === $r307_postcode_fields['shipping']['shipping_postcode']['required'] &&
-	'کد پستی (اختیاری)' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
+	'برای ارسال پستی الزامی است' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
 	'کد پستی' === $r307_postcode_fields['billing']['billing_postcode']['label'] &&
 	! function_exists( 'jluxe_render_unknown_postcode_checkbox' ) &&
 	false === strpos( (string) $r307_form_checkout, 'jluxe-unknown-postcode' ) &&
@@ -11651,11 +11683,11 @@ check(
 	true === $r308_optional_fields['shipping']['shipping_city']['required'] &&
 	false === $r308_optional_fields['billing']['billing_postcode']['required'] &&
 	false === $r308_optional_fields['shipping']['shipping_postcode']['required'] &&
-	'کد پستی (اختیاری)' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
-	'کد پستی (اختیاری)' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
+	'برای ارسال پستی الزامی است' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
+	'برای ارسال پستی الزامی است' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
 	'کد پستی' === $r308_optional_fields['billing']['billing_postcode']['label'] &&
-	'برای ارسال پستی، واردکردن کد پستی توصیه می‌شود؛ اگر در دسترس نیست، خالی بگذارید.' === $r308_optional_fields['billing']['billing_postcode']['description'] &&
-	'برای ارسال پستی، واردکردن کد پستی توصیه می‌شود؛ اگر در دسترس نیست، خالی بگذارید.' === $r308_optional_fields['shipping']['shipping_postcode']['description'] &&
+	'برای ارسال پستی الزامی است.' === $r308_optional_fields['billing']['billing_postcode']['description'] &&
+	'برای ارسال پستی الزامی است.' === $r308_optional_fields['shipping']['shipping_postcode']['description'] &&
 	16 === $r308_optional_fields['billing']['billing_phone']['custom_attributes']['maxlength'] &&
 	false !== strpos( $r308_render_source, 'require_first_name' ) &&
 	false === strpos( $r308_render_source, 'require_postcode_for_post' ) &&
@@ -15611,6 +15643,6 @@ check( false !== strpos( $r151_variation_picker, "wc_get_template_part( 'single-
 check( false !== strpos( $r151_product_css, 'padding-block: 8px 12px' ) && false !== strpos( $r151_product_css, '.jluxe-product-faq-heading { align-items: center; text-align: start; }' ) && false !== strpos( $r151_product_css, 'text-decoration: underline; text-underline-offset: .18em;' ), 'R151 mobile product option rings, FAQ alignment, review spacing, and login affordance are covered' );
 check( false !== strpos( $r151_ai_js, 'const DEFAULT_ASSISTANT_ACCENT = ""' ) && false !== strpos( $r151_ai_css, '.jluxe-ai-avatar { background: #fff; overflow: visible; }' ) && false === strpos( $r151_ai_css, 'royal-orchid' ), 'R151 AI assistant inherits the current theme primary and keeps its white avatar/logo unclipped' );
 check( false !== strpos( $r151_footer_js, 'dialogSocials.length % 2 === 1 && index === dialogSocials.length - 1' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
-check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.152' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.152"' ), 'R151 stylesheet and product-route release metadata match the release version' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.153' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.153"' ), 'R151 stylesheet and product-route release metadata match the release version' );
 
  echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

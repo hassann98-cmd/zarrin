@@ -48,7 +48,7 @@
     "src": "src/assets/fonts/IRANYekanMobileRegular.woff2"
   },
   "src/islands/AiAssistant.js": {
-    "file": "assets/AiAssistant-BLfkwSla.js",
+    "file": "assets/AiAssistant-XaiyHTkJ.js",
     "name": "AiAssistant",
     "src": "src/islands/AiAssistant.js",
     "isDynamicEntry": true,
@@ -58,7 +58,7 @@
       "_send-BOWUJt03.js"
     ],
     "css": [
-      "assets/AiAssistant-Cc_ZJYz0.css"
+      "assets/AiAssistant-CTJAyWw3.css"
     ]
   },
   "src/islands/AuthPage.jsx": {
@@ -191,7 +191,7 @@
     ]
   },
   "src/main.js": {
-    "file": "assets/main-B6potjdc.js",
+    "file": "assets/main-C3oHFLre.js",
     "name": "main",
     "src": "src/main.js",
     "isEntry": true,
@@ -291,7 +291,7 @@
     "isEntry": true
   },
   "src/styles/route-cart-checkout.css": {
-    "file": "assets/route-cart-checkout-DJWRmyxa.css",
+    "file": "assets/route-cart-checkout-CqyXdakg.css",
     "name": "route-cart-checkout",
     "names": [
       "route-cart-checkout.css"
@@ -309,7 +309,7 @@
     "isEntry": true
   },
   "src/styles/route-product.css": {
-    "file": "assets/route-product-TRT-7iVi.css",
+    "file": "assets/route-product-YCZTbR97.css",
     "name": "route-product",
     "names": [
       "route-product.css"

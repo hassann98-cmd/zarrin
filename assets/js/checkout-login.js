@@ -63,11 +63,11 @@
   function updateCheckoutDisclosureLabel(button, expanded) {
     if (!button) return;
     if (!button.dataset.jluxeDisclosureClosedLabel) {
-      var current = String(button.textContent || "").replace(/^[+＋−-]\s*/, "").trim();
-      button.dataset.jluxeDisclosureClosedLabel = current.indexOf("افزودن ") === 0 ? "+ " + current : "+ افزودن " + current.replace(/^بستن\s*/, "");
+      var current = String(button.textContent || "").trim().replace(/^[+＋−-]\s*/, "").replace(/^بستن\s*/, "").replace(/^[+＋−-]\s*/, "").trim();
+      button.dataset.jluxeDisclosureClosedLabel = current.indexOf("افزودن ") === 0 ? "+ " + current : "+ افزودن " + current;
     }
     var closed = button.dataset.jluxeDisclosureClosedLabel;
-    var subject = closed.replace(/^[+＋−-]\s*/, "").replace(/^افزودن\s*/, "");
+    var subject = closed.replace(/^[+＋−-]\s*/, "").replace(/^افزودن\s*/, "").replace(/\s*\(اختیاری\)$/, "").trim();
     button.textContent = expanded ? "− بستن " + subject : closed;
   }
 
