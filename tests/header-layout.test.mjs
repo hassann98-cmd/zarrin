@@ -42,6 +42,7 @@ test("R125 header DOM and keyboard order match each breakpoint's visual order", 
   const account = headerIsland.indexOf('"data-jluxe-header-grid": "account"');
   const cart = headerIsland.indexOf('"data-jluxe-header-grid": "cart"');
   assert.ok(desktopSearch >= 0 && desktopSearch < account && account < cart, "desktop order remains logo, search, account, cart");
+  assert.match(headerIsland, /r > 0\s+\? e\.jsx\("span", \{[\s\S]*?bg-primary text-caption font-bold[\s\S]*?: null/);
 });
 
 test("R123 RTL header keeps the accepted order and lets search shrink around fixed controls", () => {
@@ -127,7 +128,7 @@ test("R126 header controls stay aligned and mobile flex has no gaps when optiona
   assert.doesNotMatch(headerIsland, /document\.addEventListener\("scroll"/);
   assert.match(headerTemplate, /data-jluxe-island="header-mobile-search" data-jluxe-header-grid="search"/);
   assert.doesNotMatch(headerTemplate, /jluxe-header-spacer|fixed inset-x-0/);
-  assert.match(settingsDefaults, /'search_placeholder'\s*=>\s*'جستجو در فروشگاه'/);
+  assert.match(settingsDefaults, /'search_placeholder'\s*=>\s*'دنبال چی می‌گردی؟'/);
   assert.match(settingsAdmin, /name="header\[search_placeholder\]"/);
   assert.match(settingsSanitize, /sanitize_text_field\( \(string\) \$posted\['search_placeholder'\] \)/);
   assert.match(headerTemplate, /get_mobile_logo_image_data/);

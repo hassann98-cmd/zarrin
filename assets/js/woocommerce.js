@@ -2525,6 +2525,7 @@ function jluxeEnhanceShopSort(root) {
 			} else if (stateSelect.options[0] !== blank) {
 				stateSelect.insertBefore(blank, stateSelect.firstChild);
 			}
+			blank.textContent = getCheckoutText("checkout_state_placeholder", "انتخاب استان");
 			return blank;
 		}
 		function resetCityToProvincePrompt() {
@@ -2539,7 +2540,7 @@ function jluxeEnhanceShopSort(root) {
 			citySelect.innerHTML = "";
 			var placeholder = document.createElement("option");
 			placeholder.value = "";
-			placeholder.textContent = getCheckoutText("checkout_city_prompt", "ابتدا استان را انتخاب کنید");
+			placeholder.textContent = getCheckoutText("checkout_city_prompt", "انتخاب شهر");
 			placeholder.setAttribute("data-jluxe-city-placeholder", "");
 			citySelect.appendChild(placeholder);
 			citySelect.removeAttribute("aria-busy");
@@ -2696,7 +2697,7 @@ function jluxeEnhanceShopSort(root) {
 			citySelect.innerHTML = "";
 			var placeholder = document.createElement("option");
 			placeholder.value = "";
-			placeholder.textContent = getCheckoutText("checkout_city_placeholder", "انتخاب شهرستان");
+			placeholder.textContent = getCheckoutText("checkout_city_placeholder", "انتخاب شهر");
 			placeholder.setAttribute("data-jluxe-city-placeholder", "");
 			citySelect.appendChild(placeholder);
 			cached.forEach(function (item) {
@@ -2775,7 +2776,7 @@ function jluxeEnhanceShopSort(root) {
 				externalAwaiting = null;
 				return installCachedOptions(code, cached, candidate);
 			}
-			setPlaceholder(getCheckoutText("checkout_city_placeholder", "انتخاب شهرستان"));
+			setPlaceholder(getCheckoutText("checkout_city_placeholder", "انتخاب شهر"));
 			if (candidate && candidate.value) {
 				var saved = document.createElement("option");
 				saved.value = candidate.value;
@@ -2847,7 +2848,7 @@ function jluxeEnhanceShopSort(root) {
 			citySelect.innerHTML = "";
 			var placeholder = document.createElement("option");
 			placeholder.value = "";
-			placeholder.textContent = getCheckoutText("checkout_city_placeholder", "انتخاب شهرستان");
+			placeholder.textContent = getCheckoutText("checkout_city_placeholder", "انتخاب شهر");
 			placeholder.setAttribute("data-jluxe-city-placeholder", "");
 			citySelect.appendChild(placeholder);
 			options.forEach(function (city) {
@@ -2878,7 +2879,7 @@ function jluxeEnhanceShopSort(root) {
 			citySelect.innerHTML = "";
 			var placeholder = document.createElement("option");
 			placeholder.value = "";
-			placeholder.textContent = list.length ? getCheckoutText("checkout_city_placeholder", "انتخاب شهرستان") : code ? getCheckoutText("checkout_city_unavailable", "فهرست شهرستان‌های این استان در دسترس نیست") : getCheckoutText("checkout_city_prompt", "ابتدا استان را انتخاب کنید");
+			placeholder.textContent = list.length ? getCheckoutText("checkout_city_placeholder", "انتخاب شهر") : code ? getCheckoutText("checkout_city_unavailable", "فهرست شهرستان‌های این استان در دسترس نیست") : getCheckoutText("checkout_city_prompt", "انتخاب شهر");
 			placeholder.setAttribute("data-jluxe-city-placeholder", "");
 			citySelect.appendChild(placeholder);
 			list.forEach(function (name) {
@@ -3126,8 +3127,8 @@ function jluxeEnhanceShopSort(root) {
 			function refreshButtons() {
 				var stateOption = stateSelect.options[stateSelect.selectedIndex];
 				var cityOption = citySelect.options[citySelect.selectedIndex];
-				stateTrigger.querySelector("[data-jluxe-location-value]").textContent = stateOption && stateSelect.value ? stateOption.textContent.trim() : "استان را انتخاب کنید";
-				cityTrigger.querySelector("[data-jluxe-location-value]").textContent = cityOption && citySelect.value && !isPrompt(cityOption) ? cityOption.textContent.trim() : (hasProvinceValue() ? "شهر را انتخاب کنید" : "ابتدا استان را انتخاب کنید");
+				stateTrigger.querySelector("[data-jluxe-location-value]").textContent = stateOption && stateSelect.value ? stateOption.textContent.trim() : "انتخاب استان";
+				cityTrigger.querySelector("[data-jluxe-location-value]").textContent = cityOption && citySelect.value && !isPrompt(cityOption) ? cityOption.textContent.trim() : "انتخاب شهر";
 				cityTrigger.disabled = (citySelect.disabled && !cityMapPending()) || !hasProvinceValue();
 				cityTrigger.setAttribute("aria-disabled", cityTrigger.disabled ? "true" : "false");
 				[stateTrigger, cityTrigger].forEach(function (trigger) {
@@ -5193,8 +5194,16 @@ function jluxeEnhanceShopSort(root) {
 					productTitle.className = "jluxe-variant-modal-title";
 					productTitle.href = String(data.url || "#");
 					productTitle.textContent = String(data.name || "");
+					var productInfo = document.createElement("div");
+					productInfo.className = "jluxe-variant-modal-info";
+					var livePrice = document.createElement("div");
+					livePrice.className = "jluxe-variant-modal-price";
+					livePrice.setAttribute("data-jluxe-modal-price", "");
+					livePrice.innerHTML = String(data.priceHtml || "");
+					productInfo.appendChild(productTitle);
+					productInfo.appendChild(livePrice);
 					modalHead.appendChild(productImage);
-					modalHead.appendChild(productTitle);
+					modalHead.appendChild(productInfo);
 				}
 				var pickerBody = modalRoot.querySelector(".jluxe-variant-modal-body");
 				pickerBody.innerHTML = data.html;
@@ -5210,7 +5219,15 @@ function jluxeEnhanceShopSort(root) {
 
 				var form = modalRoot.querySelector("form.variations_form");
 				if (form && window.jQuery && window.jQuery.fn.wc_variation_form) {
-					window.jQuery(form).wc_variation_form();
+					var $form = window.jQuery(form);
+					var modalPrice = modalRoot.querySelector("[data-jluxe-modal-price]");
+					$form.on("found_variation.jluxeModalPrice", function (_event, variation) {
+						if (modalPrice) { modalPrice.innerHTML = String(variation && variation.price_html || ""); }
+					});
+					$form.on("reset_data.jluxeModalPrice", function () {
+						if (modalPrice) { modalPrice.innerHTML = String(data.priceHtml || ""); }
+					});
+					$form.wc_variation_form();
 					jluxeBindPriceBox(form);
 					jluxeBindQtyAvailability(form);
 				}
@@ -6487,6 +6504,7 @@ function jluxeEnhanceShopSort(root) {
 	var pendingNextTimer = null;
 	var pendingNextButton = null;
 	var postcodeMirrorActive = false;
+	var postcodeMirrorEditing = false;
 
 	function getCheckoutCopy(key, fallback) {
 		var value = checkoutCopy[key];
@@ -6712,7 +6730,7 @@ function jluxeEnhanceShopSort(root) {
 		if (selectedAddressCard) {
 			var status = addressSelector.querySelector("[data-jluxe-address-selection-status]");
 			if (status) {
-				status.textContent = "کدپستی باید ۱۰ رقم باشد.";
+				status.textContent = "کد پستی باید ۱۰ رقم باشد.";
 				status.hidden = false;
 				status.classList.add("is-error");
 				status.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -6727,7 +6745,7 @@ function jluxeEnhanceShopSort(root) {
 		error.className = "jluxe-checkout-required-error";
 		error.setAttribute("role", "alert");
 		error.setAttribute("data-jluxe-required-error", "");
-		error.textContent = "کدپستی باید ۱۰ رقم باشد.";
+		error.textContent = "کد پستی باید ۱۰ رقم باشد.";
 		control.setAttribute("aria-invalid", "true");
 		control.setAttribute("data-jluxe-required-error-field", "");
 		if (row) row.insertAdjacentElement("afterend", error);
@@ -7082,6 +7100,64 @@ function jluxeEnhanceShopSort(root) {
 		});
 	}
 
+	function normalizeCheckoutPostcode(value) {
+		return String(value || "").replace(/[۰-۹٠-٩]/g, function (digit) {
+			return String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10);
+		}).trim();
+	}
+
+	function checkoutFieldHasValidEditedValue(field) {
+		var value = String(field.value || "").trim();
+		if (field.id === "jluxe_billing_full_name" || field.getAttribute("data-jluxe-full-name") === "checkout") {
+			var words = value.split(/[\s\u200c]+/).filter(function (word) { return /[\p{L}\p{M}]/u.test(word); });
+			return words.length >= 2;
+		}
+		if (field.name === "billing_phone" || field.id === "billing_phone") return isValidIranianMobile(value);
+		if (field.id === "billing_postcode" || field.id === "shipping_postcode" || field.matches("[data-jluxe-postcode-mirror]")) {
+			var postcode = normalizeCheckoutPostcode(value);
+			return postcode === "" || /^\d{10}$/.test(postcode);
+		}
+		return value !== "";
+	}
+
+	function clearEditedCheckoutFieldError(field) {
+		if (!field || !field.matches || !field.matches("input,select,textarea")) return;
+		if (!field.matches('[data-jluxe-required-error-field], [data-jluxe-full-name-invalid], [data-jluxe-format-invalid], [aria-invalid="true"]')) return;
+		if (!checkoutFieldHasValidEditedValue(field)) return;
+		var containers = [field.closest(".form-row"), field.closest(".jluxe-checkout-addresses__field"), field.closest(".jluxe-checkout-step-postcode")].filter(Boolean);
+		var errors = new Set();
+		containers.forEach(function (container) {
+			container.querySelectorAll("[data-jluxe-required-error]").forEach(function (message) { errors.add(message); });
+			if (container.nextElementSibling && container.nextElementSibling.matches("[data-jluxe-required-error]")) errors.add(container.nextElementSibling);
+		});
+		if (field.nextElementSibling && field.nextElementSibling.matches("[data-jluxe-required-error], [data-jluxe-postcode-error]")) errors.add(field.nextElementSibling);
+		if (field.matches("[data-jluxe-postcode-mirror]")) {
+			var postcodeError = field.closest(".jluxe-checkout-step-postcode")?.querySelector("[data-jluxe-postcode-error]");
+			if (postcodeError) errors.add(postcodeError);
+			var shipToDifferentAddress = document.getElementById("ship-to-different-address-checkbox");
+			var sourcePrefix = shipToDifferentAddress && shipToDifferentAddress.checked ? "shipping" : "billing";
+			var sourcePostcode = document.getElementById(sourcePrefix + "_postcode") || document.getElementById("billing_postcode");
+			if (sourcePostcode && sourcePostcode !== field) {
+				sourcePostcode.value = field.value;
+				clearEditedCheckoutFieldError(sourcePostcode);
+			}
+		}
+		errors.forEach(function (message) { message.remove(); });
+		field.removeAttribute("aria-invalid");
+		field.removeAttribute("data-jluxe-required-error-field");
+		field.removeAttribute("data-jluxe-full-name-invalid");
+		field.removeAttribute("data-jluxe-format-invalid");
+		field.classList.remove("jluxe-identity-invalid");
+	}
+
+	if (form) {
+		["input", "change"].forEach(function (eventName) {
+			form.addEventListener(eventName, function (event) {
+				clearEditedCheckoutFieldError(event.target);
+			});
+		});
+	}
+
 	function showCheckoutFieldError(target) {
 		if (!target) return;
 		var field = target.matches && target.matches("input, select, textarea")
@@ -7197,7 +7273,9 @@ function jluxeEnhanceShopSort(root) {
 				? shippingTitle.replace(/\s+/g, " ").trim()
 				: directShippingLabelText;
 		document.querySelectorAll("[data-jluxe-shipping-summary-text]").forEach(function (node) { node.textContent = shippingText; });
-		var postcode = document.getElementById("billing_postcode");
+		var shipToDifferentAddress = document.getElementById("ship-to-different-address-checkbox");
+		var postcodePrefix = shipToDifferentAddress && shipToDifferentAddress.checked ? "shipping" : "billing";
+		var postcode = document.getElementById(postcodePrefix + "_postcode") || document.getElementById("billing_postcode");
 		var mirror = document.querySelector("[data-jluxe-postcode-mirror]");
 		var wrap = document.querySelector("[data-jluxe-postcode-mirror-wrap]");
 		var selectedValue = shipping ? String(shipping.value || "") : "";
@@ -7211,7 +7289,13 @@ function jluxeEnhanceShopSort(root) {
 		}
 		var isPost = selectedKind.toLowerCase() === "post" || /پست|پیشتاز|post|pishtaz/i.test(selectedTitle + " " + selectedValue);
 		postcodeMirrorActive = currentCheckoutStep === "shipping" && isPost;
-		if (wrap) wrap.hidden = !(isPost && postcode && (postcodeMirrorActive || !String(postcode.value || "").trim()));
+		var postcodeDigits = postcode ? normalizeCheckoutPostcode(postcode.value) : "";
+		var postcodeValid = /^\d{10}$/.test(postcodeDigits);
+		var postcodeSummary = document.querySelector("[data-jluxe-postcode-summary]");
+		var postcodeSummaryValue = document.querySelector("[data-jluxe-postcode-summary-value]");
+		if (postcodeSummaryValue) postcodeSummaryValue.textContent = postcodeDigits.replace(/[0-9]/g, function (digit) { return String.fromCharCode(0x06f0 + Number(digit)); });
+		if (wrap) wrap.hidden = !(isPost && postcode && (!postcodeValid || postcodeMirrorEditing));
+		if (postcodeSummary) postcodeSummary.hidden = !(isPost && postcodeValid && !postcodeMirrorEditing);
 		if (mirror && postcode && mirror.value !== postcode.value) mirror.value = postcode.value;
 	}
 
@@ -7277,7 +7361,7 @@ function jluxeEnhanceShopSort(root) {
 			mirrorError.className = "jluxe-checkout-required-error";
 			mirrorContainer.appendChild(mirrorError);
 		}
-		mirrorError.textContent = "کدپستی باید ۱۰ رقم باشد.";
+		mirrorError.textContent = "کد پستی باید ۱۰ رقم باشد.";
 		mirror.setAttribute("aria-invalid", "true");
 		mirrorContainer.scrollIntoView({ behavior: "smooth", block: "center" });
 		mirror.focus();
@@ -7608,6 +7692,8 @@ function jluxeEnhanceShopSort(root) {
 		}
 		setCheckoutStep(currentCheckoutStep, false, false);
 		document.addEventListener("click", function (event) {
+			var editPostcode = event.target.closest("[data-jluxe-postcode-edit]");
+			if (editPostcode) { event.preventDefault(); postcodeMirrorEditing = true; updateCheckoutStepSummaries(); var postcodeMirrorInput = checkoutRoot.querySelector("[data-jluxe-postcode-mirror]"); if (postcodeMirrorInput) postcodeMirrorInput.focus(); return; }
 			var next = event.target.closest("[data-jluxe-step-next]");
 			if (next) { event.preventDefault(); nextCheckoutStep(); return; }
 			var back = event.target.closest("[data-jluxe-step-back-to]");
@@ -7647,17 +7733,22 @@ function jluxeEnhanceShopSort(root) {
 		});
 		var postcodeMirror = checkoutRoot.querySelector("[data-jluxe-postcode-mirror]");
 		if (postcodeMirror) postcodeMirror.addEventListener("input", function () {
-			var original = document.getElementById("billing_postcode");
+			var shipToDifferentAddress = document.getElementById("ship-to-different-address-checkbox");
+			var postcodePrefix = shipToDifferentAddress && shipToDifferentAddress.checked ? "shipping" : "billing";
+			var original = document.getElementById(postcodePrefix + "_postcode") || document.getElementById("billing_postcode");
 			if (original) original.value = postcodeMirror.value;
+			var mirrorDigits = normalizeCheckoutPostcode(postcodeMirror.value);
+			if (/^\d{10}$/.test(mirrorDigits)) postcodeMirrorEditing = false;
 			var postcodeError = document.querySelector("[data-jluxe-postcode-error]");
 			if (postcodeError) postcodeError.remove();
 			postcodeMirror.removeAttribute("aria-invalid");
+			updateCheckoutStepSummaries();
 		});
 		checkoutRoot.addEventListener("input", function (event) {
-			if (event.target.matches("#billing_postcode, #billing_state, #billing_city, #billing_address_1, #jluxe_billing_full_name")) updateCheckoutStepSummaries();
+			if (event.target.matches("#billing_postcode, #shipping_postcode, #ship-to-different-address-checkbox, #billing_state, #billing_city, #billing_address_1, #jluxe_billing_full_name")) updateCheckoutStepSummaries();
 		});
 		checkoutRoot.addEventListener("change", function (event) {
-			if (event.target.matches("#billing_postcode, #billing_state, #billing_city, #billing_address_1, #jluxe_billing_full_name, #jluxe-shipping-section input.shipping_method")) updateCheckoutStepSummaries();
+			if (event.target.matches("#billing_postcode, #shipping_postcode, #ship-to-different-address-checkbox, #billing_state, #billing_city, #billing_address_1, #jluxe_billing_full_name, #jluxe-shipping-section input.shipping_method")) updateCheckoutStepSummaries();
 		});
 		checkoutRoot.addEventListener("keydown", function (event) {
 			if (event.key !== "Enter" || currentCheckoutStep === "payment" || event.target.matches("textarea, select, button, [contenteditable='true']")) return;

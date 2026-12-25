@@ -4089,6 +4089,15 @@ del .woocommerce-Price-amount {
 .woocommerce-Price-amount bdi .woocommerce-Price-currencySymbol svg {
   margin: 0 !important;
 }
+.jluxe-toman-svg,
+.woocommerce-Price-currencySymbol svg {
+  min-width: 1.15em;
+  height: 1.05em;
+  vertical-align: -.15em;
+  flex-shrink: 0;
+}
+:is(del, .text-caption, .jluxe-checkout-vpn-note) .jluxe-toman-svg,
+:is(del, .text-caption, .jluxe-checkout-vpn-note) .woocommerce-Price-currencySymbol svg { font-size: 1.15em; }
 .jluxe-clamp-3 {
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -7151,9 +7160,6 @@ body:has(#masthead .jluxe-header-bar-sticky) {
 
 /* R111: leave a stable slice of the following recommended category panel visible on phones. */
 @media (max-width: 639px) {
-  .jluxe-recommended-panels-scroller > .jluxe-home-panel {
-    flex-basis: calc(100% - 40px);
-  }
   .jluxe-recommended-panels-frame--multiple::before {
     content: "";
     position: absolute;
@@ -7167,6 +7173,12 @@ body:has(#masthead .jluxe-header-bar-sticky) {
   }
   .jluxe-recommended-card-meta {
     flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .jluxe-recommended-card-price-row {
+    flex-wrap: wrap;
+    justify-content: space-between;
     gap: 4px;
   }
   .jluxe-recommended-card-price { font-size: 13px; }
@@ -7257,12 +7269,8 @@ body:has(#masthead .jluxe-header-bar-sticky) {
 
 @media (max-width: 767.98px) {
   body:has([data-jluxe-mobile-nav-dock]:not([hidden])) #jluxe-footer-root .jluxe-footer-content-wrap,
-  body:has([data-jluxe-mobile-price-bar]:not(.hidden)) #jluxe-footer-root .jluxe-footer-content-wrap {
-    margin-bottom: calc(90px + env(safe-area-inset-bottom, 0px));
-  }
-  body:has([data-jluxe-sticky-cta-mode-toggle]:not([hidden])) #jluxe-footer-root .jluxe-footer-content-wrap {
-    margin-bottom: 0;
-  }
+  body:has([data-jluxe-mobile-price-bar]:not(.hidden)) #jluxe-footer-root .jluxe-footer-content-wrap { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
+  body:has([data-jluxe-sticky-cta-mode-toggle]:not([hidden])) #jluxe-footer-root .jluxe-footer-content-wrap { padding-bottom: 0; }
 
   /* انتخابِ دومِ نوار موبایل: کپسولِ شناور، مستقل از نوار تمام‌عرضِ قبلی. */
   .jluxe-mobile-nav.jluxe-mobile-nav--floating {
@@ -7400,7 +7408,7 @@ body:has(#masthead .jluxe-header-bar-sticky) {
 body:not(.jluxe-design-neumorphism):not(.jluxe-design-canva-home):not(.jluxe-design-warm-sage-walnut) #masthead[data-jluxe-header-variant="current"] .jluxe-header-bar-sticky {
   border: 0;
   border-bottom: 1px solid hsl(var(--border) / .55);
-  background: hsl(var(--surface) / .94);
+  background: var(--jluxe-header-background, hsl(var(--surface) / .94));
 }
 @media (min-width: 768px) {
   body:not(.jluxe-design-neumorphism):not(.jluxe-design-canva-home):not(.jluxe-design-warm-sage-walnut) #masthead[data-jluxe-header-variant="current"] .jluxe-header-bar-sticky {
@@ -7410,7 +7418,7 @@ body:not(.jluxe-design-neumorphism):not(.jluxe-design-canva-home):not(.jluxe-des
 }
 @media (max-width: 767.98px) {
   body:not(.jluxe-design-neumorphism):not(.jluxe-design-canva-home):not(.jluxe-design-warm-sage-walnut) #masthead[data-jluxe-header-variant="current"] .jluxe-header-bar-sticky {
-    background: hsl(var(--surface) / .98);
+    background: var(--jluxe-header-background, hsl(var(--surface) / .98));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -8127,13 +8135,13 @@ body:not(.jluxe-design-neumorphism) .jluxe-blog-card:hover {
 }
 @media (max-width: 639px) {
   .jluxe-recent-products { width: calc(100% - 20px); margin-block: 22px 30px; padding: 15px 13px 12px; border-radius: 18px; }
-  .jluxe-recent-products__heading { gap: 10px; margin-bottom: 14px; }
+
   .jluxe-recent-products__intro { align-items: flex-start; gap: 9px; }
   .jluxe-recent-products__tools { gap: 5px; }
-  .jluxe-recent-products__eyebrow { margin-bottom: 6px; font-size: 11px; }
-  .jluxe-recent-products__title { font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
-  .jluxe-recent-products__subtitle { max-width: 34ch; margin-top: 3px; font-size: 12px; line-height: 1.75; }
-  .jluxe-recent-products__icon { flex-basis: 42px; width: 42px; height: 42px; border-radius: 13px; }
+  .jluxe-recent-products__eyebrow { margin-bottom: 3px; font-size: 10px; }
+  .jluxe-recent-products__title { font-size: 17px; font-weight: 700; letter-spacing: -.02em; line-height: 1.4; }
+  .jluxe-recent-products__subtitle { max-width: 34ch; margin-top: 2px; font-size: 11px; line-height: 1.55; }
+  .jluxe-recent-products__icon { flex-basis: 38px; width: 38px; height: 38px; border-radius: 13px; }
   .jluxe-recent-products__icon svg { width: 20px; height: 20px; }
   .jluxe-recent-products__list { gap: 11px; margin-inline: -2px; padding: 3px 2px 9px; scroll-padding-inline: 2px; }
   .jluxe-recent-card { flex-basis: min(78vw, 296px); border-radius: 16px; }
@@ -8168,13 +8176,13 @@ body:not(.jluxe-design-neumorphism) .jluxe-blog-card:hover {
 @media (max-width: 379.98px) {
   .jluxe-recent-products { width: calc(100% - 16px); margin-block: 18px 26px; padding: 13px 11px 10px; border-radius: 16px; }
   .jluxe-recent-products__heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 12px; }
-  .jluxe-recent-products__intro { width: 100%; align-items: flex-start; gap: 8px; }
+    .jluxe-recent-products__intro { width: 100%; align-items: flex-start; gap: 8px; }
   .jluxe-recent-products__tools { width: 100%; justify-content: space-between; gap: 4px; }
   .jluxe-recent-products__icon { flex-basis: 36px; width: 36px; height: 36px; border-radius: 11px; }
   .jluxe-recent-products__icon svg { width: 18px; height: 18px; }
-  .jluxe-recent-products__eyebrow { margin-bottom: 4px; padding: 3px 7px; font-size: 11px; }
-  .jluxe-recent-products__title { font-size: 17px; }
-  .jluxe-recent-products__subtitle { font-size: 11px; }
+  .jluxe-recent-products__eyebrow { margin-bottom: 3px; padding: 3px 7px; font-size: 9px; }
+  .jluxe-recent-products__title { font-size: 15px; line-height: 1.4; }
+  .jluxe-recent-products__subtitle { font-size: 10px; line-height: 1.5; }
   .jluxe-recent-products__count { min-height: 26px; padding-inline: 7px; font-size: 11px; }
   .jluxe-recent-products__nav { gap: 3px; }
   .jluxe-recent-products__nav-button { width: 38px; height: 38px; border-radius: 10px; }
@@ -9201,14 +9209,6 @@ body:not(.jluxe-design-neumorphism) .jluxe-blog-card:hover {
 
 /* R328 — پیوندهای عکس همواره شفاف می‌مانند؛ ظاهر دکمه فقط برای پیوند متنی است. */
 
-/* R360: keep the legal icon credit above the fixed mobile navigation when the
-   storefront footer itself is disabled. */
-@media (max-width: 767.98px) {
-  .jluxe-uicons-attribution--standalone {
-    padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important;
-  }
-}
-
 /* Consistent, fine-weight navigation glyphs in both mobile dock variants. */
 .jluxe-mobile-nav-icon > svg {
   width: 22px !important;
@@ -9446,3 +9446,46 @@ html,body{font-synthesis:none}
 
 body:not(.jluxe-design-neumorphism) .jluxe-recent-card{border:0;background:hsl(var(--muted)/.45);box-shadow:none}
 body:not(.jluxe-design-neumorphism) .jluxe-recent-card:hover{background:hsl(var(--muted)/.72)}
+
+/* Optional per-header colors; unset variables preserve each theme/variant fallback. */
+#masthead .jluxe-header-bar,
+#masthead .jluxe-header-bar-sticky {
+  background-color: var(--jluxe-header-background, hsl(var(--surface) / .94));
+  color: var(--jluxe-header-text, inherit);
+}
+#masthead > .hidden > nav {
+  background-color: var(--jluxe-header-nav-background, transparent);
+  color: var(--jluxe-header-nav-text, inherit);
+}
+#masthead > .hidden > nav a,
+#masthead > .hidden > nav button { color: var(--jluxe-header-nav-text, inherit); }
+#masthead > .hidden > nav a:hover,
+#masthead > .hidden > nav button:hover,
+#masthead > .hidden > nav a:focus-visible,
+#masthead > .hidden > nav button:focus-visible { color: var(--jluxe-header-nav-hover, var(--jluxe-header-nav-text, currentColor)); }
+@media (max-width: 767.98px) {
+  #masthead .jluxe-header-bar,
+  #masthead .jluxe-header-bar-sticky { background-color: var(--jluxe-header-background, hsl(var(--surface) / .98)); }
+}
+
+
+/* R137 live header color contract: navigation surface spans the viewport, while controls inherit text color. */
+#masthead>.hidden{background-color:var(--jluxe-header-nav-background,transparent)}
+#masthead[style*="--jluxe-header-text"] .jluxe-header-row :is(a,button,span,svg):not(.bg-primary):not(.bg-primary *){color:var(--jluxe-header-text)!important}
+
+
+@media (max-width: 639.98px) {
+  #jluxe-footer-root .jluxe-footer-social-row { flex-direction: column; align-items: center; gap: 8px; }
+  #jluxe-footer-root .jluxe-footer-social-copy { flex-direction: column; align-items: center; gap: 8px; }
+  #jluxe-footer-root .jluxe-footer-social-support { text-align: center; }
+  #jluxe-footer-root .jluxe-footer-social-divider { display: none; }
+  #jluxe-footer-root .jluxe-footer-social-links { display: grid; width: min(100%, 14rem); grid-template-columns: repeat(4, minmax(0, 1fr)); justify-content: center; gap: .25rem; }
+  #jluxe-footer-root .jluxe-footer-social-link { width: 100%; }
+}
+
+
+/* Site-wide footer colors are set server-side for both published pages and live builder previews. */
+#jluxe-footer-root.jluxe-footer-has-custom-bg :is(.jluxe-footer-shell,.jluxe-footer-feature-grid,.jluxe-footer-social-row,.jluxe-footer-copyright){background:transparent!important;background-image:none!important}
+#jluxe-footer-root[style*="--jluxe-footer-text"] :is(h1,h2,h3,h4,h5,h6,p,span,small,li,div):not(.jluxe-site-badge-card):not(.jluxe-site-badge-card *){color:var(--jluxe-footer-text)!important}
+#jluxe-footer-root[style*="--jluxe-footer-link"] :is(.jluxe-footer-nav-link,.jluxe-footer-social-link,.jluxe-footer-phone-link,.jluxe-footer-contact-link,a):not(.jluxe-site-badge-card *){color:var(--jluxe-footer-link)!important}
+#jluxe-footer-root[style*="--jluxe-footer-link-hover"] :is(.jluxe-footer-nav-link,.jluxe-footer-social-link,.jluxe-footer-phone-link,.jluxe-footer-contact-link,a):hover:not(.jluxe-site-badge-card *){color:var(--jluxe-footer-link-hover)!important}

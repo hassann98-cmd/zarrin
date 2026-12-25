@@ -775,8 +775,8 @@ function jluxe_build_timeline_data( WC_Order $order ): array {
 		$timeline[] = array(
 			'step'   => $step_number,
 			'label'  => $label,
-			'done'   => ! $is_cancelled && $current_step > 0 && $step_number < $current_step,
-			'active' => ! $is_cancelled && $current_step > 0 && $step_number === $current_step,
+			'done'   => ! $is_cancelled && ( 'completed' === $status || ( $current_step > 0 && $step_number < $current_step ) ),
+			'active' => ! $is_cancelled && 'completed' !== $status && $current_step > 0 && $step_number === $current_step,
 		);
 	}
 

@@ -12,7 +12,7 @@ const productCss = read('src/styles/route-product.css');
 test('R174 CP3 Q&A receives its own section variant and the correct dynamic section number in both product layouts', () => {
   for (const source of [reference, classic]) {
     assert.match(source, /jluxe_render_qa_section\( array\( 'variant' => 'cp3', 'section_number' => \$cp3_has_specs \? 4 : 3 \) \)/);
-    assert.match(source, /<span class="cp3-num" dir="ltr"><\?php echo \$cp3_has_specs \? '3' : '2'; \?><\/span>\s*<h2>دیدگاه‌ها<\/h2>/);
+    assert.match(source, /<span class="cp3-num" dir="rtl"><\?php echo esc_html\( jluxe_fa_digits\( \$cp3_has_specs \? '3' : '2' \) \); \?><\/span>\s*<h2>دیدگاه‌ها<\/h2>/);
   }
   assert.match(qa, /function jluxe_render_qa_section\( array \$args = array\(\) \): void/);
   assert.match(qa, /static \$rendered = false/);

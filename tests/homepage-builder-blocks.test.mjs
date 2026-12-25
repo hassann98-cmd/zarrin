@@ -31,3 +31,22 @@ test('promo-strip marquee animates only its inner track with a reversible, reduc
   assert.match(css, /prefers-reduced-motion:reduce\)\{\.jbb-strip\.is-marquee \.jbb-strip__track\{animation:none!important\}/);
   assert.doesNotMatch(css, /\.jbb-strip\.is-marquee\{[^}]*animation:/);
 });
+
+test('product spotlight buttons have visible primary and secondary contrast without changing promo photo buttons', () => {
+  const css = read('../assets/css/homepage-builder-blocks.css');
+  assert.match(css, /\.jbb-button--primary\{background:hsl\(var\(--primary\)\);color:hsl\(var\(--primary-foreground\)\);border:1px solid transparent\}/);
+  assert.match(css, /\.jbb-button--primary:hover\{background:hsl\(var\(--primary-hover\)\)\}/);
+  assert.match(css, /\.jbb-spotlight \.jbb-button:not\(\.jbb-button--primary\)\{border:1px solid hsl\(var\(--border, 220 13% 85%\)\);background:hsl\(var\(--surface, 0 0% 100%\)\);color:hsl\(var\(--foreground, 222 47% 11%\)\)\}/);
+  assert.match(css, /\.jbb-spotlight \.jbb-button:not\(\.jbb-button--primary\):hover\{background:hsl\(var\(--muted, 210 20% 96%\)\)\}/);
+  assert.match(css, /\.jbb-badge,\.jbb-button,\.jbb-strip__track>a\{[^}]*background:#fff;color:#222/);
+  assert.doesNotMatch(css, /\.jbb-promo-card \.jbb-button\{[^}]*background:/);
+});
+
+test('promo cards align center/end placements and testimonials collapse to one column below 640px', () => {
+  const css = read('../assets/css/homepage-builder-blocks.css');
+  assert.match(css, /\.jbb-promo-card--center\{justify-content:center\}/);
+  assert.match(css, /\.jbb-promo-card--end\{justify-content:flex-end\}/);
+  assert.match(css, /\.jbb-promo-card--end \.jbb-promo-card__content\{align-self:flex-start;align-items:flex-end;text-align:end\}/);
+  assert.match(css, /@media\(max-width:767px\)[\s\S]*?\.jbb-testimonials\{grid-template-columns:1fr 1fr\}/);
+  assert.match(css, /@media\(max-width:639px\)\{\.jbb-testimonials\{grid-template-columns:1fr\}\}/);
+});

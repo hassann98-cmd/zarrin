@@ -421,3 +421,24 @@
     transform: none;
   }
 }
+
+
+/* Explicit per-site footer and premium header overrides win over premium defaults. */
+#masthead[style*="--jluxe-header-background"] .jluxe-header-bar{background:var(--jluxe-header-background)!important}
+#masthead[style*="--jluxe-header-nav-background"] > .hidden.border-t nav{background:var(--jluxe-header-nav-background)!important}
+#masthead[style*="--jluxe-header-nav-text"] > .hidden.border-t nav,
+#masthead[style*="--jluxe-header-nav-text"] > .hidden.border-t nav > a,
+#masthead[style*="--jluxe-header-nav-text"] > .hidden.border-t nav > div > a,
+#masthead[style*="--jluxe-header-nav-text"] > .hidden.border-t nav > div.group > a,
+#masthead[style*="--jluxe-header-nav-text"] > .hidden.border-t nav .group > div a{color:var(--jluxe-header-nav-text)!important}
+#masthead[style*="--jluxe-header-nav-hover"] > .hidden.border-t nav > a:hover,
+#masthead[style*="--jluxe-header-nav-hover"] > .hidden.border-t nav > div > a:hover,
+#masthead[style*="--jluxe-header-nav-hover"] > .hidden.border-t nav > div.group > a:hover,
+#masthead[style*="--jluxe-header-nav-hover"] > .hidden.border-t nav .group > div a:hover{color:var(--jluxe-header-nav-hover)!important}
+#jluxe-footer-root[data-jluxe-footer-variant="premium"].jluxe-footer-has-custom-bg :is(.jluxe-footer-shell,.jluxe-footer-feature-grid,.jluxe-footer-social-row,.jluxe-footer-copyright){background:transparent!important;background-image:none!important}
+#jluxe-footer-root[data-jluxe-footer-variant="premium"][style*="--jluxe-footer-text"] :is(h1,h2,h3,h4,h5,h6,p,span,small,li,div):not(.jluxe-site-badge-card):not(.jluxe-site-badge-card *){color:var(--jluxe-footer-text)!important}
+#jluxe-footer-root[data-jluxe-footer-variant="premium"][style*="--jluxe-footer-link"] :is(.jluxe-footer-nav-link,.jluxe-footer-social-link,.jluxe-footer-phone-link,.jluxe-footer-contact-link,a):not(.jluxe-site-badge-card *){color:var(--jluxe-footer-link)!important}
+#jluxe-footer-root[data-jluxe-footer-variant="premium"][style*="--jluxe-footer-link-hover"] :is(.jluxe-footer-nav-link,.jluxe-footer-social-link,.jluxe-footer-phone-link,.jluxe-footer-contact-link,a):hover:not(.jluxe-site-badge-card *){color:var(--jluxe-footer-link-hover)!important}
+
+/* Chrome selection in the canvas follows the concrete region the user chose, not the whole masthead. */
+#masthead .jluxe-header-bar[data-jb-chrome-selected],#masthead nav[data-jb-chrome-selected],#jluxe-footer-root[data-jb-chrome-selected]{outline:3px solid #2563eb!important;outline-offset:2px;}

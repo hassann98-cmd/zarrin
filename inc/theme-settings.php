@@ -378,6 +378,7 @@ function jluxe_theme_settings_defaults(): array {
 			'gift_wrap_note_enabled'          => true,
 			'payment_adjustments'             => array(),
 			'show_stepper'                    => true,
+			'checkout_show_summary_on_shipping' => false,
 			'show_cart_coupon'                => true,
 			'cart_fragments_compatibility'    => false,
 			'cart_empty_message_enabled'      => false,
@@ -427,8 +428,8 @@ function jluxe_theme_settings_defaults(): array {
 				'checkout_last_name_label'      => 'نام خانوادگی',
 				'checkout_province_label'       => 'استان',
 				'checkout_city_label'           => 'شهر',
-				'checkout_city_prompt'          => 'ابتدا استان را انتخاب کنید',
-				'checkout_city_placeholder'     => 'انتخاب شهرستان',
+				'checkout_city_prompt'          => 'انتخاب شهر',
+				'checkout_city_placeholder'     => 'انتخاب شهر',
 				'checkout_phone_label'          => 'موبایل',
 				'checkout_email_label'          => 'آدرس ایمیل',
 				'checkout_postcode_label'      => 'کد پستی',
@@ -562,7 +563,7 @@ function jluxe_theme_settings_defaults(): array {
 		'header' => array(
 			'variant'              => 'current', // current | premium — premium is an opt-in design alternative.
 			'sticky'               => true,
-			'search_placeholder'   => 'جستجو در فروشگاه',
+			'search_placeholder'   => 'دنبال چی می‌گردی؟',
 			'trending_searches'    => array(),
 			'show_search_desktop'  => true,
 			'show_search_mobile'   => true,
@@ -570,6 +571,11 @@ function jluxe_theme_settings_defaults(): array {
 			'show_account_mobile'  => true,
 			'show_cart_desktop'    => true,
 			'show_cart_mobile'     => true,
+			'background_color'     => '',
+			'text_color'           => '',
+			'nav_background_color' => '',
+			'nav_text_color'       => '',
+			'nav_hover_color'      => '',
 		),
 		// نوارِ سراسریِ اطلاع‌رسانی — پیش‌فرض خاموش است تا ارتقا از 1.64.20
 		// هیچ محتوای ناخواسته‌ای به بالای سایت اضافه نکند.
@@ -582,7 +588,7 @@ function jluxe_theme_settings_defaults(): array {
 			'message'          => '',
 			'ticker_label'     => 'ارسال سریع',
 			'ticker_label_enabled'         => true, // عنوان و جداکنندهٔ مربوط به آن را می‌توان مستقل خاموش کرد.
-			'ticker_messages'  => "ارسال سفارشات ثبت شده\nقبل از ساعت 11\nدر همان روز",
+			'ticker_messages'  => "ارسال سفارش‌های ثبت‌شده\nقبل از ساعت ۱۱\nدر همان روز ارسال می‌شود",
 			'ticker_logo_id'               => 0, // در صورت خالی بودن، آیکون سایت استفاده می‌شود.
 			'ticker_logo_enabled'          => true, // رفتار پیش‌فرض فعلی را حفظ می‌کند.
 			'ticker_logo_frame'            => true, // قاب دایره‌ای پیش‌فرض قابل خاموش‌کردن است.
@@ -840,6 +846,7 @@ function jluxe_theme_settings_defaults(): array {
 		 * تأمین شوند. HTML از پنل sanitize می‌شود و server-rendered و قابل‌خزش است.
 		 */
 		'guide_pages' => array(
+			'show_editor_content' => false,
 			'shopping_guide' => array(
 				'eyebrow'       => '— راهنمای خرید',
 				'title'         => 'راهنمای گام‌به‌گام خرید از جهیزیه لوکس',
@@ -955,7 +962,7 @@ function jluxe_theme_settings_defaults(): array {
 				array( 'id' => 'support', 'label' => 'پشتیبانی', 'icon' => 'headphones', 'action' => 'assistant', 'url' => '', 'target_blank' => false, 'enabled' => true ),
 				array( 'id' => 'categories', 'label' => 'دسته‌ها', 'icon' => 'menu', 'action' => 'categories', 'url' => '', 'target_blank' => false, 'enabled' => true ),
 				array( 'id' => 'home', 'label' => 'خانه', 'icon' => 'home', 'action' => 'home', 'url' => '', 'target_blank' => false, 'enabled' => true ),
-				array( 'id' => 'account', 'label' => 'اکانت', 'icon' => 'user', 'action' => 'account', 'url' => '', 'target_blank' => false, 'enabled' => true ),
+				array( 'id' => 'account', 'label' => 'حساب', 'icon' => 'user', 'action' => 'account', 'url' => '', 'target_blank' => false, 'enabled' => true ),
 				array( 'id' => 'cart', 'label' => 'سبد خرید', 'icon' => 'cart', 'action' => 'cart', 'url' => '', 'target_blank' => false, 'enabled' => true ),
 			),
 			'nav_style' => array(
@@ -1077,6 +1084,7 @@ function jluxe_theme_settings_defaults(): array {
 		),
 		'ai_assistant' => array(
 			'enabled'          => false,
+			'product_content_enabled' => true,
 			'name'             => 'دستیار فروشگاه',
 			'welcome_message'  => 'سلام! چطور می‌تونم کمکتون کنم؟',
 			'avatar_id'        => 0,
@@ -3506,14 +3514,14 @@ function jluxe_footer_background_style( ?array $background = null ): string {
     $background = $background ?? (array) jluxe_get_setting( 'footer.background', array() );
     $mode       = (string) ( $background['mode'] ?? 'default' );
     if ( 'solid' === $mode ) {
-        $color = sanitize_hex_color( (string) ( $background['solid_color'] ?? '' ) );
+        $color = jluxe_sanitize_visual_builder_color( (string) ( $background['solid_color'] ?? '' ) );
         return $color ? 'background-color:' . $color . ';' : '';
     }
     if ( 'gradient' !== $mode ) {
         return '';
     }
     $colors = array_values( array_filter( array_map( static function ( $c ) {
-        return sanitize_hex_color( (string) $c ) ?: '';
+        return jluxe_sanitize_visual_builder_color( (string) $c ) ?: '';
     }, (array) ( $background['gradient_colors'] ?? array() ) ) ) );
     if ( count( $colors ) < 2 ) {
         return '';
@@ -4601,6 +4609,11 @@ function jluxe_get_ai_public_settings(): array {
 	);
 	// If the active floating menu already opens the assistant, suppress the duplicate mobile bubble.
 	$hide_mobile_launcher = ! empty( $ai['hide_mobile_launcher'] ) || $mobile_menu_opens_assistant;
+	$legacy_ai_purples = array( '#6366f1', '#7c3aed', '#a313b9', '#5100ff', '#5b4ef0', '#4f46e5', '#6d28d9' );
+	$ai_primary        = strtolower( trim( (string) ( $ai['primary_color'] ?? '' ) ) );
+	$ai_primary_color  = '' === $ai_primary || in_array( $ai_primary, $legacy_ai_purples, true )
+		? $settings['colors']['primary']
+		: $ai_primary;
 	return array(
 		'enabled'            => (bool) $ai['enabled'] && '' !== jluxe_get_ai_api_key(),
 		'name'               => $ai['name'],
@@ -4613,7 +4626,7 @@ function jluxe_get_ai_public_settings(): array {
 		// Floating launcher stays out of the cart/category UI; explicit support links can still open chat.
 		'hideLauncherOnPage' => ( function_exists( 'is_cart' ) && is_cart() ) || ( function_exists( 'is_product_category' ) && is_product_category() ),
 		'quickReplies'       => array_values( $ai['quick_replies'] ),
-		'primaryColor'       => '' !== (string) $ai['primary_color'] ? $ai['primary_color'] : $settings['colors']['primary'],
+		'primaryColor'       => $ai_primary_color,
 		'textColor'          => $ai['text_color'],
 		'bgUserColor'        => $ai['bg_user_color'],
 		'bgBotColor'         => $ai['bg_bot_color'],
