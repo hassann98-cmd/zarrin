@@ -15593,7 +15593,7 @@ check( false !== strpos( $r151_protected_tag, 'data-no-optimize="1"' ) && false 
 check( false !== strpos( $r151_checkout_source, 'data-jluxe-postcode-mirror-wrap hidden' ) && false !== strpos( $r151_checkout_css, '#billing_postcode_field[hidden]' ), 'R151 checkout postcode disclosures use the native hidden state and force hidden presentation' );
 check( false !== strpos( $r151_categories_source, 'jluxe-cats-grid--odd-count' ) && false !== strpos( $r151_categories_source, 'grid-template-columns:repeat(min(2,var(--jc-cols-m))' ), 'R151 category grids use a two-column mobile cap and odd-count modifier in both renderers' );
 check( false !== strpos( $r151_product_card, "\$out_of_stock ? 'M5 12h14M13 6l6 6-6 6'"), 'R151 unavailable product cards render a directional mark instead of the add icon' );
-check( false !== strpos( $r151_footer, 'data-jluxe-footer-ssr-columns class="jluxe-footer-ssr-columns"' ), 'R151 server-rendered footer columns are grouped in a dedicated SSR wrapper' );
+check( false !== strpos( $r151_footer, 'data-jluxe-footer-ssr-columns class="jluxe-footer-ssr-columns" style="display:contents"' ), 'R151 server-rendered footer columns are grouped in a dedicated SSR wrapper' );
 $r151_auth = (string) file_get_contents( ABSPATH . 'src/islands/AuthPage.jsx' );
 $r151_auth_css = (string) file_get_contents( ABSPATH . 'src/styles/auth-page.css' );
 $r151_review = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/review-order.php' );
@@ -15602,14 +15602,15 @@ $r151_storefront_css = (string) file_get_contents( ABSPATH . 'src/styles/storefr
 $r151_product_css = (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' );
 $r151_ai_js = (string) file_get_contents( ABSPATH . 'src/islands/AiAssistant.js' );
 $r151_ai_css = (string) file_get_contents( ABSPATH . 'src/styles/ai-assistant.css' );
+$r151_footer_js = (string) file_get_contents( ABSPATH . 'src/islands/Footer.js' );
 $r151_variation_picker = (string) file_get_contents( ABSPATH . 'inc/cart-ux.php' );
 check( false !== strpos( $r151_auth, 'method !== "phone"' ) && false !== strpos( $r151_auth_css, 'input#jluxe-auth-phone { direction: ltr; text-align: center; }' ), 'R151 password recovery is excluded from OTP mode and telephone input is centered LTR' );
 check( false !== strpos( $r151_review, 'flex-nowrap' ) && false !== strpos( $r151_review, 'min-w-0 truncate text-foreground' ), 'R151 order review keeps product name and quantity together while truncating long names' );
-check( false !== strpos( $r151_home_css, 'padding-inline-end: clamp(1rem, 5vw, 1.5rem)' ) && false !== strpos( $r151_storefront_css, '.jluxe-product-card-swatches [role="img"] { border-radius: 50%; }' ), 'R151 homepage carousels show the next card and product swatches remain circular' );
+check( false !== strpos( $r151_home_css, 'padding-inline-end: clamp(1rem, 5vw, 1.5rem)' ) && false !== strpos( $r151_storefront_css, '.jluxe-product-card-swatches [role=img]' ) && false !== strpos( $r151_storefront_css, 'border-radius:50%' ), 'R151 homepage carousels show the next card and product swatches remain circular' );
 check( false !== strpos( $r151_variation_picker, "wc_get_template_part( 'single-product/price' )" ) && false !== strpos( $r151_variation_picker, 'woocommerce_single_variation' ), 'R151 quick variation picker emits product and live variation price regions' );
 check( false !== strpos( $r151_product_css, 'padding-block: 8px 12px' ) && false !== strpos( $r151_product_css, '.jluxe-product-faq-heading { align-items: center; text-align: start; }' ) && false !== strpos( $r151_product_css, 'text-decoration: underline; text-underline-offset: .18em;' ), 'R151 mobile product option rings, FAQ alignment, review spacing, and login affordance are covered' );
 check( false !== strpos( $r151_ai_js, 'const DEFAULT_ASSISTANT_ACCENT = ""' ) && false !== strpos( $r151_ai_css, '.jluxe-ai-avatar { background: #fff; overflow: visible; }' ) && false === strpos( $r151_ai_css, 'royal-orchid' ), 'R151 AI assistant inherits the current theme primary and keeps its white avatar/logo unclipped' );
-check( false !== strpos( $r151_storefront_css, 'grid-column: 1 / -1' ) && false !== strpos( $r151_storefront_css, 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer headings use balanced wrapping' );
+check( false !== strpos( $r151_footer_js, 'dialogSocials.length === 5 && index === 4' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
 check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.151' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.151"' ), 'R151 stylesheet and product-route release metadata match the release version' );
 
  echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

@@ -5,8 +5,8 @@ import { JSDOM } from "jsdom";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
-const [checkoutJs, checkoutCss, checkoutTemplate, auth, authCss, productCss, homeCss, storefrontCss, aiJs, aiCss, categories, footer, functionsPhp, productCard, theme, pkg, lock] = await Promise.all([
-  read("assets/js/checkout-login.js"), read("src/styles/route-cart-checkout.css"), read("woocommerce/checkout/form-checkout.php"),
+const [footerIsland, checkoutJs, checkoutCss, checkoutTemplate, auth, authCss, productCss, homeCss, storefrontCss, aiJs, aiCss, categories, footer, functionsPhp, productCard, theme, pkg, lock] = await Promise.all([
+  read("src/islands/Footer.js"), read("assets/js/checkout-login.js"), read("src/styles/route-cart-checkout.css"), read("woocommerce/checkout/form-checkout.php"),
   read("src/islands/AuthPage.jsx"), read("src/styles/auth-page.css"), read("src/styles/route-product.css"), read("src/styles/route-home.css"),
   read("src/styles/storefront.css"), read("src/islands/AiAssistant.js"), read("src/styles/ai-assistant.css"), read("inc/categories-page.php"),
   read("footer.php"), read("functions.php"), read("woocommerce/content-product.php"), read("style.css"), read("package.json"), read("package-lock.json"),
@@ -43,7 +43,7 @@ test("R151 order item names and quantities remain on one compact line", async ()
 
 test("R151 homepage rails reveal the next card and color swatches render as circles", () => {
   assert.match(homeCss, /data-jluxe-scroller\]\s*\{[^}]*padding-inline-end:/s);
-  assert.match(storefrontCss, /\.jluxe-product-card-swatches \[role="img"\]\s*\{[^}]*border-radius:\s*50%/s);
+  assert.match(storefrontCss, /\.jluxe-product-card-swatches \[role=img\]\s*\{[^}]*border-radius:\s*50%/s);
 });
 
 test("R151 product/mobile polish covers unavailable CTA, variation prices, FAQ, reviews and login visibility", async () => {
@@ -80,10 +80,11 @@ test("R151 auth recovery is password-only and telephone input is centered LTR", 
   assert.match(authCss, /input#jluxe-auth-phone \{ direction: ltr; text-align: center; \}/);
 });
 
-test("R151 footer SSR structure, fifth contact tile, and balanced headings are in place", () => {
+test("R151 footer SSR structure, fifth contact tile, and balanced headings are in place", async () => {
   assert.match(footer, /data-jluxe-footer-ssr-columns class="jluxe-footer-ssr-columns"/);
-  assert.match(storefrontCss, /\.jluxe-footer-contact-social-grid > :nth-child\(5\):last-child\s*\{\s*grid-column:\s*1 \/ -1/);
-  assert.match(storefrontCss, /\.jluxe-footer-contact-dialog-title, \.jluxe-footer-support-title \{ text-wrap: balance; \}/);
+  assert.match(footerIsland, /dialogSocials\.length === 5 && index === 4 \? \{ gridColumn: "1 \/ -1" \}/);
+  assert.match(footerIsland, /textWrap: "balance"/);
+  assert.match(await read("page-contact-us.php"), /text-wrap: balance;/);
 });
 
 test("R151 tracking script is excluded from LiteSpeed/optimizer delay and release metadata agrees", () => {

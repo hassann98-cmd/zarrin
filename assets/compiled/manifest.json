@@ -106,7 +106,7 @@
     ]
   },
   "src/islands/Footer.js": {
-    "file": "assets/Footer-C2l4sjKJ.js",
+    "file": "assets/Footer-C-hoCf1R.js",
     "name": "Footer",
     "src": "src/islands/Footer.js",
     "isDynamicEntry": true,
@@ -191,7 +191,7 @@
     ]
   },
   "src/main.js": {
-    "file": "assets/main-DW6AxEdI.js",
+    "file": "assets/main-Cx4GQ9hQ.js",
     "name": "main",
     "src": "src/main.js",
     "isEntry": true,
@@ -216,7 +216,7 @@
       "node_modules/lenis/dist/lenis.mjs"
     ],
     "css": [
-      "assets/main-DfiHNUaj.css"
+      "assets/main-DWhw3UZo.css"
     ],
     "assets": [
       "assets/IRANYekanMobileRegular-BdVpDEyu.woff2",

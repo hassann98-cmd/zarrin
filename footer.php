@@ -22,7 +22,7 @@
 				<div data-jluxe-footer-slot="features"></div>
 				<div class="jluxe-footer-content-grid grid gap-8 p-5 sm:grid-cols-2 lg:grid-cols-4">
 					<div data-jluxe-footer-slot="columns" style="display:contents"></div>
-						<div data-jluxe-footer-ssr-columns class="jluxe-footer-ssr-columns">
+						<div data-jluxe-footer-ssr-columns class="jluxe-footer-ssr-columns" style="display:contents">
 						<?php
 						$jluxe_footer_settings = jluxe_get_theme_settings()['footer'] ?? array();
 						$jluxe_footer_description = trim( (string) ( $jluxe_footer_settings['brand_description'] ?? '' ) );

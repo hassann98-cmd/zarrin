@@ -487,7 +487,7 @@ function Footer() {
             children: [
               e.jsx("h3", {
                 className: "jluxe-footer-support-title",
-                style: textStyle,
+                style: { ...textStyle, textWrap: "balance" },
                 children: phoneSupportTitle,
               }),
               phoneNumbers.length > 0
@@ -741,6 +741,7 @@ function Footer() {
                     e.jsx("h2", {
                       id: "jluxe-footer-phone-dialog-title",
                       className: "jluxe-footer-contact-dialog-title",
+                      style: { textWrap: "balance" },
                       children: phoneDialogTitle,
                     }),
                   ],
@@ -788,13 +789,14 @@ function Footer() {
                     }),
                     e.jsx("div", {
                       className: "jluxe-footer-contact-social-grid",
-                      children: dialogSocials.map(({ network, settings: networkSettings, href }) => {
+                      children: dialogSocials.map(({ network, settings: networkSettings, href }, index) => {
                         const Icon = socialIcons[network] ?? Send;
                         return e.jsxs("a", {
                           href,
                           target: "_blank",
                           rel: "noopener noreferrer",
                           className: "jluxe-footer-contact-social-link",
+                          style: dialogSocials.length === 5 && index === 4 ? { gridColumn: "1 / -1" } : undefined,
                           "aria-label": `${socialLabels[network] ?? network}، بازشدن در زبانهٔ جدید`,
                           onClick: closePhoneDialog,
                           children: [
