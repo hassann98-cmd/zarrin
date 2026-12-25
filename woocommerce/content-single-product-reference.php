@@ -1140,11 +1140,13 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 					<?php endif; ?>
 				<?php jluxe_render_review_insights( (int) $product->get_id() ); ?>
 				<div class="cp3-reviewtoolbar">
-					<div class="cp3-sortsel" role="group" aria-label="مرتب‌سازی دیدگاه‌ها" data-cp3-sort>
-						<button type="button" class="is-active" data-sort="newest" aria-pressed="true">جدیدترین</button>
-						<button type="button" data-sort="best" aria-pressed="false">بیشترین امتیاز</button>
-						<button type="button" data-sort="worst" aria-pressed="false">کمترین امتیاز</button>
-					</div>
+					<?php if ( $review_count > 1 ) : ?>
+						<div class="cp3-sortsel" role="group" aria-label="مرتب‌سازی دیدگاه‌ها" data-cp3-sort>
+							<button type="button" class="is-active" data-sort="newest" aria-pressed="true">جدیدترین</button>
+							<button type="button" data-sort="best" aria-pressed="false">بیشترین امتیاز</button>
+							<button type="button" data-sort="worst" aria-pressed="false">کمترین امتیاز</button>
+						</div>
+					<?php endif; ?>
 					<?php if ( $cp3_review_form_open ) : ?>
 						<a class="cp3-reviewbtn" href="#review_form_wrapper" data-jluxe-review-modal>
 							<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1175,7 +1177,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<?php if ( ! empty( $cp3_faq_items ) ) : ?>
 				<section id="faq" class="cp3-faq cp3-sec" data-cp3-section="سوالات متداول" aria-labelledby="cp3-faq-title" dir="rtl">
 					<div class="cp3-faq-head" dir="rtl">
-						<div>
+						<div class="cp3-faq-head__content">
 							<div class="cp3-faq-title-row">
 								<span class="cp3-num" dir="rtl"><?php echo esc_html( jluxe_fa_digits( $cp3_has_specs ? '5' : '4' ) ); ?></span>
 								<span class="ic" aria-hidden="true">

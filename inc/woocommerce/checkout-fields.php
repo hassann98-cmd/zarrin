@@ -1954,6 +1954,12 @@ function jluxe_render_customer_order_actions( $order, bool $inside_card = true )
 		return;
 	}
 	$actions = wc_get_account_orders_actions( $order );
+	// The order card itself links to the details page; never repeat its view action.
+	unset( $actions['view'] );
+	if ( ! $inside_card ) {
+		// The details template renders its own owner-checked invoice control.
+		unset( $actions['jluxe-invoice'] );
+	}
 	if ( empty( $actions ) ) { return; }
 	$wrapper_class = $inside_card ? 'flex flex-wrap gap-2 px-4 pb-4' : 'flex flex-wrap gap-2';
 	echo '<div class="' . esc_attr( $wrapper_class ) . '" data-jluxe-order-actions>';
@@ -1961,7 +1967,7 @@ function jluxe_render_customer_order_actions( $order, bool $inside_card = true )
 		if ( empty( $action['url'] ) || empty( $action['name'] ) ) { continue; }
 		$action_class = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $key );
 		$action_label = $action['aria-label'] ?? sprintf( '%s — #%s', wp_strip_all_tags( $action['name'] ), $order->get_order_number() );
-		echo '<a class="' . esc_attr( $action_class ) . ' inline-flex h-11 items-center justify-center rounded-xl border border-border px-4 py-2 text-caption font-bold text-primary" href="' . esc_url( $action['url'] ) . '" aria-label="' . esc_attr( $action_label ) . '">' . esc_html( $action['name'] ) . '</a>';
+		echo '<a class="' . esc_attr( $action_class ) . ' inline-flex h-11 items-center justify-center rounded-xl border border-border bg-surface px-4 py-2 text-caption font-bold text-foreground transition-colors hover:bg-muted" href="' . esc_url( $action['url'] ) . '" aria-label="' . esc_attr( $action_label ) . '">' . esc_html( $action['name'] ) . '</a>';
 	}
 	echo '</div>';
 }

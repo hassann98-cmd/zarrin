@@ -22,6 +22,9 @@ $jluxe_account_icons = array(
 	'downloads'       => '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/>',
 	'edit-address'    => '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
 	'payment-methods' => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+	'woo-wallet'     => '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 9h18M16 14h2"/><path d="M5 6V4h12v2"/>',
+	'wallet'         => '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 9h18M16 14h2"/><path d="M5 6V4h12v2"/>',
+	'jluxe-wallet'   => '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 9h18M16 14h2"/><path d="M5 6V4h12v2"/>',
 	'edit-account'    => '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
 	'customer-logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
 );
@@ -72,7 +75,7 @@ do_action( 'woocommerce_before_account_navigation' );
 				<a
 					href="<?php echo esc_url( in_array( $endpoint, array( 'dashboard', 'orders' ), true ) ? jluxe_route_url( $endpoint ) : wc_get_account_endpoint_url( $endpoint ) ); ?>"
 					<?php echo $is_current ? 'aria-current="page"' : ''; ?>
-					class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-small font-medium transition-colors <?php echo $is_current ? 'bg-primary/10 text-primary' : 'text-text-secondary hover:bg-muted hover:text-foreground'; ?>"
+					class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-small font-medium transition-colors <?php echo $is_current ? 'border border-foreground/20 bg-foreground/5 text-foreground font-bold' : 'text-text-secondary hover:bg-muted hover:text-foreground'; ?>"
 				>
 					<svg class="size-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><?php echo $icon_path; ?></svg>
 					<span class="jluxe-account-nav__label"><?php echo esc_html( $label ); ?></span>

@@ -1922,6 +1922,9 @@ body.woocommerce-checkout .jluxe-shipping-card{background:var(--jluxe-shipping-c
 body.woocommerce-checkout [data-jluxe-checkout-root][data-jluxe-current-step="address"] :is(.jluxe-checkout-summary-title, #order_review) {
   display: none !important;
 }
+body.woocommerce-checkout [data-jluxe-checkout-root][data-jluxe-hide-shipping-summary="1"][data-jluxe-current-step="shipping"] :is(.jluxe-checkout-summary-title, #order_review) {
+  display: none !important;
+}
 body.woocommerce-checkout [data-jluxe-checkout-root][data-jluxe-current-step="address"] aside.jluxe-checkout-summary {
   border: 0;
   background: transparent;

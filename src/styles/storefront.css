@@ -9472,3 +9472,13 @@ body:not(.jluxe-design-neumorphism) .jluxe-recent-card:hover{background:hsl(var(
 /* R137 live header color contract: navigation surface spans the viewport, while controls inherit text color. */
 #masthead>.hidden{background-color:var(--jluxe-header-nav-background,transparent)}
 #masthead[style*="--jluxe-header-text"] .jluxe-header-row :is(a,button,span,svg):not(.bg-primary):not(.bg-primary *){color:var(--jluxe-header-text)!important}
+
+
+@media (max-width: 639.98px) {
+  #jluxe-footer-root .jluxe-footer-social-row { flex-direction: column; align-items: center; gap: 8px; }
+  #jluxe-footer-root .jluxe-footer-social-copy { flex-direction: column; align-items: center; gap: 8px; }
+  #jluxe-footer-root .jluxe-footer-social-support { text-align: center; }
+  #jluxe-footer-root .jluxe-footer-social-divider { display: none; }
+  #jluxe-footer-root .jluxe-footer-social-links { display: grid; width: min(100%, 14rem); grid-template-columns: repeat(4, minmax(0, 1fr)); justify-content: center; gap: .25rem; }
+  #jluxe-footer-root .jluxe-footer-social-link { width: 100%; }
+}

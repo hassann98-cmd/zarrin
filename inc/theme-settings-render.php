@@ -2169,6 +2169,7 @@ function jluxe_render_cart_checkout_page(): void {
 			<h2>تسویه‌حساب</h2>
 			<table class="form-table" role="presentation">
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'show_stepper', 'نوار مراحل خرید' ); ?>
+				<tr><th scope="row">نمایش خلاصه سفارش</th><td><input type="hidden" name="cart_checkout[checkout_show_summary_on_shipping]" value="0" /><label><input type="checkbox" name="cart_checkout[checkout_show_summary_on_shipping]" value="1" <?php checked( ! empty( $cart['checkout_show_summary_on_shipping'] ) ); ?> /> نمایش کارت خلاصه سفارش در مرحلهٔ روش ارسال</label><p class="description">برای زمانی که هزینهٔ ارسال آنلاین در مرحلهٔ ارسال محاسبه می‌شود؛ در حالت غیرفعال، صفحهٔ ارسال خلوت‌تر است و مبلغ قابل پرداخت در نوار پایین دیده می‌شود.</p></td></tr>
 				<tr>
 					<th scope="row">سازگاری افزونه‌های مینی‌سبد</th>
 					<td>

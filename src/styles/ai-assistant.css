@@ -611,6 +611,8 @@
   object-fit: cover;
 }
 .jluxe-ai-root.is-product.is-mobile.is-closed .jluxe-ai-launcher--product {
+  background: hsl(var(--primary)) !important;
+  background-image: none !important;
   box-sizing: border-box;
   width: 46px;
   height: 46px;

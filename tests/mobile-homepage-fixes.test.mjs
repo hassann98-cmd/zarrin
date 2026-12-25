@@ -64,7 +64,7 @@ test('mobile copy, zero cart badge, locale defaults, footer clearance, and assis
   assert.ok(read('inc/homepage/sections-media.php').includes('opacity:.82'));
   assert.match(homeCss, /@media \(max-width: 767\.98px\) \{ \.jluxe-home-section \.jluxe-home-scroll-arrow \{ display:none!important; \} \}/);
   assert.match(sourceStorefront, /body:has\(\[data-jluxe-mobile-nav-dock\]:not\(\[hidden\]\)\) #jluxe-footer-root \.jluxe-footer-content-wrap,[\s\S]*?padding-bottom: calc\(90px \+ env\(safe-area-inset-bottom, 0px\)\)/);
-  assert.match(sourceProduct, /body\.single-product:has\(\[data-jluxe-mobile-price-bar\]\) \{ padding-bottom: calc\(var\(--jluxe-active-dock-height, 76px\) \+ env\(safe-area-inset-bottom, 0px\) \+ 10px\) !important; \}/);
+  assert.match(sourceProduct, /body\.single-product:has\(\[data-jluxe-mobile-price-bar\]\) \{ padding-bottom: calc\(var\(--jluxe-active-dock-height, 76px\) \+ 52px \+ env\(safe-area-inset-bottom, 0px\)\) !important; \}/);
   assert.match(read('src/islands/AiAssistant.js'), /dockClearance\) \+ \(isMobile && isProductPage \? 56 : 0\)/);
   assert.match(sourceStorefront, /\.jluxe-recent-products__title \{[^}]*font-size: 17px;[^}]*line-height: 1\.4;/);
 });

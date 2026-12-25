@@ -46,10 +46,10 @@ $jluxe_announcement = jluxe_get_setting( 'contact.dashboard_announcement', '' );
 $jluxe_announce_url = jluxe_get_setting( 'contact.dashboard_announcement_link', '' );
 
 $jluxe_stat_cards = array(
-	array( 'label' => 'منتظر پرداخت یا تأیید', 'value' => jluxe_fa_digits( $jluxe_counts['pending'] ) . ' سفارش', 'icon' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' ),
-	array( 'label' => 'در حال آماده‌سازی', 'value' => jluxe_fa_digits( $jluxe_counts['processing'] ) . ' سفارش', 'icon' => '<path d="M20.5 7.3 12 12l-8.5-4.7"/><path d="M12 22V12"/><path d="m20.5 7.3-8.4-4.6a1 1 0 0 0-1 0L3 7.3"/>' ),
-	array( 'label' => 'تکمیل شده', 'value' => jluxe_fa_digits( $jluxe_counts['completed'] ) . ' سفارش', 'icon' => '<path d="M20 6 9 17l-5-5"/>' ),
-	array( 'label' => 'لغو یا بازگشت وجه', 'value' => jluxe_fa_digits( $jluxe_counts['closed'] ) . ' سفارش', 'icon' => '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>' ),
+	array( 'label' => 'منتظر پرداخت یا تأیید', 'value' => jluxe_fa_digits( $jluxe_counts['pending'] ) . ' سفارش', 'icon_class' => 'text-[#d97706]', 'icon' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' ),
+	array( 'label' => 'در حال آماده‌سازی', 'value' => jluxe_fa_digits( $jluxe_counts['processing'] ) . ' سفارش', 'icon_class' => 'text-[#2563eb]', 'icon' => '<path d="M20.5 7.3 12 12l-8.5-4.7"/><path d="M12 22V12"/><path d="m20.5 7.3-8.4-4.6a1 1 0 0 0-1 0L3 7.3"/>' ),
+	array( 'label' => 'تکمیل شده', 'value' => jluxe_fa_digits( $jluxe_counts['completed'] ) . ' سفارش', 'icon_class' => 'text-success', 'icon' => '<path d="M20 6 9 17l-5-5"/>' ),
+	array( 'label' => 'لغو یا بازگشت وجه', 'value' => jluxe_fa_digits( $jluxe_counts['closed'] ) . ' سفارش', 'icon_class' => 'text-text-muted', 'icon' => '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>' ),
 );
 ?>
 
@@ -59,7 +59,7 @@ $jluxe_stat_cards = array(
 		<?php foreach ( $jluxe_stat_cards as $card_index => $card ) : ?>
 			<?php if ( 0 === $card_index ) : ?><a href="<?php echo esc_url( wc_get_endpoint_url( 'orders' ) ); ?>" class="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-primary/30" aria-label="مشاهده سفارش‌های منتظر پرداخت یا تأیید">
 			<?php else : ?><div class="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4"><?php endif; ?>
-				<svg class="size-5 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><?php echo $card['icon']; ?></svg>
+				<svg class="size-5 <?php echo esc_attr( $card['icon_class'] ); ?>" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><?php echo $card['icon']; ?></svg>
 				<p class="text-h4 font-bold text-foreground"><?php echo esc_html( $card['value'] ); ?></p>
 				<p class="text-caption text-text-secondary"><?php echo esc_html( $card['label'] ); ?></p>
 			<?php echo 0 === $card_index ? '</a>' : '</div>'; ?>

@@ -1209,6 +1209,7 @@ function jluxe_sanitize_cart_checkout( array $posted, array $defaults ): array {
 		'gift_wrap_note_enabled'            => array_key_exists( 'gift_wrap_note_enabled', $posted ) ? ! empty( $posted['gift_wrap_note_enabled'] ) : ! empty( $defaults['gift_wrap_note_enabled'] ),
 		'payment_adjustments'               => jluxe_sanitize_cart_checkout_payment_adjustments( $posted['payment_adjustments'] ?? array() ),
 		'show_stepper'                     => ! empty( $posted['show_stepper'] ),
+		'checkout_show_summary_on_shipping' => ! empty( $posted['checkout_show_summary_on_shipping'] ),
 		'show_cart_coupon'                 => ! empty( $posted['show_cart_coupon'] ),
 		'cart_fragments_compatibility'     => ! empty( $posted['cart_fragments_compatibility'] ),
 		'cart_empty_message_enabled'       => ! empty( $posted['cart_empty_message_enabled'] ),
@@ -2359,7 +2360,9 @@ $section['icon'] = is_string( $posted['icon'] ?? null ) && in_array( $posted['ic
 			$mobile_layout_default = 'category_grid' === $type ? 'row' : 'grid';
 			$mobile_layout = sanitize_key( $posted['mobile_layout'] ?? $mobile_layout_default );
 			$section['mobile_layout'] = in_array( $mobile_layout, array( 'row', 'grid' ), true ) ? $mobile_layout : $mobile_layout_default;
-			$section['mobile_columns'] = max( 2, min( 6, absint( $posted['mobile_columns'] ?? 3 ) ) );
+			$section['mobile_columns'] = 'category_grid' === $type
+				? max( 2, min( 6, absint( $posted['mobile_columns'] ?? 3 ) ) )
+				: max( 1, min( 6, absint( $posted['mobile_columns'] ?? 3 ) ) );
 			if ( 'category_grid' === $type ) {
 				$section['section_radius'] = max( 12, min( 56, absint( $posted['section_radius'] ?? 20 ) ) );
 				$section['card_radius'] = max( 0, min( 40, absint( $posted['card_radius'] ?? 20 ) ) );
@@ -2372,6 +2375,8 @@ $section['icon'] = is_string( $posted['icon'] ?? null ) && in_array( $posted['ic
 				$section['hover_lift'] = array_key_exists( 'hover_lift', $posted ) && '1' === (string) $posted['hover_lift'];
 				$section['zoom_enabled'] = array_key_exists( 'zoom_enabled', $posted ) && '1' === (string) $posted['zoom_enabled'];
 			} else {
+				$raw_desktop_cols = absint( $posted['desktop_columns'] ?? 0 );
+				$section['desktop_columns'] = 0 === $raw_desktop_cols ? 0 : max( 2, min( 8, $raw_desktop_cols ) );
 				$frame_mode = sanitize_key( $posted['image_frame_mode'] ?? 'none' );
 				$section['image_frame_mode'] = in_array( $frame_mode, array( 'none', 'transparent', 'color' ), true ) ? $frame_mode : 'none';
 				$frame_color = is_string( $posted['image_frame_color'] ?? null ) ? sanitize_hex_color( $posted['image_frame_color'] ) : '';

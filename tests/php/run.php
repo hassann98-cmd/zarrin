@@ -1755,7 +1755,7 @@ $order->meta['_jsms_tracking']='ABC123';
 check(jluxe_get_order_display_status_label($order)==='ارسال شده' && jluxe_build_timeline_data($order)['current_step']===3, 'R21 processing with a real saved tracking code is shown as shipped');
 $order->status='completed';
 $timeline=jluxe_build_timeline_data($order);
-check($timeline['current_step']===4 && $timeline['steps'][3]['active'], 'R21 completed orders reach the fourth timeline step');
+check($timeline['current_step']===4 && $timeline['steps'][3]['done'] && false === $timeline['steps'][3]['active'] && count( array_filter( $timeline['steps'], static function ( $step ) { return ! empty( $step['done'] ); } ) ) === count( $timeline['steps'] ), 'R21 completed orders mark every timeline step complete without leaving the final step active');
 foreach(array('failed','cancelled','refunded') as $terminal_status){
  $order->status=$terminal_status;
  $timeline=jluxe_build_timeline_data($order);
@@ -13773,13 +13773,14 @@ $journey_auth_before = $GLOBALS['authenticated_user'] ?? 0;
 $journey_order = new WC_Order();
 $journey_order->customer_id = 42;
 $GLOBALS['account_actions_fixture'] = array(
+ 'view' => array( 'url' => 'https://shop.test/account/view-order/51/', 'name' => 'مشاهده' ),
  'pay' => array( 'url' => 'https://shop.test/order-pay/51/?key=secure', 'name' => 'پرداخت' ),
  'cancel' => array( 'url' => 'https://shop.test/cancel/51/?nonce=secure', 'name' => 'لغو' ),
  'extension' => array( 'url' => 'https://shop.test/extension/51/', 'name' => 'Extension action' ),
 );
 $GLOBALS['authenticated_user'] = 42;
 ob_start(); jluxe_render_customer_order_actions( $journey_order ); $journey_actions = ob_get_clean();
-check( false !== strpos( $journey_actions, 'order-pay/51/' ) && false !== strpos( $journey_actions, 'nonce=secure' ) && false !== strpos( $journey_actions, 'Extension action' ), 'Journey account actions retain Woo payment/cancellation URLs and extension actions' );
+check( false === strpos( $journey_actions, 'account/view-order/51/' ) && false !== strpos( $journey_actions, 'order-pay/51/' ) && false !== strpos( $journey_actions, 'nonce=secure' ) && false !== strpos( $journey_actions, 'Extension action' ), 'Journey account action row omits its duplicate view link while retaining payment and extension actions' );
 foreach ( array( 0, 99 ) as $journey_nonowner ) {
  $GLOBALS['authenticated_user'] = $journey_nonowner;
  ob_start(); jluxe_render_customer_order_actions( $journey_order ); $journey_hidden = ob_get_clean();
@@ -15614,6 +15615,27 @@ $r142_counter = jluxe_sanitize_homepage_section( array( 'type'=>'stats_counter',
 ob_start(); jluxe_render_homepage_builder_block( $r142_counter ); $r142_counter_markup = (string) ob_get_clean();
 check( '۱۲٬۳۴۵' === $r142_counter['items'][0]['value'] && false !== strpos( $r142_counter_markup, 'data-jbb-counter' ) && false !== strpos( $r142_counter_markup, 'data-target="12345"' ), 'R142 stat counter emits normalized target metadata for Persian digits and grouped values' );
 
+$r154_sanitized_showcase = jluxe_sanitize_homepage_section( array( 'type' => 'category_showcase', 'mobile_columns' => '99', 'desktop_columns' => '99' ) );
+$r154_sanitized_showcase_low = jluxe_sanitize_homepage_section( array( 'type' => 'category_showcase', 'mobile_columns' => '0', 'desktop_columns' => '1' ) );
+check( 6 === $r154_sanitized_showcase['mobile_columns'] && 8 === $r154_sanitized_showcase['desktop_columns'] && 1 === $r154_sanitized_showcase_low['mobile_columns'] && 2 === $r154_sanitized_showcase_low['desktop_columns'], 'R154 category showcase clamps mobile columns to one through six and desktop columns to auto or two through eight' );
+$r154_invoice_defaults = jluxe_invoice_default_settings();
+$r154_invoice_sanitized = jluxe_invoice_sanitize_settings( array( 'show_customer_account_invoice' => '0', 'show_thankyou_invoice' => '1' ), $r154_invoice_defaults );
+check( false === $r154_invoice_sanitized['show_customer_account_invoice'] && true === $r154_invoice_sanitized['show_thankyou_invoice'], 'R154 invoice visibility controls sanitize independently for account and thank-you contexts' );
+$r154_checkout_defaults = jluxe_theme_settings_defaults();
+$r154_checkout_sanitized = jluxe_sanitize_cart_checkout( array(), $r154_checkout_defaults['cart_checkout'] );
+check( false === $r154_checkout_defaults['cart_checkout']['checkout_show_summary_on_shipping'] && false === $r154_checkout_sanitized['checkout_show_summary_on_shipping'], 'R154 shipping-stage order summary is opt-in and defaults to hidden' );
+$r154_checkout_template = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/form-checkout.php' );
+$r154_checkout_css = (string) file_get_contents( ABSPATH . 'src/styles/route-cart-checkout.css' );
+$r154_account_nav = (string) file_get_contents( ABSPATH . 'woocommerce/myaccount/navigation.php' );
+$r154_orders = (string) file_get_contents( ABSPATH . 'woocommerce/myaccount/orders.php' );
+$r154_invoice_source = (string) file_get_contents( ABSPATH . 'inc/invoice.php' );
+$r154_product_css = (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' );
+$r154_footer_css = (string) file_get_contents( ABSPATH . 'src/styles/storefront.css' );
+check( false !== strpos( $r154_checkout_template, 'data-jluxe-hide-shipping-summary' ) && false !== strpos( $r154_checkout_css, 'data-jluxe-hide-shipping-summary="1"' ), 'R154 checkout root and CSS conditionally hide only the shipping-step summary' );
+check( false !== strpos( $r154_invoice_source, "'thankyou' === \$context ? 'show_thankyou_invoice' : 'show_customer_account_invoice'" ) && false !== strpos( $r154_invoice_source, "array( 'cancelled', 'failed' )" ), 'R154 invoice links honor separate contexts and deny cancelled or failed customer orders' );
+check( false !== strpos( $r154_account_nav, 'jluxe-account-home-link' ) && false !== strpos( $r154_orders, "! empty( \$timeline['current_step'] )" ) && false !== strpos( $r154_orders, "array( 'cancelled', 'refunded' )" ), 'R154 account navigation and order progress retain the expected responsive and terminal-status contracts' );
+check( false !== strpos( $r154_product_css, 'grid-template-columns: minmax(96px, 38%) minmax(0, 1fr)' ) && false !== strpos( $r154_product_css, 'body.single-product #jluxe-footer-root .jluxe-footer-content-wrap' ) && false !== strpos( $r154_footer_css, 'flex-direction: column; align-items: center' ), 'R154 product information grid, dock footer clearance, and mobile footer socials have explicit responsive rules' );
+
 $r151_functions_source = (string) file_get_contents( ABSPATH . 'functions.php' );
 $r151_categories_source = (string) file_get_contents( ABSPATH . 'inc/categories-page.php' );
 $r151_checkout_source = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/form-checkout.php' );
@@ -15643,6 +15665,6 @@ check( false !== strpos( $r151_variation_picker, "wc_get_template_part( 'single-
 check( false !== strpos( $r151_product_css, 'padding-block: 8px 12px' ) && false !== strpos( $r151_product_css, '.jluxe-product-faq-heading { align-items: center; text-align: start; }' ) && false !== strpos( $r151_product_css, 'text-decoration: underline; text-underline-offset: .18em;' ), 'R151 mobile product option rings, FAQ alignment, review spacing, and login affordance are covered' );
 check( false !== strpos( $r151_ai_js, 'const DEFAULT_ASSISTANT_ACCENT = ""' ) && false !== strpos( $r151_ai_css, '.jluxe-ai-avatar { background: #fff; overflow: visible; }' ) && false === strpos( $r151_ai_css, 'royal-orchid' ), 'R151 AI assistant inherits the current theme primary and keeps its white avatar/logo unclipped' );
 check( false !== strpos( $r151_footer_js, 'dialogSocials.length % 2 === 1 && index === dialogSocials.length - 1' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
-check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.153' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.153"' ), 'R151 stylesheet and product-route release metadata match the release version' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.154' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.154"' ), 'R151 stylesheet and product-route release metadata match the release version' );
 
  echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

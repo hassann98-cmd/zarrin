@@ -34,6 +34,8 @@ function jluxe_invoice_default_settings(): array {
 		'stamp_image_id'   => 0,
 		'stamp_image_url'  => '',
 		'enable_invoice'   => true,
+		'show_customer_account_invoice' => true,
+		'show_thankyou_invoice' => false,
 		'show_logo'        => true,
 		'show_stamp'       => true,
 		'auto_print'       => true,
@@ -105,7 +107,7 @@ function jluxe_invoice_sanitize_settings( $input, array $base = array() ): array
 			$settings['company_logo_url'] = esc_url_raw( $attachment_url );
 		}
 	}
-	foreach ( array( 'enable_invoice', 'show_logo', 'show_stamp', 'auto_print' ) as $flag ) {
+	foreach ( array( 'enable_invoice', 'show_customer_account_invoice', 'show_thankyou_invoice', 'show_logo', 'show_stamp', 'auto_print' ) as $flag ) {
 		if ( array_key_exists( $flag, $input ) ) {
 			$value = $input[ $flag ];
 			$settings[ $flag ] = is_scalar( $value ) && ! empty( $value ) && '0' !== (string) $value;
@@ -283,6 +285,8 @@ function jluxe_invoice_render_admin_page(): void {
 				<section class="jib-card">
 					<header><div><h2>دسترسی به فاکتور فروش</h2><p>این گزینه دکمهٔ چاپ را برای مدیر سفارش و پیوند را برای صاحبِ واردشدهٔ سفارش فعال می‌کند.</p></div></header>
 					<?php jluxe_invoice_render_toggle( 'enable_invoice', 'فاکتور فروش', 'افزودن دکمهٔ امنِ چاپ به سفارش‌ها و حساب صاحب سفارش.', (bool) $settings['enable_invoice'] ); ?>
+					<?php jluxe_invoice_render_toggle( 'show_customer_account_invoice', 'نمایش دکمهٔ چاپ فاکتور در حساب کاربری مشتری — سفارش‌ها و جزئیات سفارش', 'دکمهٔ فاکتور در فهرست سفارش‌ها و صفحهٔ جزئیات حساب مشتری نمایش داده شود.', (bool) $settings['show_customer_account_invoice'] ); ?>
+					<?php jluxe_invoice_render_toggle( 'show_thankyou_invoice', 'نمایش دکمهٔ چاپ فاکتور در صفحهٔ بازگشت از درگاه پرداخت / تشکر از خرید', 'دکمهٔ فاکتور در صفحهٔ پایان خرید برای سفارش‌های موفق نمایش داده شود.', (bool) $settings['show_thankyou_invoice'] ); ?>
 				</section>
 				<footer class="jib-form-footer"><span>این تنظیمات در گزینه‌ای جدا از تنظیمات فعال پوسته نگهداری می‌شوند.</span><button class="button button-primary" type="submit">ذخیرهٔ اطلاعات فروشنده</button></footer>
 			</form>
@@ -525,8 +529,15 @@ function jluxe_invoice_print_url( int $order_id, string $size = '' ): string {
 	);
 }
 
-function jluxe_invoice_customer_url( $order ): string {
-	if ( ! jluxe_invoice_customer_owns_order( $order ) || ! jluxe_invoice_get_settings()['enable_invoice'] ) {
+function jluxe_invoice_customer_url( $order, string $context = 'account' ): string {
+	$settings = jluxe_invoice_get_settings();
+	if ( ! jluxe_invoice_customer_owns_order( $order ) || empty( $settings['enable_invoice'] ) ||
+		! is_object( $order ) || ! method_exists( $order, 'has_status' ) ||
+		$order->has_status( array( 'cancelled', 'failed' ) ) ) {
+		return '';
+	}
+	$setting_key = 'thankyou' === $context ? 'show_thankyou_invoice' : 'show_customer_account_invoice';
+	if ( empty( $settings[ $setting_key ] ) ) {
 		return '';
 	}
 	return jluxe_invoice_print_url( absint( $order->get_id() ) );
@@ -586,7 +597,16 @@ function jluxe_invoice_order_action_icon(): void {
 }
 
 function jluxe_invoice_print_request_allowed( WC_Order $order ): bool {
-	return jluxe_invoice_get_settings()['enable_invoice'] && jluxe_invoice_user_can_print_order( $order );
+	$settings = jluxe_invoice_get_settings();
+	if ( empty( $settings['enable_invoice'] ) ) {
+		return false;
+	}
+	if ( jluxe_invoice_admin_can_print( absint( $order->get_id() ) ) ) {
+		return true;
+	}
+	return jluxe_invoice_customer_owns_order( $order ) &&
+		! $order->has_status( array( 'cancelled', 'failed' ) ) &&
+		( ! empty( $settings['show_customer_account_invoice'] ) || ! empty( $settings['show_thankyou_invoice'] ) );
 }
 
 /** Secure admin-post endpoint for the invoice HTML/print document. */
@@ -668,6 +688,7 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 	$logo_url = ! empty( $seller['show_logo'] ) && ! empty( $seller['company_logo_url'] ) ? (string) $seller['company_logo_url'] : '';
 	$stamp_url = ! empty( $seller['show_stamp'] ) && ! empty( $seller['stamp_image_url'] ) ? (string) $seller['stamp_image_url'] : '';
 	$show_stamp = ! array_key_exists( 'show_stamp', $seller ) || ! empty( $seller['show_stamp'] );
+	$brand_hex = sanitize_hex_color( (string) jluxe_get_setting( 'colors.primary', '#D1193E' ) ) ?: '#D1193E';
 	$company_name = jluxe_invoice_plain_text( $seller['company_name'] ?? '' );
 	$company_address = jluxe_invoice_plain_text( $seller['company_address'] ?? '' );
 	$company_postcode = jluxe_invoice_plain_text( $seller['company_postcode'] ?? '' );
@@ -707,8 +728,8 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 			@page{size:<?php echo esc_html( $letter ); ?> portrait;margin:5mm}
 			.size-selector{width:100%;max-width:210mm;margin:0 auto 12px;display:flex;align-items:center;gap:8px}.invoice-a5 .size-selector{max-width:148mm}
 			.size-selector a,.size-selector span,.invoice-print-button{display:inline-flex;min-height:34px;align-items:center;justify-content:center;padding:0 13px;border:1px solid #d8dee8;border-radius:7px;background:#fff;color:#334155;text-decoration:none;font:inherit;cursor:pointer}
-			.size-selector .active{border-color:#A313B9;background:#FAE8FD;color:#7A0F8A;font-weight:700}
-			.invoice-print-button{margin-inline-start:auto;border-color:#A313B9;background:#A313B9;color:#fff;font-weight:700}
+			.size-selector .active{border-color:var(--inv-primary);background:color-mix(in srgb,var(--inv-primary) 10%, #ffffff);color:var(--inv-primary);font-weight:700}
+			.invoice-print-button{margin-inline-start:auto;border-color:var(--inv-primary);background:var(--inv-primary);color:#fff;font-weight:700}
 			.invoice-container{width:210mm;min-height:285mm;margin:0 auto;padding:9mm;border:1px solid #e5e7eb;border-radius:9px;background:#fff;box-shadow:0 8px 28px rgba(15,23,42,.08)}
 			.invoice-a5 .invoice-container{width:148mm;min-height:198mm;padding:6mm}
 			.invoice-top-row{display:grid;grid-template-columns:1.25fr .9fr;gap:8px;margin-bottom:12px}
@@ -718,7 +739,7 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 			.sender-logo-name img{display:block;width:auto;height:auto;max-width:48px;max-height:48px;object-fit:contain}
 			.invoice-meta{flex:0 0 auto;text-align:left;font-size:10px;line-height:1.8}
 			.meta-row strong{font-weight:700}
-			.party-label{display:inline-flex;margin-bottom:5px;padding:2px 9px;border-radius:999px;background:#FAE8FD;color:#7A0F8A;font-size:10px;font-weight:700}
+			.party-label{display:inline-flex;margin-bottom:5px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--inv-primary) 10%, #ffffff);color:var(--inv-primary);font-size:10px;font-weight:700}
 			.party-info{font-size:10px;line-height:1.9;overflow-wrap:anywhere}
 			.party-info p{margin:0 0 3px}
 			.party-info strong{color:#475569}
@@ -726,7 +747,7 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 			.products-table-wrapper{width:100%;overflow:visible;border:1px solid #e5e7eb;border-radius:7px}
 			.products-table{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:10px;line-height:1.65}
 			.products-table th,.products-table td{padding:6px 5px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:top;overflow-wrap:anywhere;word-break:normal}
-			.products-table thead th{background:#FAE8FD;color:#1F2937;font-weight:700}
+			.products-table thead th{background:color-mix(in srgb,var(--inv-primary) 10%, #ffffff);color:#1F2937;font-weight:700}
 			.products-table tbody tr:last-child td{border-bottom:0}
 			.products-table .row-number-cell{width:7%;white-space:nowrap}
 			.products-table .product-name-cell{width:31%;text-align:right;overflow-wrap:anywhere}
@@ -741,7 +762,7 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 			.summary-box{padding:8px 9px;border:1px solid #e5e7eb;border-radius:7px;background:#fff}
 			.summary-label{color:#475569;font-size:9px}
 			.summary-value{margin-top:2px;font-size:11px;font-weight:700;overflow-wrap:anywhere}
-			.summary-box.total{border-color:#A313B9;background:#FAE8FD}
+			.summary-box.total{border-color:var(--inv-primary);background:color-mix(in srgb,var(--inv-primary) 10%, #ffffff)}
 			.invoice-footer{margin-top:14px;padding-top:8px;border-top:1px solid #e5e7eb;color:#475569;text-align:center;font-size:10px}
 			.invoice-stamp{display:flex;min-height:30mm;align-items:center;justify-content:flex-start;gap:8px;margin-top:8mm;break-inside:avoid;page-break-inside:avoid}
 			.invoice-stamp-label{align-self:flex-start;color:#334155;font-size:9px;font-weight:700;white-space:nowrap}
@@ -759,14 +780,14 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 			.invoice-a5 .products-table th:nth-child(5),.invoice-a5 .products-table td:nth-child(5){width:15%}
 			.invoice-a5 .products-table th:nth-child(6),.invoice-a5 .products-table td:nth-child(6){width:14%}
 			.invoice-a5 .products-table th:nth-child(7),.invoice-a5 .products-table td:nth-child(7){width:17%}
-			.invoice-a5 .price-cell{white-space:normal;overflow-wrap:anywhere;word-break:break-all}
+			.invoice-a5 .price-cell{white-space:normal;overflow-wrap:break-word;word-break:normal}
 			.invoice-a5 .buyer-financial{display:block}
 			.invoice-a5 .summary-section{display:none}
 			.invoice-a5 .invoice-footer{margin-top:8px}
 			.invoice-a5 .invoice-stamp{min-height:24mm;margin-top:5mm}
 			.invoice-a5 .invoice-stamp-image{max-width:36mm;max-height:22mm}
 			.invoice-a5 .invoice-stamp-placeholder{width:36mm;height:20mm}
-			@media(max-width:650px){body{padding:10px}.invoice-container{max-width:100%;overflow-x:auto}.invoice-top-row{grid-template-columns:1fr}.invoice-meta{font-size:9px}.products-table{min-width:620px}.size-selector{flex-wrap:wrap}}
+			@media(max-width:650px){body{padding:10px}.invoice-container{width:100%;max-width:100%;min-height:auto;padding:12px;overflow:visible}.invoice-top-row{grid-template-columns:1fr}.invoice-meta{font-size:9px}.products-table-wrapper{overflow-x:auto}.products-table{display:block;width:100%;max-width:100%;min-width:0;table-layout:auto}.products-table thead{display:none}.products-table tbody{display:block;width:100%}.products-table tbody tr:not(.total-row){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-bottom:1px solid #e5e7eb;padding:5px}.products-table tbody tr:not(.total-row) td{display:flex;min-width:0;flex-direction:column;align-items:flex-start;padding:5px 6px;border:0;text-align:right;white-space:normal;overflow-wrap:break-word;word-break:normal}.products-table tbody tr:not(.total-row) td::before{content:attr(data-label);display:block;color:#64748b;font-size:9px;font-weight:700}.products-table tbody tr:not(.total-row) td.product-name-cell{grid-column:1/-1;font-weight:700}.products-table tbody tr:not(.total-row) td.row-number-cell{display:none}.products-table tbody tr.total-row{display:flex;justify-content:space-between;gap:8px;padding:8px}.products-table tbody tr.total-row td{display:block;width:auto;padding:2px;border:0}.products-table tbody tr.total-row td:first-child{flex:1;text-align:right}.products-table tbody tr.total-row td:last-child{white-space:normal;text-align:left}.price-cell{white-space:normal}.size-selector{flex-wrap:wrap}}
 			@media print{
 				html,body{width:100%;min-height:0;margin:0;padding:0;background:#fff!important;color:#000!important}
 				body,body *{color:#000!important;text-shadow:none!important;box-shadow:none!important}
@@ -778,15 +799,26 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 				.party-label,.summary-box.total,.products-table thead th{background:#fff!important;color:#000!important}
 				.party-label{border:1px solid #555!important}
 				.products-table-wrapper{width:100%!important;max-width:100%!important;overflow:visible!important;border-color:#555!important}
-				.products-table{width:100%!important;max-width:100%!important;table-layout:fixed!important}
-				.products-table th,.products-table td{border-color:#777!important}
+				.products-table{display:table!important;width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important}
+				.products-table thead{display:table-header-group!important}
+				.products-table tbody{display:table-row-group!important}
+				.products-table tr{display:table-row!important}
+				.products-table th,.products-table td{display:table-cell!important;border-color:#777!important;word-break:normal!important;overflow-wrap:break-word!important;white-space:normal!important}
+				.products-table th:nth-child(1),.products-table td:nth-child(1){width:6%!important}
+				.products-table th:nth-child(2),.products-table td:nth-child(2){width:29%!important}
+				.products-table th:nth-child(3),.products-table td:nth-child(3){width:14%!important}
+				.products-table th:nth-child(4),.products-table td:nth-child(4){width:8%!important}
+				.products-table th:nth-child(5),.products-table td:nth-child(5){width:14%!important}
+				.products-table th:nth-child(6),.products-table td:nth-child(6){width:12%!important}
+				.products-table th:nth-child(7),.products-table td:nth-child(7){width:17%!important}
+				.products-table th,.products-table td{font-size:8pt!important;padding:1mm .8mm!important}
 				.products-table thead{display:table-header-group}
 				.products-table tr{break-inside:avoid;page-break-inside:avoid}
 				.invoice-footer,.invoice-stamp{break-inside:avoid;page-break-inside:avoid}
 				.invoice-stamp-placeholder{border-color:#777!important}
 				.invoice-a5 .invoice-container{width:100%!important;max-width:100%!important;padding:0!important}
 				.invoice-a5 .products-table{font-size:7pt!important;line-height:1.35}
-				.invoice-a5 .products-table th,.invoice-a5 .products-table td{padding:1.2mm .6mm!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-all!important}
+				.invoice-a5 .products-table th,.invoice-a5 .products-table td{padding:1.2mm .6mm!important;white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important}
 				.invoice-a5 .products-table th:nth-child(1),.invoice-a5 .products-table td:nth-child(1){width:6%!important}
 				.invoice-a5 .products-table th:nth-child(2),.invoice-a5 .products-table td:nth-child(2){width:27%!important}
 				.invoice-a5 .products-table th:nth-child(3),.invoice-a5 .products-table td:nth-child(3){width:13%!important}
@@ -794,7 +826,7 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 				.invoice-a5 .products-table th:nth-child(5),.invoice-a5 .products-table td:nth-child(5){width:15%!important}
 				.invoice-a5 .products-table th:nth-child(6),.invoice-a5 .products-table td:nth-child(6){width:14%!important}
 				.invoice-a5 .products-table th:nth-child(7),.invoice-a5 .products-table td:nth-child(7){width:17%!important}
-				.invoice-a5 .price-cell{white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-all!important}
+				.invoice-a5 .price-cell{white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important}
 			}
 		</style>
 	</head>
@@ -805,7 +837,7 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 			<?php endforeach; ?>
 			<button class="invoice-print-button" type="button" data-invoice-print>چاپ فاکتور</button>
 		</nav>
-		<main class="invoice-container" aria-label="فاکتور فروش شماره <?php echo esc_attr( $order_number ); ?>">
+		<main class="invoice-container" style="--inv-primary:<?php echo esc_attr( $brand_hex ); ?>" aria-label="فاکتور فروش شماره <?php echo esc_attr( $order_number ); ?>">
 			<div class="invoice-top-row">
 				<section class="top-buyer">
 					<div class="sender-header-row">
@@ -835,7 +867,7 @@ function jluxe_invoice_render_document( array $data, string $size, array $size_u
 					<thead><tr><th class="row-number-cell">ردیف</th><th class="product-name-cell">نام کالا</th><th>قیمت</th><th>تعداد</th><th>قیمت نهایی</th><th>تخفیف</th><th>مجموع</th></tr></thead>
 					<tbody>
 						<?php $products_net = 0.0; foreach ( $items as $index => $item ) : if ( ! is_array( $item ) ) { continue; } $quantity = (float) ( $item['quantity'] ?? 1 ); $discount = (float) ( $item['discount'] ?? 0 ); $line_total = (float) ( $item['total'] ?? 0 ); $products_net += $line_total; ?>
-							<tr><td class="row-number-cell"><?php echo esc_html( jluxe_invoice_number_text( (string) ( $index + 1 ) ) ); ?></td><td class="product-name-cell"><?php echo esc_html( jluxe_invoice_plain_text( $item['name'] ?? '' ) ); ?></td><td class="price-cell"><?php echo jluxe_invoice_money_html( $item['unit_price'] ?? 0, $currency ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wc_price() is sanitized with wp_kses_post. ?></td><td><?php echo esc_html( jluxe_invoice_number_text( rtrim( rtrim( number_format( $quantity, 3, '.', '' ), '0' ), '.' ) ) ); ?></td><td class="price-cell"><?php echo jluxe_invoice_money_html( $item['final_unit'] ?? 0, $currency ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wc_price() is sanitized with wp_kses_post. ?></td><td class="price-cell"><?php echo $discount > 0 ? jluxe_invoice_money_html( $discount, $currency ) : '—'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wc_price() is sanitized with wp_kses_post. ?></td><td class="price-cell"><?php echo jluxe_invoice_money_html( $line_total, $currency ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wc_price() is sanitized with wp_kses_post. ?></td></tr>
+							<tr><td class="row-number-cell" data-label="ردیف"><?php echo esc_html( jluxe_invoice_number_text( (string) ( $index + 1 ) ) ); ?></td><td class="product-name-cell" data-label="نام کالا"><?php echo esc_html( jluxe_invoice_plain_text( $item['name'] ?? '' ) ); ?></td><td class="price-cell" data-label="قیمت"><?php echo jluxe_invoice_money_html( $item['unit_price'] ?? 0, $currency ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wc_price() is sanitized with wp_kses_post. ?></td><td data-label="تعداد"><?php echo esc_html( jluxe_invoice_number_text( rtrim( rtrim( number_format( $quantity, 3, '.', '' ), '0' ), '.' ) ) ); ?></td><td class="price-cell" data-label="قیمت نهایی"><?php echo jluxe_invoice_money_html( $item['final_unit'] ?? 0, $currency ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wc_price() is sanitized with wp_kses_post. ?></td><td class="price-cell" data-label="تخفیف"><?php echo $discount > 0 ? jluxe_invoice_money_html( $discount, $currency ) : '—'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wc_price() is sanitized with wp_kses_post. ?></td><td class="price-cell" data-label="مجموع"><?php echo jluxe_invoice_money_html( $line_total, $currency ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wc_price() is sanitized with wp_kses_post. ?></td></tr>
 						<?php endforeach; ?>
 						<tr class="total-row"><td colspan="6">مجموع محصولات</td><td class="price-cell"><?php echo jluxe_invoice_money_html( $products_net, $currency ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wc_price() is sanitized with wp_kses_post. ?></td></tr>
 					</tbody>

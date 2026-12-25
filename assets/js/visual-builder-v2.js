@@ -107,7 +107,7 @@
    stats_counter:['title','style','columns','items'],
    cta:['title','content','button_label'],spacer:['height'],container:['column_ratios','min_height','horizontal_align'],hero:['items'],
    promo_strip:['title','description','icon','background_color','background_end_color','accent_color'],icon_box:['title','description','icon','icon_color','icon_size','icon_frame_style','icon_motion'],divider:['title','icon','color','width','thickness'],
-   brand_video_campaigns:['title','eyebrow','background_color'],category_showcase:['card_text_color','image_frame_color'],
+   brand_video_campaigns:['title','eyebrow','background_color'],category_showcase:['card_text_color','image_frame_color','desktop_columns','mobile_columns'],
    product_grid:['title','subtitle'],special_products:['title','subtitle'],brick_products:['title','subtitle'],recommended_panels:['title','subtitle'],trust:['title','subtitle'],blog:['title','subtitle']
   };
   if(after.type==='category_showcase'&&Object.keys(typeKeys.category_showcase).some(function(key){return before[key]!==after[key];})&&!previewNode?.querySelector('.jluxe-category-showcase-v2'))return false;

@@ -378,6 +378,7 @@ function jluxe_theme_settings_defaults(): array {
 			'gift_wrap_note_enabled'          => true,
 			'payment_adjustments'             => array(),
 			'show_stepper'                    => true,
+			'checkout_show_summary_on_shipping' => false,
 			'show_cart_coupon'                => true,
 			'cart_fragments_compatibility'    => false,
 			'cart_empty_message_enabled'      => false,

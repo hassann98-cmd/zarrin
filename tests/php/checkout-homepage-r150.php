@@ -7,8 +7,8 @@ if ( PHP_SAPI !== 'cli' ) {
 $root          = dirname( __DIR__, 2 );
 $catalog       = (string) file_get_contents( $root . '/inc/homepage/sections-catalog.php' );
 $checkout_js   = (string) file_get_contents( $root . '/assets/js/woocommerce.js' );
-$card_selector = '.jluxe-category-showcase-v2--balanced-mobile .jluxe-category-showcase-scroll-wrap[data-mobile-layout="grid"] .jluxe-category-showcase-card{flex:none!important;width:100%!important;min-width:0!important}';
-$image_selector = '.jluxe-category-showcase-v2--balanced-mobile .jluxe-category-showcase-scroll-wrap[data-mobile-layout="grid"] .jluxe-category-showcase-image{width:var(--jluxe-mobile-image-size)!important;height:var(--jluxe-mobile-image-size)!important;flex:none!important}';
+$card_selector = '.jluxe-category-showcase-scroll-wrap[data-mobile-layout="grid"] .jluxe-category-showcase-card{display:flex!important;flex:none!important;width:100%!important;min-width:0}';
+$image_selector = '.jluxe-category-showcase-scroll-wrap[data-mobile-layout="grid"] .jluxe-category-showcase-image{flex:none!important;width:min(100%,var(--jluxe-mobile-image-size))!important;height:auto!important;aspect-ratio:1/1}';
 
 function jluxe_r150_check( bool $condition, string $message ): void {
 	if ( ! $condition ) {
@@ -24,11 +24,11 @@ jluxe_r150_check(
 );
 jluxe_r150_check(
 	false !== strpos( $catalog, $card_selector ),
-	'balanced-mobile card sizing only applies to the mobile grid layout'
+	'manager-selected mobile grid cards use their explicit responsive grid sizing'
 );
 jluxe_r150_check(
 	false !== strpos( $catalog, $image_selector ),
-	'balanced-mobile image sizing only applies to the mobile grid layout'
+	'mobile showcase images remain square and size within their selected grid column'
 );
 
 echo "CHECKOUT_HOMEPAGE_R150_TESTS_PASSED: 3\n";

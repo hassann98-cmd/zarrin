@@ -21,13 +21,13 @@ jluxe_r149_check(
 	'checkout city and no-province fallback prompts are both concise'
 );
 
-$balanced_selector = '.jluxe-category-showcase-v2--balanced-mobile .jluxe-category-showcase-scroll-wrap[data-mobile-layout="grid"] [data-jluxe-scroller]';
+$mobile_grid_selector = 'grid-template-columns:repeat(var(--jluxe-mobile-columns,3),minmax(0,1fr))';
 jluxe_r149_check(
-	false !== strpos( $catalog_source, $balanced_selector . '{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))' ),
-	'balanced mobile 2x2 showcase applies only when the mobile layout is grid'
+	false !== strpos( $catalog_source, $mobile_grid_selector ),
+	'category showcase mobile grid uses the manager-selected responsive column variable and no balanced override'
 );
 jluxe_r149_check(
-	false === strpos( $catalog_source, '.jluxe-category-showcase-v2--balanced-mobile .jluxe-category-showcase-scroll-wrap [data-jluxe-scroller]' ),
+	false === strpos( $catalog_source, 'jluxe-category-showcase-v2--balanced-mobile' ),
 	'balanced mobile override no longer targets horizontal row layout'
 );
 

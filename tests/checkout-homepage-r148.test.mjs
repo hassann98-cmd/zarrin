@@ -55,11 +55,11 @@ test("R148 checkout disclosures and card styling are sourced from accessible neu
   assert.match(route, /li\.j[l]uxe-payment-method-item \.payment_box\s*\{[^}]*background: hsl\(var\(--muted\) \/ \.45\) !important;[^}]*border-radius: \.875rem/);
 });
 
-test("R148 mobile homepage cards and brand strip use balanced, readable layouts", () => {
+test("R148 homepage cards, category showcase controls, and brand strip use readable layouts", () => {
   assert.match(personalization, /woocommerce-Price-currencySymbol\|jluxe-toman\|<svg/);
   assert.match(personalization, /\$normalized = rtrim\( \$normalized \) \. ' تومان'/);
-  assert.match(homeCatalog, /count\( \$rows \) >= 2 && 0 === count\( \$rows \) % 2 && 0 !== count\( \$rows \) % 3/);
-  assert.match(homeCatalog, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(homeCatalog, /grid-template-columns:repeat\(var\(--jluxe-mobile-columns,3\),minmax\(0,1fr\)\)/);
+  assert.doesNotMatch(homeCatalog, /jluxe-category-showcase-v2--balanced-mobile/);
   assert.match(homeCatalog, /\.jluxe-category-grid-ref-arrow\{display:none!important\}\.jluxe-category-grid-ref-scroll\{padding-inline:12px!important\}/);
   assert.match(homeProducts, /mt-2 flex flex-col items-end gap-0\.5 text-foreground/);
   assert.match(homeProducts, /jluxe-recommended-card-meta mt-2 flex flex-wrap items-center justify-between gap-1/);
@@ -70,15 +70,12 @@ test("R148 mobile homepage cards and brand strip use balanced, readable layouts"
   assert.match(homeMedia, /height:30px!important;min-width:56px;max-width:96px!important;max-height:30px!important;aspect-ratio:auto!important;object-fit:contain!important/);
 });
 
-test("R150 keeps city prompt concise and scopes all balanced-mobile card rules to grid mode", () => {
+test("R150 keeps city prompt concise and category showcase mobile columns are user-selected", () => {
   assert.match(checkoutJs, /cityTrigger\.querySelector\("\[data-jluxe-location-value\]"\)\.textContent = cityOption && citySelect\.value && !isPrompt\(cityOption\) \? cityOption\.textContent\.trim\(\) : "انتخاب شهر";/);
   assert.match(checkoutPhp, /jluxe_cart_checkout_required_copy\( 'checkout_city_placeholder', 'انتخاب شهر' \)/);
   assert.match(checkoutPhp, /jluxe_cart_checkout_required_copy\( 'checkout_city_prompt', 'انتخاب شهر' \)/);
-  assert.match(homeCatalog, /\.jluxe-category-showcase-v2--balanced-mobile \.jluxe-category-showcase-scroll-wrap\[data-mobile-layout="grid"\] \[data-jluxe-scroller\]\{display:grid!important;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
-  assert.match(homeCatalog, /\.jluxe-category-showcase-v2--balanced-mobile \.jluxe-category-showcase-scroll-wrap\[data-mobile-layout="grid"\] \.jluxe-category-showcase-card\{flex:none!important;width:100%!important;min-width:0!important\}/);
-  assert.match(homeCatalog, /\.jluxe-category-showcase-v2--balanced-mobile \.jluxe-category-showcase-scroll-wrap\[data-mobile-layout="grid"\] \.jluxe-category-showcase-image\{width:var\(--jluxe-mobile-image-size\)!important;height:var\(--jluxe-mobile-image-size\)!important;flex:none!important\}/);
   assert.match(homeCatalog, /\.jluxe-category-showcase-scroll-wrap\[data-mobile-layout="row"\] \.jluxe-category-showcase-grid,[\s\S]*?flex-wrap:nowrap/);
-  assert.doesNotMatch(homeCatalog, /\.jluxe-category-showcase-v2--balanced-mobile \.jluxe-category-showcase-scroll-wrap \[data-jluxe-scroller\]/);
+  assert.doesNotMatch(homeCatalog, /jluxe-category-showcase-v2--balanced-mobile/);
 });
 
 test("R148 AI launcher and toman symbol preserve the brand and readable glyph sizing", () => {
