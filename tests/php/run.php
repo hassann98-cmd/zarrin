@@ -15680,7 +15680,7 @@ check( false !== strpos( $r151_variation_picker, "wc_get_template_part( 'single-
 check( false !== strpos( $r151_product_css, 'padding-block: 8px 12px' ) && false !== strpos( $r151_product_css, '.jluxe-product-faq-heading { align-items: center; text-align: start; }' ) && false !== strpos( $r151_product_css, 'text-decoration: underline; text-underline-offset: .18em;' ), 'R151 mobile product option rings, FAQ alignment, review spacing, and login affordance are covered' );
 check( false !== strpos( $r151_ai_js, 'const DEFAULT_ASSISTANT_ACCENT = ""' ) && false !== strpos( $r151_ai_css, '.jluxe-ai-avatar { background: #fff; overflow: visible; }' ) && false === strpos( $r151_ai_css, 'royal-orchid' ), 'R151 AI assistant inherits the current theme primary and keeps its white avatar/logo unclipped' );
 check( false !== strpos( $r151_footer_js, 'dialogSocials.length % 2 === 1 && index === dialogSocials.length - 1' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
-check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.161' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.161"' ), 'R151 stylesheet and product-route release metadata match the release version' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.162' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.162"' ), 'R151 stylesheet and product-route release metadata match the release version' );
 
 $r158_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'heading', 'design_enabled' => '1', 'design' => array( 'background_type' => 'image', 'background_image' => '/wp-content/uploads/hero.webp' ) ) );
 check( '/wp-content/uploads/hero.webp' === $r158_design['design']['background_image'] && true === $r158_design['design_enabled'], 'R158 sanitizer accepts same-site relative background images and enables pasted design styling' );
@@ -15703,5 +15703,44 @@ $r159_animation_source = (string) file_get_contents( ABSPATH . 'assets/js/builde
 check( false !== strpos( $r159_catalog_source, 'jluxe-cat-has-image-shape' ) && false !== strpos( $r159_catalog_source, '.jluxe-category-grid-ref:not(.jluxe-cat-has-image-shape) .jluxe-category-grid-ref-image{overflow:visible}' ), 'R159 shaped category images retain their rounded overflow behavior on mobile' );
 check( false !== strpos( $r159_animation_source, "dataset.jvbRepeat==='1'" ) && false !== strpos( $r159_animation_source, "classList.add('jvb-anim-pending')" ), 'R159 repeat animation source restores pending state on viewport exit' );
 check( false !== strpos( $r159_home_css, '.jluxe-designed-section:not(.jluxe-design-custom-padding):has(> .jvb-shape-divider--top)' ) && false !== strpos( $r159_home_css, '.jluxe-section-shadow-large' ) && false !== strpos( $r159_home_css, '.jluxe-section-shadow-none{box-shadow:none!important}' ), 'R159 route-home stylesheet protects shape-divider content and applies explicit shadow presets' );
+
+
+// R162 settings cache invalidation, empty performance submissions, social reset, import/reset purge, and inline radius parity.
+$r162_settings_sections = array( 'homepage', 'header', 'header_nav', 'footer', 'announcement_bar', 'colors', 'typography', 'visual_design', 'identity', 'mobile', 'product_card', 'product_page', 'shop', 'cart_checkout', 'categories_page', 'contact', 'social', 'info_pages', 'guide_pages', 'faq', 'performance', 'custom_code', 'ai_assistant', 'seo' );
+$r162_saved_option = $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] ?? null;
+$r162_had_option = array_key_exists( JLUXE_SETTINGS_OPTION, $GLOBALS['options'] );
+$r162_before_purges = count( array_keys( $GLOBALS['fired'] ?? array(), 'litespeed_purge_all', true ) );
+foreach ( $r162_settings_sections as $r162_index => $r162_section ) {
+	jluxe_update_settings_section( $r162_section, array( '__r162_cache_probe' => $r162_index ) );
+}
+$r162_after_purges = count( array_keys( $GLOBALS['fired'] ?? array(), 'litespeed_purge_all', true ) );
+check( count( $r162_settings_sections ) === $r162_after_purges - $r162_before_purges, 'R162 every frontend-visible theme settings section purges full-page HTML cache when changed' );
+if ( $r162_had_option ) { $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = $r162_saved_option; } else { unset( $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] ); }
+
+$r162_old_post = $_POST;
+$_POST = array( 'jluxe_settings_nonce' => 'valid', 'performance' => array( '_submitted' => '1' ) );
+check( 'saved' === jluxe_handle_advanced_combined_save() && array_fill_keys( array_keys( jluxe_theme_settings_defaults()['performance'] ), false ) === jluxe_get_theme_settings( true )['performance'], 'R162 performance form with every checkbox unchecked saves all seven switches as false' );
+$_POST = array( 'jluxe_settings_nonce' => 'valid', 'jluxe_reset_section' => '1', 'social' => array( 'instagram' => 'https://wrong.example' ) );
+$r162_social_defaults = jluxe_theme_settings_defaults()['social'];
+check( 'reset' === jluxe_handle_mobile_contact_combined_save() && $r162_social_defaults === jluxe_get_theme_settings( true )['social'], 'R162 combined contact/social reset restores social options to factory defaults instead of posted values' );
+
+$r162_design_input = array( 'type' => 'heading', 'design_enabled' => '1', 'title' => 'PHP preview parity', 'design' => array( 'schedule_start' => '2099-01-02T03:04', 'schedule_end' => '2099-01-02T04:05', 'class_name' => 'safe-custom! extra.class', 'anchor' => 'php anchor!' ) );
+$r162_clean_design = jluxe_sanitize_homepage_section_design( $r162_design_input );
+ob_start(); jluxe_render_homepage_section_styled( $r162_design_input ); $r162_design_markup = (string) ob_get_clean();
+check( '2099-01-02T03:04' === $r162_clean_design['design']['schedule_start'] && '2099-01-02T04:05' === $r162_clean_design['design']['schedule_end'] && 'safe-custom extraclass' === $r162_clean_design['design']['class_name'] && 'phpanchor' === $r162_clean_design['design']['anchor'] && false !== strpos( $r162_design_markup, 'id="phpanchor"' ) && false !== strpos( $r162_design_markup, 'safe-custom extraclass' ), 'R162 PHP sanitizer and renderer preserve the scheduled dates, safe custom classes, and sanitized anchor used by live-preview reloads' );
+check( 'upcoming' === jluxe_homepage_section_schedule_state( $r162_design_input ), 'R162 scheduled homepage section reports the server-rendered upcoming state used by preview reloads' );
+
+$r162_import_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-import-export.php' );
+check( false !== strpos( $r162_import_source, "jluxe_purge_theme_page_caches();\n\n\treturn 'imported';" ), 'R162 successful settings import purges all configured full-page caches' );
+$r162_reset_purges_before = count( array_keys( $GLOBALS['fired'] ?? array(), 'litespeed_purge_all', true ) );
+$_POST = array( 'jluxe_reset_all' => '1', 'jluxe_reset_nonce' => 'valid' );
+check( 'reset' === jluxe_handle_full_reset() && count( array_keys( $GLOBALS['fired'] ?? array(), 'litespeed_purge_all', true ) ) === $r162_reset_purges_before + 1, 'R162 successful full settings reset purges stale full-page HTML cache' );
+$_POST = $r162_old_post;
+
+$r162_homepage_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-homepage.php' );
+$r162_radius_targets = array( '.jluxe-category-grid-ref', '.jluxe-tabbed-products', '.jbb-promo-card', '.jbb-icon-box', '.jbb-faq', '.jbb-stats', '.jbb-testimonials', '.jbb-lookbook' );
+$r162_radius_present = true;
+foreach ( $r162_radius_targets as $r162_target ) { $r162_radius_present = $r162_radius_present && false !== strpos( $r162_homepage_source, '.jluxe-designed-section.jluxe-design-custom-radius ' . $r162_target ); }
+check( $r162_radius_present, 'R162 PHP inline custom-radius styles cover every requested homepage and builder surface' );
 
  echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

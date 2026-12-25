@@ -398,7 +398,11 @@ function jluxe_handle_mobile_contact_combined_save(): ?string {
 	}
 	if ( isset( $_POST['contact'] ) || isset( $_POST['social'] ) ) {
 		$status = isset( $_POST['contact'] ) ? jluxe_handle_generic_settings_save( 'jluxe-contact' ) : null;
-		if ( isset( $_POST['social'] ) && current_user_can( 'manage_options' ) && isset( $_POST['jluxe_settings_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['jluxe_settings_nonce'] ) ), 'jluxe_save_settings' ) ) {
+		if ( ! empty( $_POST['jluxe_reset_section'] ) && current_user_can( 'manage_options' ) && isset( $_POST['jluxe_settings_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['jluxe_settings_nonce'] ) ), 'jluxe_save_settings' ) ) {
+			$defaults = jluxe_theme_settings_defaults();
+			jluxe_update_settings_section( 'social', $defaults['social'] );
+			$status = $status ?? 'reset';
+		} elseif ( isset( $_POST['social'] ) && current_user_can( 'manage_options' ) && isset( $_POST['jluxe_settings_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['jluxe_settings_nonce'] ) ), 'jluxe_save_settings' ) ) {
 			$defaults = jluxe_theme_settings_defaults();
 			jluxe_update_settings_section( 'social', jluxe_sanitize_social( wp_unslash( $_POST['social'] ), $defaults['social'] ) );
 			$status = $status ?? 'saved';
@@ -486,6 +490,14 @@ function jluxe_handle_guide_pages_combined_save(): ?string {
 	return null;
 }
 
+/** Purge full-page caches after frontend settings changes. */
+function jluxe_purge_theme_page_caches(): void {
+	do_action( 'litespeed_purge_all' );
+	if ( function_exists( 'rocket_clean_domain' ) ) { rocket_clean_domain(); }
+	if ( function_exists( 'w3tc_flush_all' ) ) { w3tc_flush_all(); }
+	if ( function_exists( 'wp_cache_clear_cache' ) ) { wp_cache_clear_cache(); }
+}
+
 /**
  * فقط یک بخش از تنظیمات رو آپدیت می‌کنه — بقیه‌ی بخش‌ها دست‌نخورده می‌مونن.
  * منبع واحد حقیقت برای «ذخیره‌ی جزئی» که همه‌ی handlerهای صفحات ازش
@@ -509,13 +521,10 @@ function jluxe_update_settings_section( string $section_key, array $section_valu
 		jluxe_refresh_site_trust_badge_dimensions_cache( $section_value );
 	}
 
-	if ( in_array( $section_key, array( 'mobile', 'performance', 'ai_assistant', 'announcement_bar' ), true ) && $previous_section !== $section_value ) {
+	if ( in_array( $section_key, array( 'homepage', 'header', 'header_nav', 'footer', 'announcement_bar', 'colors', 'typography', 'visual_design', 'identity', 'mobile', 'product_card', 'product_page', 'shop', 'cart_checkout', 'categories_page', 'contact', 'social', 'info_pages', 'guide_pages', 'faq', 'performance', 'custom_code', 'ai_assistant', 'seo' ), true ) && $previous_section !== $section_value ) {
 		// Navigation settings/glyphs and performance switches are embedded in cached HTML.
 		// Invalidating the WP object cache alone cannot refresh that HTML.
-		do_action( 'litespeed_purge_all' );
-		if ( function_exists( 'rocket_clean_domain' ) ) { rocket_clean_domain(); }
-		if ( function_exists( 'w3tc_flush_all' ) ) { w3tc_flush_all(); }
-		if ( function_exists( 'wp_cache_clear_cache' ) ) { wp_cache_clear_cache(); }
+		jluxe_purge_theme_page_caches();
 		if ( 'mobile' === $section_key ) {
 			do_action( 'jluxe_mobile_navigation_changed', $section_value, $previous_section );
 		} elseif ( 'performance' === $section_key ) {

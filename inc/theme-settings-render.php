@@ -3266,6 +3266,7 @@ function jluxe_render_advanced_page(): void {
 
 				<form method="post">
 					<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
+					<input type="hidden" name="performance[_submitted]" value="1" />
 					<h3>تنظیمات</h3>
 					<table class="form-table" role="presentation">
 						<tr><th scope="row">نرمی جابه‌جایی صفحات</th><td><label><input type="checkbox" name="performance[page_transitions]" value="1" <?php checked( $perf['page_transitions'] ?? true ); ?> /> انتقال محوشوندهٔ کوتاه و نشانگر گرافیکی فوری هنگام لمس لینک، در موبایل و دسکتاپ</label><p class="description">بدون تغییر HTML و مسیریابی وردپرس؛ کاهش حرکت مرورگر رعایت می‌شود. سبد، پرداخت و حساب مستثنا هستند.</p></td></tr>
