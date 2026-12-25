@@ -565,6 +565,11 @@
   font: inherit;
   cursor: pointer;
 }
+.jluxe-ai-launcher:not(.jluxe-ai-launcher--custom-image) {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  box-shadow: 0 10px 24px hsl(var(--primary) / .32);
+}
 .jluxe-ai-launcher {
   position: relative;
   isolation: isolate;
@@ -716,7 +721,7 @@
   .jluxe-ai-launcher:hover { transform: translateY(-2px) scale(1.035); }
 }
 @media (hover: hover) and (pointer: fine) {
-  .jluxe-ai-launcher:not(.jluxe-ai-launcher--custom-image):hover { box-shadow: 0 16px 34px -7px rgb(16 0 51 / 52%); }
+  .jluxe-ai-launcher:not(.jluxe-ai-launcher--custom-image):hover { box-shadow: 0 10px 24px hsl(var(--primary) / .32); }
 }
 @media (max-width: 600px) {
   .jluxe-ai-root.is-mobile .jluxe-ai-window.is-mobile { border-radius: 22px; }

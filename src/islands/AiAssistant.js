@@ -1164,7 +1164,7 @@ function Assistant() {
         onClick: openAssistant,
         "aria-label": productLauncher ? `راهنمای خرید با ${assistant.name}` : `گفتگو با ${assistant.name}`,
         className: `jluxe-ai-launcher flex size-14 items-center justify-center rounded-full text-white shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2${productLauncher ? " jluxe-ai-launcher--product" : ""}${customLauncherImage ? " jluxe-ai-launcher--custom-image" : ""}`,
-        style: { background: customLauncherImage ? "transparent" : assistantAccent },
+        style: { background: customLauncherImage ? "transparent" : "hsl(var(--primary))" },
         children: [
           h("span", {
             key: "mark",

@@ -588,7 +588,9 @@ body.woocommerce-checkout .jluxe-checkout-postcode-toggle {
   cursor: pointer;
 }
 body.woocommerce-checkout .jluxe-checkout-optional-toggle:hover,
-body.woocommerce-checkout .jluxe-checkout-postcode-toggle:hover { color: hsl(var(--foreground)); text-decoration: underline; }
+body.woocommerce-checkout .jluxe-checkout-postcode-toggle:hover { color: hsl(var(--foreground)); text-decoration: none !important; }
+body.woocommerce-checkout .jluxe-checkout-optional-toggle,
+body.woocommerce-checkout .jluxe-checkout-postcode-toggle { text-decoration: none !important; }
 body.woocommerce-checkout .jluxe-checkout-optional-group[hidden],
 body.woocommerce-checkout #billing_postcode_field[hidden] { display: none !important; }
 body.woocommerce-checkout .jluxe-checkout-optional-group {

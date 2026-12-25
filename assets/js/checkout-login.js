@@ -60,6 +60,17 @@
     input.value = [firstName, lastName].map(function (part) { return String(part || "").trim(); }).filter(Boolean).join(" ");
   }
 
+  function updateCheckoutDisclosureLabel(button, expanded) {
+    if (!button) return;
+    if (!button.dataset.jluxeDisclosureClosedLabel) {
+      var current = String(button.textContent || "").replace(/^[+＋−-]\s*/, "").trim();
+      button.dataset.jluxeDisclosureClosedLabel = current.indexOf("افزودن ") === 0 ? "+ " + current : "+ افزودن " + current.replace(/^بستن\s*/, "");
+    }
+    var closed = button.dataset.jluxeDisclosureClosedLabel;
+    var subject = closed.replace(/^[+＋−-]\s*/, "").replace(/^افزودن\s*/, "").replace(/\s*\(اختیاری\)$/, "");
+    button.textContent = expanded ? "− بستن " + subject : closed;
+  }
+
   function revealOptionalGroupFor(input) {
     var group = input && input.closest("[data-jluxe-optional-group]");
     if (!group) return;
@@ -67,6 +78,7 @@
     if (!button) return;
     group.hidden = false;
     button.setAttribute("aria-expanded", "true");
+    updateCheckoutDisclosureLabel(button, true);
   }
 
   function mobileInputHasImmediateError(value) {
@@ -389,16 +401,19 @@
       var expanded = button.getAttribute("aria-expanded") === "true" || hasValue;
       group.hidden = !expanded;
       button.setAttribute("aria-expanded", expanded ? "true" : "false");
+      updateCheckoutDisclosureLabel(button, expanded);
       button.dataset.jluxeOptionalBound = "1";
       button.addEventListener("click", function () {
         var open = group.hidden;
         group.hidden = !open;
         button.setAttribute("aria-expanded", open ? "true" : "false");
+        updateCheckoutDisclosureLabel(button, open);
       });
       group.addEventListener("input", function (event) {
         if (!String((event.target || {}).value || "").trim()) return;
         group.hidden = false;
         button.setAttribute("aria-expanded", "true");
+        updateCheckoutDisclosureLabel(button, true);
       });
     });
   }
@@ -452,6 +467,7 @@
       toggleRow.hidden = postal;
       button.hidden = postal;
       button.setAttribute("aria-expanded", expanded ? "true" : "false");
+      updateCheckoutDisclosureLabel(button, expanded);
       if (postal) manuallyOpened = false;
     }
     button.addEventListener("click", function () {
@@ -724,7 +740,7 @@
       var text = String(message || "");
       var target = /استان/.test(text) ? field("billing_state")
         : /شهر/.test(text) ? field("billing_city")
-        : /کدپستی/.test(text) ? newField("postcode")
+        : /کد\s*پستی/.test(text) ? newField("postcode")
         : /تلفن|موبایل/.test(text) ? identityField("phone")
         : /نام/.test(text) ? selector.querySelector('[data-jluxe-full-name="modal"]')
         : /آدرس/.test(text) ? newField("address_1") : null;
@@ -960,7 +976,7 @@
     }
 
     // ارقام فارسی/عربی به لاتین تبدیل می‌شوند؛ وگرنه سرور آن‌ها را به‌عنوان
-    // کاراکتر غیرعددی حذف می‌کند و کدپستی/تلفن خالی یا نامعتبر می‌شود.
+    // کاراکتر غیرعددی حذف می‌کند و کد پستی/تلفن خالی یا نامعتبر می‌شود.
     function toLatinDigits(value) {
       return String(value == null ? "" : value)
         .replace(/[۰-۹]/g, function (ch) {
@@ -1026,7 +1042,7 @@
       if (address.address_2) parts.push(String(address.address_2));
       var line = parts.join("، ");
       if (address.postcode) {
-        line += (line ? " — کدپستی " : "کدپستی ") + String(address.postcode);
+        line += (line ? " — کد پستی " : "کد پستی ") + String(address.postcode);
       }
       return line;
     }

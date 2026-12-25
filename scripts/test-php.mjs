@@ -30,6 +30,7 @@ for (const [file, marker] of [
   ["tests/php/homepage-builder-r145.php", "HOMEPAGE_BUILDER_R145_TESTS_PASSED:"],
   ["tests/php/landing-builder-r146.php", "LANDING_BUILDER_R146_TESTS_PASSED:"],
   ["tests/php/landing-builder-r147.php", "LANDING_BUILDER_R147_TESTS_PASSED:"],
+  ["tests/php/checkout-homepage-r148.php", "CHECKOUT_HOMEPAGE_R148_TESTS_PASSED:"],
   ["tests/php/homepage-builder-r143.php", "HOMEPAGE_BUILDER_R143_TESTS_PASSED:"],
   ["tests/php/ai-regressions.php", "AI_REGRESSION_TESTS_PASSED:"],
   ["tests/php/invoice-product-resolution.php", "INVOICE_PRODUCT_RESOLUTION_TESTS_PASSED:"],

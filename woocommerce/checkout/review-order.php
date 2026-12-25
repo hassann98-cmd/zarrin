@@ -22,14 +22,14 @@ defined( 'ABSPATH' ) || exit;
 			}
 			?>
 			<div class="flex items-start justify-between gap-3 text-small">
-				<span class="min-w-0 text-text-secondary">
+				<span class="min-w-0 flex flex-wrap items-baseline gap-x-2 text-text-secondary">
 					<?php
 					$cart_item_name = method_exists( WC()->cart, 'get_item_product_name' )
 						? WC()->cart->get_item_product_name( $cart_item, $_product )
 						: $_product->get_name();
 					?>
-					<span class="line-clamp-1 text-foreground"><?php echo wp_kses_post( apply_filters( 'woocommerce_cart_item_name', $cart_item_name, $cart_item, $cart_item_key ) ); ?></span>
-					<span class="text-caption text-text-muted">
+					<span class="line-clamp-1 min-w-0 text-foreground"><?php echo wp_kses_post( apply_filters( 'woocommerce_cart_item_name', $cart_item_name, $cart_item, $cart_item_key ) ); ?></span>
+					<span class="inline-flex shrink-0 whitespace-nowrap text-caption text-text-muted">
 						<?php echo apply_filters( 'woocommerce_checkout_cart_item_quantity', sprintf( '× %s', jluxe_fa_digits( $cart_item['quantity'] ) ), $cart_item, $cart_item_key ); // phpcs:ignore ?>
 					</span>
 				</span>

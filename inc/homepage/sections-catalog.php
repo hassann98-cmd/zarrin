@@ -125,6 +125,7 @@ function jluxe_render_homepage_category_showcase( array $section ): void {
 		return;
 	}
 
+	$balanced_mobile_grid = 3 === $mobile_columns && count( $rows ) >= 2 && 0 === count( $rows ) % 2 && 0 !== count( $rows ) % 3;
 	$shape = jluxe_homepage_section_choice( $section, 'image_shape', array( 'circle', 'square', 'none' ), 'none' );
 	$frame_mode = jluxe_homepage_section_choice( $section, 'image_frame_mode', array( 'none', 'transparent', 'color' ), 'none' );
 	$frame_width = 'none' === $frame_mode ? '0px' : '1px';
@@ -138,7 +139,7 @@ function jluxe_render_homepage_category_showcase( array $section ): void {
 	$show_arrows = 'row' === $desktop_layout || 'row' === $mobile_layout;
 	$container_style = '--jluxe-showcase-image-radius:' . $image_radius . ';--jluxe-showcase-image-frame-width:' . $frame_width . ';--jluxe-showcase-image-frame-color:' . $frame_color . ';--jluxe-showcase-card-text:' . $text_color . ';--jluxe-mobile-columns:' . $mobile_columns . ';--jluxe-mobile-card-width:' . $mobile_card_width . ';--jluxe-mobile-image-size:' . $mobile_image_size . ';';
 	?>
-	<section class="jluxe-home-section jluxe-category-showcase jluxe-category-showcase-v2<?php echo $show_names ? '' : ' jluxe-category-showcase-image-only'; ?>" style="<?php echo esc_attr( $container_style ); ?>" dir="rtl" aria-label="دسته‌بندی‌های ویژه">
+	<section class="jluxe-home-section jluxe-category-showcase jluxe-category-showcase-v2<?php echo $show_names ? '' : ' jluxe-category-showcase-image-only'; ?><?php echo $balanced_mobile_grid ? ' jluxe-category-showcase-v2--balanced-mobile' : ''; ?>" style="<?php echo esc_attr( $container_style ); ?>" dir="rtl" aria-label="دسته‌بندی‌های ویژه">
 		<div class="jluxe-category-showcase-scroll-wrap" data-mobile-layout="<?php echo esc_attr( $mobile_layout ); ?>">
 			<div class="<?php echo esc_attr( $grid_class ); ?>" data-jluxe-scroller<?php echo $swipe_hint_attr; ?>>
 				<?php foreach ( $rows as $row ) : ?>
@@ -171,6 +172,7 @@ function jluxe_render_homepage_category_showcase( array $section ): void {
 	.jluxe-category-showcase-name{display:block!important;width:100%;margin-top:8px;padding:0 3px;font-size:13px!important;line-height:1.65!important;font-weight:600!important;color:var(--jluxe-showcase-card-text,#1F2937)!important;white-space:normal;overflow-wrap:anywhere}
 	.jluxe-category-showcase-scroll-wrap>[data-jluxe-scroll-prev],.jluxe-category-showcase-scroll-wrap>[data-jluxe-scroll-next]{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:inherit!important}
 	@media(max-width:767px){.jluxe-category-showcase-v2{width:100%;padding-inline:12px;margin:20px auto 26px}.jluxe-category-showcase-grid{gap:12px 8px}.jluxe-category-showcase-row{gap:8px;padding:2px 36px 8px}.jluxe-category-showcase-card{flex-basis:var(--jluxe-mobile-card-width);width:var(--jluxe-mobile-card-width);min-width:0}.jluxe-category-showcase-image{flex-basis:var(--jluxe-mobile-image-size);width:var(--jluxe-mobile-image-size)!important;height:var(--jluxe-mobile-image-size)!important}.jluxe-category-showcase-name{margin-top:6px;font-size:12px!important}.jluxe-category-showcase-scroll-wrap[data-mobile-layout="row"] .jluxe-category-showcase-grid,.jluxe-category-showcase-scroll-wrap[data-mobile-layout="row"] .jluxe-category-showcase-row{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;padding:2px 36px 8px}.jluxe-category-showcase-scroll-wrap[data-mobile-layout="row"] [data-jluxe-scroller].is-centered{justify-content:center}.jluxe-category-showcase-scroll-wrap[data-mobile-layout="row"] [data-jluxe-scroller].is-overflowing{justify-content:flex-start}.jluxe-category-showcase-scroll-wrap[data-mobile-layout="row"] .jluxe-category-showcase-card{flex:0 0 calc(var(--jluxe-mobile-image-size) + 16px);width:calc(var(--jluxe-mobile-image-size) + 16px);min-width:calc(var(--jluxe-mobile-image-size) + 16px)}.jluxe-category-showcase-scroll-wrap[data-mobile-layout="grid"] .jluxe-category-showcase-grid,.jluxe-category-showcase-scroll-wrap[data-mobile-layout="grid"] .jluxe-category-showcase-row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 8px;overflow:visible;padding:2px 0 8px}.jluxe-category-showcase-scroll-wrap[data-mobile-layout="grid"] .jluxe-category-showcase-card{flex:0 0 var(--jluxe-mobile-card-width);width:var(--jluxe-mobile-card-width);min-width:0}.jluxe-category-showcase-scroll-wrap[data-mobile-layout="grid"]>[data-jluxe-scroll-prev],.jluxe-category-showcase-scroll-wrap[data-mobile-layout="grid"]>[data-jluxe-scroll-next]{display:none}}
+	@media(max-width:639.98px){.jluxe-category-showcase-v2--balanced-mobile .jluxe-category-showcase-scroll-wrap [data-jluxe-scroller]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px;overflow:visible;padding:2px 0 8px}.jluxe-category-showcase-v2--balanced-mobile .jluxe-category-showcase-card{flex:none!important;width:100%!important;min-width:0!important}.jluxe-category-showcase-v2--balanced-mobile .jluxe-category-showcase-image{width:var(--jluxe-mobile-image-size)!important;height:var(--jluxe-mobile-image-size)!important;flex:none!important}}
 	@media(prefers-reduced-motion:reduce){.jluxe-category-showcase-row{scroll-behavior:auto}}
 </style><?php endif; ?>
 	<?php
@@ -325,7 +327,7 @@ function jluxe_render_homepage_category_grid( array $section ): void {
 	}
 	body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-card,
 	body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-item:hover .jluxe-category-grid-ref-card{background:transparent!important;border:0!important;box-shadow:none!important}
-	@media(max-width:767.98px){.jluxe-category-grid-ref-image{overflow:visible}.jluxe-category-grid-ref-image img{object-fit:contain}.jluxe-category-grid-ref-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-align:center;min-height:2.9em}}
+	@media(max-width:767.98px){.jluxe-category-grid-ref-image{overflow:visible}.jluxe-category-grid-ref-image img{object-fit:contain}.jluxe-category-grid-ref-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-align:center;min-height:2.9em}.jluxe-category-grid-ref-arrow{display:none!important}.jluxe-category-grid-ref-scroll{padding-inline:12px!important}}
 	</style><?php endif; ?>
 	<?php
 }

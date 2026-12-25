@@ -1166,7 +1166,8 @@ check(
 	false !== strpos( $recommended_panels_css, '.jluxe-recommended-panels-scroller > .jluxe-home-panel' ) &&
 	false !== strpos( $recommended_panels_css, '.jluxe-recommended-panels-frame--multiple::before' ) &&
 	false !== strpos( $recommended_panels_css, 'linear-gradient(90deg, rgba(15, 23, 42, .16)' ) &&
-	false !== strpos( $recommended_panels_css, 'flex-basis: calc(100% - 40px);' ),
+	false !== strpos( $recommended_panels_css, 'flex: 0 0 100%;' ) &&
+	false !== strpos( $recommended_panels_css, 'width: 100%;' ),
 	'R187 the category heading itself is a descriptive link with a decorative arrow, replacing generic long CTA text and preserving the mobile panel preview'
 );
 $recommended_card_start = strpos( $recommended_panels_source, 'function jluxe_render_homepage_recommended_card(' );
@@ -10512,10 +10513,10 @@ foreach ( $GLOBALS['filters'] as $r267_filter ) {
 }
 check(
 	'select' === $r267_empty_city['type'] && true === $r267_empty_city['required'] &&
-	array( '' => 'ابتدا استان را انتخاب کنید' ) === $r267_empty_city['options'] &&
+	array( '' => 'انتخاب شهر' ) === $r267_empty_city['options'] &&
 	'select' === $r267_saved_city['type'] && true === $r267_saved_city['required'] &&
-	array( '' => 'ابتدا استان را انتخاب کنید' ) === $r267_saved_city['options'] &&
-	array( '' => 'انتخاب شهرستان', 'بیستون' => 'بیستون' ) === $r267_posted_city['options'] &&
+	array( '' => 'انتخاب شهر' ) === $r267_saved_city['options'] &&
+	array( '' => 'انتخاب شهر', 'بیستون' => 'بیستون' ) === $r267_posted_city['options'] &&
 	array( 'KRH' => 'کرمانشاه' ) === $r267_empty_fields['billing']['billing_state']['options'] &&
 	true === $r267_empty_fields['billing']['billing_state']['required'] &&
 	'new-password' === $r267_empty_fields['billing']['billing_state']['autocomplete'] &&
@@ -11589,7 +11590,7 @@ check(
 	array() === $r307_blank_errors->items && array() === $r307_legacy_errors->items &&
 	array() === $r307_valid_errors->items && array() === $r307_separate_errors->items &&
 	1 === count( $r307_invalid_errors->items ) &&
-	'کدپستی باید ۱۰ رقم باشد.' === $r307_invalid_errors->items[0]['message'] &&
+	'کد پستی باید ۱۰ رقم باشد.' === $r307_invalid_errors->items[0]['message'] &&
 	'' === ( $r307_normalized['billing_postcode'] ?? null ) && '' === ( $r307_normalized['shipping_postcode'] ?? null ) &&
 	'' === jluxe_normalize_saved_checkout_postcode( '1111111111' ) &&
 	false === strpos( $r307_address_line, '1111111111' ) &&

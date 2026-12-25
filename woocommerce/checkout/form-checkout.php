@@ -47,7 +47,7 @@ jluxe_render_checkout_stepper( $jluxe_initial_step );
 					<h1 id="jluxe-step-title-shipping" class="jluxe-checkout-step-title" tabindex="-1"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'checkout_step_shipping', 'روش ارسال' ) ); ?></h1>
 					<div class="jluxe-checkout-step-summary" data-jluxe-address-summary><span data-jluxe-address-summary-text>نشانی تحویل</span><button type="button" data-jluxe-step-go="address">ویرایش</button></div>
 					<?php if ( function_exists( 'jluxe_render_checkout_shipping_fragment' ) ) { jluxe_render_checkout_shipping_fragment(); } ?>
-					<div class="jluxe-checkout-step-postcode" data-jluxe-postcode-mirror-wrap hidden><label for="jluxe-step-postcode">کدپستی (اختیاری)</label><input id="jluxe-step-postcode" type="text" inputmode="numeric" autocomplete="postal-code" data-jluxe-postcode-mirror /></div>
+					<div class="jluxe-checkout-step-postcode" data-jluxe-postcode-mirror-wrap hidden><label for="jluxe-step-postcode">کد پستی (اختیاری)</label><input id="jluxe-step-postcode" type="text" inputmode="numeric" autocomplete="postal-code" data-jluxe-postcode-mirror /></div><div class="jluxe-checkout-step-postcode-summary" data-jluxe-postcode-summary hidden><span>کد پستی: <strong data-jluxe-postcode-summary-value></strong></span><button type="button" data-jluxe-postcode-edit>ویرایش کد پستی</button></div>
 					<?php if ( function_exists( 'jluxe_render_gift_wrap_box' ) ) { jluxe_render_gift_wrap_box(); } ?>
 				</section>
 

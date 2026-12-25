@@ -4089,6 +4089,15 @@ del .woocommerce-Price-amount {
 .woocommerce-Price-amount bdi .woocommerce-Price-currencySymbol svg {
   margin: 0 !important;
 }
+.jluxe-toman-svg,
+.woocommerce-Price-currencySymbol svg {
+  min-width: 1.15em;
+  height: 1.05em;
+  vertical-align: -.15em;
+  flex-shrink: 0;
+}
+:is(del, .text-caption, .jluxe-checkout-vpn-note) .jluxe-toman-svg,
+:is(del, .text-caption, .jluxe-checkout-vpn-note) .woocommerce-Price-currencySymbol svg { font-size: 1.15em; }
 .jluxe-clamp-3 {
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -7151,8 +7160,12 @@ body:has(#masthead .jluxe-header-bar-sticky) {
 
 /* R111: leave a stable slice of the following recommended category panel visible on phones. */
 @media (max-width: 639px) {
+  .jluxe-recommended-panels-scroller {
+    scroll-padding-inline: 12px;
+  }
   .jluxe-recommended-panels-scroller > .jluxe-home-panel {
-    flex-basis: calc(100% - 40px);
+    flex: 0 0 100%;
+    width: 100%;
   }
   .jluxe-recommended-panels-frame--multiple::before {
     content: "";
@@ -7167,6 +7180,12 @@ body:has(#masthead .jluxe-header-bar-sticky) {
   }
   .jluxe-recommended-card-meta {
     flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .jluxe-recommended-card-price-row {
+    flex-wrap: wrap;
+    justify-content: space-between;
     gap: 4px;
   }
   .jluxe-recommended-card-price { font-size: 13px; }

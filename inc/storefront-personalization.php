@@ -131,6 +131,7 @@ function jluxe_recent_product_is_in_stock( WC_Product $product ): bool {
 
 /** Normalize WooCommerce-generated price markup for a compact, safe REST text value. */
 function jluxe_recent_price_markup_text( string $price_html ): string {
+	$has_toman_symbol = (bool) preg_match( '/woocommerce-Price-currencySymbol|jluxe-toman|<svg\b/i', $price_html );
 	$text = function_exists( 'wp_strip_all_tags' ) ? wp_strip_all_tags( $price_html ) : strip_tags( $price_html );
 
 	// WooCommerce price filters sometimes double-escape entities (for example, &amp;ndash;).
@@ -180,7 +181,11 @@ function jluxe_recent_price_markup_text( string $price_html ): string {
 	}
 
 	$normalized = preg_replace( '/[\s\p{Z}]+/u', ' ', trim( $text ) );
-	return is_string( $normalized ) ? $normalized : trim( $text );
+	$normalized = is_string( $normalized ) ? $normalized : trim( $text );
+	if ( $has_toman_symbol && ! preg_match( '/تومان|ریال/u', $normalized ) ) {
+		$normalized = rtrim( $normalized ) . ' تومان';
+	}
+	return $normalized;
 }
 
 /** Return WooCommerce's compact plain-text price as a fallback for product types without numeric getters. */
