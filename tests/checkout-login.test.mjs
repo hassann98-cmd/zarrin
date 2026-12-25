@@ -209,6 +209,20 @@ test("postcode disclosure keeps its priority-39 form row before postcode across 
   document.getElementById("post-rate").dispatchEvent(new window.Event("change", { bubbles: true }));
   assert.equal(toggleRow.hidden, false, "postcode disclosure stays accessible for every shipping method");
   assert.equal(postcodeRow.hidden, true, "choosing postal service does not auto-open or require the optional postcode");
+
+  const replacementRow = document.createElement("p");
+  replacementRow.className = "form-row";
+  replacementRow.id = "billing_postcode_field";
+  replacementRow.innerHTML = '<label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode">';
+  postcodeRow.replaceWith(replacementRow);
+  const replacementInput = replacementRow.querySelector("input");
+  replacementInput.value = "123 456 7890";
+  replacementInput.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(replacementInput.value, "1234567890", "delegated normalization still handles an input replaced by checkout AJAX");
+  assert.equal(toggleRow.nextElementSibling, replacementRow, "the disclosure follows the replacement postcode row");
+  assert.equal(replacementRow.hidden, false, "typing into the replacement input opens the current row");
+  toggleRow.querySelector("button").click();
+  assert.equal(replacementRow.hidden, true, "click toggles the current AJAX-replaced row rather than the detached row");
 });
 
 test("checkout payment CTA falls back to the long default and the checkout stylesheet has no duplicate toggle selector", () => {
@@ -385,8 +399,8 @@ test("checkout login CSS matches theme tokens and keeps province/city SelectWoo 
   const css = read("assets/css/checkout-login.css");
   assert.match(css, /\.jluxe-checkout-optional-toggle,[\s\S]*?\.jluxe-checkout-postcode-toggle\s*\{[\s\S]*?color: hsl\(var\(--text-secondary\)\)/);
   assert.match(css, /\.jluxe-checkout-postcode-toggle:hover\s*\{\s*color: hsl\(var\(--foreground\)\)/);
-  assert.match(css, /border: 1px solid hsl\(var\(--foreground\) \/ \.35\)/);
-  assert.match(css, /background: hsl\(var\(--muted\) \/ \.5\)/);
+  assert.doesNotMatch(css, /#billing_postcode_field\.is-postal-required/);
+  assert.doesNotMatch(read("src/styles/route-cart-checkout.css"), /#billing_postcode_field\.is-postal-required/);
   assert.match(css, /border-radius: 1\.375rem/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /jluxe-checkout-addresses__card/);

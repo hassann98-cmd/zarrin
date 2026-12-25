@@ -91,13 +91,51 @@ test('R165 live category-grid patch accepts zero gaps, frame and icon controls',
   assert.ok(icon.classList.contains('jluxe-cat-icon-frame-none'));
 });
 
-test('R165 live category-showcase patch preserves zero gaps at desktop and mobile sizes', t => {
+test('R165 live category-showcase patch preserves zero gaps at desktop and mobile sizes and recalculates mobile geometry', t => {
   const { window, document, parent } = boot('<article data-jvb-node="show" data-jvb-type="category_showcase"><section class="jluxe-home-section jluxe-category-showcase-v2"><div class="jluxe-category-showcase-scroll-wrap" data-mobile-layout="grid"><div class="jluxe-category-showcase-grid"></div></div></section></article>');
   t.after(() => window.close());
-  send(window, parent, { type: 'patch-node', node: { id: 'show', type: 'category_showcase', layout: 'grid', mobile_layout: 'grid', item_gap: 0, mobile_item_gap: 0, mobile_columns: 3, desktop_columns: 0, design: {} } });
   const showcase = document.querySelector('.jluxe-category-showcase-v2');
+  send(window, parent, { type: 'patch-node', node: { id: 'show', type: 'category_showcase', layout: 'grid', mobile_layout: 'grid', item_gap: 0, mobile_item_gap: 0, mobile_columns: 3, desktop_columns: 0, design: {} } });
   assert.equal(showcase.style.getPropertyValue('--jluxe-showcase-gap'), '0px');
   assert.equal(showcase.style.getPropertyValue('--jluxe-showcase-mobile-gap'), '0px');
+  assert.equal(showcase.style.getPropertyValue('--jluxe-mobile-card-width'), 'calc((100% - 0px) / 3)');
+  assert.ok(showcase.style.getPropertyValue('--jluxe-mobile-image-size').includes('- 0px) / 3'));
+
+  send(window, parent, { type: 'patch-node', node: { id: 'show', type: 'category_showcase', layout: 'grid', mobile_layout: 'grid', item_gap: 0, mobile_item_gap: 20, mobile_columns: 3, desktop_columns: 0, design: {} } });
+  assert.equal(showcase.style.getPropertyValue('--jluxe-showcase-mobile-gap'), '20px');
+  assert.equal(showcase.style.getPropertyValue('--jluxe-mobile-card-width'), 'calc((100% - 40px) / 3)');
+  assert.ok(showcase.style.getPropertyValue('--jluxe-mobile-image-size').includes('- 40px) / 3'));
+
+  send(window, parent, { type: 'patch-node', node: { id: 'show', type: 'category_showcase', layout: 'grid', mobile_layout: 'grid', item_gap: 0, mobile_columns: 3, desktop_columns: 0, design: {} } });
+  assert.equal(showcase.style.getPropertyValue('--jluxe-showcase-mobile-gap'), '12px');
+  assert.equal(showcase.style.getPropertyValue('--jluxe-mobile-card-width'), 'calc((100% - 24px) / 3)', 'missing mobile gap matches the PHP default of 12px');
+});
+
+test('category-grid preview does not infer frameless cards from shape and shadow', t => {
+  const { window, document, parent } = boot(categoryGridMarkup);
+  t.after(() => window.close());
+  send(window, parent, { type: 'patch-node', node: {
+    id: 'cats', type: 'category_grid', image_shape: 'circle', card_shadow: 'none', design: {},
+  } });
+  assert.equal(document.querySelector('.jluxe-category-grid-ref').classList.contains('jluxe-cat-frameless'), false);
+  assert.match(previewSource, /classList\.toggle\('jluxe-cat-frameless',node\.card_frame_mode==='frameless'\)/);
+  assert.doesNotMatch(previewSource, /image_shape==='circle'&&node\.card_shadow==='none'/);
+});
+
+test('category-grid outer border is opt-in and native background reset covers section bands, not product cards', () => {
+  const catalog = read('inc/homepage/sections-catalog.php');
+  const php = read('inc/theme-settings-homepage.php');
+  const css = read('src/styles/route-home.css');
+  assert.ok(catalog.includes('.jluxe-category-grid-ref{') && catalog.includes('border:0'));
+  assert.ok(catalog.includes('.jluxe-category-grid-ref.jluxe-cat-section-border{border:1px solid'));
+  assert.equal(catalog.includes('body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref'), false);
+  assert.ok(css.includes('.jluxe-category-grid-ref.jluxe-cat-section-border{border:1px solid'));
+  assert.equal(css.includes('body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref'), false);
+  for (const source of [css, php]) {
+    assert.match(source, /jluxe-home-product-band/);
+    assert.match(source, /jluxe-recommended-panels-frame/);
+    assert.doesNotMatch(source, /jluxe-design-no-bg[^}]*jluxe-category-grid-ref-card/);
+  }
 });
 
 test('R165 custom background belongs to the section wrapper; native border/background controls patch live', t => {

@@ -28,7 +28,7 @@ test("R151 checkout postcode disclosure remains truly hidden and updates its ope
 test("R151 checkout payment box, shipping steps, review rows and healthy-field focus stay protected", () => {
   assert.match(checkoutCss, /#payment ul\.payment_methods li\.jluxe-payment-method-item \.payment_box/);
   assert.doesNotMatch(checkoutCss, /jluxe-checkout-step-postcode-summary/);
-  assert.match(checkoutJs, /if \(!row\.hidden && input\) input\.focus\(\)/);
+  assert.match(checkoutJs, /postcodeRow && !postcodeRow\.hidden && input\) input\.focus\(\)/);
   assert.match(checkoutJs, /function mobileInputHasImmediateError/);
   assert.doesNotMatch(checkoutCss, /data-jluxe-postcode-summary/);
 });
@@ -90,9 +90,9 @@ test("R152 footer SSR structure, odd final contact tile, and balanced headings a
 test("R151 tracking script is excluded from LiteSpeed/optimizer delay and release metadata agrees", () => {
   assert.match(functionsPhp, /'jluxe-main'[\s\S]*?'jluxe-woocommerce'/);
   assert.match(functionsPhp, /data-no-optimize="1" data-litespeed-no-optimize="1"/);
-  assert.equal(JSON.parse(pkg).version, "1.8.166");
-  assert.equal(JSON.parse(lock).version, "1.8.166");
-  assert.equal(JSON.parse(lock).packages[""].version, "1.8.166");
-  assert.match(theme, /Version: 1\.8\.166/);
-  assert.match(productCss, /--jluxe-product-route-release: "1\.8\.166"/);
+  assert.equal(JSON.parse(pkg).version, "1.8.167");
+  assert.equal(JSON.parse(lock).version, "1.8.167");
+  assert.equal(JSON.parse(lock).packages[""].version, "1.8.167");
+  assert.match(theme, /Version: 1\.8\.167/);
+  assert.match(productCss, /--jluxe-product-route-release: "1\.8\.167"/);
 });

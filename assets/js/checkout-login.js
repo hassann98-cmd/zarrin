@@ -444,7 +444,7 @@
 
     function currentPostcodeRow() {
       var current = document.getElementById("billing_postcode_field");
-      if (current && current !== row) {
+      if (current) {
         row = current;
         input = row.querySelector("input");
       }
@@ -469,7 +469,9 @@
       updateCheckoutDisclosureLabel(button, expanded);
     }
     button.addEventListener("click", function () {
-      if (row.hidden) {
+      var postcodeRow = currentPostcodeRow();
+      if (!postcodeRow) return;
+      if (postcodeRow.hidden) {
         manuallyOpened = true;
         manuallyCollapsed = false;
       } else {
@@ -477,9 +479,16 @@
         manuallyCollapsed = true;
       }
       refresh();
-      if (!row.hidden && input) input.focus();
+      postcodeRow = currentPostcodeRow();
+      if (postcodeRow && !postcodeRow.hidden && input) input.focus();
     });
-    if (input) input.addEventListener("input", function () { normalizeEnteredPostcode(input); manuallyCollapsed = false; refresh(); });
+    document.addEventListener("input", function (event) {
+      var postcodeRow = currentPostcodeRow();
+      if (!postcodeRow || !input || event.target !== input || !postcodeRow.contains(input)) return;
+      normalizeEnteredPostcode(input);
+      manuallyCollapsed = false;
+      refresh();
+    });
     if (window.jQuery) {
       var $body = window.jQuery(document.body);
       $body.on("country_to_state_changing.jluxePostcodeDisclosure", function () {
