@@ -2082,3 +2082,9 @@ body.woocommerce-checkout input:-webkit-autofill {
 :is(del, .text-caption, .jluxe-checkout-vpn-note) .woocommerce-Price-currencySymbol svg {
   font-size: 1.15em;
 }
+
+/* Disclosure rows must remain genuinely hidden regardless of checkout row layout. */
+body.woocommerce-checkout #billing_postcode_field[hidden],
+body.woocommerce-checkout [data-jluxe-postcode-mirror-wrap][hidden],
+body.woocommerce-checkout [data-jluxe-postcode-summary][hidden],
+body.woocommerce-checkout .jluxe-checkout-postcode-toggle-row[hidden] { display: none !important; }

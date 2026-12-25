@@ -418,7 +418,7 @@ function jluxe_render_categories_grid( array $cfg, array $rows, int $limit = 0 )
 	);
 	jluxe_print_categories_page_css();
 	?>
-	<ul class="jluxe-cats-grid jluxe-cats-grid--<?php echo esc_attr( $layout ); ?>" style="<?php echo esc_attr( $style ); ?>" role="list">
+	<ul class="jluxe-cats-grid jluxe-cats-grid--<?php echo esc_attr( $layout ); ?><?php echo count( $rows ) % 2 ? ' jluxe-cats-grid--odd-count' : ''; ?>" style="<?php echo esc_attr( $style ); ?>" role="list">
 		<?php foreach ( array_values( $rows ) as $i => $row ) : ?>
 			<li>
 				<a class="jluxe-cats-card" href="<?php echo esc_url( $row['url'] ); ?>">
@@ -460,8 +460,9 @@ function jluxe_print_categories_page_css(): void {
 	.jluxe-cats-page__title{margin:0 0 24px;font-size:20px;line-height:1.6;font-weight:700;color:inherit}
 	.jluxe-cats-page__intro{margin:-12px 0 24px;color:#475569;font-size:14px;line-height:1.9}
 	.jluxe-cats-page__empty{color:#475569}
-	.jluxe-cats-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--jc-cols-m),minmax(0,1fr));gap:var(--jc-gap)}
+	.jluxe-cats-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(min(2,var(--jc-cols-m)),minmax(0,1fr));gap:var(--jc-gap)}
 	.jluxe-cats-grid>li{margin:0;padding:0;min-width:0}
+	@media(max-width:767.98px){.jluxe-cats-grid--odd-count>li:first-child{grid-column:1/-1}}
 	.jluxe-cats-card{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;height:100%;padding:16px;border-radius:var(--jc-card-r);background:var(--jc-card-bg);color:#1f2937;text-decoration:none;transition:box-shadow .2s ease,transform .2s ease}
 	.jluxe-cats-card:focus-visible{outline:2px solid hsl(var(--primary,292.05 81.37% 40%));outline-offset:2px}
 	.jluxe-cats-card__media{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:var(--jc-img);height:var(--jc-img);border-radius:var(--jc-img-r);overflow:hidden}
@@ -827,7 +828,7 @@ function jluxe_render_categories_browser( array $cfg, array $rows, array $childr
 		$html .= '</div></div>';
 	} else {
 		$html .= '<div class="jc-browser jc-browser--stack' . ( $active ? ' is-drilled' : '' ) . '" style="' . esc_attr( jluxe_categories_style_attr( $data['style'] ) ) . '">';
-		$html .= '<ul class="jluxe-cats-grid jluxe-cats-grid--' . esc_attr( $data['gridLayout'] ) . '" style="' . esc_attr( jluxe_categories_style_attr( $data['gridStyle'] ) ) . '" role="list"' . ( $active ? ' hidden' : '' ) . '>';
+		$html .= '<ul class="jluxe-cats-grid jluxe-cats-grid--' . esc_attr( $data['gridLayout'] ) . ( count( $data['parents'] ) % 2 ? ' jluxe-cats-grid--odd-count' : '' ) . '" style="' . esc_attr( jluxe_categories_style_attr( $data['gridStyle'] ) ) . '" role="list"' . ( $active ? ' hidden' : '' ) . '>';
 		foreach ( $data['parents'] as $i => $parent ) {
 			$html .= '<li>' . jluxe_categories_browser_parent_open( $data, $parent, 'jluxe-cats-card' )
 				. jluxe_categories_browser_media( $parent, 'jluxe-cats-card__media', (int) $data['gridSize'], $i < 6, 'jluxe-cats-card__icon' )

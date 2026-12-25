@@ -11,7 +11,7 @@ import { S as CartIcon } from "../icons/shopping-cart.js";
 import { useDialog } from "../lib/use-dialog.js";
 
 const h = React.createElement;
-const DEFAULT_ASSISTANT_ACCENT = "#a313b9";
+const DEFAULT_ASSISTANT_ACCENT = "";
 const MessageIcon = createIcon("MessageCircle", [
   ["path", { d: "M7.9 20A9 9 0 1 0 4 16.1L2 22Z", key: "message" }],
 ]);
@@ -167,7 +167,7 @@ function iconMark(key, contact, nodeKey) {
   const src = icons[key] || "";
   return h(
     "span",
-    { key: nodeKey, className: "jluxe-ai-contact-icon", style: { "--jluxe-ai-brand": BRAND_COLORS[key] || "var(--aia-primary, #a313b9)" } },
+    { key: nodeKey, className: "jluxe-ai-contact-icon", style: { "--jluxe-ai-brand": BRAND_COLORS[key] || "var(--aia-primary, hsl(var(--primary)))" } },
     src
       ? h("img", {
           key: "icon-image",

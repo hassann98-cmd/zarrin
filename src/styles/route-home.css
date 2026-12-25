@@ -579,3 +579,8 @@ body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-item:hover .jluxe-c
 
 body.jluxe-landing-builder-page #primary{width:100%;max-width:none;margin:0;padding:0}
 body.jluxe-landing-builder-page #primary>article{width:100%;max-width:none;margin:0;padding:0}
+
+/* Leave a small visible edge of the next card so horizontal rails advertise scrolling. */
+@media (max-width: 767.98px) {
+  .jluxe-home-section [data-jluxe-scroller] { padding-inline-end: clamp(1rem, 5vw, 1.5rem); scroll-padding-inline-end: clamp(1rem, 5vw, 1.5rem); }
+}

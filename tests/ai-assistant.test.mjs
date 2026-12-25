@@ -249,7 +249,7 @@ test("R96 mobile launcher stays visible and the in-chat support form wins over a
   assert.ok(mount.querySelector(".jluxe-ai-launcher-mark svg"), "without a selected image, the existing assistant glyph remains the launcher content");
   assert.equal(mount.querySelector(".jluxe-ai-launcher").classList.contains("jluxe-ai-launcher--custom-image"), false, "the product guide chip does not enter the circular custom-image mode");
   assert.equal(mount.querySelector(".jluxe-ai-launcher").style.background, "hsl(var(--primary))", "without a selected image, the launcher follows the shared primary theme color");
-  assert.equal(mount.querySelector(".jluxe-ai-root").style.getPropertyValue("--aia-primary"), "#a313b9", "the assistant uses the shared Royal Orchid default when no admin color is configured");
+  assert.equal(mount.querySelector(".jluxe-ai-root").style.getPropertyValue("--aia-primary"), "", "the assistant leaves its accent unset so the active theme primary token supplies the color");
   assert.equal(mount.querySelector(".jluxe-ai-root").style.zIndex, "90", "the closed launcher keeps its established base layer");
   assert.equal(mount.querySelector(".jluxe-ai-launcher-label"), null);
   assert.equal(mount.querySelector(".jluxe-ai-root").style.bottom, "178px", "the product launcher clears the measured price-and-add bar with its menu capsule clear");

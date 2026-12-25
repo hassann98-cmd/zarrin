@@ -9479,3 +9479,12 @@ body:not(.jluxe-design-neumorphism) .jluxe-recent-card:hover{background:hsl(var(
 /* R137 live header color contract: navigation surface spans the viewport, while controls inherit text color. */
 #masthead>.hidden{background-color:var(--jluxe-header-nav-background,transparent)}
 #masthead[style*="--jluxe-header-text"] .jluxe-header-row :is(a,button,span,svg):not(.bg-primary):not(.bg-primary *){color:var(--jluxe-header-text)!important}
+
+/* Server-rendered footer links remain a tidy grid before the Footer island hydrates. */
+#jluxe-footer-root .jluxe-footer-ssr-columns { display: contents; }
+
+/* Product-card color swatches remain circular at every breakpoint. */
+.jluxe-product-card-swatches [role="img"] { border-radius: 50%; }
+
+.jluxe-footer-contact-social-grid > :nth-child(5):last-child { grid-column: 1 / -1; }
+.jluxe-footer-contact-dialog-title, .jluxe-footer-support-title { text-wrap: balance; }

@@ -81,7 +81,7 @@
   min-height: 72px;
   overflow: visible;
   border-bottom: 1px solid rgb(255 255 255 / 14%);
-  background: linear-gradient(132deg, var(--aia-primary, hsl(var(--primary))), color-mix(in srgb, var(--aia-primary, var(--jluxe-primary, var(--color-royal-orchid-600))) 76%, var(--jluxe-primary-active, var(--color-royal-orchid-800))));
+  background: linear-gradient(132deg, var(--aia-primary, hsl(var(--primary))), color-mix(in srgb, var(--aia-primary, hsl(var(--primary))) 76%, var(--jluxe-primary-active, hsl(var(--primary)))));
   isolation: isolate;
 }
 .jluxe-ai-header::after {
@@ -103,10 +103,10 @@
   height: 44px;
   flex: 0 0 44px;
   place-items: center;
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 38%);
+  overflow: visible;
+  border: 1px solid rgb(255 255 255 / 65%);
   border-radius: 50%;
-  background: rgb(255 255 255 / 15%);
+  background: #fff;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 3px 10px rgb(0 0 0 / 12%);
 }
 .jluxe-ai-identity {
@@ -139,8 +139,8 @@
   height: 7px;
   flex: 0 0 7px;
   border-radius: 50%;
-  background: var(--jluxe-primary-soft, var(--color-royal-orchid-50));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--jluxe-primary-soft, var(--color-royal-orchid-50)) 16%, transparent);
+  background: hsl(var(--primary) / .08);
+  box-shadow: 0 0 0 3px color-mix(in srgb, hsl(var(--primary) / .08) 16%, transparent);
 }
 .jluxe-ai-header-action {
   flex: 0 0 auto;
@@ -273,7 +273,7 @@
 .jluxe-ai-buy-btn {
   padding: .52rem .9rem;
   border: 1px solid transparent;
-  background: linear-gradient(135deg, var(--aia-primary, hsl(var(--primary))), color-mix(in srgb, var(--aia-primary, var(--jluxe-primary, var(--color-royal-orchid-600))) 75%, var(--jluxe-primary-active, var(--color-royal-orchid-800))));
+  background: linear-gradient(135deg, var(--aia-primary, hsl(var(--primary))), color-mix(in srgb, var(--aia-primary, hsl(var(--primary))) 75%, var(--jluxe-primary-active, hsl(var(--primary)))));
   color: hsl(var(--primary-foreground));
   font-weight: 700;
   box-shadow: 0 7px 16px color-mix(in srgb, var(--aia-primary, hsl(var(--primary))) 22%, transparent);
@@ -312,8 +312,8 @@
   place-items: center;
   overflow: hidden;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--jluxe-ai-brand, var(--aia-primary, var(--jluxe-primary, var(--color-royal-orchid-600)))) 13%, white);
-  color: var(--jluxe-ai-brand, var(--aia-primary, var(--jluxe-primary, var(--color-royal-orchid-600))));
+  background: color-mix(in srgb, var(--jluxe-ai-brand, var(--aia-primary, hsl(var(--primary)))) 13%, white);
+  color: var(--jluxe-ai-brand, var(--aia-primary, hsl(var(--primary))));
 }
 .jluxe-ai-contact-icon img {
   position: absolute;
@@ -544,7 +544,7 @@
   place-items: center;
   border: 1px solid color-mix(in srgb, var(--aia-primary, hsl(var(--primary))) 75%, transparent);
   border-radius: 15px;
-  background: linear-gradient(145deg, var(--aia-primary, hsl(var(--primary))), color-mix(in srgb, var(--aia-primary, var(--jluxe-primary, var(--color-royal-orchid-600))) 75%, var(--jluxe-primary-active, var(--color-royal-orchid-800))));
+  background: linear-gradient(145deg, var(--aia-primary, hsl(var(--primary))), color-mix(in srgb, var(--aia-primary, hsl(var(--primary))) 75%, var(--jluxe-primary-active, hsl(var(--primary)))));
   color: hsl(var(--primary-foreground));
   box-shadow: 0 6px 14px color-mix(in srgb, var(--aia-primary, hsl(var(--primary))) 22%, transparent);
   cursor: pointer;
@@ -670,7 +670,7 @@
   place-items: center;
   border: 1px solid rgb(255 255 255 / 28%);
   border-radius: 50%;
-  background: rgb(255 255 255 / 15%);
+  background: #fff;
   color: #fff;
   cursor: pointer;
   transition: background-color .16s ease, transform .16s ease;
@@ -790,3 +790,7 @@
 .jluxe-ai-order-timeline li.is-active{color:hsl(var(--foreground));font-weight:800}
 .jluxe-ai-order-card .jluxe-copy-tracking{min-height:30px;padding:3px 10px;border:1px solid hsl(var(--border-strong));border-radius:8px;background:hsl(var(--surface));color:hsl(var(--foreground));font-size:11px;font-weight:700;cursor:pointer}
 .jluxe-ai-order-card-tracking a{color:hsl(var(--primary));font-size:11px;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+
+/* Brand/avatar clarity: retain the entire white logo inside its round mask. */
+.jluxe-ai-avatar { background: #fff; overflow: visible; }
+.jluxe-ai-avatar img, .jluxe-ai-avatar svg { max-width: 100%; max-height: 100%; object-fit: contain; }

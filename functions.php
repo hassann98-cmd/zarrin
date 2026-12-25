@@ -633,11 +633,11 @@ add_filter( 'script_loader_tag', 'jluxe_module_script_attrs', 10, 2 );
 
 /** Keep only the purchase-critical script chain out of optimizer delay/combine rewrites. */
 function jluxe_protect_purchase_script_optimization( $tag, $handle ) {
-	$purchase_handles = array( 'jluxe-woocommerce', 'jluxe-woocommerce-product', 'jluxe-woocommerce-cart-checkout', 'jluxe-pending-order-recovery', 'jluxe-pending-order-notice', 'wc-add-to-cart', 'wc-add-to-cart-variation', 'wc-cart' );
+	$purchase_handles = array( 'jluxe-main', 'jluxe-woocommerce', 'jluxe-woocommerce-product', 'jluxe-woocommerce-cart-checkout', 'jluxe-pending-order-recovery', 'jluxe-pending-order-notice', 'wc-add-to-cart', 'wc-add-to-cart-variation', 'wc-cart' );
 	if ( ! in_array( $handle, $purchase_handles, true ) || false !== strpos( $tag, 'data-no-optimize' ) ) {
 		return $tag;
 	}
-	return preg_replace( '/<script\\b/i', '<script data-no-optimize="1"', $tag, 1 );
+	return preg_replace( '/<script\\b/i', '<script data-no-optimize="1" data-litespeed-no-optimize="1"', $tag, 1 );
 }
 add_filter( 'script_loader_tag', 'jluxe_protect_purchase_script_optimization', 20, 2 );
 
