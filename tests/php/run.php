@@ -1143,7 +1143,7 @@ check(
 	'R110 homepage blog stays a desktop grid and becomes a swipeable RTL mobile row with a next-card peek and subtle fixed-edge blur'
 );
 $recommended_panels_source = theme_test_php_source( 'homepage' );
-$recommended_panels_css = (string) file_get_contents( ABSPATH . 'src/styles/storefront.css' );
+$recommended_panels_css = (string) file_get_contents( ABSPATH . 'src/styles/storefront.css' ) . (string) file_get_contents( ABSPATH . 'assets/css/woocommerce-ui.css' );
 $recommended_panels_start = strpos( $recommended_panels_source, 'function jluxe_render_homepage_recommended_panels(' );
 $recommended_panels_end = false !== $recommended_panels_start ? strpos( $recommended_panels_source, 'function jluxe_render_homepage_recommended_card(', $recommended_panels_start ) : false;
 $recommended_panels_renderer = ( false !== $recommended_panels_start && false !== $recommended_panels_end ) ? substr( $recommended_panels_source, $recommended_panels_start, $recommended_panels_end - $recommended_panels_start ) : '';
@@ -1166,8 +1166,8 @@ check(
 	false !== strpos( $recommended_panels_css, '.jluxe-recommended-panels-scroller > .jluxe-home-panel' ) &&
 	false !== strpos( $recommended_panels_css, '.jluxe-recommended-panels-frame--multiple::before' ) &&
 	false !== strpos( $recommended_panels_css, 'linear-gradient(90deg, rgba(15, 23, 42, .16)' ) &&
-	false !== strpos( $recommended_panels_css, 'flex: 0 0 100%;' ) &&
-	false !== strpos( $recommended_panels_css, 'width: 100%;' ),
+	false !== strpos( $recommended_panels_css, 'flex: 0 0 calc(100% - 22px);' ) &&
+	false !== strpos( $recommended_panels_css, 'width: calc(100% - 22px);' ),
 	'R187 the category heading itself is a descriptive link with a decorative arrow, replacing generic long CTA text and preserving the mobile panel preview'
 );
 $recommended_card_start = strpos( $recommended_panels_source, 'function jluxe_render_homepage_recommended_card(' );

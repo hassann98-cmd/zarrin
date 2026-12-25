@@ -1,0 +1,34 @@
+/* Storefront WooCommerce UI enhancements not needed by lean content-only pages. */
+.jluxe-variant-modal-info { min-width: 0; flex: 1 1 auto; }
+/* Compact circular variation swatches and a live price slot in the quick picker. */
+.jluxe-variant-modal [data-jluxe-variation-swatches] [data-jluxe-swatch-type] {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+}
+.jluxe-variant-modal [data-jluxe-variation-swatches] [data-jluxe-swatch-type] > span:first-child {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+.jluxe-variant-modal-price {
+  flex: 0 0 100%;
+  margin: .4rem 0 0;
+  color: hsl(var(--primary));
+  font-weight: 700;
+}
+.jluxe-variant-modal-price:empty { display: none; }
+
+
+/* Reserve a small phone-width peek of the next suggested panel. */
+@media (max-width: 639px) {
+  .jluxe-recommended-panels-scroller { scroll-padding-inline: 12px; }
+  .jluxe-recommended-panels-scroller > .jluxe-home-panel {
+    flex: 0 0 calc(100% - 22px);
+    width: calc(100% - 22px);
+  }
+}

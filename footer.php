@@ -16,6 +16,12 @@
 		$jluxe_footer_bg      = jluxe_footer_background_style();
 		$jluxe_footer_variant = 'premium' === jluxe_get_setting( 'footer.variant', 'current' ) ? 'premium' : 'current';
 		?>
+	<style id="jluxe-footer-ssr-layout">
+		#jluxe-footer-root .jluxe-footer-ssr-columns{display:contents!important}
+		#jluxe-footer-root .jluxe-footer-ssr-columns>.jluxe-footer-link-column{min-width:0}
+		@media(min-width:640px){#jluxe-footer-root .jluxe-footer-content-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+		@media(min-width:1024px){#jluxe-footer-root .jluxe-footer-content-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+	</style>
 	<footer id="jluxe-footer-root" class="flow-root" data-jluxe-footer data-jluxe-footer-variant="<?php echo esc_attr( $jluxe_footer_variant ); ?>"<?php echo '' !== $jluxe_footer_bg ? ' style="' . esc_attr( $jluxe_footer_bg ) . '"' : ''; ?>>
 		<div class="jluxe-footer-content-wrap mx-auto mt-4 mb-24 w-full max-w-[1320px] px-3 md:px-4 md:mb-6">
 			<div class="jluxe-footer-shell overflow-hidden rounded-2xl border border-border bg-muted/40">

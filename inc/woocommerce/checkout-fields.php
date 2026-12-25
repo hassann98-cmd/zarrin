@@ -1712,6 +1712,15 @@ function jluxe_enqueue_woocommerce_assets(): void {
 		$jluxe_wc_js_path = $jluxe_wc_min_path;
 		$jluxe_wc_js_url  = JLUXE_ASSET_URI . '/woocommerce.min.js';
 	}
+	$jluxe_wc_ui_css = JLUXE_THEME_DIR . '/assets/css/woocommerce-ui.css';
+	if ( is_file( $jluxe_wc_ui_css ) ) {
+		wp_enqueue_style(
+			'jluxe-woocommerce-ui',
+			JLUXE_THEME_URI . '/assets/css/woocommerce-ui.css',
+			array( 'jluxe-main' ),
+			(string) filemtime( $jluxe_wc_ui_css )
+		);
+	}
 	$jluxe_wc_dependencies = array( 'jquery', 'jluxe-storefront-utils' );
 	if ( function_exists( 'jluxe_soft_navigation_kind' ) && 'catalog' === jluxe_soft_navigation_kind() ) {
 		// The archive helper must execute before filter/sort listeners bind.

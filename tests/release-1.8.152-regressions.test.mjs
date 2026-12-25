@@ -4,11 +4,11 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
-const [checkoutFields, checkoutTemplate, shippingTemplate, checkoutJs, checkoutCss, checkoutLoginCss, storefrontCss, cartUx, wooJs, categories, aiCss, aiJs, productTemplate, productCss, footerJs, settings, style, pkg, lock] = await Promise.all([
+const [checkoutFields, checkoutTemplate, shippingTemplate, checkoutJs, checkoutCss, checkoutLoginCss, storefrontCss, cartUx, wooJs, categories, aiCss, aiJs, productTemplate, productCss, footerJs, wooUiCss, footerTemplate, settings, style, pkg, lock] = await Promise.all([
   read("inc/woocommerce/checkout-fields.php"), read("woocommerce/checkout/form-checkout.php"), read("woocommerce/cart/cart-shipping.php"),
   read("assets/js/checkout-login.js"), read("src/styles/route-cart-checkout.css"), read("assets/css/checkout-login.css"), read("src/styles/storefront.css"),
   read("inc/cart-ux.php"), read("assets/js/woocommerce.js"), read("inc/categories-page.php"), read("src/styles/ai-assistant.css"), read("src/islands/AiAssistant.js"),
-  read("woocommerce/content-single-product-reference.php"), read("src/styles/route-product.css"), read("src/islands/Footer.js"), read("inc/theme-settings.php"), read("style.css"), read("package.json"), read("package-lock.json"),
+  read("woocommerce/content-single-product-reference.php"), read("src/styles/route-product.css"), read("src/islands/Footer.js"), read("assets/css/woocommerce-ui.css"), read("footer.php"), read("inc/theme-settings.php"), read("style.css"), read("package.json"), read("package-lock.json"),
 ]);
 
 test("R152 postcode messaging identifies postal delivery as recommended and optional", () => {
@@ -28,12 +28,13 @@ test("R152 checkout disclosure preserves optional wording and healthy controls u
 });
 
 test("R152 suggested rails show a true peek and variation picker has live server and selected prices", async () => {
-  assert.match(storefrontCss, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex: 0 0 calc\(100% - 22px\)/);
+  assert.match(wooUiCss, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex: 0 0 calc\(100% - 22px\)/);
   assert.match(cartUx, /'priceHtml'\s*=> \$product->get_price_html\(\)/);
   assert.match(wooJs, /data\.priceHtml/);
+  assert.match(await read("inc/woocommerce/checkout-fields.php"), /wp_enqueue_style\([\s\S]*?jluxe-woocommerce-ui/);
   assert.match(wooJs, /found_variation\.jluxeModalPrice/);
   assert.match(wooJs, /variation\.price_html/);
-  assert.match(storefrontCss, /\[data-jluxe-swatch-type\][\s\S]*?aspect-ratio: 1 \/ 1;[\s\S]*?border-radius: 50%/);
+  assert.match(wooUiCss, /\[data-jluxe-swatch-type\][\s\S]*?aspect-ratio: 1 \/ 1;[\s\S]*?border-radius: 50%/);
   const swatches = await read("inc/woocommerce/product-single.php");
   assert.match(swatches, /data-jluxe-swatch-type="color"/);
   assert.match(swatches, /data-jluxe-swatch-type="image"/);
@@ -63,7 +64,8 @@ test("R152 product FAQ is RTL, mobile option arrows and unavailable icon overrid
 });
 
 test("R152 footer SSR columns have responsive grid CSS and all odd social tails span", () => {
-  assert.match(storefrontCss, /jluxe-footer-ssr-columns > \.jluxe-footer-link-column/);
+  assert.match(footerTemplate, /jluxe-footer-ssr-columns\{display:contents!important\}/);
+  assert.match(footerTemplate, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(footerJs, /dialogSocials\.length % 2 === 1 && index === dialogSocials\.length - 1/);
 });
 

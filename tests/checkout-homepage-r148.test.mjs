@@ -11,6 +11,7 @@ const checkoutTemplate = read("woocommerce/checkout/form-checkout.php");
 const shippingTemplate = read("woocommerce/cart/cart-shipping.php");
 const route = read("src/styles/route-cart-checkout.css");
 const storefront = read("src/styles/storefront.css");
+const wooUi = read("assets/css/woocommerce-ui.css");
 const homeCatalog = read("inc/homepage/sections-catalog.php");
 const homeProducts = read("inc/homepage/sections-products.php");
 const homeMedia = read("inc/homepage/sections-media.php");
@@ -63,8 +64,8 @@ test("R148 mobile homepage cards and brand strip use balanced, readable layouts"
   assert.match(homeProducts, /mt-2 flex flex-col items-end gap-0\.5 text-foreground/);
   assert.match(homeProducts, /jluxe-recommended-card-meta mt-2 flex flex-wrap items-center justify-between gap-1/);
   assert.match(homeProducts, /jluxe-recommended-card-price-row flex flex-wrap items-center justify-between gap-1/);
-  assert.match(storefront, /\.jluxe-recommended-panels-scroller\s*\{\s*scroll-padding-inline: 12px;/);
-  assert.match(storefront, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex: 0 0 calc\(100% - 22px\);\s*width: calc\(100% - 22px\);/);
+  assert.match(wooUi, /\.jluxe-recommended-panels-scroller\s*\{\s*scroll-padding-inline: 12px;/);
+  assert.match(wooUi, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex: 0 0 calc\(100% - 22px\);\s*width: calc\(100% - 22px\);/);
   assert.match(homeMedia, /padding-inline-end:14px;border-inline-end:1px solid hsl\(var\(--border\)\)/);
   assert.match(homeMedia, /height:30px!important;min-width:56px;max-width:96px!important;max-height:30px!important;aspect-ratio:auto!important;object-fit:contain!important/);
 });
