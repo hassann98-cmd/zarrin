@@ -271,7 +271,7 @@
 }
 
 #masthead #jluxe-header-categories-menu[data-panel-effect="scale"] .jluxe-header-categories-panel {
-  transform: scale(0.97);
+  transform: scale(.97);
 }
 
 #masthead #jluxe-header-categories-menu[data-panel-effect="zoom"] .jluxe-header-categories-panel {
