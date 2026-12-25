@@ -327,12 +327,13 @@
 		tr.dataset.productId = id;
 
 		var productCell = node("td", "jluxe-pm-product-cell");
+		var productCellInner = node("div", "jluxe-pm-product-cell-inner");
 		var selectCb = node("input", "jluxe-pm-row-select");
 		selectCb.type = "checkbox";
 		selectCb.dataset.pmSelectRow = id;
 		selectCb.checked = !!state.selectedIds[id];
 		selectCb.setAttribute("aria-label", "انتخاب " + (product.name || "محصول"));
-		productCell.appendChild(selectCb);
+		productCellInner.appendChild(selectCb);
 		var image = node("span", "jluxe-pm-thumb");
 		if (product.image) {
 			var img = node("img");
@@ -343,7 +344,7 @@
 		} else {
 			image.appendChild(node("span", "dashicons dashicons-format-image", ""));
 		}
-		productCell.appendChild(image);
+		productCellInner.appendChild(image);
 		var identity = node("div", "jluxe-pm-identity");
 		var nameButton = node("button", "jluxe-pm-product-name", product.name || "(بدون نام)");
 		nameButton.type = "button";
@@ -369,7 +370,8 @@
 			defaults.dataset.pmDefaultSummary = id;
 			identity.appendChild(defaults);
 		}
-		productCell.appendChild(identity);
+		productCellInner.appendChild(identity);
+		productCell.appendChild(productCellInner);
 		tr.appendChild(productCell);
 
 		tr.appendChild(makePriceCell(product, "regularPrice", "قیمت عادی"));
@@ -471,6 +473,8 @@
 
 	function makeStockCell(product) {
 		var cell = labelCell(node("td", "jluxe-pm-stock-cell"), "موجودی");
+		var stockInner = node("div", "jluxe-pm-stock-cell-inner");
+		cell.appendChild(stockInner);
 		var id = String(product.id);
 		var manageLabel = node("label", "jluxe-pm-manage-stock");
 		var manage = node("input");
@@ -481,7 +485,7 @@
 		manage.setAttribute("aria-label", "مدیریت موجودیِ " + (product.name || "محصول"));
 		manageLabel.appendChild(manage);
 		manageLabel.appendChild(node("span", "", "مدیریت"));
-		cell.appendChild(manageLabel);
+		stockInner.appendChild(manageLabel);
 
 		var quantity = node("input", "jluxe-pm-inline-input jluxe-pm-stock-quantity");
 		quantity.type = "text";
@@ -495,17 +499,17 @@
 		quantity.dataset.pmInlineField = "stockQuantity";
 		quantity.dataset.productId = id;
 		quantity.setAttribute("aria-label", "تعداد موجودیِ " + (product.name || "محصول"));
-		cell.appendChild(quantity);
+		stockInner.appendChild(quantity);
 
 		if (product.type === "simple") {
 			var select = stockStatusSelect(product.stockStatus, "stockStatus", id, "وضعیت موجودیِ " + (product.name || "محصول"));
 			select.hidden = !!product.manageStock;
-			cell.appendChild(select);
+			stockInner.appendChild(select);
 		}
 		var pill = stockPill(product.stockStatus, product.type === "variable" && !product.manageStock ? "موجودی بر پایهٔ تنوع‌ها" : stockLabel(product.stockStatus));
 		pill.dataset.pmStockPill = id;
 		pill.hidden = product.type === "simple" && !product.manageStock;
-		cell.appendChild(pill);
+		stockInner.appendChild(pill);
 		return cell;
 	}
 
@@ -915,6 +919,7 @@
 		row.dataset.parentId = String(parentId);
 
 		var attributesCell = labelCell(node("td", "jluxe-pm-variation-attributes-cell"), "ویژگی و تصویر");
+		var attributesInner = node("div", "jluxe-pm-variation-attributes-inner");
 		var attributeFields = node("div", "jluxe-pm-attribute-selects");
 		if (!definitions.length) attributeFields.appendChild(node("span", "jluxe-pm-muted", "بدون ویژگی"));
 		definitions.forEach(function (attribute) {
@@ -981,8 +986,9 @@
 		imageIdInput.dataset.parentId = String(parentId);
 		imagePicker.appendChild(imageActions);
 		imagePicker.appendChild(imageIdInput);
-		attributesCell.appendChild(attributeFields);
-		attributesCell.appendChild(imagePicker);
+		attributesInner.appendChild(attributeFields);
+		attributesInner.appendChild(imagePicker);
+		attributesCell.appendChild(attributesInner);
 		row.appendChild(attributesCell);
 
 		row.appendChild(variationPriceCell(parentId, variation.id, "regularPrice", current.regularPrice, "قیمت عادی"));

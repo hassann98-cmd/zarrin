@@ -53,8 +53,8 @@ test('R157 surface, radius, divider fallbacks and style-effect selectors are in 
 test('R158 release metadata is aligned', () => {
   const pkg = JSON.parse(read('../package.json'));
   const lock = JSON.parse(read('../package-lock.json'));
-  assert.equal(pkg.version, '1.8.160');
-  assert.equal(lock.version, '1.8.160');
-  assert.equal(lock.packages[''].version, '1.8.160');
-  assert.match(read('../style.css'), /Version: 1\.8\.160/);
+  assert.equal(pkg.version, '1.8.161');
+  assert.equal(lock.version, '1.8.161');
+  assert.equal(lock.packages[''].version, '1.8.161');
+  assert.match(read('../style.css'), /Version: 1\.8\.161/);
 });
