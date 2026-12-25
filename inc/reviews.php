@@ -2,6 +2,33 @@
 /** Review criteria UI and bounded asynchronous aggregates. */
 defined( 'ABSPATH' ) || exit;
 
+/** Use a Persian day-month-year label for comment dates when the site uses the English F j, Y format. */
+function jluxe_localize_comment_display_date( string $display, string $format, $comment ): string {
+	if ( 'F j, Y' !== ( '' === $format ? (string) get_option( 'date_format', '' ) : $format ) || ! is_object( $comment ) || empty( $comment->comment_date ) ) { return $display; }
+	$timestamp = strtotime( (string) $comment->comment_date );
+	if ( ! $timestamp ) { return $display; }
+
+	$date = function_exists( 'date_i18n' ) ? date_i18n( 'j F Y', $timestamp ) : date( 'j F Y', $timestamp );
+	$digits_to_ascii = static function ( string $value ): string {
+		return strtr( $value, array( '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9', '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9' ) );
+	};
+	$extract_year = static function ( string $value ) use ( $digits_to_ascii ): ?int {
+		if ( ! preg_match( '/([0-9۰-۹٠-٩]{3,4})\s*$/u', trim( $value ), $matches ) ) {
+			return null;
+		}
+		return (int) $digits_to_ascii( $matches[1] );
+	};
+
+	// A Gregorian-only date_i18n implementation must not replace a Jalali year already supplied by another date filter.
+	if ( ( $extract_year( $date ) ?? 0 ) >= 1900 && ( $extract_year( $display ) ?? 1600 ) < 1600 && preg_match( '/^(.+?)\s+([0-9۰-۹٠-٩]{1,2})\s*[,،]\s*([0-9۰-۹٠-٩]{3,4})\s*$/u', trim( $display ), $matches ) ) {
+		$date = $matches[2] . ' ' . $matches[1] . ' ' . $matches[3];
+	}
+
+	return function_exists( 'jluxe_fa_digits' ) ? jluxe_fa_digits( $date ) : $date;
+}
+add_filter( 'get_comment_date', 'jluxe_localize_comment_display_date', 10, 3 );
+
+
 function jluxe_product_reviews_available( int $product_id ): bool {
 	return function_exists( 'wc_get_product' )
 		&& ( ! function_exists( 'wc_reviews_enabled' ) || wc_reviews_enabled() )

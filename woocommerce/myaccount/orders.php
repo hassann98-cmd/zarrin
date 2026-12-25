@@ -29,8 +29,11 @@ do_action( 'woocommerce_before_account_orders', $has_orders );
 				? jluxe_gregorian_timestamp_to_jalali_string( $date_created->getTimestamp(), 'Y/m/d' )
 				: ( $date_created ? wc_format_datetime( $date_created ) : '' );
 			$status_color  = in_array( $status, array( 'cancelled', 'failed', 'refunded' ), true )
-				? 'text-error'
-				: ( in_array( $status, array( 'completed' ), true ) ? 'text-success' : 'text-primary' );
+				? 'text-text-secondary'
+				: ( 'completed' === $status ? 'text-success' : 'text-primary' );
+			$status_icon_background = in_array( $status, array( 'cancelled', 'failed', 'refunded' ), true )
+				? 'bg-muted'
+				: ( 'completed' === $status ? 'bg-success/10' : 'bg-primary/10' );
 			?>
 			<div class="rounded-2xl border border-border bg-surface">
 			<a
@@ -39,7 +42,7 @@ do_action( 'woocommerce_before_account_orders', $has_orders );
 				class="flex items-center justify-between gap-3 rounded-2xl p-4 transition-colors hover:border-primary/30"
 			>
 				<div class="flex min-w-0 items-center gap-3">
-					<span class="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 <?php echo esc_attr( $status_color ); ?>">
+					<span class="grid size-11 shrink-0 place-items-center rounded-xl <?php echo esc_attr( $status_icon_background . ' ' . $status_color ); ?>">
 						<svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 7.3 12 12l-8.5-4.7"/><path d="M12 22V12"/><path d="m20.5 7.3-8.4-4.6a1 1 0 0 0-1 0L3 7.3"/><path d="M3 7.3v9.4a1 1 0 0 0 .5.9l8 4.5a1 1 0 0 0 1 0l8-4.5a1 1 0 0 0 .5-.9V7.3"/></svg>
 					</span>
 					<div class="min-w-0">
@@ -56,7 +59,7 @@ do_action( 'woocommerce_before_account_orders', $has_orders );
 			$timeline = function_exists( 'jluxe_build_timeline_data' ) ? jluxe_build_timeline_data( $order ) : array();
 			$tracking = function_exists( 'jluxe_get_tracking_info' ) ? jluxe_get_tracking_info( $order ) : array();
 			?>
-			<?php if ( ! empty( $timeline['steps'] ) ) : ?>
+			<?php if ( ! empty( $timeline['steps'] ) && ! empty( $timeline['current_step'] ) && ! in_array( $status, array( 'cancelled', 'refunded' ), true ) ) : ?>
 				<div class="jluxe-account-order-progress" aria-label="روند سفارش">
 					<?php foreach ( $timeline['steps'] as $step ) : ?>
 						<span class="jluxe-account-order-progress__step <?php echo ! empty( $step['done'] ) ? 'is-done' : ( ! empty( $step['active'] ) ? 'is-active' : '' ); ?>"><i aria-hidden="true"></i><small><?php echo esc_html( $step['label'] ); ?></small></span>

@@ -16,8 +16,8 @@ test("location picker layer and hidden native Select2 controls stay above checko
   assert.match(woo, /row\.classList\.add\("jluxe-location-picker-row"\)/);
 });
 
-test("city picker copy distinguishes missing province from a selected province without a city", () => {
-  assert.match(woo, /hasProvinceValue\(\) \? "شهر را انتخاب کنید" : "ابتدا استان را انتخاب کنید"/);
+test("city picker keeps concise placeholder copy while remaining disabled until a province is chosen", () => {
+  assert.match(woo, /cityTrigger\.querySelector\("\[data-jluxe-location-value\]"\)\.textContent = cityOption && citySelect\.value && !isPrompt\(cityOption\) \? cityOption\.textContent\.trim\(\) : "انتخاب شهر";/);
   assert.match(woo, /cityTrigger\.disabled = \(citySelect\.disabled && !cityMapPending\(\)\) \|\| !hasProvinceValue\(\)/);
   assert.match(woo, /function isNumericProvince\(code\)\s*\{[^}]*\.test\(String\(code/);
   assert.match(woo, /function cityMapPending\(\)[\s\S]*!isNumericProvince\(currentState\)[\s\S]*!locationMapLoaded/);

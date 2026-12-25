@@ -87,8 +87,8 @@ test("article hero declares its container-aware sizes and variation code has one
   const start = woo.indexOf("function showVariationImage(variation)");
   const end = woo.indexOf("$form.on(\"found_variation.jluxeClassicGallery\"", start);
   const variationBlock = woo.slice(start, end);
-  const minifiedStart = minified.indexOf("data-srcset`,``),h(o,`data-sizes`,`95vw`");
-  const minifiedEnd = minified.indexOf("v()}}", minifiedStart);
+  const minifiedStart = minified.indexOf("data-src`,n)");
+  const minifiedEnd = minified.indexOf(",m()}}", minifiedStart);
   const minifiedVariation = minified.slice(minifiedStart, minifiedEnd);
   assert.match(single, /'sizes'\s*=>\s*'\(max-width: 1320px\) calc\(100vw - 24px\), 1288px'/);
   assert.equal((variationBlock.match(/modalImage\.hasAttribute\("src"\)/g) || []).length, 1);

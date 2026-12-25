@@ -229,7 +229,7 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 	$cols_m = max( 1, $cols_m );
 	?>
 	<section class="jluxe-home-section mx-auto max-w-[1320px] px-3 md:px-4 py-6">
-		<div class="<?php echo $highlight ? 'rounded-2xl p-3 sm:p-4' : ''; ?>" <?php echo $highlight ? 'style="background:linear-gradient(hsl(var(--primary)) 0%, hsl(var(--primary-hover)) 45%, hsl(var(--primary-active)) 100%)"' : ''; ?>>
+		<div class="jluxe-home-product-band<?php echo $highlight ? ' jluxe-home-product-band--highlight rounded-2xl p-3 sm:p-4' : ''; ?>">
 			<?php jluxe_render_homepage_section_header( (string) ( $section['title'] ?? '' ), $grid_view_all, (string) ( $section['title'] ?? 'محصولات' ), (string) ( $section['subtitle'] ?? '' ), $highlight ); ?>
 
 			<?php if ( $is_carousel ) : ?>
@@ -687,7 +687,7 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>{border:0!important;background:hsl(var(--muted)/.45)!important}
 			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>>*{border-color:transparent!important}
 		</style>
-		<div class="<?php echo esc_attr( $grid_class ); ?> grid grid-cols-<?php echo esc_attr( (string) $cols_m ); ?> overflow-hidden rounded-2xl border border-border bg-surface [&>*]:border-b [&>*]:border-border [&>*:last-child]:border-b-0">
+		<div class="jluxe-home-brick-grid <?php echo esc_attr( $grid_class ); ?> grid grid-cols-<?php echo esc_attr( (string) $cols_m ); ?> overflow-hidden rounded-2xl border border-border bg-surface [&>*]:border-b [&>*]:border-border [&>*:last-child]:border-b-0">
 			<?php foreach ( $products as $product ) : ?>
 				<?php jluxe_render_homepage_brick_card( $product ); ?>
 			<?php endforeach; ?>
@@ -741,13 +741,15 @@ function jluxe_render_homepage_brick_card( WC_Product $product ): void {
 			</div>
 			<h3 class="line-clamp-2 min-w-0 flex-1 pt-1 text-[12.5px] leading-5 text-text-secondary sm:text-[13px]"><?php echo esc_html( $product->get_name() ); ?></h3>
 		</div>
-		<div class="mt-2 flex items-center justify-end gap-1.5 text-foreground">
+		<div class="mt-2 flex flex-col items-end gap-0.5 text-foreground">
 			<?php if ( $has_price && $price > 0 ) : ?>
 				<?php if ( $has_discount ) : ?>
-					<del class="text-[11px] font-normal text-text-muted"><?php echo esc_html( jluxe_fa_digits( number_format( $regular_price, 0 ) ) ); ?></del>
+					<del class="text-[11px] leading-tight font-normal text-text-muted/85"><?php echo esc_html( jluxe_fa_digits( number_format( $regular_price, 0 ) ) ); ?></del>
 				<?php endif; ?>
-				<span class="text-[13px] font-bold"><?php echo esc_html( jluxe_fa_digits( number_format( (float) $price, 0 ) ) ); ?></span>
-				<?php echo jluxe_toman_display_icon_svg( 'shrink-0 text-text-muted', '16px', '13px' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				<span class="inline-flex items-center gap-1">
+					<span class="text-[13px] font-bold"><?php echo esc_html( jluxe_fa_digits( number_format( (float) $price, 0 ) ) ); ?></span>
+					<?php echo jluxe_toman_display_icon_svg( 'shrink-0 text-text-muted', '16px', '13px' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				</span>
 			<?php else : ?>
 				<span class="text-[11px] font-medium text-text-muted">تماس بگیرید</span>
 			<?php endif; ?>
@@ -845,7 +847,8 @@ function jluxe_render_homepage_recommended_panels( array $section ): void {
 				<?php foreach ( $panels as $panel ) :
 				$term_link   = get_term_link( $panel['term'] );
 				$button_link = ! empty( $panel['button_link'] ) ? $panel['button_link'] : ( is_wp_error( $term_link ) ? '' : $term_link );
-				$arrow_style = ! empty( $panel['button_color'] ) ? ' style="background-color:' . esc_attr( $panel['button_color'] ) . '"' : '';
+				$arrow_color = jluxe_sanitize_visual_builder_color( (string) ( $panel['button_color'] ?? '' ) );
+			$arrow_style = '' !== $arrow_color ? ' style="background-color:' . esc_attr( $arrow_color ) . '"' : '';
 				?>
 				<div class="jluxe-home-panel snap-start shrink-0 basis-full rounded-3xl border border-border bg-surface p-4 lg:basis-0 lg:flex-1">
 					<div class="mb-3">
@@ -993,12 +996,12 @@ function jluxe_render_homepage_recommended_card( WC_Product $product, bool $bord
 
 		<h3 class="line-clamp-1 text-right text-[12px] leading-6 text-text-secondary sm:text-[13px]"><?php echo esc_html( $product->get_name() ); ?></h3>
 
-		<div class="jluxe-recommended-card-meta mt-2 flex items-center justify-between">
+		<div class="jluxe-recommended-card-meta mt-2 flex flex-wrap items-center justify-between gap-1">
 			<?php if ( $average_rating > 0 ) : ?><div class="flex items-center gap-1" aria-label="<?php echo esc_attr( sprintf( 'امتیاز %s از ۵', number_format_i18n( $average_rating, 1 ) ) ); ?>">
 				<svg class="size-[15px] shrink-0 text-boom-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m7.625 6.4l2.8-3.625q.3-.4.713-.587T12 2t.863.188t.712.587l2.8 3.625l4.25 1.425q.65.2 1.025.738t.375 1.187q0 .3-.088.6t-.287.575l-2.75 3.9l.1 4.1q.025.875-.575 1.475t-1.4.6q-.05 0-.55-.075L12 19.675l-4.475 1.25q-.125.05-.275.063T6.975 21q-.8 0-1.4-.6T5 18.925l.1-4.125l-2.725-3.875q-.2-.275-.288-.575T2 9.75q0-.625.363-1.162t1.012-.763z"/></svg>
 				<span class="text-[13px] font-medium text-text-secondary"><?php echo esc_html( jluxe_fa_digits( number_format_i18n( $average_rating, 1 ) ) ); ?></span>
 			</div><?php else : ?><span aria-hidden="true"></span><?php endif; ?>
-			<div class="flex items-center gap-1 text-foreground">
+			<div class="jluxe-recommended-card-price-row flex flex-wrap items-center justify-between gap-1 text-foreground">
 				<?php if ( '' !== (string) $product->get_price() && (float) $price > 0 ) : ?>
 					<span class="jluxe-recommended-card-price text-[14px] font-bold sm:text-[15px]"><?php echo esc_html( jluxe_fa_digits( number_format( (float) $price, 0 ) ) ); ?></span>
 					<?php echo jluxe_toman_display_icon_svg( 'jluxe-recommended-card-currency shrink-0 text-text-muted', '18px', '15px' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>

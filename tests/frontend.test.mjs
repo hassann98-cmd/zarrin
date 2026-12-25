@@ -212,7 +212,7 @@ test("the production postal-rate helper accepts blank codes and flags only enter
   const invalid = check("12345");
   assert.equal(invalid.issue.invalid, true);
   assert.equal(invalid.addressStatus.hidden, false);
-  assert.equal(invalid.addressStatus.textContent, "کدپستی باید ۱۰ رقم باشد.");
+  assert.equal(invalid.addressStatus.textContent, "کد پستی باید ۱۰ رقم باشد.");
   assert.equal(invalid.addressStatus.scrolled, true);
 });
 

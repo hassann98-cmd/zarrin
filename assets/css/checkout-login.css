@@ -588,7 +588,9 @@ body.woocommerce-checkout .jluxe-checkout-postcode-toggle {
   cursor: pointer;
 }
 body.woocommerce-checkout .jluxe-checkout-optional-toggle:hover,
-body.woocommerce-checkout .jluxe-checkout-postcode-toggle:hover { color: hsl(var(--foreground)); text-decoration: underline; }
+body.woocommerce-checkout .jluxe-checkout-postcode-toggle:hover { color: hsl(var(--foreground)); text-decoration: none !important; }
+body.woocommerce-checkout .jluxe-checkout-optional-toggle,
+body.woocommerce-checkout .jluxe-checkout-postcode-toggle { text-decoration: none !important; }
 body.woocommerce-checkout .jluxe-checkout-optional-group[hidden],
 body.woocommerce-checkout #billing_postcode_field[hidden] { display: none !important; }
 body.woocommerce-checkout .jluxe-checkout-optional-group {
@@ -616,4 +618,13 @@ body.woocommerce-checkout #billing_address_1_field textarea { border: 1px solid 
   body.woocommerce-checkout form.checkout :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
     font-size: 16px !important;
   }
+}
+
+/* A valid checkout field gets a quiet, neutral focus ring; error states remain red. */
+body.woocommerce-checkout .jluxe-checkout-addresses__field input:focus:not([aria-invalid="true"]),
+body.woocommerce-checkout .jluxe-checkout-addresses__field textarea:focus:not([aria-invalid="true"]),
+body.woocommerce-checkout .jluxe-checkout-addresses__fields .form-row select:focus:not([aria-invalid="true"]),
+body.woocommerce-checkout .jluxe-checkout-addresses__field .select2-container--default.select2-container--focus .select2-selection--single:not([aria-invalid="true"]) {
+  border-color: hsl(var(--foreground) / .45);
+  box-shadow: 0 0 0 3px hsl(var(--foreground) / .07);
 }

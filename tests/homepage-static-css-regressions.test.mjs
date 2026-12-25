@@ -6,10 +6,11 @@ import path from "node:path";
 import test from "node:test";
 
 const root = process.cwd();
-const [php, storefrontCss, routeHomeCss] = await Promise.all([
+const [php, storefrontCss, routeHomeCss, wooUiCss] = await Promise.all([
   readHomepageSource(),
   Promise.resolve(readStorefrontCss()),
   fs.readFile(path.join(root, "src/styles/route-home.css"), "utf8"),
+  fs.readFile(path.join(root, "assets/css/woocommerce-ui.css"), "utf8"),
 ]);
 const manifest = JSON.parse(
   await fs.readFile(path.join(root, "assets/compiled/manifest.json"), "utf8"),
@@ -108,13 +109,13 @@ test("mobile homepage controls resist the global 44px button minimum without los
 
 test("mobile search, recommendations and product cards get narrow-screen-safe dimensions", () => {
   assert.match(storefrontCss, /\.jluxe-header-search-results--mobile\s*\{[^}]*position:\s*absolute;[^}]*inset-inline:\s*12px;[^}]*top:\s*calc\(100% \+ 6px\);[^}]*max-height:\s*min\(60dvh, calc\(100dvh - 140px\)\);/s);
-  assert.match(storefrontCss, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex-basis:\s*calc\(100% - 40px\);/);
+  assert.match(wooUiCss, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex:\s*0 0 calc\(100% - 22px\);\s*width:\s*calc\(100% - 22px\);/);
   assert.match(php, /\$panel_frame_class\s*=\s*\$has_multiple_panels \? ' jluxe-recommended-panels-frame--multiple'/);
   assert.match(storefrontCss, /\.jluxe-recommended-panels-frame--multiple::before\s*\{[^}]*left:\s*0;[^}]*width:\s*18px;[^}]*pointer-events:\s*none;[^}]*linear-gradient\(90deg/s);
   assert.ok(mainCss.includes(".jluxe-recommended-panels-frame--multiple:before") || mainCss.includes(".jluxe-recommended-panels-frame--multiple::before"));
   assert.match(storefrontCss, /\.jluxe-recommended-card-discount-badge\s*\{\s*inset-inline-start:\s*0;\s*inset-inline-end:\s*auto;/);
   assert.match(mainCss, /\.jluxe-recommended-card-discount-badge\{inset-inline:0 auto\}/);
-  assert.match(storefrontCss, /\.jluxe-recommended-card-meta\s*\{\s*flex-wrap:\s*wrap;\s*gap:\s*4px;/);
+  assert.match(storefrontCss, /\.jluxe-recommended-card-meta\s*\{\s*flex-wrap:\s*wrap;[\s\S]*?gap:\s*4px;/);
   assert.match(storefrontCss, /\.jluxe-recommended-card-price\s*\{\s*font-size:\s*13px/);
   assert.match(storefrontCss, /\.jluxe-recommended-card-currency\s*\{\s*width:\s*15px;\s*height:\s*12px/);
   assert.match(storefrontCss, /\.jluxe-product-card-price\s*\{\s*flex-direction:\s*column;\s*align-items:\s*flex-start;\s*gap:\s*1px;/);
@@ -123,7 +124,7 @@ test("mobile search, recommendations and product cards get narrow-screen-safe di
   assert.match(storefrontCss, /@media \(max-width: 639px\)\s*\{\s*\.woocommerce ul\.products li\.product a\.jluxe-product-card-cta,[\s\S]*?max-width:\s*40px;[\s\S]*?max-height:\s*40px;/);
   assert.match(mainCss, /\.jluxe-header-search-results--mobile\{[^}]*position:absolute/);
   assert.match(mainCss, /\.jluxe-product-card-current-price\{font-size:13px\}/);
-  assert.match(mainCss, /\.jluxe-recommended-panels-scroller\s*>\s*\.jluxe-home-panel\{\s*flex-basis:\s*calc\(100% - 40px\)/);
+  assert.match(wooUiCss, /\.jluxe-recommended-panels-scroller\s*>\s*\.jluxe-home-panel\s*\{\s*flex:\s*0 0 calc\(100% - 22px\);\s*width:\s*calc\(100% - 22px\)/);
 });
 
 test("homepage frame widths, transparent showcase images and trust icon alias stay correct", () => {
@@ -137,13 +138,13 @@ test("homepage frame widths, transparent showcase images and trust icon alias st
   assert.match(php, /\.jluxe-bvc-header\{align-items:stretch;flex-direction:column;gap:8px;padding:12px 12px 0\}/);
   assert.match(php, /\.jluxe-bvc-header h2\{display:block;max-width:68vw;font-size:13px\}/);
   assert.match(php, /\.jluxe-category-grid-ref-head\{padding:0 12px\}/);
-  assert.match(php, /\.jluxe-category-grid-ref-scroll\{gap:8px;padding:20px 12px 24px\}/);
+  assert.match(php, /\.jluxe-category-grid-ref-scroll\{[^}]*gap:var\(--jluxe-cat-mobile-item-gap,8px\)/);
   assert.match(php, /\.jluxe-brand-strip\{box-sizing:border-box;width:100%;max-width:min\(var\(--jluxe-container-max,1320px\),1462px\);margin:24px auto;padding-inline:16px/);
   assert.match(routeHomeCss, /\.jluxe-brand-strip-link:hover \.jluxe-brand-strip-logo img \{ opacity: 1; \}/);
   assert.doesNotMatch(routeHomeCss, /\.jluxe-brand-strip-link:hover \.jluxe-brand-strip-logo img \{[^}]*transform:/);
-  assert.match(php, /\.jluxe-category-grid-ref\{[^}]*width:100%;padding-inline:0/);
+  assert.match(php, /\.jluxe-category-grid-ref\{max-width:none;margin:20px auto;width:100%;padding:10px 12px/);
   assert.match(php, /\.jluxe-category-grid-ref-card\{[^}]*background:hsl\(var\(--surface\)\)/);
-  assert.match(php, /\.jluxe-category-grid-ref-image\{[^}]*background:#fff/);
+  assert.match(php, /\.jluxe-category-grid-ref-image\{[^}]*background:var\(--jluxe-cat-image-bg,transparent\)/);
   assert.match(php, /\.jluxe-category-showcase-image\{[^}]*background:transparent!important/);
   assert.match(php, /\$icon_alias = array\( 'badge-percent' => 'percent' \)/);
   assert.match(php, /\$icon_alias\[ \$icon_name \] \?\? \$icon_name/);

@@ -282,6 +282,9 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					jluxe_hb_field_select( $name, 'layout', 'چیدمان', $section['layout'] ?? 'grid', array( 'grid' => 'شبکه‌ای (ثابت)', 'carousel' => 'کاروسل (اسکرول افقی)' ) );
 					jluxe_hb_field_select( $name, 'category', 'فیلتر دسته (اختیاری)', $section['category'] ?? '', array( '' => 'همه دسته‌ها' ) + jluxe_hb_category_options() );
 					jluxe_hb_field_select( $name, 'style', 'استایل', $section['style'] ?? 'plain', array( 'plain' => 'ساده', 'highlight' => 'برجسته (پس‌زمینه‌ی رنگ اصلی، مثل «فروش ویژه»)' ) );
+					?>
+					<p class="description">حالت «برجسته» به‌طور پیش‌فرض از رنگ اصلی سایت استفاده می‌کند؛ از تب «استایل» می‌توانید رنگ یا گرادیان دلخواه را جایگزین کنید.</p>
+					<?php
 					jluxe_hb_field_select( $name, 'hide_out_of_stock', 'وضعیت موجودی در صفحهٔ اصلی', '1', array( '1' => 'فقط کالاهای موجود (الزامی در صفحهٔ اصلی)' ) );
 					jluxe_hb_field_number( $name, 'count', 'تعداد محصول', $section['count'] ?? 8, 2, 16 );
 					jluxe_hb_field_number( $name, 'columns_desktop', 'ستون دسکتاپ', $section['columns_desktop'] ?? 4, 2, 6 );
@@ -375,6 +378,10 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					jluxe_hb_field_text( $name, 'title', 'عنوان', $section['title'] ?? '' );
 					jluxe_render_category_view_all_fields( $name, $section );
 					jluxe_hb_field_select( $name, 'cards_alignment', 'تراز گروه کادرهای دسته‌بندی', $section['cards_alignment'] ?? 'center', array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) );
+					jluxe_hb_field_select( $name, 'card_frame_mode', 'کادر و پس‌زمینهٔ کارت هر دسته', $section['card_frame_mode'] ?? 'card', array( 'card' => 'کارت با کادر و پس‌زمینه', 'frameless' => 'بدون کادر و پس‌زمینه (فقط تصویر و عنوان)' ) );
+					jluxe_hb_field_checkbox( $name, 'show_section_border', 'نمایش کادر بیرونی بخش', ! empty( $section['show_section_border'] ) );
+					jluxe_hb_field_number( $name, 'item_gap', 'فاصلهٔ کارت‌ها در دسکتاپ (px)', $section['item_gap'] ?? 12, 0, 48, 1 );
+					jluxe_hb_field_number( $name, 'mobile_item_gap', 'فاصلهٔ کارت‌ها در موبایل (px)', $section['mobile_item_gap'] ?? 8, 0, 36, 1 );
 					jluxe_hb_field_select( $name, 'mobile_layout', 'چیدمان دسته‌ها در موبایل', $section['mobile_layout'] ?? 'row', array( 'row' => 'افقی با فلش‌های قبلی/بعدی', 'grid' => 'شبکه‌ای چندستونه' ) );
 										jluxe_hb_field_select( $name, 'mobile_columns', 'تعداد کادر در هر ردیف موبایل', $section['mobile_columns'] ?? 3, array( 2 => '۲ کادر', 3 => '۳ کادر', 4 => '۴ کادر', 5 => '۵ کادر', 6 => '۶ کادر' ) );
 					$default_icon = '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M10 6a4 4 0 1 0-8 0a4 4 0 0 0 8 0Zm0 12a4 4 0 1 0-8 0a4 4 0 0 0 8 0ZM22 6a4 4 0 1 0-8 0a4 4 0 0 0 8 0Zm0 12a4 4 0 1 0-8 0a4 4 0 0 0 8 0Z"></path></svg>';
@@ -392,6 +399,9 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					jluxe_hb_field_number( $name, 'image_size', 'اندازه تصویر (px)', $section['image_size'] ?? 80, 64, 140 );
 					jluxe_hb_field_select( $name, 'image_bg_mode', 'پس‌زمینه‌ی قاب تصویر', $section['image_bg_mode'] ?? 'transparent', array( 'color' => 'رنگ دلخواه', 'transparent' => 'شفاف' ) );
 					jluxe_hb_field_color( $name, 'image_bg_color', 'رنگ پس‌زمینه‌ی قاب تصویر', $section['image_bg_color'] ?? '#FFFFFF' );
+					jluxe_hb_field_color_alpha( $name, 'icon_color', 'رنگ آیکون عنوان', $section['icon_color'] ?? '#0F766E' );
+					jluxe_hb_field_color_alpha( $name, 'icon_bg_color', 'رنگ پس‌زمینهٔ قاب آیکون', $section['icon_bg_color'] ?? '#FFFFFF' );
+					jluxe_hb_field_select( $name, 'icon_frame_mode', 'کادر پشت آیکون', $section['icon_frame_mode'] ?? 'boxed', array( 'boxed' => 'با قاب و حاشیه', 'filled' => 'فقط پس‌زمینه (بدون خط دور)', 'none' => 'بدون قاب و پس‌زمینه' ) );
 					jluxe_hb_field_select( $name, 'card_shadow', 'سایه کارت', $section['card_shadow'] ?? 'soft', array( 'none' => 'بدون سایه', 'soft' => 'نرم', 'medium' => 'متوسط', 'strong' => 'قوی' ) );
 					jluxe_hb_field_checkbox( $name, 'hover_lift', 'افکت بالا آمدن کارت هنگام لمس/هاور', array_key_exists( 'hover_lift', $section ) ? ! empty( $section['hover_lift'] ) : true );
 					jluxe_hb_field_checkbox( $name, 'zoom_enabled', 'فعال‌سازی افکت بزرگنمایی تصویر', array_key_exists( 'zoom_enabled', $section ) ? ! empty( $section['zoom_enabled'] ) : true );
@@ -414,15 +424,18 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 
 				case 'category_showcase':
 					jluxe_hb_field_select( $name, 'layout', 'چیدمان دسکتاپ', $section['layout'] ?? 'grid', array( 'grid' => 'شبکه‌ای', 'row' => 'نوار افقی' ) );
+					jluxe_hb_field_select( $name, 'desktop_columns', 'تعداد ستون‌های شبکه در دسکتاپ', (string) ( $section['desktop_columns'] ?? 0 ), array( 0 => 'خودکار (بر اساس عرض کارت)', 2 => '۲ ستون', 3 => '۳ ستون', 4 => '۴ ستون', 5 => '۵ ستون', 6 => '۶ ستون', 7 => '۷ ستون', 8 => '۸ ستون' ) );
 					jluxe_hb_field_select( $name, 'mobile_layout', 'چیدمان موبایل', $section['mobile_layout'] ?? 'grid', array( 'grid' => 'شبکه‌ای', 'row' => 'نوار افقی' ) );
-										jluxe_hb_field_select( $name, 'mobile_columns', 'تعداد ستون‌های شبکه در موبایل', (string) ( $section['mobile_columns'] ?? 3 ), array( 2 => '۲ ستون', 3 => '۳ ستون', 4 => '۴ ستون', 5 => '۵ ستون', 6 => '۶ ستون' ) );
+					jluxe_hb_field_select( $name, 'mobile_columns', 'تعداد ستون‌های شبکه در موبایل', (string) ( $section['mobile_columns'] ?? 3 ), array( 1 => '۱ ستون', 2 => '۲ ستون', 3 => '۳ ستون', 4 => '۴ ستون', 5 => '۵ ستون', 6 => '۶ ستون' ) );
+					jluxe_hb_field_number( $name, 'item_gap', 'فاصلهٔ بین دسته‌ها در دسکتاپ (px)', $section['item_gap'] ?? 16, 0, 48, 1 );
+					jluxe_hb_field_number( $name, 'mobile_item_gap', 'فاصلهٔ بین دسته‌ها در موبایل (px)', $section['mobile_item_gap'] ?? 12, 0, 36, 1 );
 					jluxe_hb_field_select( $name, 'show_category_names', 'عنوان زیر تصویر', ( ! array_key_exists( 'show_category_names', $section ) || ! empty( $section['show_category_names'] ) ) ? '1' : '0', array( '1' => 'نمایش عنوان', '0' => 'فقط تصویر' ) );
-					jluxe_hb_field_color( $name, 'card_text_color', 'رنگ عنوان زیر تصویر', $section['card_text_color'] ?? '#1F2937' );
+					jluxe_hb_field_color_alpha( $name, 'card_text_color', 'رنگ عنوان زیر تصویر', $section['card_text_color'] ?? '#1F2937' );
 					jluxe_hb_field_select( $name, 'image_shape', 'شکل تصویر', $section['image_shape'] ?? 'none', array( 'none' => 'بدون قاب/فرم', 'square' => 'مربع با گوشه‌های گرد', 'circle' => 'دایره‌ای' ) );
 					jluxe_hb_field_select( $name, 'image_frame_mode', 'کادر دور تصویر', $section['image_frame_mode'] ?? 'none', array( 'none' => 'بدون کادر', 'transparent' => 'کادر شفاف', 'color' => 'کادر رنگی' ) );
 					?>
 					<div class="jluxe-showcase-frame-color" data-showcase-frame-mode="color"<?php echo 'color' === ( $section['image_frame_mode'] ?? 'none' ) ? '' : ' style="display:none" aria-hidden="true"'; ?>>
-						<?php jluxe_hb_field_color( $name, 'image_frame_color', 'رنگ کادر تصویر', $section['image_frame_color'] ?? '#E5E7EB' ); ?>
+						<?php jluxe_hb_field_color_alpha( $name, 'image_frame_color', 'رنگ کادر تصویر', $section['image_frame_color'] ?? '#E5E7EB' ); ?>
 					</div>
 					<p class="description">هر آیتم یا یک دستهٔ ووکامرس با پیوند خودکار است، یا یک تصویر دلخواه با لینک مقصد. عنوان تصویر دلخواه اختیاری است. پس‌زمینهٔ سکشن و کارت‌ها همیشه شفاف می‌ماند.</p>
 					<div class="jluxe-repeater" data-max="16">
@@ -600,8 +613,8 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 									'outline-primary' => 'خط‌دور رنگی روی زمینه‌ی سفید',
 								)
 							);
-							jluxe_hb_field_color( "{$name}[items][{$b}]", 'text_color', 'رنگ متن', $item['text_color'] ?? '' );
-							jluxe_hb_field_color( "{$name}[items][{$b}]", 'button_color', 'رنگ دکمه', $item['button_color'] ?? '' );
+							jluxe_hb_field_color_alpha( "{$name}[items][{$b}]", 'text_color', 'رنگ متن', $item['text_color'] ?? '' );
+							jluxe_hb_field_color_alpha( "{$name}[items][{$b}]", 'button_color', 'رنگ دکمه', $item['button_color'] ?? '' );
 							$zoom_default = array_key_exists( 'zoom_enabled', $item ) ? ! empty( $item['zoom_enabled'] ) : false;
 							$shine_default = array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : false;
 							jluxe_hb_field_checkbox( "{$name}[items][{$b}]", 'overlay', 'هاله‌ی تیره روی تصویر (برای خوانا بودن متن سفید)', $overlay_default, true );
@@ -790,7 +803,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 							<?php jluxe_render_media_field( "{$name}[slots][{$bc}][mobile_image_id]", (int) ( $slot['mobile_image_id'] ?? 0 ), 'تصویر موبایل انتخاب نشده' ); ?>
 							<?php jluxe_hb_field_text( "{$name}[slots][{$bc}]", 'link', 'لینک مقصد بنر (پس‌زمینه)', $slot['link'] ?? '' ); ?>
 							<?php jluxe_hb_field_select( "{$name}[slots][{$bc}]", 'image_fit', 'نحوه نمایش عکس در کادر', $slot['image_fit'] ?? 'cover', array( 'cover' => 'پر کردن کامل کادر (ممکنه برش بخوره)', 'contain' => 'نمایش کامل عکس بدون برش' ) ); ?>
-							<?php jluxe_hb_field_color( "{$name}[slots][{$bc}]", 'bg', 'رنگ پس‌زمینه (پشتِ عکس/قبل از لود شدنش)', $slot['bg'] ?? '' ); ?>
+							<?php jluxe_hb_field_color_alpha( "{$name}[slots][{$bc}]", 'bg', 'رنگ پس‌زمینه (پشتِ عکس/قبل از لود شدنش)', $slot['bg'] ?? '' ); ?>
 							<?php jluxe_hb_field_checkbox( "{$name}[slots][{$bc}]", 'shadow', 'سایه زیر این بنر فعال باشه', ! empty( $slot['shadow'] ) ); ?>
 
 							<div style="margin-top:10px;margin-bottom:6px;font-size:12px;font-weight:bold;">نوشته‌های روی این بنر</div>
@@ -848,7 +861,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 							);
 							echo '<p class="description">نامِ دسته خودش لینک توصیفی است؛ فلش فقط راهنمای دیداریِ همان لینک است و متن تکراری ندارد.</p>';
 							jluxe_hb_field_text( "{$name}[panels][{$p}]", 'button_link', 'لینک عنوان و فلش (خالی = صفحه‌ی آرشیو دسته)', $panel['button_link'] ?? '' );
-							jluxe_hb_field_color( "{$name}[panels][{$p}]", 'button_color', 'رنگ فلش', $panel['button_color'] ?? '' );
+							jluxe_hb_field_color_alpha( "{$name}[panels][{$p}]", 'button_color', 'رنگ فلش', $panel['button_color'] ?? '' );
 							?>
 						</div>
 						<?php
@@ -897,6 +910,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				case 'testimonials':
 				case 'promo_strip':
 				case 'product_spotlight':
+				case 'shoppable_image':
 					jluxe_render_builder_block_admin_fields( $name, $section, $type );
 					break;
 
@@ -950,9 +964,25 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 			<div class="jvb-inspector-group" data-jb-inspector-group="style">
 				<div class="jvb-inspector-group__heading"><strong>استایل</strong><button type="button" class="button" data-jb-reset-design>بازنشانی استایل این بخش</button></div>
 				<?php
-				jluxe_hb_field_select( $name . '[design]', 'surface_tone', 'سطح پس‌زمینه', $design['surface_tone'], array( 'transparent' => 'شفاف', 'soft' => 'ملایم', 'card' => 'کارت برجسته', 'tinted' => 'رنگی لطیف' ) );
+				jluxe_hb_field_select( $name . '[design]', 'surface_tone', 'سطح پس‌زمینه', $design['surface_tone'], array( 'transparent' => 'شفاف', 'soft' => 'ملایم', 'card' => 'کارت برجسته', 'tinted' => 'رنگی لطیف', 'glass' => 'شیشه‌ای (با fallback)' ) );
+				jluxe_hb_field_checkbox( $name . '[design]', 'remove_native_border', 'حذف کامل کادر/خط دور بومی این بخش', ! empty( $design['remove_native_border'] ) );
+				jluxe_hb_field_checkbox( $name . '[design]', 'remove_native_bg', 'حذف کامل پس‌زمینهٔ بومی این بخش', ! empty( $design['remove_native_bg'] ) );
+				echo '<fieldset class="jvb-design-presets"><legend>پیش‌تنظیم سریع طراحی</legend><div class="jvb-design-presets__buttons">';
+				foreach ( array( 'soft-minimal' => 'مینیمال روشن', 'warm-editorial' => 'گرم و تحریریه‌ای', 'midnight-glass' => 'شیشه‌ای شبانه', 'brand-card' => 'کارت برند', 'soft-gradient' => 'گرادیان لطیف' ) as $preset_key => $preset_label ) { printf( '<button type="button" class="button" data-jb-design-preset="%s">%s</button>', esc_attr( $preset_key ), esc_html( $preset_label ) ); }
+				echo '</div></fieldset><p class="jvb-contrast-warning" data-jb-contrast-warning role="status" aria-live="polite">کنتراست رنگ متن را بررسی کنید.</p>';
+				jluxe_hb_field_select( $name . '[design]', 'shape_divider_top', 'شکل جداکنندهٔ بالا', $design['shape_divider_top'], array( 'none'=>'بدون شکل', 'wave'=>'موج', 'curve'=>'قوس', 'angle'=>'زاویه‌دار' ) );
+				jluxe_hb_field_select( $name . '[design]', 'shape_divider_bottom', 'شکل جداکنندهٔ پایین', $design['shape_divider_bottom'], array( 'none'=>'بدون شکل', 'wave'=>'موج', 'curve'=>'قوس', 'angle'=>'زاویه‌دار' ) );
+				jluxe_hb_field_color_alpha( $name . '[design]', 'shape_divider_color', 'رنگ شکل جداکننده', $design['shape_divider_color'] );
+				jluxe_hb_field_range( $name . '[design]', 'shape_divider_height', 'ارتفاع شکل جداکننده', $design['shape_divider_height'], 20, 120, 2, 'px' );
+				jluxe_hb_field_select( $name . '[design]', 'hover_effect', 'افکت هاور سکشن/کارت', $design['hover_effect'], array( 'none' => 'بدون افکت', 'lift' => 'بالا آمدن نرم', 'glow' => 'درخشش حاشیه', 'scale' => 'بزرگ‌نمایی ملایم' ) );
+				jluxe_hb_field_checkbox( $name . '[design]', 'heading_gradient', 'گرادیان روی تیترها', $design['heading_gradient'] );
+				jluxe_hb_field_select( $name . '[design]', 'heading_gradient_preset', 'پالت گرادیان تیتر', $design['heading_gradient_preset'], array( 'brand' => 'رنگ برند', 'gold' => 'طلایی زرین', 'emerald' => 'زمردی مدرن', 'coral' => 'مرجانی گرم' ) );
+				jluxe_hb_field_checkbox( $name . '[design]', 'button_shine', 'درخشش لطیف دکمه‌ها', $design['button_shine'] );
+				jluxe_hb_field_checkbox( $name . '[design]', 'pulse_badge', 'نبض نشان‌های تبلیغاتی', $design['pulse_badge'] );
 				jluxe_hb_field_select( $name . '[design]', 'background_type', 'نوع پس‌زمینه', $design['background_type'], array( 'solid' => 'رنگ ساده', 'gradient' => 'گرادیان', 'image' => 'تصویر' ) );
+				echo '<div class="jvb-solid-controls" data-jb-background-panel="solid">';
 				jluxe_hb_field_color_alpha( $name . '[design]', 'background', 'رنگ پس‌زمینه', $design['background'] );
+				echo '</div>';
 				echo '<div class="jvb-gradient-controls" data-jb-background-panel="gradient">';
 				jluxe_hb_field_color_alpha( $name . '[design]', 'gradient_start', 'رنگ شروع گرادیان', $design['gradient_start'] );
 				jluxe_hb_field_color_alpha( $name . '[design]', 'gradient_end', 'رنگ پایان گرادیان', $design['gradient_end'] );
@@ -963,9 +993,11 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				echo '<div class="jvb-image-controls" data-jb-background-panel="image">';
 				$image_id = absint( $design['background_image_id'] );
 				$image_src = $image_id && function_exists( 'wp_get_attachment_image_url' ) ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : '';
+				$image_url = $image_id && function_exists( 'wp_get_attachment_image_url' ) ? wp_get_attachment_image_url( $image_id, 'full' ) : '';
+				$image_url = is_string( $image_url ) && '' !== $image_url ? $image_url : $design['background_image'];
 				printf( '<input type="hidden" name="%s[background_image_id]" value="%d" data-jb-background-id />', esc_attr( $name . '[design]' ), $image_id );
-				printf( '<input type="hidden" name="%s[background_image]" value="%s" data-jb-background-url />', esc_attr( $name . '[design]' ), esc_attr( $design['background_image'] ) );
-				printf( '<button type="button" class="button" data-jb-background-media>انتخاب تصویر پس‌زمینه از رسانه</button><img data-jb-background-thumb src="%s" alt=""%s />', esc_url( is_string( $image_src ) ? $image_src : '' ), $image_src ? '' : ' hidden' );
+				printf( '<input type="hidden" name="%s[background_image]" value="%s" data-jb-background-url />', esc_attr( $name . '[design]' ), esc_attr( $image_url ) );
+				printf( '<button type="button" class="button" data-jb-background-media>انتخاب تصویر پس‌زمینه از رسانه</button> <button type="button" class="button" data-jb-background-clear>حذف تصویر</button><img data-jb-background-thumb src="%s" alt=""%s />', esc_url( is_string( $image_src ) ? $image_src : '' ), $image_src ? '' : ' hidden' );
 				jluxe_hb_field_select( $name . '[design]', 'background_size', 'اندازه تصویر', $design['background_size'], array( 'cover' => 'پوشش کامل', 'contain' => 'نمایش کامل' ) );
 				jluxe_hb_field_select( $name . '[design]', 'background_position', 'موقعیت تصویر', $design['background_position'], array( 'center' => 'وسط', 'top' => 'بالا', 'bottom' => 'پایین' ) );
 				jluxe_hb_field_color_alpha( $name . '[design]', 'overlay_color', 'رنگ لایه روی تصویر', $design['overlay_color'] );
@@ -982,6 +1014,10 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				foreach ( array( 'top_right' => 'بالا-راست', 'top_left' => 'بالا-چپ', 'bottom_right' => 'پایین-راست', 'bottom_left' => 'پایین-چپ' ) as $corner => $caption ) { jluxe_hb_field_range( $name . '[design]', 'radius_sides][' . $corner, $caption, $design['radius_sides'][ $corner ], 0, 100, 1, 'px' ); }
 				echo '</div></fieldset>';
 				jluxe_hb_field_select( $name, 'section_shadow', 'سایهٔ مستقل بخش', $section_shadow, $shadow_options );
+				if ( ! in_array( $type, array( 'heading', 'text', 'button' ), true ) ) {
+					jluxe_hb_field_range( $name . '[design]', 'font_size', 'اندازه فونت بخش', $design['font_size'], 0, 64, 1, 'px' );
+					jluxe_hb_field_select( $name . '[design]', 'font_weight', 'وزن فونت بخش', (string) $design['font_weight'], array( '0' => 'پیش‌فرض پوسته', '400' => '۴۰۰', '500' => '۵۰۰', '600' => '۶۰۰', '700' => '۷۰۰', '800' => '۸۰۰', '900' => '۹۰۰' ) );
+				}
 				if ( 'heading' === $type ) {
 					jluxe_hb_field_range( $name, 'font_size', 'اندازه تیتر دسکتاپ', $section['font_size'] ?? 0, 0, 64, 1, 'px' );
 					jluxe_hb_field_range( $name, 'font_size_mobile', 'اندازه تیتر موبایل', $section['font_size_mobile'] ?? 0, 0, 64, 1, 'px' );
@@ -998,7 +1034,7 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 					jluxe_hb_field_color_alpha( $name, 'button_color', 'رنگ متن دکمه', $section['button_color'] ?? '' );
 					jluxe_hb_field_range( $name, 'button_radius', 'گردی دکمه', $section['button_radius'] ?? 12, 0, 999, 1, 'px' );
 					jluxe_hb_field_select( $name, 'button_align', 'تراز دکمه', $section['button_align'] ?? 'start', array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) );
-					jluxe_hb_field_select( $name, 'button_icon', 'آیکون', $section['button_icon'] ?? 'none', array( 'none' => 'بدون آیکون', 'arrow-left' => 'فلش چپ', 'cart' => 'سبد خرید', 'phone' => 'تلفن', 'whatsapp' => 'واتساپ', 'star' => 'ستاره', 'download' => 'دانلود' ) );
+					jluxe_builder_icon_picker_field( $name, 'button_icon', 'آیکون', $section['button_icon'] ?? 'none', true );
 				}
 				if ( 'text' === $type ) {
 					jluxe_hb_field_range( $name, 'font_size', 'اندازه متن', $section['font_size'] ?? 0, 0, 64, 1, 'px' );
@@ -1015,10 +1051,13 @@ function jluxe_render_homepage_section_editor( $i, array $section, array $types,
 				jluxe_hb_field_select( $name . '[design]', 'align', 'تراز عمومی', $design['align'], array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) );
 				jluxe_hb_render_responsive_spacing( $name . '[design]', 'padding', 'فاصلهٔ داخلی', $design );
 				jluxe_hb_render_responsive_spacing( $name . '[design]', 'margin', 'فاصلهٔ خارجی', $design, true );
+				jluxe_hb_field_checkbox( $name . '[design]', 'spacing_override', 'حذف فاصلهٔ پیش‌فرض پوسته (امکان صفر کردن فاصله‌ها)', ! empty( $design['spacing_override'] ) );
 				jluxe_hb_field_checkbox( $name . '[design]', 'hide_desktop', 'پنهان در دسکتاپ', ! empty( $design['hide_desktop'] ) );
 				jluxe_hb_field_checkbox( $name . '[design]', 'hide_tablet', 'پنهان در تبلت', ! empty( $design['hide_tablet'] ) );
 				jluxe_hb_field_checkbox( $name . '[design]', 'hide_mobile', 'پنهان در موبایل', ! empty( $design['hide_mobile'] ) );
+				echo '<fieldset class="jvb-schedule-fields"><legend>زمان‌بندی خودکار نمایش (اختیاری)</legend>'; foreach ( array( 'schedule_start' => 'شروع نمایش', 'schedule_end' => 'پایان نمایش' ) as $schedule_key => $schedule_label ) { $schedule_value = (string) ( $design[ $schedule_key ] ?? '' ); printf( '<label>%s <input type="datetime-local" name="%s[design][%s]" value="%s" /></label>', esc_html( $schedule_label ), esc_attr( $name ), esc_attr( $schedule_key ), esc_attr( $schedule_value ) ); if ( $schedule_value && function_exists( 'jluxe_gregorian_timestamp_to_jalali_string' ) ) { $schedule_dt = DateTimeImmutable::createFromFormat( 'Y-m-d\\TH:i', $schedule_value, function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'Asia/Tehran' ) ); if ( $schedule_dt ) { echo '<small>' . esc_html( jluxe_gregorian_timestamp_to_jalali_string( $schedule_dt->getTimestamp() ) ) . '</small>'; } } } echo '</fieldset>';
 				jluxe_hb_field_select( $name . '[design]', 'animation', 'حرکت هنگام ورود', $design['animation'], array( 'none' => 'بدون حرکت', 'fade' => 'محو', 'fade-up' => 'محو از پایین', 'fade-down' => 'محو از بالا', 'slide-right' => 'ورود از راست', 'slide-left' => 'ورود از چپ', 'zoom' => 'بزرگ‌نمایی' ) );
+				echo '<button type="button" class="button" data-jb-replay-animation>▶ تست انیمیشن روی بوم</button>';
 				jluxe_hb_field_range( $name . '[design]', 'animation_duration', 'مدت انیمیشن', $design['animation_duration'], 200, 1500, 50, 'ms' );
 				jluxe_hb_field_range( $name . '[design]', 'animation_delay', 'تأخیر انیمیشن', $design['animation_delay'], 0, 1500, 50, 'ms' );
 				jluxe_hb_field_checkbox( $name . '[design]', 'animation_repeat', 'تکرار انیمیشن', ! empty( $design['animation_repeat'] ) );
@@ -1051,6 +1090,7 @@ function jluxe_hb_field_color_alpha( string $prefix, string $key, string $label,
 		'پس‌زمینه' => sanitize_hex_color( (string) ( $palette['background'] ?? '#ffffff' ) ) ?: '#ffffff',
 		'رنگ متن' => sanitize_hex_color( (string) ( $palette['secondary'] ?? '#242321' ) ) ?: '#242321',
 		'تیره' => '#111827',
+		'سفید' => '#ffffff',
 	);
 	printf( '<fieldset class="jvb-color-field"><legend>%s</legend><input type="hidden" name="%s[%s]" value="%s" data-jb-color-value /><div class="jvb-color-field__controls"><label>رنگ <input type="color" value="%s" data-jb-color /></label><label>شفافیت <input type="range" min="0" max="100" value="%d" data-jb-color-alpha /><output>%d%%</output></label></div><div class="jvb-color-field__tools" role="group" aria-label="نمونه‌های رنگ">', esc_html( $label ), esc_attr( $prefix ), esc_attr( $key ), esc_attr( $value ), esc_attr( $hex ), $alpha, $alpha );
 	foreach ( $swatches as $caption => $swatch ) {
@@ -1095,15 +1135,16 @@ function jluxe_hb_field_text( string $prefix, string $key, string $label, string
 	);
 }
 
-function jluxe_hb_field_number( string $prefix, string $key, string $label, $value, int $min, int $max ): void {
+function jluxe_hb_field_number( string $prefix, string $key, string $label, $value, int $min, int $max, int $step = 1 ): void {
 	printf(
-		'<p><label>%s <input type="number" name="%s[%s]" value="%s" min="%d" max="%d" class="small-text" /></label></p>',
+		'<p><label>%s <input type="number" name="%s[%s]" value="%s" min="%d" max="%d" step="%d" class="small-text" /></label></p>',
 		esc_html( $label ),
 		esc_attr( $prefix ),
 		esc_attr( $key ),
 		esc_attr( (string) $value ),
 		$min,
-		$max
+		$max,
+		max( 1, $step )
 	);
 }
 
@@ -1321,10 +1362,31 @@ function jluxe_render_hero_item_fields( string $name, int $index, array $item ):
 		</div>
 		<?php jluxe_hb_field_text( "{$name}[items][{$index}]", 'title', 'عنوان (اختیاری)', $item['title'] ?? '' ); ?>
 		<?php jluxe_hb_field_text( "{$name}[items][{$index}]", 'subtitle', 'زیرعنوان (اختیاری)', $item['subtitle'] ?? '' ); ?>
-		<?php jluxe_hb_field_select( "{$name}[items][{$index}]", 'content_position', 'محل نوشته/دکمه روی اسلاید', $item['content_position'] ?? 'start', array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) ); ?>
-		<?php jluxe_hb_field_text( "{$name}[items][{$index}]", 'button', 'متن دکمه (اختیاری)', $item['button'] ?? '' ); ?>
-		<?php jluxe_hb_field_color( "{$name}[items][{$index}]", 'button_color', 'رنگ دکمه', $item['button_color'] ?? '' ); ?>
-		<?php jluxe_hb_field_text( "{$name}[items][{$index}]", 'link', 'لینک (اختیاری)', $item['link'] ?? '' ); ?>
+		<?php
+		$legacy_position = in_array( $item['content_position'] ?? '', array( 'start', 'center', 'end' ), true ) ? $item['content_position'] : 'start';
+		$hero_prefix = "{$name}[items][{$index}]";
+		jluxe_hb_field_select( $hero_prefix, 'content_position', 'جایگاه افقی قدیمی (برای سازگاری)', $legacy_position, array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) );
+		?>
+		<fieldset class="jluxe-hero-content-position">
+			<legend><strong>جایگاه متن و دکمه — دسکتاپ</strong></legend>
+			<?php jluxe_hb_field_select( $hero_prefix, 'content_x_desktop', 'جایگاه افقی (شروع = راست)', $item['content_x_desktop'] ?? $legacy_position, array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) ); ?>
+			<?php jluxe_hb_field_select( $hero_prefix, 'content_y_desktop', 'جایگاه عمودی', $item['content_y_desktop'] ?? 'center', array( 'top' => 'بالا', 'center' => 'وسط', 'bottom' => 'پایین' ) ); ?>
+			<?php jluxe_hb_field_number( $hero_prefix, 'offset_x_desktop', 'فاصلهٔ افقی از لبه (٪)', $item['offset_x_desktop'] ?? 3, 0, 40 ); ?>
+			<?php jluxe_hb_field_number( $hero_prefix, 'offset_y_desktop', 'فاصلهٔ عمودی از لبه (٪)', $item['offset_y_desktop'] ?? 0, 0, 40 ); ?>
+		</fieldset>
+		<fieldset class="jluxe-hero-content-position">
+			<legend><strong>جایگاه متن و دکمه — موبایل</strong></legend>
+			<?php jluxe_hb_field_select( $hero_prefix, 'content_x_mobile', 'جایگاه افقی (شروع = راست)', $item['content_x_mobile'] ?? $legacy_position, array( 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) ); ?>
+			<?php jluxe_hb_field_select( $hero_prefix, 'content_y_mobile', 'جایگاه عمودی', $item['content_y_mobile'] ?? 'center', array( 'top' => 'بالا', 'center' => 'وسط', 'bottom' => 'پایین' ) ); ?>
+			<?php jluxe_hb_field_number( $hero_prefix, 'offset_x_mobile', 'فاصلهٔ افقی از لبه (٪)', $item['offset_x_mobile'] ?? 6, 0, 40 ); ?>
+			<?php jluxe_hb_field_number( $hero_prefix, 'offset_y_mobile', 'فاصلهٔ عمودی از لبه (٪)', $item['offset_y_mobile'] ?? 0, 0, 40 ); ?>
+		</fieldset>
+		<?php jluxe_hb_field_select( $hero_prefix, 'button_align', 'چیدمان دکمه', $item['button_align'] ?? 'same', array( 'same' => 'هم‌راستا با متن', 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ' ) ); ?>
+		<?php jluxe_hb_field_number( $hero_prefix, 'overlay_opacity', 'شدت لایهٔ تیرهٔ خوانایی (٪)', $item['overlay_opacity'] ?? 70, 0, 80 ); ?>
+		<?php jluxe_hb_field_text( $hero_prefix, 'button', 'متن دکمه (اختیاری)', $item['button'] ?? '' ); ?>
+		<?php jluxe_hb_field_color_alpha( $hero_prefix, 'button_color', 'رنگ دکمه', $item['button_color'] ?? '' ); ?>
+		<?php jluxe_hb_field_color_alpha( $hero_prefix, 'button_text_color', 'رنگ متن دکمه (اختیاری)', $item['button_text_color'] ?? '' ); ?>
+		<?php jluxe_hb_field_text( $hero_prefix, 'link', 'لینک (اختیاری)', $item['link'] ?? '' ); ?>
 	</div>
 	<?php
 }
@@ -1362,7 +1424,7 @@ function jluxe_render_banner_collage_layer_fields( string $prefix, int $index, a
 		<?php jluxe_hb_field_text( "{$prefix}[layers][{$index}]", 'text', 'متن (خالی بذاری، نمایش داده نمی‌شه)', $layer['text'] ?? '' ); ?>
 		<?php jluxe_hb_field_text( "{$prefix}[layers][{$index}]", 'link', 'لینک مخصوص این نوشته (اختیاری)', $layer['link'] ?? '' ); ?>
 		<div class="jluxe-repeater-row">
-			<?php jluxe_hb_field_color( "{$prefix}[layers][{$index}]", 'color', 'رنگ نوشته', $layer['color'] ?? '' ); ?>
+			<?php jluxe_hb_field_color_alpha( "{$prefix}[layers][{$index}]", 'color', 'رنگ نوشته', $layer['color'] ?? '' ); ?>
 			<div>
 				<?php jluxe_hb_field_checkbox( "{$prefix}[layers][{$index}]", 'bold', 'بولد', ! array_key_exists( 'bold', $layer ) || ! empty( $layer['bold'] ) ); ?>
 				<?php jluxe_hb_field_checkbox( "{$prefix}[layers][{$index}]", 'as_button', 'حالت کپسول (پس‌زمینه‌ی سفید)', ! empty( $layer['as_button'] ) ); ?>

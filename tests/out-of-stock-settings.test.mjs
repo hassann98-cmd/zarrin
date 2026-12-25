@@ -39,7 +39,8 @@ test('1.8.94 gives the standard product buy box a distinct TFT-safe panel surfac
   assert.doesNotMatch(css, /\[data-jluxe-buybox-surface\]\s*>\s*div\s*\{[^}]*background(?:-color)?:\s*hsl\(var\(--(?:panel|muted)\)/);
   assert.doesNotMatch(css, /#reviews\s*>\s*div/);
   assert.doesNotMatch(finalStandardSurface, /\.cp3-sidebox,[\s\S]*?background:hsl\(var\(--muted\)\/\.62\)!important/);
-  assert.match(read('src/styles/route-home.css'), /body:not\(\.jluxe-design-neumorphism\) \.jluxe-category-grid-ref-card[\s\S]*?background: transparent !important;[\s\S]*?border: 0 !important;[\s\S]*?box-shadow: none !important;/);
+  assert.match(read('src/styles/route-home.css'), /\.jluxe-category-grid-ref-scroll\{gap:var\(--jluxe-cat-item-gap,12px\)\}/);
+  assert.ok(read('src/styles/route-home.css').includes('.jluxe-category-grid-ref-image{background:var(--jluxe-cat-image-bg,transparent)!important'));
 });
 
 test('1.8.94 removes dashed buy-box dividers and unframed category cards while aligning the brand strip', () => {
@@ -49,7 +50,8 @@ test('1.8.94 removes dashed buy-box dividers and unframed category cards while a
     assert.match(template, /\.jluxe-cp3 \.cp3-dashed\{display:none!important\}/);
   }
   const category = read('inc/homepage/sections-catalog.php');
-  assert.match(category, /body:not\(\.jluxe-design-neumorphism\) \.jluxe-category-grid-ref-card\{background:transparent!important;border:0!important;box-shadow:none!important\}/);
+  assert.match(category, /\.jluxe-category-grid-ref\.jluxe-category-shadow-none \.jluxe-category-grid-ref-card\{box-shadow:none!important\}/);
+  assert.doesNotMatch(category, /body:not\(\.jluxe-design-neumorphism\) \.jluxe-category-grid-ref-card/);
   const media = read('inc/homepage/sections-media.php');
   assert.match(media, /\.jluxe-brand-strip\{box-sizing:border-box;width:100%;max-width:min\(var\(--jluxe-container-max,1320px\),1462px\);margin:24px auto;padding-inline:16px/);
   assert.match(media, /@media\(max-width:767\.98px\)\{\.jluxe-brand-strip\{box-sizing:border-box;width:calc\(100% - 32px\);max-width:none;padding:12px;margin:16px auto/);
@@ -142,9 +144,9 @@ test('current release retains variation safety, product UI, and aligned metadata
     assert.match(source, /scrollIntoView\( \{ behavior: 'smooth'/);
     assert.match(source, /is-open \.cp3-descfade\{position:static;height:auto;margin-top:16px;background:none;padding:0/);
   }
-  assert.equal(pkg.version, '1.8.123');
-  assert.equal(lock.version, '1.8.123');
-  assert.equal(lock.packages[''].version, '1.8.123');
+  assert.equal(pkg.version, '1.8.165');
+  assert.equal(lock.version, '1.8.165');
+  assert.equal(lock.packages[''].version, '1.8.165');
 });
 
 test('1.8.84 product description images keep their HTML medium width', () => {

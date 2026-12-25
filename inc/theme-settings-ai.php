@@ -104,6 +104,12 @@ function jluxe_render_ai_assistant_page(): void {
 					</td>
 				</tr>
 				<tr>
+					<th scope="row">تولید محتوای محصول با هوش مصنوعی</th>
+					<td><input type="hidden" name="ai_assistant[product_content_enabled]" value="0" /><label><input type="checkbox" name="ai_assistant[product_content_enabled]" value="1" <?php checked( $ai['product_content_enabled'] ?? true ); ?> /> فعال‌سازی دستیار تولید محتوا و سئوی محصولات</label>
+						<p class="description">با خاموش‌کردن، متاباکس پوسته در ویرایش محصول و ابزار تکمیل دسته‌ای پنهان می‌شود و درخواست‌های تولید/اعمال محتوا نیز متوقف خواهند شد.</p>
+					</td>
+				</tr>
+				<tr>
 					<th scope="row"><label for="jluxe-ai-name">نام دستیار</label></th>
 					<td><input type="text" id="jluxe-ai-name" name="ai_assistant[name]" value="<?php echo esc_attr( $ai['name'] ); ?>" class="regular-text" /></td>
 				</tr>

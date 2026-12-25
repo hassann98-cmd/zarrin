@@ -593,9 +593,14 @@ function jluxe_render_payment_submit(): void {
 			<br/><button type="submit" class="button alt" name="woocommerce_checkout_update_totals" value="<?php esc_attr_e( 'Update totals', 'woocommerce' ); ?>"><?php esc_html_e( 'Update totals', 'woocommerce' ); ?></button>
 		</noscript>
 
-		<div class="mt-3">
-			<?php wc_get_template( 'checkout/terms.php' ); ?>
-		</div>
+		<?php
+		ob_start();
+		wc_get_template( 'checkout/terms.php' );
+		$terms_html = (string) ob_get_clean();
+		if ( '' !== trim( wp_strip_all_tags( $terms_html ) ) || false !== stripos( $terms_html, '<input' ) ) :
+		?>
+			<div class="mt-3"><?php echo $terms_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- rendered WooCommerce terms template. ?></div>
+		<?php endif; ?>
 
 		<?php $payment_error = jluxe_cart_checkout_copy( 'checkout_payment_error', 'روش پرداخت را انتخاب کنید.' ); ?>
 		<?php if ( '' !== trim( $payment_error ) ) : ?>
@@ -1169,8 +1174,8 @@ function jluxe_billing_fields( array $fields ): array {
 			? $fields['billing']['billing_city']['custom_attributes']
 			: array();
 		$fields['billing']['billing_city']['custom_attributes'] = array_merge( $city_attributes, array( 'data-jluxe-city-field' => '1' ) );
-		$city_placeholder = jluxe_cart_checkout_required_copy( 'checkout_city_placeholder', 'انتخاب شهرستان' );
-		$city_prompt      = jluxe_cart_checkout_required_copy( 'checkout_city_prompt', 'ابتدا استان را انتخاب کنید' );
+		$city_placeholder = jluxe_cart_checkout_required_copy( 'checkout_city_placeholder', 'انتخاب شهر' );
+		$city_prompt      = jluxe_cart_checkout_required_copy( 'checkout_city_prompt', 'انتخاب شهر' );
 		$fields['billing']['billing_city']['options']      = $current_city
 			? array( '' => $city_placeholder, $current_city => $current_city )
 			: array( '' => $city_prompt );
@@ -1205,6 +1210,7 @@ function jluxe_billing_fields( array $fields ): array {
 		// موبایل در تنظیمات پیش‌فرض الزامی است؛ فیلترِ نهاییِ checkout در
 		// priority 999 همین وضعیت را طبقِ checkbox مدیر قابل خاموش‌کردن می‌کند.
 		$fields['billing']['billing_phone']['label']    = 'شماره موبایل';
+		$fields['billing']['billing_phone']['placeholder'] = 'مثلاً 09123456789';
 		$fields['billing']['billing_phone']['priority'] = 10;
 		$fields['billing']['billing_phone']['autocomplete'] = 'tel';
 		$fields['billing']['billing_phone']['required'] = true;
@@ -1362,8 +1368,8 @@ function jluxe_prepare_account_address_fields( array $fields, string $country, s
 		? $cities_by_state[ $state_value ]
 		: array();
 	$placeholder = $state_cities
-		? jluxe_cart_checkout_required_copy( 'checkout_city_placeholder', 'انتخاب شهرستان' )
-		: jluxe_cart_checkout_required_copy( 'checkout_city_prompt', 'ابتدا استان را انتخاب کنید' );
+		? jluxe_cart_checkout_required_copy( 'checkout_city_placeholder', 'انتخاب شهر' )
+		: jluxe_cart_checkout_required_copy( 'checkout_city_prompt', 'انتخاب شهر' );
 	$options = array( '' => $placeholder );
 	foreach ( $state_cities as $city ) {
 		if ( is_string( $city ) && '' !== trim( $city ) ) {
@@ -1424,7 +1430,8 @@ function jluxe_account_edit_address_country_value( $value, string $key, string $
  * پیش از ذخیره بررسی می‌شود تا مقدار ناقص وارد سفارش نشود.
  */
 function jluxe_optional_checkout_postcodes( array $fields ): array {
-	$postcode_placeholder = 'کد پستی (اختیاری)';
+	$postcode_placeholder = 'برای ارسال پستی الزامی است';
+	$postcode_description  = 'برای ارسال پستی الزامی است.';
 	$field_requirements = array(
 		'first_name' => 'require_first_name',
 		'last_name'  => 'require_last_name',
@@ -1478,7 +1485,7 @@ function jluxe_optional_checkout_postcodes( array $fields ): array {
 				'lang'      => 'fa',
 			)
 		);
-		unset( $fields[ $address_type ][ $key ]['description'] );
+		$fields[ $address_type ][ $key ]['description'] = $postcode_description;
 		$fields[ $address_type ][ $key ]['desc_tip'] = false;
 	}
 	if ( ! apply_filters( 'woocommerce_ship_to_different_address_checkbox_enabled', true ) && isset( $fields['shipping'] ) && is_array( $fields['shipping'] ) ) {
@@ -1508,7 +1515,7 @@ function jluxe_validate_required_checkout_postcode_for_post_shipping( array $dat
 	if ( '' !== $postcode && ! preg_match( '/^\d{10}$/', $postcode ) ) {
 		$errors->add(
 			'jluxe_invalid_checkout_postcode',
-			'کدپستی باید ۱۰ رقم باشد.',
+			'کد پستی باید ۱۰ رقم باشد.',
 			array( 'id' => $field_key )
 		);
 	}
@@ -1705,6 +1712,15 @@ function jluxe_enqueue_woocommerce_assets(): void {
 		$jluxe_wc_js_path = $jluxe_wc_min_path;
 		$jluxe_wc_js_url  = JLUXE_ASSET_URI . '/woocommerce.min.js';
 	}
+	$jluxe_wc_ui_css = JLUXE_THEME_DIR . '/assets/css/woocommerce-ui.css';
+	if ( is_file( $jluxe_wc_ui_css ) ) {
+		wp_enqueue_style(
+			'jluxe-woocommerce-ui',
+			JLUXE_THEME_URI . '/assets/css/woocommerce-ui.css',
+			wp_style_is( 'jluxe-main-0', 'registered' ) ? array( 'jluxe-main-0' ) : array(),
+			(string) filemtime( $jluxe_wc_ui_css )
+		);
+	}
 	$jluxe_wc_dependencies = array( 'jquery', 'jluxe-storefront-utils' );
 	if ( function_exists( 'jluxe_soft_navigation_kind' ) && 'catalog' === jluxe_soft_navigation_kind() ) {
 		// The archive helper must execute before filter/sort listeners bind.
@@ -1816,6 +1832,9 @@ function jluxe_enqueue_checkout_notice_assets(): void {
 		(string) filemtime( $path ),
 		array( 'in_footer' => true, 'strategy' => 'defer' )
 	);
+	$login_page = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url();
+	$login_url = add_query_arg( 'redirect_to', function_exists( 'jluxe_checkout_current_url' ) ? jluxe_checkout_current_url() : wc_get_checkout_url(), $login_page );
+	wp_localize_script( 'jluxe-checkout-notices', 'JLuxeCheckoutNoticeData', array( 'loginUrl' => esc_url_raw( $login_url ) ) );
 }
 
 /**
@@ -1935,6 +1954,12 @@ function jluxe_render_customer_order_actions( $order, bool $inside_card = true )
 		return;
 	}
 	$actions = wc_get_account_orders_actions( $order );
+	// The order card itself links to the details page; never repeat its view action.
+	unset( $actions['view'] );
+	if ( ! $inside_card ) {
+		// The details template renders its own owner-checked invoice control.
+		unset( $actions['jluxe-invoice'] );
+	}
 	if ( empty( $actions ) ) { return; }
 	$wrapper_class = $inside_card ? 'flex flex-wrap gap-2 px-4 pb-4' : 'flex flex-wrap gap-2';
 	echo '<div class="' . esc_attr( $wrapper_class ) . '" data-jluxe-order-actions>';
@@ -1942,7 +1967,7 @@ function jluxe_render_customer_order_actions( $order, bool $inside_card = true )
 		if ( empty( $action['url'] ) || empty( $action['name'] ) ) { continue; }
 		$action_class = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $key );
 		$action_label = $action['aria-label'] ?? sprintf( '%s — #%s', wp_strip_all_tags( $action['name'] ), $order->get_order_number() );
-		echo '<a class="' . esc_attr( $action_class ) . ' inline-flex h-11 items-center justify-center rounded-xl border border-border px-4 py-2 text-caption font-bold text-primary" href="' . esc_url( $action['url'] ) . '" aria-label="' . esc_attr( $action_label ) . '">' . esc_html( $action['name'] ) . '</a>';
+		echo '<a class="' . esc_attr( $action_class ) . ' inline-flex h-11 items-center justify-center rounded-xl border border-border bg-surface px-4 py-2 text-caption font-bold text-foreground transition-colors hover:bg-muted" href="' . esc_url( $action['url'] ) . '" aria-label="' . esc_attr( $action_label ) . '">' . esc_html( $action['name'] ) . '</a>';
 	}
 	echo '</div>';
 }

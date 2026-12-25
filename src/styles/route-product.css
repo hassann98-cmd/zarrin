@@ -1489,9 +1489,6 @@ body.single-product .jluxe-description-table-scroll::-webkit-scrollbar-thumb {
   font-weight: 600;
 }
 @media (max-width: 767.98px) {
-  body.single-product:has([data-jluxe-mobile-price-bar]) { padding-bottom: calc(10rem + env(safe-area-inset-bottom, 0px)); }
-}
-@media (max-width: 767.98px) {
   .jluxe-sticky-cta {
     display: flex;
     box-sizing: border-box;
@@ -1715,11 +1712,6 @@ body.single-product .jluxe-description-table-scroll::-webkit-scrollbar-thumb {
   scroll-margin-top: calc(var(--jluxe-product-nav-top, 0px) + 49px + 12px);
 }
 
-@media (max-width: 767.98px) {
-  body.single-product:has([data-jluxe-mobile-bar-toggle]) #jluxe-footer-root .jluxe-footer-content-wrap {
-    margin-bottom: calc(146px + env(safe-area-inset-bottom, 0px));
-  }
-}
 .jluxe-product-faq-heading {
   display: flex;
   align-items: center;
@@ -2882,7 +2874,7 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-qty .quantity
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-mobile-quantity-value{background:hsl(var(--muted)/.75)!important;box-shadow:none!important}
 
 /* Zarrin 1.8.85: final standard-skin product surfaces and controls. */
-:root { --jluxe-product-route-release: "1.8.123"; }
+:root { --jluxe-product-route-release: "1.8.165"; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-active) { border:0!important;border-color:transparent!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-pill:not(.is-active):hover { border:0!important;border-color:transparent!important;background:hsl(var(--muted)/.72)!important;color:hsl(var(--foreground))!important;box-shadow:none!important; }
 body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-sidebox { border:0!important;border-radius:20px!important;background:hsl(var(--panel))!important;box-shadow:none!important; }
@@ -2925,12 +2917,19 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-cp3 .cp3-dashed { disp
 
 /* Zarrin 1.8.93: mobile touch targets, dock clearance, and compact viewport safety. */
 @media (max-width: 767.98px) {
+  .jluxe-cp3 .cp3-specrow { display: grid; grid-template-columns: minmax(96px, 38%) minmax(0, 1fr); align-items: start; gap: 12px; padding: 11px 14px; }
+  .jluxe-cp3 .cp3-specrow .v { text-align: right; }
+}
+
+@media (max-width: 767.98px) {
   body.single-product .jluxe-mobile-price-card > .jluxe-mobile-quantity,
   body.single-product .jluxe-sticky-cta > .jluxe-mobile-quantity { box-sizing: border-box; min-height: 44px !important; }
   body.single-product #bottom-navigation { z-index: 150 !important; }
   body.single-product .jluxe-sticky-cta { z-index: 160; }
   body.single-product .jluxe-sticky-cta-mode-toggle { z-index: 170; bottom: calc(var(--jluxe-active-dock-height, 76px) + env(safe-area-inset-bottom, 0px) + 12px); }
-  body.single-product:has([data-jluxe-mobile-price-bar]) { padding-bottom: calc(var(--jluxe-active-dock-height, 76px) + env(safe-area-inset-bottom, 0px) + 10px) !important; }
+  body.single-product:has([data-jluxe-mobile-price-bar]) { padding-bottom: calc(var(--jluxe-active-dock-height, 76px) + 52px + env(safe-area-inset-bottom, 0px)) !important; }
+  body.single-product:not(:has([data-jluxe-mobile-bar-toggle])):has([data-jluxe-mobile-price-bar]) { padding-bottom: calc(var(--jluxe-active-dock-height, 76px) + 16px + env(safe-area-inset-bottom, 0px)) !important; }
+  body.single-product #jluxe-footer-root .jluxe-footer-content-wrap { margin-bottom: 0 !important; padding-bottom: 0 !important; }
 }
 @media (min-width: 360px) and (max-width: 430px) {
   html, body.single-product { max-width: 100%; overflow-x: clip; }
@@ -2964,3 +2963,32 @@ body.single-product:not(.jluxe-design-neumorphism) .jluxe-product-reference .ref
     padding: 0 !important;
   }
 }
+
+
+/* Mobile product details: align FAQ title, compact review notice, and keep login discoverable. */
+@media (max-width: 767.98px) {
+  .jluxe-product-faq-heading { align-items: center; text-align: start; }
+  .jluxe-cp3 .cp3-faq-head { direction: rtl; text-align: right; }
+  .jluxe-cp3 .cp3-faq-title-row { direction: rtl; justify-content: flex-start; }
+  .jluxe-cp3 .woocommerce-noreviews, .jluxe-reviews .woocommerce-noreviews { margin-block: .35rem; }
+  .jluxe-reviews .must-log-in a, .jluxe-reviews .woocommerce-review-link { color: hsl(var(--primary)); font-weight: 700; text-decoration: underline; text-underline-offset: .18em; }
+}
+
+
+/* Give horizontal option strips enough breathing room for the end arrow and selected color ring. */
+@media (max-width: 767.98px) {
+  body.single-product .jluxe-option-strip.has-overflow > [data-cp3-pills],
+  body.single-product .jluxe-option-strip.has-overflow > [data-jluxe-variation-swatches] { padding-block: 8px 12px; padding-inline: 8px; scroll-padding-inline: 8px; }
+  body.single-product [data-jluxe-variation-label] [data-jluxe-variation-selected] { min-width: 0; max-width: 100%; overflow: visible; }
+  body.single-product .jluxe-option-strip.has-overflow > .jluxe-option-strip__arrow { display: none !important; }
+}
+
+.jluxe-mobile-price-card [data-jluxe-mobile-bar-price] { gap: 3px; }
+.jluxe-mobile-price-card [data-jluxe-mobile-bar-price] del { font-size: .75rem; line-height: 1.25; }
+
+.jluxe-cp3 .cp3-faq-head > div { width: 100%; text-align: right; }
+.jluxe-cp3 .cp3-faq-title-row { display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
+.jluxe-reviews .must-log-in a, .jluxe-cp3 .must-log-in a, #sec-reviews .must-log-in a { color: hsl(var(--primary)); font-weight: 700; text-decoration: underline; text-underline-offset: .18em; }
+.jluxe-cp3 #review_form_wrapper, .jluxe-cp3 #comments, .jluxe-cp3 .must-log-in { margin-top: .75rem; padding-top: .75rem; min-height: 0; }
+.jluxe-cp3 .must-log-in { text-align: right; }
+@media (max-width: 767.98px) { .jluxe-cp3 .cp3-faq-subtitle { padding-inline-start: 0; margin-top: 6px; text-align: right; } }

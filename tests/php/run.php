@@ -22,6 +22,36 @@ function theme_test_php_source( string $area ): string {
 }
 check(function_exists('jluxe_preload_single_product_lcp_image'), 'R01 full theme bootstrap completes without duplicate declarations');
 
+$info_template_div_counts = array();
+foreach ( array( 'page-payment-guide.php', 'page-shipping-and-order-tracking.php', 'page-returns-and-exchanges.php' ) as $info_template_file ) {
+	$info_template_source = (string) file_get_contents( ABSPATH . $info_template_file );
+	$info_template_div_counts[] = substr_count( $info_template_source, '<div' ) === substr_count( $info_template_source, '</div>' );
+}
+check( 3 === count( array_filter( $info_template_div_counts ) ), 'Payment, shipping/tracking, and returns guide templates have balanced div wrappers' );
+
+$info_editor_settings = array( 'guide_pages' => array( 'show_editor_content' => false, 'payment_guide' => array( 'body_html' => '<p>متن تنظیمات یکتا</p>' ) ) );
+$info_editor_post = new WP_Post();
+$info_editor_post->post_name = 'payment-guide';
+$info_editor_post->post_type = 'page';
+$info_editor_post->post_content = '<p>متن تنظیمات یکتا</p>';
+check( ! jluxe_should_render_info_page_editor_content( $info_editor_post, $info_editor_settings ), 'Info-page renderer suppresses duplicate editor content by default' );
+$info_editor_settings['guide_pages']['show_editor_content'] = true;
+check( ! jluxe_should_render_info_page_editor_content( $info_editor_post, $info_editor_settings ), 'Info-page renderer keeps duplicate editor content suppressed even when the optional display checkbox is enabled' );
+$info_editor_post->post_content = '<p>متن یکتای مدیر که در تنظیمات نیست</p>';
+check( jluxe_should_render_info_page_editor_content( $info_editor_post, $info_editor_settings ), 'Info-page renderer permits unique editor content only after explicit opt-in' );
+$info_editor_defaults = jluxe_theme_settings_defaults()['guide_pages'];
+$info_editor_clean = jluxe_sanitize_guide_pages( array( 'show_editor_content' => '1' ), $info_editor_defaults );
+check( true === $info_editor_clean['show_editor_content'], 'Guide-page sanitizer persists the explicit editor-content opt-in independently of page copy' );
+
+$related_template_checks = array();
+foreach ( array( 'woocommerce/content-single-product-reference.php', 'woocommerce/content-single-product-classic.php' ) as $related_template_file ) {
+	$related_template_source = (string) file_get_contents( ABSPATH . $related_template_file );
+	$related_template_checks[] = (bool) preg_match( "/add_filter\( 'woocommerce_product_related_products_heading', '__return_empty_string' \);\s*try \{ woocommerce_output_related_products\(\); \} finally \{ remove_filter\( 'woocommerce_product_related_products_heading', '__return_empty_string' \); \}/", $related_template_source );
+}
+check( 2 === count( array_filter( $related_template_checks ) ), 'Both product templates suppress and immediately remove the duplicate related-products heading filter' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'woocommerce/content-single-product-reference.php' ), ':last-child:nth-child(odd):nth-child(n + 3){grid-column:1 / -1}' ), 'Reference product feature grid spans the final card when an odd count exceeds two' );
+
+
 $r_homepage_sale_terms = $GLOBALS['terms_by_id'] ?? array();
 $GLOBALS['terms_by_id'][4313] = (object) array( 'term_id' => 4313, 'slug' => 'sale-special' );
 $r_homepage_sale_category = jluxe_sanitize_homepage_section( array( 'type' => 'special_products', 'category' => 4313 ) );
@@ -166,7 +196,27 @@ foreach ( array( 'cart', 'checkout', 'account' ) as $motion_kind ) {
 	check( ! jluxe_page_motion_allowed(), 'native page motion excludes ' . $motion_kind );
 }
 $GLOBALS['query_kind'] = 'product';
+
 check( jluxe_page_motion_allowed(), 'native page motion is available on public product pages' );
+$r128_old_get = $_GET; $r128_old_uri = $_SERVER['REQUEST_URI'] ?? ''; $r128_old_kind = $GLOBALS['query_kind'] ?? ''; $r128_old_admin = $GLOBALS['is_admin'] ?? null; $r128_old_user = $GLOBALS['authenticated_user'] ?? null; $r128_old_nonce = $GLOBALS['valid_wp_nonce'] ?? null; $r128_old_can_manage = $GLOBALS['can_manage'] ?? null;
+$_GET = array( 'jluxe_builder_preview' => 'live', 'jvb_nonce' => 'valid' ); $_SERVER['REQUEST_URI'] = '/store/'; $GLOBALS['query_kind'] = 'front'; $GLOBALS['is_admin'] = false; $GLOBALS['authenticated_user'] = 128; $GLOBALS['can_manage'] = true; $GLOBALS['valid_wp_nonce'] = true;
+$r128_preview_authorized = jluxe_visual_builder_preview_request_is_authorized();
+$r128_motion_allowed = jluxe_page_motion_allowed();
+$_GET = $r128_old_get; $_SERVER['REQUEST_URI'] = $r128_old_uri; $GLOBALS['query_kind'] = $r128_old_kind;
+if ( null === $r128_old_admin ) { unset( $GLOBALS['is_admin'] ); } else { $GLOBALS['is_admin'] = $r128_old_admin; }
+if ( null === $r128_old_user ) { unset( $GLOBALS['authenticated_user'] ); } else { $GLOBALS['authenticated_user'] = $r128_old_user; }
+if ( null === $r128_old_nonce ) { unset( $GLOBALS['valid_wp_nonce'] ); } else { $GLOBALS['valid_wp_nonce'] = $r128_old_nonce; }
+if ( null === $r128_old_can_manage ) { unset( $GLOBALS['can_manage'] ); } else { $GLOBALS['can_manage'] = $r128_old_can_manage; }
+$r128_preview_script_tag = jluxe_builder_preview_script_loader_tag( '<script src="preview.js"></script>', 'jluxe-builder-preview' );
+$r128_unrelated_script_tag = jluxe_builder_preview_script_loader_tag( '<script src="other.js"></script>', 'jluxe-page-motion' );
+check( $r128_preview_authorized && ! $r128_motion_allowed, 'R128 authorized visual-builder previews never enable page-motion transitions' );
+check( false !== strpos( $r128_preview_script_tag, 'data-no-optimize="1"' ) && false !== strpos( $r128_preview_script_tag, 'data-no-defer="1"' ) && false !== strpos( $r128_preview_script_tag, 'data-litespeed-no-optimize="1"' ) && false === strpos( $r128_unrelated_script_tag, 'data-no-optimize' ), 'R128 only the builder preview bridge opts out of defer/delay optimizers' );
+ob_start(); jluxe_render_visual_builder_page(); $r128_builder_markup = (string) ob_get_clean();
+$r128_quick_links = array( 'jluxe-product-page', 'jluxe-product-card', 'jluxe-header', 'jluxe-footer', 'jluxe-colors' );
+$r128_quick_links_present = false !== strpos( $r128_builder_markup, 'بخش‌های دیگر ▾' );
+foreach ( $r128_quick_links as $r128_page ) { $r128_quick_links_present = $r128_quick_links_present && false !== strpos( $r128_builder_markup, 'admin.php?page=' . $r128_page ) && false !== strpos( $r128_builder_markup, 'target="_blank" rel="noopener noreferrer"' ); }
+check( $r128_quick_links_present, 'R128 editor topbar offers separate-tab shortcuts to product page/card, header, footer, and site colors' );
+
 $motion_clean = jluxe_sanitize_performance( array( 'page_transitions' => '1', 'page_prefetch' => '1' ), jluxe_theme_settings_defaults()['performance'] );
 check( $motion_clean['page_transitions'] && $motion_clean['page_prefetch'], 'page transitions and prefetch are saved as separate switches' );
 $GLOBALS['options'][JLUXE_SETTINGS_OPTION] = array( 'version' => JLUXE_SETTINGS_VERSION, 'performance' => array( 'page_transitions' => false, 'page_prefetch' => false ) );
@@ -1093,7 +1143,7 @@ check(
 	'R110 homepage blog stays a desktop grid and becomes a swipeable RTL mobile row with a next-card peek and subtle fixed-edge blur'
 );
 $recommended_panels_source = theme_test_php_source( 'homepage' );
-$recommended_panels_css = (string) file_get_contents( ABSPATH . 'src/styles/storefront.css' );
+$recommended_panels_css = (string) file_get_contents( ABSPATH . 'src/styles/storefront.css' ) . (string) file_get_contents( ABSPATH . 'assets/css/woocommerce-ui.css' );
 $recommended_panels_start = strpos( $recommended_panels_source, 'function jluxe_render_homepage_recommended_panels(' );
 $recommended_panels_end = false !== $recommended_panels_start ? strpos( $recommended_panels_source, 'function jluxe_render_homepage_recommended_card(', $recommended_panels_start ) : false;
 $recommended_panels_renderer = ( false !== $recommended_panels_start && false !== $recommended_panels_end ) ? substr( $recommended_panels_source, $recommended_panels_start, $recommended_panels_end - $recommended_panels_start ) : '';
@@ -1116,7 +1166,8 @@ check(
 	false !== strpos( $recommended_panels_css, '.jluxe-recommended-panels-scroller > .jluxe-home-panel' ) &&
 	false !== strpos( $recommended_panels_css, '.jluxe-recommended-panels-frame--multiple::before' ) &&
 	false !== strpos( $recommended_panels_css, 'linear-gradient(90deg, rgba(15, 23, 42, .16)' ) &&
-	false !== strpos( $recommended_panels_css, 'flex-basis: calc(100% - 40px);' ),
+	false !== strpos( $recommended_panels_css, 'flex: 0 0 calc(100% - 22px);' ) &&
+	false !== strpos( $recommended_panels_css, 'width: calc(100% - 22px);' ),
 	'R187 the category heading itself is a descriptive link with a decorative arrow, replacing generic long CTA text and preserving the mobile panel preview'
 );
 $recommended_card_start = strpos( $recommended_panels_source, 'function jluxe_render_homepage_recommended_card(' );
@@ -1267,7 +1318,7 @@ $GLOBALS['sites_posts'] = array();
 ob_start();
 jluxe_render_qa_section( array( 'variant' => 'cp3', 'section_number' => 4 ) );
 $r174_qa_cp3 = ob_get_clean();
-check( false !== strpos( $r174_qa_cp3, '<section id="qa" class="cp3-sec cp3-qa" data-cp3-section="پرسش‌وپاسخ">' ) && false !== strpos( $r174_qa_cp3, '<span class="cp3-num" dir="ltr">4</span>' ) && false !== strpos( $r174_qa_cp3, '<div class="cp3-panelcard">' ), 'R174 CP3 Q&A uses its numbered section header and matching panel-card wrapper');
+check( false !== strpos( $r174_qa_cp3, '<section id="qa" class="cp3-sec cp3-qa" data-cp3-section="پرسش‌وپاسخ">' ) && false !== strpos( $r174_qa_cp3, '<span class="cp3-num" dir="rtl">۴</span>' ) && false !== strpos( $r174_qa_cp3, '<div class="cp3-panelcard">' ), 'R174 CP3 Q&A uses its numbered section header and matching panel-card wrapper');
 check( strpos( $r174_qa_cp3, 'data-jluxe-qa-form' ) < strpos( $r174_qa_cp3, 'jluxe-qa-list' ) && false !== strpos( $r174_qa_cp3, 'name="jluxe_qa_company"' ) && false !== strpos( $r174_qa_cp3, 'name="product_id" value="1"' ) && false !== strpos( $r174_qa_cp3, 'data-jluxe-qa-message' ) && false !== strpos( $r174_qa_source, "wp_nonce_field( 'jluxe_qa_submit', 'jluxe_qa_nonce' )" ), 'R174 Q&A keeps the honeypot, product ID, live status message, nonce and AJAX form/list structure');
 check( false === strpos( $r174_qa_cp3, 'mx-auto' ) && false === strpos( $r174_qa_cp3, 'max-w-[1320px]' ) && false === strpos( $r174_qa_cp3, 'px-3 md:px-4' ) && false === strpos( $r174_qa_cp3, 'mt-10' ) && false !== strpos( $r174_qa_source, '<div class="jluxe-panel mt-4">' ), 'R174 CP3 removes duplicate container spacing and the default variant wraps content in a jluxe-panel');
 ob_start();
@@ -1704,7 +1755,7 @@ $order->meta['_jsms_tracking']='ABC123';
 check(jluxe_get_order_display_status_label($order)==='ارسال شده' && jluxe_build_timeline_data($order)['current_step']===3, 'R21 processing with a real saved tracking code is shown as shipped');
 $order->status='completed';
 $timeline=jluxe_build_timeline_data($order);
-check($timeline['current_step']===4 && $timeline['steps'][3]['active'], 'R21 completed orders reach the fourth timeline step');
+check($timeline['current_step']===4 && $timeline['steps'][3]['done'] && false === $timeline['steps'][3]['active'] && count( array_filter( $timeline['steps'], static function ( $step ) { return ! empty( $step['done'] ); } ) ) === count( $timeline['steps'] ), 'R21 completed orders mark every timeline step complete without leaving the final step active');
 foreach(array('failed','cancelled','refunded') as $terminal_status){
  $order->status=$terminal_status;
  $timeline=jluxe_build_timeline_data($order);
@@ -2659,8 +2710,15 @@ $public_glyphs = jluxe_public_icon_glyphs(array(
 	'social' => array('instagram' => array('enabled' => true, 'svg' => ''), 'telegram' => array('enabled' => true, 'svg' => '<svg>custom</svg>')),
 ));
 check(array_keys($public_glyphs)===array('bed','home','sofa','gift','brand-instagram'), 'R360 React receives only active glyphs and preserves custom social SVGs');
-ob_start(); jluxe_uicons_attribution(); $icon_credit=(string) ob_get_clean();
-check(strpos($icon_credit,'Uicons by Flaticon')!==false && strpos($icon_credit,'https://www.flaticon.com/uicons')!==false, 'R360 required Flaticon attribution is rendered as a visible link');
+$about_page_template = (string) file_get_contents( ABSPATH . 'page-about-us.php' );
+check( false === strpos( $about_page_template, 'jluxe_uicons_attribution' ) && false === strpos( $about_page_template, 'Uicons by Flaticon' ), 'Licensed UIcons do not add a public credit block to the About page' );
+$guide_settings_render_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-render.php' );
+check( false !== strpos( $guide_settings_render_source, 'esc_url( (string) get_edit_post_link( $editor_page->ID ) )' ), 'Guide-page editor links cast a possibly false edit URL before escaping' );
+check( false !== strpos( $about_page_template, 'sanitize_hex_color( (string) (' ) && false !== strpos( $about_page_template, "['cta_button_color'] ?? ''" ) && false !== strpos( $about_page_template, 'background-color:' ) && false !== strpos( $about_page_template, 'echo $jluxe_about_cta_button_style' ), 'About page CTA sanitizes and applies its configured hex color' );
+$GLOBALS['date_i18n_mock'] = '5 October 2026';
+$r631_jalali_comment_date = jluxe_localize_comment_display_date( 'اکتبر ۵, ۱۴۰۵', 'F j, Y', (object) array( 'comment_date' => '2026-10-05 12:00:00' ) );
+unset( $GLOBALS['date_i18n_mock'] );
+check( '۵ اکتبر ۱۴۰۵' === $r631_jalali_comment_date, 'R631 a Gregorian date_i18n result does not replace an existing Jalali year; month-day order is converted and digits localized' );
 $r429_checkout_icon_names = array( 'map-pin', 'map', 'credit-card', 'package', 'wallet', 'locate', 'edit' );
 $r429_checkout_icons = array_map( static fn( $name ) => jluxe_icon_svg_markup( $name, 'size-5' ), $r429_checkout_icon_names );
 check(
@@ -2694,6 +2752,26 @@ $r101_ai_defaults = jluxe_theme_settings_defaults()['ai_assistant'];
 $r101_ai_clean = jluxe_sanitize_ai_assistant( array( 'hide_mobile_launcher' => '1' ), $r101_ai_defaults );
 $r101_ai_visible = jluxe_sanitize_ai_assistant( array(), $r101_ai_defaults );
 check( false === $r101_ai_clean['show_mobile'] && true === $r101_ai_visible['show_mobile'] && ! array_key_exists( 'create_order_from_quote', $r101_ai_clean['tools'] ), 'R1.8.101 assistant sanitizer mirrors mobile launcher visibility and omits retired settings fields' );
+$r101_product_ai_enabled = jluxe_sanitize_ai_assistant( array( 'product_content_enabled' => '1' ), $r101_ai_defaults );
+$r101_product_ai_disabled = jluxe_sanitize_ai_assistant( array( 'product_content_enabled' => '0' ), $r101_ai_defaults );
+check( true === $r101_ai_defaults['product_content_enabled'] && true === $r101_product_ai_enabled['product_content_enabled'] && false === $r101_product_ai_disabled['product_content_enabled'], 'Product content AI setting defaults on for compatibility and reliably sanitizes both checkbox states' );
+$r101_product_ai_old_settings = $GLOBALS['options'][JLUXE_SETTINGS_OPTION] ?? array();
+$r101_product_ai_settings = jluxe_theme_settings_defaults();
+$r101_product_ai_settings['ai_assistant']['product_content_enabled'] = false;
+update_test_settings( $r101_product_ai_settings );
+$GLOBALS['meta_boxes'] = array();
+jluxe_ai_writer_register_metabox();
+$r101_product_ai_generate_disabled = json_call( 'jluxe_ajax_ai_generate_product_content' );
+$r101_product_ai_apply_disabled = json_call( 'jluxe_ajax_ai_apply_product_content' );
+$r101_product_ai_bulk_disabled = json_call( 'jluxe_ai_writer_bulk_queue_ajax' );
+check( empty( $GLOBALS['meta_boxes'] ) && ! jluxe_ai_writer_product_content_enabled() && 403 === $r101_product_ai_generate_disabled->status && 403 === $r101_product_ai_apply_disabled->status && 403 === $r101_product_ai_bulk_disabled->status, 'Disabled product AI hides its metabox and blocks generate, apply, and bulk AJAX endpoints server-side' );
+$r101_product_ai_settings['ai_assistant']['product_content_enabled'] = true;
+update_test_settings( $r101_product_ai_settings );
+$GLOBALS['meta_boxes'] = array();
+jluxe_ai_writer_register_metabox();
+check( jluxe_ai_writer_product_content_enabled() && 1 === count( $GLOBALS['meta_boxes'] ), 'Enabling product content AI restores the product editor metabox' );
+$GLOBALS['options'][JLUXE_SETTINGS_OPTION] = $r101_product_ai_old_settings;
+jluxe_get_theme_settings( true );
 $r32_woo_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/product-single.php' );
 $r32_hooks_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/hooks.php' );
 $r32_card_source = (string) file_get_contents( ABSPATH . 'woocommerce/content-product.php' );
@@ -4713,9 +4791,9 @@ ob_start();
 jluxe_render_homepage_cta( array( 'title' => '<script>no</script>', 'content' => '<img src=x>', 'button_label' => '<b>متن</b>', 'button_url' => 'https://shop.test/' ) );
 $r362_escaped_cta_html = (string) ob_get_clean();
 check(
-	36 === count( $r362_homepage_types ) &&
-	36 === count( $r362_visual_builder_types ) &&
-	array( 'promo_card', 'icon_box', 'divider', 'faq_accordion', 'video_embed', 'stats_counter', 'testimonials', 'promo_strip', 'product_spotlight', 'container', 'hero', 'stories', 'product_grid', 'tabbed_products', 'countdown_deal', 'category_grid', 'category_showcase', 'brand_marquee', 'brand_video_campaigns', 'cta', 'banner', 'banner_two', 'banner_three', 'banner_slider', 'brick_products', 'special_products', 'banner_collage', 'recommended_panels', 'trust', 'blog', 'text', 'heading', 'image', 'button', 'html', 'spacer' ) === $r362_homepage_types &&
+	37 === count( $r362_homepage_types ) &&
+	37 === count( $r362_visual_builder_types ) &&
+	array( 'promo_card', 'icon_box', 'divider', 'faq_accordion', 'video_embed', 'stats_counter', 'testimonials', 'promo_strip', 'product_spotlight', 'shoppable_image', 'container', 'hero', 'stories', 'product_grid', 'tabbed_products', 'countdown_deal', 'category_grid', 'category_showcase', 'brand_marquee', 'brand_video_campaigns', 'cta', 'banner', 'banner_two', 'banner_three', 'banner_slider', 'brick_products', 'special_products', 'banner_collage', 'recommended_panels', 'trust', 'blog', 'text', 'heading', 'image', 'button', 'html', 'spacer' ) === $r362_homepage_types &&
 	$r362_homepage_types === $r362_visual_builder_types &&
 	! in_array( 'cta', $r362_default_home_types, true ) &&
 	'cta' === ( $r362_builder_sanitized['sections'][0]['type'] ?? '' ) &&
@@ -4973,6 +5051,20 @@ $GLOBALS['query_kind'] = 'front';
 $GLOBALS['scripts'] = array();
 $GLOBALS['query_kind'] = 'front';
  jluxe_enqueue_woocommerce_assets();
+$GLOBALS['styles'] = array();
+$GLOBALS['registered_styles'] = array();
+jluxe_enqueue_woocommerce_assets();
+$r153_woo_ui_unregistered_dependencies = $GLOBALS['styles']['jluxe-woocommerce-ui'][1] ?? null;
+$GLOBALS['registered_styles']['jluxe-main-0'] = true;
+$GLOBALS['styles'] = array();
+jluxe_enqueue_woocommerce_assets();
+$r153_woo_ui_registered_dependencies = $GLOBALS['styles']['jluxe-woocommerce-ui'][1] ?? null;
+check(
+	array() === $r153_woo_ui_unregistered_dependencies && array( 'jluxe-main-0' ) === $r153_woo_ui_registered_dependencies,
+	'R153 WooCommerce UI CSS depends on the main CSS handle only when that handle is registered'
+);
+unset( $GLOBALS['registered_styles'] );
+$GLOBALS['styles'] = array();
 $woo_home_handles = array_keys( $GLOBALS['scripts'] );
 $GLOBALS['scripts'] = array();
 $GLOBALS['query_kind'] = 'product';
@@ -5920,12 +6012,16 @@ check(
 	'R152 rendered product cards emit a responsive full-item image and semantic stock-dot color'
 );
 $r313_image_delivery_source = theme_test_php_source( 'homepage' );
+$r164_brand_start = strpos( $r313_image_delivery_source, 'function jluxe_render_homepage_brand_marquee' );
+$r164_brand_end = strpos( $r313_image_delivery_source, 'function jluxe_banner_position_classes', $r164_brand_start );
+$r164_brand_source = false !== $r164_brand_start && false !== $r164_brand_end ? substr( $r313_image_delivery_source, $r164_brand_start, $r164_brand_end - $r164_brand_start ) : '';
 check(
 	strpos( $r313_image_delivery_source, "'jluxe-category-grid-ref-240', '240px'" ) !== false &&
-	strpos( $r313_image_delivery_source, "'jluxe-uncropped-200', '(max-width: 639px) 78px, 96px'" ) !== false &&
-	strpos( $r313_image_delivery_source, "\$image_size = 'jluxe-uncropped-200'" ) !== false &&
-	strpos( $r313_image_delivery_source, "'jluxe-uncropped-200' ) : ''" ) !== false,
-	'R313 category tiles, showcase images and brand strips request appropriately small sources while animated GIF safety stays centralized'
+	strpos( $r164_brand_source, "wp_get_attachment_image_src( (int) \$item['image_id'], 'medium' )" ) !== false &&
+	strpos( $r164_brand_source, "wp_get_attachment_image_src( (int) \$item['image_id'], 'full' )" ) !== false &&
+	false === strpos( $r164_brand_source, 'jluxe_get_responsive_attachment_image' ) &&
+	false === strpos( $r164_brand_source, 'jluxe_responsive_image_attributes' ),
+	'R164 brand marquee uses non-cropped medium/full source images and never adds square thumbnails to its srcset'
 );
 
 // R292 — catalog cards must use eligible variation stock, not a stale variable-parent flag.
@@ -6393,7 +6489,8 @@ foreach ( jluxe_test_theme_php_files( JLUXE_THEME_DIR ) as $r86_file ) {
 		continue; // این تست‌ها خودشان mb_* را برای مقایسهٔ رفتار صدا می‌زنند.
 	}
 	$r86_body = (string) file_get_contents( $r86_file );
-	if ( preg_match( '/(?<![a-zA-Z0-9_])mb_(strlen|substr|strpos|strtolower|strtoupper)\s*\(/', $r86_body ) ) {
+	$has_guarded_utf8_substr = '/inc/visual-builder-v2.php' === $r86_rel && preg_match( "/function_exists\\(\\s*'mb_substr'\\s*\\)\\s*\\?\\s*mb_substr\\(/", $r86_body );
+	if ( preg_match( '/(?<![a-zA-Z0-9_])mb_(strlen|substr|strpos|strtolower|strtoupper)\s*\(/', $r86_body ) && ! $has_guarded_utf8_substr ) {
 		$r86_mb_files[] = $r86_rel;
 	}
 }
@@ -8155,6 +8252,9 @@ foreach ( $r192_non_woo_templates as $r192_template ) {
 
 check( '' === jluxe_footer_background_style( array( 'mode' => 'default' ) ), 'R88 default footer background adds no style' );
 check( 'background-color:#112233;' === jluxe_footer_background_style( array( 'mode' => 'solid', 'solid_color' => '#112233' ) ), 'R88 solid footer background' );
+check( 'background-color:rgba(12,34,56,0.5);' === jluxe_footer_background_style( array( 'mode' => 'solid', 'solid_color' => 'rgba(12,34,56,0.5)' ) ), 'R157 solid footer accepts a strictly sanitized rgba color' );
+$r157_footer_colors = jluxe_sanitize_footer( array( 'background' => array( 'mode' => 'solid', 'solid_color' => 'rgba(12,34,56,0.5)' ), 'text_color' => 'rgba(20,30,40,0.4)', 'link_color' => 'rgba(30,40,50,0.6)', 'link_hover_color' => 'rgba(40,50,60,0.8)' ), jluxe_theme_settings_defaults()['footer'] );
+check( 'rgba(12,34,56,0.5)' === $r157_footer_colors['background']['solid_color'] && 'rgba(20,30,40,0.4)' === $r157_footer_colors['text_color'] && 'rgba(30,40,50,0.6)' === $r157_footer_colors['link_color'] && 'rgba(40,50,60,0.8)' === $r157_footer_colors['link_hover_color'], 'R157 footer sanitizer preserves valid rgba background and text/link colors' );
 check( 'background-image:linear-gradient(to top left, #111111, #222222);' === jluxe_footer_background_style( array( 'mode' => 'gradient', 'gradient_direction' => 'to top left', 'gradient_colors' => array( '#111111', '', '#222222', 'red;x' ) ) ), 'R88 gradient keeps only valid hex colours, in order' );
 check( '' === jluxe_footer_background_style( array( 'mode' => 'gradient', 'gradient_colors' => array( '#111111' ) ) ), 'R88 a one-colour gradient adds nothing (same rule as the React version)' );
 check( false === strpos( jluxe_footer_background_style( array( 'mode' => 'gradient', 'gradient_direction' => 'to bottom);background:url(x', 'gradient_colors' => array( '#111111', '#222222' ) ) ), 'url(' ), 'R88 a tampered gradient direction cannot inject CSS' );
@@ -8256,12 +8356,32 @@ check( array( 'slide', 'fade', 'zoom', 'vertical', 'none' ) === array_keys( jlux
 $h89s = jluxe_sanitize_homepage_section( array( 'type' => 'hero', 'id' => 'hero-x', 'enabled' => '1', 'effect' => 'fade', 'speed_ms' => '800', 'desktop_height' => '400', 'mobile_height' => '300', 'width_mode' => 'container', 'radius' => 'small', 'indicators' => 'dots', 'top_spacing' => 'compact', 'items' => array( array( 'image_id' => 5 ) ) ) );
 check( 'fade' === $h89s['effect'] && 800 === $h89s['speed_ms'] && 400 === $h89s['desktop_height'] && 300 === $h89s['mobile_height'] && 'small' === $h89s['radius'] && 'dots' === $h89s['indicators'] && 'compact' === $h89s['top_spacing'], 'R89 sanitizer stores the new hero options' );
 check( false === $h89s['autoplay'] && false === $h89s['loop'] && false === $h89s['show_arrows'] && false === $h89s['border'], 'R89 unchecked hero boxes are stored as false (not reset to the default)' );
+$h133 = jluxe_sanitize_homepage_section( array( 'type' => 'hero', 'items' => array(
+	array( 'image_id' => 901, 'content_position' => 'end' ),
+	array( 'image_id' => 902, 'content_position' => 'start', 'content_x_desktop' => 'center', 'content_y_desktop' => 'bottom', 'offset_x_desktop' => '80', 'offset_y_desktop' => '12', 'content_x_mobile' => 'end', 'content_y_mobile' => 'top', 'offset_x_mobile' => '4', 'offset_y_mobile' => '-5', 'button_align' => 'center', 'overlay_opacity' => '95', 'button_color' => '#123456', 'button_text_color' => '#ffffff' ),
+) ) );
+$h133_old = $h133['items'][0];
+check( 'end' === $h133_old['content_position'] && 'end' === $h133_old['content_x_desktop'] && 'end' === $h133_old['content_x_mobile'] && 'center' === $h133_old['content_y_desktop'] && 'center' === $h133_old['content_y_mobile'], 'R133 legacy hero content position migrates to both x positions and keeps vertical placement centered' );
+check( 40 === $h133['items'][1]['offset_x_desktop'] && 12 === $h133['items'][1]['offset_y_desktop'] && 4 === $h133['items'][1]['offset_x_mobile'] && 0 === $h133['items'][1]['offset_y_mobile'] && 80 === $h133['items'][1]['overlay_opacity'], 'R133 hero offsets and overlay opacity are clamped to their allowed ranges' );
+check( 'center' === $h133['items'][1]['content_x_desktop'] && 'bottom' === $h133['items'][1]['content_y_desktop'] && 'end' === $h133['items'][1]['content_x_mobile'] && 'top' === $h133['items'][1]['content_y_mobile'] && 'center' === $h133['items'][1]['button_align'] && '#123456' === $h133['items'][1]['button_color'] && '#ffffff' === $h133['items'][1]['button_text_color'], 'R133 independent desktop/mobile hero placement and button color controls are sanitized' );
+$h133_invalid = jluxe_sanitize_homepage_section( array( 'type' => 'hero', 'items' => array( array( 'image_id' => 903, 'content_position' => 'invalid', 'content_x_desktop' => 'invalid', 'content_y_mobile' => 'left', 'overlay_opacity' => 'unsafe', 'button_color' => 'url(javascript:alert(1))' ) ) ) );
+check( 'start' === $h133_invalid['items'][0]['content_x_desktop'] && 'center' === $h133_invalid['items'][0]['content_y_mobile'] && 70 === $h133_invalid['items'][0]['overlay_opacity'] && '' === $h133_invalid['items'][0]['button_color'], 'R133 invalid hero controls fall back safely and legacy slides keep the default overlay' );
+$h136_color = jluxe_sanitize_homepage_section( array( 'type' => 'hero', 'items' => array( array( 'image_id' => 904, 'button_color' => 'rgba(15,118,110,0.85)', 'button_text_color' => 'rgba(15,118,110,0.85)' ) ) ) );
+check( 'rgba(15,118,110,0.85)' === $h136_color['items'][0]['button_color'] && 'rgba(15,118,110,0.85)' === $h136_color['items'][0]['button_text_color'], 'R136 hero sanitizer preserves rgba button background and text colors' );
 $h89d = jluxe_theme_settings_defaults()['homepage']['sections'][0];
 check( 'hero' === $h89d['type'] && 'container' === $h89d['width_mode'] && 360 === $h89d['desktop_height'] && 'slide' === $h89d['effect'], 'R89 fresh installs start with the reference layout' );
 
 $h89items = array( array( 'image_id' => 11, 'mobile_image_id' => 12, 'link' => '/sale/' ), array( 'image_id' => 21, 'title' => 'دو' ), array( 'image_id' => 31 ) );
 ob_start(); jluxe_render_homepage_hero( array( 'effect' => 'vertical', 'width_mode' => 'container', 'speed_ms' => 700, 'duration_sec' => 4, 'items' => $h89items ) ); $h89html = (string) ob_get_clean();
 check( 1 === substr_count( $h89html, 'id="jluxe-hero-style"' ) && false !== strpos( $h89html, 'data-effect="vertical"' ) && false !== strpos( $h89html, 'data-speed="700"' ) && false !== strpos( $h89html, 'data-autoplay-ms="4000"' ), 'R89 hero prints its CSS once + effect/speed/duration data' );
+ob_start(); jluxe_render_homepage_hero( array( 'items' => array( array( 'image_id' => 11, 'button' => 'شفاف', 'button_color' => 'rgba(15,118,110,0.85)', 'button_text_color' => 'rgba(15,118,110,0.85)' ) ) ) ); $h136_rgba_markup = (string) ob_get_clean();
+check( false !== strpos( $h136_rgba_markup, 'background-color:rgba(15,118,110,0.85);color:rgba(15,118,110,0.85);' ), 'R136 hero renderer preserves rgba button background and text colors' );
+ob_start(); jluxe_render_homepage_hero( array( 'items' => array( array( 'image_id' => 11, 'button' => 'تنها دکمه', 'button_color' => '#123456', 'button_text_color' => '#ffffff', 'content_position' => 'end', 'content_x_desktop' => 'center', 'content_y_desktop' => 'top', 'offset_x_desktop' => 10, 'content_x_mobile' => 'start', 'content_y_mobile' => 'bottom', 'offset_y_mobile' => 8, 'button_align' => 'center', 'overlay_opacity' => 35 ) ) ) ); $h133_markup = (string) ob_get_clean();
+check( false !== strpos( $h133_markup, 'data-x-desktop="center"' ) && false !== strpos( $h133_markup, 'data-y-desktop="top"' ) && false !== strpos( $h133_markup, 'data-x-mobile="start"' ) && false !== strpos( $h133_markup, 'data-y-mobile="bottom"' ) && false !== strpos( $h133_markup, 'data-button-align="center"' ), 'R133 hero rendering emits independent responsive placement attributes' );
+check( false !== strpos( $h133_markup, '--jhb-offset-x-desktop:10%;' ) && false !== strpos( $h133_markup, '--jhb-offset-y-mobile:8%;' ) && false !== strpos( $h133_markup, '--jhb-overlay-opacity:0.35' ), 'R133 hero rendering emits bounded offset and overlay variables' );
+check( false !== strpos( $h133_markup, 'data-jvb-hero-button' ) && false === strpos( $h133_markup, 'data-jvb-hero-title' ) && false !== strpos( $h133_markup, 'background-color:#123456;color:#ffffff;' ), 'R133 a button-only hero slide renders alone with independent foreground/background colors' );
+ob_start(); jluxe_render_homepage_hero( array( 'items' => array( array( 'image_id' => 11 ) ) ) ); $h133_empty = (string) ob_get_clean();
+check( false === strpos( $h133_empty, 'data-jvb-hero-overlay' ) && false === strpos( $h133_empty, 'data-jvb-hero-content' ), 'R133 empty hero slide content emits neither dark overlay nor empty wrapper' );
 check( false !== strpos( $h89html, '.jluxe-hero[data-jluxe-mobile-center="true"]{left:var(--jluxe-hero-mobile-shift,0px)}' ), 'R118 mobile hero centering uses a measured, section-scoped horizontal correction' );
 check( false !== strpos( $h89html, '--jh-h-m:320px;--jh-h-d:360px;--jh-r-m:24px;--jh-r-d:32px;--jh-mt-m:16px;--jh-mt-d:64px' ), 'R89 reference dimensions reach the markup as CSS variables' );
 check( 3 === substr_count( $h89html, 'data-jluxe-hero-slide ' ) && 3 === substr_count( $h89html, '<picture>' ) && 3 === substr_count( $h89html, '<source media="(min-width: 768px)"' ), 'R89 one <picture> per slide: the browser downloads only the mobile OR the desktop image' );
@@ -8463,14 +8583,18 @@ check(
 	'R175 responsive banner frame ratios switch at the same 639px breakpoint as the mobile picture sources'
 );
 
+$GLOBALS['attachment_image_urls'][86] = array( 'medium' => 'https://shop.test/store/brand-wide-medium.png', 'full' => 'https://shop.test/store/brand-wide-full.png' );
+$GLOBALS['attachment_image_urls'][87] = array( 'medium' => false, 'full' => 'https://shop.test/store/brand-square-full.png' );
 ob_start();
-jluxe_render_homepage_brand_marquee( array( 'items' => array( array( 'image_id' => 86, 'title' => 'Brand' ) ) ) );
+jluxe_render_homepage_brand_marquee( array( 'items' => array( array( 'image_id' => 86, 'title' => 'Brand wide' ), array( 'image_id' => 87, 'title' => 'Brand fallback' ) ) ) );
 $r169_brand_html = (string) ob_get_clean();
 check(
-	false !== strpos( $r169_brand_html, 'srcset="https://shop.test/store/image-1024.jpg 1024w' ) &&
-	false !== strpos( $r169_brand_html, 'sizes="(max-width: 639px) 78px, 96px"' ) &&
+	false !== strpos( $r169_brand_html, 'src="https://shop.test/store/brand-wide-medium.png"' ) &&
+	false !== strpos( $r169_brand_html, 'src="https://shop.test/store/brand-square-full.png"' ) &&
+	false === strpos( $r169_brand_html, 'srcset=' ) &&
+	false === strpos( $r169_brand_html, 'sizes=' ) &&
 	false !== strpos( $r169_brand_html, 'grayscale(1)' ),
-	'R169 brand logos become responsive while retaining the existing grayscale marquee treatment'
+	'R164 brand logos use medium with a full-size fallback, omit potentially cropped srcsets, and retain grayscale marquee styling'
 );
 
 $GLOBALS['query_kind'] = 'front';
@@ -8632,7 +8756,7 @@ foreach ( $GLOBALS['test_terms'] as $r91t ) { $GLOBALS['terms_by_id'][ $r91t->te
 $GLOBALS['term_meta'] = array( 901 => array( 'thumbnail_id' => 55 ), 906 => array( '_jluxe_category_icon' => 'gift' ) );
 
 $r91d = jluxe_theme_settings_defaults()['categories_page'];
-check( 'list' === $r91d['layout'] && 2 === $r91d['columns_desktop'] && 2 === $r91d['columns_tablet'] && 1 === $r91d['columns_mobile'] && 80 === $r91d['image_size'] && 16 === $r91d['card_radius'] && true === $r91d['auto_append'], 'R91 defaults = the reference (list, 2/2/1 columns, 80px icons, 16px cards, new categories auto-added)' );
+check( 'list' === $r91d['layout'] && 2 === $r91d['columns_desktop'] && 2 === $r91d['columns_tablet'] && 2 === $r91d['columns_mobile'] && 80 === $r91d['image_size'] && 16 === $r91d['card_radius'] && true === $r91d['auto_append'], 'R91 defaults = the reference (list, 2/2/2 columns, 80px icons, 16px cards, new categories auto-added)' );
 
 $r91s = jluxe_sanitize_categories_page( array( 'auto_append' => '1', 'hide_empty' => '1', 'layout' => 'evil', 'columns_desktop' => '99', 'columns_mobile' => '0', 'image_size' => '5', 'card_bg' => 'red', 'image_shape' => 'circle', 'items' => array(
 	array( 'term_id' => '902', 'visible' => '1', 'image_id' => '77', 'title' => '  حمام  ' ),
@@ -8885,6 +9009,15 @@ check(
 	false === strpos( $r179_showcase_html, 'jluxe-category-showcase-head' ),
 	'R179 frontend links custom artwork to its destination, keeps category destinations automatic, and renders the optional frame/text without backgrounds'
 );
+$r155_showcase_row = array_merge( $r179_showcase_visible, array( 'layout' => 'row', 'desktop_columns' => 4 ) );
+ob_start();
+jluxe_render_homepage_category_showcase( $r155_showcase_row );
+$r155_showcase_row_html = (string) ob_get_clean();
+check(
+	false !== strpos( $r155_showcase_row_html, 'class="jluxe-category-showcase-row"' ) &&
+	false === strpos( $r155_showcase_row_html, 'jluxe-category-showcase-v2--desktop-grid' ),
+	'R155 desktop row remains a horizontal row when desktop_columns is four'
+);
 $r179_showcase_image_only = array_merge( $r179_showcase_visible, array( 'show_category_names' => false, 'image_frame_mode' => 'none', 'mobile_layout' => 'row' ) );
 ob_start();
 jluxe_render_homepage_category_showcase( $r179_showcase_image_only );
@@ -8917,7 +9050,7 @@ check( false !== strpos( $r91all[4]['icon_svg'], '<svg' ) && 0 === $r91all[4]['i
 check( array() === array_column( jluxe_categories_page_rows( array_merge( $r91s, array( 'auto_append' => false, 'items' => array() ) ) ), 'name' ), 'R91 auto-append off + empty list → nothing' );
 
 ob_start(); jluxe_render_categories_grid( array_merge( $r91d, array( 'show_count' => true ) ), $r91all ); $r91html = (string) ob_get_clean();
-check( 1 === substr_count( $r91html, 'id="jluxe-cats-page-css"' ) && false !== strpos( $r91html, 'jluxe-cats-grid--list' ) && false !== strpos( $r91html, '--jc-cols-d:2;--jc-cols-t:2;--jc-cols-m:1;--jc-img:80px;--jc-img-r:14px;--jc-fit:cover;--jc-card-r:16px;--jc-card-bg:#FFFFFF;--jc-gap:16px' ), 'R91 grid markup carries the layout as CSS variables' );
+check( 1 === substr_count( $r91html, 'id="jluxe-cats-page-css"' ) && false !== strpos( $r91html, 'jluxe-cats-grid--list' ) && false !== strpos( $r91html, '--jc-cols-d:2;--jc-cols-t:2;--jc-cols-m:2;--jc-img:80px;--jc-img-r:14px;--jc-fit:cover;--jc-card-r:16px;--jc-card-bg:#FFFFFF;--jc-gap:16px' ), 'R91 grid markup carries the layout as CSS variables' );
 check( 5 === substr_count( $r91html, 'class="jluxe-cats-card"' ) && 1 === substr_count( $r91html, '<img ' ) && 4 === substr_count( $r91html, 'class="jluxe-cats-card__icon"' ) && false !== strpos( $r91html, '۳ کالا' ), 'R91 one link-card per category; image or icon; Persian product count' );
 check( false !== strpos( $r91html, '.jluxe-cats-grid--list .jluxe-cats-card{flex-direction:row-reverse}' ) && false !== strpos( $r91html, '@media (min-width:768px)' ) && false !== strpos( $r91html, '@media (min-width:1024px)' ) && false !== strpos( $r91html, '@media (hover:hover) and (pointer:fine)' ) && false !== strpos( $r91html, 'prefers-reduced-motion' ), 'R91 responsive CSS (mobile/tablet/desktop), hover only on mouse, reduced-motion' );
 check( false === strpos( $r91html, '<script' ), 'R91 the categories page ships zero JavaScript' );
@@ -9024,7 +9157,7 @@ $GLOBALS['terms_by_id'][912]->name = 'دکور';
 $GLOBALS['options']['jluxe_theme_settings']['categories_page'] = array( 'browse_mode' => 'grid', 'auto_depth' => 'all' );
 jluxe_get_theme_settings( true );
 ob_start(); jluxe_render_categories_page(); $r92g = (string) ob_get_clean();
-check( false === strpos( $r92g, 'data-jluxe-island' ) && false !== strpos( $r92g, 'class="jluxe-cats-grid jluxe-cats-grid--list"' ) && false !== strpos( $r92g, 'قابلمه' ), 'R92 grid mode = the R91 grid, no island (auto_depth=all still honoured)' );
+check( false === strpos( $r92g, 'data-jluxe-island' ) && false !== strpos( $r92g, 'class="jluxe-cats-grid jluxe-cats-grid--list' ) && false !== strpos( $r92g, 'قابلمه' ), 'R92 grid mode = the R91 grid, no island (auto_depth=all still honoured)' );
 $GLOBALS['options']['jluxe_theme_settings']['categories_page'] = array( 'browse_mode' => 'panel', 'auto_depth' => 'all' );
 jluxe_get_theme_settings( true );
 ob_start(); jluxe_render_categories_page(); $r92pp = (string) ob_get_clean();
@@ -9174,6 +9307,24 @@ $r96_public_settings['ai_assistant']['handoff_form_url'] = 'https://shop.test/sh
 update_test_settings( $r96_public_settings );
 $r96_public_ai = jluxe_get_ai_public_settings();
 check( false === $r96_public_ai['hideMobileLauncher'] && true === $r96_public_ai['enableTicketForm'] && '' === $r96_public_ai['handoffFormUrl'], 'R96 public settings show the mobile launcher and suppress stale external URLs when the internal support form is enabled' );
+$r153_ai_settings = jluxe_theme_settings_defaults();
+$r153_ai_settings['colors']['primary'] = '#B85C38';
+$r153_ai_settings['ai_assistant']['primary_color'] = '#A313B9';
+update_test_settings( $r153_ai_settings );
+$r153_ai_legacy_color = jluxe_get_ai_public_settings();
+$r153_ai_settings['ai_assistant']['primary_color'] = '#2468AC';
+update_test_settings( $r153_ai_settings );
+$r153_ai_custom_color = jluxe_get_ai_public_settings();
+$r153_ai_settings['ai_assistant']['primary_color'] = '';
+update_test_settings( $r153_ai_settings );
+$r153_ai_empty_color = jluxe_get_ai_public_settings();
+check(
+	'#B85C38' === $r153_ai_legacy_color['primaryColor'] &&
+	'#2468ac' === $r153_ai_custom_color['primaryColor'] &&
+	'#B85C38' === $r153_ai_empty_color['primaryColor'],
+	'R153 the assistant falls back to the site primary color for legacy purple or empty values while preserving custom colors'
+);
+update_test_settings( jluxe_theme_settings_defaults() );
 $r305_support_nav_settings = jluxe_theme_settings_defaults();
 $r305_support_nav_settings['mobile']['nav_variant'] = 'floating';
 update_test_settings( $r305_support_nav_settings );
@@ -9407,11 +9558,11 @@ $GLOBALS['transients'] = array();
 $r124_header_defaults = jluxe_theme_settings_defaults()['header'];
 $r124_header_custom = jluxe_sanitize_header( array( 'search_placeholder' => '  جستجوی ویژه فروشگاه  ' ), $r124_header_defaults );
 $r124_header_empty = jluxe_sanitize_header( array( 'search_placeholder' => '   ' ), $r124_header_defaults );
-check( 'جستجو در فروشگاه' === $r124_header_defaults['search_placeholder'] && 'جستجوی ویژه فروشگاه' === $r124_header_custom['search_placeholder'] && 'جستجو در فروشگاه' === $r124_header_empty['search_placeholder'], 'R124 the header search placeholder defaults, sanitizes custom text, and falls back when blank' );
+check( 'دنبال چی می‌گردی؟' === $r124_header_defaults['search_placeholder'] && 'جستجوی ویژه فروشگاه' === $r124_header_custom['search_placeholder'] && 'دنبال چی می‌گردی؟' === $r124_header_empty['search_placeholder'], 'R124 the header search placeholder defaults, sanitizes custom text, and falls back when blank' );
 
 // R100 — configurable global announcement bar and stacked header offsets.
 $r100_defaults = jluxe_theme_settings_defaults()['announcement_bar'];
-check( false === $r100_defaults['enabled'] && false === $r100_defaults['sticky'] && 'text' === $r100_defaults['display_mode'] && 52 === $r100_defaults['desktop_height_px'] && 0 === $r100_defaults['image_desktop_max_height_px'] && '' === $r100_defaults['message'] && 'ارسال سریع' === $r100_defaults['ticker_label'] && "ارسال سفارشات ثبت شده\nقبل از ساعت 11\nدر همان روز" === $r100_defaults['ticker_messages'] && 0 === $r100_defaults['image_id'] && 'classic' === $r100_defaults['ticker_theme'] && 'classic' === $r100_defaults['ticker_layout'] && '#0F766E' === $r100_defaults['background_color'] && '#FFFFFF' === $r100_defaults['text_color'] && 'vertical' === $r100_defaults['ticker_effect'] && 2500 === $r100_defaults['ticker_message_duration_ms'] && 500 === $r100_defaults['ticker_inter_message_gap_ms'] && 500 === $r100_defaults['ticker_cycle_gap_ms'], 'R100 the announcement bar remains off by default, preserves the 44px mobile design, and has bounded desktop-height defaults' );
+check( false === $r100_defaults['enabled'] && false === $r100_defaults['sticky'] && 'text' === $r100_defaults['display_mode'] && 52 === $r100_defaults['desktop_height_px'] && 0 === $r100_defaults['image_desktop_max_height_px'] && '' === $r100_defaults['message'] && 'ارسال سریع' === $r100_defaults['ticker_label'] && "ارسال سفارش‌های ثبت‌شده\nقبل از ساعت ۱۱\nدر همان روز ارسال می‌شود" === $r100_defaults['ticker_messages'] && 0 === $r100_defaults['image_id'] && 'classic' === $r100_defaults['ticker_theme'] && 'classic' === $r100_defaults['ticker_layout'] && '#0F766E' === $r100_defaults['background_color'] && '#FFFFFF' === $r100_defaults['text_color'] && 'vertical' === $r100_defaults['ticker_effect'] && 2500 === $r100_defaults['ticker_message_duration_ms'] && 500 === $r100_defaults['ticker_inter_message_gap_ms'] && 500 === $r100_defaults['ticker_cycle_gap_ms'], 'R100 the announcement bar remains off by default, preserves the 44px mobile design, and has bounded desktop-height defaults' );
 check( true === $r100_defaults['ticker_label_enabled'] && true === $r100_defaults['ticker_logo_enabled'] && true === $r100_defaults['ticker_logo_frame'] && 'waves' === $r100_defaults['ticker_texture'], 'R327 the ticker preserves the existing title and framed logo by default while selecting refined waves' );
 $r100_clean = jluxe_sanitize_announcement_bar(
 	array(
@@ -10414,10 +10565,10 @@ foreach ( $GLOBALS['filters'] as $r267_filter ) {
 }
 check(
 	'select' === $r267_empty_city['type'] && true === $r267_empty_city['required'] &&
-	array( '' => 'ابتدا استان را انتخاب کنید' ) === $r267_empty_city['options'] &&
+	array( '' => 'انتخاب شهر' ) === $r267_empty_city['options'] &&
 	'select' === $r267_saved_city['type'] && true === $r267_saved_city['required'] &&
-	array( '' => 'ابتدا استان را انتخاب کنید' ) === $r267_saved_city['options'] &&
-	array( '' => 'انتخاب شهرستان', 'بیستون' => 'بیستون' ) === $r267_posted_city['options'] &&
+	array( '' => 'انتخاب شهر' ) === $r267_saved_city['options'] &&
+	array( '' => 'انتخاب شهر', 'بیستون' => 'بیستون' ) === $r267_posted_city['options'] &&
 	array( 'KRH' => 'کرمانشاه' ) === $r267_empty_fields['billing']['billing_state']['options'] &&
 	true === $r267_empty_fields['billing']['billing_state']['required'] &&
 	'new-password' === $r267_empty_fields['billing']['billing_state']['autocomplete'] &&
@@ -10910,7 +11061,7 @@ check(
 );
 
 // R276/R309 — optional postal codes, native placeholder guidance, shared responsive actions, and tidy shipping-rate cards.
-$r276_postcode_placeholder = 'کد پستی (اختیاری)';
+$r276_postcode_placeholder = 'برای ارسال پستی الزامی است';
 $r276_postcode_fields = jluxe_optional_checkout_postcodes(
 	array(
 		'billing' => array(
@@ -10929,8 +11080,8 @@ check(
 	false === $r276_postcode_fields['shipping']['shipping_postcode']['required'] &&
 	$r276_postcode_placeholder === $r276_postcode_fields['billing']['billing_postcode']['placeholder'] &&
 	$r276_postcode_placeholder === $r276_postcode_fields['shipping']['shipping_postcode']['placeholder'] &&
-	! isset( $r276_postcode_fields['billing']['billing_postcode']['description'] ) &&
-	! isset( $r276_postcode_fields['shipping']['shipping_postcode']['description'] ) &&
+	'برای ارسال پستی الزامی است.' === $r276_postcode_fields['billing']['billing_postcode']['description'] &&
+	'برای ارسال پستی الزامی است.' === $r276_postcode_fields['shipping']['shipping_postcode']['description'] &&
 	false === $r276_postcode_fields['billing']['billing_postcode']['desc_tip'] &&
 	10 === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['maxlength'] &&
 	'numeric' === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['inputmode'] &&
@@ -11491,14 +11642,14 @@ check(
 	array() === $r307_blank_errors->items && array() === $r307_legacy_errors->items &&
 	array() === $r307_valid_errors->items && array() === $r307_separate_errors->items &&
 	1 === count( $r307_invalid_errors->items ) &&
-	'کدپستی باید ۱۰ رقم باشد.' === $r307_invalid_errors->items[0]['message'] &&
+	'کد پستی باید ۱۰ رقم باشد.' === $r307_invalid_errors->items[0]['message'] &&
 	'' === ( $r307_normalized['billing_postcode'] ?? null ) && '' === ( $r307_normalized['shipping_postcode'] ?? null ) &&
 	'' === jluxe_normalize_saved_checkout_postcode( '1111111111' ) &&
 	false === strpos( $r307_address_line, '1111111111' ) &&
 	'' === ( $r307_loaded_addresses[0]['address']['postcode'] ?? null ) &&
 	false === $r307_postcode_fields['billing']['billing_postcode']['required'] &&
 	false === $r307_postcode_fields['shipping']['shipping_postcode']['required'] &&
-	'کد پستی (اختیاری)' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
+	'برای ارسال پستی الزامی است' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
 	'کد پستی' === $r307_postcode_fields['billing']['billing_postcode']['label'] &&
 	! function_exists( 'jluxe_render_unknown_postcode_checkbox' ) &&
 	false === strpos( (string) $r307_form_checkout, 'jluxe-unknown-postcode' ) &&
@@ -11552,11 +11703,11 @@ check(
 	true === $r308_optional_fields['shipping']['shipping_city']['required'] &&
 	false === $r308_optional_fields['billing']['billing_postcode']['required'] &&
 	false === $r308_optional_fields['shipping']['shipping_postcode']['required'] &&
-	'کد پستی (اختیاری)' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
-	'کد پستی (اختیاری)' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
+	'برای ارسال پستی الزامی است' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
+	'برای ارسال پستی الزامی است' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
 	'کد پستی' === $r308_optional_fields['billing']['billing_postcode']['label'] &&
-	! isset( $r308_optional_fields['billing']['billing_postcode']['description'] ) &&
-	! isset( $r308_optional_fields['shipping']['shipping_postcode']['description'] ) &&
+	'برای ارسال پستی الزامی است.' === $r308_optional_fields['billing']['billing_postcode']['description'] &&
+	'برای ارسال پستی الزامی است.' === $r308_optional_fields['shipping']['shipping_postcode']['description'] &&
 	16 === $r308_optional_fields['billing']['billing_phone']['custom_attributes']['maxlength'] &&
 	false !== strpos( $r308_render_source, 'require_first_name' ) &&
 	false === strpos( $r308_render_source, 'require_postcode_for_post' ) &&
@@ -13401,6 +13552,35 @@ check(
 	'R422 featured homepage section defaults and migrates non-destructively, queries WooCommerce featured/in-stock/visible products, hides backorders and stale variable parents, and renders no empty row'
 );
 
+
+// R128 — highlighted product bands remain theme-colored by default, while the section Style tab colors the rendered inner band.
+$r128_old_product_handler = $GLOBALS['product_query_handler'] ?? null;
+$r128_had_product_global = array_key_exists( 'product', $GLOBALS ); $r128_old_product_global = $GLOBALS['product'] ?? null;
+$r128_test_product = new WC_Product( 128128 );
+$GLOBALS['product_query_handler'] = static function ( $args ) use ( $r128_test_product ) { return array( $r128_test_product ); };
+$r128_product_section = array( 'id' => 'r128-grid', 'type' => 'product_grid', 'enabled' => true, 'query' => 'newest', 'style' => 'highlight', 'layout' => 'grid', 'count' => 1, 'title' => 'Newest', 'design' => array( 'background' => '#1d4ed8' ) );
+ob_start(); jluxe_render_homepage_section_styled( $r128_product_section ); $r128_solid_markup = (string) ob_get_clean();
+$r128_gradient_section = $r128_product_section;
+$r128_gradient_section['design'] = array( 'background_type' => 'gradient', 'gradient_start' => '#123456', 'gradient_end' => '#abcdef', 'gradient_angle' => 120 );
+ob_start(); jluxe_render_homepage_section_styled( $r128_gradient_section ); $r128_gradient_markup = (string) ob_get_clean();
+$r128_plain_section = $r128_product_section;
+$r128_plain_section['style'] = 'plain';
+ob_start(); jluxe_render_homepage_section_styled( $r128_plain_section ); $r128_plain_markup = (string) ob_get_clean();
+check(
+	false !== strpos( $r128_solid_markup, 'jluxe-design-has-custom-bg' ) &&
+	false !== strpos( $r128_solid_markup, '--jvb-surface-bg-color:#1d4ed8' ) &&
+	false !== strpos( $r128_solid_markup, 'jluxe-home-product-band--highlight' ) &&
+	false === strpos( $r128_solid_markup, 'style="background:linear-gradient(' ) &&
+	false !== strpos( $r128_gradient_markup, 'jluxe-design-has-custom-bg' ) &&
+	false !== strpos( $r128_gradient_markup, '--jvb-surface-bg-image:linear-gradient(120deg,#123456,#abcdef)' ) &&
+	false !== strpos( $r128_plain_markup, 'jluxe-home-product-band' ) &&
+	false === strpos( $r128_plain_markup, 'jluxe-home-product-band--highlight' ) &&
+	false !== strpos( $r128_plain_markup, '--jvb-surface-bg-color:#1d4ed8' ),
+	'R128 product-grid custom backgrounds render as surface variables for both plain and highlighted bands'
+);
+if ( null === $r128_old_product_handler ) { unset( $GLOBALS['product_query_handler'] ); } else { $GLOBALS['product_query_handler'] = $r128_old_product_handler; }
+if ( $r128_had_product_global ) { $GLOBALS['product'] = $r128_old_product_global; } else { unset( $GLOBALS['product'] ); }
+
 $r422_old_admin = $GLOBALS['is_admin'] ?? null;
 $r422_old_get = $_GET;
 $r422_old_visibility_terms = $GLOBALS['terms_by_slug']['product_visibility'] ?? null;
@@ -13515,12 +13695,35 @@ check( $jb_saved->success && $jb_before_preview_options[JLUXE_SETTINGS_OPTION] =
 $_POST['operation'] = 'publish'; $_POST['revision'] = $jb_saved->data['revision'];
 $jb_published = json_call( 'jluxe_builder2_ajax' );
 check( $jb_published->success && 'row' === $GLOBALS['options'][JLUXE_SETTINGS_OPTION]['homepage']['sections'][0]['id'], 'Builder2 explicit publish updates the homepage through the existing settings API' );
+$jb_selective_chrome = array_intersect_key( jluxe_get_theme_settings( true ), array_flip( array( 'announcement_bar', 'header', 'header_nav', 'footer' ) ) );
+$jb_selective_chrome = jluxe_visual_builder_sanitize_chrome( $jb_selective_chrome, $jb_selective_chrome );
+$jb_selective_chrome['header']['background_color'] = '#445566';
+$jb_selective_before = $GLOBALS['options'][JLUXE_SETTINGS_OPTION];
+$_POST = array( 'nonce' => 'test', 'operation' => 'publish', 'revision' => jluxe_builder2_revision(), 'chrome_changed' => wp_json_encode( array() ), 'document' => wp_json_encode( array( 'homepage' => jluxe_get_theme_settings()['homepage'], 'chrome' => $jb_selective_chrome ) ) );
+$jb_selective_publish = json_call( 'jluxe_builder2_ajax' );
+$jb_selective_after = $GLOBALS['options'][JLUXE_SETTINGS_OPTION];
+check( $jb_selective_publish->success && '#445566' === ( $jb_selective_after['header']['background_color'] ?? '' ), 'Builder2 canonical publish ignores a forged empty client change list and writes the actual header change' );
 $_POST = array( 'nonce' => 'test', 'operation' => 'inspect', 'document' => wp_json_encode( array( 'sections' => array( array( 'id' => 'rich-controls', 'type' => 'text', 'enabled' => true, 'title' => 'Rich controls', 'content' => 'Body', 'design_enabled' => true, 'design' => array() ) ) ) ) );
 $jb_rich_controls = json_call( 'jluxe_builder2_ajax' );
 $jb_rich_markup = $jb_rich_controls->success ? $jb_rich_controls->data['html'] : '';
 check( false !== strpos( $jb_rich_markup, 'data-jb-color-clear' ) && substr_count( $jb_rich_markup, 'data-jb-color-swatch=' ) >= 4, 'Builder2 color fields expose a clear action and four palette swatches' );
 check( false !== strpos( $jb_rich_markup, 'data-jb-spacing-device="mobile"' ) && false !== strpos( $jb_rich_markup, 'data-jb-spacing-link' ) && false !== strpos( $jb_rich_markup, 'data-jb-spacing-value' ), 'Builder2 responsive spacing uses device switching and linked four-direction fields' );
 check( false !== strpos( $jb_rich_markup, 'data-jb-richtext-command="bold"' ) && false !== strpos( $jb_rich_markup, 'data-jb-richtext-command="italic"' ) && false !== strpos( $jb_rich_markup, 'data-jb-richtext-command="link"' ) && false !== strpos( $jb_rich_markup, 'data-jb-richtext-command="list"' ), 'Builder2 rich-text field renders all four formatting toolbar controls' );
+$jb_old_attachment_urls = $GLOBALS['attachment_image_urls'] ?? array();
+$jb_old_attachment_images = $GLOBALS['attachment_images'] ?? array();
+$GLOBALS['attachment_images'][88002] = true;
+$GLOBALS['attachment_image_urls'][88002] = array( 'thumbnail' => 'https://shop.test/thumb.jpg', 'full' => 'https://shop.test/full-background.jpg' );
+ob_start();
+jluxe_render_homepage_section_editor( 0, array( 'type' => 'product_grid', 'design_enabled' => true, 'design' => array( 'background_type' => 'image', 'background_image_id' => 88002, 'background_image' => '' ) ), jluxe_homepage_section_types() );
+$jb_classic_controls_markup = (string) ob_get_clean();
+$jb_homepage_style_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-homepage.php' );
+$jb_route_home_source = (string) file_get_contents( ABSPATH . 'src/styles/route-home.css' );
+check( false !== strpos( $jb_classic_controls_markup, 'data-jb-background-panel="solid"' ) && false !== strpos( $jb_classic_controls_markup, 'data-jb-background-clear' ), 'Classic homepage controls separate solid/image panels and expose image removal' );
+check( false !== strpos( $jb_classic_controls_markup, 'https://shop.test/full-background.jpg' ), 'Classic homepage controls restore the full-size URL for a saved attachment id' );
+check( false !== strpos( $jb_classic_controls_markup, 'homepage[sections][0][design][font_size]' ) && false !== strpos( $jb_classic_controls_markup, 'homepage[sections][0][design][font_weight]' ), 'Generic classic sections expose design font-size and weight fields' );
+check( false !== strpos( $jb_homepage_style_source, ':where(.jluxe-home-section) h2:not(.text-white)' ) && false !== strpos( $jb_homepage_style_source, '.jluxe-designed-section[style*="--jvb-heading-color"] :is(.jluxe-home-section-heading' ) && false !== strpos( $jb_homepage_style_source, 'h2:not(.jluxe-product-card *)' ) && false !== strpos( $jb_homepage_style_source, '.jluxe-designed-section.jluxe-design-has-custom-bg{background-color:var(--jvb-surface-bg-color' ) && false !== strpos( $jb_homepage_style_source, 'border-radius:1rem;padding:1rem' ) && false !== strpos( $jb_homepage_style_source, '.jluxe-designed-section.jluxe-design-has-custom-bg.jluxe-brand-campaigns' ) && false !== strpos( $jb_route_home_source, '.jluxe-designed-section.jluxe-design-has-custom-bg{background-color:var(--jvb-surface-bg-color' ) && false !== strpos( $jb_route_home_source, 'margin-right: var(--jvb-margin-desktop-right, auto)' ) && false === strpos( $jb_homepage_style_source, '.jluxe-designed-section.jluxe-design-has-custom-bg .jluxe-home-product-band,' ), 'R129 custom backgrounds paint the design wrapper, preserve scoped heading colors and centered margins, and avoid forcing the surface onto inner product bands' );
+$GLOBALS['attachment_image_urls'] = $jb_old_attachment_urls;
+$GLOBALS['attachment_images'] = $jb_old_attachment_images;
 foreach ( jluxe_visual_builder_section_types() as $jb_type => $jb_label ) {
  $_POST = array( 'nonce' => 'test', 'operation' => 'inspect', 'document' => wp_json_encode( array( 'sections' => array( array( 'id' => 'inspect-' . $jb_type, 'type' => $jb_type, 'enabled' => true, 'children' => array() ) ) ) ) );
  $jb_inspected = json_call( 'jluxe_builder2_ajax' );
@@ -13591,13 +13794,14 @@ $journey_auth_before = $GLOBALS['authenticated_user'] ?? 0;
 $journey_order = new WC_Order();
 $journey_order->customer_id = 42;
 $GLOBALS['account_actions_fixture'] = array(
+ 'view' => array( 'url' => 'https://shop.test/account/view-order/51/', 'name' => 'مشاهده' ),
  'pay' => array( 'url' => 'https://shop.test/order-pay/51/?key=secure', 'name' => 'پرداخت' ),
  'cancel' => array( 'url' => 'https://shop.test/cancel/51/?nonce=secure', 'name' => 'لغو' ),
  'extension' => array( 'url' => 'https://shop.test/extension/51/', 'name' => 'Extension action' ),
 );
 $GLOBALS['authenticated_user'] = 42;
 ob_start(); jluxe_render_customer_order_actions( $journey_order ); $journey_actions = ob_get_clean();
-check( false !== strpos( $journey_actions, 'order-pay/51/' ) && false !== strpos( $journey_actions, 'nonce=secure' ) && false !== strpos( $journey_actions, 'Extension action' ), 'Journey account actions retain Woo payment/cancellation URLs and extension actions' );
+check( false === strpos( $journey_actions, 'account/view-order/51/' ) && false !== strpos( $journey_actions, 'order-pay/51/' ) && false !== strpos( $journey_actions, 'nonce=secure' ) && false !== strpos( $journey_actions, 'Extension action' ), 'Journey account action row omits its duplicate view link while retaining payment and extension actions' );
 foreach ( array( 0, 99 ) as $journey_nonowner ) {
  $GLOBALS['authenticated_user'] = $journey_nonowner;
  ob_start(); jluxe_render_customer_order_actions( $journey_order ); $journey_hidden = ob_get_clean();
@@ -14068,12 +14272,22 @@ $overwrite_replay_old_get = $_GET;
 $overwrite_replay_old_post = $_POST;
 $overwrite_replay_old_request = $_REQUEST;
 $overwrite_replay_old_files = $_FILES;
+$overwrite_replay_old_server = $_SERVER;
 $overwrite_replay_old_user = $GLOBALS['authenticated_user'] ?? null;
 $overwrite_replay_old_nonce = $GLOBALS['valid_wp_nonce'] ?? null;
 $overwrite_replay_old_transients = $GLOBALS['transients'] ?? array();
 $overwrite_replay_old_posts = $GLOBALS['posts'] ?? array();
 $overwrite_replay_old_options = $GLOBALS['options'] ?? array();
 $overwrite_replay_old_autoload = $GLOBALS['option_autoload'] ?? array();
+foreach ( array( 'HTTP_SEC_PURPOSE', 'HTTP_PURPOSE', 'HTTP_X_MOZ' ) as $overwrite_prefetch_header ) {
+	foreach ( array( 'PrEfEtCh', 'PrErEnDeR' ) as $overwrite_prefetch_value ) {
+		$_SERVER = array( $overwrite_prefetch_header => $overwrite_prefetch_value );
+		check( jluxe_is_theme_upload_prefetch_request(), 'R595 rejects ' . strtolower( $overwrite_prefetch_value ) . ' from ' . $overwrite_prefetch_header );
+	}
+}
+$_SERVER = array( 'HTTP_SEC_PURPOSE' => 'navigate', 'HTTP_PURPOSE' => 'preview' );
+check( ! jluxe_is_theme_upload_prefetch_request(), 'R595 permits ordinary browser navigation purposes' );
+$_SERVER = $overwrite_replay_old_server;
 $overwrite_replay_user_id = 7701;
 $overwrite_replay_package_id = 88021;
 $overwrite_replay_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_package_id );
@@ -14089,12 +14303,22 @@ $_POST = array();
 $_FILES = array();
 $_REQUEST = array( '_wpnonce' => 'valid-theme-upload-nonce' );
 unset( $GLOBALS['posts'][ $overwrite_replay_package_id ] );
-$overwrite_replay_unrelated_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_package_id + 1 );
+$overwrite_replay_plugin_id = $overwrite_replay_package_id + 1;
+$overwrite_replay_plugin_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_plugin_id, 'plugin' );
+$_GET = array( 'action' => 'upload-plugin', 'package' => (string) $overwrite_replay_plugin_id, 'overwrite' => 'update-plugin' );
 jluxe_record_completed_theme_upload_overwrite( '/tmp/plugin.zip', array(), 'plugin' );
 check(
-	! array_key_exists( $overwrite_replay_key, $GLOBALS['options'] ) && ! array_key_exists( $overwrite_replay_unrelated_key, $GLOBALS['options'] ),
-	'R572 does not mark plugin installs or unrelated packages as completed theme replacements'
+	isset( $GLOBALS['options'][ $overwrite_replay_plugin_key ] ) && $GLOBALS['options'][ $overwrite_replay_plugin_key ] > time(),
+	'R1.8.135 successfully replaced plugin packages receive a durable completion marker'
 );
+$_GET = array( 'action' => 'upload-plugin', 'package' => (string) ( $overwrite_replay_package_id + 2 ), 'overwrite' => 'install-plugin' );
+$overwrite_replay_unrelated_key = jluxe_theme_upload_completion_key( $overwrite_replay_user_id, $overwrite_replay_package_id + 2, 'plugin' );
+jluxe_record_completed_theme_upload_overwrite( '/tmp/plugin.zip', array(), 'plugin' );
+check(
+	! array_key_exists( $overwrite_replay_unrelated_key, $GLOBALS['options'] ),
+	'R1.8.135 plugin installs that are not overwrite operations do not receive replay markers'
+);
+$_GET = array( 'action' => 'upload-theme', 'package' => (string) $overwrite_replay_package_id, 'overwrite' => 'update-theme' );
 jluxe_record_completed_theme_upload_overwrite( '/tmp/theme.zip', array(), 'theme' );
 check(
 	isset( $GLOBALS['options'][ $overwrite_replay_key ] ) &&
@@ -14143,6 +14367,10 @@ $GLOBALS['options'][ jluxe_theme_upload_lock_key( $overwrite_replay_user_id, $ov
 $overwrite_replay_recovered_lock = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id );
 check( '' !== $overwrite_replay_recovered_lock, 'R572 an abandoned lock can be recovered after its lease expires' );
 jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_package_id, $overwrite_replay_recovered_lock );
+$overwrite_plugin_lock_token = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_plugin_id, 'plugin' );
+$overwrite_plugin_duplicate_lock = jluxe_acquire_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_plugin_id, 'plugin' );
+check( '' !== $overwrite_plugin_lock_token && '' === $overwrite_plugin_duplicate_lock, 'R1.8.135 plugin overwrite uses its own atomic per-user/package concurrency lock' );
+jluxe_release_theme_upload_lock( $overwrite_replay_user_id, $overwrite_replay_plugin_id, $overwrite_plugin_lock_token, 'plugin' );
 
 // Completed replay with an expired nonce redirects without writing any state.
 $GLOBALS['valid_wp_nonce'] = false;
@@ -14166,7 +14394,48 @@ check(
 	'R595 completed replay with stale nonce redirects to themes.php with package identity and no database writes'
 );
 
+// Completed plugin replacements use the matching capability and the plugins.php landing page.
+$_GET = array( 'action' => 'upload-plugin', 'package' => (string) $overwrite_replay_plugin_id, 'overwrite' => 'update-plugin', '_wpnonce' => 'expired-plugin-upload-nonce' );
+$overwrite_plugin_options_before_redirect = $GLOBALS['options'];
+$GLOBALS['throw_redirect'] = true;
+$overwrite_plugin_redirect_url = '';
+try {
+	jluxe_redirect_completed_theme_upload_replay();
+} catch ( RuntimeException $overwrite_redirect_exception ) {
+	$overwrite_plugin_redirect_url = substr( $overwrite_redirect_exception->getMessage(), strlen( 'TEST_REDIRECT:' ) );
+}
+$GLOBALS['throw_redirect'] = false;
+parse_str( (string) parse_url( $overwrite_plugin_redirect_url, PHP_URL_QUERY ), $overwrite_plugin_redirect_query );
+check( str_ends_with( (string) parse_url( $overwrite_plugin_redirect_url, PHP_URL_PATH ), '/wp-admin/plugins.php' ), 'R1.8.135 completed plugin overwrite returns to plugins.php: ' . $overwrite_plugin_redirect_url );
+check( 'plugin' === ( $overwrite_plugin_redirect_query['jluxe_upload_type'] ?? '' ), 'R1.8.135 plugin replay redirects carry the plugin notice type' );
+check( (string) $overwrite_replay_plugin_id === (string) ( $overwrite_plugin_redirect_query['jluxe_pkg'] ?? '' ) && $GLOBALS['options'] === $overwrite_plugin_options_before_redirect, 'R1.8.135 completed plugin replay preserves package identity without state writes' );
+$_GET = array( 'jluxe_upload_type' => 'plugin', 'jluxe_theme_upload_replayed' => '1', 'jluxe_pkg' => (string) $overwrite_replay_plugin_id );
+ob_start();
+jluxe_theme_upload_replay_admin_notice();
+$overwrite_plugin_notice = (string) ob_get_clean();
+check( false !== strpos( $overwrite_plugin_notice, 'افزونه با موفقیت نصب و جایگزین شد' ), 'R1.8.135 completed plugin overwrite notice appears on the plugins page' );
+$overwrite_plugin_inflight_id = $overwrite_replay_plugin_id + 3;
+$overwrite_plugin_inflight_lock_key = jluxe_theme_upload_lock_key( $overwrite_replay_user_id, $overwrite_plugin_inflight_id, 'plugin' );
+$GLOBALS['options'][ $overwrite_plugin_inflight_lock_key ] = array( 'token' => 'plugin-live-lock', 'created_at' => time() );
+$_GET = array( 'action' => 'upload-plugin', 'package' => (string) $overwrite_plugin_inflight_id, 'overwrite' => 'downgrade-plugin', '_wpnonce' => 'expired-plugin-upload-nonce' );
+$GLOBALS['throw_redirect'] = true;
+$overwrite_plugin_lock_url = '';
+try { jluxe_redirect_completed_theme_upload_replay(); } catch ( RuntimeException $overwrite_redirect_exception ) { $overwrite_plugin_lock_url = substr( $overwrite_redirect_exception->getMessage(), strlen( 'TEST_REDIRECT:' ) ); }
+$GLOBALS['throw_redirect'] = false;
+parse_str( (string) parse_url( $overwrite_plugin_lock_url, PHP_URL_QUERY ), $overwrite_plugin_lock_query );
+check( str_ends_with( (string) parse_url( $overwrite_plugin_lock_url, PHP_URL_PATH ), '/wp-admin/plugins.php' ) && 'in_progress' === ( $overwrite_plugin_lock_query['jluxe_theme_upload_status'] ?? '' ), 'R1.8.135 active plugin replacement lock redirects duplicate requests back to plugins.php' );
+unset( $GLOBALS['options'][ $overwrite_plugin_inflight_lock_key ] );
+$_GET = array( 'action' => 'upload-plugin', 'package' => (string) $overwrite_replay_plugin_id, 'overwrite' => 'update-plugin' );
+ob_start();
+jluxe_clean_completed_theme_upload_url();
+$overwrite_plugin_clean_url_script = (string) ob_get_clean();
+check(
+	false !== strpos( $overwrite_plugin_clean_url_script, wp_json_encode( admin_url( 'plugins.php' ) ) ),
+	'R1.8.135 completed plugin overwrite replaces its query-heavy browser URL with plugins.php'
+);
+
 // An active lock also permits a read-only in-progress redirect despite nonce failure.
+$_GET = array( 'action' => 'upload-theme', 'package' => (string) $overwrite_replay_package_id, 'overwrite' => 'update-theme', '_wpnonce' => 'expired-theme-upload-nonce' );
 delete_option( $overwrite_replay_key );
 $overwrite_replay_lock_key = jluxe_theme_upload_lock_key( $overwrite_replay_user_id, $overwrite_replay_package_id );
 $GLOBALS['options'][ $overwrite_replay_lock_key ] = array( 'token' => 'live-lock', 'created_at' => time() );
@@ -14223,7 +14492,7 @@ ob_start();
 jluxe_theme_upload_replay_admin_notice();
 $overwrite_valid_notice = (string) ob_get_clean();
 check(
-	false !== strpos( $overwrite_valid_notice, 'درخواست تکراری نادیده گرفته شد' ),
+	false !== strpos( $overwrite_valid_notice, 'پوسته با موفقیت نصب و جایگزین شد (درخواست تکراری مرورگر به‌صورت خودکار مهار شد).' ),
 	'R595 a package-bound durable marker authorizes the correct completed notice without a transient'
 );
 $GLOBALS['options'][ $overwrite_replay_lock_key ] = array( 'token' => 'live-lock', 'created_at' => time() );
@@ -14268,7 +14537,9 @@ check(
 	false !== strpos( $overwrite_click_guard_script, 'جایگزین' ) &&
 	false !== strpos( $overwrite_click_guard_script, "addEventListener('auxclick'" ) &&
 	false !== strpos( $overwrite_click_guard_script, "addEventListener('keydown'" ) &&
-	false !== strpos( $overwrite_click_guard_script, "event.key !== 'Enter'" ),
+	false !== strpos( $overwrite_click_guard_script, "event.key !== 'Enter'" ) &&
+	false !== strpos( $overwrite_click_guard_script, 'lock(link);' ) &&
+	false !== strpos( $overwrite_click_guard_script, "data-jluxe-keyboard-click-pending", strpos( $overwrite_click_guard_script, "addEventListener('keydown'" ) ),
 	'R595 click guard covers Persian Replace labels, middle-click, and repeated keyboard activation'
 );
 $_GET = array( 'action' => 'upload-theme' );
@@ -14281,9 +14552,19 @@ check(
 	'R595 authorized upload-theme/upload-plugin screens opt out of page caches before core upload processing'
 );
 $overwrite_guard_source = (string) file_get_contents( ABSPATH . 'inc/theme-upload-overwrite-guard.php' );
+$overwrite_redirect_function_position = strpos( $overwrite_guard_source, 'function jluxe_redirect_completed_theme_upload_replay' );
+$overwrite_prefetch_gate_position = false === $overwrite_redirect_function_position ? false : strpos( $overwrite_guard_source, 'jluxe_is_theme_upload_prefetch_request()', $overwrite_redirect_function_position );
+$overwrite_config_gate_position = false === $overwrite_redirect_function_position ? false : strpos( $overwrite_guard_source, 'jluxe_upload_overwrite_config(', $overwrite_redirect_function_position );
 check(
 	false !== strpos( $overwrite_guard_source, "add_action( 'admin_init', 'jluxe_redirect_completed_theme_upload_replay', 0 )" ) &&
-	false !== strpos( $overwrite_guard_source, "update_option(" ) &&
+	false !== strpos( $overwrite_guard_source, "'HTTP_SEC_PURPOSE', 'HTTP_PURPOSE', 'HTTP_X_MOZ'" ) &&
+	false !== strpos( $overwrite_guard_source, 'status_header( 403 );' ) &&
+	false !== strpos( $overwrite_guard_source, "\t\texit;" ) &&
+		false !== $overwrite_prefetch_gate_position && false !== $overwrite_config_gate_position && $overwrite_config_gate_position < $overwrite_prefetch_gate_position &&
+		false !== strpos( $overwrite_guard_source, "'upload-plugin' => array( 'type' => 'plugin'" ) &&
+		false !== strpos( $overwrite_guard_source, "'update-plugin', 'downgrade-plugin'" ) &&
+		false !== strpos( $overwrite_guard_source, "'page' => 'plugins.php'" ) &&
+		false !== strpos( $overwrite_guard_source, "update_option(" ) &&
 	false !== strpos( $overwrite_guard_source, "'jluxe_pkg' => \$package_id" ) &&
 	false !== strpos( $overwrite_guard_source, "add_action( 'admin_footer', 'jluxe_clean_completed_theme_upload_url', 99 )" ),
 	'R595 server preflight and clean-history hooks run before core validation and after successful completion'
@@ -15167,7 +15448,7 @@ $visual_grid_start = strpos( $visual_catalog_source, 'function jluxe_render_home
 $visual_grid_end = strpos( $visual_catalog_source, 'function jluxe_render_homepage_blog', $visual_grid_start );
 $visual_showcase_source = substr( $visual_catalog_source, $visual_showcase_start, $visual_grid_start - $visual_showcase_start );
 $visual_grid_source = substr( $visual_catalog_source, $visual_grid_start, $visual_grid_end - $visual_grid_start );
-check( false === strpos( $visual_showcase_source, 'body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref' ) && strpos( $visual_grid_source, 'body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref{border:0;border-radius:0;background:transparent;padding:8px 16px 0;margin:12px auto 8px}' ) !== false && strpos( $visual_grid_source, 'padding:16px 4px 12px 16px' ) !== false && strpos( $visual_grid_source, 'gap:12px;padding:10px 0 10px' ) !== false && strpos( $visual_grid_source, 'background:transparent!important;border:0!important;box-shadow:none!important' ) !== false, 'R84 popular category visual overrides live in the category-grid renderer and compact its frame and scroll spacing only in standard design' );
+check( false === strpos( $visual_grid_source, 'body:not(.jluxe-design-neumorphism) .jluxe-category-grid-ref-card' ) && strpos( $visual_grid_source, 'gap:var(--jluxe-cat-item-gap,12px)' ) !== false && strpos( $visual_grid_source, 'gap:var(--jluxe-cat-mobile-item-gap,8px)' ) !== false && strpos( $visual_grid_source, 'background:var(--jluxe-cat-image-bg,transparent)' ) !== false && strpos( $visual_grid_source, 'jluxe-category-shadow-' ) !== false, 'category-grid renderer preserves configured spacing, image surface, and card shadow instead of applying destructive standard-skin overrides' );
 $visual_product_css = file_get_contents( __DIR__ . '/../../src/styles/route-product.css' );
 $visual_reference = file_get_contents( __DIR__ . '/../../woocommerce/content-single-product-reference.php' );
 $visual_classic = file_get_contents( __DIR__ . '/../../woocommerce/content-single-product-classic.php' );
@@ -15282,4 +15563,262 @@ $phase3_home_settings['homepage']['sections'][] = array( 'type'=>'divider','enab
 check( isset( $GLOBALS['styles']['jluxe-homepage-builder-blocks'] ) && isset( $GLOBALS['scripts']['jluxe-homepage-builder-blocks'] ), 'Phase 3 block CSS/JS is enqueued on the homepage only when an enabled block is present' );
 $GLOBALS['query_kind'] = 'home'; update_test_settings( jluxe_theme_settings_defaults() );
 
-echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";
+// Chrome builder regressions: strict optional colors, private snapshots and selective section publication.
+$vb_defaults = jluxe_theme_settings_defaults();
+$vb_header_clean = jluxe_sanitize_header( array( 'background_color' => '#A1B2C3', 'text_color' => 'rgba(12, 34, 56, 0.5)', 'nav_background_color' => 'red;position:fixed', 'nav_text_color' => '', 'nav_hover_color' => '#fff' ), $vb_defaults['header'] );
+check( '' === $vb_defaults['header']['background_color'] && '#a1b2c3' === $vb_header_clean['background_color'] && 'rgba(12,34,56,0.5)' === $vb_header_clean['text_color'] && '' === $vb_header_clean['nav_background_color'] && '' === $vb_header_clean['nav_hover_color'], 'Visual Builder header colors default empty and use the strict shared sanitizer' );
+$vb_live_before = $GLOBALS['options'][JLUXE_SETTINGS_OPTION] ?? null;
+$vb_chrome = array_intersect_key( jluxe_get_theme_settings(), array_flip( array( 'announcement_bar', 'header', 'header_nav', 'footer' ) ) );
+$vb_chrome['header']['background_color'] = '#123456';
+$vb_clean_chrome = jluxe_visual_builder_sanitize_chrome( $vb_chrome, jluxe_get_theme_settings() );
+$vb_doc = jluxe_builder2_parse_document( wp_json_encode( array( 'homepage' => jluxe_get_theme_settings()['homepage'], 'chrome' => $vb_chrome ) ) );
+check( '#123456' === $vb_clean_chrome['header']['background_color'] && '#123456' === $vb_doc['chrome']['header']['background_color'], 'Builder2 accepts and sanitizes a combined homepage plus global chrome document' );
+$vb_revision = wp_generate_uuid4();
+jluxe_visual_builder_store_live_preview( 77, $vb_revision, array( 'sections' => array() ), $vb_clean_chrome );
+check( $vb_live_before === ( $GLOBALS['options'][JLUXE_SETTINGS_OPTION] ?? null ) && '#123456' === $GLOBALS['transients'][ jluxe_visual_builder_live_preview_transient_key( 77, $vb_revision ) ]['chrome']['header']['background_color'], 'Chrome preview stores the sanitized snapshot in a transient without changing live WordPress settings' );
+$vb_render_source = (string) file_get_contents( ABSPATH . 'header.php' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'inc/homepage/admin-editor.php' ), "'سفید' => '#ffffff'" ), 'R137 homepage alpha color controls expose an explicit white swatch for blank color values' );
+check( false !== strpos( $vb_render_source, '--jluxe-header-background' ) && false !== strpos( $vb_render_source, '$jluxe_header_inline_styles ?' ) && false !== strpos( $vb_render_source, 'jluxe_sanitize_visual_builder_color' ), 'Header emits only sanitized non-empty optional CSS variables' );
+
+
+
+// R138 visual builder regressions: exact release, independent heading/body colors, surfaces, radius and optional alpha inputs.
+$r138_rgba = 'rgba(12,34,56,0.5)';
+$r138_two = jluxe_sanitize_homepage_section( array( 'type'=>'banner_two', 'items'=>array( array( 'image_id'=>81, 'text_color'=>$r138_rgba, 'button_color'=>'rgba(90,80,70,0.25)' ) ) ) );
+$r138_collage = jluxe_sanitize_homepage_section( array( 'type'=>'banner_collage', 'slots'=>array( array( 'image_id'=>82, 'bg'=>$r138_rgba, 'layers'=>array( array( 'text'=>'عنوان', 'color'=>$r138_rgba ) ) ) ) ) );
+$r138_panels = jluxe_sanitize_homepage_section( array( 'type'=>'recommended_panels', 'panels'=>array( array( 'category'=>7, 'button_color'=>$r138_rgba ) ) ) );
+$r138_showcase = jluxe_sanitize_homepage_section( array( 'type'=>'category_showcase', 'card_text_color'=>$r138_rgba, 'image_frame_mode'=>'color', 'image_frame_color'=>$r138_rgba ) );
+check( $r138_rgba === $r138_two['items'][0]['text_color'] && 'rgba(90,80,70,0.25)' === $r138_two['items'][0]['button_color'], 'R138 banner two retains valid optional text/button RGBA colors' );
+check( $r138_rgba === $r138_collage['slots'][0]['bg'] && $r138_rgba === $r138_collage['slots'][0]['layers'][0]['color'], 'R138 collage slot and text-layer color inputs retain valid RGBA colors' );
+check( $r138_rgba === $r138_panels['panels'][0]['button_color'], 'R138 recommended-panel arrow color retains valid RGBA' );
+check( $r138_rgba === $r138_showcase['card_text_color'] && $r138_rgba === $r138_showcase['image_frame_color'], 'R138 category showcase card/frame controls accept safe RGBA' );
+check( '' === jluxe_sanitize_visual_builder_color( 'rgba(999,0,0,2)' ) && '' === jluxe_sanitize_visual_builder_color( 'red;position:fixed' ), 'R138 strict shared color sanitation rejects out-of-range and executable input' );
+$r157_divider = jluxe_sanitize_homepage_section( array( 'type' => 'divider', 'title' => 'جداکننده', 'color' => '' ) );
+check( '#94a3b8' === strtolower( $r157_divider['color'] ?? '' ), 'R157 divider receives a visible neutral fallback when its optional color is blank' );
+check( ' style="background-color:rgba(12,34,56,0.5)"' === jluxe_banner_button_style_attr( 'solid', $r138_rgba ), 'R138 banner renderer emits sanitized RGBA button style' );
+$r138_design = jluxe_sanitize_homepage_section_design( array( 'design'=>array( 'radius_sides'=>array( 'top_left'=>6, 'top_right'=>10, 'bottom_right'=>14, 'bottom_left'=>18 ) ) ) );
+check( array( 'top_left'=>6, 'top_right'=>10, 'bottom_right'=>14, 'bottom_left'=>18 ) === $r138_design['design']['radius_sides'], 'R138 section corner radius sanitization keeps independent corner values' );
+$r138_home_style = (string) file_get_contents( ABSPATH . 'inc/theme-settings-homepage.php' );
+$r138_home_css = (string) file_get_contents( ABSPATH . 'src/styles/route-home.css' );
+$r138_builder_js = (string) file_get_contents( ABSPATH . 'assets/js/visual-builder-v2.js' );
+check( false !== strpos( $r138_home_style, 'background-image:none;' ) && false !== strpos( $r138_home_style, 'jluxe-design-custom-radius' ) && false !== strpos( $r138_home_style, '--jvb-radius-' ), 'R138 solid custom surfaces clear tinted gradients and section corners are conditionally styled' );
+check( false !== strpos( $r138_home_style, '--jvb-heading-color,var(--jvb-text)' ) && false !== strpos( $r138_home_style, '--jvb-body-color,var(--jvb-text)' ) && false === strpos( $r138_home_style, '.jluxe-designed-section[style*="--jvb-text"] :is(.jluxe-home-section p, .jluxe-home-section label' ), 'R138 heading and body color roles are separated without the former generic text override' );
+check( false !== strpos( $r138_home_css, '.jluxe-design-custom-radius' ) && false !== strpos( $r138_home_css, '.jluxe-category-showcase-v2' ) && false !== strpos( $r138_home_css, '.jluxe-recommended-panels-frame .jluxe-home-panel' ), 'R138 compiled-source route styles cover inner section frames, category showcase, and recommendation panels' );
+check( false !== strpos( $r138_builder_js, 'type:\'patch-node\',node:node' ) && false !== strpos( $r138_builder_js, 'var livePatched=' ) && false !== strpos( $r138_builder_js, 'fastControl' ), 'R138 preview message clone, Chrome live patch allowlist, and fast-control path remain source-driven' );
+
+
+// R139 divider regression: the selected icon remains the primary center content even when a title exists.
+ob_start();
+jluxe_render_homepage_builder_block( array( 'type'=>'divider', 'icon'=>'spark', 'title'=>'Should not replace the icon' ) );
+$r139_icon_divider = (string) ob_get_clean();
+check( false !== strpos( $r139_icon_divider, '<svg' ) && false !== strpos( $r139_icon_divider, '<path d="m12 2' ) && false === strpos( $r139_icon_divider, 'data-jbb-title' ) && false === strpos( $r139_icon_divider, 'Should not replace the icon' ), 'R139 divider preserves its selected icon when a title is also present' );
+
+// R141: animation pending remains progressive-enhancement-only and the inspector exposes a canvas replay control.
+$r141_admin_editor = (string) file_get_contents( ABSPATH . 'inc/homepage/admin-editor.php' );
+$r141_home_style = (string) file_get_contents( ABSPATH . 'inc/theme-settings-homepage.php' );
+check( false !== strpos( $r141_admin_editor, 'data-jb-replay-animation' ) && false !== strpos( $r141_admin_editor, '▶ تست انیمیشن روی بوم' ), 'R141 advanced inspector offers a replay-animation button for the canvas' );
+check( false !== strpos( $r141_home_style, 'html.jvb-anim-ready .jvb-anim-pending{opacity:0}' ), 'R141 entrance-animation pending opacity is hidden only after the progressive-enhancement ready class' );
+
+// R142: icon catalog and new homepage design controls retain secure compatibility defaults.
+$r142_icons = jluxe_builder_icon_catalog();
+check( count( $r142_icons ) >= 70 && isset( $r142_icons['home'], $r142_icons['brand-whatsapp'], $r142_icons['shield'], $r142_icons['spark'], $r142_icons['delivery'], $r142_icons['heart'], $r142_icons['clock'], $r142_icons['check'] ), 'R142 builder icon catalog includes UIcons and all six legacy icon keys' );
+check( 'ارسال کالا' === $r142_icons['truck']['label'] && 'خرید و تخفیف' === $r142_icons['cart']['category'] && preg_match( '/^[Mm]/', $r142_icons['home']['d'] ), 'R142 icon catalog carries Persian labels, categories, and local path data' );
+$r142_icon_section = jluxe_sanitize_homepage_section( array( 'type'=>'icon_box', 'icon'=>'brand-whatsapp', 'icon_frame_style'=>'gradient', 'icon_motion'=>'pulse', 'design_enabled'=>true ) );
+check( 'brand-whatsapp' === $r142_icon_section['icon'] && 'gradient' === $r142_icon_section['icon_frame_style'] && 'pulse' === $r142_icon_section['icon_motion'], 'R142 icon_box sanitizer accepts catalog keys and only supported frame/motion options' );
+$r142_legacy_icon = jluxe_sanitize_homepage_section( array( 'type'=>'icon_box', 'icon'=>'spark' ) );
+$r142_bad_icon = jluxe_sanitize_homepage_section( array( 'type'=>'icon_box', 'icon'=>'<svg onload=alert(1)>' ) );
+check( 'spark' === $r142_legacy_icon['icon'] && 'spark' === $r142_bad_icon['icon'], 'R142 icon sanitation preserves legacy key and rejects markup as an icon name' );
+$r142_design = jluxe_sanitize_homepage_section_design( array( 'design_enabled'=>true, 'design'=>array( 'surface_tone'=>'glass', 'shape_divider_top'=>'wave', 'shape_divider_bottom'=>'curve', 'shape_divider_color'=>'#123456', 'heading_gradient'=>'1', 'button_shine'=>'1', 'pulse_badge'=>'1' ) ) );
+check( 'glass' === $r142_design['design']['surface_tone'] && 'wave' === $r142_design['design']['shape_divider_top'] && 'curve' === $r142_design['design']['shape_divider_bottom'], 'R142 design sanitizer supports glass surfaces and safe top/bottom shape dividers' );
+check( $r142_design['design']['heading_gradient'] && $r142_design['design']['button_shine'] && $r142_design['design']['pulse_badge'], 'R142 design sanitizer persists title gradient, button shine, and pulse options' );
+$r142_styled_markup = '';
+ob_start(); jluxe_render_homepage_section_styled( array( 'type'=>'heading', 'title'=>'R142', 'tag'=>'h2', 'design_enabled'=>true, 'design'=>array( 'surface_tone'=>'glass', 'shape_divider_top'=>'wave', 'shape_divider_bottom'=>'angle', 'shape_divider_color'=>'#123456', 'heading_gradient'=>true, 'button_shine'=>true, 'pulse_badge'=>true ) ) ); $r142_styled_markup = (string) ob_get_clean();
+check( false !== strpos( $r142_styled_markup, 'data-surface-tone="glass"' ) && false !== strpos( $r142_styled_markup, 'jvb-shape-divider--top' ) && false !== strpos( $r142_styled_markup, 'jvb-shape-divider--bottom' ) && false !== strpos( $r142_styled_markup, 'data-heading-gradient="1"' ), 'R142 renderer emits glass tone, static safe SVG separators, and enhancement flags' );
+$r142_counter = jluxe_sanitize_homepage_section( array( 'type'=>'stats_counter', 'items'=>array( array( 'value'=>'۱۲٬۳۴۵', 'label'=>'سفارش', 'icon'=>'cart' ) ) ) );
+ob_start(); jluxe_render_homepage_builder_block( $r142_counter ); $r142_counter_markup = (string) ob_get_clean();
+check( '۱۲٬۳۴۵' === $r142_counter['items'][0]['value'] && false !== strpos( $r142_counter_markup, 'data-jbb-counter' ) && false !== strpos( $r142_counter_markup, 'data-target="12345"' ), 'R142 stat counter emits normalized target metadata for Persian digits and grouped values' );
+
+$r154_sanitized_showcase = jluxe_sanitize_homepage_section( array( 'type' => 'category_showcase', 'mobile_columns' => '99', 'desktop_columns' => '99' ) );
+$r154_sanitized_showcase_low = jluxe_sanitize_homepage_section( array( 'type' => 'category_showcase', 'mobile_columns' => '0', 'desktop_columns' => '1' ) );
+check( 6 === $r154_sanitized_showcase['mobile_columns'] && 8 === $r154_sanitized_showcase['desktop_columns'] && 1 === $r154_sanitized_showcase_low['mobile_columns'] && 2 === $r154_sanitized_showcase_low['desktop_columns'], 'R154 category showcase clamps mobile columns to one through six and desktop columns to auto or two through eight' );
+$r154_invoice_defaults = jluxe_invoice_default_settings();
+$r154_invoice_sanitized = jluxe_invoice_sanitize_settings( array( 'show_customer_account_invoice' => '0', 'show_thankyou_invoice' => '1' ), $r154_invoice_defaults );
+check( false === $r154_invoice_sanitized['show_customer_account_invoice'] && true === $r154_invoice_sanitized['show_thankyou_invoice'], 'R154 invoice visibility controls sanitize independently for account and thank-you contexts' );
+$r154_checkout_defaults = jluxe_theme_settings_defaults();
+$r154_checkout_sanitized = jluxe_sanitize_cart_checkout( array(), $r154_checkout_defaults['cart_checkout'] );
+check( false === $r154_checkout_defaults['cart_checkout']['checkout_show_summary_on_shipping'] && false === $r154_checkout_sanitized['checkout_show_summary_on_shipping'], 'R154 shipping-stage order summary is opt-in and defaults to hidden' );
+$r154_checkout_template = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/form-checkout.php' );
+$r154_checkout_css = (string) file_get_contents( ABSPATH . 'src/styles/route-cart-checkout.css' );
+$r154_account_nav = (string) file_get_contents( ABSPATH . 'woocommerce/myaccount/navigation.php' );
+$r154_orders = (string) file_get_contents( ABSPATH . 'woocommerce/myaccount/orders.php' );
+$r154_invoice_source = (string) file_get_contents( ABSPATH . 'inc/invoice.php' );
+$r154_product_css = (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' );
+$r154_footer_css = (string) file_get_contents( ABSPATH . 'src/styles/storefront.css' );
+check( false !== strpos( $r154_checkout_template, 'data-jluxe-hide-shipping-summary' ) && false !== strpos( $r154_checkout_css, 'data-jluxe-hide-shipping-summary="1"' ), 'R154 checkout root and CSS conditionally hide only the shipping-step summary' );
+check( false !== strpos( $r154_invoice_source, "'thankyou' === \$context ? 'show_thankyou_invoice' : 'show_customer_account_invoice'" ) && false !== strpos( $r154_invoice_source, "array( 'cancelled', 'failed' )" ), 'R154 invoice links honor separate contexts and deny cancelled or failed customer orders' );
+check( false !== strpos( $r154_account_nav, 'jluxe-account-home-link' ) && false !== strpos( $r154_orders, "! empty( \$timeline['current_step'] )" ) && false !== strpos( $r154_orders, "array( 'cancelled', 'refunded' )" ), 'R154 account navigation and order progress retain the expected responsive and terminal-status contracts' );
+check( false !== strpos( $r154_product_css, 'grid-template-columns: minmax(96px, 38%) minmax(0, 1fr)' ) && false !== strpos( $r154_product_css, 'body.single-product #jluxe-footer-root .jluxe-footer-content-wrap' ) && false !== strpos( $r154_footer_css, 'flex-direction: column; align-items: center' ), 'R154 product information grid, dock footer clearance, and mobile footer socials have explicit responsive rules' );
+
+$r151_functions_source = (string) file_get_contents( ABSPATH . 'functions.php' );
+$r151_categories_source = (string) file_get_contents( ABSPATH . 'inc/categories-page.php' );
+$r151_checkout_source = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/form-checkout.php' );
+$r151_checkout_css = (string) file_get_contents( ABSPATH . 'src/styles/route-cart-checkout.css' );
+$r151_product_card = (string) file_get_contents( ABSPATH . 'woocommerce/content-product.php' );
+$r151_footer = (string) file_get_contents( ABSPATH . 'footer.php' );
+$r151_protected_tag = jluxe_protect_purchase_script_optimization( '<script type="module" src="/main.js"></script>', 'jluxe-main' );
+check( false !== strpos( $r151_protected_tag, 'data-no-optimize="1"' ) && false !== strpos( $r151_protected_tag, 'data-litespeed-no-optimize="1"' ), 'R151 main tracking script carries both optimizer-delay bypass attributes' );
+check( false !== strpos( $r151_checkout_source, 'data-jluxe-postcode-mirror-wrap hidden' ) && false !== strpos( $r151_checkout_css, '#billing_postcode_field[hidden]' ), 'R151 checkout postcode disclosures use the native hidden state and force hidden presentation' );
+check( false !== strpos( $r151_categories_source, 'jluxe-cats-grid--odd-count' ) && false !== strpos( $r151_categories_source, 'grid-template-columns:repeat(min(2,var(--jc-cols-m))' ), 'R151 category grids use a two-column mobile cap and odd-count modifier in both renderers' );
+check( false !== strpos( $r151_product_card, "\$out_of_stock ? 'M5 12h14M13 6l6 6-6 6'"), 'R151 unavailable product cards render a directional mark instead of the add icon' );
+check( false !== strpos( $r151_footer, 'data-jluxe-footer-ssr-columns class="jluxe-footer-ssr-columns" style="display:contents"' ), 'R151 server-rendered footer columns are grouped in a dedicated SSR wrapper' );
+$r151_auth = (string) file_get_contents( ABSPATH . 'src/islands/AuthPage.jsx' );
+$r151_auth_css = (string) file_get_contents( ABSPATH . 'src/styles/auth-page.css' );
+$r151_review = (string) file_get_contents( ABSPATH . 'woocommerce/checkout/review-order.php' );
+$r151_home_css = (string) file_get_contents( ABSPATH . 'src/styles/route-home.css' );
+$r151_storefront_css = (string) file_get_contents( ABSPATH . 'src/styles/storefront.css' );
+$r151_product_css = (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' );
+$r151_ai_js = (string) file_get_contents( ABSPATH . 'src/islands/AiAssistant.js' );
+$r151_ai_css = (string) file_get_contents( ABSPATH . 'src/styles/ai-assistant.css' );
+$r151_footer_js = (string) file_get_contents( ABSPATH . 'src/islands/Footer.js' );
+$r151_variation_picker = (string) file_get_contents( ABSPATH . 'inc/cart-ux.php' );
+check( false !== strpos( $r151_auth, 'method !== "phone"' ) && false !== strpos( $r151_auth_css, 'input#jluxe-auth-phone { direction: ltr; text-align: center; }' ), 'R151 password recovery is excluded from OTP mode and telephone input is centered LTR' );
+check( false !== strpos( $r151_review, 'flex-nowrap' ) && false !== strpos( $r151_review, 'min-w-0 truncate text-foreground' ), 'R151 order review keeps product name and quantity together while truncating long names' );
+check( false !== strpos( $r151_home_css, 'padding-inline-end: clamp(1rem, 5vw, 1.5rem)' ) && false !== strpos( $r151_storefront_css, '.jluxe-product-card-swatches [role=img]' ) && false !== strpos( $r151_storefront_css, 'border-radius:50%' ), 'R151 homepage carousels show the next card and product swatches remain circular' );
+check( false !== strpos( $r151_variation_picker, "wc_get_template_part( 'single-product/price' )" ) && false !== strpos( $r151_variation_picker, 'woocommerce_single_variation' ), 'R151 quick variation picker emits product and live variation price regions' );
+check( false !== strpos( $r151_product_css, 'padding-block: 8px 12px' ) && false !== strpos( $r151_product_css, '.jluxe-product-faq-heading { align-items: center; text-align: start; }' ) && false !== strpos( $r151_product_css, 'text-decoration: underline; text-underline-offset: .18em;' ), 'R151 mobile product option rings, FAQ alignment, review spacing, and login affordance are covered' );
+check( false !== strpos( $r151_ai_js, 'const DEFAULT_ASSISTANT_ACCENT = ""' ) && false !== strpos( $r151_ai_css, '.jluxe-ai-avatar { background: #fff; overflow: visible; }' ) && false === strpos( $r151_ai_css, 'royal-orchid' ), 'R151 AI assistant inherits the current theme primary and keeps its white avatar/logo unclipped' );
+check( false !== strpos( $r151_footer_js, 'dialogSocials.length % 2 === 1 && index === dialogSocials.length - 1' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.165' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.165"' ), 'R151 stylesheet and product-route release metadata match the release version' );
+
+$r158_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'heading', 'design_enabled' => '1', 'design' => array( 'background_type' => 'image', 'background_image' => '/wp-content/uploads/hero.webp' ) ) );
+check( '/wp-content/uploads/hero.webp' === $r158_design['design']['background_image'] && true === $r158_design['design_enabled'], 'R158 sanitizer accepts same-site relative background images and enables pasted design styling' );
+$r158_unsafe_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'heading', 'design_enabled' => '1', 'design' => array( 'background_type' => 'image', 'background_image' => '//evil.example/track.png' ) ) );
+check( '' === $r158_unsafe_design['design']['background_image'], 'R158 sanitizer rejects protocol-relative background image URLs' );
+$r158_spacer = jluxe_sanitize_homepage_section( array( 'type' => 'spacer', 'height' => 8 ) );
+check( 8 === $r158_spacer['height'], 'R158 spacer sanitizer honors the smallest allowed height' );
+$r158_icon_box = jluxe_sanitize_homepage_section( array( 'type' => 'icon_box', 'frame' => '1', 'icon_frame_style' => 'none' ) );
+check( 'none' === $r158_icon_box['icon_frame_style'] && true === $r158_icon_box['frame'], 'R158 icon-box explicit no-frame style remains distinct from the legacy frame checkbox' );
+
+$r159_heading_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'heading', 'font_size_mobile' => 22, 'font_weight' => 700, 'text_align' => 'center' ) );
+check( true === $r159_heading_design['design_enabled'], 'R159 heading mobile typography, weight, and centered alignment activate the section design' );
+$r159_button_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'button', 'button_size' => 'large', 'button_radius' => 18, 'button_align' => 'center' ) );
+check( true === $r159_button_design['design_enabled'], 'R159 button size, non-default radius, and alignment activate the section design' );
+$r159_menu_choices = jluxe_categories_mega_menu_choices();
+check( isset( $r159_menu_choices['open_mode']['hover'], $r159_menu_choices['open_mode']['click'], $r159_menu_choices['trigger_effect']['glow'], $r159_menu_choices['panel_effect']['scale'] ), 'R159 Chrome enum values survive the settings sanitizer choice lists' );
+$r159_catalog_source = (string) file_get_contents( ABSPATH . 'inc/homepage/sections-catalog.php' );
+$r159_home_css = (string) file_get_contents( ABSPATH . 'src/styles/route-home.css' );
+$r159_animation_source = (string) file_get_contents( ABSPATH . 'assets/js/builder-animations.js' );
+check( false !== strpos( $r159_catalog_source, 'jluxe-cat-has-image-shape' ) && false !== strpos( $r159_catalog_source, '.jluxe-category-grid-ref:not(.jluxe-cat-has-image-shape) .jluxe-category-grid-ref-image{overflow:visible}' ), 'R159 shaped category images retain their rounded overflow behavior on mobile' );
+check( false !== strpos( $r159_animation_source, "dataset.jvbRepeat==='1'" ) && false !== strpos( $r159_animation_source, "classList.add('jvb-anim-pending')" ), 'R159 repeat animation source restores pending state on viewport exit' );
+check( false !== strpos( $r159_home_css, '.jluxe-designed-section:not(.jluxe-design-custom-padding):has(> .jvb-shape-divider--top)' ) && false !== strpos( $r159_home_css, '.jluxe-section-shadow-large' ) && false !== strpos( $r159_home_css, '.jluxe-section-shadow-none{box-shadow:none!important}' ), 'R159 route-home stylesheet protects shape-divider content and applies explicit shadow presets' );
+
+
+// R162 settings cache invalidation, empty performance submissions, social reset, import/reset purge, and inline radius parity.
+$r162_settings_sections = array( 'homepage', 'header', 'header_nav', 'footer', 'announcement_bar', 'colors', 'typography', 'visual_design', 'identity', 'mobile', 'product_card', 'product_page', 'shop', 'cart_checkout', 'categories_page', 'contact', 'social', 'info_pages', 'guide_pages', 'faq', 'performance', 'custom_code', 'ai_assistant', 'seo' );
+$r162_saved_option = $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] ?? null;
+$r162_had_option = array_key_exists( JLUXE_SETTINGS_OPTION, $GLOBALS['options'] );
+$r162_before_purges = count( array_keys( $GLOBALS['fired'] ?? array(), 'litespeed_purge_all', true ) );
+foreach ( $r162_settings_sections as $r162_index => $r162_section ) {
+	jluxe_update_settings_section( $r162_section, array( '__r162_cache_probe' => $r162_index ) );
+}
+$r162_after_purges = count( array_keys( $GLOBALS['fired'] ?? array(), 'litespeed_purge_all', true ) );
+check( count( $r162_settings_sections ) === $r162_after_purges - $r162_before_purges, 'R162 every frontend-visible theme settings section purges full-page HTML cache when changed' );
+if ( $r162_had_option ) { $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] = $r162_saved_option; } else { unset( $GLOBALS['options'][ JLUXE_SETTINGS_OPTION ] ); }
+
+$r162_old_post = $_POST;
+$_POST = array( 'jluxe_settings_nonce' => 'valid', 'performance' => array( '_submitted' => '1' ) );
+check( 'saved' === jluxe_handle_advanced_combined_save() && array_fill_keys( array_keys( jluxe_theme_settings_defaults()['performance'] ), false ) === jluxe_get_theme_settings( true )['performance'], 'R162 performance form with every checkbox unchecked saves all seven switches as false' );
+$_POST = array( 'jluxe_settings_nonce' => 'valid', 'jluxe_reset_section' => '1', 'social' => array( 'instagram' => 'https://wrong.example' ) );
+$r162_social_defaults = jluxe_theme_settings_defaults()['social'];
+check( 'reset' === jluxe_handle_mobile_contact_combined_save() && $r162_social_defaults === jluxe_get_theme_settings( true )['social'], 'R162 combined contact/social reset restores social options to factory defaults instead of posted values' );
+
+$r162_design_input = array( 'type' => 'heading', 'design_enabled' => '1', 'title' => 'PHP preview parity', 'design' => array( 'schedule_start' => '2099-01-02T03:04', 'schedule_end' => '2099-01-02T04:05', 'class_name' => 'safe-custom! extra.class', 'anchor' => 'php anchor!' ) );
+$r162_clean_design = jluxe_sanitize_homepage_section_design( $r162_design_input );
+ob_start(); jluxe_render_homepage_section_styled( $r162_design_input ); $r162_design_markup = (string) ob_get_clean();
+check( '2099-01-02T03:04' === $r162_clean_design['design']['schedule_start'] && '2099-01-02T04:05' === $r162_clean_design['design']['schedule_end'] && 'safe-custom extraclass' === $r162_clean_design['design']['class_name'] && 'phpanchor' === $r162_clean_design['design']['anchor'] && false !== strpos( $r162_design_markup, 'id="phpanchor"' ) && false !== strpos( $r162_design_markup, 'safe-custom extraclass' ), 'R162 PHP sanitizer and renderer preserve the scheduled dates, safe custom classes, and sanitized anchor used by live-preview reloads' );
+check( 'upcoming' === jluxe_homepage_section_schedule_state( $r162_design_input ), 'R162 scheduled homepage section reports the server-rendered upcoming state used by preview reloads' );
+
+$r162_import_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-import-export.php' );
+check( false !== strpos( $r162_import_source, "jluxe_purge_theme_page_caches();\n\n\treturn 'imported';" ), 'R162 successful settings import purges all configured full-page caches' );
+$r162_reset_purges_before = count( array_keys( $GLOBALS['fired'] ?? array(), 'litespeed_purge_all', true ) );
+$_POST = array( 'jluxe_reset_all' => '1', 'jluxe_reset_nonce' => 'valid' );
+check( 'reset' === jluxe_handle_full_reset() && count( array_keys( $GLOBALS['fired'] ?? array(), 'litespeed_purge_all', true ) ) === $r162_reset_purges_before + 1, 'R162 successful full settings reset purges stale full-page HTML cache' );
+$_POST = $r162_old_post;
+
+$r162_homepage_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-homepage.php' );
+$r162_radius_targets = array( '.jluxe-category-grid-ref', '.jluxe-tabbed-products', '.jbb-promo-card', '.jbb-icon-box', '.jbb-faq', '.jbb-stats', '.jbb-testimonials', '.jbb-lookbook' );
+$r162_radius_present = true;
+foreach ( $r162_radius_targets as $r162_target ) { $r162_radius_present = $r162_radius_present && false !== strpos( $r162_homepage_source, '.jluxe-designed-section.jluxe-design-custom-radius ' . $r162_target ); }
+check( $r162_radius_present, 'R162 PHP inline custom-radius styles cover every requested homepage and builder surface' );
+
+$r164_brick_source = (string) file_get_contents( ABSPATH . 'inc/homepage/sections-products.php' );
+check(
+	false !== strpos( $r164_brick_source, '<del class="text-[11px] leading-tight font-normal text-text-muted/85">' ) &&
+	false !== strpos( $r164_brick_source, 'mt-2 flex flex-col items-end gap-0.5 text-foreground' ),
+	'R164 bestseller cards use readable strike-through pricing and consistent price-row spacing'
+);
+
+
+$r165_old_terms = $GLOBALS['terms_by_id'] ?? array();
+$r165_term = new WP_Term(); $r165_term->term_id = 901; $r165_term->name = 'دستهٔ آزمون'; $r165_term->slug = 'r165-test';
+$GLOBALS['terms_by_id'][901] = $r165_term;
+$r165_grid = jluxe_sanitize_homepage_section( array(
+	'id' => 'r165-grid', 'type' => 'category_grid', 'items' => array( array( 'term_id' => 901 ) ),
+	'item_gap' => '0', 'mobile_item_gap' => '0', 'show_section_border' => '1', 'card_frame_mode' => 'frameless',
+	'icon_color' => 'rgba(12,34,56,0.5)', 'icon_bg_color' => '#ABCDEF', 'icon_frame_mode' => 'filled', 'image_shape' => 'circle', 'card_shadow' => 'none',
+) );
+check(
+	0 === $r165_grid['item_gap'] && 0 === $r165_grid['mobile_item_gap'] && true === $r165_grid['show_section_border'] &&
+	'frameless' === $r165_grid['card_frame_mode'] && 'rgba(12,34,56,0.5)' === $r165_grid['icon_color'] &&
+	'#abcdef' === $r165_grid['icon_bg_color'] && 'filled' === $r165_grid['icon_frame_mode'],
+	'R165 category-grid sanitizer preserves zero gaps and validates independent outer/card/icon frame and color controls'
+);
+ob_start(); jluxe_render_homepage_category_grid( $r165_grid ); $r165_grid_html = (string) ob_get_clean();
+$GLOBALS['terms_by_id'] = $r165_old_terms;
+check( false !== strpos( $r165_grid_html, 'jluxe-cat-frameless' ) && false !== strpos( $r165_grid_html, 'jluxe-cat-section-border' ) && false !== strpos( $r165_grid_html, 'jluxe-cat-icon-frame-filled' ) && false !== strpos( $r165_grid_html, 'is-circle' ), 'R165 category-grid renderer emits frameless cards, independently bordered section, filled icon frame and circular image' );
+check( false !== strpos( $r165_grid_html, '--jluxe-cat-item-gap:0px' ) && false !== strpos( $r165_grid_html, '--jluxe-cat-mobile-item-gap:0px' ), 'R165 category-grid renderer preserves exact zero desktop and mobile gaps' );
+check( false !== strpos( $r165_grid_html, '--jluxe-cat-icon-color:rgba(12,34,56,0.5)' ) && false !== strpos( $r165_grid_html, '--jluxe-cat-icon-bg:#abcdef' ), 'R165 category-grid renderer emits sanitized custom icon foreground and background colors' );
+check( false !== strpos( $r165_grid_html, '--jluxe-cat-inner-py:14px' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'inc/homepage/sections-catalog.php' ), 'padding:var(--jluxe-cat-inner-py,14px) 12px' ), 'R165 category-grid renderer keeps the configurable inner section spacing token balanced' );
+$GLOBALS['terms_by_id'][901] = $r165_term;
+$r165_showcase = jluxe_sanitize_homepage_section( array( 'id' => 'r165-showcase', 'type' => 'category_showcase', 'item_gap' => '0', 'mobile_item_gap' => '0', 'items' => array( array( 'term_id' => 901 ) ) ) );
+ob_start(); jluxe_render_homepage_category_showcase( $r165_showcase ); $r165_showcase_html = (string) ob_get_clean();
+check(
+	0 === $r165_showcase['item_gap'] && 0 === $r165_showcase['mobile_item_gap'] &&
+	false !== strpos( $r165_showcase_html, '--jluxe-showcase-gap:0px' ) &&
+	false !== strpos( $r165_showcase_html, '--jluxe-showcase-mobile-gap:0px' ) &&
+	false !== strpos( (string) file_get_contents( ABSPATH . 'inc/homepage/sections-catalog.php' ), 'gap:var(--jluxe-showcase-gap,16px)' ) &&
+	false !== strpos( (string) file_get_contents( ABSPATH . 'inc/homepage/sections-catalog.php' ), 'gap:var(--jluxe-showcase-mobile-gap,12px)' ) &&
+	false !== strpos( (string) file_get_contents( ABSPATH . 'inc/homepage/sections-catalog.php' ), 'grid-template-columns:repeat(var(--jluxe-mobile-columns,3),minmax(0,1fr));gap:var(--jluxe-showcase-mobile-gap,12px)' ),
+	'R165 category-showcase uses independently sanitized zero-valued desktop/mobile gaps in rendered CSS'
+);
+$GLOBALS['terms_by_id'][901] = $r165_term;
+$r165_design = jluxe_sanitize_homepage_section( array(
+	'id' => 'r165-design', 'type' => 'category_grid', 'enabled' => '1', 'items' => array( array( 'term_id' => 901 ) ),
+	'design' => array( 'background_type' => 'solid', 'background' => '#123456', 'remove_native_border' => '1', 'remove_native_bg' => '1', 'spacing_override' => '1',
+		'padding_desktop' => array( 'top' => '0', 'right' => '0', 'bottom' => '0', 'left' => '0' ),
+		'margin_desktop' => array( 'top' => '0', 'right' => '0', 'bottom' => '0', 'left' => '0' ),
+	),
+) );
+check(
+	true === $r165_design['design_enabled'] && true === $r165_design['design']['remove_native_border'] &&
+	true === $r165_design['design']['remove_native_bg'] && true === $r165_design['design']['spacing_override'],
+	'R165 explicit native-surface controls and an all-zero spacing override activate styled section rendering'
+);
+ob_start(); jluxe_render_homepage_section_styled( $r165_design ); $r165_design_html = (string) ob_get_clean();
+$GLOBALS['terms_by_id'] = $r165_old_terms;
+check(
+	false !== strpos( $r165_design_html, 'jluxe-design-no-border' ) && false !== strpos( $r165_design_html, 'jluxe-design-no-bg' ) &&
+	false !== strpos( $r165_design_html, 'jluxe-design-custom-padding' ) && false !== strpos( $r165_design_html, 'jluxe-design-custom-margin' ) &&
+	false !== strpos( $r165_design_html, '--jvb-surface-bg-color:#123456' ) &&
+	false !== strpos( (string) file_get_contents( ABSPATH . 'inc/theme-settings-homepage.php' ), 'id="jluxe-homepage-native-section-resets"' ),
+	'R165 styled PHP markup applies custom wrapper surface, explicit border/background removal and exact-zero spacing classes'
+);
+$r165_design_source = (string) file_get_contents( ABSPATH . 'src/styles/route-home.css' );
+check(
+	false !== strpos( $r165_design_source, '.jluxe-designed-section.jluxe-design-has-custom-bg{background-color:var(--jvb-surface-bg-color' ) &&
+	false !== strpos( $r165_design_source, '.jluxe-designed-section.jluxe-design-no-bg' ) &&
+	false === strpos( $r165_design_source, 'background: 0 0 !important' ),
+	'R165 source CSS paints custom backgrounds on the wrapper and avoids the contradictory transparent shorthand'
+);
+
+ echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";
