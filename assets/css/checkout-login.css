@@ -619,3 +619,12 @@ body.woocommerce-checkout #billing_address_1_field textarea { border: 1px solid 
     font-size: 16px !important;
   }
 }
+
+/* A valid checkout field gets a quiet, neutral focus ring; error states remain red. */
+body.woocommerce-checkout .jluxe-checkout-addresses__field input:focus:not([aria-invalid="true"]),
+body.woocommerce-checkout .jluxe-checkout-addresses__field textarea:focus:not([aria-invalid="true"]),
+body.woocommerce-checkout .jluxe-checkout-addresses__fields .form-row select:focus:not([aria-invalid="true"]),
+body.woocommerce-checkout .jluxe-checkout-addresses__field .select2-container--default.select2-container--focus .select2-selection--single:not([aria-invalid="true"]) {
+  border-color: hsl(var(--foreground) / .45);
+  box-shadow: 0 0 0 3px hsl(var(--foreground) / .07);
+}

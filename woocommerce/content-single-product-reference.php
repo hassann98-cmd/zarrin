@@ -1174,7 +1174,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<!-- سوالات متداول -->
 			<?php if ( ! empty( $cp3_faq_items ) ) : ?>
 				<section id="faq" class="cp3-faq cp3-sec" data-cp3-section="سوالات متداول" aria-labelledby="cp3-faq-title" dir="rtl">
-					<div class="cp3-faq-head">
+					<div class="cp3-faq-head" dir="rtl">
 						<div>
 							<div class="cp3-faq-title-row">
 								<span class="cp3-num" dir="rtl"><?php echo esc_html( jluxe_fa_digits( $cp3_has_specs ? '5' : '4' ) ); ?></span>

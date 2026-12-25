@@ -863,7 +863,6 @@ function Assistant() {
   const rootStyle = {
     position: "fixed",
     zIndex: isMobile && open ? 180 : 90,
-    "--aia-primary": assistantAccent,
     top: isMobile && open ? "calc(var(--aia-visual-viewport-offset-top, 0px) + max(8px, env(safe-area-inset-top)))" : undefined,
     bottom: isMobile && open ? "auto" : `${launcherBottom}px`,
     [configuredSide]: isMobile && open ? `max(8px, env(safe-area-inset-${safeAreaSide}))` : `${offset}px`,

@@ -5194,8 +5194,16 @@ function jluxeEnhanceShopSort(root) {
 					productTitle.className = "jluxe-variant-modal-title";
 					productTitle.href = String(data.url || "#");
 					productTitle.textContent = String(data.name || "");
+					var productInfo = document.createElement("div");
+					productInfo.className = "jluxe-variant-modal-info";
+					var livePrice = document.createElement("div");
+					livePrice.className = "jluxe-variant-modal-price";
+					livePrice.setAttribute("data-jluxe-modal-price", "");
+					livePrice.innerHTML = String(data.priceHtml || "");
+					productInfo.appendChild(productTitle);
+					productInfo.appendChild(livePrice);
 					modalHead.appendChild(productImage);
-					modalHead.appendChild(productTitle);
+					modalHead.appendChild(productInfo);
 				}
 				var pickerBody = modalRoot.querySelector(".jluxe-variant-modal-body");
 				pickerBody.innerHTML = data.html;
@@ -5211,7 +5219,15 @@ function jluxeEnhanceShopSort(root) {
 
 				var form = modalRoot.querySelector("form.variations_form");
 				if (form && window.jQuery && window.jQuery.fn.wc_variation_form) {
-					window.jQuery(form).wc_variation_form();
+					var $form = window.jQuery(form);
+					var modalPrice = modalRoot.querySelector("[data-jluxe-modal-price]");
+					$form.on("found_variation.jluxeModalPrice", function (_event, variation) {
+						if (modalPrice) { modalPrice.innerHTML = String(variation && variation.price_html || ""); }
+					});
+					$form.on("reset_data.jluxeModalPrice", function () {
+						if (modalPrice) { modalPrice.innerHTML = String(data.priceHtml || ""); }
+					});
+					$form.wc_variation_form();
 					jluxeBindPriceBox(form);
 					jluxeBindQtyAvailability(form);
 				}

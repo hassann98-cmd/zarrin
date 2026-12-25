@@ -67,7 +67,7 @@
       button.dataset.jluxeDisclosureClosedLabel = current.indexOf("افزودن ") === 0 ? "+ " + current : "+ افزودن " + current.replace(/^بستن\s*/, "");
     }
     var closed = button.dataset.jluxeDisclosureClosedLabel;
-    var subject = closed.replace(/^[+＋−-]\s*/, "").replace(/^افزودن\s*/, "").replace(/\s*\(اختیاری\)$/, "");
+    var subject = closed.replace(/^[+＋−-]\s*/, "").replace(/^افزودن\s*/, "");
     button.textContent = expanded ? "− بستن " + subject : closed;
   }
 

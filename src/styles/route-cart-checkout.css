@@ -2088,3 +2088,27 @@ body.woocommerce-checkout #billing_postcode_field[hidden],
 body.woocommerce-checkout [data-jluxe-postcode-mirror-wrap][hidden],
 body.woocommerce-checkout [data-jluxe-postcode-summary][hidden],
 body.woocommerce-checkout .jluxe-checkout-postcode-toggle-row[hidden] { display: none !important; }
+
+/* Healthy checkout controls stay neutral on focus; invalid controls retain their error color. */
+body.woocommerce-checkout .woocommerce form :is(.input-text, select, textarea):focus-visible:not([aria-invalid="true"]),
+body.woocommerce-checkout .woocommerce form .select2-selection[role="combobox"]:focus-visible:not([aria-invalid="true"]) {
+  --jluxe-checkout-control-border: hsl(var(--foreground) / .55);
+  box-shadow: 0 0 0 3px hsl(var(--foreground) / .08);
+}
+body.woocommerce-checkout #payment ul.payment_methods li.jluxe-payment-method-item .payment_box::before {
+  display: none !important;
+  content: none !important;
+}
+
+body.woocommerce-checkout .jluxe-checkout-postcode-hint {
+  margin: 0 0 .4rem;
+  color: hsl(var(--text-secondary));
+  font-size: .78rem;
+  line-height: 1.7;
+}
+
+body.woocommerce-checkout .jluxe-shipping-postcode-hint {
+  color: hsl(var(--text-secondary));
+  font-size: .72rem;
+  line-height: 1.5;
+}

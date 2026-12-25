@@ -8731,7 +8731,7 @@ foreach ( $GLOBALS['test_terms'] as $r91t ) { $GLOBALS['terms_by_id'][ $r91t->te
 $GLOBALS['term_meta'] = array( 901 => array( 'thumbnail_id' => 55 ), 906 => array( '_jluxe_category_icon' => 'gift' ) );
 
 $r91d = jluxe_theme_settings_defaults()['categories_page'];
-check( 'list' === $r91d['layout'] && 2 === $r91d['columns_desktop'] && 2 === $r91d['columns_tablet'] && 1 === $r91d['columns_mobile'] && 80 === $r91d['image_size'] && 16 === $r91d['card_radius'] && true === $r91d['auto_append'], 'R91 defaults = the reference (list, 2/2/1 columns, 80px icons, 16px cards, new categories auto-added)' );
+check( 'list' === $r91d['layout'] && 2 === $r91d['columns_desktop'] && 2 === $r91d['columns_tablet'] && 2 === $r91d['columns_mobile'] && 80 === $r91d['image_size'] && 16 === $r91d['card_radius'] && true === $r91d['auto_append'], 'R91 defaults = the reference (list, 2/2/2 columns, 80px icons, 16px cards, new categories auto-added)' );
 
 $r91s = jluxe_sanitize_categories_page( array( 'auto_append' => '1', 'hide_empty' => '1', 'layout' => 'evil', 'columns_desktop' => '99', 'columns_mobile' => '0', 'image_size' => '5', 'card_bg' => 'red', 'image_shape' => 'circle', 'items' => array(
 	array( 'term_id' => '902', 'visible' => '1', 'image_id' => '77', 'title' => '  حمام  ' ),
@@ -9016,7 +9016,7 @@ check( false !== strpos( $r91all[4]['icon_svg'], '<svg' ) && 0 === $r91all[4]['i
 check( array() === array_column( jluxe_categories_page_rows( array_merge( $r91s, array( 'auto_append' => false, 'items' => array() ) ) ), 'name' ), 'R91 auto-append off + empty list → nothing' );
 
 ob_start(); jluxe_render_categories_grid( array_merge( $r91d, array( 'show_count' => true ) ), $r91all ); $r91html = (string) ob_get_clean();
-check( 1 === substr_count( $r91html, 'id="jluxe-cats-page-css"' ) && false !== strpos( $r91html, 'jluxe-cats-grid--list' ) && false !== strpos( $r91html, '--jc-cols-d:2;--jc-cols-t:2;--jc-cols-m:1;--jc-img:80px;--jc-img-r:14px;--jc-fit:cover;--jc-card-r:16px;--jc-card-bg:#FFFFFF;--jc-gap:16px' ), 'R91 grid markup carries the layout as CSS variables' );
+check( 1 === substr_count( $r91html, 'id="jluxe-cats-page-css"' ) && false !== strpos( $r91html, 'jluxe-cats-grid--list' ) && false !== strpos( $r91html, '--jc-cols-d:2;--jc-cols-t:2;--jc-cols-m:2;--jc-img:80px;--jc-img-r:14px;--jc-fit:cover;--jc-card-r:16px;--jc-card-bg:#FFFFFF;--jc-gap:16px' ), 'R91 grid markup carries the layout as CSS variables' );
 check( 5 === substr_count( $r91html, 'class="jluxe-cats-card"' ) && 1 === substr_count( $r91html, '<img ' ) && 4 === substr_count( $r91html, 'class="jluxe-cats-card__icon"' ) && false !== strpos( $r91html, '۳ کالا' ), 'R91 one link-card per category; image or icon; Persian product count' );
 check( false !== strpos( $r91html, '.jluxe-cats-grid--list .jluxe-cats-card{flex-direction:row-reverse}' ) && false !== strpos( $r91html, '@media (min-width:768px)' ) && false !== strpos( $r91html, '@media (min-width:1024px)' ) && false !== strpos( $r91html, '@media (hover:hover) and (pointer:fine)' ) && false !== strpos( $r91html, 'prefers-reduced-motion' ), 'R91 responsive CSS (mobile/tablet/desktop), hover only on mouse, reduced-motion' );
 check( false === strpos( $r91html, '<script' ), 'R91 the categories page ships zero JavaScript' );
@@ -11028,8 +11028,8 @@ check(
 	false === $r276_postcode_fields['shipping']['shipping_postcode']['required'] &&
 	$r276_postcode_placeholder === $r276_postcode_fields['billing']['billing_postcode']['placeholder'] &&
 	$r276_postcode_placeholder === $r276_postcode_fields['shipping']['shipping_postcode']['placeholder'] &&
-	! isset( $r276_postcode_fields['billing']['billing_postcode']['description'] ) &&
-	! isset( $r276_postcode_fields['shipping']['shipping_postcode']['description'] ) &&
+	'برای ارسال پستی، واردکردن کد پستی توصیه می‌شود؛ اگر در دسترس نیست، خالی بگذارید.' === $r276_postcode_fields['billing']['billing_postcode']['description'] &&
+	'برای ارسال پستی، واردکردن کد پستی توصیه می‌شود؛ اگر در دسترس نیست، خالی بگذارید.' === $r276_postcode_fields['shipping']['shipping_postcode']['description'] &&
 	false === $r276_postcode_fields['billing']['billing_postcode']['desc_tip'] &&
 	10 === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['maxlength'] &&
 	'numeric' === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['inputmode'] &&
@@ -11654,8 +11654,8 @@ check(
 	'کد پستی (اختیاری)' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
 	'کد پستی (اختیاری)' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
 	'کد پستی' === $r308_optional_fields['billing']['billing_postcode']['label'] &&
-	! isset( $r308_optional_fields['billing']['billing_postcode']['description'] ) &&
-	! isset( $r308_optional_fields['shipping']['shipping_postcode']['description'] ) &&
+	'برای ارسال پستی، واردکردن کد پستی توصیه می‌شود؛ اگر در دسترس نیست، خالی بگذارید.' === $r308_optional_fields['billing']['billing_postcode']['description'] &&
+	'برای ارسال پستی، واردکردن کد پستی توصیه می‌شود؛ اگر در دسترس نیست، خالی بگذارید.' === $r308_optional_fields['shipping']['shipping_postcode']['description'] &&
 	16 === $r308_optional_fields['billing']['billing_phone']['custom_attributes']['maxlength'] &&
 	false !== strpos( $r308_render_source, 'require_first_name' ) &&
 	false === strpos( $r308_render_source, 'require_postcode_for_post' ) &&
@@ -15610,7 +15610,7 @@ check( false !== strpos( $r151_home_css, 'padding-inline-end: clamp(1rem, 5vw, 1
 check( false !== strpos( $r151_variation_picker, "wc_get_template_part( 'single-product/price' )" ) && false !== strpos( $r151_variation_picker, 'woocommerce_single_variation' ), 'R151 quick variation picker emits product and live variation price regions' );
 check( false !== strpos( $r151_product_css, 'padding-block: 8px 12px' ) && false !== strpos( $r151_product_css, '.jluxe-product-faq-heading { align-items: center; text-align: start; }' ) && false !== strpos( $r151_product_css, 'text-decoration: underline; text-underline-offset: .18em;' ), 'R151 mobile product option rings, FAQ alignment, review spacing, and login affordance are covered' );
 check( false !== strpos( $r151_ai_js, 'const DEFAULT_ASSISTANT_ACCENT = ""' ) && false !== strpos( $r151_ai_css, '.jluxe-ai-avatar { background: #fff; overflow: visible; }' ) && false === strpos( $r151_ai_css, 'royal-orchid' ), 'R151 AI assistant inherits the current theme primary and keeps its white avatar/logo unclipped' );
-check( false !== strpos( $r151_footer_js, 'dialogSocials.length === 5 && index === 4' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
-check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.151' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.151"' ), 'R151 stylesheet and product-route release metadata match the release version' );
+check( false !== strpos( $r151_footer_js, 'dialogSocials.length % 2 === 1 && index === dialogSocials.length - 1' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.152' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.152"' ), 'R151 stylesheet and product-route release metadata match the release version' );
 
  echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

@@ -7164,8 +7164,8 @@ body:has(#masthead .jluxe-header-bar-sticky) {
     scroll-padding-inline: 12px;
   }
   .jluxe-recommended-panels-scroller > .jluxe-home-panel {
-    flex: 0 0 100%;
-    width: 100%;
+    flex: 0 0 calc(100% - 22px);
+    width: calc(100% - 22px);
   }
   .jluxe-recommended-panels-frame--multiple::before {
     content: "";
@@ -9479,3 +9479,42 @@ body:not(.jluxe-design-neumorphism) .jluxe-recent-card:hover{background:hsl(var(
 /* R137 live header color contract: navigation surface spans the viewport, while controls inherit text color. */
 #masthead>.hidden{background-color:var(--jluxe-header-nav-background,transparent)}
 #masthead[style*="--jluxe-header-text"] .jluxe-header-row :is(a,button,span,svg):not(.bg-primary):not(.bg-primary *){color:var(--jluxe-header-text)!important}
+
+/* Compact circular variation swatches and a live price slot in the quick picker. */
+.jluxe-variant-modal [data-jluxe-variation-swatches] [data-jluxe-swatch-type] {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+}
+.jluxe-variant-modal [data-jluxe-variation-swatches] [data-jluxe-swatch-type] > span:first-child {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+.jluxe-variant-modal-price {
+  flex: 0 0 100%;
+  margin: .4rem 0 0;
+  color: hsl(var(--primary));
+  font-weight: 700;
+}
+.jluxe-variant-modal-price:empty { display: none; }
+
+/* Keep server-rendered footer link columns readable before the island hydrates. */
+#jluxe-footer-root .jluxe-footer-ssr-columns {
+  display: contents !important;
+}
+#jluxe-footer-root .jluxe-footer-ssr-columns > .jluxe-footer-link-column {
+  min-width: 0;
+}
+@media (min-width: 640px) {
+  #jluxe-footer-root .jluxe-footer-content-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  #jluxe-footer-root .jluxe-footer-content-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.jluxe-variant-modal-info { min-width: 0; flex: 1 1 auto; }

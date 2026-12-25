@@ -104,6 +104,7 @@
   flex: 0 0 44px;
   place-items: center;
   overflow: visible;
+  padding: 3px;
   border: 1px solid rgb(255 255 255 / 65%);
   border-radius: 50%;
   background: #fff;
@@ -139,8 +140,8 @@
   height: 7px;
   flex: 0 0 7px;
   border-radius: 50%;
-  background: hsl(var(--primary) / .08);
-  box-shadow: 0 0 0 3px color-mix(in srgb, hsl(var(--primary) / .08) 16%, transparent);
+  background: var(--aia-primary, hsl(var(--primary)));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aia-primary, hsl(var(--primary))) 22%, transparent);
 }
 .jluxe-ai-header-action {
   flex: 0 0 auto;
@@ -645,7 +646,7 @@
   align-items: center;
   justify-content: center;
   padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-  background: rgb(16 0 51 / 84%);
+  background: color-mix(in srgb, var(--aia-primary, hsl(var(--primary))) 30%, rgb(16 0 51 / 70%));
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   animation: jluxe-ai-backdrop-in .18s ease-out both;
@@ -663,14 +664,14 @@
 .jluxe-ai-lightbox-close {
   position: absolute;
   top: max(1rem, env(safe-area-inset-top));
-  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  inset-inline-end: max(1rem, env(safe-area-inset-inline-end, env(safe-area-inset-right)));
   display: grid;
   width: 46px;
   height: 46px;
   place-items: center;
   border: 1px solid rgb(255 255 255 / 28%);
   border-radius: 50%;
-  background: #fff;
+  background: color-mix(in srgb, var(--aia-primary, hsl(var(--primary))) 35%, rgb(16 0 51 / 70%));
   color: #fff;
   cursor: pointer;
   transition: background-color .16s ease, transform .16s ease;

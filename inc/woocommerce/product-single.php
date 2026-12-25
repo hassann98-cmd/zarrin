@@ -1723,6 +1723,7 @@ function jluxe_render_variation_swatches( WC_Product $product, array $variation_
 						<button
 							type="button"
 							data-jluxe-variation-value="<?php echo esc_attr( $option ); ?>"
+							data-jluxe-swatch-type="color"
 							title="<?php echo esc_attr( $option_label ); ?>"
 							aria-label="<?php echo esc_attr( $option_label ); ?>"
 							class="relative grid size-9 shrink-0 place-items-center rounded-full outline-none transition-transform<?php echo $jluxe_oos ? ' jluxe-swatch-disabled' : '' ; ?>"<?php echo $jluxe_oos_attrs; ?><?php echo $_jluxe_same_pick( $option, $jluxe_default_pick ) ? ' data-active=""' : ''; ?>
@@ -1734,6 +1735,7 @@ function jluxe_render_variation_swatches( WC_Product $product, array $variation_
 						<button
 							type="button"
 							data-jluxe-variation-value="<?php echo esc_attr( $option ); ?>"
+							data-jluxe-swatch-type="image"
 							title="<?php echo esc_attr( $option_label ); ?>"
 							aria-label="<?php echo esc_attr( $option_label ); ?>"
 							class="relative grid size-9 shrink-0 place-items-center rounded-full outline-none transition-transform<?php echo $jluxe_oos ? ' jluxe-swatch-disabled' : '' ; ?>"<?php echo $jluxe_oos_attrs; ?><?php echo $_jluxe_same_pick( $option, $jluxe_default_pick ) ? ' data-active=""' : ''; ?>

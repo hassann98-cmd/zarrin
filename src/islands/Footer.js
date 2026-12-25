@@ -796,7 +796,7 @@ function Footer() {
                           target: "_blank",
                           rel: "noopener noreferrer",
                           className: "jluxe-footer-contact-social-link",
-                          style: dialogSocials.length === 5 && index === 4 ? { gridColumn: "1 / -1" } : undefined,
+                          style: dialogSocials.length % 2 === 1 && index === dialogSocials.length - 1 ? { gridColumn: "1 / -1" } : undefined,
                           "aria-label": `${socialLabels[network] ?? network}، بازشدن در زبانهٔ جدید`,
                           onClick: closePhoneDialog,
                           children: [

@@ -57,13 +57,13 @@ test("R151 product/mobile polish covers unavailable CTA, variation prices, FAQ, 
   assert.match(productCss, /\.must-log-in a[^}]*text-decoration:\s*underline/s);
 });
 
-test("R151 category two-column layout and odd first tile are represented in DOM and PHP renderers", () => {
+test("R152 category two-column layout and odd final card are represented in DOM and PHP renderers", () => {
   const dom = new JSDOM('<ul class="jluxe-cats-grid jluxe-cats-grid--tiles jluxe-cats-grid--odd-count"><li>one</li><li>two</li><li>three</li></ul>');
   const grid = dom.window.document.querySelector(".jluxe-cats-grid");
   assert.equal(grid.children.length, 3);
   assert.ok(grid.classList.contains("jluxe-cats-grid--odd-count"));
   assert.match(categories, /grid-template-columns:repeat\(min\(2,var\(--jc-cols-m\)\)/);
-  assert.match(categories, /\.jluxe-cats-grid--odd-count>li:first-child\{grid-column:1\/-1\}/);
+  assert.match(categories, /\.jluxe-cats-grid--odd-count>li:last-child\{grid-column:1\/-1\}/);
   assert.equal((categories.match(/jluxe-cats-grid--odd-count/g) || []).length >= 3, true);
 });
 
@@ -80,9 +80,9 @@ test("R151 auth recovery is password-only and telephone input is centered LTR", 
   assert.match(authCss, /input#jluxe-auth-phone \{ direction: ltr; text-align: center; \}/);
 });
 
-test("R151 footer SSR structure, fifth contact tile, and balanced headings are in place", async () => {
+test("R152 footer SSR structure, odd final contact tile, and balanced headings are in place", async () => {
   assert.match(footer, /data-jluxe-footer-ssr-columns class="jluxe-footer-ssr-columns"/);
-  assert.match(footerIsland, /dialogSocials\.length === 5 && index === 4 \? \{ gridColumn: "1 \/ -1" \}/);
+  assert.match(footerIsland, /dialogSocials\.length % 2 === 1 && index === dialogSocials\.length - 1 \? \{ gridColumn: "1 \/ -1" \}/);
   assert.match(footerIsland, /textWrap: "balance"/);
   assert.match(await read("page-contact-us.php"), /text-wrap: balance;/);
 });
@@ -90,9 +90,9 @@ test("R151 footer SSR structure, fifth contact tile, and balanced headings are i
 test("R151 tracking script is excluded from LiteSpeed/optimizer delay and release metadata agrees", () => {
   assert.match(functionsPhp, /'jluxe-main'[\s\S]*?'jluxe-woocommerce'/);
   assert.match(functionsPhp, /data-no-optimize="1" data-litespeed-no-optimize="1"/);
-  assert.equal(JSON.parse(pkg).version, "1.8.151");
-  assert.equal(JSON.parse(lock).version, "1.8.151");
-  assert.equal(JSON.parse(lock).packages[""].version, "1.8.151");
-  assert.match(theme, /Version: 1\.8\.151/);
-  assert.match(productCss, /--jluxe-product-route-release: "1\.8\.151"/);
+  assert.equal(JSON.parse(pkg).version, "1.8.152");
+  assert.equal(JSON.parse(lock).version, "1.8.152");
+  assert.equal(JSON.parse(lock).packages[""].version, "1.8.152");
+  assert.match(theme, /Version: 1\.8\.152/);
+  assert.match(productCss, /--jluxe-product-route-release: "1\.8\.152"/);
 });

@@ -1431,6 +1431,7 @@ function jluxe_account_edit_address_country_value( $value, string $key, string $
  */
 function jluxe_optional_checkout_postcodes( array $fields ): array {
 	$postcode_placeholder = 'کد پستی (اختیاری)';
+	$postcode_description  = 'برای ارسال پستی، واردکردن کد پستی توصیه می‌شود؛ اگر در دسترس نیست، خالی بگذارید.';
 	$field_requirements = array(
 		'first_name' => 'require_first_name',
 		'last_name'  => 'require_last_name',
@@ -1484,7 +1485,7 @@ function jluxe_optional_checkout_postcodes( array $fields ): array {
 				'lang'      => 'fa',
 			)
 		);
-		unset( $fields[ $address_type ][ $key ]['description'] );
+		$fields[ $address_type ][ $key ]['description'] = $postcode_description;
 		$fields[ $address_type ][ $key ]['desc_tip'] = false;
 	}
 	if ( ! apply_filters( 'woocommerce_ship_to_different_address_checkbox_enabled', true ) && isset( $fields['shipping'] ) && is_array( $fields['shipping'] ) ) {

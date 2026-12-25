@@ -108,7 +108,7 @@ test("mobile homepage controls resist the global 44px button minimum without los
 
 test("mobile search, recommendations and product cards get narrow-screen-safe dimensions", () => {
   assert.match(storefrontCss, /\.jluxe-header-search-results--mobile\s*\{[^}]*position:\s*absolute;[^}]*inset-inline:\s*12px;[^}]*top:\s*calc\(100% \+ 6px\);[^}]*max-height:\s*min\(60dvh, calc\(100dvh - 140px\)\);/s);
-  assert.match(storefrontCss, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex:\s*0 0 100%;\s*width:\s*100%;/);
+  assert.match(storefrontCss, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex:\s*0 0 calc\(100% - 22px\);\s*width:\s*calc\(100% - 22px\);/);
   assert.match(php, /\$panel_frame_class\s*=\s*\$has_multiple_panels \? ' jluxe-recommended-panels-frame--multiple'/);
   assert.match(storefrontCss, /\.jluxe-recommended-panels-frame--multiple::before\s*\{[^}]*left:\s*0;[^}]*width:\s*18px;[^}]*pointer-events:\s*none;[^}]*linear-gradient\(90deg/s);
   assert.ok(mainCss.includes(".jluxe-recommended-panels-frame--multiple:before") || mainCss.includes(".jluxe-recommended-panels-frame--multiple::before"));
@@ -123,7 +123,7 @@ test("mobile search, recommendations and product cards get narrow-screen-safe di
   assert.match(storefrontCss, /@media \(max-width: 639px\)\s*\{\s*\.woocommerce ul\.products li\.product a\.jluxe-product-card-cta,[\s\S]*?max-width:\s*40px;[\s\S]*?max-height:\s*40px;/);
   assert.match(mainCss, /\.jluxe-header-search-results--mobile\{[^}]*position:absolute/);
   assert.match(mainCss, /\.jluxe-product-card-current-price\{font-size:13px\}/);
-  assert.match(mainCss, /\.jluxe-recommended-panels-scroller\s*>\s*\.jluxe-home-panel\{\s*flex:\s*0 0 100%;\s*width:\s*100%/);
+  assert.match(mainCss, /\.jluxe-recommended-panels-scroller\s*>\s*\.jluxe-home-panel\{\s*flex:\s*0 0 calc\(100% - 22px\);\s*width:\s*calc\(100% - 22px\)/);
 });
 
 test("homepage frame widths, transparent showcase images and trust icon alias stay correct", () => {

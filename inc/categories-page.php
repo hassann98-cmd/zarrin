@@ -29,7 +29,7 @@ function jluxe_categories_page_defaults(): array {
 		'layout'          => 'list',     // list (مثلِ نمونه) | tiles | compact
 		'columns_desktop' => 2,
 		'columns_tablet'  => 2,
-		'columns_mobile'  => 1,
+		'columns_mobile'  => 2,
 		'image_size'      => 80,
 		'image_shape'     => 'rounded',  // rounded | circle | square
 		'image_fit'       => 'cover',    // cover | contain
@@ -97,7 +97,7 @@ function jluxe_sanitize_categories_page( array $posted, array $defaults ): array
 		'layout'          => $choice( $posted['layout'] ?? '', array_keys( jluxe_categories_page_layouts() ), 'list' ),
 		'columns_desktop' => $int( $posted['columns_desktop'] ?? null, 1, 6, 2 ),
 		'columns_tablet'  => $int( $posted['columns_tablet'] ?? null, 1, 4, 2 ),
-		'columns_mobile'  => $int( $posted['columns_mobile'] ?? null, 1, 3, 1 ),
+		'columns_mobile'  => $int( $posted['columns_mobile'] ?? null, 1, 3, 2 ),
 		'image_size'      => $int( $posted['image_size'] ?? null, 32, 160, 80 ),
 		'image_shape'     => $choice( $posted['image_shape'] ?? '', array( 'rounded', 'circle', 'square' ), 'rounded' ),
 		'image_fit'       => $choice( $posted['image_fit'] ?? '', array( 'cover', 'contain' ), 'cover' ),
@@ -462,7 +462,7 @@ function jluxe_print_categories_page_css(): void {
 	.jluxe-cats-page__empty{color:#475569}
 	.jluxe-cats-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(min(2,var(--jc-cols-m)),minmax(0,1fr));gap:var(--jc-gap)}
 	.jluxe-cats-grid>li{margin:0;padding:0;min-width:0}
-	@media(max-width:767.98px){.jluxe-cats-grid--odd-count>li:first-child{grid-column:1/-1}}
+	@media(max-width:767.98px){.jluxe-cats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.jluxe-cats-grid--odd-count>li:last-child{grid-column:1/-1}.jluxe-cats-grid--odd-count>li:last-child .jluxe-cats-card{flex-direction:row-reverse;justify-content:flex-start;text-align:start;min-height:72px}.jluxe-cats-grid--odd-count>li:last-child .jluxe-cats-card__body{align-items:flex-start}}
 	.jluxe-cats-card{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;height:100%;padding:16px;border-radius:var(--jc-card-r);background:var(--jc-card-bg);color:#1f2937;text-decoration:none;transition:box-shadow .2s ease,transform .2s ease}
 	.jluxe-cats-card:focus-visible{outline:2px solid hsl(var(--primary,292.05 81.37% 40%));outline-offset:2px}
 	.jluxe-cats-card__media{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:var(--jc-img);height:var(--jc-img);border-radius:var(--jc-img-r);overflow:hidden}
