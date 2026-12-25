@@ -11,7 +11,7 @@ const compiled = file => read(path.join('assets/compiled', file));
 
 test('R163 CSS release source and fresh compiled Vite bundles contain the restored rules and matching product-route version', () => {
   const themeVersion = read('style.css').match(/^Version:\s*(\S+)/m)?.[1];
-  assert.equal(themeVersion, '1.8.165');
+  assert.equal(themeVersion, '1.8.166');
   assert.equal(JSON.parse(read('package.json')).version, themeVersion);
   assert.equal(JSON.parse(read('package-lock.json')).version, themeVersion);
   assert.equal(JSON.parse(read('package-lock.json')).packages[''].version, themeVersion);
@@ -25,7 +25,7 @@ test('R163 CSS release source and fresh compiled Vite bundles contain the restor
     const rule = homeSource.match(new RegExp(`\\.jluxe-section-shadow-${preset}\\s*\\{([^}]*)\\}`));
     assert.ok(rule?.[1].includes('!important'), `source shadow ${preset} remains important`);
   }
-  assert.match(read('src/styles/route-product.css'), /--jluxe-product-route-release:\s*"1\.8\.165"/);
+  assert.match(read('src/styles/route-product.css'), /--jluxe-product-route-release:\s*"1\.8\.166"/);
 
   const mainFiles = fs.readdirSync(path.join(root, 'assets/compiled/assets')).filter(file => /^main-.+\.css$/.test(file));
   assert.ok(mainFiles.length, 'fresh compiled main CSS exists');

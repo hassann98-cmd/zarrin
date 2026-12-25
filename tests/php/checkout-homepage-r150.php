@@ -19,8 +19,10 @@ function jluxe_r150_check( bool $condition, string $message ): void {
 
 jluxe_r150_check(
 	false !== strpos( $checkout_js, ' : "انتخاب شهر";' ) &&
-	false !== strpos( $checkout_js, 'cityTrigger.disabled = (citySelect.disabled && !cityMapPending()) || !hasProvinceValue();' ),
-	'city trigger uses a concise prompt while preserving the no-province disabled state'
+	false !== strpos( $checkout_js, 'cityTrigger.disabled = !needsState && citySelect.disabled && !cityMapPending();' ) &&
+	false !== strpos( $checkout_js, 'ابتدا استان را انتخاب کنید.' ) &&
+	false !== strpos( $checkout_js, 'focusTarget.focus()' ),
+	'city trigger prompts for and focuses province instead of becoming disabled when province is missing'
 );
 jluxe_r150_check(
 	false !== strpos( $catalog, $card_selector ),

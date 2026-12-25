@@ -27,6 +27,13 @@
     return "";
   }
 
+  function normalizeEnteredPostcode(field) {
+    if (!field) return;
+    var value = String(field.value || "");
+    var compact = value.replace(/[\s\-‌]+/g, "");
+    if (compact !== value) field.value = compact;
+  }
+
   function splitFullName(value) {
     var normalized = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
     var splitAt = normalized.indexOf(" ");
@@ -433,6 +440,7 @@
     button.setAttribute("aria-expanded", "false");
     toggleRow.appendChild(button);
     var manuallyOpened = false;
+    var manuallyCollapsed = false;
 
     function currentPostcodeRow() {
       var current = document.getElementById("billing_postcode_field");
@@ -448,39 +456,30 @@
         postcodeRow.parentNode.insertBefore(toggleRow, postcodeRow);
       }
     }
-    function selectedMethodIsPostal() {
-      var selected = document.querySelector('input[name^="shipping_method"]:checked');
-      if (!selected) return false;
-      var rowText = selected.closest("li") ? selected.closest("li").textContent : "";
-      var label = selected.labels && selected.labels.length ? selected.labels[0] : null;
-      var text = [selected.value, rowText, label ? label.textContent : ""].join(" ").toLowerCase();
-      return /(?:\bpost(?:al)?\b|پست(?:ی)?)/i.test(text);
-    }
     function refresh() {
       var postcodeRow = currentPostcodeRow();
       placeToggleRow();
-      var postal = selectedMethodIsPostal();
+      normalizeEnteredPostcode(input);
       var hasValue = !!(input && String(input.value || "").trim());
-      var expanded = postal || manuallyOpened || hasValue;
+      var expanded = manuallyOpened || (!manuallyCollapsed && hasValue);
       postcodeRow.hidden = !expanded;
-      postcodeRow.classList.toggle("is-postal-required", postal);
-      toggleRow.hidden = postal;
-      button.hidden = postal;
+      toggleRow.hidden = false;
+      button.hidden = false;
       button.setAttribute("aria-expanded", expanded ? "true" : "false");
       updateCheckoutDisclosureLabel(button, expanded);
-      if (postal) manuallyOpened = false;
     }
     button.addEventListener("click", function () {
-      manuallyOpened = row.hidden;
+      if (row.hidden) {
+        manuallyOpened = true;
+        manuallyCollapsed = false;
+      } else {
+        manuallyOpened = false;
+        manuallyCollapsed = true;
+      }
       refresh();
       if (!row.hidden && input) input.focus();
     });
-    document.addEventListener("change", function (event) {
-      if (event.target && event.target.matches && event.target.matches('input[name^="shipping_method"]')) {
-        manuallyOpened = false;
-        refresh();
-      }
-    });
+    if (input) input.addEventListener("input", function () { normalizeEnteredPostcode(input); manuallyCollapsed = false; refresh(); });
     if (window.jQuery) {
       var $body = window.jQuery(document.body);
       $body.on("country_to_state_changing.jluxePostcodeDisclosure", function () {
@@ -1291,6 +1290,8 @@
       });
     }
 
+    var modalPostcode = selector.querySelector('[data-jluxe-new-field="postcode"]');
+    if (modalPostcode) modalPostcode.addEventListener("input", function () { normalizeEnteredPostcode(modalPostcode); });
     if (saveBtn) {
       saveBtn.addEventListener("click", function () {
         var data = collectNewAddress();
@@ -1301,8 +1302,20 @@
           if (fullNameInput) fullNameInput.focus();
           return;
         }
-        if (!data.state || !data.city) {
-          showStatus("انتخاب استان و شهر الزامی است.", true);
+        if (!data.state) {
+          showStatus("ابتدا استان را انتخاب کنید.", true);
+          var stateTrigger = selector.querySelector('[data-jluxe-location-trigger="state"]');
+          var stateField = selector.querySelector("#billing_state");
+          var stateFocusTarget = stateTrigger || stateField;
+          if (stateFocusTarget && stateFocusTarget.focus) stateFocusTarget.focus();
+          return;
+        }
+        if (!data.city) {
+          showStatus("لطفاً شهر را انتخاب کنید.", true);
+          var cityTrigger = selector.querySelector('[data-jluxe-location-trigger="city"]');
+          var cityField = selector.querySelector("#billing_city");
+          var cityFocusTarget = cityTrigger || cityField;
+          if (cityFocusTarget && cityFocusTarget.focus) cityFocusTarget.focus();
           return;
         }
         var phoneInput = identityField("phone");

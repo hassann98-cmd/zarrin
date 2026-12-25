@@ -34,10 +34,11 @@ test("R148 checkout source handles per-field immediate validation and suppresses
   assert.match(route, /@media \(max-width: 767\.98px\)\s*\{\s*body\.woocommerce-checkout textarea \{ resize: none; \}/);
 });
 
-test("R148 postcode summary, unified postal wording, and reachable cashback login link are wired", () => {
-  assert.match(checkoutTemplate, /data-jluxe-postcode-summary/);
-  assert.match(checkoutJs, /data-jluxe-postcode-edit/);
-  assert.match(checkoutJs, /postcodeSummary\.hidden = !\(isPost && postcodeValid && !postcodeMirrorEditing\)/);
+test("R148 postcode remains an optional address field with no duplicate shipping-stage control", () => {
+  assert.doesNotMatch(checkoutTemplate, /data-jluxe-postcode-summary|data-jluxe-postcode-mirror/);
+  assert.doesNotMatch(checkoutJs, /data-jluxe-postcode-edit|postcodeMirrorActive/);
+  assert.match(checkoutPhp, /'placeholder'\]\s*=\s*'کد پستی ۱۰ رقمی \(اختیاری\)'/);
+  assert.match(checkoutPhp, /'required'\]\s*=\s*false/);
   assert.doesNotMatch(shippingTemplate, /jluxe-shipping-card__postcode-tag|jluxe-shipping-postcode-hint/);
   assert.doesNotMatch(checkoutTemplate + shippingTemplate + checkoutJs, /کدپستی/);
   assert.match(checkoutPhp, /JLuxeCheckoutNoticeData.*loginUrl/s);
@@ -49,7 +50,7 @@ test("R148 checkout disclosures and card styling are sourced from accessible neu
   const loginJs = read("assets/js/checkout-login.js");
   assert.match(loginJs, /updateCheckoutDisclosureLabel\(button, expanded\)/);
   assert.match(loginJs, /button\.textContent = expanded \? "− بستن " \+ subject : closed/);
-  assert.match(route, /\.jluxe-checkout-optional-toggle,[\s\S]*?\.jluxe-checkout-postcode-toggle,[\s\S]*?text-decoration: none !important/);
+  assert.match(route, /\.jluxe-checkout-optional-toggle,[\s\S]*?\.jluxe-checkout-postcode-toggle \{ text-decoration: none !important; \}/);
   assert.match(route, /#shipping_method \.jluxe-shipping-card\s*\{[^}]*border: 1px solid hsl\(var\(--border\)\) !important;[^}]*background-color: hsl\(var\(--surface\)\) !important;/s);
   assert.match(route, /input\.payment_method:checked \+ label\.jluxe-payment-card\s*\{[^}]*border: 1\.5px solid hsl\(var\(--primary\)\) !important;[^}]*background-color: hsl\(var\(--primary\) \/ \.05\) !important;/s);
   assert.match(route, /li\.j[l]uxe-payment-method-item \.payment_box\s*\{[^}]*background: hsl\(var\(--muted\) \/ \.45\) !important;[^}]*border-radius: \.875rem/);

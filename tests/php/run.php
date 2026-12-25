@@ -11061,7 +11061,7 @@ check(
 );
 
 // R276/R309 — optional postal codes, native placeholder guidance, shared responsive actions, and tidy shipping-rate cards.
-$r276_postcode_placeholder = 'برای ارسال پستی الزامی است';
+$r276_postcode_placeholder = 'کد پستی ۱۰ رقمی (اختیاری)';
 $r276_postcode_fields = jluxe_optional_checkout_postcodes(
 	array(
 		'billing' => array(
@@ -11080,17 +11080,17 @@ check(
 	false === $r276_postcode_fields['shipping']['shipping_postcode']['required'] &&
 	$r276_postcode_placeholder === $r276_postcode_fields['billing']['billing_postcode']['placeholder'] &&
 	$r276_postcode_placeholder === $r276_postcode_fields['shipping']['shipping_postcode']['placeholder'] &&
-	'برای ارسال پستی الزامی است.' === $r276_postcode_fields['billing']['billing_postcode']['description'] &&
-	'برای ارسال پستی الزامی است.' === $r276_postcode_fields['shipping']['shipping_postcode']['description'] &&
+	'اختیاری است — در صورت نداشتن کد پستی، این کادر را خالی بگذارید؛ با کد پستی اداره پست شهرتان ارسال می‌شود.' === $r276_postcode_fields['billing']['billing_postcode']['description'] &&
+	'اختیاری است — در صورت نداشتن کد پستی، این کادر را خالی بگذارید؛ با کد پستی اداره پست شهرتان ارسال می‌شود.' === $r276_postcode_fields['shipping']['shipping_postcode']['description'] &&
 	false === $r276_postcode_fields['billing']['billing_postcode']['desc_tip'] &&
-	10 === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['maxlength'] &&
+	20 === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['maxlength'] &&
 	'numeric' === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['inputmode'] &&
 	'ltr' === $r276_postcode_fields['shipping']['shipping_postcode']['custom_attributes']['dir'] &&
 	'fa' === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['lang'] &&
 	'tel' === $r276_postcode_fields['billing']['billing_phone']['custom_attributes']['inputmode'] &&
 	'tel' === $r276_postcode_fields['shipping']['shipping_phone']['custom_attributes']['autocomplete'] &&
 	true === $r276_postcode_fields['billing']['billing_city']['required'],
-	'R276/R289 postcode stays optional with a native postal-shipping placeholder and no separate help text; postal/phone controls retain attributes and use LTR numeric entry'
+	'R276/R289 postcode stays optional with clear no-code guidance and separator-safe input length; postal/phone controls retain attributes and use LTR numeric entry'
 );
 $r289_checkout_fields = jluxe_billing_fields(
 	array(
@@ -11108,7 +11108,7 @@ check(
 	16 === $r289_checkout_fields['billing']['billing_phone']['custom_attributes']['maxlength'] &&
 	'tel' === $r289_checkout_fields['billing']['billing_phone']['autocomplete'] &&
 	'numeric' === $r289_checkout_fields['billing']['billing_postcode']['custom_attributes']['inputmode'] &&
-	10 === $r289_checkout_fields['billing']['billing_postcode']['custom_attributes']['maxlength'] &&
+	20 === $r289_checkout_fields['billing']['billing_postcode']['custom_attributes']['maxlength'] &&
 	'postal-code' === $r289_checkout_fields['billing']['billing_postcode']['autocomplete'] &&
 	'tel' === $r289_checkout_fields['billing']['billing_landline']['custom_attributes']['inputmode'] &&
 	'fa' === $r289_checkout_fields['billing']['billing_landline']['custom_attributes']['lang'],
@@ -11607,12 +11607,23 @@ jluxe_validate_required_checkout_postcode_for_post_shipping(
 	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '۱۲۳۴۵۶۷۸۹۰', 'ship_to_different_address' => '0' ),
 	$r307_valid_errors
 );
+$r307_separated_errors = $r307_make_errors();
+jluxe_validate_required_checkout_postcode_for_post_shipping(
+	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '۱۲۳۴۵-۶۷۸۹۰', 'ship_to_different_address' => '0' ),
+	$r307_separated_errors
+);
+$r307_arabic_errors = $r307_make_errors();
+jluxe_validate_required_checkout_postcode_for_post_shipping(
+	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '١٢٣٤ ٥٦٧٨٩٠', 'ship_to_different_address' => '0' ),
+	$r307_arabic_errors
+);
 $r307_separate_errors = $r307_make_errors();
 jluxe_validate_required_checkout_postcode_for_post_shipping(
 	array( 'shipping_method' => array( 0 => 'flat_rate:14' ), 'billing_postcode' => '1234567890', 'shipping_postcode' => '', 'ship_to_different_address' => '1' ),
 	$r307_separate_errors
 );
 $r307_normalized = jluxe_normalize_checkout_numeric_fields( array( 'billing_postcode' => '1111111111', 'shipping_postcode' => '1111111111' ) );
+$r307_separated_normalized = jluxe_normalize_checkout_numeric_fields( array( 'billing_postcode' => '۱۲۳۴۵-۶۷۸۹۰', 'shipping_postcode' => '١٢٣٤ ٥٦٧٨٩٠' ) );
 $r307_address_line = jluxe_format_address_line( array( 'address_1' => 'نشانی نمونه', 'postcode' => '1111111111' ) );
 $r307_postcode_fields = jluxe_optional_checkout_postcodes(
 	array(
@@ -11640,16 +11651,17 @@ if ( null === $r307_previous_address_meta ) {
 }
 check(
 	array() === $r307_blank_errors->items && array() === $r307_legacy_errors->items &&
-	array() === $r307_valid_errors->items && array() === $r307_separate_errors->items &&
+	array() === $r307_valid_errors->items && array() === $r307_separated_errors->items && array() === $r307_arabic_errors->items && array() === $r307_separate_errors->items &&
 	1 === count( $r307_invalid_errors->items ) &&
 	'کد پستی باید ۱۰ رقم باشد.' === $r307_invalid_errors->items[0]['message'] &&
 	'' === ( $r307_normalized['billing_postcode'] ?? null ) && '' === ( $r307_normalized['shipping_postcode'] ?? null ) &&
+	'1234567890' === ( $r307_separated_normalized['billing_postcode'] ?? null ) && '1234567890' === ( $r307_separated_normalized['shipping_postcode'] ?? null ) &&
 	'' === jluxe_normalize_saved_checkout_postcode( '1111111111' ) &&
 	false === strpos( $r307_address_line, '1111111111' ) &&
 	'' === ( $r307_loaded_addresses[0]['address']['postcode'] ?? null ) &&
 	false === $r307_postcode_fields['billing']['billing_postcode']['required'] &&
 	false === $r307_postcode_fields['shipping']['shipping_postcode']['required'] &&
-	'برای ارسال پستی الزامی است' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
+	'کد پستی ۱۰ رقمی (اختیاری)' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
 	'کد پستی' === $r307_postcode_fields['billing']['billing_postcode']['label'] &&
 	! function_exists( 'jluxe_render_unknown_postcode_checkbox' ) &&
 	false === strpos( (string) $r307_form_checkout, 'jluxe-unknown-postcode' ) &&
@@ -11703,11 +11715,11 @@ check(
 	true === $r308_optional_fields['shipping']['shipping_city']['required'] &&
 	false === $r308_optional_fields['billing']['billing_postcode']['required'] &&
 	false === $r308_optional_fields['shipping']['shipping_postcode']['required'] &&
-	'برای ارسال پستی الزامی است' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
-	'برای ارسال پستی الزامی است' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
+	'کد پستی ۱۰ رقمی (اختیاری)' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
+	'کد پستی ۱۰ رقمی (اختیاری)' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
 	'کد پستی' === $r308_optional_fields['billing']['billing_postcode']['label'] &&
-	'برای ارسال پستی الزامی است.' === $r308_optional_fields['billing']['billing_postcode']['description'] &&
-	'برای ارسال پستی الزامی است.' === $r308_optional_fields['shipping']['shipping_postcode']['description'] &&
+	'اختیاری است — در صورت نداشتن کد پستی، این کادر را خالی بگذارید؛ با کد پستی اداره پست شهرتان ارسال می‌شود.' === $r308_optional_fields['billing']['billing_postcode']['description'] &&
+	'اختیاری است — در صورت نداشتن کد پستی، این کادر را خالی بگذارید؛ با کد پستی اداره پست شهرتان ارسال می‌شود.' === $r308_optional_fields['shipping']['shipping_postcode']['description'] &&
 	16 === $r308_optional_fields['billing']['billing_phone']['custom_attributes']['maxlength'] &&
 	false !== strpos( $r308_render_source, 'require_first_name' ) &&
 	false === strpos( $r308_render_source, 'require_postcode_for_post' ) &&
@@ -15667,7 +15679,7 @@ $r151_product_card = (string) file_get_contents( ABSPATH . 'woocommerce/content-
 $r151_footer = (string) file_get_contents( ABSPATH . 'footer.php' );
 $r151_protected_tag = jluxe_protect_purchase_script_optimization( '<script type="module" src="/main.js"></script>', 'jluxe-main' );
 check( false !== strpos( $r151_protected_tag, 'data-no-optimize="1"' ) && false !== strpos( $r151_protected_tag, 'data-litespeed-no-optimize="1"' ), 'R151 main tracking script carries both optimizer-delay bypass attributes' );
-check( false !== strpos( $r151_checkout_source, 'data-jluxe-postcode-mirror-wrap hidden' ) && false !== strpos( $r151_checkout_css, '#billing_postcode_field[hidden]' ), 'R151 checkout postcode disclosures use the native hidden state and force hidden presentation' );
+check( false === strpos( $r151_checkout_source, 'data-jluxe-postcode-mirror-wrap' ) && false === strpos( $r151_checkout_source, 'data-jluxe-postcode-summary' ) && false !== strpos( $r151_checkout_css, '#billing_postcode_field[hidden]' ), 'R151 checkout keeps one native optional postcode disclosure and does not duplicate it in the shipping step' );
 check( false !== strpos( $r151_categories_source, 'jluxe-cats-grid--odd-count' ) && false !== strpos( $r151_categories_source, 'grid-template-columns:repeat(min(2,var(--jc-cols-m))' ), 'R151 category grids use a two-column mobile cap and odd-count modifier in both renderers' );
 check( false !== strpos( $r151_product_card, "\$out_of_stock ? 'M5 12h14M13 6l6 6-6 6'"), 'R151 unavailable product cards render a directional mark instead of the add icon' );
 check( false !== strpos( $r151_footer, 'data-jluxe-footer-ssr-columns class="jluxe-footer-ssr-columns" style="display:contents"' ), 'R151 server-rendered footer columns are grouped in a dedicated SSR wrapper' );
@@ -15688,7 +15700,7 @@ check( false !== strpos( $r151_variation_picker, "wc_get_template_part( 'single-
 check( false !== strpos( $r151_product_css, 'padding-block: 8px 12px' ) && false !== strpos( $r151_product_css, '.jluxe-product-faq-heading { align-items: center; text-align: start; }' ) && false !== strpos( $r151_product_css, 'text-decoration: underline; text-underline-offset: .18em;' ), 'R151 mobile product option rings, FAQ alignment, review spacing, and login affordance are covered' );
 check( false !== strpos( $r151_ai_js, 'const DEFAULT_ASSISTANT_ACCENT = ""' ) && false !== strpos( $r151_ai_css, '.jluxe-ai-avatar { background: #fff; overflow: visible; }' ) && false === strpos( $r151_ai_css, 'royal-orchid' ), 'R151 AI assistant inherits the current theme primary and keeps its white avatar/logo unclipped' );
 check( false !== strpos( $r151_footer_js, 'dialogSocials.length % 2 === 1 && index === dialogSocials.length - 1' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
-check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.165' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.165"' ), 'R151 stylesheet and product-route release metadata match the release version' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.166' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.166"' ), 'R151 stylesheet and product-route release metadata match the release version' );
 
 $r158_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'heading', 'design_enabled' => '1', 'design' => array( 'background_type' => 'image', 'background_image' => '/wp-content/uploads/hero.webp' ) ) );
 check( '/wp-content/uploads/hero.webp' === $r158_design['design']['background_image'] && true === $r158_design['design_enabled'], 'R158 sanitizer accepts same-site relative background images and enables pasted design styling' );

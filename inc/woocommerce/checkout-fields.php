@@ -1198,11 +1198,11 @@ function jluxe_billing_fields( array $fields ): array {
 		}
 	}
 	if ( isset( $fields['billing']['billing_postcode'] ) ) {
-		// Optional postcode follows the address; JS expands it for postal carriers.
+		// Optional postcode follows the address and never becomes required for a carrier.
 		$fields['billing']['billing_postcode']['priority']    = 40;
 		$fields['billing']['billing_postcode']['required']    = false;
 		$fields['billing']['billing_postcode']['label']       = 'کد پستی';
-		$fields['billing']['billing_postcode']['placeholder'] = 'کد پستی';
+		$fields['billing']['billing_postcode']['placeholder'] = 'کد پستی ۱۰ رقمی (اختیاری)';
 		$fields['billing']['billing_postcode']['class']       = array( 'form-row-wide', 'jluxe-checkout-postcode-row' );
 	}
 
@@ -1430,8 +1430,8 @@ function jluxe_account_edit_address_country_value( $value, string $key, string $
  * پیش از ذخیره بررسی می‌شود تا مقدار ناقص وارد سفارش نشود.
  */
 function jluxe_optional_checkout_postcodes( array $fields ): array {
-	$postcode_placeholder = 'برای ارسال پستی الزامی است';
-	$postcode_description  = 'برای ارسال پستی الزامی است.';
+	$postcode_placeholder = 'کد پستی ۱۰ رقمی (اختیاری)';
+	$postcode_description  = 'اختیاری است — در صورت نداشتن کد پستی، این کادر را خالی بگذارید؛ با کد پستی اداره پست شهرتان ارسال می‌شود.';
 	$field_requirements = array(
 		'first_name' => 'require_first_name',
 		'last_name'  => 'require_last_name',
@@ -1483,6 +1483,7 @@ function jluxe_optional_checkout_postcodes( array $fields ): array {
 				'inputmode' => 'numeric',
 				'dir'       => 'ltr',
 				'lang'      => 'fa',
+				'maxlength' => 20,
 			)
 		);
 		$fields[ $address_type ][ $key ]['description'] = $postcode_description;
@@ -1507,7 +1508,7 @@ function jluxe_validate_required_checkout_postcode_for_post_shipping( array $dat
 	$address_type = ! empty( $data['ship_to_different_address'] ) ? 'shipping' : 'billing';
 	$field_key = $address_type . '_postcode';
 	$postcode = isset( $data[ $field_key ] ) && is_scalar( $data[ $field_key ] )
-		? trim( jluxe_ascii_digits( (string) $data[ $field_key ] ) )
+		? preg_replace( '/[\s\-‌]+/u', '', jluxe_ascii_digits( (string) $data[ $field_key ] ) )
 		: '';
 	if ( '1111111111' === $postcode ) {
 		$postcode = '';
@@ -1621,6 +1622,8 @@ function jluxe_normalize_checkout_numeric_fields( array $data ): array {
 			if ( in_array( $key, array( 'billing_phone', 'shipping_phone' ), true ) ) {
 				$normalized_phone = jluxe_normalize_checkout_mobile( (string) $data[ $key ] );
 				if ( '' !== $normalized_phone ) { $data[ $key ] = $normalized_phone; }
+			} elseif ( in_array( $key, array( 'billing_postcode', 'shipping_postcode' ), true ) ) {
+				$data[ $key ] = preg_replace( '/[\s\-‌]+/u', '', jluxe_ascii_digits( (string) $data[ $key ] ) );
 			} else {
 				$data[ $key ] = jluxe_ascii_digits( (string) $data[ $key ] );
 			}

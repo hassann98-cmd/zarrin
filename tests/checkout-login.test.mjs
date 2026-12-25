@@ -207,7 +207,8 @@ test("postcode disclosure keeps its priority-39 form row before postcode across 
   assert.equal(toggleRow.nextElementSibling, postcodeRow, "the country-to-state event restores the toggle directly before postcode");
   document.getElementById("post-rate").checked = true;
   document.getElementById("post-rate").dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(toggleRow.hidden, true, "postal service hides the containing priority row, not just its button");
+  assert.equal(toggleRow.hidden, false, "postcode disclosure stays accessible for every shipping method");
+  assert.equal(postcodeRow.hidden, true, "choosing postal service does not auto-open or require the optional postcode");
 });
 
 test("checkout payment CTA falls back to the long default and the checkout stylesheet has no duplicate toggle selector", () => {
@@ -696,10 +697,10 @@ test("first-address login checkout stays inline, splits the visible full name, n
   assert.equal(document.getElementById("billing_first_name").value, "سارا");
   assert.equal(document.getElementById("billing_last_name").value, "محمدی");
   const postcode = document.getElementById("billing_postcode_field");
-  assert.equal(postcode.hidden, false, "postal rate expands and highlights the postcode row");
+  assert.equal(postcode.hidden, true, "postal rate does not force open the optional postcode field");
   document.getElementById("rate-tipax").checked = true;
   document.getElementById("rate-tipax").dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(postcode.hidden, true, "a non-postal rate collapses an empty postcode behind its light toggle");
+  assert.equal(postcode.hidden, true, "switching carriers never changes postcode optionality");
   const optionalButton = document.querySelector("[data-jluxe-optional-toggle]");
   const optionalGroup = document.querySelector("[data-jluxe-optional-group]");
   assert.equal(optionalGroup.hidden, true, "empty landline/order notes start collapsed");
@@ -852,9 +853,9 @@ test("postcode opt-out UI is removed and legacy sentinel addresses load as blank
   assert.doesNotMatch(checkoutTemplate, /data-jluxe-postcode-shortcuts/);
   assert.doesNotMatch(read("assets/css/checkout-login.css"), /jluxe-unknown-postcode/);
   assert.match(fields, /\$fields\['billing'\]\['billing_postcode'\]\['label'\]\s*=\s*'کد پستی'/);
-  assert.match(fields, /\$fields\['billing'\]\['billing_postcode'\]\['placeholder'\]\s*=\s*'کد پستی'/);
+  assert.match(fields, /\$fields\['billing'\]\['billing_postcode'\]\['placeholder'\]\s*=\s*'کد پستی ۱۰ رقمی \(اختیاری\)'/);
   assert.match(php, /<label for="jluxe-new-address-postcode">کد پستی<\/label>/);
-  assert.match(php, /placeholder="کد پستی \(اختیاری\)"/);
+  assert.match(php, /placeholder="کد پستی ۱۰ رقمی \(اختیاری\)"/);
   assert.doesNotMatch(read("assets/js/checkout-login.js"), /syncUnknownPostcodeFor|installUnknownPostcodeShortcuts/);
 
   const dom = new JSDOM(

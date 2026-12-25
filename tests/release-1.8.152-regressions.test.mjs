@@ -11,10 +11,10 @@ const [checkoutFields, checkoutTemplate, shippingTemplate, checkoutJs, checkoutC
   read("woocommerce/content-single-product-reference.php"), read("src/styles/route-product.css"), read("src/islands/Footer.js"), read("assets/css/woocommerce-ui.css"), read("footer.php"), read("inc/theme-settings.php"), read("style.css"), read("package.json"), read("package-lock.json"),
 ]);
 
-test("R153 postcode guidance is consistent and cart shipping has no repeated postcode label", () => {
-  const copy = "برای ارسال پستی الزامی است";
+test("R153 postcode is explicitly optional and cart shipping has no duplicated control", () => {
+  const copy = "کد پستی ۱۰ رقمی (اختیاری)";
   assert.ok(checkoutFields.includes(copy));
-  assert.ok(checkoutTemplate.includes(copy));
+  assert.doesNotMatch(checkoutTemplate, /data-jluxe-postcode-mirror|jluxe-checkout-step-postcode/);
   assert.doesNotMatch(shippingTemplate, /jluxe-shipping-card__postcode-tag|jluxe-shipping-postcode-hint/);
   assert.match(checkoutFields, /\$fields\[ \$address_type \]\[ \$key \]\['description'\] = \$postcode_description/);
 });
@@ -72,10 +72,10 @@ test("R152 footer SSR columns have responsive grid CSS and all odd social tails 
 });
 
 test("R152 package and theme metadata agree", () => {
-  assert.equal(JSON.parse(pkg).version, "1.8.165");
-  assert.equal(JSON.parse(lock).version, "1.8.165");
-  assert.equal(JSON.parse(lock).packages[""].version, "1.8.165");
-  assert.match(style, /Version: 1\.8\.165/);
+  assert.equal(JSON.parse(pkg).version, "1.8.166");
+  assert.equal(JSON.parse(lock).version, "1.8.166");
+  assert.equal(JSON.parse(lock).packages[""].version, "1.8.166");
+  assert.match(style, /Version: 1\.8\.166/);
 });
 
 test("R153 disclosure label is stable across padded and already-expanded Persian source text", () => {
