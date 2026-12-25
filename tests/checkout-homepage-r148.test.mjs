@@ -69,6 +69,15 @@ test("R148 mobile homepage cards and brand strip use balanced, readable layouts"
   assert.match(homeMedia, /height:30px!important;min-width:56px;max-width:96px!important;max-height:30px!important;aspect-ratio:auto!important;object-fit:contain!important/);
 });
 
+test("R149 shortens checkout location prompts and limits the balanced 2x2 override to grid mode", () => {
+  assert.match(checkoutJs, /hasProvinceValue\(\) \? "انتخاب شهر" : "انتخاب استان"/);
+  assert.match(checkoutPhp, /jluxe_cart_checkout_required_copy\( 'checkout_city_placeholder', 'انتخاب شهر' \)/);
+  assert.match(checkoutPhp, /jluxe_cart_checkout_required_copy\( 'checkout_city_prompt', 'انتخاب شهر' \)/);
+  assert.match(homeCatalog, /\.jluxe-category-showcase-v2--balanced-mobile \.jluxe-category-showcase-scroll-wrap\[data-mobile-layout="grid"\] \[data-jluxe-scroller\]\{display:grid!important;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(homeCatalog, /\.jluxe-category-showcase-scroll-wrap\[data-mobile-layout="row"\] \.jluxe-category-showcase-grid,[\s\S]*?flex-wrap:nowrap/);
+  assert.doesNotMatch(homeCatalog, /\.jluxe-category-showcase-v2--balanced-mobile \.jluxe-category-showcase-scroll-wrap \[data-jluxe-scroller\]/);
+});
+
 test("R148 AI launcher and toman symbol preserve the brand and readable glyph sizing", () => {
   assert.match(aiCss, /\.jluxe-ai-launcher:not\(\.jluxe-ai-launcher--custom-image\)\s*\{[^}]*background: hsl\(var\(--primary\)\);[^}]*color: hsl\(var\(--primary-foreground\)\);[^}]*box-shadow: 0 10px 24px hsl\(var\(--primary\) \/ \.32\)/s);
   assert.match(aiIsland, /background: customLauncherImage \? "transparent" : "hsl\(var\(--primary\)\)"/);
@@ -79,10 +88,12 @@ test("R148 AI launcher and toman symbol preserve the brand and readable glyph si
   assert.match(miniCart, /t\.qty <= 1 \? "حذف از سبد خرید" : "کاهش تعداد"/);
 });
 
-test("R148 checkout cashback notice exposes one keyboard-accessible login link when the notice asks users to sign in", (t) => {
+test("cashback notices recognize the Persian cash-refund wording and expose one keyboard-accessible login link", (t) => {
+  const noticesJs = read("assets/js/checkout-notices.js");
+  assert.match(noticesJs, /var isCashbackNotice = content\.indexOf\("بازپرداخت"\) !== -1 && \(content\.indexOf\("نقدی"\) !== -1 \|\| content\.indexOf\("کش‌بک"\) !== -1 \|\| content\.indexOf\("کیف پول"\) !== -1\);\s*if \(!isCashbackNotice\) continue;/);
   const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout">
-    <div class="woocommerce-info">بازپرداخت کش‌بک به کیف پول انجام می‌شود؛ وارد شوید.</div>
-    <div class="woocommerce-info">بازپرداخت کش‌بک به کیف پول انجام می‌شود؛ وارد شوید.</div>
+    <div class="woocommerce-info">لطفاً برای دریافت پاداش بازپرداخت نقدی از این سفارش، وارد شوید.</div>
+    <div class="woocommerce-info">لطفاً برای دریافت پاداش بازپرداخت نقدی از این سفارش، وارد شوید.</div>
   </body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only" });
   t.after(() => dom.window.close());
   const { window } = dom;

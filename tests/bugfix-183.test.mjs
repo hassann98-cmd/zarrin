@@ -17,7 +17,7 @@ test("location picker layer and hidden native Select2 controls stay above checko
 });
 
 test("city picker copy distinguishes missing province from a selected province without a city", () => {
-  assert.match(woo, /hasProvinceValue\(\) \? "شهر را انتخاب کنید" : "ابتدا استان را انتخاب کنید"/);
+  assert.match(woo, /hasProvinceValue\(\) \? "انتخاب شهر" : "انتخاب استان"/);
   assert.match(woo, /cityTrigger\.disabled = \(citySelect\.disabled && !cityMapPending\(\)\) \|\| !hasProvinceValue\(\)/);
   assert.match(woo, /function isNumericProvince\(code\)\s*\{[^}]*\.test\(String\(code/);
   assert.match(woo, /function cityMapPending\(\)[\s\S]*!isNumericProvince\(currentState\)[\s\S]*!locationMapLoaded/);

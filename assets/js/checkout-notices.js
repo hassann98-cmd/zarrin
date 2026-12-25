@@ -13,7 +13,8 @@
     var keptCashbackNotice = false;
     for (var j = 0; j < notices.length; j++) {
       var content = String(notices[j].textContent || "").replace(/\s+/g, " ");
-      if (content.indexOf("بازپرداخت") === -1 || content.indexOf("کش‌بک") === -1 || content.indexOf("کیف پول") === -1) continue;
+      var isCashbackNotice = content.indexOf("بازپرداخت") !== -1 && (content.indexOf("نقدی") !== -1 || content.indexOf("کش‌بک") !== -1 || content.indexOf("کیف پول") !== -1);
+      if (!isCashbackNotice) continue;
       if (keptCashbackNotice || content.indexOf("وارد شوید") === -1) {
         notices[j].remove();
         continue;

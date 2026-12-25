@@ -3128,7 +3128,7 @@ function jluxeEnhanceShopSort(root) {
 				var stateOption = stateSelect.options[stateSelect.selectedIndex];
 				var cityOption = citySelect.options[citySelect.selectedIndex];
 				stateTrigger.querySelector("[data-jluxe-location-value]").textContent = stateOption && stateSelect.value ? stateOption.textContent.trim() : "انتخاب استان";
-				cityTrigger.querySelector("[data-jluxe-location-value]").textContent = cityOption && citySelect.value && !isPrompt(cityOption) ? cityOption.textContent.trim() : (hasProvinceValue() ? "شهر را انتخاب کنید" : "ابتدا استان را انتخاب کنید");
+				cityTrigger.querySelector("[data-jluxe-location-value]").textContent = cityOption && citySelect.value && !isPrompt(cityOption) ? cityOption.textContent.trim() : (hasProvinceValue() ? "انتخاب شهر" : "انتخاب استان");
 				cityTrigger.disabled = (citySelect.disabled && !cityMapPending()) || !hasProvinceValue();
 				cityTrigger.setAttribute("aria-disabled", cityTrigger.disabled ? "true" : "false");
 				[stateTrigger, cityTrigger].forEach(function (trigger) {

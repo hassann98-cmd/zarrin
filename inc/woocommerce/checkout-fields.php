@@ -1368,8 +1368,8 @@ function jluxe_prepare_account_address_fields( array $fields, string $country, s
 		? $cities_by_state[ $state_value ]
 		: array();
 	$placeholder = $state_cities
-		? jluxe_cart_checkout_required_copy( 'checkout_city_placeholder', 'انتخاب شهرستان' )
-		: jluxe_cart_checkout_required_copy( 'checkout_city_prompt', 'ابتدا استان را انتخاب کنید' );
+		? jluxe_cart_checkout_required_copy( 'checkout_city_placeholder', 'انتخاب شهر' )
+		: jluxe_cart_checkout_required_copy( 'checkout_city_prompt', 'انتخاب شهر' );
 	$options = array( '' => $placeholder );
 	foreach ( $state_cities as $city ) {
 		if ( is_string( $city ) && '' !== trim( $city ) ) {
