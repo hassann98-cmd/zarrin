@@ -69,11 +69,13 @@ test("R148 mobile homepage cards and brand strip use balanced, readable layouts"
   assert.match(homeMedia, /height:30px!important;min-width:56px;max-width:96px!important;max-height:30px!important;aspect-ratio:auto!important;object-fit:contain!important/);
 });
 
-test("R149 shortens checkout location prompts and limits the balanced 2x2 override to grid mode", () => {
-  assert.match(checkoutJs, /hasProvinceValue\(\) \? "انتخاب شهر" : "انتخاب استان"/);
+test("R150 keeps city prompt concise and scopes all balanced-mobile card rules to grid mode", () => {
+  assert.match(checkoutJs, /cityTrigger\.querySelector\("\[data-jluxe-location-value\]"\)\.textContent = cityOption && citySelect\.value && !isPrompt\(cityOption\) \? cityOption\.textContent\.trim\(\) : "انتخاب شهر";/);
   assert.match(checkoutPhp, /jluxe_cart_checkout_required_copy\( 'checkout_city_placeholder', 'انتخاب شهر' \)/);
   assert.match(checkoutPhp, /jluxe_cart_checkout_required_copy\( 'checkout_city_prompt', 'انتخاب شهر' \)/);
   assert.match(homeCatalog, /\.jluxe-category-showcase-v2--balanced-mobile \.jluxe-category-showcase-scroll-wrap\[data-mobile-layout="grid"\] \[data-jluxe-scroller\]\{display:grid!important;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(homeCatalog, /\.jluxe-category-showcase-v2--balanced-mobile \.jluxe-category-showcase-scroll-wrap\[data-mobile-layout="grid"\] \.jluxe-category-showcase-card\{flex:none!important;width:100%!important;min-width:0!important\}/);
+  assert.match(homeCatalog, /\.jluxe-category-showcase-v2--balanced-mobile \.jluxe-category-showcase-scroll-wrap\[data-mobile-layout="grid"\] \.jluxe-category-showcase-image\{width:var\(--jluxe-mobile-image-size\)!important;height:var\(--jluxe-mobile-image-size\)!important;flex:none!important\}/);
   assert.match(homeCatalog, /\.jluxe-category-showcase-scroll-wrap\[data-mobile-layout="row"\] \.jluxe-category-showcase-grid,[\s\S]*?flex-wrap:nowrap/);
   assert.doesNotMatch(homeCatalog, /\.jluxe-category-showcase-v2--balanced-mobile \.jluxe-category-showcase-scroll-wrap \[data-jluxe-scroller\]/);
 });
