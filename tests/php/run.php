@@ -15680,7 +15680,7 @@ check( false !== strpos( $r151_variation_picker, "wc_get_template_part( 'single-
 check( false !== strpos( $r151_product_css, 'padding-block: 8px 12px' ) && false !== strpos( $r151_product_css, '.jluxe-product-faq-heading { align-items: center; text-align: start; }' ) && false !== strpos( $r151_product_css, 'text-decoration: underline; text-underline-offset: .18em;' ), 'R151 mobile product option rings, FAQ alignment, review spacing, and login affordance are covered' );
 check( false !== strpos( $r151_ai_js, 'const DEFAULT_ASSISTANT_ACCENT = ""' ) && false !== strpos( $r151_ai_css, '.jluxe-ai-avatar { background: #fff; overflow: visible; }' ) && false === strpos( $r151_ai_css, 'royal-orchid' ), 'R151 AI assistant inherits the current theme primary and keeps its white avatar/logo unclipped' );
 check( false !== strpos( $r151_footer_js, 'dialogSocials.length % 2 === 1 && index === dialogSocials.length - 1' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
-check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.158' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.158"' ), 'R151 stylesheet and product-route release metadata match the release version' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.160' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.160"' ), 'R151 stylesheet and product-route release metadata match the release version' );
 
 $r158_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'heading', 'design_enabled' => '1', 'design' => array( 'background_type' => 'image', 'background_image' => '/wp-content/uploads/hero.webp' ) ) );
 check( '/wp-content/uploads/hero.webp' === $r158_design['design']['background_image'] && true === $r158_design['design_enabled'], 'R158 sanitizer accepts same-site relative background images and enables pasted design styling' );
@@ -15690,5 +15690,18 @@ $r158_spacer = jluxe_sanitize_homepage_section( array( 'type' => 'spacer', 'heig
 check( 8 === $r158_spacer['height'], 'R158 spacer sanitizer honors the smallest allowed height' );
 $r158_icon_box = jluxe_sanitize_homepage_section( array( 'type' => 'icon_box', 'frame' => '1', 'icon_frame_style' => 'none' ) );
 check( 'none' === $r158_icon_box['icon_frame_style'] && true === $r158_icon_box['frame'], 'R158 icon-box explicit no-frame style remains distinct from the legacy frame checkbox' );
+
+$r159_heading_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'heading', 'font_size_mobile' => 22, 'font_weight' => 700, 'text_align' => 'center' ) );
+check( true === $r159_heading_design['design_enabled'], 'R159 heading mobile typography, weight, and centered alignment activate the section design' );
+$r159_button_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'button', 'button_size' => 'large', 'button_radius' => 18, 'button_align' => 'center' ) );
+check( true === $r159_button_design['design_enabled'], 'R159 button size, non-default radius, and alignment activate the section design' );
+$r159_menu_choices = jluxe_categories_mega_menu_choices();
+check( isset( $r159_menu_choices['open_mode']['hover'], $r159_menu_choices['open_mode']['click'], $r159_menu_choices['trigger_effect']['glow'], $r159_menu_choices['panel_effect']['scale'] ), 'R159 Chrome enum values survive the settings sanitizer choice lists' );
+$r159_catalog_source = (string) file_get_contents( ABSPATH . 'inc/homepage/sections-catalog.php' );
+$r159_home_css = (string) file_get_contents( ABSPATH . 'src/styles/route-home.css' );
+$r159_animation_source = (string) file_get_contents( ABSPATH . 'assets/js/builder-animations.js' );
+check( false !== strpos( $r159_catalog_source, 'jluxe-cat-has-image-shape' ) && false !== strpos( $r159_catalog_source, '.jluxe-category-grid-ref:not(.jluxe-cat-has-image-shape) .jluxe-category-grid-ref-image{overflow:visible}' ), 'R159 shaped category images retain their rounded overflow behavior on mobile' );
+check( false !== strpos( $r159_animation_source, "dataset.jvbRepeat==='1'" ) && false !== strpos( $r159_animation_source, "classList.add('jvb-anim-pending')" ), 'R159 repeat animation source restores pending state on viewport exit' );
+check( false !== strpos( $r159_home_css, '.jluxe-designed-section:not(.jluxe-design-custom-padding):has(> .jvb-shape-divider--top)' ) && false !== strpos( $r159_home_css, '.jluxe-section-shadow-large' ) && false !== strpos( $r159_home_css, '.jluxe-section-shadow-none{box-shadow:none!important}' ), 'R159 route-home stylesheet protects shape-divider content and applies explicit shadow presets' );
 
  echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

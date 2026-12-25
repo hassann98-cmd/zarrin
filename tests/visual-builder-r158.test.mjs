@@ -14,9 +14,9 @@ const blocks = read('../inc/homepage/sections-builder-blocks.php');
 const sanitizer = read('../inc/theme-settings-sanitize.php');
 
 test('R158 publication and Chrome inspector tolerate absent page-scoped Chrome controls', () => {
-  assert.match(app, /function renderChromeInspector\(\)\{\s*if\(!chromeForm\)return;[\s\S]*?var title=root\.querySelector\('\[data-jb-chrome-title\]'\); if\(title\)title\.textContent/);
+  assert.match(app, /function renderChromeInspector\(\)\{\s*if\(config\.postId \|\| !chromeForm \|\| !chromeForm\.isConnected\)return;[\s\S]*?var title=root\.querySelector\('\[data-jb-chrome-title\]'\); if\(title\)title\.textContent/);
   assert.match(app, /if\(!config\.postId\)renderChromeInspector\(\); inspect\(selected,true\)/);
-  assert.match(app, /if\(!config\.postId\)\{renderChromeInspector\(\);tab\('chrome'\);\}else tab\('layers'\)/);
+  assert.match(app, /async function selectChrome\(section\)[\s\S]*?renderChromeInspector\(\);tab\('chrome'\)/);
   const dom = new JSDOM('<main><div data-jb-chrome-title></div></main>');
   const title = dom.window.document.querySelector('[data-jb-chrome-title]');
   assert.ok(title);
@@ -43,9 +43,10 @@ test('R158 insert-point, style-paste activation, homepage library grouping, and 
   assert.match(app, /node\.design=T\.copy\(value\.design\|\|\{\}\);node\.design_enabled=true/);
   assert.match(app, /'پایه': \[[^\]]*'shoppable_image'/);
   assert.match(app, /shoppable_image:'M3 4h18v16H3z/);
-  assert.match(app, /type === 'icon_box'\) Object\.assign\(node, \{ title: 'مزیت تازه'[^}]*icon_frame_style: 'none'/);
-  assert.match(app, /type === 'divider'\) Object\.assign\(node, \{ title: '', style: 'solid'[^}]*icon: 'none'/);
-  assert.ok(admin.indexOf('initAdminSection($newItem)') < admin.indexOf("$(document).trigger('jluxe:repeater-added'"));
+  assert.match(app, /type === 'icon_box'\) Object\.assign\(node, \{ title: 'پشتیبانی همراه شما'[^}]*icon_frame_style: 'soft'/);
+  assert.match(app, /type === 'divider'\) Object\.assign\(node, \{ title: '', style: 'gradient'[^}]*icon: 'none'/);
+  assert.ok(admin.indexOf('renumberRepeater($list)') < admin.indexOf("$(document).trigger('jluxe:repeater-added'"));
+  assert.ok(admin.indexOf("$(document).trigger('jluxe:repeater-added'") < admin.indexOf('initAdminSection($newItem)'));
   assert.match(admin, /renumberHomepageSections\(\)/);
 });
 

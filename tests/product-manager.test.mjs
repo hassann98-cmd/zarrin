@@ -360,9 +360,9 @@ test("product rows keep product links, grouped prices, and sale controls without
   const row = window.document.querySelector(".jluxe-pm-product-row");
   const links = Array.from(row.querySelectorAll(".jluxe-pm-product-links a"));
   assert.equal(links.length, 2, "each product has a view link and a WooCommerce edit link beneath its name");
-  assert.equal(links[0].textContent, "مشاهده محصول");
+  assert.equal(links[0].textContent, "مشاهده ↗");
   assert.equal(links[0].href, "https://shop.test/product/101/");
-  assert.equal(links[1].textContent, "ویرایش ووکامرس");
+  assert.equal(links[1].textContent, "ووکامرس");
   assert.equal(links[1].href, "https://shop.test/wp-admin/post.php?post=101&action=edit");
   assert.ok(links.every((link) => link.target === "_blank" && link.rel.includes("noopener")));
 
@@ -840,4 +840,38 @@ test("product manager uses compact quantity fields and responsive, touch-friendl
   const narrowRules = styles.slice(styles.lastIndexOf("@media (max-width: 520px)"));
   assert.match(narrowRules, /jluxe-pm-product-row,\s*\.jluxe-pm-variation-table tbody > tr \{\s*grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(narrowRules, /@media \(max-width: 380px\) \{[\s\S]*?\.jluxe-pm-actions-controls,[\s\S]*?grid-template-columns: minmax\(0, 1fr\);/);
+});
+
+test("R160 product manager uses the seven-column filter and compact row/drawer layout", async (t) => {
+  assert.ok(styles.includes("grid-template-columns: minmax(200px, 1.5fr) minmax(135px, 1fr) minmax(125px, .9fr) minmax(95px, .65fr) minmax(90px, .6fr) minmax(95px, .65fr) auto;"));
+  assert.match(styles, /\.jluxe-pm-product-cell \{\s*display: flex;\s*align-items: center;[\s\S]*?gap: 8px/);
+  assert.match(styles, /\.jluxe-pm-product-cell > \.jluxe-pm-thumb \{[\s\S]*?width: 42px;\s*height: 42px/);
+  assert.match(styles, /\.jluxe-pm-product-name \{[\s\S]*?text-overflow: ellipsis;\s*white-space: nowrap/);
+  assert.match(styles, /\.jluxe-pm-sale-control \{\s*display: flex;\s*align-items: center;\s*gap: 6px/);
+  assert.match(styles, /\.jluxe-pm-variation-toolbar \{\s*display: grid;[\s\S]*?background: #fff/);
+  assert.match(styles, /\.jluxe-pm-variation-image-preview \{\s*flex: 0 0 36px;\s*width: 36px;\s*height: 36px/);
+  assert.match(styles, /\.jluxe-pm \{\s*padding-bottom: 56px/);
+
+  const product = variableProduct();
+  const { window } = createAdmin(t, { product });
+  await wait();
+  const row = window.document.querySelector(".jluxe-pm-product-row");
+  const identity = row.querySelector(".jluxe-pm-identity");
+  assert.ok(row.querySelector(".jluxe-pm-row-select"));
+  assert.ok(row.querySelector(".jluxe-pm-thumb"));
+  assert.equal(identity.querySelector(".jluxe-pm-product-name").title, product.name);
+  assert.deepEqual(Array.from(identity.querySelectorAll(".jluxe-pm-product-link"), (link) => link.textContent), ["مشاهده ↗", "ووکامرس"]);
+  assert.ok(identity.querySelector(".jluxe-pm-default-summary"));
+
+  row.querySelector("[data-pm-variations-toggle]").click();
+  await wait();
+  const panel = window.document.querySelector("[data-pm-variation-panel='202']");
+  const header = panel.closest(".jluxe-pm-accordion-shell").querySelector(".jluxe-pm-accordion-meta");
+  assert.ok(header.querySelector(".jluxe-pm-variation-count"));
+  assert.ok(header.querySelector(".jluxe-pm-variation-hint"));
+  assert.equal(panel.querySelector(".jluxe-pm-variation-intro"), null);
+  assert.ok(panel.querySelector(".jluxe-pm-variation-toolbar [data-pm-default-attribute='pa_size']"));
+  assert.ok(panel.querySelector(".jluxe-pm-variation-toolbar [data-pm-bulk-apply]"));
+  assert.ok(panel.querySelector(".jluxe-pm-variation-row .jluxe-pm-variation-image-preview"));
+  assert.ok(panel.querySelector(".jluxe-pm-variation-row .jluxe-pm-variation-sale-control [data-v-sale-toggle]"));
 });

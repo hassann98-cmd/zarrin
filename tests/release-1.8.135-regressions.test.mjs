@@ -31,7 +31,7 @@ test('Chrome live patching, editor sync, empty-array schemas, and canvas selecti
   assert.ok(app.includes("return {label:'پیوند تازه',url:'/',icon:''}"));
   assert.ok(app.includes("return {html:'کد نشان را اینجا قرار دهید',link:''}"));
   assert.match(app, /key==='header\.trending_searches'[\s\S]*?return 'جستجوی محبوب'/);
-  assert.match(app, /prototype=arrayValue\.length\?arrayValue\[arrayValue\.length-1\]:defaultChromeArrayItem\(arrayPath,arrayValue\)/);
+  assert.match(app, /newArrayItem=defaultChromeArrayItem\(arrayPath,arrayValue\)/);
   assert.match(app, /fixedArray=\['footer\.feature_cards','footer\.link_columns','footer\.background\.gradient_colors'\]/);
   assert.match(app, /if\(fixedArray&&action===2\)b\.hidden=true/);
   assert.match(app, /addArrayItem\.hidden=fixedArray/);

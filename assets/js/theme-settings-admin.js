@@ -266,9 +266,9 @@ jQuery(function ($) {
 			$field.find(".jluxe-media-select, .jluxe-media-remove").attr("data-target", uniqueId);
 		});
 		$list.append($newItem);
-		initAdminSection($newItem);
-		$(document).trigger('jluxe:repeater-added', [$newItem.get(0)]);
 		renumberRepeater($list);
+		$(document).trigger('jluxe:repeater-added', [$newItem.get(0)]);
+		initAdminSection($newItem);
 		// اگه این ریپیتر داخلِ یک بخشِ صفحه‌ی اصلیه که همین الان (بدون رفرش)
 		// اضافه شده، تمپلیتِ ردیفِ جدید هنوز placeholder ایندکسِ بخش رو داره
 		// (چون renumberHomepageSections موقعِ افزودنِ خودِ بخش فقط فیلدهای

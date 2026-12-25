@@ -71,7 +71,7 @@ function boot(t, options={}) {
   const operation=init.body.get('operation'), payload=JSON.parse(init.body.get('document')), document=payload.homepage||payload; requests.push({operation,document,payload,revision:init.body.get('revision'),postId:init.body.get('post_id')});
   if(options.reply){const override=await options.reply(operation,document,init);if(override)return override;}
   let data={};
-  if(operation==='inspect') {const n=document.sections[0]; data.html=`<div class="jluxe-hb-section"><details><summary><label class="jluxe-hb-enabled"><input type="checkbox" name="homepage[sections][0][enabled]" value="1" checked></label></summary><input name="homepage[sections][0][title]" value="${esc(n.title)}"><input type="hidden" name="homepage[sections][0][type]" value="${n.type}"><textarea name="homepage[sections][0][content]">${esc(n.content)}</textarea></details></div>`;}
+  if(operation==='inspect') {const n=document.sections[0]; data.html=`<div class="jluxe-hb-section"><details><summary><label class="jluxe-hb-enabled"><input type="checkbox" name="homepage[sections][0][enabled]" value="1" checked></label></summary><input name="homepage[sections][0][title]" value="${esc(n.title)}"><input type="hidden" name="homepage[sections][0][type]" value="${n.type}"><input name="homepage[sections][0][editor_label]" value="${esc(n.editor_label)}"><textarea name="homepage[sections][0][content]">${esc(n.content)}</textarea></details></div>`;}
   if(operation==='inspect-chrome'||operation==='validate') data={homepage:document,chrome:payload.chrome};
   if(operation==='preview') data.url='https://shop.test/?jluxe_builder_preview=live&jvb_revision='+requests.length;
   if(operation==='save'||operation==='publish') data={homepage:document,chrome:payload.chrome,revision:'r'+(++revision)};
@@ -318,4 +318,9 @@ test('landing builder API pins post_id for draft save and publish without exposi
 
 test('homepage publication succeeds when the Chrome title element is absent',async t=>{
  const {document,requests}=boot(t);document.querySelector('[data-jb-chrome-title]')?.remove();click(document,'[data-jb-action="publish"]');await wait();const published=requests.findLast(r=>r.operation==='publish');assert.ok(published);assert.equal(published.document.sections.length,2);assert.match(document.querySelector('[data-jb-status]').textContent,/صفحهٔ اصلی/);assert.equal(document.querySelector('[data-jb-status]').dataset.error,'false');
+});
+
+
+test('R159 preset apply requires confirmation and updates the actual draft transaction',async t=>{
+ const{document,win,requests}=boot(t);win.jluxeBuilder2.presets={fresh:{label:'Fresh',homepage:{sections:[{id:'preset-node',type:'heading',title:'Fresh layout',enabled:true}]}}};let confirms=0;win.confirm=()=>{confirms++;return true;};const apply=document.createElement('button');apply.dataset.jbApplyPreset='fresh';document.querySelector('#jluxe-builder2').appendChild(apply);apply.click();await wait();assert.equal(confirms,1);click(document,'[data-jb-action="save"]');await wait();assert.equal(requests.findLast(r=>r.operation==='save').document.sections[0].title,'Fresh layout');
 });

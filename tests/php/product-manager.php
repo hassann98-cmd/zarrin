@@ -88,7 +88,12 @@ class ProductManagerTestProduct extends WC_Product {
 	public $default_attributes = array();
 	public $image_id = 0;
 	public $featured = false;
+	public $variation_min_price = null;
+	public $variation_max_price = null;
+	public $price_html = '';
 
+	public function get_variation_price( $min_or_max = 'min', $for_display = false ) { return 'max' === $min_or_max ? $this->variation_max_price : $this->variation_min_price; }
+	public function get_price_html() { return $this->price_html; }
 	public function get_type() { return $this->type; }
 	public function get_name() { return $this->product_name; }
 	public function get_sku() { return $this->sku; }
@@ -335,6 +340,29 @@ $product_summary = jluxe_product_manager_product_summary( $parent );
 product_manager_check(
 	$product_summary['defaultAttributes'][0]['valueLabel'] === 'قرمز' && $product_summary['defaultAttributes'][0]['value'] === 'red',
 	'product list summarizes only the currently saved variation defaults using the registered term label'
+);
+$parent->sale_price = '595000';
+$parent->variation_min_price = '595000';
+$parent->variation_max_price = '750000';
+$parent->price_html = '<del><span class="woocommerce-Price-amount">750000 تومان</span></del><span class="screen-reader-text">قیمت اصلی 750000 بود.</span><ins><span class="woocommerce-Price-amount">595000 تومان</span></ins>';
+$variable_discount_summary = jluxe_product_manager_product_summary( $parent );
+product_manager_check(
+	$variable_discount_summary['priceLabel'] === '۵۹۵,۰۰۰ – ۷۵۰,۰۰۰ تومان' &&
+	false === strpos( $variable_discount_summary['priceLabel'], 'screen-reader-text' ) &&
+	false === strpos( $variable_discount_summary['priceLabel'], 'قیمت اصلی' ),
+	'variable discounted product summaries render a compact Persian-digit price range and never leak screen-reader sale copy'
+);
+$fallback_variable = clone $parent;
+$fallback_variable->variation_min_price = null;
+$fallback_variable->variation_max_price = null;
+$fallback_variable->price_html = '<del><span>750000 تومان</span></del><span class="screen-reader-text">قیمت اصلی 750000 بود.</span><ins><span>595000 تومان</span></ins>';
+$fallback_summary = jluxe_product_manager_product_summary( $fallback_variable );
+product_manager_check(
+	false === strpos( $fallback_summary['priceLabel'], 'قیمت اصلی' ) &&
+	false === strpos( $fallback_summary['priceLabel'], '750000' ) &&
+	false === strpos( $fallback_summary['priceLabel'], 'screen-reader-text' ) &&
+	false !== strpos( $fallback_summary['priceLabel'], '595000 تومان' ),
+	'variable price HTML fallback strips hidden screen-reader and previous del price content'
 );
 product_manager_check(
 	$product_summary['onSale'] === true &&

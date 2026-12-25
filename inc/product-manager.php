@@ -426,6 +426,30 @@ function jluxe_product_manager_default_attribute_summary( WC_Product $product ):
 	return $summary ?? array();
 }
 
+function jluxe_product_manager_price_number_label( $price, bool $include_currency = true ): string {
+	if ( ! is_numeric( $price ) ) {
+		return '';
+	}
+	$decimals = function_exists( 'wc_get_price_decimals' ) ? absint( wc_get_price_decimals() ) : 0;
+	$formatted = number_format_i18n( (float) $price, $decimals );
+	if ( function_exists( 'jluxe_fa_digits' ) ) {
+		$formatted = jluxe_fa_digits( $formatted );
+	}
+	$currency = $include_currency
+		? ( function_exists( 'jluxe_currency_label' )
+			? jluxe_currency_label( function_exists( 'get_woocommerce_currency' ) ? (string) get_woocommerce_currency() : '' )
+			: ( function_exists( 'get_woocommerce_currency_symbol' ) ? wp_strip_all_tags( (string) get_woocommerce_currency_symbol() ) : '' ) )
+		: '';
+	return trim( $formatted . ( '' !== $currency ? ' ' . $currency : '' ) );
+}
+
+function jluxe_product_manager_fallback_price_label( string $price_html ): string {
+	$price_html = preg_replace( '~<span\\b(?=[^>]*\\bclass\\s*=\\s*(["\'])[^"\']*\\bscreen-reader-text\\b[^"\']*\\1)[^>]*>.*?</span>~is', ' ', $price_html );
+	$price_html = preg_replace( '~<del\\b[^>]*>.*?</del>~is', ' ', (string) $price_html );
+	$plain      = html_entity_decode( wp_strip_all_tags( (string) $price_html ), ENT_QUOTES, 'UTF-8' );
+	return trim( preg_replace( '/\\s+/u', ' ', $plain ) );
+}
+
 function jluxe_product_manager_product_summary( WC_Product $product ): array {
 	$type          = method_exists( $product, 'get_type' ) ? (string) $product->get_type() : 'simple';
 	$manage_stock  = method_exists( $product, 'get_manage_stock' ) ? (bool) $product->get_manage_stock() : ( method_exists( $product, 'managing_stock' ) && $product->managing_stock() );
@@ -434,8 +458,26 @@ function jluxe_product_manager_product_summary( WC_Product $product ): array {
 	$stock_qty     = method_exists( $product, 'get_stock_quantity' ) ? $product->get_stock_quantity( 'edit' ) : null;
 	$stock_status  = method_exists( $product, 'get_stock_status' ) ? (string) $product->get_stock_status() : 'instock';
 	$price_label   = '';
-	if ( 'variable' === $type && method_exists( $product, 'get_price_html' ) ) {
-		$price_label = wp_strip_all_tags( (string) $product->get_price_html() );
+	if ( 'variable' === $type ) {
+		$minimum = method_exists( $product, 'get_variation_price' ) ? $product->get_variation_price( 'min', true ) : null;
+		$maximum = method_exists( $product, 'get_variation_price' ) ? $product->get_variation_price( 'max', true ) : null;
+		if ( is_numeric( $minimum ) && is_numeric( $maximum ) ) {
+			$minimum = (float) $minimum;
+			$maximum = (float) $maximum;
+			$price_label = $minimum === $maximum
+				? jluxe_product_manager_price_number_label( $minimum )
+				: jluxe_product_manager_price_number_label( $minimum, false ) . ' – ' . jluxe_product_manager_price_number_label( $maximum, false );
+			if ( $minimum !== $maximum ) {
+				$currency = function_exists( 'jluxe_currency_label' )
+					? jluxe_currency_label( function_exists( 'get_woocommerce_currency' ) ? (string) get_woocommerce_currency() : '' )
+					: ( function_exists( 'get_woocommerce_currency_symbol' ) ? wp_strip_all_tags( (string) get_woocommerce_currency_symbol() ) : '' );
+				if ( '' !== $currency ) {
+					$price_label .= ' ' . $currency;
+				}
+			}
+		} elseif ( method_exists( $product, 'get_price_html' ) ) {
+			$price_label = jluxe_product_manager_fallback_price_label( (string) $product->get_price_html() );
+		}
 	} else {
 		$price = '' !== $sale_price ? $sale_price : $regular_price;
 		$price_label = '' !== $price && function_exists( 'wc_price' ) ? wp_strip_all_tags( (string) wc_price( $price ) ) : $price;

@@ -15,7 +15,7 @@
     entry.target.classList.remove('jvb-anim-pending');
     entry.target.classList.add('jvb-entering');
     if (entry.target.dataset.jvbRepeat !== '1') observer.unobserve(entry.target);
-   } else entry.target.classList.remove('jvb-entering');
+   } else { entry.target.classList.remove('jvb-entering'); if(entry.target.dataset.jvbRepeat==='1')entry.target.classList.add('jvb-anim-pending'); }
   });
  }, {threshold: 0.08});
  nodes.forEach(function (node) { observer.observe(node); });

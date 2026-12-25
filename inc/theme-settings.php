@@ -618,7 +618,7 @@ function jluxe_theme_settings_defaults(): array {
 				'icon_svg'                => '',
 				'open_mode'               => 'hover', // hover | click | both؛ کلیکِ عنوان همیشه مقصدِ دسته‌بندی‌هاست.
 				'trigger_effect'          => 'lift', // lift | glow | underline | none.
-				'panel_effect'            => 'fade', // fade | slide | zoom | fade-slide | none.
+				'panel_effect'            => 'fade', // fade | slide | scale | zoom | fade-slide | none.
 				'duration_ms'             => 180,
 				'text_color'              => '#1F2937',
 				'background_color'        => $palette['50'],
@@ -1401,7 +1401,8 @@ function jluxe_categories_mega_menu_choices(): array {
 		'panel_effect' => array(
 			'fade'      => 'محو تدریجی',
 			'slide'     => 'حرکت از بالا',
-			'zoom'      => 'بزرگ‌نمایی نرم',
+			'scale'     => 'بزرگ‌نمایی نرم',
+			'zoom'      => 'بزرگ‌نمایی نرم (قدیمی)',
 			'fade-slide'=> 'محو و حرکت',
 			'none'      => 'بدون انیمیشن',
 		),

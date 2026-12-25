@@ -38,11 +38,13 @@
  var style = doc.createElement('style');
  style.textContent = `
  [data-jvb-node] a[href]{cursor:pointer}
- [data-jvb-node]{min-height:24px;position:relative;outline:1px solid transparent;outline-offset:1px;transition:outline-color .12s,filter .12s,opacity .12s}
+ [data-jvb-node]:not([data-jvb-type="spacer"]){min-height:24px;position:relative;outline:1px solid transparent;outline-offset:1px;transition:outline-color .12s,filter .12s,opacity .12s}
  [data-jvb-node]:hover{outline:1px dashed #0d9488;outline-offset:1px}
  [data-jvb-node][data-jb-selected]{outline:3px solid #0f766e;outline-offset:2px}
  #jluxe-announcement-bar:hover,#masthead:hover,#jluxe-footer-root:hover{outline:2px dashed #2563eb!important;outline-offset:2px}
+ #masthead:hover > .jluxe-header-bar,#masthead:hover > .hidden > nav{outline:2px dashed #2563eb!important;outline-offset:-2px}
  #jluxe-announcement-bar[data-jb-chrome-selected],#masthead[data-jb-chrome-selected],#jluxe-footer-root[data-jb-chrome-selected]{outline:3px solid #2563eb!important;outline-offset:2px}
+ #masthead .jluxe-header-bar[data-jb-chrome-selected],#masthead nav[data-jb-chrome-selected]{outline:3px solid #2563eb!important;outline-offset:-2px}
  [data-jvb-node][data-jvb-disabled="true"]{opacity:.55;filter:grayscale(.35)}
  .jluxe-builder-container:empty{min-height:100px;border:2px dashed #5eead4;background:#f0fdfa}
  .jluxe-builder-container:empty:after{content:"کانتینر خالی — از پنل المان اضافه کنید";font:13px Tahoma;color:#0f766e;padding:16px}
@@ -161,7 +163,7 @@
   if(section==='footer'){
    root=doc.getElementById('jluxe-footer-root');if(!root)return;root.dataset.jvbChromePatch='true';
    var footerVars={solid_color:'--jvb-footer-bg',text_color:'--jvb-footer-text',link_color:'--jvb-footer-link',link_hover_color:'--jvb-footer-link-hover'};
-   if(footerVars[key]){if(value)root.style.setProperty(footerVars[key],value);else root.style.removeProperty(footerVars[key]);}
+   if(footerVars[key]){if(value)root.style.setProperty(footerVars[key],value);else root.style.removeProperty(footerVars[key]);}if(key==='solid_color')root.classList.toggle('jluxe-footer-has-custom-bg',Boolean(value));
    clearEmptyChromePatch(root);
   }
  }
@@ -269,7 +271,7 @@
   }
   if(node.type==='category_showcase'){
    var showcase=host.querySelector('.jluxe-category-showcase-v2');
-   if(showcase){if(['grid','row'].includes(node.layout)){showcase.classList.toggle('jluxe-category-showcase-v2--desktop-grid',node.layout==='grid'&&Number(node.desktop_columns)>0);var scrollWrap=showcase.querySelector('.jluxe-category-showcase-scroll-wrap');if(scrollWrap&&['grid','row'].includes(node.mobile_layout))scrollWrap.dataset.mobileLayout=node.mobile_layout;}if(typeof node.card_text_color==='string')showcase.style.setProperty('--jluxe-showcase-card-text',safeColor(node.card_text_color)||'');if(typeof node.image_frame_color==='string')showcase.style.setProperty('--jluxe-showcase-image-frame-color',safeColor(node.image_frame_color)||'');if(Number.isFinite(Number(node.mobile_columns))){var liveMobileColumns=Math.max(1,Math.min(6,Number(node.mobile_columns)));showcase.style.setProperty('--jluxe-mobile-columns',String(liveMobileColumns));}if(Number.isFinite(Number(node.desktop_columns))){var liveDesktopColumns=Math.max(0,Math.min(8,Number(node.desktop_columns)));showcase.classList.toggle('jluxe-category-showcase-v2--desktop-grid',liveDesktopColumns>0);if(liveDesktopColumns>0){showcase.style.setProperty('--jluxe-desktop-columns',String(liveDesktopColumns));showcase.style.setProperty('--jluxe-tablet-columns',String(Math.min(liveDesktopColumns,4)));}else{showcase.style.removeProperty('--jluxe-desktop-columns');showcase.style.removeProperty('--jluxe-tablet-columns');}}}
+   if(showcase){if(['grid','row'].includes(node.layout)){var scrollWrap=showcase.querySelector('.jluxe-category-showcase-scroll-wrap');if(scrollWrap&&['grid','row'].includes(node.mobile_layout))scrollWrap.dataset.mobileLayout=node.mobile_layout;}if(typeof node.card_text_color==='string')showcase.style.setProperty('--jluxe-showcase-card-text',safeColor(node.card_text_color)||'');if(typeof node.image_frame_color==='string')showcase.style.setProperty('--jluxe-showcase-image-frame-color',safeColor(node.image_frame_color)||'');if(Number.isFinite(Number(node.mobile_columns))){var liveMobileColumns=Math.max(1,Math.min(6,Number(node.mobile_columns))),mobileGapTotal=8*(liveMobileColumns-1);showcase.style.setProperty('--jluxe-mobile-columns',String(liveMobileColumns));showcase.style.setProperty('--jluxe-mobile-card-width','calc((100% - '+mobileGapTotal+'px) / '+liveMobileColumns+')');showcase.style.setProperty('--jluxe-mobile-image-size','min(96px,max(48px,calc((100vw - 32px - '+mobileGapTotal+'px) / '+liveMobileColumns+' - 16px)))');}if(Number.isFinite(Number(node.desktop_columns))){var liveDesktopColumns=Math.max(0,Math.min(8,Number(node.desktop_columns)));showcase.classList.toggle('jluxe-category-showcase-v2--desktop-grid',(node.layout||'grid')==='grid'&&liveDesktopColumns>0);if(liveDesktopColumns>0){showcase.style.setProperty('--jluxe-desktop-columns',String(liveDesktopColumns));showcase.style.setProperty('--jluxe-tablet-columns',String(Math.min(liveDesktopColumns,4)));}else{showcase.style.removeProperty('--jluxe-desktop-columns');showcase.style.removeProperty('--jluxe-tablet-columns');}}else{showcase.classList.toggle('jluxe-category-showcase-v2--desktop-grid',(node.layout||'grid')==='grid'&&Number(node.desktop_columns)>0);}}
   }
   if(node.type==='spacer'){var spacer=host.querySelector('[aria-hidden="true"]')||target;if(Number.isFinite(Number(node.height)))spacer.style.height=Math.max(0,Math.min(1000,Number(node.height)))+'px';spacer.style.minHeight='0';if(spacer!==target)target.style.minHeight='0';}
   if(node.type==='container'&&typeof node.column_ratios==='string'){var ratios=node.column_ratios.split(',').map(Number);if(ratios.length>=1&&ratios.length<=6&&ratios.every(function(v){return Number.isFinite(v)&&v>0&&v<=100;})){var grid=host.querySelector('.jluxe-builder-container');if(grid){grid.style.setProperty('--jbc-cols',String(ratios.length));grid.style.setProperty('--jbc-tracks',ratios.map(function(v){return'minmax(0,'+v+'fr)';}).join(' '));}}}
