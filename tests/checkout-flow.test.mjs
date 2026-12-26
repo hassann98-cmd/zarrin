@@ -705,8 +705,8 @@ test("postcode guidance remains optional with the same label and placeholder for
         <input id="post-rate" class="shipping_method" type="radio" data-jluxe-shipping-kind="post">
         <input id="courier-rate" class="shipping_method" type="radio" data-jluxe-shipping-kind="tipax">
       </section>
-      <p class="form-row validate-required" id="billing_postcode_field"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode" placeholder="کد پستی ۱۰ رقمی (اختیاری)" required aria-required="true"></p>
-      <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی</label><input id="shipping_postcode" name="shipping_postcode" placeholder="کد پستی ۱۰ رقمی (اختیاری)" required aria-required="true"></p>
+      <p class="form-row validate-required" id="billing_postcode_field"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode" placeholder="کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)" required aria-required="true"></p>
+      <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی</label><input id="shipping_postcode" name="shipping_postcode" placeholder="کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)" required aria-required="true"></p>
     </form></body></html>`,
     { url: "https://shop.test/checkout/", runScripts: "outside-only" },
   );
@@ -718,8 +718,8 @@ test("postcode guidance remains optional with the same label and placeholder for
   const postRate = window.document.getElementById("post-rate");
   const courierRate = window.document.getElementById("courier-rate");
   const originalCopy = new Map([
-    [billingPostcode, { placeholder: "کد پستی ۱۰ رقمی (اختیاری)", label: "کد پستی" }],
-    [shippingPostcode, { placeholder: "کد پستی ۱۰ رقمی (اختیاری)", label: "کد پستی" }],
+    [billingPostcode, { placeholder: "کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)", label: "کد پستی" }],
+    [shippingPostcode, { placeholder: "کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)", label: "کد پستی" }],
   ]);
 
   for (const postcode of [billingPostcode, shippingPostcode]) {
@@ -734,13 +734,13 @@ test("postcode guidance remains optional with the same label and placeholder for
   postRate.checked = true;
   postRate.dispatchEvent(new window.Event("change", { bubbles: true }));
   assert.equal(billingPostcode.required, false);
-  assert.equal(billingPostcode.placeholder, "کد پستی ۱۰ رقمی (اختیاری)");
+  assert.equal(billingPostcode.placeholder, "کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)");
   assert.equal(billingPostcode.closest(".form-row").querySelector("label").textContent, "کد پستی");
 
   postRate.checked = false;
   courierRate.checked = true;
   courierRate.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(billingPostcode.placeholder, "کد پستی ۱۰ رقمی (اختیاری)", "postal selection never rewrites the explicitly optional field copy");
+  assert.equal(billingPostcode.placeholder, "کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)", "postal selection never rewrites the explicitly optional field copy");
   dom.window.close();
 });
 
@@ -1900,6 +1900,19 @@ function bootPendingCheckout(initialStep = "cart", initialPostcode = "") {
   return { dom, window, panel };
 }
 
+test("an invalid postcode at final submit returns the customer to the address step", (t) => {
+  const { window, panel } = bootPendingCheckout("payment", "12345");
+  t.after(() => window.close());
+  const form = window.document.querySelector("form.checkout");
+  const event = new window.Event("submit", { bubbles: true, cancelable: true });
+  form.dispatchEvent(event);
+  assert.equal(event.defaultPrevented, true, "invalid entered postcode blocks final submission");
+  assert.equal(panel("address").hidden, false, "the address panel is exposed for correction");
+  assert.equal(panel("shipping").hidden, true, "postcode validation does not route back to shipping");
+  assert.equal(panel("payment").hidden, true, "payment panel is hidden while the address is corrected");
+  assert.match(window.document.querySelector("[data-jluxe-required-error]").textContent, /۱۰ رقم/);
+});
+
 test("the first next click is queued through update_order_review and advances automatically when AJAX completes", (t) => {
   const { dom, window, panel } = bootPendingCheckout("cart");
   t.after(() => window.close());
@@ -2635,10 +2648,10 @@ test("saved addresses with a legacy city ID do not block checkout when the provi
   assert.equal(document.querySelector("[data-jluxe-address-modal]").hidden, true, "validation does not open the address popup");
 });
 
-test("address postcode copy is optional and its input accepts separators without a restrictive ten-character limit", () => {
-  assert.match(checkoutLoginPhp, /کد پستی ۱۰ رقمی \(اختیاری\)/);
+test("address postcode copy promotes delivery accuracy while keeping the field optional and separator-friendly", () => {
+  assert.match(checkoutLoginPhp, /کد پستی ۱۰ رقمی \(برای ارسال دقیق‌تر\)/);
   assert.match(checkoutLoginPhp, /maxlength="20"[^>]*aria-describedby="jluxe-new-address-postcode-help"/);
-  assert.match(checkoutLoginPhp, /اختیاری است — در صورت نداشتن کد پستی/);
+  assert.match(checkoutLoginPhp, /وارد کردن کد پستی ۱۰ رقمی باعث ارسال سریع‌تر و تحویل دقیق‌تر بسته می‌شود؛ اگر الان در دسترس ندارید، می‌توانید این کادر را خالی بگذارید/);
   assert.match(checkoutLoginScript, /function normalizeEnteredPostcode\(field\)/);
 });
 

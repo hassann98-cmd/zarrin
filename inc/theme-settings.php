@@ -15,7 +15,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLUXE_SETTINGS_OPTION = 'jluxe_theme_settings';
-const JLUXE_SETTINGS_VERSION = 34;
+const JLUXE_SETTINGS_VERSION = 35;
 
 /**
  * مهاجرت سبک: گزینه‌های اختصاصی پوسته لازم نیست در alloptions لود شوند.
@@ -407,12 +407,12 @@ function jluxe_theme_settings_defaults(): array {
 				'cart_remove_item'              => 'حذف محصول از سبد خرید',
 				'cart_coupon_label'             => 'کد تخفیف',
 				'cart_coupon_placeholder'       => 'کد تخفیف',
-				'cart_coupon_apply'             => 'اعمال تخفیف',
+				'cart_coupon_apply'             => 'اعمال کد',
 				'cart_update_button'            => 'بروزرسانی سبد خرید',
 				'cart_subtotal_label'           => 'قیمت کالاها',
 				'cart_total_label'              => 'مبلغ قابل پرداخت',
 				'cart_return_to_store'          => 'بازگشت به فروشگاه',
-				'cart_checkout_button'          => 'ثبت سفارش',
+				'cart_checkout_button'          => 'ادامه — ورود آدرس',
 				'cart_empty_title'              => 'سبد خرید شما خالی است',
 				'cart_empty_message'            => '',
 				'cart_empty_return'             => 'بازگشت به فروشگاه',
@@ -2868,6 +2868,27 @@ function jluxe_migrate_settings_v34( array $settings ): array {
 	return $settings;
 }
 
+/** Replace only the previous built-in cart button labels; preserve custom administrator copy. */
+function jluxe_migrate_settings_v35( array $settings ): array {
+	if ( ! isset( $settings['cart_checkout']['copy'] ) || ! is_array( $settings['cart_checkout']['copy'] ) ) {
+		return $settings;
+	}
+	$legacy_defaults = array(
+		'cart_checkout_button' => 'ثبت سفارش',
+		'cart_coupon_apply'    => 'اعمال تخفیف',
+	);
+	$updated_defaults = array(
+		'cart_checkout_button' => 'ادامه — ورود آدرس',
+		'cart_coupon_apply'    => 'اعمال کد',
+	);
+	foreach ( $legacy_defaults as $key => $old_text ) {
+		if ( isset( $settings['cart_checkout']['copy'][ $key ] ) && $old_text === $settings['cart_checkout']['copy'][ $key ] ) {
+			$settings['cart_checkout']['copy'][ $key ] = $updated_defaults[ $key ];
+		}
+	}
+	return $settings;
+}
+
 function jluxe_migrate_settings_to_current_version( array $settings, int $stored_version ): array {
 	$migrations = array(
 		2 => 'jluxe_migrate_settings_v2',
@@ -2903,6 +2924,7 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
 		32 => 'jluxe_migrate_settings_v32',
 		33 => 'jluxe_migrate_settings_v33',
 		34 => 'jluxe_migrate_settings_v34',
+		35 => 'jluxe_migrate_settings_v35',
 	);
 	foreach ( $migrations as $target_version => $migration ) {
 		if ( $stored_version < $target_version ) {

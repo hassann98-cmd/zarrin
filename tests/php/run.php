@@ -2731,7 +2731,7 @@ $r30_defaults = jluxe_theme_settings_defaults();
 $r30_legacy_default = jluxe_migrate_settings_v30( array( 'seo' => array( 'schema_currency_irr' => false, 'schema_currency_irr_explicit' => false ) ) );
 $r30_explicit_off = jluxe_migrate_settings_v30( array( 'seo' => array( 'schema_currency_irr' => false, 'schema_currency_irr_explicit' => true ) ) );
 $r30_sanitized_seo = jluxe_sanitize_seo( array( 'return_policy_days' => 120, 'torob_emalls_meta_enabled' => '1' ), $r30_defaults['seo'] );
-check( 34 === JLUXE_SETTINGS_VERSION && true === $r30_defaults['seo']['schema_currency_irr'] && 7 === $r30_defaults['seo']['return_policy_days'] && true === $r30_defaults['seo']['torob_emalls_meta_enabled'], 'R185.56 SEO defaults enable IRR, seven-day return policy and Iranian marketplace metadata under the current settings schema' );
+check( 35 === JLUXE_SETTINGS_VERSION && true === $r30_defaults['seo']['schema_currency_irr'] && 7 === $r30_defaults['seo']['return_policy_days'] && true === $r30_defaults['seo']['torob_emalls_meta_enabled'], 'R185.56 SEO defaults enable IRR, seven-day return policy and Iranian marketplace metadata under the current settings schema' );
 check( true === $r30_legacy_default['seo']['schema_currency_irr'] && false === $r30_explicit_off['seo']['schema_currency_irr'] && 90 === $r30_sanitized_seo['return_policy_days'] && true === $r30_sanitized_seo['torob_emalls_meta_enabled'], 'R185.56 v30 migration upgrades legacy defaults but retains an explicitly saved IRR opt-out and clamps policy days' );
 $r31_defaults = jluxe_theme_settings_defaults();
 $r31_migrated = jluxe_migrate_settings_v31( array( 'cart_checkout' => array( 'copy' => array( 'checkout_step_shipping' => 'تکمیل اطلاعات و پرداخت', 'checkout_back_button' => 'بازگشت', 'checkout_step_cart' => 'عنوان دلخواه' ) ) ) );
@@ -2743,21 +2743,49 @@ $r32_defaults = jluxe_theme_settings_defaults();
 $r32_legacy = jluxe_migrate_settings_v32( array( 'shop' => array( 'out_of_stock_last' => true ) ) );
 $r32_explicit = jluxe_migrate_settings_v32( array( 'shop' => array( 'hide_out_of_stock_price' => true, 'hide_out_of_stock_variations' => true ) ) );
 $r32_sanitized = jluxe_sanitize_shop( array( 'hide_out_of_stock_price' => '1' ), $r32_defaults['shop'] );
-check( 34 === JLUXE_SETTINGS_VERSION && false === $r32_defaults['shop']['hide_out_of_stock_price'] && false === $r32_defaults['shop']['hide_out_of_stock_variations'], 'R32 both out-of-stock visibility settings default off' );
+check( 35 === JLUXE_SETTINGS_VERSION && false === $r32_defaults['shop']['hide_out_of_stock_price'] && false === $r32_defaults['shop']['hide_out_of_stock_variations'], 'R32 both out-of-stock visibility settings default off' );
 check( false === $r32_legacy['shop']['hide_out_of_stock_price'] && false === $r32_legacy['shop']['hide_out_of_stock_variations'] && true === $r32_explicit['shop']['hide_out_of_stock_price'] && true === $r32_explicit['shop']['hide_out_of_stock_variations'], 'R32 migration initializes missing flags without overwriting saved choices' );
 check( true === $r32_sanitized['hide_out_of_stock_price'] && false === $r32_sanitized['hide_out_of_stock_variations'], 'R32 shop sanitizer accepts checked setting and clears an unchecked checkbox' );
 $r101_migration = jluxe_migrate_settings_v33( array( 'ai_assistant' => array( 'tools' => array( 'create_order_from_quote' => true, 'create_cart_invoice' => true ) ) ) );
-check( 34 === JLUXE_SETTINGS_VERSION && ! isset( $r101_migration['ai_assistant']['tools']['create_order_from_quote'] ) && true === $r101_migration['ai_assistant']['tools']['create_cart_invoice'], 'R1.8.101 settings migration removes only the retired direct-order AI tool' );
+check( 35 === JLUXE_SETTINGS_VERSION && ! isset( $r101_migration['ai_assistant']['tools']['create_order_from_quote'] ) && true === $r101_migration['ai_assistant']['tools']['create_cart_invoice'], 'R1.8.101 settings migration removes only the retired direct-order AI tool' );
 $r34_migrated_city_copy = jluxe_migrate_settings_v34( array( 'cart_checkout' => array( 'copy' => array( 'checkout_city_prompt' => 'ابتدا استان را انتخاب کنید', 'checkout_city_placeholder' => 'انتخاب شهرستان' ) ) ) );
 $r34_custom_city_copy = jluxe_migrate_settings_v34( array( 'cart_checkout' => array( 'copy' => array( 'checkout_city_prompt' => 'استان را انتخاب کنید', 'checkout_city_placeholder' => 'محلهٔ تحویل' ) ) ) );
 $r34_full_migration = jluxe_migrate_settings_to_current_version( array( 'cart_checkout' => array( 'copy' => array( 'checkout_city_prompt' => 'ابتدا استان را انتخاب کنید', 'checkout_city_placeholder' => 'انتخاب شهرستان' ) ) ), 33 );
 check(
-	34 === JLUXE_SETTINGS_VERSION && 'انتخاب شهر' === $r34_migrated_city_copy['cart_checkout']['copy']['checkout_city_prompt'] &&
+	35 === JLUXE_SETTINGS_VERSION && 'انتخاب شهر' === $r34_migrated_city_copy['cart_checkout']['copy']['checkout_city_prompt'] &&
 	'انتخاب شهر' === $r34_migrated_city_copy['cart_checkout']['copy']['checkout_city_placeholder'] &&
 	'استان را انتخاب کنید' === $r34_custom_city_copy['cart_checkout']['copy']['checkout_city_prompt'] &&
 	'محلهٔ تحویل' === $r34_custom_city_copy['cart_checkout']['copy']['checkout_city_placeholder'] &&
-	34 === $r34_full_migration['version'] && 'انتخاب شهر' === $r34_full_migration['cart_checkout']['copy']['checkout_city_placeholder'],
-	'R1.8.176 v34 migration updates only exact legacy city prompts, preserves custom copy, and runs from stored v33'
+	35 === $r34_full_migration['version'] && 'انتخاب شهر' === $r34_full_migration['cart_checkout']['copy']['checkout_city_placeholder'],
+	'R1.8.176 v34 migration is preserved and still updates only exact legacy city prompts'
+);
+$r35_defaults = jluxe_theme_settings_defaults();
+$r35_legacy_copy = jluxe_migrate_settings_v35(
+	array( 'cart_checkout' => array( 'copy' => array( 'cart_checkout_button' => 'ثبت سفارش', 'cart_coupon_apply' => 'اعمال تخفیف' ) ) )
+);
+$r35_custom_copy = jluxe_migrate_settings_v35(
+	array( 'cart_checkout' => array( 'copy' => array( 'cart_checkout_button' => 'سفارش ویژه', 'cart_coupon_apply' => 'ثبت کوپن' ) ) )
+);
+$r35_mixed_copy = jluxe_migrate_settings_v35(
+	array( 'cart_checkout' => array( 'copy' => array( 'cart_checkout_button' => 'ثبت سفارش', 'cart_coupon_apply' => 'کوپن من' ) ) )
+);
+$r35_full_migration = jluxe_migrate_settings_to_current_version(
+	array( 'cart_checkout' => array( 'copy' => array( 'cart_checkout_button' => 'ثبت سفارش', 'cart_coupon_apply' => 'اعمال تخفیف' ) ) ),
+	34
+);
+check(
+	35 === JLUXE_SETTINGS_VERSION &&
+	'ادامه — ورود آدرس' === $r35_defaults['cart_checkout']['copy']['cart_checkout_button'] &&
+	'اعمال کد' === $r35_defaults['cart_checkout']['copy']['cart_coupon_apply'] &&
+	'ادامه — ورود آدرس' === $r35_legacy_copy['cart_checkout']['copy']['cart_checkout_button'] &&
+	'اعمال کد' === $r35_legacy_copy['cart_checkout']['copy']['cart_coupon_apply'] &&
+	'سفارش ویژه' === $r35_custom_copy['cart_checkout']['copy']['cart_checkout_button'] &&
+	'ثبت کوپن' === $r35_custom_copy['cart_checkout']['copy']['cart_coupon_apply'] &&
+	'ادامه — ورود آدرس' === $r35_mixed_copy['cart_checkout']['copy']['cart_checkout_button'] &&
+	'کوپن من' === $r35_mixed_copy['cart_checkout']['copy']['cart_coupon_apply'] &&
+	35 === $r35_full_migration['version'] &&
+	'اعمال کد' === $r35_full_migration['cart_checkout']['copy']['cart_coupon_apply'],
+	'R1.8.177 v35 migration changes only exact legacy cart labels, preserves customized copy, and runs after v34'
 );
 $r101_ai_defaults = jluxe_theme_settings_defaults()['ai_assistant'];
 $r101_ai_clean = jluxe_sanitize_ai_assistant( array( 'hide_mobile_launcher' => '1' ), $r101_ai_defaults );
@@ -7941,7 +7969,7 @@ $r528_palette_migrated = jluxe_migrate_settings_to_current_version(
 	27
 );
 check(
-	34 === $r528_palette_migrated['version'] &&
+	35 === $r528_palette_migrated['version'] &&
 	'#FFFBEB' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
 	'#D97706' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_border_color'] &&
 	'#FEF3C7' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['note_background_color'] &&
@@ -10183,7 +10211,7 @@ $r101_ai_cache_purged = (bool) array_filter( $GLOBALS['action_args'], static fn(
 $r101_bar_response = jluxe_rest_update_announcement_bar( new WP_REST_Request( array( 'message' => 'به‌روزرسانی از اپ موبایل' ) ) );
 $r101_bar_saved = get_option( JLUXE_SETTINGS_OPTION, array() );
 $r101_bar_cache_purged = (bool) array_filter( $GLOBALS['action_args'], static fn( $args ) => 'litespeed_purge_all' === ( $args[0] ?? '' ) );
-check( $r101_schedule_set && $r101_ai_cache_purged && 34 === ( $r101_bar_saved['version'] ?? 0 ) && 'به‌روزرسانی از اپ موبایل' === ( $r101_bar_saved['announcement_bar']['message'] ?? '' ) && $r101_bar_cache_purged, 'R1.8.101 AI saves reschedule comment summaries and invalidate page caches; mobile announcement writes use the versioned settings path' );
+check( $r101_schedule_set && $r101_ai_cache_purged && 35 === ( $r101_bar_saved['version'] ?? 0 ) && 'به‌روزرسانی از اپ موبایل' === ( $r101_bar_saved['announcement_bar']['message'] ?? '' ) && $r101_bar_cache_purged, 'R1.8.101 AI saves reschedule comment summaries and invalidate page caches; mobile announcement writes use the versioned settings path' );
 $GLOBALS['options'][JLUXE_SETTINGS_OPTION] = $r101_original_settings; jluxe_get_theme_settings( true ); jluxe_set_ai_api_key( $r101_original_ai_key ); wp_clear_scheduled_hook( JLUXE_AI_CRON_HOOK );
 
 // R160 — first-party guest-wishlist reconciliation, recently-viewed panels, and opt-in stock alerts.
@@ -11266,7 +11294,7 @@ check(
 );
 
 // R276/R309 — optional postal codes, native placeholder guidance, shared responsive actions, and tidy shipping-rate cards.
-$r276_postcode_placeholder = 'کد پستی ۱۰ رقمی (اختیاری)';
+$r276_postcode_placeholder = 'کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)';
 $r276_postcode_fields = jluxe_optional_checkout_postcodes(
 	array(
 		'billing' => array(
@@ -11285,10 +11313,11 @@ check(
 	false === $r276_postcode_fields['shipping']['shipping_postcode']['required'] &&
 	$r276_postcode_placeholder === $r276_postcode_fields['billing']['billing_postcode']['placeholder'] &&
 	$r276_postcode_placeholder === $r276_postcode_fields['shipping']['shipping_postcode']['placeholder'] &&
-	'اختیاری است — در صورت نداشتن کد پستی، این کادر را خالی بگذارید؛ با کد پستی اداره پست شهرتان ارسال می‌شود.' === $r276_postcode_fields['billing']['billing_postcode']['description'] &&
-	'اختیاری است — در صورت نداشتن کد پستی، این کادر را خالی بگذارید؛ با کد پستی اداره پست شهرتان ارسال می‌شود.' === $r276_postcode_fields['shipping']['shipping_postcode']['description'] &&
-	false === $r276_postcode_fields['billing']['billing_postcode']['desc_tip'] &&
-	20 === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['maxlength'] &&
+	'وارد کردن کد پستی ۱۰ رقمی باعث ارسال سریع‌تر و تحویل دقیق‌تر بسته می‌شود؛ اگر الان در دسترس ندارید، می‌توانید این کادر را خالی بگذارید.' === $r276_postcode_fields['billing']['billing_postcode']['description'] &&
+	'وارد کردن کد پستی ۱۰ رقمی باعث ارسال سریع‌تر و تحویل دقیق‌تر بسته می‌شود؛ اگر الان در دسترس ندارید، می‌توانید این کادر را خالی بگذارید.' === $r276_postcode_fields['shipping']['shipping_postcode']['description'] &&
+		false === $r276_postcode_fields['billing']['billing_postcode']['desc_tip'] &&
+		false === $r276_postcode_fields['shipping']['shipping_postcode']['desc_tip'] &&
+		20 === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['maxlength'] &&
 	'numeric' === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['inputmode'] &&
 	'ltr' === $r276_postcode_fields['shipping']['shipping_postcode']['custom_attributes']['dir'] &&
 	'fa' === $r276_postcode_fields['billing']['billing_postcode']['custom_attributes']['lang'] &&
@@ -11312,8 +11341,9 @@ check(
 	'fa' === $r289_checkout_fields['billing']['billing_phone']['custom_attributes']['lang'] &&
 	16 === $r289_checkout_fields['billing']['billing_phone']['custom_attributes']['maxlength'] &&
 	'tel' === $r289_checkout_fields['billing']['billing_phone']['autocomplete'] &&
-	'numeric' === $r289_checkout_fields['billing']['billing_postcode']['custom_attributes']['inputmode'] &&
-	20 === $r289_checkout_fields['billing']['billing_postcode']['custom_attributes']['maxlength'] &&
+		'numeric' === $r289_checkout_fields['billing']['billing_postcode']['custom_attributes']['inputmode'] &&
+		'کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)' === $r289_checkout_fields['billing']['billing_postcode']['placeholder'] &&
+		20 === $r289_checkout_fields['billing']['billing_postcode']['custom_attributes']['maxlength'] &&
 	'postal-code' === $r289_checkout_fields['billing']['billing_postcode']['autocomplete'] &&
 	'tel' === $r289_checkout_fields['billing']['billing_landline']['custom_attributes']['inputmode'] &&
 	'fa' === $r289_checkout_fields['billing']['billing_landline']['custom_attributes']['lang'],
@@ -11866,11 +11896,13 @@ check(
 	'' === ( $r307_loaded_addresses[0]['address']['postcode'] ?? null ) &&
 	false === $r307_postcode_fields['billing']['billing_postcode']['required'] &&
 	false === $r307_postcode_fields['shipping']['shipping_postcode']['required'] &&
-	'کد پستی ۱۰ رقمی (اختیاری)' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
+	'کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)' === $r307_postcode_fields['billing']['billing_postcode']['placeholder'] &&
 	'کد پستی' === $r307_postcode_fields['billing']['billing_postcode']['label'] &&
 	! function_exists( 'jluxe_render_unknown_postcode_checkbox' ) &&
 	false === strpos( (string) $r307_form_checkout, 'jluxe-unknown-postcode' ) &&
-	false === strpos( (string) $r307_checkout_login, 'jluxe-unknown-postcode-checkbox' ),
+	false === strpos( (string) $r307_checkout_login, 'jluxe-unknown-postcode-checkbox' ) &&
+	false !== strpos( (string) $r307_checkout_login, 'placeholder="کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)"' ) &&
+	false !== strpos( (string) $r307_checkout_login, '<p id="jluxe-new-address-postcode-help" class="jluxe-checkout-addresses__help">وارد کردن کد پستی ۱۰ رقمی باعث ارسال سریع‌تر و تحویل دقیق‌تر بسته می‌شود؛ اگر الان در دسترس ندارید، می‌توانید این کادر را خالی بگذارید.</p>' ),
 	'R307 postcode stays optional for postal checkout, legacy sentinel values normalize to blank, entered malformed values alone fail, and unknown-postcode checkboxes are removed'
 );
 
@@ -11920,11 +11952,11 @@ check(
 	true === $r308_optional_fields['shipping']['shipping_city']['required'] &&
 	false === $r308_optional_fields['billing']['billing_postcode']['required'] &&
 	false === $r308_optional_fields['shipping']['shipping_postcode']['required'] &&
-	'کد پستی ۱۰ رقمی (اختیاری)' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
-	'کد پستی ۱۰ رقمی (اختیاری)' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
+	'کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)' === $r308_optional_fields['billing']['billing_postcode']['placeholder'] &&
+	'کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)' === $r308_optional_fields['shipping']['shipping_postcode']['placeholder'] &&
 	'کد پستی' === $r308_optional_fields['billing']['billing_postcode']['label'] &&
-	'اختیاری است — در صورت نداشتن کد پستی، این کادر را خالی بگذارید؛ با کد پستی اداره پست شهرتان ارسال می‌شود.' === $r308_optional_fields['billing']['billing_postcode']['description'] &&
-	'اختیاری است — در صورت نداشتن کد پستی، این کادر را خالی بگذارید؛ با کد پستی اداره پست شهرتان ارسال می‌شود.' === $r308_optional_fields['shipping']['shipping_postcode']['description'] &&
+	'وارد کردن کد پستی ۱۰ رقمی باعث ارسال سریع‌تر و تحویل دقیق‌تر بسته می‌شود؛ اگر الان در دسترس ندارید، می‌توانید این کادر را خالی بگذارید.' === $r308_optional_fields['billing']['billing_postcode']['description'] &&
+	'وارد کردن کد پستی ۱۰ رقمی باعث ارسال سریع‌تر و تحویل دقیق‌تر بسته می‌شود؛ اگر الان در دسترس ندارید، می‌توانید این کادر را خالی بگذارید.' === $r308_optional_fields['shipping']['shipping_postcode']['description'] &&
 	16 === $r308_optional_fields['billing']['billing_phone']['custom_attributes']['maxlength'] &&
 	false !== strpos( $r308_render_source, 'require_first_name' ) &&
 	false === strpos( $r308_render_source, 'require_postcode_for_post' ) &&
@@ -13744,7 +13776,7 @@ $r422_featured_eligibility =
 	! jluxe_homepage_featured_product_is_available( $r422_backorder ) &&
 	! jluxe_homepage_featured_product_is_available( $r422_variable_without_available_option );
 check(
-	34 === JLUXE_SETTINGS_VERSION &&
+	35 === JLUXE_SETTINGS_VERSION &&
 	'product_grid' === ( $r422_default_featured['type'] ?? '' ) &&
 	'featured' === ( $r422_default_featured['query'] ?? '' ) &&
 	'grid' === ( $r422_default_featured['layout'] ?? '' ) &&
@@ -15720,6 +15752,11 @@ $GLOBALS['doing_ajax'] = false; $GLOBALS['valid_wp_nonce'] = true;
 
 $r107_form_pay = file_get_contents( ABSPATH . 'woocommerce/checkout/form-pay.php' );
 check( strpos( $r107_form_pay, 'woocommerce-pay-nonce' ) !== false && strpos( $r107_form_pay, 'payment-method.php' ) !== false && strpos( $r107_form_pay, 'name="payment_method"' ) === false && strpos( $r107_form_pay, 'id="place_order"' ) !== false && strpos( $r107_form_pay, 'jluxe_cancel_and_restore_cart' ) !== false && strpos( $r107_form_pay, 'jluxe_cancel_unpaid_order' ) !== false && strpos( $r107_form_pay, 'jluxe-pending-pay-vpn-note' ) !== false && strpos( $r107_form_pay, 'role="note"' ) !== false, 'R107 order-pay preserves Woo nonce, gateway template, payment submit and recovery actions while showing accessible standalone VPN guidance' );
+check(
+	false !== strpos( $r107_form_pay, "function_exists( 'jluxe_cart_checkout_required_copy' ) ? jluxe_cart_checkout_required_copy( 'cart_subtotal_label', 'قیمت کالاها' ) : 'قیمت کالاها'" ) &&
+	false === strpos( $r107_form_pay, '<span>جمع جزء</span>' ),
+	'R1.8.177 order-pay subtotal uses the shared cart_subtotal_label with the requested fallback'
+);
 $r176_pending_styles = (string) file_get_contents( ABSPATH . 'src/styles/pending-order-recovery.css' );
 check( false !== strpos( $r176_pending_styles, '.jluxe-pending-pay-vpn-note{' ), 'R1.8.176 order-pay VPN guidance has an isolated stylesheet rule' );
 $r107_recovery_source = file_get_contents( ABSPATH . 'inc/woocommerce/pending-order-recovery.php' );
@@ -15904,7 +15941,7 @@ check( false !== strpos( $r151_variation_picker, "wc_get_template_part( 'single-
 check( false !== strpos( $r151_product_css, 'padding-block: 8px 12px' ) && false !== strpos( $r151_product_css, '.jluxe-product-faq-heading { align-items: center; text-align: start; }' ) && false !== strpos( $r151_product_css, 'text-decoration: underline; text-underline-offset: .18em;' ), 'R151 mobile product option rings, FAQ alignment, review spacing, and login affordance are covered' );
 check( false !== strpos( $r151_ai_js, 'const DEFAULT_ASSISTANT_ACCENT = ""' ) && false !== strpos( $r151_ai_css, '.jluxe-ai-avatar { background: #fff; overflow: visible; }' ) && false === strpos( $r151_ai_css, 'royal-orchid' ), 'R151 AI assistant inherits the current theme primary and keeps its white avatar/logo unclipped' );
 check( false !== strpos( $r151_footer_js, 'dialogSocials.length % 2 === 1 && index === dialogSocials.length - 1' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
-check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.176' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.176"' ), 'R151 stylesheet and product-route release metadata match the release version' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.177' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.177"' ), 'R151 stylesheet and product-route release metadata match the release version' );
 
 $r158_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'heading', 'design_enabled' => '1', 'design' => array( 'background_type' => 'image', 'background_image' => '/wp-content/uploads/hero.webp' ) ) );
 check( '/wp-content/uploads/hero.webp' === $r158_design['design']['background_image'] && true === $r158_design['design_enabled'], 'R158 sanitizer accepts same-site relative background images and enables pasted design styling' );

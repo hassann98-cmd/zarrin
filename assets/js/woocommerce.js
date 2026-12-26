@@ -7954,7 +7954,7 @@ function jluxeEnhanceShopSort(root) {
 			if (postcodeIssue) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
-				if (checkoutRoot && currentCheckoutStep === "payment") setCheckoutStep("shipping", false, false);
+				if (checkoutRoot && currentCheckoutStep === "payment") setCheckoutStep("address", false, false);
 				showPostcodeIssue(postcodeIssue);
 				return;
 			}

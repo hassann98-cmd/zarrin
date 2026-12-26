@@ -867,9 +867,9 @@ test("postcode opt-out UI is removed and legacy sentinel addresses load as blank
   assert.doesNotMatch(checkoutTemplate, /data-jluxe-postcode-shortcuts/);
   assert.doesNotMatch(read("assets/css/checkout-login.css"), /jluxe-unknown-postcode/);
   assert.match(fields, /\$fields\['billing'\]\['billing_postcode'\]\['label'\]\s*=\s*'کد پستی'/);
-  assert.match(fields, /\$fields\['billing'\]\['billing_postcode'\]\['placeholder'\]\s*=\s*'کد پستی ۱۰ رقمی \(اختیاری\)'/);
+  assert.match(fields, /\$fields\['billing'\]\['billing_postcode'\]\['placeholder'\]\s*=\s*'کد پستی ۱۰ رقمی \(برای ارسال دقیق‌تر\)'/);
   assert.match(php, /<label for="jluxe-new-address-postcode">کد پستی<\/label>/);
-  assert.match(php, /placeholder="کد پستی ۱۰ رقمی \(اختیاری\)"/);
+  assert.match(php, /placeholder="کد پستی ۱۰ رقمی \(برای ارسال دقیق‌تر\)"/);
   assert.doesNotMatch(read("assets/js/checkout-login.js"), /syncUnknownPostcodeFor|installUnknownPostcodeShortcuts/);
 
   const dom = new JSDOM(

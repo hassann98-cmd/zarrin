@@ -37,7 +37,7 @@ test("R148 checkout source handles per-field immediate validation and suppresses
 test("R148 postcode remains an optional address field with no duplicate shipping-stage control", () => {
   assert.doesNotMatch(checkoutTemplate, /data-jluxe-postcode-summary|data-jluxe-postcode-mirror/);
   assert.doesNotMatch(checkoutJs, /data-jluxe-postcode-edit|postcodeMirrorActive/);
-  assert.match(checkoutPhp, /'placeholder'\]\s*=\s*'کد پستی ۱۰ رقمی \(اختیاری\)'/);
+  assert.match(checkoutPhp, /'placeholder'\]\s*=\s*'کد پستی ۱۰ رقمی \(برای ارسال دقیق‌تر\)'/);
   assert.match(checkoutPhp, /'required'\]\s*=\s*false/);
   assert.doesNotMatch(shippingTemplate, /jluxe-shipping-card__postcode-tag|jluxe-shipping-postcode-hint/);
   assert.doesNotMatch(checkoutTemplate + shippingTemplate + checkoutJs, /کدپستی/);

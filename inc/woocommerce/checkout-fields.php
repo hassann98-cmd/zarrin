@@ -1232,7 +1232,7 @@ function jluxe_billing_fields( array $fields ): array {
 		$fields['billing']['billing_postcode']['priority']    = 40;
 		$fields['billing']['billing_postcode']['required']    = false;
 		$fields['billing']['billing_postcode']['label']       = 'کد پستی';
-		$fields['billing']['billing_postcode']['placeholder'] = 'کد پستی ۱۰ رقمی (اختیاری)';
+		$fields['billing']['billing_postcode']['placeholder'] = 'کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)';
 		$fields['billing']['billing_postcode']['class']       = array( 'form-row-wide', 'jluxe-checkout-postcode-row' );
 	}
 
@@ -1460,8 +1460,8 @@ function jluxe_account_edit_address_country_value( $value, string $key, string $
  * پیش از ذخیره بررسی می‌شود تا مقدار ناقص وارد سفارش نشود.
  */
 function jluxe_optional_checkout_postcodes( array $fields ): array {
-	$postcode_placeholder = 'کد پستی ۱۰ رقمی (اختیاری)';
-	$postcode_description  = 'اختیاری است — در صورت نداشتن کد پستی، این کادر را خالی بگذارید؛ با کد پستی اداره پست شهرتان ارسال می‌شود.';
+	$postcode_placeholder = 'کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)';
+	$postcode_description  = 'وارد کردن کد پستی ۱۰ رقمی باعث ارسال سریع‌تر و تحویل دقیق‌تر بسته می‌شود؛ اگر الان در دسترس ندارید، می‌توانید این کادر را خالی بگذارید.';
 	$field_requirements = array(
 		'first_name' => 'require_first_name',
 		'last_name'  => 'require_last_name',
@@ -1795,7 +1795,7 @@ function jluxe_enqueue_woocommerce_assets(): void {
 			if ( 0 !== strpos( $script_src, 'http://' ) && 0 !== strpos( $script_src, 'https://' ) && 0 !== strpos( $script_src, '//' ) ) {
 				$script_src = 0 === strpos( $script_src, '/' ) ? home_url( $script_src ) : site_url( '/' . ltrim( $script_src, '/' ) );
 			}
-			$asset_version = isset( $registered->ver ) && is_scalar( $registered->ver ) ? (string) $registered->ver : ( defined( 'WC_VERSION' ) ? WC_VERSION : '1.8.176' );
+			$asset_version = isset( $registered->ver ) && is_scalar( $registered->ver ) ? (string) $registered->ver : ( defined( 'WC_VERSION' ) ? WC_VERSION : '1.8.177' );
 			$script_src = function_exists( 'add_query_arg' ) ? add_query_arg( 'ver', $asset_version, $script_src ) : $script_src;
 			$jluxe_variation_assets[ $variation_handle ] = esc_url_raw( $script_src );
 		}

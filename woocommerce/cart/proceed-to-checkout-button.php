@@ -16,12 +16,11 @@
  *
  * @see woocommerce/templates/cart/proceed-to-checkout-button.php (نسخه‌ی اصلی)
  *
- * برچسبِ «ثبت سفارش» طبقِ مرجعِ تصویریِ جدیدِ کاربر برای مرحله‌ی «بررسیِ
- * سبدِ خرید» (قبلاً «ادامه» بود).
+ * برچسبِ پیش‌فرضِ «ادامه — ورود آدرس» برای رفتن از سبد خرید به checkout.
 
  * @version 7.0.1
  */
 
 defined( 'ABSPATH' ) || exit;
 ?>
-<a href="<?php echo esc_url( function_exists( 'jluxe_cart_checkout_login_is_required' ) && jluxe_cart_checkout_login_is_required() ? wc_get_checkout_url() : add_query_arg( 'step', 'address', wc_get_checkout_url() ) ); ?>" data-jluxe-checkout-navigation-target="checkout" class="checkout-button button alt wc-forward jluxe-checkout-action-button jluxe-checkout-action-button--primary"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_checkout_button', 'ثبت سفارش' ) ); ?></a>
+<a href="<?php echo esc_url( function_exists( 'jluxe_cart_checkout_login_is_required' ) && jluxe_cart_checkout_login_is_required() ? wc_get_checkout_url() : add_query_arg( 'step', 'address', wc_get_checkout_url() ) ); ?>" data-jluxe-checkout-navigation-target="checkout" class="checkout-button button alt wc-forward jluxe-checkout-action-button jluxe-checkout-action-button--primary"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'cart_checkout_button', 'ادامه — ورود آدرس' ) ); ?></a>

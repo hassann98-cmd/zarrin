@@ -13,7 +13,7 @@ test('out-of-stock visibility settings are opt-in, versioned, and connected to s
   const card = read('woocommerce/content-product.php');
   const js = read('assets/js/woocommerce.js');
 
-  assert.match(settings, /const JLUXE_SETTINGS_VERSION = 34;/);
+  assert.match(settings, /const JLUXE_SETTINGS_VERSION = 35;/);
   assert.match(settings, /'hide_out_of_stock_price'\s*=> false/);
   assert.match(settings, /'hide_out_of_stock_variations'\s*=> false/);
   assert.match(settings, /32 => 'jluxe_migrate_settings_v32'/);
@@ -144,9 +144,9 @@ test('current release retains variation safety, product UI, and aligned metadata
     assert.match(source, /scrollIntoView\( \{ behavior: 'smooth'/);
     assert.match(source, /is-open \.cp3-descfade\{position:static;height:auto;margin-top:16px;background:none;padding:0/);
   }
-  assert.equal(pkg.version, '1.8.176');
-  assert.equal(lock.version, '1.8.176');
-  assert.equal(lock.packages[''].version, '1.8.176');
+  assert.equal(pkg.version, '1.8.177');
+  assert.equal(lock.version, '1.8.177');
+  assert.equal(lock.packages[''].version, '1.8.177');
 });
 
 test('1.8.84 product description images keep their HTML medium width', () => {

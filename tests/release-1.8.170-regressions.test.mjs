@@ -60,15 +60,15 @@ test("hover thumbnails are inserted before product swatches and variation attrib
   assert.match(swatches, /get_variation_attributes\(\)/);
 });
 
-test("tiny sale percentages never render a zero-percent badge and release metadata is 1.8.176", () => {
+test("tiny sale percentages never render a zero-percent badge and release metadata is 1.8.177", () => {
   assert.match(productSingle, /'percent' => \$discount \? max\( 1, \(int\) round\(/);
   assert.match(read("../woocommerce/content-product.php"), /\$has_discount && \$discount_pct > 0 && \$jluxe_show_sale/);
   assert.match(homepage, /\$has_discount && \$discount_pct > 0/);
   const pkg = JSON.parse(read("../package.json"));
   const lock = JSON.parse(read("../package-lock.json"));
-  assert.equal(pkg.version, "1.8.176");
+  assert.equal(pkg.version, "1.8.177");
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[""].version, pkg.version);
-  assert.match(read("../style.css"), /^Version: 1\.8\.176/m);
-  assert.match(read("../README.md"), /نسخهٔ فعلی \*\*1\.8\.176\*\*/);
+  assert.match(read("../style.css"), /^Version: 1\.8\.177/m);
+  assert.match(read("../README.md"), /نسخهٔ فعلی \*\*1\.8\.177\*\*/);
 });
