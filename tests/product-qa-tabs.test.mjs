@@ -58,3 +58,17 @@ test('R174 activating or observing a CP3 section scrolls only the tab strip hori
   }
   assert.match(productCss, /body\.single-product:not\(\.jluxe-design-neumorphism\) \.jluxe-product-reference \.cp3-tab\.is-active[\s\S]*?border: 1px solid hsl\(var\(--foreground\)\) !important/);
 });
+
+test('R174 FAQ panels have purge-resistant open/closed grid tracks and reduced-motion support in source and built CSS', () => {
+  assert.match(productCss, /\.jluxe-product-faq-list \.jluxe-faq-panel\s*\{[^}]*display:\s*grid;[^}]*grid-template-rows:\s*0fr;[^}]*transition:\s*grid-template-rows 0\.3s ease-out;/s);
+  assert.match(productCss, /\.jluxe-product-faq-list \.jluxe-faq-panel\[aria-hidden="false"\],[\s\S]*?\.jluxe-product-faq-list \.jluxe-faq-panel\.grid-rows-\\\[1fr\\\]\s*\{[^}]*grid-template-rows:\s*1fr;/);
+  assert.match(productCss, /\.jluxe-product-faq-list \.jluxe-faq-panel > div\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;/s);
+  assert.match(productCss, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.jluxe-product-faq-list \.jluxe-faq-panel \{ transition: none; \}/);
+
+  const manifest = JSON.parse(read('assets/compiled/manifest.json'));
+  const entry = manifest['src/styles/route-product.css'];
+  assert.ok(entry?.file, 'the product-route stylesheet has a Vite manifest entry');
+  const compiled = read(`assets/compiled/${entry.file}`);
+  assert.match(compiled, /grid-template-rows:1fr/);
+  assert.match(compiled, /aria-hidden=false/);
+});

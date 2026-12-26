@@ -582,7 +582,7 @@ function jluxe_enqueue_img_skeleton(): void {
 		JLUXE_THEME_URI . '/assets/js/img-skeleton.js',
 		array(),
 		file_exists( $path ) ? (string) filemtime( $path ) : null,
-		true // فوتر عمداً — حالتِ «شیمر» پیش‌فرضِ خودِ CSS (img:not(.jluxe-img-loaded)) بدونِ نیاز به هیچ کلاسی از JS از همون اول برقراره؛ کارِ این اسکریپت فقط حذفِ شیمر بعدِ لودِ واقعیه، پس نیازی به بلاک‌کردنِ رندرِ صفحه در <head> نیست.
+		array( 'in_footer' => true, 'strategy' => 'defer' ) // فوتر عمداً — حالتِ «شیمر» پیش‌فرضِ خودِ CSS (img:not(.jluxe-img-loaded)) بدونِ نیاز به هیچ کلاسی از JS از همون اول برقراره؛ کارِ این اسکریپت فقط حذفِ شیمر بعدِ لودِ واقعیه، پس نیازی به بلاک‌کردنِ رندرِ صفحه در <head> نیست.
 	);
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_img_skeleton' );
@@ -741,6 +741,10 @@ function jluxe_defer_woocommerce_styles( $tag, $handle ) {
 		'woocommerce-layout-rtl',
 		'woocommerce-smallscreen-rtl',
 		'wc-blocks-style-rtl',
+		'jluxe-page-motion',
+		'jluxe-pending-order-notice',
+		'jluxe-ai-assistant-enhance',
+		'rank-math',
 	);
 	if ( ! in_array( $handle, $deferred_handles, true ) ) {
 		return $tag;

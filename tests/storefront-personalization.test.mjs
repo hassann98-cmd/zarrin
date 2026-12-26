@@ -281,7 +281,14 @@ test("PHP renders privacy-scoped wishlist routes, exact recent headings, opt-in 
   assert.match(php, /aria-keyshortcuts="ArrowLeft ArrowRight Home End"/);
   assert.match(php, /data-jluxe-recent-nav/);
   assert.match(php, /'ajaxUrl'\s*=>\s*admin_url\( 'admin-ajax\.php' \)/);
-  assert.match(stock, /name="nonce" value="<\?php echo esc_attr\( wp_create_nonce\( 'jluxe_stock_alert_signup' \) \); \?>/);
+  assert.match(stock, /jluxe_stock_alert_request_is_same_origin/);
+  assert.match(stock, /jluxe_stock_alert_rate_limit_ok\( 'ip', \$ip, 10, HOUR_IN_SECONDS \)/);
+  assert.match(stock, /add_action\( 'woocommerce_update_product', 'jluxe_stock_alert_on_product_updated', 40, 2 \)/);
+  assert.match(stock, /add_action\( 'woocommerce_update_product_variation', 'jluxe_stock_alert_on_product_updated', 40, 2 \)/);
+  assert.match(stock, /jluxe_stock_alert_reconcile/);
+  assert.match(stock, /stock-alert-auto:' \. \$row_id/);
+  assert.match(stock, /RetStatus/);
+  assert.doesNotMatch(stock, /name="nonce" value="<\?php echo esc_attr\( wp_create_nonce\( 'jluxe_stock_alert_signup'/);
   assert.match(stock, /این محصول فعلاً موجود نیست/);
   assert.match(stock, /وقتی موجود شد خبرم کن/);
   assert.match(stock, /name="phone" type="tel" inputmode="tel"/);

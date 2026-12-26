@@ -761,7 +761,7 @@ function jluxe_render_homepage_section_content( array $section ): void {
 function jluxe_enqueue_builder_animations(): void {
  $landing_page = function_exists( 'jluxe_is_visual_builder_landing_page' ) && jluxe_is_visual_builder_landing_page();
  if ( ! is_front_page() && ! $landing_page ) { return; }
- wp_enqueue_script( 'jluxe-builder-animations', JLUXE_THEME_URI . '/assets/js/builder-animations.js', array(), (string) filemtime( JLUXE_THEME_DIR . '/assets/js/builder-animations.js' ), true );
+ wp_enqueue_script( 'jluxe-builder-animations', JLUXE_THEME_URI . '/assets/js/builder-animations.js', array(), (string) filemtime( JLUXE_THEME_DIR . '/assets/js/builder-animations.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
 }
 
 require_once __DIR__ . '/homepage/homepage-backup.php';

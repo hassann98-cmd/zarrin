@@ -15,7 +15,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLUXE_SETTINGS_OPTION = 'jluxe_theme_settings';
-const JLUXE_SETTINGS_VERSION = 33;
+const JLUXE_SETTINGS_VERSION = 34;
 
 /**
  * مهاجرت سبک: گزینه‌های اختصاصی پوسته لازم نیست در alloptions لود شوند.
@@ -2851,6 +2851,23 @@ function jluxe_migrate_settings_v33( array $settings ): array {
 	return $settings;
 }
 
+/** Replace only the two previous built-in city prompts; retain administrator-authored copy. */
+function jluxe_migrate_settings_v34( array $settings ): array {
+	if ( ! isset( $settings['cart_checkout']['copy'] ) || ! is_array( $settings['cart_checkout']['copy'] ) ) {
+		return $settings;
+	}
+	$legacy_defaults = array(
+		'checkout_city_prompt'      => 'ابتدا استان را انتخاب کنید',
+		'checkout_city_placeholder' => 'انتخاب شهرستان',
+	);
+	foreach ( $legacy_defaults as $key => $old_text ) {
+		if ( isset( $settings['cart_checkout']['copy'][ $key ] ) && $old_text === $settings['cart_checkout']['copy'][ $key ] ) {
+			$settings['cart_checkout']['copy'][ $key ] = 'انتخاب شهر';
+		}
+	}
+	return $settings;
+}
+
 function jluxe_migrate_settings_to_current_version( array $settings, int $stored_version ): array {
 	$migrations = array(
 		2 => 'jluxe_migrate_settings_v2',
@@ -2885,6 +2902,7 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
 		31 => 'jluxe_migrate_settings_v31',
 		32 => 'jluxe_migrate_settings_v32',
 		33 => 'jluxe_migrate_settings_v33',
+		34 => 'jluxe_migrate_settings_v34',
 	);
 	foreach ( $migrations as $target_version => $migration ) {
 		if ( $stored_version < $target_version ) {
@@ -3248,7 +3266,7 @@ function jluxe_get_logo_attachment_id(): int {
 /** Resolve logo variants to one shared uncropped responsive payload. */
 function jluxe_get_logo_image_data(): array {
 	$logo_id = jluxe_get_logo_attachment_id();
-	return $logo_id ? jluxe_get_responsive_attachment_image( $logo_id, 'jluxe-uncropped-320', '(max-width: 767px) 160px, 240px' ) : array( 'src' => '', 'srcset' => '', 'sizes' => '(max-width: 767px) 160px, 240px', 'width' => 0, 'height' => 0, 'mime_type' => '' );
+	return $logo_id ? jluxe_get_responsive_attachment_image( $logo_id, 'jluxe-uncropped-320', '(max-width: 767px) 80px, 128px' ) : array( 'src' => '', 'srcset' => '', 'sizes' => '(max-width: 767px) 80px, 128px', 'width' => 0, 'height' => 0, 'mime_type' => '' );
 }
 
 function jluxe_get_logo_url(): string {
@@ -3295,7 +3313,7 @@ function jluxe_get_mobile_logo_attachment_id(): int {
 
 function jluxe_get_mobile_logo_image_data(): array {
 	$logo_id = jluxe_get_mobile_logo_attachment_id();
-	return $logo_id ? jluxe_get_responsive_attachment_image( $logo_id, 'jluxe-uncropped-320', '(max-width: 767px) 160px, 240px' ) : array( 'src' => '', 'srcset' => '', 'sizes' => '(max-width: 767px) 160px, 240px', 'width' => 0, 'height' => 0, 'mime_type' => '' );
+	return $logo_id ? jluxe_get_responsive_attachment_image( $logo_id, 'jluxe-uncropped-320', '(max-width: 767px) 80px, 128px' ) : array( 'src' => '', 'srcset' => '', 'sizes' => '(max-width: 767px) 80px, 128px', 'width' => 0, 'height' => 0, 'mime_type' => '' );
 }
 
 function jluxe_get_mobile_logo_url(): string {
@@ -3346,6 +3364,18 @@ function jluxe_refresh_site_trust_badge_dimensions_cache( array $footer_settings
 	update_option( 'jluxe_site_trust_badge_dimensions', $cache, false );
 }
 
+// Persist refreshed dimensions whenever badge settings change, not just on a cold page view.
+add_action( 'update_option_jluxe_theme_settings', static function ( $old_settings, $new_settings ): void {
+	if ( ! is_array( $new_settings ) ) { return; }
+	$footer_settings = is_array( $new_settings['footer'] ?? null ) ? $new_settings['footer'] : array();
+	jluxe_refresh_site_trust_badge_dimensions_cache( $footer_settings );
+}, 10, 2 );
+add_action( 'add_option_jluxe_theme_settings', static function ( $option, $settings ): void {
+	if ( ! is_array( $settings ) ) { return; }
+	$footer_settings = is_array( $settings['footer'] ?? null ) ? $settings['footer'] : array();
+	jluxe_refresh_site_trust_badge_dimensions_cache( $footer_settings );
+}, 10, 2 );
+
 /**
  * قدیمی‌ترین/عمومی‌ترین HTML گواهی‌نامه‌ها اغلب بدون width/height ذخیره شده‌اند.
  * وقتی تصویر از کتابخانهٔ رسانهٔ وردپرس باشد، ابعاد ذاتی فایل را به <img> اضافه
@@ -3357,6 +3387,7 @@ function jluxe_add_site_trust_badge_image_dimensions( string $html ): string {
 		return $html;
 	}
 	static $primed = false;
+	static $runtime_dimensions = array();
 	$dimension_cache = get_option( 'jluxe_site_trust_badge_dimensions', false );
 	if ( false === $dimension_cache && ! $primed ) {
 		$primed   = true;
@@ -3364,29 +3395,51 @@ function jluxe_add_site_trust_badge_image_dimensions( string $html ): string {
 		jluxe_refresh_site_trust_badge_dimensions_cache( is_array( $settings['footer'] ?? null ) ? $settings['footer'] : array() );
 		$dimension_cache = get_option( 'jluxe_site_trust_badge_dimensions', array() );
 	}
-	$dimension_cache = is_array( $dimension_cache ) ? $dimension_cache : array();
+	$dimension_cache = is_array( $dimension_cache ) ? array_merge( $dimension_cache, $runtime_dimensions ) : $runtime_dimensions;
 
 	return (string) preg_replace_callback(
 		'#<img\b[^>]*>#i',
-		static function ( array $matches ) use ( $dimension_cache ): string {
+		static function ( array $matches ) use ( &$dimension_cache, &$runtime_dimensions ): string {
 			$tag = $matches[0];
-			if ( preg_match( '/\b(?:width|height)\s*=/i', $tag )
-				|| ! preg_match( '/\bsrc\s*=\s*(?:"([^"]+)"|\'([^\']+)\'|([^\s>]+))/i', $tag, $src_match ) ) {
-				return $tag;
+			$src = '';
+			if ( preg_match( '/\bsrc\s*=\s*(?:"([^"]+)"|\'([^\']+)\'|([^\s>]+))/i', $tag, $src_match ) ) {
+				$src = html_entity_decode( $src_match[1] ?: ( $src_match[2] ?: $src_match[3] ), ENT_QUOTES, 'UTF-8' );
 			}
-
-			$src = html_entity_decode( $src_match[1] ?: ( $src_match[2] ?: $src_match[3] ), ENT_QUOTES, 'UTF-8' );
-			$dimensions = $dimension_cache[ $src ] ?? array();
-			$width      = (int) ( $dimensions['width'] ?? 0 );
-			$height     = (int) ( $dimensions['height'] ?? 0 );
+			$dimensions = $src ? ( $dimension_cache[ $src ] ?? array() ) : array();
+			if ( $src && ( empty( $dimensions['width'] ) || empty( $dimensions['height'] ) ) && function_exists( 'attachment_url_to_postid' ) && function_exists( 'home_url' ) ) {
+				$src_host = strtolower( (string) ( wp_parse_url( $src, PHP_URL_HOST ) ?: '' ) );
+				$site_host = strtolower( (string) ( wp_parse_url( home_url( '/' ), PHP_URL_HOST ) ?: '' ) );
+				if ( '' !== $src_host && $src_host === $site_host ) {
+					$attachment_id = absint( attachment_url_to_postid( $src ) );
+					$metadata = $attachment_id && function_exists( 'wp_get_attachment_metadata' ) ? wp_get_attachment_metadata( $attachment_id ) : array();
+					$width = (int) ( $metadata['width'] ?? 0 );
+					$height = (int) ( $metadata['height'] ?? 0 );
+					if ( $width > 0 && $height > 0 ) {
+						$dimensions = array( 'width' => $width, 'height' => $height );
+						$dimension_cache[ $src ] = $dimensions;
+						$runtime_dimensions[ $src ] = $dimensions;
+					}
+				}
+			}
+			$width = (int) ( $dimensions['width'] ?? 0 );
+			$height = (int) ( $dimensions['height'] ?? 0 );
+			$has_width = preg_match( '/\bwidth\s*=\s*["\'](\d+)/i', $tag, $width_match );
+			$has_height = preg_match( '/\bheight\s*=\s*["\'](\d+)/i', $tag, $height_match );
 			if ( $width < 1 || $height < 1 ) {
-				return $tag;
+				$width = $has_width ? absint( $width_match[1] ) : ( $has_height ? absint( $height_match[1] ) : 150 );
+				$height = $has_height ? absint( $height_match[1] ) : ( $has_width ? absint( $width_match[1] ) : 150 );
 			}
 
+			$add = '';
+			if ( ! preg_match( '/\bloading\s*=/i', $tag ) ) { $add .= ' loading="lazy"'; }
+			if ( ! preg_match( '/\bdecoding\s*=/i', $tag ) ) { $add .= ' decoding="async"'; }
+			if ( ! $has_width ) { $add .= ' width="' . $width . '"'; }
+			if ( ! $has_height ) { $add .= ' height="' . $height . '"'; }
+			if ( '' === $add ) { return $tag; }
 			$clean = rtrim( $tag );
 			$self_closing = 2 <= strlen( $clean ) && '/>' === substr( $clean, -2 );
 			$clean = substr( $clean, 0, $self_closing ? -2 : -1 );
-			return $clean . ' width="' . $width . '" height="' . $height . '"' . ( $self_closing ? ' />' : '>' );
+			return $clean . $add . ( $self_closing ? ' />' : '>' );
 		},
 		$html
 	);

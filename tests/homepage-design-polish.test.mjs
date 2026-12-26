@@ -6,6 +6,7 @@ import { JSDOM } from "jsdom";
 
 const php = await Promise.resolve(readHomepageSource());
 const sanitizer = await readFile(new URL("../inc/theme-settings-sanitize.php", import.meta.url), "utf8");
+const productSingle = await readFile(new URL("../inc/woocommerce/product-single.php", import.meta.url), "utf8");
 const js = await readFile(new URL("../assets/js/homepage.js", import.meta.url), "utf8");
 const routeHomeCss = await readFile(new URL("../src/styles/route-home.css", import.meta.url), "utf8");
 
@@ -47,8 +48,13 @@ test("recommended cards show the average rating and variable-product sale discou
   const renderer = php.slice(start, end);
   assert.match(renderer, /\$product->get_average_rating\(\)/);
   assert.match(renderer, /if \( \$average_rating > 0 \)/);
-  assert.match(renderer, /get_variation_prices\( true \)/);
-  assert.match(renderer, /\$discount_pct = max\( \$discount_pct/);
+  assert.match(renderer, /jluxe_product_card_price_data\( \$product \)/);
+  const priceHelperStart = productSingle.indexOf("function jluxe_product_card_price_data");
+  const priceHelperEnd = productSingle.indexOf("function jluxe_product_color_swatch_options", priceHelperStart);
+  const priceHelper = productSingle.slice(priceHelperStart, priceHelperEnd);
+  assert.match(priceHelper, /get_variation_prices\( true \)/);
+  assert.match(priceHelper, /regular_prices\[ \$variation_id \]/);
+  assert.match(renderer, /\$discount_pct = \(int\) \( \$price_data\['percent'\]/);
   assert.doesNotMatch(renderer, /\$review_count/);
 });
 

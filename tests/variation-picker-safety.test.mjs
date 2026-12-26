@@ -13,6 +13,11 @@ async function setup(t, overflow = '') {
   const dom = new JSDOM('<button data-jluxe-quick-variant="700">Choose</button>', { url: 'https://shop.test/product/main', runScripts: 'outside-only', pretendToBeVisual: true });
   t.after(() => dom.window.close());
   const w = dom.window;
+  const variationJq = () => ({ on() { return this; }, wc_variation_form() { return this; } });
+  variationJq.fn = { wc_variation_form() {} };
+  w.jQuery = variationJq;
+  w.jluxeBindPriceBox = () => {};
+  w.jluxeBindQtyAvailability = () => {};
   w.JLuxeThemeSettings = { cart: { ajaxUrl: '/ajax', nonce: 'ok' } };
   w.eval(read('../assets/js/storefront-utils.js'));
   let adds = 0;

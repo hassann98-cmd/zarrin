@@ -361,6 +361,7 @@ function jluxe_render_announcement_bar(): void {
 	$ticker_logo_markup    = $ticker_logo_enabled ? jluxe_announcement_ticker_logo_markup( $ticker_logo_id, $ticker_logo_frame ) : '';
 	$ticker_logo_class     = 'jluxe-announcement-bar__ticker-logo' . ( $ticker_logo_frame ? ' jluxe-announcement-bar__ticker-logo--framed' : ' jluxe-announcement-bar__ticker-logo--plain' );
 	?>
+	<style id="jluxe-announcement-initial-height">:root{--jluxe-announcement-height:<?php echo $is_sticky ? (int) $desktop_height_px : 0; ?>px}@media(max-width:767.98px){:root{--jluxe-announcement-height:<?php echo $is_sticky ? 44 : 0; ?>px}}</style>
 	<div
 		id="jluxe-announcement-bar"
 		class="jluxe-announcement-bar jluxe-announcement-bar--<?php echo esc_attr( $content['mode'] ); ?><?php echo $is_sticky ? ' jluxe-announcement-bar--sticky' : ''; ?><?php echo $is_store_closure ? ' jluxe-announcement-bar--store-closure' : ''; ?>"
@@ -451,30 +452,47 @@ function jluxe_render_announcement_bar(): void {
 			} catch (error) {}
 		}
 		var root = document.documentElement;
-		var cachedHeight = null;
-		var updateHeight = function () {
-			var height = bar.hidden ? 0 : Math.max(0, Math.round(bar.getBoundingClientRect().height));
-			if (cachedHeight !== height) {
-				root.style.setProperty('--jluxe-announcement-height', height + 'px');
-				cachedHeight = height;
+		var isSticky = bar.getAttribute('data-sticky') === '1';
+		if (isSticky) {
+			var cachedHeight = null;
+			var commitHeight = function (measuredHeight) {
+				var height = bar.hidden ? 0 : Math.max(0, Math.round(Number(measuredHeight) || 0));
+				if (cachedHeight !== height) {
+					root.style.setProperty('--jluxe-announcement-height', height + 'px');
+					cachedHeight = height;
+				}
+			};
+			var updateHeight = function () {
+				if (bar.hidden) { commitHeight(0); return; }
+				commitHeight(bar.getBoundingClientRect().height);
+			};
+			var scheduleHeight = function () {
+				var requestFrame = window.requestAnimationFrame || function (callback) { return window.setTimeout(callback, 16); };
+				requestFrame(updateHeight);
+			};
+			scheduleHeight();
+			window.addEventListener('resize', scheduleHeight, { passive: true });
+			if ('ResizeObserver' in window) {
+				var resizeObserver = new ResizeObserver(function (entries) {
+					var entry = entries && entries[0];
+					if (!entry) { return; }
+					var box = entry.borderBoxSize;
+					var borderHeight = Array.isArray(box) ? box[0].blockSize : box && box.blockSize;
+					commitHeight( typeof borderHeight === 'number' ? borderHeight : entry.contentRect.height );
+				});
+				resizeObserver.observe(bar);
+				bar._jluxeAnnouncementResizeObserver = resizeObserver;
 			}
-		};
-		updateHeight();
-		window.addEventListener('resize', updateHeight, { passive: true });
-		if ('ResizeObserver' in window) {
-			var resizeObserver = new ResizeObserver(updateHeight);
-			resizeObserver.observe(bar);
-			bar._jluxeAnnouncementResizeObserver = resizeObserver;
+			bar.querySelectorAll('img').forEach(function (image) {
+				image.addEventListener('load', scheduleHeight);
+			});
+			if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleHeight);
 		}
-		bar.querySelectorAll('img').forEach(function (image) {
-			image.addEventListener('load', updateHeight);
-		});
-		if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateHeight);
 		var dismissButton = bar.querySelector('[data-jluxe-announcement-dismiss]');
 		if (dismissButton) {
 			dismissButton.addEventListener('click', function () {
 				bar.hidden = true;
-				updateHeight();
+				if (isSticky) { root.style.setProperty('--jluxe-announcement-height', '0px'); }
 				try { window.sessionStorage.setItem(storageKey, '1'); } catch (error) {}
 			});
 		}

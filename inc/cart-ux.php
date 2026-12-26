@@ -581,23 +581,25 @@ function jluxe_ajax_cart(): void {
 	} elseif ( 'get' !== $op ) {
 		jluxe_cart_error( 'عملیات معتبر نیست.' );
 	}
-	wc_clear_notices();
+	$cart_page_request = '1' === jluxe_cart_post_string( 'cart_page' );
+	$cart_page_coupon_operation = $cart_page_request && in_array( $op, array( 'apply_coupon', 'remove_coupon' ), true );
+	if ( ! $cart_page_coupon_operation ) {
+		wc_clear_notices();
+	}
 	// Recalculate after writes unless WooCommerce/set_quantity already did it.
 	if ( ! $cart_totals_are_current ) {
 		$cart->calculate_totals();
 	}
-	$cart_page_request = '1' === jluxe_cart_post_string( 'cart_page' );
-	$cart_page_coupon_operation = $cart_page_request && in_array( $op, array( 'apply_coupon', 'remove_coupon' ), true );
 	$coupon_notices_html = '';
 	if ( $cart_page_coupon_operation && function_exists( 'wc_print_notices' ) ) {
-		$coupon_notices_html = (string) wc_print_notices( true );
+		$coupon_notices_html = trim( (string) wc_print_notices( true ) );
 	} else {
 		wc_clear_notices();
 	}
 	$snapshot = jluxe_cart_snapshot();
 	if ( $cart_page_request && in_array( $op, array( 'remove', 'update_qty', 'gift_wrap', 'apply_coupon', 'remove_coupon' ), true ) ) {
 		$snapshot['cartPage'] = jluxe_cart_page_ajax_fragment();
-		if ( $cart_page_coupon_operation ) {
+		if ( $cart_page_coupon_operation && '' !== $coupon_notices_html ) {
 			$snapshot['cartPage']['noticesHtml'] = $coupon_notices_html;
 		}
 	}

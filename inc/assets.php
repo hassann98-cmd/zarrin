@@ -62,7 +62,7 @@ function jluxe_default_asset_plan( string $context ): array {
 		'cart_fragments'   => function_exists( 'jluxe_get_setting' )
 			? (bool) jluxe_get_setting( 'cart_checkout.cart_fragments_compatibility', false )
 			: false, // opt-in for plugins that integrate with WooCommerce fragments.
-		'jquery_migrate'   => ! $is_lean && ! in_array( $context, array( 'cart', 'checkout' ), true ),
+		'jquery_migrate'   => false, // The legacy shim is off by default everywhere; extensions can opt back in through jluxe_asset_plan.
 	);
 }
 
@@ -105,8 +105,12 @@ function jluxe_apply_asset_plan(): void {
 		$dequeue_scripts( array( 'jluxe-woocommerce', 'jluxe-woocommerce-product', 'jluxe-woocommerce-cart-checkout', 'wc-add-to-cart-variation' ) );
 	}
 
-	if ( in_array( $plan['context'] ?? '', array( 'cart', 'checkout' ), true ) ) {
+	if ( 'product' !== ( $plan['context'] ?? '' ) ) {
+		// Quick-variant modal loads its dependencies only when opened; only a single-product form needs them up front.
 		$dequeue_scripts( array( 'wc-add-to-cart-variation' ) );
+	}
+	if ( ! in_array( $plan['context'] ?? '', array( 'cart', 'checkout' ), true ) ) {
+		$dequeue_styles( array( 'partial-payment-blocks-integration' ) );
 	}
 
 	if ( empty( $plan['cart_fragments'] ) ) {

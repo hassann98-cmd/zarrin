@@ -21,7 +21,7 @@ body.jluxe-design-neumorphism input[type="button"] {
 body.jluxe-design-neumorphism :is(button, .button, .wp-element-button, [role="button"]):active,
 body.jluxe-design-neumorphism input[type="submit"]:active,
 body.jluxe-design-neumorphism input[type="button"]:active { box-shadow: var(--neu-inset); }
-body.jluxe-design-neumorphism :is(.button, .wp-element-button, .single_add_to_cart_button, .checkout-button, .jluxe-product-card-cta, .jluxe-checkout-action-button--primary, #place_order, button[name="save_address"]) {
+body.jluxe-design-neumorphism :is(.button, .wp-element-button, .single_add_to_cart_button, .checkout-button, .jluxe-checkout-action-button--primary, #place_order, button[name="save_address"]) {
   border-color: var(--neu-border-subtle);
   border-radius: 14px;
   background: var(--neu-accent-gradient);
@@ -606,46 +606,6 @@ body.jluxe-design-neumorphism .single-product .summary .price,
 body.jluxe-design-neumorphism .single-product .summary .price .amount { color: var(--neu-accent-dark); }
 body.jluxe-design-neumorphism .jluxe-product-card-old-price,
 body.jluxe-design-neumorphism .single-product .summary .price del { color: var(--neu-muted-ink); }
-/* The available add-to-cart action stays unmistakable against both cool surfaces. */
-body.jluxe-design-neumorphism .jluxe-product-card .jluxe-product-card-cta.is-available,
-body.jluxe-design-neumorphism .jluxe-home-section li.product .jluxe-product-card-cta.is-available {
-  border-color: var(--neu-border-subtle);
-  background: var(--neu-accent-gradient);
-  color: #FFFFFF;
-  box-shadow: 3px 3px 8px hsl(var(--primary) / .2), -3px -3px 8px var(--neu-highlight);
-}
-body.jluxe-design-neumorphism .jluxe-product-card-sale-badge,
-body.jluxe-design-neumorphism .woocommerce span.onsale {
-  border: 1px solid var(--neu-border-subtle);
-  border-radius: 999px;
-  background: var(--neu-accent-gradient);
-  color: #fff;
-  box-shadow: 3px 3px 8px hsl(var(--primary) / .18), -2px -2px 6px var(--neu-highlight);
-}
-body.jluxe-design-neumorphism .jluxe-product-card-cta {
-  border: 1px solid var(--neu-border-subtle);
-  border-radius: 14px;
-  background: var(--neu-accent-gradient);
-  color: #fff;
-  box-shadow: 4px 4px 10px hsl(var(--primary) / .22), -3px -3px 8px var(--neu-highlight);
-  transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease;
-}
-body.jluxe-design-neumorphism .jluxe-product-card-cta.is-available:is(.loading,.added,.jluxe-btn-added) {
-  background: var(--neu-accent-gradient-hover);
-  color: #fff;
-}
-body.jluxe-design-neumorphism .jluxe-product-card-cta.is-available:active:not(:disabled) {
-  box-shadow: var(--neu-inset);
-  transform: translateY(1px);
-}
-@media (hover: hover) and (pointer: fine) {
-  body.jluxe-design-neumorphism .jluxe-product-card-cta.is-available:hover:not(:disabled) {
-    background: var(--neu-accent-gradient-hover);
-    color: #fff;
-    box-shadow: 3px 3px 8px hsl(var(--primary) / .22), -3px -3px 8px var(--neu-highlight);
-    transform: translateY(-1px);
-  }
-}
 body.jluxe-design-neumorphism .single-product .woocommerce-product-gallery,
 body.jluxe-design-neumorphism .single-product .summary,
 body.jluxe-design-neumorphism .woocommerce-tabs,
@@ -829,7 +789,7 @@ body.jluxe-design-neumorphism .woocommerce-error { border-radius: 14px; }
 
 /* Interaction states: hover lifts gently; only a real press gets the inset shadow. */
 @media (hover: hover) and (pointer: fine) {
-  body.jluxe-design-neumorphism :is(.button, .wp-element-button, .single_add_to_cart_button, .checkout-button, .jluxe-product-card-cta, .jluxe-checkout-action-button--primary, #place_order, button[name="save_address"]):hover:not(:disabled) {
+  body.jluxe-design-neumorphism :is(.button, .wp-element-button, .single_add_to_cart_button, .checkout-button, .jluxe-checkout-action-button--primary, #place_order, button[name="save_address"]):hover:not(:disabled) {
     background: var(--neu-accent-gradient-hover);
     color: #fff;
     box-shadow: 3px 3px 8px hsl(var(--primary) / .22), -3px -3px 8px var(--neu-highlight);
@@ -843,14 +803,14 @@ body.jluxe-design-neumorphism .woocommerce-error { border-radius: 14px; }
     transform: translateY(-1px);
   }
 }
-body.jluxe-design-neumorphism :is(.button, .wp-element-button, .single_add_to_cart_button, .checkout-button, .jluxe-product-card-cta, .jluxe-checkout-action-button--primary, #place_order, button[name="save_address"]):active:not(:disabled),
+body.jluxe-design-neumorphism :is(.button, .wp-element-button, .single_add_to_cart_button, .checkout-button, .jluxe-checkout-action-button--primary, #place_order, button[name="save_address"]):active:not(:disabled),
 body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-checkout-action-button--primary, #place_order):active:not(:disabled),
 body.jluxe-design-neumorphism.woocommerce-cart .jluxe-cart-actions .jluxe-checkout-action-button--primary:active:not(:disabled) {
   box-shadow: var(--neu-inset);
   transform: translateY(1px);
 }
 @media (hover: hover) and (pointer: fine) {
-  body.jluxe-design-neumorphism :is(.button, .wp-element-button, .single_add_to_cart_button, .checkout-button, .jluxe-product-card-cta, .jluxe-checkout-action-button--primary, #place_order, button[name="save_address"]):hover:active:not(:disabled),
+  body.jluxe-design-neumorphism :is(.button, .wp-element-button, .single_add_to_cart_button, .checkout-button, .jluxe-checkout-action-button--primary, #place_order, button[name="save_address"]):hover:active:not(:disabled),
   body.jluxe-design-neumorphism .jluxe-product-card-cta.is-available:hover:active:not(:disabled),
   body.jluxe-design-neumorphism.woocommerce-checkout :is(.jluxe-checkout-action-button--primary, #place_order):hover:active:not(:disabled),
   body.jluxe-design-neumorphism.woocommerce-cart .jluxe-cart-actions .jluxe-checkout-action-button--primary:hover:active:not(:disabled) {
@@ -1159,3 +1119,14 @@ html.dark body.jluxe-design-neumorphism {
 
 body.jluxe-design-neumorphism .jluxe-qty{border:1px solid var(--neu-border-subtle)!important;background:var(--neu-surface)!important;box-shadow:var(--neu-inset)}
 body.jluxe-design-neumorphism .jluxe-simple-qty-row{background:var(--neu-surface)!important}
+
+/* R170: explicit card-action states in neumorphism; unavailable actions never inherit hover accents. */
+body.jluxe-design-neumorphism .jluxe-product-card-footer,
+body.jluxe-design-neumorphism .jluxe-recent-card__footer { flex-direction: row-reverse; justify-content: space-between; }
+body.jluxe-design-neumorphism :is(.jluxe-product-card .jluxe-product-card-cta.is-available,.jluxe-home-section li.product .jluxe-product-card-cta.is-available) { border: 1px solid hsl(var(--border)); background-color: hsl(var(--surface)); color: hsl(var(--foreground)); box-shadow: 0 1px 2px rgba(15,23,42,.05); }
+body.jluxe-design-neumorphism :is(.jluxe-product-card .jluxe-product-card-cta.is-available,.jluxe-home-section li.product .jluxe-product-card-cta.is-available):is(:hover,:focus-visible,:active,.loading,.added) { border-color: hsl(var(--foreground)); background-color: hsl(var(--foreground)); color: hsl(var(--surface)); box-shadow: 0 6px 14px -4px rgba(15,23,42,.22); }
+body.jluxe-design-neumorphism :is(.jluxe-product-card .jluxe-product-card-cta.is-available.jluxe-btn-added,.jluxe-home-section li.product .jluxe-product-card-cta.is-available.jluxe-btn-added) { border-color: #16803c!important; background-color: #16803c!important; color: #fff!important; }
+body.jluxe-design-neumorphism :is(.jluxe-product-card .jluxe-product-card-cta.is-available.jluxe-btn-added,.jluxe-home-section li.product .jluxe-product-card-cta.is-available.jluxe-btn-added) .jluxe-product-card-cta-icon { color: #fff!important; stroke: #fff!important; }
+body.jluxe-design-neumorphism :is(.jluxe-product-card .jluxe-product-card-cta.is-unavailable,.jluxe-home-section li.product .jluxe-product-card-cta.is-unavailable),
+body.jluxe-design-neumorphism :is(.jluxe-product-card .jluxe-product-card-cta.is-unavailable,.jluxe-home-section li.product .jluxe-product-card-cta.is-unavailable):is(:hover,:focus-visible,:active,.loading,.added,.jluxe-btn-added) { border: 1px solid transparent; background-color: hsl(var(--muted)); color: hsl(var(--muted-foreground)); box-shadow: none; opacity: .6; }
+body.jluxe-design-neumorphism :is(.jluxe-product-card-sale-badge,.jluxe-recommended-card-discount-badge,.jluxe-cd-badge,.woocommerce span.onsale) { background: #292929; color: #fff; box-shadow: none; }

@@ -342,6 +342,7 @@
       let sel = list[0].id;
       const ov = openSheet('<div class="dsn-sh-h"><span>' + esc(T.gw_title) + '</span><button class="dsn-x" type="button">×</button></div>' +
         list.map((g, i) => '<div class="dsn-gw' + (i ? '' : ' is-on') + '" data-g="' + esc(g.id) + '"><span class="dsn-box"></span><span style="flex:1"><b>' + esc(g.title) + '</b>' + (g.desc ? '<br><small>' + esc(g.desc) + '</small>' : '') + '</span>' + g.icon + '</div>').join('') +
+        (C.termsRequired ? '<label class="dsn-terms"><input type="checkbox" class="js-terms"><span>با <a href="' + esc(C.termsUrl || '#') + '" target="_blank" rel="noopener">قوانین و مقررات</a> موافقم</span></label>' : '') +
         '<div class="dsn-err"></div><button type="button" class="dsn-btn js-go">' + esc(T.gw_confirm) + '</button>');
       ov.addEventListener('click', e => {
         const g = e.target.closest('.dsn-gw'); if (!g) return;
@@ -349,8 +350,10 @@
       });
       ov.querySelector('.js-go').onclick = function () {
         if (pv) return;
+        const terms = ov.querySelector('.js-terms');
+        if (terms && !terms.checked) { ov.querySelector('.dsn-err').textContent = 'برای ادامه، پذیرش قوانین و مقررات الزامی است.'; return; }
         this.disabled = true; this.textContent = 'در حال اتصال به درگاه...';
-        ajax('pay', { gateway: sel, shipping_method: S.shippingMethod || '' }).then(p => {
+        ajax('pay', { gateway: sel, shipping_method: S.shippingMethod || '', terms_accepted: terms && terms.checked ? '1' : '' }).then(p => {
           if (p.success && p.data.redirect) return (window.location.href = p.data.redirect);
           this.disabled = false; this.textContent = T.gw_confirm;
           ov.querySelector('.dsn-err').textContent = (p.data && p.data.message) || 'خطا در پرداخت';

@@ -93,6 +93,7 @@ function wp_kses_allowed_html($c=''){return array();}
 function esc_url_raw($s){return $s;}
 function esc_url($s){return $s;}
 function esc_attr($s){return htmlspecialchars((string)$s,ENT_QUOTES);}
+function esc_attr__($s,...$args){return esc_attr($s);}
 function wp_http_validate_url($s){return filter_var($s,FILTER_VALIDATE_URL);}
 function wp_json_encode($v,...$a){return json_encode($v,...$a);}
 function wp_parse_url($v,$c=-1){return parse_url($v,$c);}
@@ -316,7 +317,7 @@ function post_password_required($id=0){return (bool)get_post_field('post_passwor
 function sanitize_title($value){return (string)$value;}
 function wc_clean($value){return sanitize_text_field($value);}
 function wc_stock_amount($value){return (int)$value;}
-function wc_get_product($id=0){return $GLOBALS['products'][$id]??false;}
+function wc_get_product($id=0){$GLOBALS['stock_alert_product_loads']=($GLOBALS['stock_alert_product_loads']??0)+1;return $GLOBALS['products'][$id]??false;}
 // R84 — توابعِ ووکامرس که هنگامِ رندرِ واقعیِ قالبِ کارت لازم می‌شوند.
 function wc_product_class($class='',$product=null,$echo=true){$css=trim('product '.$class);if($echo){echo ' class="'.htmlspecialchars($css,ENT_QUOTES).'"';}return $css;}
 function wc_get_loop_prop($prop,$default=''){return $GLOBALS['loop_props'][$prop]??$default;}
@@ -607,7 +608,7 @@ class FakeCart {
  function get_discount_total(){return 0;}
 }
 class FakeWpdb {
- public $options='wp_options';public $posts='wp_posts';public $comments='wp_comments';public $postmeta='wp_postmeta';public $term_relationships='wp_term_relationships';public $term_taxonomy='wp_term_taxonomy';public $terms='wp_terms';public $wc_product_meta_lookup='wp_wc_product_meta_lookup';public $prefix='wp_';
+ public $options='wp_options';public $posts='wp_posts';public $comments='wp_comments';public $postmeta='wp_postmeta';public $term_relationships='wp_term_relationships';public $term_taxonomy='wp_term_taxonomy';public $terms='wp_terms';public $wc_product_meta_lookup='wp_wc_product_meta_lookup';public $prefix='wp_';public $insert_id=0;
  function prepare($sql,...$args){return serialize([$sql,$args]);}
  function get_charset_collate(){return '';}
  function get_var($prepared){
@@ -616,6 +617,7 @@ class FakeWpdb {
   if(strpos($sql,'SELECT COUNT(*) FROM wp_posts p WHERE p.post_type = %s AND p.post_status = %s AND EXISTS (SELECT 1 FROM wp_postmeta stock')===0){$GLOBALS['llms_active_stock_sql']=$sql;return (int)($GLOBALS['llms_active_stock_count']??0);}
   if(strpos($sql,'SHOW TABLES LIKE')===0)return !empty($GLOBALS['llms_lookup_table_exists'])?(string)($args[0]??''):null;
   if(strpos($sql,'SELECT option_value')===0)return isset($GLOBALS['options'][$args[0]])?maybe_serialize($GLOBALS['options'][$args[0]]):null;
+  if(strpos($sql,'SELECT id FROM wp_jluxe_stock_alerts WHERE id = %d AND notification_sent_at IS NULL')===0){$row=$GLOBALS['stock_alert_rows'][(int)($args[0]??0)]??null;return $row&&null===$row['notification_sent_at']?(int)$args[0]:null;}
   if(strpos($sql,'SELECT id FROM wp_jluxe_stock_alerts')===0){
    if(!empty($GLOBALS['stock_alert_db_error']))return false;
    foreach($GLOBALS['stock_alert_rows']??[] as $row){if($row['product_id']===(int)$args[0]&&$row['variation_id']===(int)$args[1]&&$row['phone_hash']===$args[2])return $row['id'];}
@@ -632,9 +634,21 @@ class FakeWpdb {
   [$sql,$args]=unserialize($prepared);$key=$args[0];
   if(strpos($sql,'INSERT IGNORE')===0){if(array_key_exists($key,$GLOBALS['options']))return 0;$GLOBALS['options'][$key]=$args[1];return 1;}
   if(strpos($sql,'DELETE FROM')===0){if(isset($GLOBALS['options'][$key])&&maybe_serialize($GLOBALS['options'][$key])===$args[1]){unset($GLOBALS['options'][$key]);return 1;}return 0;}
+  if(strpos($sql,'UPDATE wp_jluxe_chat_sessions SET last_message_at = %s, last_activity = %s, unread = %d')===0){
+   $id=(int)end($args);if(!isset($GLOBALS['live_chat_sessions'][$id]))return 0;$row=&$GLOBALS['live_chat_sessions'][$id];$row['last_message_at']=$args[0];$row['last_activity']=$args[1];$row['unread']=(int)$args[2];if(false!==strpos($sql,'unread_admin = unread_admin + 1'))$row['unread_admin']=(int)($row['unread_admin']??0)+1;return 1;
+  }
+  if(strpos($sql,'UPDATE wp_jluxe_chat_sessions SET unread_admin = unread_admin + 1 WHERE id = %d')===0){$id=(int)($args[0]??0);if(!isset($GLOBALS['live_chat_sessions'][$id]))return 0;$GLOBALS['live_chat_sessions'][$id]['unread_admin']=(int)($GLOBALS['live_chat_sessions'][$id]['unread_admin']??0)+1;return 1;}
   throw new RuntimeException('Unexpected SQL write: '.$sql);
  }
  function insert($table,$data,$format=null){
+  if($table==='wp_jluxe_chat_sessions'){
+   $GLOBALS['live_chat_sessions']=$GLOBALS['live_chat_sessions']??[];$id=count($GLOBALS['live_chat_sessions'])+1;$this->insert_id=$id;
+   $GLOBALS['live_chat_sessions'][$id]=array_merge(array('id'=>$id,'mode'=>'ai','customer_name'=>'','phone'=>'','page_url'=>'','page_title'=>'','unread'=>0,'unread_admin'=>0,'pinned'=>0,'last_customer_seen_at'=>null,'last_message_at'=>'','last_activity'=>'','created_at'=>''),$data);return 1;
+  }
+  if($table==='wp_jluxe_chat_messages'){
+   $GLOBALS['live_chat_messages']=$GLOBALS['live_chat_messages']??[];$id=count($GLOBALS['live_chat_messages'])+1;$this->insert_id=$id;
+   $GLOBALS['live_chat_messages'][$id]=array_merge(array('id'=>$id),$data);return 1;
+  }
   if($table!=='wp_jluxe_stock_alerts')return false;
   foreach($GLOBALS['stock_alert_rows']??[] as $row){if($row['product_id']===$data['product_id']&&$row['variation_id']===$data['variation_id']&&$row['phone_hash']===$data['phone_hash'])return false;}
   $id=count($GLOBALS['stock_alert_rows']??[])+1;$GLOBALS['stock_alert_rows'][$id]=array_merge(['id'=>$id],$data);return 1;
@@ -644,10 +658,20 @@ class FakeWpdb {
   if(strpos($sql,'SELECT l.product_id FROM wp_wc_product_meta_lookup')===0){$GLOBALS['llms_bestseller_sql']=$sql;return (array)($GLOBALS['llms_bestseller_ids']??[]);}
   throw new RuntimeException('Unexpected SQL column read: '.$sql);
  }
+ function get_row($prepared,$output=null){
+  [$sql,$args]=unserialize($prepared);
+  if(strpos($sql,'SELECT * FROM wp_jluxe_chat_sessions WHERE token_hash = %s')===0){foreach($GLOBALS['live_chat_sessions']??[] as $row){if(($row['token_hash']??'')===(string)($args[0]??''))return $row;}return null;}
+  if(strpos($sql,'SELECT * FROM wp_jluxe_chat_sessions WHERE id = %d')===0)return $GLOBALS['live_chat_sessions'][(int)($args[0]??0)]??null;
+  throw new RuntimeException('Unexpected SQL row read: '.$sql);
+ }
  function get_results($prepared,$output=null){
   if(isset($GLOBALS['jluxe_search_sql_handler'])&&is_callable($GLOBALS['jluxe_search_sql_handler']))return call_user_func($GLOBALS['jluxe_search_sql_handler'],$prepared,$output);
   [$sql,$args]=unserialize($prepared);
   if(strpos($sql,'SELECT option_name, option_value FROM wp_options')===0){$rows=[];foreach($GLOBALS['options']??[] as $name=>$value){if(strpos((string)$name,'jluxe_ai_q_')===0)$rows[]=['option_name'=>$name,'option_value'=>maybe_serialize($value)];}return array_slice($rows,0,500);}
+  if(strpos($sql,'SELECT id, product_id, variation_id, phone_cipher FROM wp_jluxe_stock_alerts WHERE notification_sent_at IS NULL ORDER BY id ASC LIMIT %d')===0 && 50===(int)($args[0]??0)){
+   if(!empty($GLOBALS['stock_alert_db_error']))return null;
+   $GLOBALS['stock_alert_reconcile_query']=$sql;$GLOBALS['stock_alert_reconcile_args']=$args;$rows=[];foreach($GLOBALS['stock_alert_rows']??[] as $row){if(null===$row['notification_sent_at']){$rows[]=['id'=>$row['id'],'product_id'=>$row['product_id'],'variation_id'=>$row['variation_id'],'phone_cipher'=>$row['phone_cipher']];if(count($rows)>=50)break;}}return $rows;
+  }
   if(strpos($sql,'SELECT id, phone_cipher FROM wp_jluxe_stock_alerts')===0){
    if(!empty($GLOBALS['stock_alert_db_error']))return null;
    $rows=[];foreach($GLOBALS['stock_alert_rows']??[] as $row){if($row['product_id']===(int)$args[0]&&$row['variation_id']===(int)$args[1]&&$row['notification_sent_at']===null){$rows[]=['id'=>$row['id'],'phone_cipher'=>$row['phone_cipher']];if(count($rows)>=100)break;}}
@@ -665,6 +689,7 @@ class FakeWpdb {
   throw new RuntimeException('Unexpected SQL result read: '.$sql);
  }
  function update($table,$data,$where,$format=null,$where_format=null){
+  if($table==='wp_jluxe_chat_sessions'){$id=(int)($where['id']??0);if(!isset($GLOBALS['live_chat_sessions'][$id]))return 0;$GLOBALS['live_chat_sessions'][$id]=array_merge($GLOBALS['live_chat_sessions'][$id],$data);return 1;}
   if($table!=='wp_jluxe_stock_alerts')return false;
   foreach($GLOBALS['stock_alert_rows']??[] as $id=>$row){
    if((int)$id===(int)($where['id']??0)&&(!array_key_exists('notification_sent_at',$where)||$row['notification_sent_at']===$where['notification_sent_at'])){$GLOBALS['stock_alert_rows'][$id]=array_merge($row,$data);return 1;}

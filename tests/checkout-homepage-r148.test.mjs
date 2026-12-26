@@ -64,7 +64,7 @@ test("R148 homepage cards, category showcase controls, and brand strip use reada
   assert.match(homeCatalog, /\.jluxe-category-grid-ref-arrow\{display:none!important\}\.jluxe-category-grid-ref-scroll\{padding-inline:12px!important\}/);
   assert.match(homeProducts, /mt-2 flex flex-col items-end gap-0\.5 text-foreground/);
   assert.match(homeProducts, /jluxe-recommended-card-meta mt-2 flex flex-wrap items-center justify-between gap-1/);
-  assert.match(homeProducts, /jluxe-recommended-card-price-row flex flex-wrap items-center justify-between gap-1/);
+  assert.match(homeProducts, /jluxe-recommended-card-price-row flex flex-col items-end gap-0\.5 text-foreground/);
   assert.match(wooUi, /\.jluxe-recommended-panels-scroller\s*\{\s*scroll-padding-inline: 12px;/);
   assert.match(wooUi, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex: 0 0 calc\(100% - 22px\);\s*width: calc\(100% - 22px\);/);
   assert.match(homeMedia, /padding-inline-end:14px;border-inline-end:1px solid hsl\(var\(--border\)\)/);

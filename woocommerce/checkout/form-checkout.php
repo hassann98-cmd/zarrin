@@ -32,6 +32,10 @@ jluxe_render_checkout_stepper( $jluxe_initial_step );
 
 				<section class="jluxe-checkout-step-panel" data-jluxe-step-panel="address" aria-labelledby="jluxe-step-title-address"<?php echo 'address' === $jluxe_initial_step ? '' : ' hidden'; ?>>
 					<h1 id="jluxe-step-title-address" class="jluxe-checkout-step-title" tabindex="-1"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'checkout_step_address', 'اطلاعات و آدرس' ) ); ?></h1>
+					<?php $jluxe_quick_login_url = function_exists( 'jluxe_checkout_quick_login_url' ) ? jluxe_checkout_quick_login_url() : ''; ?>
+					<?php if ( '' !== $jluxe_quick_login_url ) : ?>
+						<aside class="jluxe-checkout-quick-login" data-jluxe-checkout-quick-login role="note"><span>حساب کاربری دارید؟ با ورود، اطلاعات نشانی ذخیره‌شده‌تان سریع‌تر تکمیل می‌شود.</span><a href="<?php echo esc_url( $jluxe_quick_login_url ); ?>">ورود سریع</a></aside>
+					<?php endif; ?>
 					<?php if ( $checkout->get_checkout_fields() ) : ?>
 						<?php do_action( 'woocommerce_checkout_before_customer_details' ); ?>
 						<?php if ( function_exists( 'jluxe_render_address_selector' ) ) { jluxe_render_address_selector(); } ?>

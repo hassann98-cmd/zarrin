@@ -38,7 +38,7 @@ function extractDocumentedIife(markerText, endMarker) {
 
 const cityScript = extractDocumentedIife(
   " * Province→city sync for native WooCommerce selects.",
-  "/**\n * پیش‌نمایش عکس‌های دیگرِ محصول روی کارت",
+  "/** Build the optional product-card gallery only after a real desktop mouse enters the card. */",
 );
 const checkoutScript = extractDocumentedIife(
   " * One-page checkout: preserve the stable shipping/payment controls",
@@ -110,6 +110,24 @@ function bootCity({ state = "THR", initialCity = "", map = cityMap, copy = {}, c
     city: window.document.getElementById("billing_city"),
   };
 }
+
+test("billing province error clearing is safe when the location-picker API is not mounted", (t) => {
+  const { window } = bootCheckout();
+  t.after(() => window.close());
+  const { document } = window;
+  const row = document.createElement("p");
+  row.className = "form-row";
+  row.innerHTML = '<label for="billing_state">استان</label><select id="billing_state" name="billing_state" aria-invalid="true" data-jluxe-required-error-field><option value="">انتخاب</option><option value="THR">تهران</option></select>';
+  const error = document.createElement("p");
+  error.setAttribute("data-jluxe-required-error", "");
+  row.after(error);
+  document.getElementById("customer_details").append(row, error);
+  const state = row.querySelector("select");
+  state.value = "THR";
+  assert.doesNotThrow(() => state.dispatchEvent(new window.Event("change", { bubbles: true })));
+  assert.equal(state.hasAttribute("aria-invalid"), false, "the field's own error clears without referencing a private picker helper");
+  assert.equal(error.isConnected, false);
+});
 
 test("checkout location triggers keep native selects authoritative and never focus the mobile search automatically", (t) => {
   const { window, state, city, cityChanges } = bootCity({ state: "", checkout: true });
@@ -1177,6 +1195,21 @@ test("gateway changes locally toggle payment boxes without AJAX when adjustments
   assert.equal(adjustedRefreshes, 1, "gateway changes preserve the existing refresh when adjustments can change totals");
 });
 
+test("Enter in the checkout coupon box applies the coupon instead of advancing the checkout step", (t) => {
+  const { window, panel } = bootPendingCheckout("cart");
+  t.after(() => window.close());
+  const { document } = window;
+  const coupon = document.querySelector("[data-jluxe-step-coupon]");
+  coupon.value = "SAVE10";
+  let applyClicks = 0;
+  document.querySelector("[data-jluxe-step-apply-coupon]").addEventListener("click", () => { applyClicks += 1; });
+  const enter = new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+  coupon.dispatchEvent(enter);
+  assert.equal(enter.defaultPrevented, true, "native form submission/step advancement is suppressed");
+  assert.equal(applyClicks, 1, "the coupon apply action is activated");
+  assert.equal(panel("cart").hidden, false, "checkout remains on the cart step while the coupon is applied");
+});
+
 test("shipping choices render at a stable main-column fragment and are never moved after refresh", (t) => {
   assert.match(checkoutTemplate, /jluxe_render_checkout_shipping_fragment\(\)/);
   assert.match(reviewOrderTemplate, /Shipping choices render in the stable #jluxe-shipping-fragment/);
@@ -1573,6 +1606,10 @@ test("R417 place-order shows a local accessible spinner during order-review refr
   const [bank] = document.querySelectorAll("input.payment_method");
   bank.click();
   $(document.body).trigger("update_checkout"); // external shipping/address refreshes still lock submission safely.
+  const refreshStatus = document.querySelector("[data-jluxe-payment-error]");
+  assert.equal(refreshStatus.getAttribute("role"), "status", "an amount refresh is announced as a status, not an alert");
+  assert.match(refreshStatus.className, /text-text-secondary/);
+  assert.doesNotMatch(refreshStatus.className, /text-error/);
 
   const submitButton = document.getElementById("place_order");
   assert.equal(submitButton.disabled, true, "an actual order-review refresh locks place-order immediately");
@@ -1597,6 +1634,8 @@ test("R417 place-order shows a local accessible spinner during order-review refr
   assert.equal(submitButton.disabled, false, "the button unlocks after the last success or failed request completes");
   assert.equal(submitButton.hasAttribute("aria-busy"), false);
   assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true);
+  assert.equal(document.querySelector("[data-jluxe-payment-error]").getAttribute("role"), "alert", "the refresh status returns to the real-error semantics after the update ends");
+  assert.match(document.querySelector("[data-jluxe-payment-error]").className, /text-error/);
   document.getElementById("terms").checked = true;
   assert.equal(dispatchSubmit(window).reachedForm, true, "a settled order review with accepted terms permits normal checkout validation");
 });
@@ -1610,41 +1649,46 @@ test("cart quantity steps stay inside their oval and checkout payable total has 
   assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-summary \[data-jluxe-order-total\] > \[data-jluxe-order-total-value\]\s*\{[^}]*max-width:\s*58%/s);
 });
 
-test("an explicit shipping choice survives Woo fragments without preselecting a fallback rate", () => {
+test("an explicit shipping choice survives Woo fragments and a fallback is selected only after it becomes unavailable", () => {
   const mapWrite = source.indexOf("explicitlyChosenShippingMethod.set(event.target.name");
   const listenerStart = source.lastIndexOf('document.addEventListener("change", function (event) {', mapWrite);
   const listenerEnd = source.indexOf("\n\t/*\n\t * وقتی چند درگاه", listenerStart);
+  const defaultStart = source.indexOf("function selectDefaultShippingMethods() {");
   const restoreStart = source.indexOf("function restoreExplicitShippingMethod() {");
   const restoreEnd = source.indexOf("\n\tfunction applyStepVisibility()", restoreStart);
-  assert.ok(listenerStart >= 0 && listenerEnd > listenerStart && restoreStart >= 0 && restoreEnd > restoreStart);
+  assert.ok(listenerStart >= 0 && listenerEnd > listenerStart && defaultStart >= 0 && restoreStart > defaultStart && restoreEnd > restoreStart);
   let section;
   let onChange;
   const context = {
     document: {
+      body: {},
       addEventListener(type, callback) { if (type === "change") onChange = callback; },
       getElementById(id) { return id === "jluxe-shipping-section" ? section : null; },
       querySelectorAll() { return []; },
     },
     window: { jQuery: () => ({ trigger() {} }) },
+    Event: class { constructor(type) { this.type = type; } },
     toggleError() {},
   };
-  runInNewContext(`var explicitlyChosenShippingMethod = new Map(); ${source.slice(restoreStart, restoreEnd)} ${source.slice(listenerStart, listenerEnd)}`, context);
-  const chosen = { name: "shipping_method[0]", value: "flat_rate:1", checked: false };
+  runInNewContext(`var explicitlyChosenShippingMethod = new Map(); var dispatchingDefaultShippingChange = false; var checkoutRoot = {}; var currentCheckoutStep = "shipping"; ${source.slice(defaultStart, restoreEnd)} ${source.slice(listenerStart, listenerEnd)}`, context);
+  const chosen = { name: "shipping_method[0]", value: "flat_rate:1", checked: true, disabled: false, dispatchEvent() {} };
   section = { querySelectorAll: () => [chosen], classList: { remove() {} } };
   const target = {
     name: chosen.name,
     value: chosen.value,
+    checked: true,
+    disabled: false,
     matches: (selector) => selector === "#jluxe-shipping-section input.shipping_method",
     classList: { contains: (name) => name === "shipping_method" },
   };
   onChange({ isTrusted: true, target });
   context.restoreExplicitShippingMethod();
   assert.equal(chosen.checked, true, "the shopper's explicit choice is restored after Woo replaces its fragment");
-  const replacementRate = { value: "flat_rate:2", checked: false };
+  const replacementRate = { name: chosen.name, value: "flat_rate:2", checked: false, disabled: false, dispatchEvent() {} };
   section = { querySelectorAll: () => [replacementRate] };
   context.restoreExplicitShippingMethod();
-  assert.equal(replacementRate.checked, false, "if that rate disappears, no alternative is silently chosen");
-  assert.equal(context.explicitlyChosenShippingMethod.size, 0);
+  assert.equal(replacementRate.checked, true, "a package with no still-valid prior choice selects its first available replacement");
+  assert.equal(context.explicitlyChosenShippingMethod.size, 0, "the automatic replacement is not recorded as an explicit customer choice");
 });
 
 test("checkout text in rounded shipping/payment/notices cards has comfortable inset spacing", () => {
@@ -1831,7 +1875,7 @@ function bootPendingCheckout(initialStep = "cart", initialPostcode = "") {
           <span data-jluxe-step-qty-value>۱</span>
           <button type="button" data-jluxe-step-qty="plus" data-jluxe-cart-qty="1" data-jluxe-cart-item-key="line-1" data-jluxe-cart-max-qty="5">+</button>
         </article>
-      </div><input data-jluxe-step-coupon></section>
+      </div><input data-jluxe-step-coupon><button type="button" data-jluxe-step-apply-coupon>اعمال کد</button></section>
       <section data-jluxe-step-panel="address" hidden><h1 class="jluxe-checkout-step-title">آدرس</h1></section>
       <section data-jluxe-step-panel="shipping" hidden><h1 class="jluxe-checkout-step-title">ارسال</h1><div id="jluxe-shipping-section"><input class="shipping_method" type="radio" name="shipping_method[0]" value="post:1" data-jluxe-shipping-kind="post" checked><label>پست پیشتاز</label></div></section>
       <section data-jluxe-step-panel="payment" hidden><h1 class="jluxe-checkout-step-title">پرداخت</h1><div id="payment"><input class="payment_method" type="radio" name="payment_method" value="cod"></div></section>
@@ -1921,14 +1965,27 @@ test("back or step navigation cancels a queued next click", (t) => {
   assert.equal(next.hasAttribute("aria-busy"), false);
 });
 
+test("the quick-login prompt is limited to eligible guests and sits at the top of the address stage", () => {
+  const addressPanel = checkoutTemplate.match(/data-jluxe-step-panel="address"[\s\S]*?<\/section>/)?.[0] || "";
+  const loginUrl = checkoutLoginPhp.match(/function jluxe_checkout_quick_login_url\(\): string \{[\s\S]*?\n\}/)?.[0] || "";
+  assert.match(addressPanel, /jluxe_checkout_quick_login_url\(\)[\s\S]*?data-jluxe-checkout-quick-login[\s\S]*?woocommerce_checkout_billing/);
+  assert.match(loginUrl, /is_user_logged_in\(\).*?return ''/s);
+  assert.match(loginUrl, /is_checkout\(\)/);
+  assert.match(loginUrl, /is_order_received_page\(\)/);
+  assert.match(loginUrl, /is_wc_endpoint_url\( 'order-pay' \)/);
+  assert.match(loginUrl, /WC\(\)->cart->is_empty\(\)/);
+  assert.match(loginUrl, /is_registration_required\(\).*?jluxe_otp_available\(\)/s);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-quick-login/);
+});
+
 test("four-stage checkout switches panels synchronously, updates the URL and honors browser Back without a reload", async (t) => {
   const stepButton = (name) => `<li data-jluxe-step="${name}" data-jluxe-step-state="pending"><button type="button" data-jluxe-step-back="${name}" disabled aria-disabled="true">${name}</button><span>${name}</span></li>`;
   const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout">
     <nav class="jluxe-checkout-stepper"><ol>${["cart", "address", "shipping", "payment"].map(stepButton).join("")}</ol></nav>
     <form class="checkout" name="checkout"><div data-jluxe-checkout-root data-jluxe-initial-step="cart">
-      <section data-jluxe-step-panel="cart"><h1 class="jluxe-checkout-step-title">سبد خرید</h1><article data-jluxe-step-cart-item></article><input data-jluxe-step-coupon></section>
+      <section data-jluxe-step-panel="cart"><h1 class="jluxe-checkout-step-title">سبد خرید</h1><article data-jluxe-step-cart-item></article><input data-jluxe-step-coupon><button type="button" data-jluxe-step-apply-coupon>اعمال کد</button></section>
       <section data-jluxe-step-panel="address" hidden><h1 class="jluxe-checkout-step-title">اطلاعات و آدرس</h1></section>
-      <section data-jluxe-step-panel="shipping" hidden><h1 class="jluxe-checkout-step-title">روش ارسال</h1><div id="jluxe-shipping-section"><input class="shipping_method" type="radio" name="shipping_method[0]" value="flat_rate:1" checked><label>پست پیشتاز</label><p data-jluxe-shipping-error hidden>روش ارسال را انتخاب کنید</p></div></section><input id="billing_postcode" name="billing_postcode" value="">
+      <section data-jluxe-step-panel="shipping" hidden><h1 class="jluxe-checkout-step-title">روش ارسال</h1><div id="jluxe-shipping-section"><input id="saved-package-rate" class="shipping_method" type="radio" name="shipping_method[0]" value="flat_rate:1" checked><label>پست پیشتاز</label><input id="alternate-package-rate" class="shipping_method" type="radio" name="shipping_method[0]" value="tipax:2"><label>تیپاکس</label><input id="new-package-rate" class="shipping_method" type="radio" name="shipping_method[1]" value="flat_rate:3"><label>پست بستهٔ دوم</label><p data-jluxe-shipping-error hidden>روش ارسال را انتخاب کنید</p></div></section><input id="billing_postcode" name="billing_postcode" value="">
       <section data-jluxe-step-panel="payment" hidden><h1 class="jluxe-checkout-step-title">نحوه پرداخت</h1><div id="payment"><input class="payment_method" type="radio" name="payment_method" value="cod"><p data-jluxe-payment-error hidden></p></div></section>
       <aside><div id="order_review"><div data-jluxe-order-total-value>۱۰۰ تومان</div></div><div data-jluxe-mobile-step-total><strong data-jluxe-step-total></strong></div>
         <div data-jluxe-step-actions="cart"><button type="button" data-jluxe-step-next="address">ادامه</button></div>
@@ -1964,6 +2021,8 @@ test("four-stage checkout switches panels synchronously, updates the URL and hon
   assert.equal(paymentSubmit.hidden, true, "updated_checkout keeps payment actions hidden during address stage");
   document.querySelector('[data-jluxe-step-next="shipping"]').click();
   assert.equal(panel("shipping").hidden, false);
+  assert.equal(document.getElementById("saved-package-rate").checked, true, "a valid WooCommerce rate already selected for package one is preserved");
+  assert.equal(document.getElementById("new-package-rate").checked, true, "a package with no valid selected rate defaults to its first available rate");
   window.jQuery(document.body).trigger("updated_checkout");
   assert.equal(paymentSubmit.hidden, true, "updated_checkout keeps payment actions hidden during shipping stage");
   const postcode = document.getElementById("billing_postcode");

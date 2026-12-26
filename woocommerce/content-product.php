@@ -26,23 +26,14 @@ $is_variable = $product->is_type( 'variable' );
 $out_of_stock = $is_variable
 	? ( function_exists( 'jluxe_variable_has_available_variation' ) ? ! jluxe_variable_has_available_variation( $product ) : ( function_exists( 'jluxe_default_variation_pick' ) ? empty( jluxe_default_variation_pick( $product ) ) : ! $product->is_in_stock() ) )
 	: ! $product->is_in_stock();
-$regular_price = (float) $product->get_regular_price();
-$sale_price    = (float) $product->get_sale_price();
+$jluxe_price_data = function_exists( 'jluxe_product_card_price_data' )
+	? jluxe_product_card_price_data( $product )
+	: array( 'current' => (float) $product->get_price(), 'regular' => null, 'discount' => false, 'percent' => 0 );
 $jluxe_hide_card_price = $out_of_stock && function_exists( 'jluxe_hide_out_of_stock_price_enabled' ) && jluxe_hide_out_of_stock_price_enabled();
-$has_discount  = ! $jluxe_hide_card_price && ! $is_variable && $product->is_on_sale() && $sale_price > 0 && $sale_price < $regular_price;
-$variable_card_price = null;
-if ( $is_variable && method_exists( $product, 'get_variation_prices' ) ) {
-	$variation_prices = $product->get_variation_prices( true );
-	$positive_prices = array_filter(
-		(array) ( $variation_prices['price'] ?? array() ),
-		static fn( $price ): bool => is_numeric( $price ) && (float) $price > 0
-	);
-	if ( $positive_prices ) {
-		$variable_card_price = (float) min( $positive_prices );
-	}
-}
-$card_current_price = $jluxe_hide_card_price ? null : ( $has_discount ? $sale_price : ( $is_variable ? $variable_card_price : $regular_price ) );
-$discount_pct  = $has_discount ? (int) round( 100 - ( $sale_price / $regular_price ) * 100 ) : 0;
+$has_discount = ! $jluxe_hide_card_price && ! empty( $jluxe_price_data['discount'] );
+$card_current_price = $jluxe_hide_card_price ? null : ( $jluxe_price_data['current'] ?? null );
+$regular_price = (float) ( $jluxe_price_data['regular'] ?? 0 );
+$discount_pct = $has_discount ? (int) ( $jluxe_price_data['percent'] ?? 0 ) : 0;
 $rating        = (float) $product->get_average_rating();
 $review_count  = (int) $product->get_review_count();
 $product_name  = $product->get_name();
@@ -182,16 +173,23 @@ $jluxe_radius   = $jluxe_radius_map[ $jluxe_pc['radius'] ?? 'lg' ] ?? $jluxe_rad
 // (بدونِ هیچ کلاسِ rounded-*)، خالی/'rounded' یعنی همون رفتارِ قبلی.
 $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounded' ) ) ? '' : $jluxe_radius['image_inner'];
 
+// The compact gallery payload is inert JSON; actual thumbnail DOM and image requests wait for desktop hover.
+$jluxe_all_gallery_ids = (array) $product->get_gallery_image_ids();
+$jluxe_gallery_payload = array();
+foreach ( array_slice( $jluxe_all_gallery_ids, 0, 4 ) as $jluxe_gid ) {
+	$jluxe_thumb_data = jluxe_get_responsive_attachment_image( (int) $jluxe_gid, 'jluxe-uncropped-96', '48px' );
+	$jluxe_thumb_url = ! empty( $jluxe_thumb_data['src'] ) ? (string) $jluxe_thumb_data['src'] : (string) ( wp_get_attachment_image_url( (int) $jluxe_gid, 'thumbnail' ) ?: '' );
+	$jluxe_full_data = jluxe_get_responsive_attachment_image( (int) $jluxe_gid, 'jluxe-uncropped-480', '480px' );
+	$jluxe_full_url = ! empty( $jluxe_full_data['src'] ) ? (string) $jluxe_full_data['src'] : (string) ( wp_get_attachment_image_url( (int) $jluxe_gid, 'large' ) ?: wp_get_attachment_image_url( (int) $jluxe_gid, 'full' ) ?: '' );
+	if ( '' !== $jluxe_thumb_url && '' !== $jluxe_full_url ) { $jluxe_gallery_payload[] = array( 't' => $jluxe_thumb_url, 'f' => $jluxe_full_url ); }
+}
+$jluxe_gallery_overflow = max( 0, count( $jluxe_all_gallery_ids ) - 4 );
+$jluxe_gallery_payload_json = $jluxe_gallery_payload ? wp_json_encode(
+	array_merge( array( 'items' => $jluxe_gallery_payload ), $jluxe_gallery_overflow ? array( 'more' => $jluxe_gallery_overflow ) : array() ),
+	JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+) : '';
 ?>
-<li <?php wc_product_class( 'jluxe-product-card group relative flex flex-col ' . esc_attr( $jluxe_radius['card'] ) . ' border border-border bg-surface transition-[transform,color,background-color,border-color] duration-300 ' . $jluxe_card_item_class, $product ); ?> data-jluxe-product-card-variant="<?php echo esc_attr( $jluxe_card_variant ); ?>">
-	<?php
-	// گالری محصول (عکس‌های دیگه، غیر از تصویر شاخص) — با هاور (دسکتاپ) یا
-	// لمس طولانی (موبایل) به‌صورت ردیف تامبنیل کوچیک پایین باکس تصویر
-	// نشون داده می‌شه. فقط وقتی واقعاً محصول عکس اضافه داره رندر می‌شه.
-	$jluxe_all_gallery_ids  = $product->get_gallery_image_ids();
-	$jluxe_gallery_ids      = array_slice( $jluxe_all_gallery_ids, 0, 4 );
-	$jluxe_gallery_overflow = max( 0, count( $jluxe_all_gallery_ids ) - 4 );
-	?>
+<li <?php wc_product_class( 'jluxe-product-card group relative flex flex-col ' . esc_attr( $jluxe_radius['card'] ) . ' border border-border bg-surface transition-[transform,color,background-color,border-color] duration-300 ' . $jluxe_card_item_class, $product ); ?> data-jluxe-product-card-variant="<?php echo esc_attr( $jluxe_card_variant ); ?>"<?php if ( $jluxe_gallery_payload_json ) : ?> data-jluxe-card-thumbs-data="<?php echo esc_attr( $jluxe_gallery_payload_json ); ?>"<?php endif; ?>>
 	<?php
 	/*
 	 * طبقِ درخواستِ صریحِ کاربر: دیگه bg-muted جدا نداره (پس‌زمینه‌ی گرادیانِ
@@ -245,7 +243,7 @@ $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounde
 				/>
 			</div>
 
-			<?php if ( $has_discount && $jluxe_show_sale ) : ?>
+			<?php if ( $has_discount && $discount_pct > 0 && $jluxe_show_sale ) : ?>
 				<span class="jluxe-product-card-sale-badge absolute top-2 end-2 rounded-lg bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground"><?php echo esc_html( jluxe_fa_digits( $discount_pct ) ); ?>٪</span>
 			<?php elseif ( $out_of_stock && $jluxe_show_stock ) : ?>
 				<span class="absolute top-2 end-2 rounded-lg bg-muted-foreground/80 px-2 py-0.5 text-[11px] font-bold text-white">ناموجود</span>
@@ -253,30 +251,7 @@ $jluxe_image_inner_class = ( 'sharp' === ( $jluxe_pc['image_corners'] ?? 'rounde
 				<span class="absolute top-2.5 start-2.5 size-2 rounded-full bg-success ring-2 ring-surface"<?php echo $jluxe_stock_style; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> aria-hidden="true"></span>
 			<?php endif; ?>
 
-			<?php if ( ! empty( $jluxe_gallery_ids ) ) : ?>
-				<div data-jluxe-card-thumbs class="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex gap-1 opacity-0 transition-opacity duration-200">
-					<?php foreach ( $jluxe_gallery_ids as $jluxe_gid ) :
-						$jluxe_thumb_image = jluxe_get_responsive_attachment_image( (int) $jluxe_gid, 'jluxe-uncropped-96', '48px' );
-						if ( empty( $jluxe_thumb_image['srcset'] ) && (int) ( $jluxe_thumb_image['width'] ?? 0 ) > 160 ) {
-							// تا پیش از regenerate برای رسانه‌های قدیمی، اندازهٔ medium فعلی را نگه دار.
-							$jluxe_thumb_image = jluxe_get_responsive_attachment_image( (int) $jluxe_gid, 'medium', '48px' );
-						}
-						$jluxe_thumb_url = ! empty( $jluxe_thumb_image['src'] ) ? $jluxe_thumb_image['src'] : wp_get_attachment_image_url( $jluxe_gid, 'medium' );
-						$jluxe_full_url    = wp_get_attachment_image_url( $jluxe_gid, 'large' ) ?: wp_get_attachment_image_url( $jluxe_gid, 'full' );
-						$jluxe_full_srcset = wp_get_attachment_image_srcset( $jluxe_gid, 'jluxe-uncropped-480' ) ?: wp_get_attachment_image_srcset( $jluxe_gid, 'large' );
-						if ( ! $jluxe_thumb_url || ! $jluxe_full_url ) {
-							continue;
-						}
-						?>
-						<span data-jluxe-card-thumb data-full="<?php echo esc_url( $jluxe_full_url ); ?>"<?php if ( $jluxe_full_srcset ) : ?> data-srcset="<?php echo esc_attr( $jluxe_full_srcset ); ?>" data-sizes="<?php echo esc_attr( $image_sizes ); ?>"<?php endif; ?> class="size-8 shrink-0 overflow-hidden rounded-md border-2 border-white/90 bg-white/90 shadow-sm">
-							<img src="<?php echo esc_url( $jluxe_thumb_url ); ?>"<?php echo jluxe_responsive_image_attributes( $jluxe_thumb_image ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php if ( ! empty( $jluxe_thumb_image['width'] ) && ! empty( $jluxe_thumb_image['height'] ) ) : ?> width="<?php echo absint( $jluxe_thumb_image['width'] ); ?>" height="<?php echo absint( $jluxe_thumb_image['height'] ); ?>"<?php endif; ?> alt="" class="size-full object-contain" loading="lazy" />
-						</span>
-					<?php endforeach; ?>
-					<?php if ( $jluxe_gallery_overflow > 0 ) : ?>
-						<span class="flex size-8 shrink-0 items-center justify-center rounded-md border-2 border-white/90 bg-black/60 text-caption font-medium text-white">+<?php echo esc_html( jluxe_fa_digits( $jluxe_gallery_overflow ) ); ?></span>
-					<?php endif; ?>
-				</div>
-			<?php endif; ?>
+
 			<?php if ( $jluxe_card_swatches ) : ?>
 				<div class="jluxe-product-card-swatches" role="group" aria-label="<?php echo esc_attr( 'رنگ‌های ' . $product_name ); ?>">
 					<?php foreach ( $jluxe_card_swatches as $swatch ) : ?>

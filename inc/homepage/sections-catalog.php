@@ -347,6 +347,15 @@ function jluxe_render_homepage_blog( array $section ): void {
 	if ( empty( $posts ) ) {
 		return; // بلاگی نیست — چیزی جعلی نشون داده نمی‌شه.
 	}
+	$thumbnail_ids = array();
+	foreach ( $posts as $post ) {
+		$thumbnail_id = absint( get_post_thumbnail_id( $post ) );
+		if ( $thumbnail_id ) { $thumbnail_ids[] = $thumbnail_id; }
+	}
+	$thumbnail_ids = array_values( array_unique( $thumbnail_ids ) );
+	if ( $thumbnail_ids && function_exists( '_prime_post_caches' ) ) {
+		_prime_post_caches( $thumbnail_ids, false, true );
+	}
 	$blog_page_id = (int) get_option( 'page_for_posts' );
 	$blog_url = $blog_page_id ? get_permalink( $blog_page_id ) : home_url( '/' );
 	?>

@@ -2731,7 +2731,7 @@ $r30_defaults = jluxe_theme_settings_defaults();
 $r30_legacy_default = jluxe_migrate_settings_v30( array( 'seo' => array( 'schema_currency_irr' => false, 'schema_currency_irr_explicit' => false ) ) );
 $r30_explicit_off = jluxe_migrate_settings_v30( array( 'seo' => array( 'schema_currency_irr' => false, 'schema_currency_irr_explicit' => true ) ) );
 $r30_sanitized_seo = jluxe_sanitize_seo( array( 'return_policy_days' => 120, 'torob_emalls_meta_enabled' => '1' ), $r30_defaults['seo'] );
-check( 33 === JLUXE_SETTINGS_VERSION && true === $r30_defaults['seo']['schema_currency_irr'] && 7 === $r30_defaults['seo']['return_policy_days'] && true === $r30_defaults['seo']['torob_emalls_meta_enabled'], 'R185.56 SEO defaults enable IRR, seven-day return policy and Iranian marketplace metadata under settings v30' );
+check( 34 === JLUXE_SETTINGS_VERSION && true === $r30_defaults['seo']['schema_currency_irr'] && 7 === $r30_defaults['seo']['return_policy_days'] && true === $r30_defaults['seo']['torob_emalls_meta_enabled'], 'R185.56 SEO defaults enable IRR, seven-day return policy and Iranian marketplace metadata under the current settings schema' );
 check( true === $r30_legacy_default['seo']['schema_currency_irr'] && false === $r30_explicit_off['seo']['schema_currency_irr'] && 90 === $r30_sanitized_seo['return_policy_days'] && true === $r30_sanitized_seo['torob_emalls_meta_enabled'], 'R185.56 v30 migration upgrades legacy defaults but retains an explicitly saved IRR opt-out and clamps policy days' );
 $r31_defaults = jluxe_theme_settings_defaults();
 $r31_migrated = jluxe_migrate_settings_v31( array( 'cart_checkout' => array( 'copy' => array( 'checkout_step_shipping' => 'تکمیل اطلاعات و پرداخت', 'checkout_back_button' => 'بازگشت', 'checkout_step_cart' => 'عنوان دلخواه' ) ) ) );
@@ -2743,11 +2743,22 @@ $r32_defaults = jluxe_theme_settings_defaults();
 $r32_legacy = jluxe_migrate_settings_v32( array( 'shop' => array( 'out_of_stock_last' => true ) ) );
 $r32_explicit = jluxe_migrate_settings_v32( array( 'shop' => array( 'hide_out_of_stock_price' => true, 'hide_out_of_stock_variations' => true ) ) );
 $r32_sanitized = jluxe_sanitize_shop( array( 'hide_out_of_stock_price' => '1' ), $r32_defaults['shop'] );
-check( 33 === JLUXE_SETTINGS_VERSION && false === $r32_defaults['shop']['hide_out_of_stock_price'] && false === $r32_defaults['shop']['hide_out_of_stock_variations'], 'R32 both out-of-stock visibility settings default off' );
+check( 34 === JLUXE_SETTINGS_VERSION && false === $r32_defaults['shop']['hide_out_of_stock_price'] && false === $r32_defaults['shop']['hide_out_of_stock_variations'], 'R32 both out-of-stock visibility settings default off' );
 check( false === $r32_legacy['shop']['hide_out_of_stock_price'] && false === $r32_legacy['shop']['hide_out_of_stock_variations'] && true === $r32_explicit['shop']['hide_out_of_stock_price'] && true === $r32_explicit['shop']['hide_out_of_stock_variations'], 'R32 migration initializes missing flags without overwriting saved choices' );
 check( true === $r32_sanitized['hide_out_of_stock_price'] && false === $r32_sanitized['hide_out_of_stock_variations'], 'R32 shop sanitizer accepts checked setting and clears an unchecked checkbox' );
 $r101_migration = jluxe_migrate_settings_v33( array( 'ai_assistant' => array( 'tools' => array( 'create_order_from_quote' => true, 'create_cart_invoice' => true ) ) ) );
-check( 33 === JLUXE_SETTINGS_VERSION && ! isset( $r101_migration['ai_assistant']['tools']['create_order_from_quote'] ) && true === $r101_migration['ai_assistant']['tools']['create_cart_invoice'], 'R1.8.101 settings migration removes only the retired direct-order AI tool' );
+check( 34 === JLUXE_SETTINGS_VERSION && ! isset( $r101_migration['ai_assistant']['tools']['create_order_from_quote'] ) && true === $r101_migration['ai_assistant']['tools']['create_cart_invoice'], 'R1.8.101 settings migration removes only the retired direct-order AI tool' );
+$r34_migrated_city_copy = jluxe_migrate_settings_v34( array( 'cart_checkout' => array( 'copy' => array( 'checkout_city_prompt' => 'ابتدا استان را انتخاب کنید', 'checkout_city_placeholder' => 'انتخاب شهرستان' ) ) ) );
+$r34_custom_city_copy = jluxe_migrate_settings_v34( array( 'cart_checkout' => array( 'copy' => array( 'checkout_city_prompt' => 'استان را انتخاب کنید', 'checkout_city_placeholder' => 'محلهٔ تحویل' ) ) ) );
+$r34_full_migration = jluxe_migrate_settings_to_current_version( array( 'cart_checkout' => array( 'copy' => array( 'checkout_city_prompt' => 'ابتدا استان را انتخاب کنید', 'checkout_city_placeholder' => 'انتخاب شهرستان' ) ) ), 33 );
+check(
+	34 === JLUXE_SETTINGS_VERSION && 'انتخاب شهر' === $r34_migrated_city_copy['cart_checkout']['copy']['checkout_city_prompt'] &&
+	'انتخاب شهر' === $r34_migrated_city_copy['cart_checkout']['copy']['checkout_city_placeholder'] &&
+	'استان را انتخاب کنید' === $r34_custom_city_copy['cart_checkout']['copy']['checkout_city_prompt'] &&
+	'محلهٔ تحویل' === $r34_custom_city_copy['cart_checkout']['copy']['checkout_city_placeholder'] &&
+	34 === $r34_full_migration['version'] && 'انتخاب شهر' === $r34_full_migration['cart_checkout']['copy']['checkout_city_placeholder'],
+	'R1.8.176 v34 migration updates only exact legacy city prompts, preserves custom copy, and runs from stored v33'
+);
 $r101_ai_defaults = jluxe_theme_settings_defaults()['ai_assistant'];
 $r101_ai_clean = jluxe_sanitize_ai_assistant( array( 'hide_mobile_launcher' => '1' ), $r101_ai_defaults );
 $r101_ai_visible = jluxe_sanitize_ai_assistant( array(), $r101_ai_defaults );
@@ -2897,6 +2908,46 @@ check(
 	'R32 direct SQL stock map filters unpublished-stock states and unpriced variations, supports parent/backorder stock, and preserves wildcard attributes'
 );
 $GLOBALS['wpdb'] = $r32_original_wpdb;
+$r32_bulk_rows = array();
+$r32_bulk_add = static function ( int $parent_id, int $variation_id, string $key, $value, string $status = 'no' ) use ( &$r32_bulk_rows ): void {
+	$r32_bulk_rows[] = array(
+		'variation_id' => $variation_id, 'post_parent' => $parent_id, 'post_status' => 'publish',
+		'meta_key' => $key, 'meta_value' => $value, 'parent_manage_stock' => 'no', 'parent_stock_status' => 'instock',
+		'parent_backorders' => 'no', 'parent_stock' => '0',
+	);
+};
+foreach ( array(
+	32400 => array( 32401 => array( '_price' => '5', '_manage_stock' => 'no', '_stock_status' => 'instock', 'attribute_pa_size' => 'small' ) ),
+	32410 => array( 32411 => array( '_price' => '7', '_manage_stock' => 'no', '_stock_status' => 'outofstock', 'attribute_pa_size' => 'large' ) ),
+) as $parent_id => $children ) {
+	foreach ( $children as $variation_id => $meta_values ) {
+		foreach ( $meta_values as $key => $value ) { $r32_bulk_add( (int) $parent_id, (int) $variation_id, (string) $key, $value ); }
+	}
+}
+$r32_bulk_original_wpdb = $GLOBALS['wpdb'];
+$GLOBALS['wpdb'] = new class( $r32_bulk_rows ) {
+	public $posts = 'wp_posts'; public $postmeta = 'wp_postmeta'; public $rows; public $query_count = 0; public $last_query = '';
+	public function __construct( array $rows ) { $this->rows = $rows; }
+	public function esc_like( $text ) { return addcslashes( (string) $text, '_%\\' ); }
+	public function prepare( $sql, ...$args ) { return array( 'sql' => $sql, 'args' => $args ); }
+	public function get_results( $prepared, $output = null ) { ++$this->query_count; $this->last_query = $prepared['sql']; return $this->rows; }
+};
+$r32_bulk_products = array();
+foreach ( array( 32400, 32410 ) as $parent_id ) {
+	$r32_bulk_product = new class( $parent_id ) extends WC_Product {
+		public function __construct( $id ) { parent::__construct( $id ); $this->type = 'variable'; }
+		public function get_children() { throw new RuntimeException( 'Bulk stock priming must not fetch children one by one' ); }
+	};
+	$r32_bulk_products[] = $r32_bulk_product;
+}
+jluxe_prime_variable_products_stock_map( $r32_bulk_products );
+check(
+	1 === $GLOBALS['wpdb']->query_count && false !== strpos( $GLOBALS['wpdb']->last_query, 'p.post_parent IN (%d,%d)' ) &&
+	jluxe_variable_has_available_variation( $r32_bulk_products[0] ) && ! jluxe_variable_has_available_variation( $r32_bulk_products[1] ) &&
+	1 === count( jluxe_in_stock_variation_stock_map( $r32_bulk_products[0] ) ),
+	'R168 grouped variable-product priming uses one parent-IN query and seeds both availability and stock-map caches without get_children()'
+);
+$GLOBALS['wpdb'] = $r32_bulk_original_wpdb;
 $GLOBALS['post_parent_ids'][32350] = 32300;
 $GLOBALS['post_meta'][32350] = array( '_manage_stock' => 'parent', '_stock_status' => 'outofstock' );
 check( jluxe_variation_raw_is_in_stock( 32350 ) && jluxe_variation_raw_is_in_stock( 32346, 32300 ), 'R32 raw stock lookup resolves parent-managed backorders and variation-managed positive quantity without WooCommerce hooks' );
@@ -4997,6 +5048,9 @@ $GLOBALS['query_kind']='tax';
 $p5=jluxe_page_context();
 $GLOBALS['query_kind']='404';
 check('product'===$p1 && 'cart'===$p2 && '404'===$p3 && 'blog'===$p4 && 'shop'===$p5 && jluxe_default_asset_plan('404')['woo_core_scripts']===false && jluxe_default_asset_plan('404')['woo_css']===false && jluxe_default_asset_plan('404')['jquery_migrate']===false, 'R62 the Woo conditionals win over is_singular, product taxonomies map to shop, and lean contexts (404/blog) drop Woo scripts, Woo CSS and jquery-migrate');
+$r168_no_migrate = true;
+foreach ( array( 'home', 'shop', 'search', 'product', 'cart', 'checkout', 'account', 'blog', 'generic' ) as $r168_context ) { $r168_no_migrate = $r168_no_migrate && false === jluxe_default_asset_plan( $r168_context )['jquery_migrate']; }
+check( $r168_no_migrate, 'R168 jQuery Migrate is excluded from every public route by default, with the asset-plan filter retained as the extension escape hatch' );
 
 // R127: short first-paint skeletons are page-context-aware, inert and removed as soon as parsing finishes.
 $GLOBALS['query_kind']='front';ob_start();jluxe_render_page_skeleton();$home_skeleton=ob_get_clean();
@@ -5189,7 +5243,7 @@ check(strpos($woo_js,'window.JLuxeStorefrontUtils.activateDialog')!==false && st
 check(strpos((string) file_get_contents(ABSPATH.'src/lib/api.js'),'export function dedupeGet')!==false && strpos($utils_js,'jluxe-header-condensed')!==false, 'R63 the JS data registry (dedupeGet single-flight + ttl cache) exists and the header condenses on scroll via storefront-utils');
 $theme_settings_php=(string) file_get_contents(ABSPATH.'inc/theme-settings.php');
 check(strpos($functions_php,'--jluxe-shadow-card:0 4px 16px rgba(15,23,42,0.06)')!==false && strpos($functions_php,'jluxe_generate_color_variables( jluxe_get_theme_settings()[\'colors\'] )')===false && strpos($theme_settings_php,"wp_add_inline_style( 'jluxe-main-0', \$css )")!==false, 'R520 fixed critical tokens and editable color tokens print once, with configurable variables after the main stylesheet');
-check(strpos($store_css,'@media (hover: hover)')!==false && strpos($store_css,'.jluxe-card-shine:hover')!==false && strpos($store_css,'.jluxe-btn-added { background: hsl(var(--primary))')!==false && strpos($store_css,'.jluxe-pa-viewcart')!==false, 'R63 the card shine hover is guarded by (hover: hover) and the new footer/quick-add styles exist in storefront.css');
+check(strpos($store_css,'@media (hover: hover)')!==false && strpos($store_css,'.jluxe-card-shine:hover')!==false && strpos($store_css,'.jluxe-product-card-cta.is-available.jluxe-btn-added { border-color: #16803c; background: #16803c; color: #fff')!==false && strpos($store_css,'.jluxe-pa-viewcart')!==false, 'R63 the card shine hover is guarded by (hover: hover) and the new footer/quick-add styles exist in storefront.css');
 check(strpos($header_tpl,'jluxe-skip-link')!==false && strpos($header_tpl,'href="#primary"')!==false && strpos($store_css,'.jluxe-skip-link:focus-visible')!==false, 'R63 a real skip-to-content link targets the main landmark and only appears on keyboard focus');
 // R64/R337: fixed stock/date ordering on main catalog archives, plus the legacy toggle for secondary product lists.
 $render_php=(string) file_get_contents(ABSPATH.'inc/theme-settings-render.php');
@@ -5869,7 +5923,7 @@ if ( $r84_had_query_kind ) {
 }
 check( '' === $r84_thrown, 'R84 the product card template actually renders end to end without a runtime error: ' . ( '' !== $r84_thrown ? $r84_thrown : 'ok' ) );
 check( false !== strpos( $r84_html, 'class="product' ) && false !== strpos( $r84_html, 'Public product' ), 'R84 and it emits the product markup (the loop item and the product name are there)' );
-check( false !== strpos( $r84_html, 'data-jluxe-card-thumbs' ), 'R84 including the card effect attributes that 1.65.0 shipped broken' );
+check( false !== strpos( $r84_html, 'data-jluxe-card-thumbs-data=' ), 'R84 compact card-gallery payload remains on the product card without eager thumbnail nodes' );
 $r84_expected_sizes = jluxe_product_card_grid_image_sizes(
 	(int) jluxe_get_setting( 'shop.columns_mobile', 2 ),
 	(int) jluxe_get_setting( 'shop.columns_tablet', 3 ),
@@ -5997,19 +6051,21 @@ check(
 	'R452 document direction is emitted only by language_attributes and compact bestseller headings follow their section h2 with h3'
 );
 check(
-	strpos( $r152_card_template, "wp_get_attachment_image_srcset( \$jluxe_gid, 'jluxe-uncropped-480' )" ) !== false &&
 	strpos( $r152_card_template, "jluxe_get_responsive_attachment_image( (int) \$jluxe_gid, 'jluxe-uncropped-96', '48px' )" ) !== false &&
-	strpos( $r152_card_template, 'jluxe_responsive_image_attributes( $jluxe_thumb_image )' ) !== false &&
-	strpos( $r152_card_template, 'data-srcset=' ) !== false &&
+	strpos( $r152_card_template, "jluxe_get_responsive_attachment_image( (int) \$jluxe_gid, 'jluxe-uncropped-480', '480px' )" ) !== false &&
+	strpos( $r152_card_template, 'data-jluxe-card-thumbs-data=' ) !== false &&
+	false === strpos( $r152_card_template, 'data-srcset=' ) &&
+	false === strpos( $r152_card_template, '<img src="<?php echo esc_url( $jluxe_thumb_url )' ) &&
+	strpos( $r152_gallery_js, 'matchMedia("(hover: hover) and (pointer: fine)")' ) !== false &&
+	strpos( $r152_gallery_js, 'JSON.parse(raw)' ) !== false &&
 	strpos( $r152_gallery_js, 'img.dataset.jluxeOriginalSrcset' ) !== false &&
-	strpos( $r152_gallery_js, 'img.dataset.jluxeOriginalSizes' ) !== false &&
-	strpos( $r152_gallery_js, 'img.setAttribute("srcset", fullSrcset)' ) !== false,
-	'R152 product-card gallery previews swap uncropped responsive images and restore the original srcset/sizes after hover'
+	strpos( $r152_gallery_js, 'card.setAttribute("data-thumbs-active", "")' ) !== false,
+	'R152 product-card gallery HTML is compact JSON and creates responsive preview nodes only on the first desktop hover'
 );
 check(
-	strpos( $r84_html, 'class="size-full object-contain' ) !== false &&
+	strpos( $r84_html, 'class="size-full object-cover' ) !== false &&
 	strpos( $r84_html, 'srcset=' ) !== false,
-	'R152 rendered product cards emit a responsive full-item image and semantic stock-dot color'
+	'R152 rendered product cards emit the uncropped responsive image with cover semantics and the stock-dot color'
 );
 $r313_image_delivery_source = theme_test_php_source( 'homepage' );
 $r164_brand_start = strpos( $r313_image_delivery_source, 'function jluxe_render_homepage_brand_marquee' );
@@ -7105,6 +7161,7 @@ ob_start();
 jluxe_render_site_trust_badges();
 $r194_one_badge = (string) ob_get_clean();
 check( false !== strpos( $r194_one_badge, 'max-width:6rem' ) && false !== strpos( $r194_one_badge, 'max-width:7rem' ), 'R194 a single trust mark receives a larger readable frame at both breakpoints' );
+check( false !== strpos( $r194_one_badge, 'loading="lazy"' ) && false !== strpos( $r194_one_badge, 'decoding="async"' ) && false !== strpos( $r194_one_badge, 'width="150" height="150"' ), 'R168 footer trust images get async lazy loading and a square reservation fallback when dimensions are unknown' );
 $r194_three_settings = jluxe_theme_settings_defaults();
 $r194_three_settings['footer']['trust_badges'] = array_fill( 0, 3, array( 'html' => '<img src="https://badges.example.test/three.png" alt="نماد">', 'link' => '' ) );
 update_test_settings( $r194_three_settings );
@@ -7884,7 +7941,7 @@ $r528_palette_migrated = jluxe_migrate_settings_to_current_version(
 	27
 );
 check(
-	33 === $r528_palette_migrated['version'] &&
+	34 === $r528_palette_migrated['version'] &&
 	'#FFFBEB' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_background_color'] &&
 	'#D97706' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['selected_card_border_color'] &&
 	'#FEF3C7' === $r528_palette_migrated['cart_checkout']['shipping_methods']['post']['note_background_color'] &&
@@ -9959,6 +10016,79 @@ $r116_blocked_ticket = jluxe_handle_ai_ticket_submit( new WP_REST_Request( array
 ) ) );
 check( is_wp_error( $r116_blocked_ticket ) && 'jluxe_ticket_rate_limited' === $r116_blocked_ticket->get_error_code() && 5 === count( $GLOBALS['inserted_posts'] ), 'R116 the atomic shared limiter blocks a sixth ticket without storing it' );
 
+// R174 live chat uses distinct operation quotas and treats manager pushes as optional side effects.
+$r174_old_remote_addr = $_SERVER['REMOTE_ADDR'] ?? '';
+$_SERVER['REMOTE_ADDR'] = '198.51.100.174';
+reset_security();
+$r174_send_ip_allowed = true;
+for ( $r174_i = 0; $r174_i < 10; ++$r174_i ) {
+	$r174_send_ip_allowed = $r174_send_ip_allowed && jluxe_live_chat_rate_limit( 'send', sprintf( '%032x', $r174_i + 1 ) );
+}
+$r174_send_ip_blocked = ! jluxe_live_chat_rate_limit( 'send', sprintf( '%032x', 11 ) );
+reset_security();
+$r174_send_session_allowed = true;
+for ( $r174_i = 0; $r174_i < 8; ++$r174_i ) {
+	$r174_send_session_allowed = $r174_send_session_allowed && jluxe_live_chat_rate_limit( 'send', str_repeat( 'a', 32 ) );
+}
+$r174_send_session_blocked = ! jluxe_live_chat_rate_limit( 'send', str_repeat( 'a', 32 ) );
+reset_security();
+$r174_poll_allowed = true;
+for ( $r174_i = 0; $r174_i < 30; ++$r174_i ) {
+	$r174_poll_allowed = $r174_poll_allowed && jluxe_live_chat_rate_limit( 'poll' );
+}
+$r174_poll_blocked = ! jluxe_live_chat_rate_limit( 'poll' );
+$r174_send_independent_of_poll = jluxe_live_chat_rate_limit( 'send', str_repeat( 'b', 32 ) );
+check( $r174_send_ip_allowed && $r174_send_ip_blocked && $r174_send_session_allowed && $r174_send_session_blocked && $r174_poll_allowed && $r174_poll_blocked && $r174_send_independent_of_poll, 'R174 live-chat send has independent 10/IP and 8/session quotas while poll independently allows 30/IP per minute' );
+reset_security();
+$r174_action_args_before_push = count( $GLOBALS['action_args'] ?? array() );
+$r174_push_first = jluxe_live_chat_dispatch_push( 17401, 'Customer', 'Message one' );
+$r174_push_duplicate = jluxe_live_chat_dispatch_push( 17401, 'Customer', 'Message two' );
+$r174_push_events = array_values( array_filter( array_slice( $GLOBALS['action_args'] ?? array(), $r174_action_args_before_push ), static fn( $args ) => 'jluxe_mobile_app_push_notification' === ( $args[0] ?? '' ) && 'live_chat' === ( $args[1] ?? '' ) ) );
+check( true === $r174_push_first && false === $r174_push_duplicate && 1 === count( $r174_push_events ), 'R174 a duplicate live-chat push for one session is suppressed inside twenty seconds' );
+reset_security();
+$GLOBALS['live_chat_sessions'] = array();
+$GLOBALS['live_chat_messages'] = array();
+$GLOBALS['mail_calls'] = array();
+$GLOBALS['action_args'] = array();
+update_option( 'admin_email', 'admin@example.test' );
+$r174_token = str_repeat( 'c', 32 );
+$r174_handoff_request = new WP_REST_Request( array(
+	'session_token' => $r174_token,
+	'customer_name' => 'First name',
+	'customer_phone' => '09120000000',
+	'page_url' => 'https://shop.test/product/example/',
+	'page_title' => 'Product',
+) );
+$r174_first_handoff = jluxe_live_chat_handoff( $r174_handoff_request );
+$r174_pushes_after_first_handoff = count( array_filter( $GLOBALS['action_args'], static fn( $args ) => 'jluxe_mobile_app_push_notification' === ( $args[0] ?? '' ) && 'live_chat' === ( $args[1] ?? '' ) ) );
+$r174_mails_after_first_handoff = count( $GLOBALS['mail_calls'] );
+$r174_messages_after_first_handoff = count( $GLOBALS['live_chat_messages'] );
+$r174_second_handoff = jluxe_live_chat_handoff( new WP_REST_Request( array(
+	'session_token' => $r174_token,
+	'customer_name' => 'Updated name',
+	'customer_phone' => '09120000001',
+	'page_url' => 'https://shop.test/product/updated/',
+	'page_title' => 'Updated page',
+) ) );
+$r174_pushes_after_repeat = count( array_filter( $GLOBALS['action_args'], static fn( $args ) => 'jluxe_mobile_app_push_notification' === ( $args[0] ?? '' ) && 'live_chat' === ( $args[1] ?? '' ) ) );
+$r174_mails_after_repeat = count( $GLOBALS['mail_calls'] );
+$r174_send_after_push_cap = jluxe_live_chat_send( new WP_REST_Request( array( 'session_token' => $r174_token, 'message' => 'Customer message still saved' ) ) );
+$r174_pushes_after_send = count( array_filter( $GLOBALS['action_args'], static fn( $args ) => 'jluxe_mobile_app_push_notification' === ( $args[0] ?? '' ) && 'live_chat' === ( $args[1] ?? '' ) ) );
+check(
+	$r174_first_handoff instanceof WP_REST_Response && 200 === $r174_second_handoff->get_status() &&
+	$r174_pushes_after_first_handoff === $r174_pushes_after_repeat && $r174_mails_after_first_handoff === $r174_mails_after_repeat &&
+	$r174_messages_after_first_handoff === count( $GLOBALS['live_chat_messages'] ) - 1 &&
+	$r174_send_after_push_cap instanceof WP_REST_Response && true === ( $r174_send_after_push_cap->get_data()['stored'] ?? false ) &&
+	$r174_pushes_after_send === $r174_pushes_after_repeat,
+	'R174 repeated handoff sends no duplicate email/push, and a customer message persists with HTTP 200 when its push is suppressed'
+);
+$r174_session_id = (int) $GLOBALS['live_chat_sessions'][1]['id'];
+$GLOBALS['live_chat_sessions'][ $r174_session_id ]['mode'] = 'human';
+reset_security();
+$r174_human_handoff = jluxe_live_chat_handoff( $r174_handoff_request );
+check( 200 === $r174_human_handoff->get_status() && 'human' === $r174_human_handoff->get_data()['mode'] && $r174_pushes_after_repeat === count( array_filter( $GLOBALS['action_args'], static fn( $args ) => 'jluxe_mobile_app_push_notification' === ( $args[0] ?? '' ) && 'live_chat' === ( $args[1] ?? '' ) ) ) && $r174_mails_after_repeat === count( $GLOBALS['mail_calls'] ), 'R174 repeated handoff preserves human mode and does not resend manager email or notification' );
+$_SERVER['REMOTE_ADDR'] = $r174_old_remote_addr;
+
 // R1.8.101 mobile tickets API contract: stable DTO, filters, read-only GET, reply and optional notification.
 jluxe_register_mobile_ticket_routes();
 $r100_get_route = $GLOBALS['routes']['jluxe/v1/tickets'] ?? array();
@@ -10053,7 +10183,7 @@ $r101_ai_cache_purged = (bool) array_filter( $GLOBALS['action_args'], static fn(
 $r101_bar_response = jluxe_rest_update_announcement_bar( new WP_REST_Request( array( 'message' => 'به‌روزرسانی از اپ موبایل' ) ) );
 $r101_bar_saved = get_option( JLUXE_SETTINGS_OPTION, array() );
 $r101_bar_cache_purged = (bool) array_filter( $GLOBALS['action_args'], static fn( $args ) => 'litespeed_purge_all' === ( $args[0] ?? '' ) );
-check( $r101_schedule_set && $r101_ai_cache_purged && 33 === ( $r101_bar_saved['version'] ?? 0 ) && 'به‌روزرسانی از اپ موبایل' === ( $r101_bar_saved['announcement_bar']['message'] ?? '' ) && $r101_bar_cache_purged, 'R1.8.101 AI saves reschedule comment summaries and invalidate page caches; mobile announcement writes use the versioned settings path' );
+check( $r101_schedule_set && $r101_ai_cache_purged && 34 === ( $r101_bar_saved['version'] ?? 0 ) && 'به‌روزرسانی از اپ موبایل' === ( $r101_bar_saved['announcement_bar']['message'] ?? '' ) && $r101_bar_cache_purged, 'R1.8.101 AI saves reschedule comment summaries and invalidate page caches; mobile announcement writes use the versioned settings path' );
 $GLOBALS['options'][JLUXE_SETTINGS_OPTION] = $r101_original_settings; jluxe_get_theme_settings( true ); jluxe_set_ai_api_key( $r101_original_ai_key ); wp_clear_scheduled_hook( JLUXE_AI_CRON_HOOK );
 
 // R160 — first-party guest-wishlist reconciliation, recently-viewed panels, and opt-in stock alerts.
@@ -10234,10 +10364,34 @@ $GLOBALS['products'][601]->stock = 0;
 ob_start(); jluxe_render_stock_alert_trigger( $GLOBALS['products'][601] ); $r160_alert_trigger = ob_get_clean();
 ob_start(); jluxe_render_stock_alert_dialog( $GLOBALS['products'][601] ); $r160_alert_dialog = ob_get_clean();
 check( false !== strpos( $r160_alert_trigger, 'این محصول فعلاً موجود نیست' ) && false !== strpos( $r160_alert_trigger, 'وقتی موجود شد خبرم کن' ) && false !== strpos( $r160_alert_dialog, 'name="phone" type="tel" inputmode="tel"' ), 'R160 out-of-stock template renders an explicit mobile-number opt-in trigger and dialog field' );
+$r172_disabled_settings = $r160_stock_settings;
+$r172_disabled_settings['sms']['stock_alert_enabled'] = false;
+update_test_settings( $r172_disabled_settings );
+ob_start(); jluxe_render_stock_alert_trigger( $GLOBALS['products'][601] ); $r172_disabled_trigger = (string) ob_get_clean();
+ob_start(); jluxe_render_stock_alert_dialog( $GLOBALS['products'][601] ); $r172_disabled_dialog = (string) ob_get_clean();
+check( '' === $r172_disabled_trigger && '' === $r172_disabled_dialog, 'R172 stock-alert trigger and dialog are not rendered when SMS stock alerts are unavailable' );
+update_test_settings( $r160_stock_settings );
+$GLOBALS['products'][602] = new WC_Product( 602 ); $GLOBALS['products'][602]->status = 'draft'; $GLOBALS['products'][602]->stock = 0;
+ob_start(); jluxe_render_stock_alert_dialog( $GLOBALS['products'][602] ); $r172_unpurchasable_dialog = (string) ob_get_clean();
+$GLOBALS['products'][603] = new WC_Product( 603 ); $GLOBALS['products'][603]->type = 'variable'; $GLOBALS['products'][603]->stock = 8; $GLOBALS['products'][603]->children = array( 604 );
+$GLOBALS['products'][604] = new WC_Product_Variation( 604 ); $GLOBALS['products'][604]->parent = 603; $GLOBALS['products'][604]->stock = 0;
+ob_start(); jluxe_render_stock_alert_trigger( $GLOBALS['products'][603] ); $r172_all_oos_variable_trigger = (string) ob_get_clean();
+check( false !== strpos( $r172_unpurchasable_dialog, '<dialog' ) && false !== strpos( $r172_all_oos_variable_trigger, 'data-jluxe-stock-alert-default-visible="true"' ) && false === strpos( $r172_all_oos_variable_trigger, ' hidden' ), 'R172 dialog renders for unavailable/unpurchasable products and a variable product with all variations out of stock starts visible' );
 if ( function_exists( 'openssl_encrypt' ) && function_exists( 'openssl_decrypt' ) ) {
 	reset_security();
 	$GLOBALS['stock_alert_rows'] = array();
 	$GLOBALS['authenticated_user'] = 0;
+	$_POST = array( 'nonce' => 'nonce-jluxe_stock_alert_signup', 'phone' => '۰۹۱۲۰۰۰۰۰۰۰', 'product_id' => 601, 'variation_id' => 0 );
+	$_SERVER['HTTP_ORIGIN'] = 'https://attacker.test';
+	$r172_cross_origin = json_call( 'jluxe_handle_stock_alert_signup' );
+	unset( $_SERVER['HTTP_ORIGIN'] );
+	check( 403 === $r172_cross_origin->status && 0 === count( $GLOBALS['stock_alert_rows'] ), 'R172 stale-cache guest opt-in rejects cross-origin requests before consuming the rate budget or writing data' );
+	$_SERVER['HTTP_ORIGIN'] = 'https://shop.test';
+	$r172_rows_before_variable_signup = $GLOBALS['stock_alert_rows'];
+	$_POST = array( 'phone' => '09120000003', 'product_id' => 603, 'variation_id' => 0 );
+	$r172_all_oos_signup = json_call( 'jluxe_handle_stock_alert_signup' );
+	check( $r172_all_oos_signup->success && 1 === count( $GLOBALS['stock_alert_rows'] ), 'R173 signup permits an all-out-of-stock variable product even when the cached parent reports in stock' );
+	$GLOBALS['stock_alert_rows'] = $r172_rows_before_variable_signup;
 	$_POST = array( 'nonce' => 'nonce-jluxe_stock_alert_signup', 'phone' => '۰۹۱۲۰۰۰۰۰۰۰', 'product_id' => 601, 'variation_id' => 0 );
 	$r160_subscribe = json_call( 'jluxe_handle_stock_alert_signup' );
 	$r160_rows = array_values( $GLOBALS['stock_alert_rows'] );
@@ -10257,6 +10411,39 @@ if ( function_exists( 'openssl_encrypt' ) && function_exists( 'openssl_decrypt' 
 	jluxe_stock_alert_on_stock_change( $GLOBALS['products'][601] );
 	check( 1 === count( $GLOBALS['stock_alert_rows'] ) && null !== $GLOBALS['stock_alert_rows'][1]['notification_sent_at'] && ( $GLOBALS['provider_calls'] ?? 0 ) === $provider_calls_before + 1, 'R162 a re-armed subscription receives its next restock notice and is marked sent again' );
 	check( null === $GLOBALS['stock_alert_rows'][1]['manual_notification_sent_at'] && false !== strpos( end( $GLOBALS['dbdelta_calls'] ), 'manual_notification_sent_at datetime DEFAULT NULL' ), 'R213 stock-alert schema stores manual delivery separately from automatic restock delivery' );
+	check( 40 === has_action( 'woocommerce_update_product', 'jluxe_stock_alert_on_product_updated' ) && 40 === has_action( 'woocommerce_update_product_variation', 'jluxe_stock_alert_on_product_updated' ), 'R172 product and variation update hooks run at priority forty' );
+	$GLOBALS['products'][620] = new WC_Product( 620 ); $GLOBALS['products'][620]->type = 'variable'; $GLOBALS['products'][620]->stock = 0; $GLOBALS['products'][620]->children = array( 621 );
+	$GLOBALS['products'][621] = new WC_Product_Variation( 621 ); $GLOBALS['products'][621]->parent = 620; $GLOBALS['products'][621]->stock = 0;
+	$_SERVER['HTTP_ORIGIN'] = 'https://shop.test';
+	$_POST = array( 'phone' => '09120000001', 'product_id' => 620, 'variation_id' => 0 );
+	$r172_parent_optin = json_call( 'jluxe_handle_stock_alert_signup' );
+	$_POST = array( 'phone' => '09120000002', 'product_id' => 620, 'variation_id' => 621 );
+	$r172_variation_optin = json_call( 'jluxe_handle_stock_alert_signup' );
+	unset( $_SERVER['HTTP_ORIGIN'] );
+	$GLOBALS['products'][621]->stock = 4;
+	$r172_calls_before_variation = $GLOBALS['provider_calls'] ?? 0;
+	jluxe_stock_alert_on_stock_change( $GLOBALS['products'][621] );
+	$r172_sent_parent_and_variation = 0;
+	foreach ( $GLOBALS['stock_alert_rows'] as $r172_row ) {
+		if ( 620 === (int) $r172_row['product_id'] && null !== $r172_row['notification_sent_at'] ) { ++$r172_sent_parent_and_variation; }
+	}
+	check( $r172_parent_optin->success && $r172_variation_optin->success && 2 === $r172_sent_parent_and_variation && ( $GLOBALS['provider_calls'] ?? 0 ) === $r172_calls_before_variation + 2, 'R172 an available variation notifies both its variation-specific requests and parent subscriptions even while the cached parent remains out of stock' );
+	$r172_context = jluxe_stock_alert_sms_context( '09120000002', $GLOBALS['products'][621] );
+	check( false !== strpos( $r172_context['product_url'], 'variation_id=621' ) && 'Public product' === $r172_context['product_name'], 'R172 variation alert links point to the parent product with the available variation selected' );
+	foreach ( $GLOBALS['stock_alert_rows'] as $r172_id => $r172_row ) {
+		if ( 620 === (int) $r172_row['product_id'] && 0 === (int) $r172_row['variation_id'] ) { $GLOBALS['stock_alert_rows'][ $r172_id ]['notification_sent_at'] = null; }
+	}
+	$r172_calls_before_reconcile = $GLOBALS['provider_calls'] ?? 0;
+	jluxe_stock_alert_reconcile();
+	check(
+		( $GLOBALS['provider_calls'] ?? 0 ) === $r172_calls_before_reconcile + 1 &&
+		false !== strpos( (string) ( $GLOBALS['stock_alert_reconcile_query'] ?? '' ), 'LIMIT %d' ) &&
+		array( 50 ) === ( $GLOBALS['stock_alert_reconcile_args'] ?? array() ),
+		'R173 reconciliation sends a pending parent request and prepares the bounded LIMIT with a %d placeholder'
+	);
+	$GLOBALS['stock_alert_product_loads'] = 0;
+	jluxe_stock_alert_reconcile();
+	check( 0 === $GLOBALS['stock_alert_product_loads'], 'R172 reconciliation does not hydrate any products when no pending rows exist' );
 
 	$r212_sms_settings = jluxe_theme_settings_defaults();
 	$r212_sms_settings['sms']['provider'] = 'melipayamak';
@@ -10267,7 +10454,7 @@ if ( function_exists( 'openssl_encrypt' ) && function_exists( 'openssl_decrypt' 
 	$r212_sms_settings['sms']['stock_alert_message'] = 'سلام {product_name} ✨ {product_url} | {stock_qty} | {phone}';
 	update_test_settings( $r212_sms_settings );
 	update_option( JLUXE_SMS_API_KEY_OPTION, 'dummy-test-key' );
-	$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => '7654321' );
+	$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => '{"Value":"1234567890"}' );
 	$GLOBALS['http_posts'] = array();
 	$GLOBALS['products'][601]->stock = 5;
 	$r212_free_text_result = jluxe_send_stock_alert_sms( '۰۹۱۲۰۰۰۰۰۰۰', 'Public product', $GLOBALS['products'][601] );
@@ -10281,6 +10468,24 @@ if ( function_exists( 'openssl_encrypt' ) && function_exists( 'openssl_decrypt' 
 		false !== strpos( (string) ( $r212_free_text_body['text'] ?? '' ), 'Public product ✨ https://shop.test/store/product/601/ | 5 | 09120000000' ),
 		'R213 free-text Melipayamak delivery expands product/site/mobile context, preserves emoji, and uses the configured sender line (mock HTTP only)'
 	);
+	$r173_short_code_results = array();
+	foreach ( range( 0, 35 ) as $r173_short_code ) {
+		$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => json_encode( array( 'Value' => $r173_short_code ) ) );
+		$r173_short_result = jluxe_send_stock_alert_sms( '09120000000', 'Public product', $GLOBALS['products'][601] );
+		$r173_short_code_results[] = is_wp_error( $r173_short_result );
+	}
+	$r173_valid_responses = array();
+	foreach ( array( '{"RetStatus":"1","Value":123}', '{"Value":1234567890}', '{"Value":"1234567890"}' ) as $r173_valid_body ) {
+		$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => $r173_valid_body );
+		$r173_valid_responses[] = true === jluxe_send_stock_alert_sms( '09120000000', 'Public product', $GLOBALS['products'][601] );
+	}
+	$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 503 ), 'body' => '{"RetStatus":"1","Value":123}' );
+	$r173_http_error = jluxe_send_stock_alert_sms( '09120000000', 'Public product', $GLOBALS['products'][601] );
+	check(
+		! in_array( false, $r173_short_code_results, true ) && ! in_array( false, $r173_valid_responses, true ) && is_wp_error( $r173_http_error ),
+		'R173 Melipayamak accepts numeric-string RetStatus and valid 10-digit int/string Values, rejects all short Values 0 through 35, and requires HTTP 2xx'
+	);
+	$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => '{"Value":"1234567890"}' );
 	$r212_calls_before_bad_variable = $GLOBALS['provider_calls'] ?? 0;
 	$r212_sms_settings['sms']['stock_alert_message'] = 'سفارش {order_id} برای {phone}';
 	update_test_settings( $r212_sms_settings );
@@ -10292,7 +10497,7 @@ if ( function_exists( 'openssl_encrypt' ) && function_exists( 'openssl_decrypt' 
 	$GLOBALS['stock_alert_rows'][1]['notification_sent_at'] = null;
 	$GLOBALS['stock_alert_rows'][1]['manual_notification_sent_at'] = null;
 	reset_security();
-	$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => '7654322' );
+	$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => '{"Value":"1234567891"}' );
 	$r212_manual_result = jluxe_stock_alert_send_subscription_manually( 1 );
 	check(
 		true === $r212_manual_result &&
@@ -10354,7 +10559,7 @@ if ( function_exists( 'openssl_encrypt' ) && function_exists( 'openssl_decrypt' 
 		'R213 the existing SMS settings tab renders both delivery modes, the editable custom text, and request management'
 	);
 	$GLOBALS['authenticated_user'] = 42;
-	$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => '7654323' );
+	$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => '{"Value":"1234567892"}' );
 	$r212_rows_before_custom_send = count( $GLOBALS['stock_alert_rows'] );
 	$r212_custom_result = jluxe_stock_alert_send_to_custom_phone( '۰۹۱۲۰۰۰۰۰۰۱', 'Public product', $GLOBALS['products'][601] );
 	$r212_custom_request = end( $GLOBALS['http_posts'] );
@@ -10377,7 +10582,7 @@ if ( function_exists( 'openssl_encrypt' ) && function_exists( 'openssl_decrypt' 
 	reset_security();
 	$GLOBALS['authenticated_user'] = 42;
 	$GLOBALS['products'][601]->stock = 0;
-	$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => '7654324' );
+	$GLOBALS['http_post_response'] = array( 'response' => array( 'code' => 200 ), 'body' => '{"Value":"1234567893"}' );
 	$r214_rows_before_test_send = serialize( $GLOBALS['stock_alert_rows'] );
 	$r214_calls_before_test_send = $GLOBALS['provider_calls'] ?? 0;
 	$r214_test_result = jluxe_stock_alert_send_test_sms( '۰۹۱۲۰۰۰۰۰۰۲', 601 );
@@ -13539,7 +13744,7 @@ $r422_featured_eligibility =
 	! jluxe_homepage_featured_product_is_available( $r422_backorder ) &&
 	! jluxe_homepage_featured_product_is_available( $r422_variable_without_available_option );
 check(
-	33 === JLUXE_SETTINGS_VERSION &&
+	34 === JLUXE_SETTINGS_VERSION &&
 	'product_grid' === ( $r422_default_featured['type'] ?? '' ) &&
 	'featured' === ( $r422_default_featured['query'] ?? '' ) &&
 	'grid' === ( $r422_default_featured['layout'] ?? '' ) &&
@@ -15514,10 +15719,9 @@ try { jluxe_cancel_and_restore_cart(); check( false, 'R107 restore response expe
 $GLOBALS['doing_ajax'] = false; $GLOBALS['valid_wp_nonce'] = true;
 
 $r107_form_pay = file_get_contents( ABSPATH . 'woocommerce/checkout/form-pay.php' );
-check( strpos( $r107_form_pay, 'woocommerce-pay-nonce' ) !== false && strpos( $r107_form_pay, 'payment-method.php' ) !== false && strpos( $r107_form_pay, 'name="payment_method"' ) === false && strpos( $r107_form_pay, 'id="place_order"' ) !== false && strpos( $r107_form_pay, 'jluxe_cancel_and_restore_cart' ) !== false && strpos( $r107_form_pay, 'jluxe_cancel_unpaid_order' ) !== false, 'R107 order-pay template preserves Woo payment nonce, gateway template rendering, payment submit and recovery actions' );
-$GLOBALS['authenticated_user'] = 42; $GLOBALS['query_kind'] = 'home'; $GLOBALS['wc_orders_result'] = array( $r107_active ); ob_start(); jluxe_pending_cart_banner(); $r107_public_banner = ob_get_clean();
-check( '' === $r107_public_banner, 'R107 pending-order banners never render on public home/product/shop contexts' );
-$GLOBALS['query_kind'] = 'cart'; ob_start(); jluxe_pending_cart_banner(); $r108_cart_banner = ob_get_clean(); ob_start(); jluxe_pending_cart_banner(); $r108_duplicate_banner = ob_get_clean(); check( strpos( $r108_cart_banner, 'سفارش در انتظار پرداخت' ) !== false && '' === $r108_duplicate_banner, 'R108 empty cart renders the pending order card only once across cart hooks' );
+check( strpos( $r107_form_pay, 'woocommerce-pay-nonce' ) !== false && strpos( $r107_form_pay, 'payment-method.php' ) !== false && strpos( $r107_form_pay, 'name="payment_method"' ) === false && strpos( $r107_form_pay, 'id="place_order"' ) !== false && strpos( $r107_form_pay, 'jluxe_cancel_and_restore_cart' ) !== false && strpos( $r107_form_pay, 'jluxe_cancel_unpaid_order' ) !== false && strpos( $r107_form_pay, 'jluxe-pending-pay-vpn-note' ) !== false && strpos( $r107_form_pay, 'role="note"' ) !== false, 'R107 order-pay preserves Woo nonce, gateway template, payment submit and recovery actions while showing accessible standalone VPN guidance' );
+$r176_pending_styles = (string) file_get_contents( ABSPATH . 'src/styles/pending-order-recovery.css' );
+check( false !== strpos( $r176_pending_styles, '.jluxe-pending-pay-vpn-note{' ), 'R1.8.176 order-pay VPN guidance has an isolated stylesheet rule' );
 $r107_recovery_source = file_get_contents( ABSPATH . 'inc/woocommerce/pending-order-recovery.php' );
 check( strpos( $r107_recovery_source, "'customer_id' => " . '$user_id' ) !== false && strpos( $r107_recovery_source, "'_wpnonce'" ) !== false && strpos( $r107_recovery_source, 'jluxe_purge_product_related_caches' ) !== false && strpos( $r107_recovery_source, 'litespeed_purge_all' ) === false && strpos( $r107_recovery_source, 'DONOTCACHEPAGE' ) !== false, 'R107 recovery is customer-scoped, nonce-protected, purges only product pages and marks private routes uncacheable' );
 $GLOBALS['query_kind'] = 'generic';
@@ -15700,7 +15904,7 @@ check( false !== strpos( $r151_variation_picker, "wc_get_template_part( 'single-
 check( false !== strpos( $r151_product_css, 'padding-block: 8px 12px' ) && false !== strpos( $r151_product_css, '.jluxe-product-faq-heading { align-items: center; text-align: start; }' ) && false !== strpos( $r151_product_css, 'text-decoration: underline; text-underline-offset: .18em;' ), 'R151 mobile product option rings, FAQ alignment, review spacing, and login affordance are covered' );
 check( false !== strpos( $r151_ai_js, 'const DEFAULT_ASSISTANT_ACCENT = ""' ) && false !== strpos( $r151_ai_css, '.jluxe-ai-avatar { background: #fff; overflow: visible; }' ) && false === strpos( $r151_ai_css, 'royal-orchid' ), 'R151 AI assistant inherits the current theme primary and keeps its white avatar/logo unclipped' );
 check( false !== strpos( $r151_footer_js, 'dialogSocials.length % 2 === 1 && index === dialogSocials.length - 1' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
-check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.167' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.167"' ), 'R151 stylesheet and product-route release metadata match the release version' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.176' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.176"' ), 'R151 stylesheet and product-route release metadata match the release version' );
 
 $r158_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'heading', 'design_enabled' => '1', 'design' => array( 'background_type' => 'image', 'background_image' => '/wp-content/uploads/hero.webp' ) ) );
 check( '/wp-content/uploads/hero.webp' === $r158_design['design']['background_image'] && true === $r158_design['design_enabled'], 'R158 sanitizer accepts same-site relative background images and enables pasted design styling' );

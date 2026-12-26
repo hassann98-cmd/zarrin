@@ -69,6 +69,6 @@ test("mobile quick-add ignores unavailable buttons and has a six-second loading 
   assert.match(woo, /target\._jluxeBusyTimer = window\.setTimeout\([\s\S]*\}, 6000\)/);
   assert.match(woo, /target\.removeAttribute\("aria-busy"\);[\s\S]*target\._jluxeBusyObserver\.disconnect\(\)/);
   assert.match(woo, /button\._jluxeBusyTimer\)[\s\S]*button\._jluxeBusyObserver\)[\s\S]*button\.removeAttribute\("aria-busy"\)/);
-  assert.match(storefront, /\.jluxe-product-card-cta\.add_to_cart_button\[aria-busy="true"\]\s*\{[^}]*color:\s*hsl\(var\(--primary-foreground, 0 0% 100%\)\)/);
-  assert.match(storefront, /\.jluxe-product-card-cta\.add_to_cart_button\[aria-busy="true"\]::after[\s\S]*color:\s*hsl\(var\(--primary-foreground, 0 0% 100%\)\)/);
+  assert.match(storefront, /\.jluxe-product-card-cta\.is-available\.add_to_cart_button\[aria-busy="true"\]\s*\{[^}]*color:\s*hsl\(var\(--primary-foreground, 0 0% 100%\)\)/);
+  assert.match(storefront, /\.jluxe-product-card-cta\.is-available\.add_to_cart_button\[aria-busy="true"\]::after[\s\S]*color:\s*hsl\(var\(--primary-foreground, 0 0% 100%\)\)/);
 });

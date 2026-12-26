@@ -117,6 +117,26 @@ function jluxe_checkout_hide_default_login_form(): bool {
 	return false;
 }
 
+/** Return the OTP login URL only for an eligible guest on a real, non-empty checkout. */
+function jluxe_checkout_quick_login_url(): string {
+	if ( is_user_logged_in() || ! function_exists( 'is_checkout' ) || ! is_checkout() ) {
+		return '';
+	}
+	if ( ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) || ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'order-pay' ) ) ) {
+		return '';
+	}
+	if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->checkout || ! WC()->cart || WC()->cart->is_empty() ) {
+		return '';
+	}
+	// Forced-login checkouts already redirect; the prompt is for optional guest checkout only.
+	if ( WC()->checkout->is_registration_required() || ! function_exists( 'jluxe_otp_available' ) || ! jluxe_otp_available() ) {
+		return '';
+	}
+	$account_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/my-account/' );
+	$checkout_url = function_exists( 'jluxe_checkout_current_url' ) ? jluxe_checkout_current_url() : wc_get_checkout_url();
+	return add_query_arg( 'redirect_to', $checkout_url, $account_url );
+}
+
 /**
  * حذف فرم پیش‌فرض ورود ووکامرس از تسویه‌حساب (در صورت نیاز).
  */

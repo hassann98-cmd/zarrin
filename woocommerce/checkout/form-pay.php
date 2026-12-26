@@ -96,6 +96,10 @@ do_action( 'woocommerce_before_pay_form', $order );
 				</div>
 			</section>
 			<h2 class="mb-3 mt-6 text-h4 font-bold text-foreground">انتخاب یا تغییر درگاه پرداخت</h2>
+			<?php if ( ! function_exists( 'jluxe_cart_checkout_option' ) || jluxe_cart_checkout_option( 'checkout_payment_warning_enabled', true ) ) : ?>
+				<?php $pay_warning = function_exists( 'jluxe_cart_checkout_copy' ) ? jluxe_cart_checkout_copy( 'checkout_payment_warning', 'در صورتی که از فیلترشکن (VPN) استفاده می‌کنید، پیش از ورود به درگاه آن را خاموش کنید.' ) : 'در صورتی که از فیلترشکن (VPN) استفاده می‌کنید، پیش از ورود به درگاه آن را خاموش کنید.'; ?>
+				<?php if ( is_scalar( $pay_warning ) && '' !== trim( (string) $pay_warning ) ) : ?><p class="jluxe-pending-pay-vpn-note" role="note"><?php echo nl2br( esc_html( (string) $pay_warning ) ); ?></p><?php endif; ?>
+			<?php endif; ?>
 			<div id="payment" class="woocommerce-checkout-payment">
 				<?php if ( $available_gateways ) : ?>
 					<ul class="wc_payment_methods payment_methods methods jluxe-pending-pay-gateways">

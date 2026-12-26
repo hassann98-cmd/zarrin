@@ -187,8 +187,8 @@ test("R406 clips panel accents and restores primary CTA states across Woo produc
   assert.doesNotMatch(touch, /\.jluxe-home-section-view-all:hover\s*>\s*span/);
 
   const storefront = read("src/styles/storefront.css");
-  assert.match(storefront, /\.jluxe-product-card \.jluxe-product-card-cta\.is-available\s*,\s*\.woocommerce ul\.products li\.product\.jluxe-product-card a\.jluxe-product-card-cta\.is-available\s*\{/);
-  assert.match(storefront, /:is\(:hover,:focus-visible,:active,\.loading,\.added,\.jluxe-btn-added\)/);
+  assert.match(storefront, /\.jluxe-product-card-cta\.is-available\):is\(:hover, :focus-visible, :active, \.loading, \.added\)[\s\S]*?background-color: hsl\(var\(--foreground\)\)/);
+  assert.match(storefront, /\.jluxe-product-card-cta\.is-available\.jluxe-btn-added[\s\S]*?background-color: #16803c/);
 });
 
 

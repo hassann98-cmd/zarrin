@@ -3298,6 +3298,7 @@ function jluxeEnhanceShopSort(root) {
 			}
 			return {
 				refresh: refreshButtons,
+				clearCityNeedsState: clearCityNeedsState,
 				setSavedLocation: function (location) {
 					location = location || {};
 					var stateValue = String(location.state == null ? "" : location.state).trim();
@@ -3513,27 +3514,77 @@ function jluxeEnhanceShopSort(root) {
 		}
 	});
 })();
-/**
- * پیش‌نمایش عکس‌های دیگرِ محصول روی کارت (woocommerce/content-product.php):
- * هاور (دسکتاپ) یا لمس طولانی (موبایل) یک ردیف تامبنیل کوچیک پایین عکس
- * اصلی کارت نشون می‌ده؛ هاور/تپ روی هرکدوم عکس اصلیِ کارت رو موقتاً عوض
- * می‌کنه (بدون رفتن به صفحه محصول) و با خروج ماوس از کارت به حالت اول برمی‌گرده.
- */
+/** Build the optional product-card gallery only after a real desktop mouse enters the card. */
 (function () {
 	function getCard(el) {
 		return el && el.closest ? el.closest(".product") : null;
 	}
 
+	function canHover(event) {
+		if (event && event.pointerType && event.pointerType !== "mouse") { return false; }
+		return !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
+	}
+
+	function buildThumbs(card) {
+		if (!card || card.hasAttribute("data-jluxe-thumbs-built") || !canHover()) { return; }
+		card.setAttribute("data-jluxe-thumbs-built", "1");
+		var raw = card.getAttribute("data-jluxe-card-thumbs-data");
+		if (!raw) { return; }
+		var payload;
+		try { payload = JSON.parse(raw); } catch (error) { return; }
+		var items = payload && Array.isArray(payload.items) ? payload.items : [];
+		if (!items.length) { return; }
+		var row = document.createElement("div");
+		row.setAttribute("data-jluxe-card-thumbs", "");
+		row.className = "pointer-events-none absolute inset-x-1.5 bottom-1.5 flex gap-1 opacity-0 transition-opacity duration-200";
+		items.slice(0, 4).forEach(function (item) {
+			if (!item || !item.t || !item.f) { return; }
+			var thumb = document.createElement("span");
+			thumb.setAttribute("data-jluxe-card-thumb", "");
+			thumb.setAttribute("data-full", String(item.f));
+			thumb.className = "size-8 shrink-0 overflow-hidden rounded-md border-2 border-white/90 bg-white/90 shadow-sm";
+			var image = document.createElement("img");
+			image.src = String(item.t);
+			image.alt = "";
+			image.loading = "lazy";
+			image.decoding = "async";
+			image.className = "size-full object-contain";
+			thumb.appendChild(image);
+			row.appendChild(thumb);
+		});
+		var more = Number(payload.more) || 0;
+		if (more > 0) {
+			var overflow = document.createElement("span");
+			overflow.className = "flex size-8 shrink-0 items-center justify-center rounded-md border-2 border-white/90 bg-black/60 text-caption font-medium text-white";
+			overflow.textContent = "+" + String(more).replace(/\d/g, function (digit) { return "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]; });
+			row.appendChild(overflow);
+		}
+		var imageLink = card.querySelector("[data-jluxe-product-link]");
+		if (imageLink && imageLink.tagName === "A") {
+			var swatches = imageLink.querySelector(".jluxe-product-card-swatches");
+			if (swatches) { imageLink.insertBefore(row, swatches); } else { imageLink.appendChild(row); }
+			card.setAttribute("data-thumbs-active", "");
+		}
+	}
+
+	function onCardEnter(event) {
+		if (!canHover(event)) { return; }
+		var card = getCard(event.target);
+		if (!card || (event.relatedTarget && card.contains(event.relatedTarget))) { return; }
+		buildThumbs(card);
+	}
+	// pointerenter/mouseenter do not bubble; capture keeps this delegated and cache-safe.
+	document.addEventListener("pointerenter", onCardEnter, true);
+	document.addEventListener("mouseenter", onCardEnter, true);
+	// Some older engines do not expose enter events through an ancestor capture listener.
+	document.addEventListener("pointerover", onCardEnter, { passive: true });
+
 	document.addEventListener("mouseover", function (event) {
 		var thumb = event.target.closest && event.target.closest("[data-jluxe-card-thumb]");
-		if (!thumb) {
-			return;
-		}
+		if (!thumb) { return; }
 		var card = getCard(thumb);
 		var img = card && card.querySelector("[data-jluxe-card-main-img]");
-		if (!img) {
-			return;
-		}
+		if (!img) { return; }
 		if (!img.dataset.jluxeOriginalSrc) {
 			img.dataset.jluxeOriginalSrc = img.getAttribute("src") || "";
 			img.dataset.jluxeOriginalSrcset = img.getAttribute("srcset") || "";
@@ -3541,14 +3592,9 @@ function jluxeEnhanceShopSort(root) {
 		}
 		img.removeAttribute("srcset");
 		img.removeAttribute("sizes");
-		var fullSrcset = thumb.getAttribute("data-srcset");
-		var fullSizes = thumb.getAttribute("data-sizes");
-		if (fullSrcset) { img.setAttribute("srcset", fullSrcset); }
-		if (fullSizes) { img.setAttribute("sizes", fullSizes); }
-		img.src = thumb.getAttribute("data-full");
+		img.src = thumb.getAttribute("data-full") || "";
 	});
 
-	// جلوگیری از رفتن به صفحه محصول وقتی فقط قصد پیش‌نمایش عکس رو داشتیم.
 	document.addEventListener("click", function (event) {
 		if (event.target.closest && event.target.closest("[data-jluxe-card-thumb]")) {
 			event.preventDefault();
@@ -3556,15 +3602,9 @@ function jluxeEnhanceShopSort(root) {
 		}
 	});
 
-	// خروج ماوس از کل کارت (نه فقط جابه‌جایی بین بچه‌هاش) → برگشت عکس اصلی + بستن ردیف تامبنیل.
 	document.addEventListener("mouseout", function (event) {
 		var card = getCard(event.target);
-		if (!card) {
-			return;
-		}
-		if (getCard(event.relatedTarget) === card) {
-			return;
-		}
+		if (!card || getCard(event.relatedTarget) === card) { return; }
 		var img = card.querySelector("[data-jluxe-card-main-img]");
 		if (img && img.dataset.jluxeOriginalSrc) {
 			img.removeAttribute("srcset");
@@ -3575,10 +3615,6 @@ function jluxeEnhanceShopSort(root) {
 		}
 		card.removeAttribute("data-thumbs-active");
 	});
-
-	// Preview thumbnails are deliberately desktop-hover only. On touch devices the
-	// row is hidden by CSS, so no touch timer can steal the first product-card tap.
-
 })();
 
 /**
@@ -5095,6 +5131,44 @@ function jluxeEnhanceShopSort(root) {
 	var pickerUncertaintyMessage = "";
 	var pickerGeneration = 0;
 	var pickerInterruptedByDrawer = false;
+	var variationFormScriptPromise = null;
+
+	function ensureQuickVariationForm() {
+		if (window.jQuery && window.jQuery.fn.wc_variation_form) { return Promise.resolve(); }
+		if (variationFormScriptPromise) { return variationFormScriptPromise; }
+		var settings = window.jluxeWcSettings || {};
+		var assets = settings.variationAssets || {};
+		if (!window._wpUtilSettings) { window._wpUtilSettings = { ajax: { url: settings.wpUtilAjaxUrl || '/wp-admin/admin-ajax.php' } }; }
+		window.wc_add_to_cart_variation_params = settings.variationParams || window.wc_add_to_cart_variation_params || {};
+		var sequence = [
+			{ handle: "underscore", ready: function () { return !!window._; } },
+			{ handle: "wp-util", ready: function () { return !!(window.wp && window.wp.template); } },
+			{ handle: "wc-add-to-cart-variation", ready: function () { return !!(window.jQuery && window.jQuery.fn.wc_variation_form); } }
+		];
+		var loadPromise = sequence.reduce(function (promise, asset) {
+			return promise.then(function () {
+				if (asset.ready()) { return; }
+				var src = assets[asset.handle];
+				if (!src) { throw new Error("Missing WooCommerce variation asset: " + asset.handle); }
+				return new Promise(function (resolve, reject) {
+					var script = document.createElement("script");
+					script.src = src;
+					script.async = false;
+					script.onload = resolve;
+					script.onerror = function () { reject(new Error("Unable to load " + asset.handle)); };
+					document.head.appendChild(script);
+				});
+			});
+		}, Promise.resolve()).then(function () {
+			if (!window.jQuery || !window.jQuery.fn.wc_variation_form) { throw new Error("WooCommerce variation form is unavailable"); }
+		});
+		variationFormScriptPromise = loadPromise.catch(function (error) {
+			// Keep one in-flight loader, but allow the next open to retry after a transient asset failure.
+			variationFormScriptPromise = null;
+			throw error;
+		});
+		return variationFormScriptPromise;
+	}
 
 	function closeModal() {
 		if (pickerAddInProgress) { return; }
@@ -5253,18 +5327,25 @@ function jluxeEnhanceShopSort(root) {
 				if (typeof window.jluxeSyncAllVariationForms === "function") { window.jluxeSyncAllVariationForms(); }
 
 				var form = modalRoot.querySelector("form.variations_form");
-				if (form && window.jQuery && window.jQuery.fn.wc_variation_form) {
-					var $form = window.jQuery(form);
-					var modalPrice = modalRoot.querySelector("[data-jluxe-modal-price]");
-					$form.on("found_variation.jluxeModalPrice", function (_event, variation) {
-						if (modalPrice) { modalPrice.innerHTML = String(variation && variation.price_html || ""); }
+				if (form) {
+					ensureQuickVariationForm().then(function () {
+						if (!modalRoot || modalRoot !== requestedModal || !form.isConnected) { return; }
+						var $form = window.jQuery(form);
+						var modalPrice = modalRoot.querySelector("[data-jluxe-modal-price]");
+						$form.on("found_variation.jluxeModalPrice", function (_event, variation) {
+							if (modalPrice) { modalPrice.innerHTML = String(variation && variation.price_html || ""); }
+						});
+						$form.on("reset_data.jluxeModalPrice", function () {
+							if (modalPrice) { modalPrice.innerHTML = String(data.priceHtml || ""); }
+						});
+						$form.wc_variation_form();
+						jluxeBindPriceBox(form);
+						jluxeBindQtyAvailability(form);
+					}).catch(function () {
+						if (modalRoot && modalRoot === requestedModal) {
+							modalRoot.querySelector(".jluxe-variant-modal-body").innerHTML = '<p class="jluxe-variant-modal-error">امکان بارگذاری فرم تنوع فراهم نشد؛ صفحه را تازه‌سازی کنید.</p>';
+						}
 					});
-					$form.on("reset_data.jluxeModalPrice", function () {
-						if (modalPrice) { modalPrice.innerHTML = String(data.priceHtml || ""); }
-					});
-					$form.wc_variation_form();
-					jluxeBindPriceBox(form);
-					jluxeBindQtyAvailability(form);
 				}
 			})
 			.catch(function () {
@@ -6519,6 +6600,7 @@ function jluxeEnhanceShopSort(root) {
 	var checkoutRefreshPending = false;
 	var paymentFragmentState = null;
 	var explicitlyChosenShippingMethod = new Map();
+	var dispatchingDefaultShippingChange = false;
 	var selectedPaymentMethod = null;
 	var customerDetails = document.getElementById("customer_details");
 	// آدرسِ واقعیِ سبدِ خرید — از inc/woocommerce.php (wc_get_cart_url())
@@ -6605,14 +6687,38 @@ function jluxeEnhanceShopSort(root) {
 
 	// #jluxe-shipping-section بازسازی‌شده در #order_review fragment هست؛
 	// #payment هم ممکن است با هر AJAX عوض شود، پس هر دو را از DOM تازه می‌خوانیم.
+	function selectDefaultShippingMethods() {
+		if (!checkoutRoot || currentCheckoutStep !== "shipping") return;
+		var section = document.getElementById("jluxe-shipping-section");
+		if (!section) return;
+		var groups = new Map();
+		section.querySelectorAll("input.shipping_method").forEach(function (radio) {
+			if (!radio.name) return;
+			if (!groups.has(radio.name)) groups.set(radio.name, []);
+			groups.get(radio.name).push(radio);
+		});
+		groups.forEach(function (radios) {
+			var validSelection = radios.find(function (radio) { return radio.checked && !radio.disabled; });
+			if (validSelection) return;
+			var firstAvailable = radios.find(function (radio) { return !radio.disabled; });
+			if (!firstAvailable) return;
+			firstAvailable.checked = true;
+			// This is only a default, not an explicit customer choice. Let WooCommerce
+			// recalculate the package totals without adding it to the restore map.
+			dispatchingDefaultShippingChange = true;
+			firstAvailable.dispatchEvent(new Event("change", { bubbles: true }));
+			dispatchingDefaultShippingChange = false;
+		});
+	}
+
 	function restoreExplicitShippingMethod() {
 		var section = document.getElementById("jluxe-shipping-section");
 		var radios = section ? section.querySelectorAll("input.shipping_method") : [];
 		var availableGroups = new Set();
-		Array.prototype.forEach.call(radios, function (radio) { availableGroups.add(radio.name); });
+		Array.prototype.forEach.call(radios, function (radio) { if (!radio.disabled) availableGroups.add(radio.name); });
 		explicitlyChosenShippingMethod.forEach(function (value, name) {
 			var selected = Array.prototype.find.call(radios, function (radio) {
-				return radio.name === name && String(radio.value) === value;
+				return radio.name === name && String(radio.value) === value && !radio.disabled;
 			});
 			if (selected) selected.checked = true;
 			else explicitlyChosenShippingMethod.delete(name); // Never silently select a different rate.
@@ -6620,6 +6726,7 @@ function jluxeEnhanceShopSort(root) {
 		explicitlyChosenShippingMethod.forEach(function (_value, name) {
 			if (!availableGroups.has(name)) explicitlyChosenShippingMethod.delete(name);
 		});
+		if (currentCheckoutStep === "shipping") selectDefaultShippingMethods();
 		window.jQuery(document.body).trigger("jluxe:shipping-restored");
 	}
 
@@ -6690,11 +6797,14 @@ function jluxeEnhanceShopSort(root) {
 		var paymentError = document.querySelector("[data-jluxe-payment-error]");
 		if (checkoutRefreshPending) {
 			paymentError = getOrCreatePaymentError();
+			setCheckoutUpdateStatus(paymentError);
 			paymentError.textContent = getCheckoutCopy("checkout_totals_updating", "در حال به‌روزرسانی مبلغ سفارش؛ لطفاً کمی صبر کنید.");
 			paymentError.hidden = false;
 			paymentError.setAttribute("data-jluxe-checkout-refresh-pending", "");
 		} else if (paymentError && paymentError.hasAttribute("data-jluxe-checkout-refresh-pending")) {
 			paymentError.hidden = true;
+			paymentError.setAttribute("role", "alert");
+			paymentError.className = "mb-2 text-caption text-error";
 			paymentError.removeAttribute("data-jluxe-checkout-refresh-pending");
 		}
 		if (noPaymentMethods) {
@@ -6796,9 +6906,11 @@ function jluxeEnhanceShopSort(root) {
 	function getOrCreatePaymentError() {
 		var error = document.querySelector("[data-jluxe-payment-error]");
 		if (error) {
+			error.setAttribute("role", "alert");
+			error.className = "mb-2 text-caption text-error";
 			return error;
 		}
-		error = document.createElement("p");
+	error = document.createElement("p");
 		error.setAttribute("data-jluxe-payment-error", "");
 		error.setAttribute("role", "alert");
 		error.className = "mb-2 text-caption text-error";
@@ -6807,6 +6919,12 @@ function jluxeEnhanceShopSort(root) {
 		var form = document.querySelector("form.checkout");
 		(submitArea || form || document.body).insertBefore(error, (submitArea || form || document.body).firstChild);
 		return error;
+	}
+
+	function setCheckoutUpdateStatus(error) {
+		if (!error) return;
+		error.setAttribute("role", "status");
+		error.className = "mb-2 text-caption text-text-secondary";
 	}
 
 
@@ -7067,7 +7185,8 @@ function jluxeEnhanceShopSort(root) {
 			if (selectedCard) {
 				var selectionStatus = addressSelector.querySelector("[data-jluxe-address-selection-status]");
 				if (selectionStatus) {
-					selectionStatus.textContent = field.id === "billing_state" || !hasProvinceValue()
+					var hasSelectedProvince = !!(stateField && String(stateField.value || "").trim());
+					selectionStatus.textContent = field.id === "billing_state" || !hasSelectedProvince
 						? "ابتدا استان را انتخاب کنید."
 						: "کادر «شهر» خالی است؛ برای تکمیل نشانی، دکمهٔ ویرایش همان کارت را بزنید و شهر را انتخاب کنید.";
 					selectionStatus.hidden = false;
@@ -7178,7 +7297,9 @@ function jluxeEnhanceShopSort(root) {
 		field.removeAttribute("data-jluxe-format-invalid");
 		field.classList.remove("jluxe-identity-invalid");
 		if (fieldRow) fieldRow.classList.remove("woocommerce-invalid", "woocommerce-invalid-required-field");
-		if (field.id === "billing_state" && String(field.value || "").trim()) clearCityNeedsState();
+		if (field.id === "billing_state" && String(field.value || "").trim() && window.jluxeLocationPicker && typeof window.jluxeLocationPicker.clearCityNeedsState === "function") {
+			window.jluxeLocationPicker.clearCityNeedsState();
+		}
 		if (window.jluxeLocationPicker && typeof window.jluxeLocationPicker.refresh === "function") window.jluxeLocationPicker.refresh();
 	}
 
@@ -7318,6 +7439,7 @@ function jluxeEnhanceShopSort(root) {
 	function setCheckoutStep(step, pushHistory, focusHeading) {
 		if (!checkoutRoot || checkoutStepNames.indexOf(step) < 0) return;
 		currentCheckoutStep = step;
+		if (step === "shipping") selectDefaultShippingMethods();
 		updateCheckoutStepper();
 		if (pushHistory && window.history && window.history.pushState) {
 			var url = new URL(window.location.href);
@@ -7727,7 +7849,14 @@ function jluxeEnhanceShopSort(root) {
 			if (event.target.matches("#billing_postcode, #shipping_postcode, #ship-to-different-address-checkbox, #billing_state, #billing_city, #billing_address_1, #jluxe_billing_full_name, #jluxe-shipping-section input.shipping_method")) updateCheckoutStepSummaries();
 		});
 		checkoutRoot.addEventListener("keydown", function (event) {
-			if (event.key !== "Enter" || currentCheckoutStep === "payment" || event.target.matches("textarea, select, button, [contenteditable='true']")) return;
+			if (event.key !== "Enter") return;
+			if (event.target.matches("[data-jluxe-step-coupon]")) {
+				event.preventDefault();
+				var applyCoupon = checkoutRoot.querySelector("[data-jluxe-step-apply-coupon]");
+				if (applyCoupon) applyCoupon.click();
+				return;
+			}
+			if (currentCheckoutStep === "payment" || event.target.matches("textarea, select, button, [contenteditable='true']")) return;
 			event.preventDefault();
 			nextCheckoutStep();
 		});
@@ -7747,7 +7876,7 @@ function jluxeEnhanceShopSort(root) {
 			document.querySelectorAll("[data-jluxe-terms-error]").forEach(function (error) { error.remove(); });
 			event.target.removeAttribute("aria-invalid");
 		}
-		if (event.target && event.target.matches && event.target.matches("#jluxe-shipping-section input.shipping_method")) {
+		if (!dispatchingDefaultShippingChange && checkoutRoot && currentCheckoutStep === "shipping" && event.target && event.target.matches && event.target.matches("#jluxe-shipping-section input.shipping_method") && event.target.checked && !event.target.disabled) {
 			explicitlyChosenShippingMethod.set(event.target.name, String(event.target.value || ""));
 		}
 		if (event.target && event.target.matches && event.target.matches("#payment input.payment_method")) {
@@ -7787,6 +7916,7 @@ function jluxeEnhanceShopSort(root) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
 				var refreshError = getOrCreatePaymentError();
+				setCheckoutUpdateStatus(refreshError);
 				refreshError.hidden = false;
 				if (refreshError) {
 					refreshError.textContent = getCheckoutCopy(

@@ -617,7 +617,10 @@ function jluxe_render_homepage_brand_marquee( array $section ): void {
 						if ( ! is_array( $logo_size ) || empty( $logo_size[0] ) ) {
 							continue;
 						}
-						$logo_image = array( 'src' => (string) $logo_size[0], 'width' => absint( $logo_size[1] ?? 0 ), 'height' => absint( $logo_size[2] ?? 0 ) );
+						$logo_width = absint( $logo_size[1] ?? 0 );
+						$logo_height = absint( $logo_size[2] ?? 0 );
+						if ( $logo_width <= 1 || $logo_height <= 1 ) { $logo_width = 96; $logo_height = 34; }
+						$logo_image = array( 'src' => (string) $logo_size[0], 'width' => $logo_width, 'height' => $logo_height );
 		$url = ! empty( $item['link'] ) ? $item['link'] : '';
 		$logo_dimensions = ! empty( $logo_image['width'] ) && ! empty( $logo_image['height'] )
 			? ' width="' . absint( $logo_image['width'] ) . '" height="' . absint( $logo_image['height'] ) . '"'
