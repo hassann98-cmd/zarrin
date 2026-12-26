@@ -327,12 +327,13 @@
 		tr.dataset.productId = id;
 
 		var productCell = node("td", "jluxe-pm-product-cell");
+		var productCellInner = node("div", "jluxe-pm-product-cell-inner");
 		var selectCb = node("input", "jluxe-pm-row-select");
 		selectCb.type = "checkbox";
 		selectCb.dataset.pmSelectRow = id;
 		selectCb.checked = !!state.selectedIds[id];
 		selectCb.setAttribute("aria-label", "انتخاب " + (product.name || "محصول"));
-		productCell.appendChild(selectCb);
+		productCellInner.appendChild(selectCb);
 		var image = node("span", "jluxe-pm-thumb");
 		if (product.image) {
 			var img = node("img");
@@ -343,10 +344,11 @@
 		} else {
 			image.appendChild(node("span", "dashicons dashicons-format-image", ""));
 		}
-		productCell.appendChild(image);
+		productCellInner.appendChild(image);
 		var identity = node("div", "jluxe-pm-identity");
 		var nameButton = node("button", "jluxe-pm-product-name", product.name || "(بدون نام)");
 		nameButton.type = "button";
+		nameButton.title = product.name || "(بدون نام)";
 		nameButton.dataset.pmEdit = id;
 		identity.appendChild(nameButton);
 		var subline = node("div", "jluxe-pm-subline");
@@ -356,26 +358,29 @@
 			var seoLevel = product.seoScore >= 75 ? "is-good" : (product.seoScore >= 40 ? "is-mid" : "is-low");
 			subline.appendChild(node("span", "jluxe-pm-seo-pill " + seoLevel, "سئو " + faNumber(product.seoScore) + "٪"));
 		}
+		var productLinks = node("span", "jluxe-pm-product-links");
+		var viewLink = makeProductLink(product.productUrl, "مشاهده ↗", "view");
+		var editLink = makeProductLink(product.editUrl, "ووکامرس", "edit");
+		if (viewLink) productLinks.appendChild(viewLink);
+		if (editLink) productLinks.appendChild(editLink);
+		if (productLinks.childNodes.length) subline.appendChild(productLinks);
 		identity.appendChild(subline);
 		if (product.type === "variable") {
 			var defaults = node("small", "jluxe-pm-default-summary", defaultSummary(product));
 			defaults.dataset.pmDefaultSummary = id;
 			identity.appendChild(defaults);
 		}
-		var productLinks = node("div", "jluxe-pm-product-links");
-		var viewLink = makeProductLink(product.productUrl, "مشاهده محصول", "view");
-		var editLink = makeProductLink(product.editUrl, "ویرایش ووکامرس", "edit");
-		if (viewLink) productLinks.appendChild(viewLink);
-		if (editLink) productLinks.appendChild(editLink);
-		if (productLinks.childNodes.length) identity.appendChild(productLinks);
-		productCell.appendChild(identity);
+		productCellInner.appendChild(identity);
+		productCell.appendChild(productCellInner);
 		tr.appendChild(productCell);
 
 		tr.appendChild(makePriceCell(product, "regularPrice", "قیمت عادی"));
 		tr.appendChild(makePriceCell(product, "salePrice", "قیمت ویژه"));
 		tr.appendChild(makeFeaturedCell(product));
 		tr.appendChild(makeStockCell(product));
-		tr.appendChild(labelCell(node("td", "jluxe-pm-category-cell", product.categories || "—"), "دسته‌بندی"));
+		var categoryCell = labelCell(node("td", "jluxe-pm-category-cell"), "دسته‌بندی");
+		categoryCell.appendChild(node("span", "jluxe-pm-category-text", product.categories || "—"));
+		tr.appendChild(categoryCell);
 
 		var actions = labelCell(node("td", "jluxe-pm-actions"), "عملیات");
 		var actionControls = node("div", "jluxe-pm-actions-controls");
@@ -426,7 +431,9 @@
 			var control = node("div", "jluxe-pm-price-control");
 			control.appendChild(input);
 			if (config.currency) control.appendChild(node("small", "jluxe-pm-currency", config.currency));
-			cell.appendChild(control);
+			var saleControls = field === "salePrice" ? node("div", "jluxe-pm-sale-control") : null;
+			if (saleControls) { saleControls.appendChild(control); cell.appendChild(saleControls); }
+			else cell.appendChild(control);
 			if (field === "salePrice") {
 				var saleToggle = node("label", "jluxe-pm-toggle jluxe-pm-sale-toggle");
 				var saleToggleInput = node("input");
@@ -437,13 +444,13 @@
 				saleToggleInput.setAttribute("aria-label", "استفاده از قیمت ویژهٔ " + (product.name || "محصول"));
 				saleToggle.appendChild(saleToggleInput);
 				saleToggle.appendChild(node("span", "jluxe-pm-toggle-track"));
-				cell.appendChild(saleToggle);
+				saleControls.appendChild(saleToggle);
 			}
 		} else if (field === "regularPrice") {
-			cell.appendChild(node("span", "jluxe-pm-readonly-value", product.priceLabel || "—"));
+			cell.appendChild(node("span", "jluxe-pm-readonly-value jluxe-pm-price-readonly", product.priceLabel || "—"));
 		} else {
 			var salePrice = groupedNumber(product.salePrice);
-			cell.appendChild(node("span", "jluxe-pm-readonly-value", salePrice || "—"));
+			cell.appendChild(node("span", "jluxe-pm-readonly-value jluxe-pm-price-readonly", salePrice || "—"));
 			if (salePrice && config.currency) cell.appendChild(node("small", "jluxe-pm-currency", config.currency));
 		}
 		return cell;
@@ -466,6 +473,8 @@
 
 	function makeStockCell(product) {
 		var cell = labelCell(node("td", "jluxe-pm-stock-cell"), "موجودی");
+		var stockInner = node("div", "jluxe-pm-stock-cell-inner");
+		cell.appendChild(stockInner);
 		var id = String(product.id);
 		var manageLabel = node("label", "jluxe-pm-manage-stock");
 		var manage = node("input");
@@ -476,7 +485,7 @@
 		manage.setAttribute("aria-label", "مدیریت موجودیِ " + (product.name || "محصول"));
 		manageLabel.appendChild(manage);
 		manageLabel.appendChild(node("span", "", "مدیریت"));
-		cell.appendChild(manageLabel);
+		stockInner.appendChild(manageLabel);
 
 		var quantity = node("input", "jluxe-pm-inline-input jluxe-pm-stock-quantity");
 		quantity.type = "text";
@@ -490,17 +499,17 @@
 		quantity.dataset.pmInlineField = "stockQuantity";
 		quantity.dataset.productId = id;
 		quantity.setAttribute("aria-label", "تعداد موجودیِ " + (product.name || "محصول"));
-		cell.appendChild(quantity);
+		stockInner.appendChild(quantity);
 
 		if (product.type === "simple") {
 			var select = stockStatusSelect(product.stockStatus, "stockStatus", id, "وضعیت موجودیِ " + (product.name || "محصول"));
 			select.hidden = !!product.manageStock;
-			cell.appendChild(select);
+			stockInner.appendChild(select);
 		}
 		var pill = stockPill(product.stockStatus, product.type === "variable" && !product.manageStock ? "موجودی بر پایهٔ تنوع‌ها" : stockLabel(product.stockStatus));
 		pill.dataset.pmStockPill = id;
 		pill.hidden = product.type === "simple" && !product.manageStock;
-		cell.appendChild(pill);
+		stockInner.appendChild(pill);
 		return cell;
 	}
 
@@ -708,7 +717,11 @@
 		cell.colSpan = 7;
 		var shell = node("div", "jluxe-pm-accordion-shell");
 		var header = node("div", "jluxe-pm-accordion-header");
-		header.appendChild(node("div", "jluxe-pm-accordion-title", "تنوع‌های «" + (product.name || "محصول") + "»"));
+		var headerMeta = node("div", "jluxe-pm-accordion-meta");
+		headerMeta.appendChild(node("strong", "jluxe-pm-accordion-title", "تنوع‌های «" + (product.name || "محصول") + "»"));
+		headerMeta.appendChild(node("span", "jluxe-pm-variation-count", faNumber(product.variationCount || 0) + " تنوع"));
+		headerMeta.appendChild(node("small", "jluxe-pm-variation-hint", "قیمت و موجودی را همین‌جا تغییر دهید؛ ذخیره خودکار است."));
+		header.appendChild(headerMeta);
 		var close = node("button", "jluxe-pm-icon-button jluxe-pm-accordion-close", "×");
 		close.type = "button";
 		close.dataset.pmVariationsToggle = id;
@@ -792,11 +805,8 @@
 		state.variationData[String(productId)] = variationData;
 		panel.replaceChildren();
 		var section = node("section", "jluxe-pm-variation-section");
-		var intro = node("div", "jluxe-pm-variation-intro");
-		intro.appendChild(node("strong", "", faNumber(variationData.total || 0) + " تنوع"));
-		intro.appendChild(node("small", "", "قیمت، موجودی و تصویر هر تنوع را همین‌جا تغییر دهید؛ ذخیره خودکار است."));
-		section.appendChild(intro);
-		renderDefaultAttributes(section, productId, variationData);
+		var toolbar = node("div", "jluxe-pm-variation-toolbar");
+		renderDefaultAttributes(toolbar, productId, variationData);
 		var bulk = node("div", "jluxe-pm-bulk-pricing");
 		bulk.appendChild(node("strong", "", "قیمت‌گذاری همهٔ تنوع‌ها"));
 		var mode = node("select", "jluxe-pm-bulk-mode");
@@ -808,7 +818,8 @@
 		var sale = node("input", "jluxe-pm-control", ""); sale.type = "text"; sale.inputMode = "decimal"; sale.placeholder = "قیمت ویژه؛ خالی برای پاک‌کردن"; sale.dataset.pmBulkSale = "1";
 		var apply = node("button", "button button-primary", "اعمال روی همهٔ تنوع‌ها"); apply.type = "button"; apply.dataset.pmBulkApply = String(productId); apply.dataset.page = String(variationData.page || 1);
 		bulk.append(mode, regular, sale, apply);
-		section.appendChild(bulk);
+		toolbar.appendChild(bulk);
+		section.appendChild(toolbar);
 
 		if (!variationData.total) {
 			section.appendChild(node("p", "jluxe-pm-empty", "برای این محصول تنوعی ثبت نشده است. ساخت تنوع از ویرایشگر استاندارد ووکامرس انجام می‌شود."));
@@ -908,6 +919,7 @@
 		row.dataset.parentId = String(parentId);
 
 		var attributesCell = labelCell(node("td", "jluxe-pm-variation-attributes-cell"), "ویژگی و تصویر");
+		var attributesInner = node("div", "jluxe-pm-variation-attributes-inner");
 		var attributeFields = node("div", "jluxe-pm-attribute-selects");
 		if (!definitions.length) attributeFields.appendChild(node("span", "jluxe-pm-muted", "بدون ویژگی"));
 		definitions.forEach(function (attribute) {
@@ -974,8 +986,9 @@
 		imageIdInput.dataset.parentId = String(parentId);
 		imagePicker.appendChild(imageActions);
 		imagePicker.appendChild(imageIdInput);
-		attributesCell.appendChild(attributeFields);
-		attributesCell.appendChild(imagePicker);
+		attributesInner.appendChild(attributeFields);
+		attributesInner.appendChild(imagePicker);
+		attributesCell.appendChild(attributesInner);
 		row.appendChild(attributesCell);
 
 		row.appendChild(variationPriceCell(parentId, variation.id, "regularPrice", current.regularPrice, "قیمت عادی"));
@@ -1042,7 +1055,9 @@
 		var input = variationFieldInput(parentId, variationId, key, value, label);
 		control.appendChild(input);
 		if (config.currency) control.appendChild(node("small", "jluxe-pm-currency", config.currency));
-		cell.appendChild(control);
+		var saleControls = key === "salePrice" ? node("div", "jluxe-pm-sale-control jluxe-pm-variation-sale-control") : null;
+		if (saleControls) { saleControls.appendChild(control); cell.appendChild(saleControls); }
+		else cell.appendChild(control);
 		if (key === "salePrice") {
 			var saleToggle = node("label", "jluxe-pm-toggle jluxe-pm-sale-toggle jluxe-pm-variation-sale-toggle");
 			var saleToggleInput = node("input");
@@ -1054,7 +1069,7 @@
 			saleToggleInput.setAttribute("aria-label", "استفاده از قیمت ویژهٔ تنوع " + faNumber(variationId));
 			saleToggle.appendChild(saleToggleInput);
 			saleToggle.appendChild(node("span", "jluxe-pm-toggle-track"));
-			cell.appendChild(saleToggle);
+			saleControls.appendChild(saleToggle);
 		}
 		return cell;
 	}

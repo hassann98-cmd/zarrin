@@ -37,8 +37,8 @@ test("category, brand, collage, and recommendation surfaces use neutral tokens a
   assert.match(php, /jluxe-category-grid-ref-arrow\.is-prev\{left:8px\}/);
   assert.match(php, /width="<\?php echo esc_attr\( \(string\) \$row\['img_width'\] \); \?>" height="<\?php echo esc_attr\( \(string\) \$row\['img_height'\] \); \?>"/);
   assert.match(php, /background:hsl\(var\(--surface\)\)/);
-  assert.ok(php.includes("sanitize_hex_color( $section['image_frame_color'] ?? '' ) ?: 'hsl(var(--border))'"));
-  assert.ok(sanitizer.includes("$section['image_frame_color'] = sanitize_hex_color( $posted['image_frame_color'] ?? '' ) ?: '#E5E7EB'"));
+  assert.ok(php.includes("sanitize_hex_color( $raw_frame_color ) ?: jluxe_sanitize_visual_builder_color( $raw_frame_color )"));
+  assert.ok(sanitizer.includes("$frame_color = is_string( $posted['image_frame_color'] ?? null ) ? sanitize_hex_color( $posted['image_frame_color'] ) : ''"));
 });
 
 test("recommended cards show the average rating and variable-product sale discount", () => {

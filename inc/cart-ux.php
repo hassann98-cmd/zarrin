@@ -85,7 +85,8 @@ function jluxe_ajax_variation_picker(): void {
 			'html'  => $html,
 			'name'  => $product->get_name(),
 			'image' => $image_id ? jluxe_attachment_image_url_fallback( (int) $image_id, array( 'jluxe-uncropped-320', 'woocommerce_thumbnail', 'thumbnail' ) ) : wc_placeholder_img_src( 'thumbnail' ),
-			'url'   => get_permalink( $product->get_id() ),
+			'url'       => get_permalink( $product->get_id() ),
+			'priceHtml' => $product->get_price_html(),
 		)
 	);
 }

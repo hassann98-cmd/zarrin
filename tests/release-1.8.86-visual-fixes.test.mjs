@@ -20,7 +20,7 @@ test("1.8.86 product cards override WooCommerce borders on desktop and coarse ho
   assert.match(mainCss, /@media\s*\(hover:\s*hover\)\{body:not\(\.jluxe-design-neumorphism\) \.woocommerce ul\.products li\.product\.jluxe-product-card:hover\{background:hsl\(var\(--muted\)\s*\/\s*\.72\);box-shadow:none;border:0;transform:translateY\(-2px\)/);
   assert.match(mainCss, /@media\s*\(hover:\s*none\),\s*\(pointer:\s*coarse\)\{body:not\(\.jluxe-design-neumorphism\) \.woocommerce ul\.products li\.product\.jluxe-product-card:hover\{background:hsl\(var\(--muted\)\s*\/\s*\.48\);box-shadow:none;border:0;transform:none/);
   assert.match(homeCss, /body:not\(\.jluxe-design-neumorphism\) \.jluxe-home-special-band\{border:1\.5px solid hsl\(var\(--primary\)\s*\/\s*\.24\);background:linear-gradient\(135deg,hsl\(var\(--primary\)\s*\/\s*\.14\)/);
-  assert.match(homeCss, /\.jluxe-home-special-band \.jluxe-product-card\{box-shadow:none;background:#fff;border:0\}/);
+  assert.match(homeCss, /\.jluxe-home-special-band \.jluxe-product-card(?:,[^{}]+)?\{(?:box-shadow:none;background:#fff;border:0|border:0;background:#fff;box-shadow:none)\}/);
 });
 
 test("1.8.86 blog card structure stays shared while only the standard skin changes its surface", () => {

@@ -642,9 +642,11 @@ export default function AuthPage() {
                   : "ورود"}
           </button>
         </form>
-        <a className="jluxe-auth-recovery" href={siteUrl("lost_password")}>
-          رمز عبور را فراموش کرده‌اید؟
-        </a>
+        {method !== "phone" && (
+          <a className="jluxe-auth-recovery" href={siteUrl("lost_password")}>
+            رمز عبور را فراموش کرده‌اید؟
+          </a>
+        )}
           </>
         )}
       </section>

@@ -44,7 +44,7 @@ excluded_workspace_files = {
 with zipfile.ZipFile(destination, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
     for name in sorted(paths):
         parts = Path(name).parts
-        if not name or name in excluded_workspace_files or PurePosixPath(name).suffix.lower() in {'.zip', '.pyc', '.pyo'} or '__pycache__' in parts or name.startswith(excluded) or any(part in ('.env', '.git-credentials', '.netrc') or part.startswith('.env.') for part in parts):
+        if not name or name in excluded_workspace_files or PurePosixPath(name).suffix.lower() in {'.zip', '.pyc', '.pyo', '.exe', '.lnk'} or '__pycache__' in parts or name.startswith(excluded) or any(part in ('.env', '.git-credentials', '.netrc') or part.startswith('.env.') for part in parts):
             continue
         source = root / name
         if source.is_symlink():
@@ -58,6 +58,8 @@ with zipfile.ZipFile(destination, 'w', compression=zipfile.ZIP_DEFLATED, compres
 
 with zipfile.ZipFile(destination) as archive:
     names = archive.namelist()
+    if any(PurePosixPath(name).suffix.lower() in {'.exe', '.lnk'} for name in names):
+        raise SystemExit('Release contains a Windows executable or shortcut; theme ZIPs must only include runtime theme files.')
     leaked_workspace_files = sorted(f'zarrin/{name}' for name in excluded_workspace_files if f'zarrin/{name}' in names)
     if leaked_workspace_files:
         raise SystemExit('Release contains excluded workspace-only files: ' + ', '.join(leaked_workspace_files))

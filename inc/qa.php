@@ -263,7 +263,7 @@ function jluxe_render_qa_section( array $args = array() ): void {
 	<?php if ( 'cp3' === $variant ) : ?>
 		<section id="qa" class="cp3-sec cp3-qa" data-cp3-section="پرسش‌وپاسخ">
 			<div class="cp3-sechead">
-				<span class="cp3-num" dir="ltr"><?php echo esc_html( (string) $section_number ); ?></span>
+				<span class="cp3-num" dir="rtl"><?php echo esc_html( jluxe_fa_digits( (string) $section_number ) ); ?></span>
 				<h2><?php esc_html_e( 'پرسش و پاسخ', 'jluxe' ); ?></h2>
 				<span class="line" aria-hidden="true"></span>
 			</div>

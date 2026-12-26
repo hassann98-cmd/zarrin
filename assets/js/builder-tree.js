@@ -21,7 +21,7 @@
  }
  function normalize(doc) {
   doc = copy(doc); var ids = new Set();
-  walk(doc.sections, function (node) { if (!node.id || ids.has(node.id)) node.id = uid(); ids.add(node.id); if (node.type === 'container' && !Array.isArray(node.children)) node.children = []; });
+  walk(doc.sections, function (node) { if (!node.id || ids.has(node.id)) node.id = uid(); ids.add(node.id); if (node.type === 'container' && !Array.isArray(node.children)) node.children = []; node.enabled = !(node.enabled === false || node.enabled === 0 || node.enabled === '0' || node.enabled === 'false' || node.enabled === ''); });
   return doc;
  }
  function contains(node, id) { var yes = node.id === id; walk(node.children, function (child) { if (child.id === id) yes = true; }); return yes; }
@@ -44,7 +44,7 @@
  function moveAt(doc, id, targetId, position) {
   var source = find(doc, id); if (!source) throw new Error('المان پیدا نشد.');
   position = ['before', 'after', 'inside'].includes(position) ? position : 'after';
-  if (!targetId) { if (source.parent) throw new Error('مقصد ریشه باید صریح باشد.'); return; }
+  if (!targetId) { source.list.splice(source.index, 1); doc.sections.push(source.node); return; }
   var target = find(doc, targetId); if (!target) throw new Error('محل درج پیدا نشد.');
   if (targetId === id && position !== 'inside') return;
   if (contains(source.node, targetId)) throw new Error('انتقال به خود یا زیرمجموعه مجاز نیست.');
@@ -90,10 +90,10 @@
     else { if (!obj[key] || typeof obj[key] !== 'object') obj[key] = /^\d+$/.test(path[index + 1]) ? [] : {}; obj = obj[key]; }
    });
   }
-  form.querySelectorAll('.jluxe-repeater-list[data-group]').forEach(function (list) {
+  form.querySelectorAll('.jluxe-repeater-list[data-group],.jluxe-repeater-list[data-group-path]').forEach(function (list) {
    var groupPath = list.getAttribute('data-group-path') || list.getAttribute('data-group');
    if (!groupPath) return;
-   var resetKeys = groupPath.includes('[') ? Array.from(('[' + groupPath).matchAll(/\[([^\]]+)\]/g), function (m) { return m[1]; }) : [groupPath];
+   var resetKeys = groupPath.includes('[') ? groupPath.replace(/\]/g, '').split('[').filter(Boolean) : [groupPath];
    if (!resetKeys.length) return;
    var target = out;
    for (var i = 0; i < resetKeys.length - 1; i++) { if (!target || typeof target !== 'object') return; target = target[resetKeys[i]]; }
@@ -106,11 +106,12 @@
    var suffix = field.name.replace(/^homepage\[sections\]\[0\]/, ''); if (suffix === field.name) return;
    var isMulti = field.tagName === 'SELECT' && field.multiple;
    var cleanSuffix = isMulti ? suffix.replace(/\[\]$/, '') : suffix;
+   if (out.type === 'container' && cleanSuffix === '[children_json]') return;
    var path = Array.from(cleanSuffix.matchAll(/\[([^\]]+)\]/g), function (match) { return match[1]; });
    if (!path.length) return;
    paths.push(path);
    if (isMulti) { put(path, Array.from(field.selectedOptions || [], function (opt) { return opt.value; })); return; }
-   put(path, field.type === 'checkbox' ? (field.checked ? '1' : '0') : field.value);
+   put(path, field.type === 'checkbox' ? (path[path.length - 1] === 'enabled' ? !!field.checked : (field.checked ? '1' : '0')) : field.value);
   });
   out.id = base.id; out.type = base.type; return out;
  }

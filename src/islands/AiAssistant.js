@@ -11,7 +11,7 @@ import { S as CartIcon } from "../icons/shopping-cart.js";
 import { useDialog } from "../lib/use-dialog.js";
 
 const h = React.createElement;
-const DEFAULT_ASSISTANT_ACCENT = "#a313b9";
+const DEFAULT_ASSISTANT_ACCENT = "";
 const MessageIcon = createIcon("MessageCircle", [
   ["path", { d: "M7.9 20A9 9 0 1 0 4 16.1L2 22Z", key: "message" }],
 ]);
@@ -167,7 +167,7 @@ function iconMark(key, contact, nodeKey) {
   const src = icons[key] || "";
   return h(
     "span",
-    { key: nodeKey, className: "jluxe-ai-contact-icon", style: { "--jluxe-ai-brand": BRAND_COLORS[key] || "var(--aia-primary, #a313b9)" } },
+    { key: nodeKey, className: "jluxe-ai-contact-icon", style: { "--jluxe-ai-brand": BRAND_COLORS[key] || "var(--aia-primary, hsl(var(--primary)))" } },
     src
       ? h("img", {
           key: "icon-image",
@@ -857,13 +857,12 @@ function Assistant() {
   const safeAreaSide = configuredSide === "insetInlineStart" ? "right" : "left";
   const bottom = isMobile ? assistant.offsetBottomMobile : assistant.offsetBottomDesktop;
   const offset = isMobile ? assistant.offsetSideMobile : assistant.offsetSideDesktop;
-  const launcherBottom = Math.max(Number(bottom) || 0, dockClearance);
+  const launcherBottom = Math.max(Number(bottom) || 0, dockClearance) + (isMobile && isProductPage ? 56 : 0);
   const assistantAccent = assistant.primaryColor || DEFAULT_ASSISTANT_ACCENT;
   // Keep the launcher below other overlays; an open mobile sheet must cover sticky chrome and drawers.
   const rootStyle = {
     position: "fixed",
     zIndex: isMobile && open ? 180 : 90,
-    "--aia-primary": assistantAccent,
     top: isMobile && open ? "calc(var(--aia-visual-viewport-offset-top, 0px) + max(8px, env(safe-area-inset-top)))" : undefined,
     bottom: isMobile && open ? "auto" : `${launcherBottom}px`,
     [configuredSide]: isMobile && open ? `max(8px, env(safe-area-inset-${safeAreaSide}))` : `${offset}px`,
@@ -1164,7 +1163,7 @@ function Assistant() {
         onClick: openAssistant,
         "aria-label": productLauncher ? `راهنمای خرید با ${assistant.name}` : `گفتگو با ${assistant.name}`,
         className: `jluxe-ai-launcher flex size-14 items-center justify-center rounded-full text-white shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2${productLauncher ? " jluxe-ai-launcher--product" : ""}${customLauncherImage ? " jluxe-ai-launcher--custom-image" : ""}`,
-        style: { background: customLauncherImage ? "transparent" : assistantAccent },
+        style: { background: customLauncherImage ? "transparent" : "hsl(var(--primary))" },
         children: [
           h("span", {
             key: "mark",

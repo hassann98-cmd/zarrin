@@ -17,7 +17,7 @@ $jluxe_initial_step = isset( $_GET['step'] ) && is_scalar( $_GET['step'] ) ? san
 if ( ! in_array( $jluxe_initial_step, array( 'cart', 'address' ), true ) ) { $jluxe_initial_step = 'address'; }
 jluxe_render_checkout_stepper( $jluxe_initial_step );
 ?>
-<div class="mx-auto w-full max-w-[1320px] px-3 py-6 md:px-4" data-jluxe-checkout-root data-jluxe-initial-step="<?php echo esc_attr( $jluxe_initial_step ); ?>" data-jluxe-current-step="<?php echo esc_attr( $jluxe_initial_step ); ?>">
+<div class="mx-auto w-full max-w-[1320px] px-3 py-6 md:px-4" data-jluxe-checkout-root data-jluxe-initial-step="<?php echo esc_attr( $jluxe_initial_step ); ?>" data-jluxe-current-step="<?php echo esc_attr( $jluxe_initial_step ); ?>" data-jluxe-hide-shipping-summary="<?php echo ! empty( jluxe_get_setting( 'cart_checkout.checkout_show_summary_on_shipping', false ) ) ? '0' : '1'; ?>">
 	<noscript>
 		<p class="woocommerce-info" role="status"><?php echo esc_html( jluxe_cart_checkout_copy( 'checkout_no_js_notice', 'جاوااسکریپت فعال نیست؛ همهٔ مراحل در یک صفحه نمایش داده می‌شوند.' ) ); ?></p>
 		<style>.jluxe-checkout-step-panel[hidden],.jluxe-checkout-step-actions[hidden]{display:block!important}.jluxe-checkout-step-panel{margin-block:1.5rem}.jluxe-checkout-step-actions{display:block!important}</style>
@@ -47,7 +47,6 @@ jluxe_render_checkout_stepper( $jluxe_initial_step );
 					<h1 id="jluxe-step-title-shipping" class="jluxe-checkout-step-title" tabindex="-1"><?php echo esc_html( jluxe_cart_checkout_required_copy( 'checkout_step_shipping', 'روش ارسال' ) ); ?></h1>
 					<div class="jluxe-checkout-step-summary" data-jluxe-address-summary><span data-jluxe-address-summary-text>نشانی تحویل</span><button type="button" data-jluxe-step-go="address">ویرایش</button></div>
 					<?php if ( function_exists( 'jluxe_render_checkout_shipping_fragment' ) ) { jluxe_render_checkout_shipping_fragment(); } ?>
-					<div class="jluxe-checkout-step-postcode" data-jluxe-postcode-mirror-wrap hidden><label for="jluxe-step-postcode">کدپستی (اختیاری)</label><input id="jluxe-step-postcode" type="text" inputmode="numeric" autocomplete="postal-code" data-jluxe-postcode-mirror /></div>
 					<?php if ( function_exists( 'jluxe_render_gift_wrap_box' ) ) { jluxe_render_gift_wrap_box(); } ?>
 				</section>
 

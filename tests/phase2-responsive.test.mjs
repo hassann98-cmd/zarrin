@@ -39,8 +39,8 @@ test("account touch navigation, OTP profile phone, and iPhone input sizing are p
   assert.match(nav, /jluxe_checkout_identity_phone_from_meta\([\s\S]*?get_user_meta\( \$jluxe_current_user->ID, 'jluxe_phone', true \)[\s\S]*?get_user_meta\( \$jluxe_current_user->ID, 'billing_phone', true \)/);
   assert.match(nav, /dir="ltr">[\s\S]*?jluxe_fa_digits\( \$jluxe_account_phone \)/);
   const accountCss = read("src/styles/route-account-auth.css");
-  assert.match(accountCss, /@media \(max-width: 1023\.98px\)[\s\S]*?\.jluxe-account-nav > ul\s*\{[^}]*flex-direction: row;[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;[^}]*-webkit-overflow-scrolling: touch;/);
-  assert.match(accountCss, /\.jluxe-account-nav > ul > li\s*\{[^}]*flex: none;[^}]*min-height: 44px;[^}]*white-space: nowrap;/);
+  assert.match(accountCss, /@media \(max-width: 1023\.98px\)[\s\S]*?\.jluxe-account-nav > ul\s*\{[^}]*display: grid;[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(accountCss, /\.jluxe-account-nav > ul > li > a\s*\{[^}]*min-height: 68px;[^}]*flex-direction: column;/);
   assert.match(accountCss, /@media \(max-width: 767\.98px\)[\s\S]*?body\.woocommerce-account :is\(input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="hidden"\]\), select, textarea\)\s*\{\s*font-size: 16px !important;/);
   assert.match(accountCss, /woocommerce-Address-title a\.edit\s*\{[^}]*min-height: 40px;[^}]*padding: 8px 14px;/);
   assert.match(read("woocommerce/myaccount/form-edit-account.php"), /jluxe-account-edit-form/);

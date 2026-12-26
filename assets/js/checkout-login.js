@@ -27,6 +27,13 @@
     return "";
   }
 
+  function normalizeEnteredPostcode(field) {
+    if (!field) return;
+    var value = String(field.value || "");
+    var compact = value.replace(/[\s\-‌]+/g, "");
+    if (compact !== value) field.value = compact;
+  }
+
   function splitFullName(value) {
     var normalized = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
     var splitAt = normalized.indexOf(" ");
@@ -60,6 +67,17 @@
     input.value = [firstName, lastName].map(function (part) { return String(part || "").trim(); }).filter(Boolean).join(" ");
   }
 
+  function updateCheckoutDisclosureLabel(button, expanded) {
+    if (!button) return;
+    if (!button.dataset.jluxeDisclosureClosedLabel) {
+      var current = String(button.textContent || "").trim().replace(/^[+＋−-]\s*/, "").replace(/^بستن\s*/, "").replace(/^[+＋−-]\s*/, "").trim();
+      button.dataset.jluxeDisclosureClosedLabel = current.indexOf("افزودن ") === 0 ? "+ " + current : "+ افزودن " + current;
+    }
+    var closed = button.dataset.jluxeDisclosureClosedLabel;
+    var subject = closed.replace(/^[+＋−-]\s*/, "").replace(/^افزودن\s*/, "").replace(/\s*\(اختیاری\)$/, "").trim();
+    button.textContent = expanded ? "− بستن " + subject : closed;
+  }
+
   function revealOptionalGroupFor(input) {
     var group = input && input.closest("[data-jluxe-optional-group]");
     if (!group) return;
@@ -67,6 +85,7 @@
     if (!button) return;
     group.hidden = false;
     button.setAttribute("aria-expanded", "true");
+    updateCheckoutDisclosureLabel(button, true);
   }
 
   function mobileInputHasImmediateError(value) {
@@ -389,16 +408,19 @@
       var expanded = button.getAttribute("aria-expanded") === "true" || hasValue;
       group.hidden = !expanded;
       button.setAttribute("aria-expanded", expanded ? "true" : "false");
+      updateCheckoutDisclosureLabel(button, expanded);
       button.dataset.jluxeOptionalBound = "1";
       button.addEventListener("click", function () {
         var open = group.hidden;
         group.hidden = !open;
         button.setAttribute("aria-expanded", open ? "true" : "false");
+        updateCheckoutDisclosureLabel(button, open);
       });
       group.addEventListener("input", function (event) {
         if (!String((event.target || {}).value || "").trim()) return;
         group.hidden = false;
         button.setAttribute("aria-expanded", "true");
+        updateCheckoutDisclosureLabel(button, true);
       });
     });
   }
@@ -418,10 +440,11 @@
     button.setAttribute("aria-expanded", "false");
     toggleRow.appendChild(button);
     var manuallyOpened = false;
+    var manuallyCollapsed = false;
 
     function currentPostcodeRow() {
       var current = document.getElementById("billing_postcode_field");
-      if (current && current !== row) {
+      if (current) {
         row = current;
         input = row.querySelector("input");
       }
@@ -433,37 +456,38 @@
         postcodeRow.parentNode.insertBefore(toggleRow, postcodeRow);
       }
     }
-    function selectedMethodIsPostal() {
-      var selected = document.querySelector('input[name^="shipping_method"]:checked');
-      if (!selected) return false;
-      var rowText = selected.closest("li") ? selected.closest("li").textContent : "";
-      var label = selected.labels && selected.labels.length ? selected.labels[0] : null;
-      var text = [selected.value, rowText, label ? label.textContent : ""].join(" ").toLowerCase();
-      return /(?:\bpost(?:al)?\b|پست(?:ی)?)/i.test(text);
-    }
     function refresh() {
       var postcodeRow = currentPostcodeRow();
       placeToggleRow();
-      var postal = selectedMethodIsPostal();
+      normalizeEnteredPostcode(input);
       var hasValue = !!(input && String(input.value || "").trim());
-      var expanded = postal || manuallyOpened || hasValue;
+      var expanded = manuallyOpened || (!manuallyCollapsed && hasValue);
       postcodeRow.hidden = !expanded;
-      postcodeRow.classList.toggle("is-postal-required", postal);
-      toggleRow.hidden = postal;
-      button.hidden = postal;
+      toggleRow.hidden = false;
+      button.hidden = false;
       button.setAttribute("aria-expanded", expanded ? "true" : "false");
-      if (postal) manuallyOpened = false;
+      updateCheckoutDisclosureLabel(button, expanded);
     }
     button.addEventListener("click", function () {
-      manuallyOpened = row.hidden;
-      refresh();
-      if (!row.hidden && input) input.focus();
-    });
-    document.addEventListener("change", function (event) {
-      if (event.target && event.target.matches && event.target.matches('input[name^="shipping_method"]')) {
+      var postcodeRow = currentPostcodeRow();
+      if (!postcodeRow) return;
+      if (postcodeRow.hidden) {
+        manuallyOpened = true;
+        manuallyCollapsed = false;
+      } else {
         manuallyOpened = false;
-        refresh();
+        manuallyCollapsed = true;
       }
+      refresh();
+      postcodeRow = currentPostcodeRow();
+      if (postcodeRow && !postcodeRow.hidden && input) input.focus();
+    });
+    document.addEventListener("input", function (event) {
+      var postcodeRow = currentPostcodeRow();
+      if (!postcodeRow || !input || event.target !== input || !postcodeRow.contains(input)) return;
+      normalizeEnteredPostcode(input);
+      manuallyCollapsed = false;
+      refresh();
     });
     if (window.jQuery) {
       var $body = window.jQuery(document.body);
@@ -724,7 +748,7 @@
       var text = String(message || "");
       var target = /استان/.test(text) ? field("billing_state")
         : /شهر/.test(text) ? field("billing_city")
-        : /کدپستی/.test(text) ? newField("postcode")
+        : /کد\s*پستی/.test(text) ? newField("postcode")
         : /تلفن|موبایل/.test(text) ? identityField("phone")
         : /نام/.test(text) ? selector.querySelector('[data-jluxe-full-name="modal"]')
         : /آدرس/.test(text) ? newField("address_1") : null;
@@ -960,7 +984,7 @@
     }
 
     // ارقام فارسی/عربی به لاتین تبدیل می‌شوند؛ وگرنه سرور آن‌ها را به‌عنوان
-    // کاراکتر غیرعددی حذف می‌کند و کدپستی/تلفن خالی یا نامعتبر می‌شود.
+    // کاراکتر غیرعددی حذف می‌کند و کد پستی/تلفن خالی یا نامعتبر می‌شود.
     function toLatinDigits(value) {
       return String(value == null ? "" : value)
         .replace(/[۰-۹]/g, function (ch) {
@@ -1026,7 +1050,7 @@
       if (address.address_2) parts.push(String(address.address_2));
       var line = parts.join("، ");
       if (address.postcode) {
-        line += (line ? " — کدپستی " : "کدپستی ") + String(address.postcode);
+        line += (line ? " — کد پستی " : "کد پستی ") + String(address.postcode);
       }
       return line;
     }
@@ -1275,6 +1299,8 @@
       });
     }
 
+    var modalPostcode = selector.querySelector('[data-jluxe-new-field="postcode"]');
+    if (modalPostcode) modalPostcode.addEventListener("input", function () { normalizeEnteredPostcode(modalPostcode); });
     if (saveBtn) {
       saveBtn.addEventListener("click", function () {
         var data = collectNewAddress();
@@ -1285,8 +1311,20 @@
           if (fullNameInput) fullNameInput.focus();
           return;
         }
-        if (!data.state || !data.city) {
-          showStatus("انتخاب استان و شهر الزامی است.", true);
+        if (!data.state) {
+          showStatus("ابتدا استان را انتخاب کنید.", true);
+          var stateTrigger = selector.querySelector('[data-jluxe-location-trigger="state"]');
+          var stateField = selector.querySelector("#billing_state");
+          var stateFocusTarget = stateTrigger || stateField;
+          if (stateFocusTarget && stateFocusTarget.focus) stateFocusTarget.focus();
+          return;
+        }
+        if (!data.city) {
+          showStatus("لطفاً شهر را انتخاب کنید.", true);
+          var cityTrigger = selector.querySelector('[data-jluxe-location-trigger="city"]');
+          var cityField = selector.querySelector("#billing_city");
+          var cityFocusTarget = cityTrigger || cityField;
+          if (cityFocusTarget && cityFocusTarget.focus) cityFocusTarget.focus();
           return;
         }
         var phoneInput = identityField("phone");
