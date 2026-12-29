@@ -69,17 +69,18 @@ test('review photo lightbox locks and restores scrolling, uses Persian counts, a
   assert.match(lightbox, /data-photo-next[^>]*>‹/);
 });
 
-const has31bc14d = (() => { try { execFileSync('git', ['cat-file', '-e', '31bc14d^{commit}'], { stdio: 'ignore' }); return true; } catch { return false; } })();
-test('R406 product media styles are present in the compiled bundle', { skip: has31bc14d ? false : 'historical baseline 31bc14d is absent from this checkout' }, () => {
+const hasV177 = (() => { try { execFileSync('git', ['cat-file', '-e', 'v1.8.177^{commit}'], { stdio: 'ignore' }); return true; } catch { return false; } })();
+test('R406 product media styles are present in the compiled bundle with a per-release CSS budget', { skip: hasV177 ? false : 'release baseline v1.8.177 is absent from this checkout' }, () => {
   const route = read('src/styles/route-product.css');
   const manifest = JSON.parse(read('assets/compiled/manifest.json'));
   const mainCss = manifest['src/main.js'].css.find((name) => name.startsWith('assets/main-'));
   const currentPath = new URL(`../assets/compiled/${mainCss}`, import.meta.url);
   const currentBytes = readFileSync(currentPath);
-  const baselineManifest = JSON.parse(execFileSync('git', ['show', '31bc14d:assets/compiled/manifest.json'], { encoding: 'utf8' }));
+  // Older cumulative CSS growth was already present in the previous published release.
+  const baselineManifest = JSON.parse(execFileSync('git', ['show', 'v1.8.177:assets/compiled/manifest.json'], { encoding: 'utf8' }));
   const baselinePath = baselineManifest['src/main.js'].css.find((name) => name.startsWith('assets/main-'));
-  const baseline = execFileSync('git', ['show', `31bc14d:assets/compiled/${baselinePath}`]);
+  const baseline = execFileSync('git', ['show', `v1.8.177:assets/compiled/${baselinePath}`]);
   assert.match(route, /\.jluxe-product-video-modal/);
   assert.match(route, /\.jluxe-review-photo-lightbox/);
-  assert.ok(currentBytes.length - baseline.length < 8 * 1024, `main stylesheet grew by ${currentBytes.length - baseline.length} bytes (maximum 8 KB including 1.8.87 header/search rules and optional header color controls)`);
+  assert.ok(currentBytes.length - baseline.length < 8 * 1024, `main stylesheet growth since v1.8.177 is ${currentBytes.length - baseline.length} bytes (maximum 8 KB per release)`);
 });

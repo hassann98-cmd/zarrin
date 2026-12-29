@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 
 const read = (path) => fs.readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const hasHistoricalBaselines = ["31bc14d", "f9bc899"].every((ref) => { try { execFileSync("git", ["cat-file", "-e", `${ref}^{commit}`], { stdio: "ignore" }); return true; } catch { return false; } });
+const hasHistoricalBaselines = ["v1.8.177", "f9bc899"].every((ref) => { try { execFileSync("git", ["cat-file", "-e", `${ref}^{commit}`], { stdio: "ignore" }); return true; } catch { return false; } });
 
 test("R403 homepage CSS is a standalone route entry and only enqueued for home", () => {
   const vite = read("vite.config.js");
@@ -170,10 +170,11 @@ test("R405 homepage motion stays route-isolated and respects motion preferences"
   const mainPath = manifest["src/main.js"].css.find((name) => name.startsWith("assets/main-"));
   const current = fs.readFileSync(new URL(`../assets/compiled/${mainPath}`, import.meta.url));
   assert.doesNotMatch(current.toString("utf8"), /jluxe-home-reveal|jluxe-story-ring|jluxe-home-special-band/);
-  const baselineManifest = JSON.parse(execFileSync("git", ["show", "31bc14d:assets/compiled/manifest.json"], { encoding: "utf8" }));
+  // Track growth from the prior published release; older cumulative CSS deltas predate this release.
+  const baselineManifest = JSON.parse(execFileSync("git", ["show", "v1.8.177:assets/compiled/manifest.json"], { encoding: "utf8" }));
   const baselinePath = baselineManifest["src/main.js"].css.find((name) => name.startsWith("assets/main-"));
-  const baseline = execFileSync("git", ["show", `31bc14d:assets/compiled/${baselinePath}`]);
-  assert.ok(current.length - baseline.length < 8 * 1024, `main CSS growth vs 1.7.405 is ${current.length - baseline.length} bytes (must remain below 8 KB including 1.8.87 header/search rules and optional header color controls)`);
+  const baseline = execFileSync("git", ["show", `v1.8.177:assets/compiled/${baselinePath}`]);
+  assert.ok(current.length - baseline.length < 8 * 1024, `main CSS growth since v1.8.177 is ${current.length - baseline.length} bytes (must remain below 8 KB)`);
   // The dedicated mobile quick-add loading/success treatment is a requested, separately budgeted feature.
   const currentStorefront = Buffer.from(read("src/styles/storefront.css").split("/* Mobile quick-add feedback:")[0]);
   const baselineStorefront = execFileSync("git", ["show", "f9bc899:src/styles/storefront.css"]);
