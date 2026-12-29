@@ -377,6 +377,7 @@ function J() {
             asChild: !0,
             children: e.jsxs("a", {
               href: siteUrl(y ? "dashboard" : "login"),
+              "data-jluxe-account-link": "",
               children: [
                 e.jsx("span", {
                   className: "hidden text-button md:inline",

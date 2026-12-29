@@ -87,12 +87,12 @@ test("R152 footer SSR structure, odd final contact tile, and balanced headings a
   assert.match(await read("page-contact-us.php"), /text-wrap: balance;/);
 });
 
-test("R151 tracking script is excluded from LiteSpeed/optimizer delay and release metadata agrees", () => {
+test("R151 tracking script is excluded from LiteSpeed/optimizer delay", () => {
   assert.match(functionsPhp, /'jluxe-main'[\s\S]*?'jluxe-woocommerce'/);
   assert.match(functionsPhp, /data-no-optimize="1" data-litespeed-no-optimize="1"/);
-  assert.equal(JSON.parse(pkg).version, "1.8.179");
-  assert.equal(JSON.parse(lock).version, "1.8.179");
-  assert.equal(JSON.parse(lock).packages[""].version, "1.8.179");
-  assert.match(theme, /Version: 1\.8\.179/);
-  assert.match(productCss, /--jluxe-product-route-release: "1\.8\.179"/);
+  assert.equal(JSON.parse(pkg).version, "1.8.180");
+  assert.equal(JSON.parse(lock).version, "1.8.180");
+  assert.equal(JSON.parse(lock).packages[""].version, "1.8.180");
+  assert.match(theme, /Version: 1\.8\.180/);
+  assert.match(productCss, /--jluxe-product-route-release: "1\.8\.180"/);
 });

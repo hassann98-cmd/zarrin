@@ -68,7 +68,7 @@ test("pending notice watches for late React account links only after a positive 
   const observe = js.indexOf("watchLateNavigation(count)");
   assert.ok(positive >= 0 && observe > positive, "observer activation follows successful has_pending response");
   assert.match(js, /badgeObserverTimeout = window\.setTimeout\(stopBadgeObserver, 5000\)/);
-  assert.match(js, /accountLinks\(\)\.some\(\(anchor\) => !anchor\.querySelector\("\[data-jluxe-pending-order-badge\]"\)\)/);
+  assert.match(js, /visibleAccountLinks\(\)\.some\(\(anchor\) => !anchor\.querySelector\("\[data-jluxe-pending-order-badge\]"\)\)/);
   assert.match(js, /if \(onlyMissing && badge\) return/);
 });
 

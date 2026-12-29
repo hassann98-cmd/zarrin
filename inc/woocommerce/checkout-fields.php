@@ -1800,7 +1800,7 @@ function jluxe_enqueue_woocommerce_assets(): void {
 				global $wp_version;
 				$asset_version = isset( $wp_version ) && is_scalar( $wp_version ) && '' !== trim( (string) $wp_version )
 					? trim( (string) $wp_version )
-					: '1.8.179';
+					: '1.8.180';
 			}
 			$script_src = function_exists( 'add_query_arg' ) ? add_query_arg( 'ver', $asset_version, $script_src ) : $script_src;
 			$jluxe_variation_assets[ $variation_handle ] = esc_url_raw( $script_src );

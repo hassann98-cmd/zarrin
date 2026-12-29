@@ -1522,6 +1522,23 @@ $GLOBALS['denied_caps'] = array( 'manage_woocommerce', 'manage_options' );
 $mobile_api_non_manager = jluxe_mobile_app_can_manage( new WP_REST_Request( array() ) );
 $GLOBALS['denied_caps'] = $mobile_api_denied_caps;
 check( $mobile_api_woocommerce_manager && ! $mobile_api_non_manager, 'Mobile Admin API grants WooCommerce managers access and rejects users lacking both management capabilities' );
+$GLOBALS['can_manage'] = false;
+$GLOBALS['authenticated_user'] = 0;
+$GLOBALS['user_caps'][777] = array( 'manage_woocommerce' );
+$GLOBALS['woocommerce_api_keys'][wc_api_hash( 'ck_mobile_valid' )] = (object) array( 'user_id' => 777, 'permissions' => 'read_write', 'consumer_secret' => 'cs_mobile_valid' );
+$mobile_valid_request = new WP_REST_Request( array( 'consumer_key' => 'ck_mobile_valid', 'consumer_secret' => 'cs_mobile_valid', '_method' => 'POST' ) );
+$mobile_fail_bucket = 'jluxe_rl_v2_' . hash_hmac( 'sha256', 'mobile_app_auth_fail_ip:' . jluxe_mobile_app_auth_ip(), wp_salt( 'auth' ) );
+$mobile_fail_count_before = is_array( get_transient( $mobile_fail_bucket ) ) ? (int) get_transient( $mobile_fail_bucket )['count'] : 0;
+$mobile_valid_results = array();
+for ( $mobile_attempt = 0; $mobile_attempt < 20; $mobile_attempt++ ) $mobile_valid_results[] = jluxe_mobile_app_can_manage( $mobile_valid_request );
+
+check( ! in_array( false, $mobile_valid_results, true ) && (int) ( get_transient( $mobile_fail_bucket )['count'] ?? 0 ) === $mobile_fail_count_before, 'R180 repeated valid WooCommerce API key requests are never charged to the failed-auth limiter' );
+$GLOBALS['authenticated_user'] = 0;
+for ( $mobile_attempt = 0; $mobile_attempt < 15; $mobile_attempt++ ) jluxe_mobile_app_can_manage( new WP_REST_Request( array( 'consumer_key' => 'ck_mobile_invalid', 'consumer_secret' => 'wrong', '_method' => 'POST' ) ) );
+check( jluxe_mobile_app_auth_ip_is_limited() && ! jluxe_mobile_app_can_manage( $mobile_valid_request ), 'R180 mobile API blocks an IP after fifteen failed credentials while preserving API-key authentication' );
+$GLOBALS['can_manage'] = true;
+$GLOBALS['authenticated_user'] = 42;
+
 $mobile_bar_response = jluxe_rest_get_announcement_bar();
 $mobile_bar_data = $mobile_bar_response instanceof WP_REST_Response ? $mobile_bar_response->get_data() : array();
 check( 200 === $mobile_bar_response->get_status() && ! empty( $mobile_bar_data['ok'] ) && isset( $mobile_bar_data['enabled'], $mobile_bar_data['display_mode'], $mobile_bar_data['ticker_messages'] ), 'Mobile announcement-bar GET returns the expected successful settings payload' );
@@ -5750,7 +5767,7 @@ $r178_reference_template = (string) file_get_contents( ABSPATH . 'woocommerce/co
 $r178_classic_template = (string) file_get_contents( ABSPATH . 'woocommerce/content-single-product-classic.php' );
 check( false !== strpos( $r178_reference_template, '.cp3-zoom img{width:100%;height:100%;object-fit:cover;transition:opacity .45s ease,transform .3s ease-out;opacity:1}' ) && false !== strpos( $r178_classic_template, '.cp3-zoom img{width:100%;height:100%;object-fit:cover;transition:opacity .45s ease,transform .3s ease-out;opacity:1}' ) && false !== strpos( $r178_reference_template, '.is-zoom-ready img{opacity:0!important}' ) && false !== strpos( $r178_reference_template, 'img.is-switching{opacity:0}' ) && false !== strpos( $r178_classic_template, 'img.is-switching{opacity:0}' ) && false === strpos( $r178_reference_template, "classList.remove( 'is-loaded' )" ) && false === strpos( $r178_classic_template, "classList.remove( 'is-loaded' )" ), 'R178 reference/classic gallery SSR images stay visible for LCP; only image swaps use a temporary switching class while hover zoom remains intact');
 $r178_variation_version_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/checkout-fields.php' );
-check( false !== strpos( $r178_variation_version_source, "'1.8.179'" ) && false !== strpos( $r178_variation_version_source, 'global $wp_version' ) && false !== strpos( $r178_variation_version_source, 'add_query_arg( \'ver\', $asset_version' ), 'R178 variation asset URLs use a non-empty WordPress/theme fallback instead of an empty ver query');
+check( false !== strpos( $r178_variation_version_source, "'1.8.180'" ) && false !== strpos( $r178_variation_version_source, 'global $wp_version' ) && false !== strpos( $r178_variation_version_source, 'add_query_arg( \'ver\', $asset_version' ), 'R178 variation asset URLs use a non-empty WordPress/theme fallback instead of an empty ver query');
 
 $r174_purchase_tag = jluxe_protect_purchase_script_optimization( '<script defer src="/woocommerce/assets/js/add-to-cart.js"></script>', 'wc-add-to-cart' );
 $r174_core_tag = jluxe_protect_purchase_script_optimization( '<script defer src="/wp-includes/js/jquery.js"></script>', 'jquery-core' );
@@ -10306,6 +10323,9 @@ $GLOBALS['authenticated_user'] = 42;
 $r160_updated_wishlist = jluxe_rest_wishlist_update( new WP_REST_Request( array( 'ids' => array( 314, 315, 316, 314 ) ) ) );
 check( array( 314 ) === $r160_updated_wishlist->get_data()['ids'] && array( 314 ) === $GLOBALS['user_meta'][42][ JLUXE_WISHLIST_META_KEY ], 'R160 account-wishlist updates normalize/dedupe IDs before storing user meta' );
 $GLOBALS['fail_user_meta'] = true;
+$r180_unchanged_wishlist = jluxe_rest_wishlist_update( new WP_REST_Request( array( 'ids' => array( 314, 314 ) ) ) );
+check( $r180_unchanged_wishlist instanceof WP_REST_Response && 200 === $r180_unchanged_wishlist->get_status() && array( 314 ) === $r180_unchanged_wishlist->get_data()['ids'], 'R180 duplicate/unchanged account wishlist returns success when stored normalized IDs already match' );
+$GLOBALS['user_meta'][42][ JLUXE_WISHLIST_META_KEY ] = array( 315 );
 $r160_failed_wishlist = jluxe_rest_wishlist_update( new WP_REST_Request( array( 'ids' => array( 314 ) ) ) );
 unset( $GLOBALS['fail_user_meta'] );
 check( is_wp_error( $r160_failed_wishlist ) && 'jluxe_wishlist_storage' === $r160_failed_wishlist->get_error_code(), 'R160 failed account-wishlist persistence is reported instead of claiming success' );
@@ -16021,7 +16041,7 @@ check( false !== strpos( $r151_variation_picker, "wc_get_template_part( 'single-
 check( false !== strpos( $r151_product_css, 'padding-block: 8px 12px' ) && false !== strpos( $r151_product_css, '.jluxe-product-faq-heading { align-items: center; text-align: start; }' ) && false !== strpos( $r151_product_css, 'text-decoration: underline; text-underline-offset: .18em;' ), 'R151 mobile product option rings, FAQ alignment, review spacing, and login affordance are covered' );
 check( false !== strpos( $r151_ai_js, 'const DEFAULT_ASSISTANT_ACCENT = ""' ) && false !== strpos( $r151_ai_css, '.jluxe-ai-avatar { background: #fff; overflow: visible; }' ) && false === strpos( $r151_ai_css, 'royal-orchid' ), 'R151 AI assistant inherits the current theme primary and keeps its white avatar/logo unclipped' );
 check( false !== strpos( $r151_footer_js, 'dialogSocials.length % 2 === 1 && index === dialogSocials.length - 1' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
-check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.179' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.179"' ), 'R151 stylesheet and product-route release metadata match the release version' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.180' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.180"' ), 'R151 stylesheet and product-route release metadata match the release version' );
 
 $r158_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'heading', 'design_enabled' => '1', 'design' => array( 'background_type' => 'image', 'background_image' => '/wp-content/uploads/hero.webp' ) ) );
 check( '/wp-content/uploads/hero.webp' === $r158_design['design']['background_image'] && true === $r158_design['design_enabled'], 'R158 sanitizer accepts same-site relative background images and enables pasted design styling' );
@@ -16154,4 +16174,18 @@ check(
 	'R165 source CSS paints custom backgrounds on the wrapper and avoids the contradictory transparent shorthand'
 );
 
+$r180_remote_checks = jluxe_ai_validate_remote_url( 'https://api.openai.com/v1' ) && ! jluxe_ai_validate_remote_url( 'https://127.0.0.1/latest/meta-data' ) && ! jluxe_ai_validate_remote_url( 'https://169.254.169.254/latest/meta-data' ) && ! jluxe_ai_validate_remote_url( 'http://provider.test/v1' );
+$GLOBALS['test_filters']['jluxe_ai_allow_local_endpoint'] = static function ( $allow, $url ) { return true; };
+$r180_local_optin = jluxe_ai_validate_remote_url( 'http://127.0.0.1:8080/v1' );
+unset( $GLOBALS['test_filters']['jluxe_ai_allow_local_endpoint'] );
+$r180_stream_block = jluxe_ai_stream_http_post( 'https://127.0.0.1/private', array(), '{}', static function () {} );
+check( $r180_remote_checks && $r180_local_optin && is_wp_error( $r180_stream_block ) && 'jluxe_ai_invalid_url' === $r180_stream_block->get_error_code() && 400 === $r180_stream_block->get_error_data()['status'], 'R180 SSRF validation rejects loopback/private and plain HTTP endpoints, permits explicit local opt-in, and guards streamed cURL requests' );
+$_SERVER['REQUEST_METHOD'] = 'GET'; $_SERVER['HTTP_ORIGIN'] = 'https://shop.test'; $_POST = array();
+try { jluxe_ajax_apply_ai_quote(); check( false, 'R180 AI quote GET should be rejected' ); } catch ( JsonReply $reply ) { check( 405 === $reply->status, 'R180 AI quote apply rejects GET with HTTP 405' ); }
+$_SERVER['REQUEST_METHOD'] = 'POST'; $_SERVER['HTTP_ORIGIN'] = 'https://attacker.test';
+try { jluxe_ajax_apply_ai_quote(); check( false, 'R180 cross-origin AI quote should be rejected' ); } catch ( JsonReply $reply ) { check( 403 === $reply->status, 'R180 AI quote apply rejects cross-origin POST with HTTP 403' ); }
+$_SERVER['HTTP_ORIGIN'] = 'https://shop.test';
+$r180_quote_rl_key = 'jluxe_rl_v2_' . hash_hmac( 'sha256', 'ai_apply_quote_ip:' . jluxe_theme_get_client_ip(), wp_salt( 'auth' ) );
+set_transient( $r180_quote_rl_key, array( 'count' => 20, 'reset' => time() + 300 ), 300 );
+try { jluxe_ajax_apply_ai_quote(); check( false, 'R180 rate-limited AI quote should be rejected' ); } catch ( JsonReply $reply ) { check( 429 === $reply->status, 'R180 AI quote apply enforces HTTP 429 before processing quote IDs' ); }
  echo 'ALL_TESTS_PASSED: '.$GLOBALS['assertion_count']."\n";

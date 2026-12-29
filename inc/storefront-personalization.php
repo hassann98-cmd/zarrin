@@ -58,7 +58,8 @@ function jluxe_rest_wishlist_get( WP_REST_Request $request ) {
 function jluxe_rest_wishlist_update( WP_REST_Request $request ) {
 	$user_id = get_current_user_id();
 	$ids     = jluxe_normalize_wishlist_product_ids( $request->get_param( 'ids' ) );
-	if ( false === update_user_meta( $user_id, JLUXE_WISHLIST_META_KEY, $ids ) ) {
+	if ( false === update_user_meta( $user_id, JLUXE_WISHLIST_META_KEY, $ids ) &&
+		$ids !== jluxe_normalize_wishlist_product_ids( get_user_meta( $user_id, JLUXE_WISHLIST_META_KEY, true ) ) ) {
 		return new WP_Error( 'jluxe_wishlist_storage', 'ذخیرهٔ علاقه‌مندی‌ها انجام نشد؛ دوباره تلاش کنید.', array( 'status' => 503 ) );
 	}
 	$response = new WP_REST_Response( array( 'ids' => $ids ), 200 );

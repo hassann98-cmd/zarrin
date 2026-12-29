@@ -1289,10 +1289,11 @@ function jluxeBindClassicVariationGallery(form) {
 	}
 	var skuDisplays = Array.prototype.slice.call(root.querySelectorAll(".cp3-sku[data-cp3-sku], [data-reference-sku]"));
 	var originalSku = skuDisplays.length ? (skuDisplays[0].querySelector("bdi") || skuDisplays[0]).textContent.trim() : "";
-	function updateVariationSku(sku) {
+	function updateVariationSku(sku, fallbackToOriginal) {
 		var nextSku = String(sku || "").trim();
 		skuDisplays.forEach(function (display) {
-			var value = nextSku || display.getAttribute("data-parent-sku") || "";
+			var parentSku = String(display.getAttribute("data-parent-sku") || "").trim();
+			var value = nextSku || parentSku || (fallbackToOriginal ? originalSku : "");
 			var target = display.querySelector("bdi") || display;
 			if (target === display) {
 				display.textContent = "کد محصول: " + value;
@@ -1307,7 +1308,6 @@ function jluxeBindClassicVariationGallery(form) {
 		restoreAttributes(firstThumb, original.thumb);
 		restoreAttributes(firstThumbImage, original.thumbImage);
 		restoreAttributes(modalImage, original.modal);
-		updateVariationSku(originalSku);
 		updateMainImageSwitchingState(previousSource);
 		gallery.setAttribute("data-jluxe-gallery-current", original.galleryIndex);
 		syncGalleryThumbs(Number(original.galleryIndex));
@@ -1357,7 +1357,10 @@ function jluxeBindClassicVariationGallery(form) {
 	$form.on("found_variation.jluxeClassicGallery", function (event, variation) {
 		showVariationImage(variation);
 	});
-	$form.on("reset_data.jluxeClassicGallery hide_variation.jluxeClassicGallery", restoreGalleryImage);
+	$form.on("reset_data.jluxeClassicGallery hide_variation.jluxeClassicGallery", function () {
+		restoreGalleryImage();
+		updateVariationSku("", true);
+	});
 }
 
 /**

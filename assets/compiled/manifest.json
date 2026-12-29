@@ -106,7 +106,7 @@
     ]
   },
   "src/islands/Footer.js": {
-    "file": "assets/Footer-ZkdHiyTU.js",
+    "file": "assets/Footer-Bh46Z1tG.js",
     "name": "Footer",
     "src": "src/islands/Footer.js",
     "isDynamicEntry": true,
@@ -118,7 +118,7 @@
     ]
   },
   "src/islands/Header.js": {
-    "file": "assets/Header-h47xwpgI.js",
+    "file": "assets/Header-D4qhBxTV.js",
     "name": "Header",
     "src": "src/islands/Header.js",
     "isDynamicEntry": true,
@@ -191,7 +191,7 @@
     ]
   },
   "src/main.js": {
-    "file": "assets/main-DXq4JksK.js",
+    "file": "assets/main-CZJ4ghWQ.js",
     "name": "main",
     "src": "src/main.js",
     "isEntry": true,
@@ -225,7 +225,7 @@
     ]
   },
   "src/pending-order-notice.js": {
-    "file": "assets/pending-order-notice-Dao6Wff1.js",
+    "file": "assets/pending-order-notice-CxjmUBLl.js",
     "name": "pending-order-notice",
     "src": "src/pending-order-notice.js",
     "isEntry": true
@@ -309,7 +309,7 @@
     "isEntry": true
   },
   "src/styles/route-product.css": {
-    "file": "assets/route-product-CkfPZ0kj.css",
+    "file": "assets/route-product-HzIA4bx3.css",
     "name": "route-product",
     "names": [
       "route-product.css"

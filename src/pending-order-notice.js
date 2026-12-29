@@ -5,8 +5,11 @@ const mount = document.querySelector("[data-jluxe-pending-global-notice]");
 const body = document.body;
 const faDigits = (value) => String(value).replace(/[0-9]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
 
+const accountLinkSelector = '[data-jluxe-account-link], a[data-jluxe-header-grid="account"], [data-jluxe-header-grid="account"] a, a[href*="account"]';
+const accountLinks = () => [...new Set(document.querySelectorAll(accountLinkSelector))];
+
 function updateAccountBadges(count, onlyMissing = false) {
-  document.querySelectorAll('header a[href*="account"], nav a[href*="account"], .mobile-bar a[href*="account"], [data-jluxe-mobile-bar] a[href*="account"]').forEach((anchor) => {
+  accountLinks().forEach((anchor) => {
     if (mount?.contains(anchor)) return;
     let badge = anchor.querySelector("[data-jluxe-pending-order-badge]");
     if (onlyMissing && badge) return;
@@ -47,8 +50,7 @@ if (
     let latestKey = "";
     let badgeObserver = null;
     let badgeObserverTimeout = 0;
-    const accountLinks = () => [...document.querySelectorAll('header a[href*="account"], nav a[href*="account"], .mobile-bar a[href*="account"], [data-jluxe-mobile-bar] a[href*="account"]')]
-      .filter((anchor) => !mount?.contains(anchor));
+    const visibleAccountLinks = () => accountLinks().filter((anchor) => !mount?.contains(anchor));
     const stopBadgeObserver = () => {
       if (badgeObserver) badgeObserver.disconnect();
       badgeObserver = null;
@@ -63,7 +65,7 @@ if (
           stopBadgeObserver();
           return;
         }
-        const hasUnbadgedLink = accountLinks().some((anchor) => !anchor.querySelector("[data-jluxe-pending-order-badge]"));
+        const hasUnbadgedLink = visibleAccountLinks().some((anchor) => !anchor.querySelector("[data-jluxe-pending-order-badge]"));
         if (hasUnbadgedLink) {
           updateAccountBadges(count, true);
           stopBadgeObserver();

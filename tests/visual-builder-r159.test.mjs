@@ -98,8 +98,8 @@ test('R159 category image shape, repeated animation, sanitizer activation rules,
  observer.callback([{target:node,isIntersecting:true}]);assert.ok(!node.classList.contains('jvb-anim-pending'));assert.ok(node.classList.contains('jvb-entering'));
 });
 
-test('R159 stylesheet, package and lockfile release metadata agree', () => {
+test('R159 stylesheet, package and lockfile metadata remain coherent', () => {
  const pkg=JSON.parse(read('../package.json')),lock=JSON.parse(read('../package-lock.json'));
- assert.equal(pkg.version,'1.8.179');assert.equal(lock.version,'1.8.179');assert.equal(lock.packages[''].version,'1.8.179');
- assert.match(read('../style.css'),/Version: 1\.8\.179/);
+ assert.equal(pkg.version,'1.8.180');assert.equal(lock.version,'1.8.180');assert.equal(lock.packages[''].version,'1.8.180');
+ assert.match(read('../style.css'),/Version: 1\.8\.180/);
 });

@@ -3268,7 +3268,16 @@ add_action( 'template_redirect', 'jluxe_handle_ai_quote_cart_redirect', 2 );
 
 /** Token-authorized AJAX apply: JSON response with cart/checkout URLs, no redirect. */
 function jluxe_ajax_apply_ai_quote(): void {
-	$token = isset( $_REQUEST['quote_id'] ) && is_scalar( $_REQUEST['quote_id'] ) ? strtolower( sanitize_text_field( wp_unslash( (string) $_REQUEST['quote_id'] ) ) ) : '';
+	if ( 'POST' !== strtoupper( (string) ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) {
+		wp_send_json_error( array( 'message' => 'روش درخواست مجاز نیست.' ), 405 );
+	}
+	if ( ! function_exists( 'jluxe_security_request_is_same_origin' ) || ! jluxe_security_request_is_same_origin() ) {
+		wp_send_json_error( array( 'message' => 'مبدأ درخواست مجاز نیست.' ), 403 );
+	}
+	if ( ! function_exists( 'jluxe_security_rate_limit' ) || ! jluxe_security_rate_limit( 'ai_apply_quote_ip', jluxe_theme_get_client_ip(), 20, 5 * MINUTE_IN_SECONDS ) ) {
+		wp_send_json_error( array( 'message' => 'تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید.' ), 429 );
+	}
+	$token = isset( $_POST['quote_id'] ) && is_scalar( $_POST['quote_id'] ) ? strtolower( sanitize_text_field( wp_unslash( (string) $_POST['quote_id'] ) ) ) : '';
 	$quote = preg_match( '/^[a-f0-9]{16,40}$/', $token ) ? jluxe_ai_quote_get( $token ) : null;
 	if ( ! is_array( $quote ) || empty( $quote['items'] ) || ! function_exists( 'WC' ) ) wp_send_json_error( array( 'message' => 'پیش‌فاکتور معتبر نیست یا منقضی شده است.' ), 404 );
 	if ( function_exists( 'wc_load_cart' ) && ( ! WC()->cart || ! WC()->session ) ) wc_load_cart();
@@ -3730,9 +3739,46 @@ function jluxe_ai_log_error( array $settings, string $message ): void {
 	}
 }
 
+/** Validate configured AI endpoints before any HTTP transport is opened. */
+function jluxe_ai_validate_remote_url( string $url ): bool {
+	$url = trim( $url );
+	$parts = function_exists( 'wp_parse_url' ) ? wp_parse_url( $url ) : parse_url( $url );
+	if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) || isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+		return false;
+	}
+	$scheme = strtolower( (string) $parts['scheme'] );
+	$allow_local = (bool) apply_filters( 'jluxe_ai_allow_local_endpoint', false, $url );
+	if ( 'https' !== $scheme && ! ( $allow_local && 'http' === $scheme ) ) {
+		return false;
+	}
+	if ( isset( $parts['port'] ) && ( (int) $parts['port'] < 1 || (int) $parts['port'] > 65535 ) ) {
+		return false;
+	}
+	if ( $allow_local ) {
+		return true;
+	}
+	return function_exists( 'wp_http_validate_url' ) && (bool) wp_http_validate_url( $url );
+}
+
+/** Use WordPress safe URL handling for public hosts; explicit trusted local endpoints do not follow redirects. */
+function jluxe_ai_remote_post( string $url, array $args ) {
+	if ( ! jluxe_ai_validate_remote_url( $url ) ) {
+		return new WP_Error( 'jluxe_ai_invalid_url', 'نشانی سرویس هوش مصنوعی مجاز نیست.', array( 'status' => 400 ) );
+	}
+	$args['redirection'] = 0;
+	$allow_local = (bool) apply_filters( 'jluxe_ai_allow_local_endpoint', false, $url );
+	if ( ! $allow_local && function_exists( 'wp_safe_remote_post' ) ) {
+		return wp_safe_remote_post( $url, $args );
+	}
+	return wp_remote_post( $url, $args );
+}
+
 function jluxe_call_openai_compatible( array $settings, string $api_key, string $system, array $messages, array $tool_specs ) {
 	$base = ! empty( $settings['base_url'] ) ? untrailingslashit( $settings['base_url'] ) : 'https://api.openai.com/v1';
 	$url  = $base . '/chat/completions';
+	if ( ! jluxe_ai_validate_remote_url( $url ) ) {
+		return new WP_Error( 'jluxe_ai_invalid_url', 'نشانی سرویس هوش مصنوعی مجاز نیست.', array( 'status' => 400 ) );
+	}
 
 	$explicit_quote_request = jluxe_ai_has_explicit_quote_request( $messages );
 	$oa_messages = array( array( 'role' => 'system', 'content' => $system ) );
@@ -3773,7 +3819,7 @@ function jluxe_call_openai_compatible( array $settings, string $api_key, string 
 			$body['tool_choice'] = 'auto';
 		}
 
-		$response = wp_remote_post(
+		$response = jluxe_ai_remote_post(
 			$url,
 			array(
 				// مدل‌های استدلالی ممکنه ده‌ها ثانیه طول بکشن؛ ۳۰ ثانیه‌ی
@@ -3851,6 +3897,9 @@ function jluxe_call_openai_compatible( array $settings, string $api_key, string 
 
 function jluxe_call_anthropic( array $settings, string $api_key, string $system, array $messages, array $tool_specs ) {
 	$url = 'https://api.anthropic.com/v1/messages';
+	if ( ! jluxe_ai_validate_remote_url( $url ) ) {
+		return new WP_Error( 'jluxe_ai_invalid_url', 'نشانی سرویس هوش مصنوعی مجاز نیست.', array( 'status' => 400 ) );
+	}
 
 	$explicit_quote_request = jluxe_ai_has_explicit_quote_request( $messages );
 	$an_messages = array();
@@ -3889,7 +3938,7 @@ function jluxe_call_anthropic( array $settings, string $api_key, string $system,
 			$body['tools'] = $an_tools;
 		}
 
-		$response = wp_remote_post(
+		$response = jluxe_ai_remote_post(
 			$url,
 			array(
 				'timeout' => 60,
@@ -4013,7 +4062,7 @@ function jluxe_ajax_ai_test_connection(): void {
 	}
 	if ( isset( $_POST['api_key'] ) && is_scalar( $_POST['api_key'] ) ) {
 		$posted_key = trim( wp_unslash( (string) $_POST['api_key'] ) );
-		if ( '' !== $posted_key && ( ! function_exists( 'jluxe_secret_is_login_autofill' ) || ! jluxe_secret_is_login_autofill( $posted_key ) ) ) {
+		if ( '' !== $posted_key && ( ! function_exists( 'jluxe_secret_is_current_login_password' ) || ! jluxe_secret_is_current_login_password( $posted_key ) ) ) {
 			$api_key = $posted_key;
 		}
 	}

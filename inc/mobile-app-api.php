@@ -8,10 +8,39 @@
 
 defined( 'ABSPATH' ) || exit;
 
+function jluxe_mobile_app_auth_ip(): string {
+	$ip = function_exists( 'jluxe_theme_get_client_ip' ) ? jluxe_theme_get_client_ip() : (string) ( $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0' );
+	return preg_match( '/^[0-9a-fA-F:.]+$/', $ip ) ? $ip : '0.0.0.0';
+}
+
+function jluxe_mobile_app_auth_ip_is_limited(): bool {
+	if ( ! function_exists( 'get_transient' ) || ! function_exists( 'wp_salt' ) ) return false;
+	$key = 'jluxe_rl_v2_' . hash_hmac( 'sha256', 'mobile_app_auth_fail_ip:' . jluxe_mobile_app_auth_ip(), wp_salt( 'auth' ) );
+	$state = get_transient( $key );
+	return is_array( $state ) && (int) ( $state['reset'] ?? 0 ) > time() && (int) ( $state['count'] ?? 0 ) >= 15;
+}
+
+function jluxe_mobile_app_record_auth_failure(): void {
+	if ( function_exists( 'jluxe_security_rate_limit' ) ) {
+		jluxe_security_rate_limit( 'mobile_app_auth_fail_ip', jluxe_mobile_app_auth_ip(), 15, 15 * MINUTE_IN_SECONDS );
+	}
+}
+
+function jluxe_mobile_app_private_query_auth_headers( WP_REST_Request $request ): void {
+	$query = method_exists( $request, 'get_query_params' ) ? (array) $request->get_query_params() : array();
+	if ( ! array_key_exists( 'consumer_key', $query ) && ! array_key_exists( 'consumer_secret', $query ) ) return;
+	if ( ! headers_sent() ) {
+		header( 'Cache-Control: no-store, private, max-age=0' );
+		header( 'Pragma: no-cache' );
+	}
+}
+
 function jluxe_mobile_app_can_manage( WP_REST_Request $request ): bool {
+	jluxe_mobile_app_private_query_auth_headers( $request );
 	if ( current_user_can( 'manage_woocommerce' ) || current_user_can( 'manage_options' ) ) {
 		return true;
 	}
+	if ( jluxe_mobile_app_auth_ip_is_limited() ) return false;
 
 	$consumer_key    = trim( (string) $request->get_param( 'consumer_key' ) );
 	$consumer_secret = trim( (string) $request->get_param( 'consumer_secret' ) );
@@ -34,6 +63,7 @@ function jluxe_mobile_app_can_manage( WP_REST_Request $request ): bool {
 	}
 
 	if ( '' === $consumer_key || '' === $consumer_secret || ! function_exists( 'wc_api_hash' ) ) {
+		jluxe_mobile_app_record_auth_failure();
 		return false;
 	}
 
@@ -46,6 +76,7 @@ function jluxe_mobile_app_can_manage( WP_REST_Request $request ): bool {
 	);
 
 	if ( ! $key_row || empty( $key_row->consumer_secret ) || ! hash_equals( (string) $key_row->consumer_secret, $consumer_secret ) ) {
+		jluxe_mobile_app_record_auth_failure();
 		return false;
 	}
 

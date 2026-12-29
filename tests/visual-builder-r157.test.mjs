@@ -50,11 +50,11 @@ test('R157 surface, radius, divider fallbacks and style-effect selectors are in 
   assert.match(homeCss, /data-pulse-badge="1"[\s\S]*?jbb-spotlight \.jbb-badge/);
 });
 
-test('R158 release metadata is aligned', () => {
+test('R158 product reference styles remain intact', () => {
   const pkg = JSON.parse(read('../package.json'));
   const lock = JSON.parse(read('../package-lock.json'));
-  assert.equal(pkg.version, '1.8.179');
-  assert.equal(lock.version, '1.8.179');
-  assert.equal(lock.packages[''].version, '1.8.179');
-  assert.match(read('../style.css'), /Version: 1\.8\.179/);
+  assert.equal(pkg.version, '1.8.180');
+  assert.equal(lock.version, '1.8.180');
+  assert.equal(lock.packages[''].version, '1.8.180');
+  assert.match(read('../style.css'), /Version: 1\.8\.180/);
 });

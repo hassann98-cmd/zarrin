@@ -532,10 +532,6 @@ function jluxe_update_settings_section( string $section_key, array $section_valu
 		}
 	}
 
-	if ( 'homepage' === $section_key && function_exists( 'jluxe_sync_homepage_banner_exclusions' ) ) {
-		jluxe_sync_homepage_banner_exclusions( $section_value['sections'] ?? array() );
-	}
-
 	// اثرهای جانبیِ سکشن‌محور بعد از ذخیرهٔ موفق اجرا می‌شن — نه داخل
 	// sanitizer، چون reset و ذخیرهٔ دستی هم باید از این مسیر رد بشن
 	// (همون الگوی sync بنرهای homepage؛ برای «AI دیدگاه‌ها» ثبت/پاک‌کردن
