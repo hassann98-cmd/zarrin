@@ -281,7 +281,8 @@ test("PHP renders privacy-scoped wishlist routes, exact recent headings, opt-in 
   assert.match(php, /aria-keyshortcuts="ArrowLeft ArrowRight Home End"/);
   assert.match(php, /data-jluxe-recent-nav/);
   assert.match(php, /'ajaxUrl'\s*=>\s*admin_url\( 'admin-ajax\.php' \)/);
-  assert.match(stock, /jluxe_stock_alert_request_is_same_origin/);
+  assert.match(stock, /jluxe_security_request_is_same_origin/);
+  assert.doesNotMatch(stock, /function jluxe_stock_alert_request_is_same_origin/);
   assert.match(stock, /jluxe_stock_alert_rate_limit_ok\( 'ip', \$ip, 10, HOUR_IN_SECONDS \)/);
   assert.match(stock, /add_action\( 'woocommerce_update_product', 'jluxe_stock_alert_on_product_updated', 40, 2 \)/);
   assert.match(stock, /add_action\( 'woocommerce_update_product_variation', 'jluxe_stock_alert_on_product_updated', 40, 2 \)/);

@@ -633,18 +633,30 @@ add_filter( 'script_loader_tag', 'jluxe_module_script_attrs', 10, 2 );
 
 /** Keep only the purchase-critical script chain out of optimizer delay/combine rewrites. */
 function jluxe_protect_purchase_script_optimization( $tag, $handle ) {
-	$purchase_handles = array( 'jluxe-main', 'jluxe-woocommerce', 'jluxe-woocommerce-product', 'jluxe-woocommerce-cart-checkout', 'jluxe-pending-order-recovery', 'jluxe-pending-order-notice', 'wc-add-to-cart', 'wc-add-to-cart-variation', 'wc-cart' );
-	if ( ! in_array( $handle, $purchase_handles, true ) || false !== strpos( $tag, 'data-no-optimize' ) ) {
+	$purchase_handles = array( 'jluxe-main', 'jluxe-woocommerce', 'jluxe-woocommerce-product', 'jluxe-woocommerce-cart-checkout', 'jluxe-pending-order-recovery', 'jluxe-pending-order-notice', 'wc-add-to-cart', 'wc-add-to-cart-variation', 'wc-cart', 'jquery-core', 'underscore', 'wp-util' );
+	if ( ! in_array( $handle, $purchase_handles, true ) ) {
 		return $tag;
 	}
-	return preg_replace( '/<script\\b/i', '<script data-no-optimize="1" data-litespeed-no-optimize="1"', $tag, 1 );
+	if ( false === strpos( $tag, 'data-no-optimize="1"' ) || false === strpos( $tag, 'data-litespeed-no-optimize="1"' ) ) {
+		$tag = preg_replace_callback(
+			'/<script\b[^>]*>/i',
+			static function ( array $match ): string {
+				$opening = preg_replace( '/\s+data-(?:litespeed-)?no-optimize=(?:"[^"]*"|\'[^\']*\')/i', '', $match[0] );
+				return preg_replace( '/<script\b/i', '<script data-no-optimize="1" data-litespeed-no-optimize="1"', (string) $opening, 1 );
+			},
+			$tag,
+			1
+		);
+	}
+	return $tag;
 }
 add_filter( 'script_loader_tag', 'jluxe_protect_purchase_script_optimization', 20, 2 );
 
 /** Mark only localized settings inline blocks; leave inline behavior scripts optimizable. */
 function jluxe_protect_inline_public_settings( array $attributes, string $data ): array {
-	if ( preg_match( '/\\b(?:JLuxeThemeSettings|jluxeWcSettings)\\b/', $data ) ) {
+	if ( preg_match( '/\b(?:JLuxeThemeSettings|jluxeWcSettings|wc_add_to_cart_variation_params|_wpUtilSettings)\b/', $data ) ) {
 		$attributes['data-no-optimize'] = '1';
+		$attributes['data-litespeed-no-optimize'] = '1';
 	}
 	return $attributes;
 }

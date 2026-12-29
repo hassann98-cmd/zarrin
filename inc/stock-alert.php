@@ -128,30 +128,6 @@ function jluxe_stock_alert_rate_limit_ok( string $bucket, string $identity, int 
 		: false;
 }
 
-/** Same-origin request validation remains valid after full-page caches expire the rendered nonce. */
-function jluxe_stock_alert_request_is_same_origin(): bool {
-	$expected_url = function_exists( 'home_url' ) ? (string) home_url( '/' ) : '';
-	$source_url   = trim( (string) ( $_SERVER['HTTP_ORIGIN'] ?? '' ) );
-	if ( '' === $source_url ) {
-		$source_url = trim( (string) ( $_SERVER['HTTP_REFERER'] ?? '' ) );
-	}
-	if ( '' === $expected_url || '' === $source_url || 'null' === strtolower( $source_url ) ) {
-		return false;
-	}
-	$expected = function_exists( 'wp_parse_url' ) ? wp_parse_url( $expected_url ) : parse_url( $expected_url );
-	$source   = function_exists( 'wp_parse_url' ) ? wp_parse_url( $source_url ) : parse_url( $source_url );
-	if ( ! is_array( $expected ) || ! is_array( $source ) || empty( $expected['host'] ) || empty( $source['host'] ) ) {
-		return false;
-	}
-	$expected_scheme = strtolower( (string) ( $expected['scheme'] ?? '' ) );
-	$source_scheme   = strtolower( (string) ( $source['scheme'] ?? '' ) );
-	if ( '' === $expected_scheme || $expected_scheme !== $source_scheme || strtolower( (string) $expected['host'] ) !== strtolower( (string) $source['host'] ) ) {
-		return false;
-	}
-	$default_port = 'https' === $expected_scheme ? 443 : 80;
-	return (int) ( $expected['port'] ?? $default_port ) === (int) ( $source['port'] ?? $default_port );
-}
-
 function jluxe_stock_alert_product_is_available( WC_Product $product ): bool {
 	if ( $product->is_type( 'variable' ) ) {
 		if ( ! function_exists( 'wc_get_product' ) ) {
@@ -172,7 +148,7 @@ function jluxe_handle_stock_alert_signup(): void {
 	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
 		wp_send_json_error( array( 'message' => 'درخواست معتبر نیست.' ), 405 );
 	}
-	if ( ! jluxe_stock_alert_request_is_same_origin() ) {
+	if ( ! jluxe_security_request_is_same_origin() ) {
 		wp_send_json_error( array( 'message' => 'درخواست از مبدأ معتبر ارسال نشده است.' ), 403 );
 	}
 	if ( ! jluxe_stock_alert_sms_available() ) {

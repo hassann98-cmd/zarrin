@@ -1301,14 +1301,32 @@ $GLOBALS['authenticated_user']=0;$reply=json_call('jluxe_ajax_session');
 check($reply->data['restNonce']==='' && $reply->data['auth']['email']==='', 'R11 guest bootstrap contains no customer identity or user nonce');
 
 // QA: no insertion for invalid products, excessive text, or repeated requests.
-reset_security();$_POST=array('product_id'=>1,'question'=>str_repeat('ا',2001),'name'=>'customer');$before=count($GLOBALS['inserted_posts']??array());
+reset_security();$GLOBALS['valid_wp_nonce']=true;$_SERVER['HTTP_ORIGIN']='https://shop.test';$_SERVER['REQUEST_METHOD']='POST';$_POST=array('product_id'=>1,'question'=>str_repeat('ا',2001),'name'=>'customer');$before=count($GLOBALS['inserted_posts']??array());
 check(!json_call('jluxe_qa_handle_submit')->success && count($GLOBALS['inserted_posts']??array())===$before, 'R14 oversized question rejected before insertion');
 $_POST['question']='آیا این محصول موجود است؟';$GLOBALS['products'][1]->status='private';
 check(json_call('jluxe_qa_handle_submit')->status===404, 'R14 question requires a public product');
 $GLOBALS['products'][1]->status='publish';
+$r174_qa_saved_nonce_valid = $GLOBALS['valid_wp_nonce'] ?? true;
+$GLOBALS['valid_wp_nonce'] = false;
+$_SERVER['HTTP_ORIGIN'] = 'https://attacker.test';
+$r174_qa_cross_origin = json_call( 'jluxe_qa_handle_submit' );
+check( 403 === $r174_qa_cross_origin->status && false !== strpos( (string) ( $r174_qa_cross_origin->data['message'] ?? '' ), 'مبدأ' ), 'R174 guest Q&A rejects cross-origin POST with a Persian JSON error when its nonce is invalid');
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$r174_qa_wrong_method = json_call( 'jluxe_qa_handle_submit' );
+check( 405 === $r174_qa_wrong_method->status, 'R174 Q&A submission endpoint is POST-only');
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_SERVER['HTTP_ORIGIN'] = 'https://shop.test';
+unset( $_POST['jluxe_qa_nonce'] );
+check(json_call('jluxe_qa_handle_submit')->success, 'R174 same-origin cached guest Q&A form submits without embedding a stale nonce');
+$qa_test_ip = jluxe_theme_get_client_ip();
+foreach ( array( 'qa_ip:' . $qa_test_ip, 'qa_product:' . $qa_test_ip . ':1' ) as $qa_test_scope ) {
+	delete_transient( 'jluxe_rl_v2_' . hash_hmac( 'sha256', $qa_test_scope, wp_salt( 'auth' ) ) );
+}
+$GLOBALS['valid_wp_nonce'] = $r174_qa_saved_nonce_valid;
 check(json_call('jluxe_qa_handle_submit')->success, 'R14 valid question can be submitted');
 check(end($GLOBALS['inserted_posts'])['post_status']==='pending', 'R14 submitted question remains moderated/pending');
 check(json_call('jluxe_qa_handle_submit')->success && json_call('jluxe_qa_handle_submit')->status===429, 'R14 repeated question submissions hit a rate limit');
+unset( $_SERVER['HTTP_ORIGIN'] );
 
 $r174_qa_source = (string) file_get_contents( ABSPATH . 'inc/qa.php' );
 $r174_saved_product = $GLOBALS['product'] ?? null;
@@ -1319,7 +1337,7 @@ ob_start();
 jluxe_render_qa_section( array( 'variant' => 'cp3', 'section_number' => 4 ) );
 $r174_qa_cp3 = ob_get_clean();
 check( false !== strpos( $r174_qa_cp3, '<section id="qa" class="cp3-sec cp3-qa" data-cp3-section="پرسش‌وپاسخ">' ) && false !== strpos( $r174_qa_cp3, '<span class="cp3-num" dir="rtl">۴</span>' ) && false !== strpos( $r174_qa_cp3, '<div class="cp3-panelcard">' ), 'R174 CP3 Q&A uses its numbered section header and matching panel-card wrapper');
-check( strpos( $r174_qa_cp3, 'data-jluxe-qa-form' ) < strpos( $r174_qa_cp3, 'jluxe-qa-list' ) && false !== strpos( $r174_qa_cp3, 'name="jluxe_qa_company"' ) && false !== strpos( $r174_qa_cp3, 'name="product_id" value="1"' ) && false !== strpos( $r174_qa_cp3, 'data-jluxe-qa-message' ) && false !== strpos( $r174_qa_source, "wp_nonce_field( 'jluxe_qa_submit', 'jluxe_qa_nonce' )" ), 'R174 Q&A keeps the honeypot, product ID, live status message, nonce and AJAX form/list structure');
+check( strpos( $r174_qa_cp3, 'data-jluxe-qa-form' ) < strpos( $r174_qa_cp3, 'jluxe-qa-list' ) && false !== strpos( $r174_qa_cp3, 'name="jluxe_qa_company"' ) && false !== strpos( $r174_qa_cp3, 'name="product_id" value="1"' ) && false !== strpos( $r174_qa_cp3, 'data-jluxe-qa-message' ) && false === strpos( $r174_qa_cp3, 'name="jluxe_qa_nonce"' ) && false !== strpos( $r174_qa_source, 'wp_verify_nonce( $nonce, \'jluxe_qa_submit\' )' ), 'R174 Q&A keeps the honeypot, product ID and live status, avoids cached guest nonces, and accepts fresh optional nonces');
 check( false === strpos( $r174_qa_cp3, 'mx-auto' ) && false === strpos( $r174_qa_cp3, 'max-w-[1320px]' ) && false === strpos( $r174_qa_cp3, 'px-3 md:px-4' ) && false === strpos( $r174_qa_cp3, 'mt-10' ) && false !== strpos( $r174_qa_source, '<div class="jluxe-panel mt-4">' ), 'R174 CP3 removes duplicate container spacing and the default variant wraps content in a jluxe-panel');
 ob_start();
 jluxe_render_qa_section();
@@ -4013,7 +4031,7 @@ $pa_r50_input = '<div class="cp3-price" data-cp3-price=""><span class="woocommer
 $pa_r50_out = jluxe_amount_first_wc_price( $pa_r50_input );
 check(strpos($pa_r50_out,'100,000 <span class="woocommerce-Price-currencySymbol"')!==false && strpos($pa_r50_out,'1,500,000 <span class="woocommerce-Price-currencySymbol"')!==false && strpos($pa_r50_out,'"><span class="woocommerce-Price-currencySymbol">')===false, 'R50 the amount-first reorder survives the aria-hidden amount markup (symbol never leads, both range amounts fixed)');
 check(jluxe_amount_first_wc_price( $pa_r50_out ) === $pa_r50_out, 'R50 the reorder is idempotent');
-check(strpos($cp3,'.cp3-zoom::after')!==false && strpos($cp3,'img.is-loaded')!==false && strpos($cp3,"zoomImg.addEventListener( 'load', cp3MarkLoaded )")!==false && strpos($cp3,'scroll-snap-type:x mandatory')!==false && strpos($cp3,'.cp3-thumb:hover{background:hsl(var(--muted-foreground)/.15);transform:translateY(-2px)}')!==false, 'R50 the gallery ships the polished presentation: framed zoom box, load fade, snapped thumb strip with hover lift');
+check(strpos($cp3,'.cp3-zoom::after')!==false && strpos($cp3,'img.is-switching{opacity:0}')!==false && strpos($cp3,'object-fit:cover;transition:opacity .45s ease,transform .3s ease-out;opacity:1}')!==false && strpos($cp3,"zoomImg.addEventListener( 'load', cp3MarkLoaded )")!==false && strpos($cp3,'scroll-snap-type:x mandatory')!==false && strpos($cp3,'.cp3-thumb:hover{background:hsl(var(--muted-foreground)/.15);transform:translateY(-2px)}')!==false, 'R50 gallery keeps the SSR image visible for LCP and fades only transient image switches while retaining the snapped thumb strip');
 check(strpos($cp3,'.cp3-thumb img{width:100%;height:100%;object-fit:cover')!==false && strpos($cp3,"'jluxe-uncropped-320', '96px'")!==false && strpos($cp3,'jluxe_responsive_image_attributes( $cp3_thumb_image )')!==false && strpos($cp3,'data-cp3-thumb-index=')!==false && strpos($cp3,'data-jluxe-gallery-open-current')!==false && strpos($cp3,'data-jluxe-gallery-modal-prev')!==false && strpos($cp3,'data-jluxe-gallery-modal-next')!==false, 'R152 classic thumbnails use uncropped responsive sizes and only the main image opens the accessible gallery');
 check(strpos($cp3,'.cp3-fabs{display:flex;gap:10px;margin-top:16px}')!==false && strpos($cp3,'position:absolute;bottom:23px')===false, 'R49 the gallery action buttons sit in flow so they can never overlap the buy box');
 check(strpos($cp3,'.cp3-gallery{flex:none;width:460px;')!==false && strpos($cp3,'.cp3-info{flex:1 1 0;min-width:min(250px,100%)')!==false, 'R49 the gallery column has explicit reference width and the info column can never be crushed');
@@ -5098,6 +5116,25 @@ $GLOBALS['query_kind']='404';
 jluxe_apply_asset_plan();
 $GLOBALS['query_kind']='front';
 check(in_array('wc-cart-fragments',$GLOBALS['dequeued_scripts'],true) && in_array('jluxe-woocommerce',$GLOBALS['dequeued_scripts'],true) && in_array('jluxe-woocommerce-product',$GLOBALS['dequeued_scripts'],true) && in_array('jluxe-woocommerce-cart-checkout',$GLOBALS['dequeued_scripts'],true) && in_array('woocommerce-general',$GLOBALS['dequeued_styles'],true) && in_array('jquery-migrate',$GLOBALS['dequeued_scripts'],true) && in_array('select2',$GLOBALS['dequeued_scripts'],true), 'R62 on a lean page the plan dequeues all Woo theme bundles, the fragments poller, Woo CSS and jquery-migrate');
+$r62_saved_theme_settings = jluxe_get_theme_settings();
+$r62_gallery_settings = $r62_saved_theme_settings;
+$r62_gallery_settings['product_page']['layout'] = 'reference';
+update_test_settings( $r62_gallery_settings );
+$GLOBALS['query_kind'] = 'product';
+$GLOBALS['dequeued_scripts'] = array();
+$GLOBALS['dequeued_styles'] = array();
+$GLOBALS['removed_actions'] = array();
+jluxe_apply_asset_plan();
+check( in_array( 'zoom', $GLOBALS['dequeued_scripts'], true ) && in_array( 'wc-zoom', $GLOBALS['dequeued_scripts'], true ) && in_array( 'flexslider', $GLOBALS['dequeued_scripts'], true ) && in_array( 'wc-flexslider', $GLOBALS['dequeued_scripts'], true ) && in_array( 'photoswipe', $GLOBALS['dequeued_scripts'], true ) && in_array( 'wc-photoswipe', $GLOBALS['dequeued_scripts'], true ) && in_array( 'photoswipe-ui-default', $GLOBALS['dequeued_scripts'], true ) && in_array( 'wc-photoswipe-ui-default', $GLOBALS['dequeued_scripts'], true ) && in_array( 'wc-single-product', $GLOBALS['dequeued_scripts'], true ) && in_array( 'photoswipe', $GLOBALS['dequeued_styles'], true ) && in_array( 'photoswipe-default-skin', $GLOBALS['dequeued_styles'], true ) && in_array( array( 'wp_footer', 'woocommerce_photoswipe', 10 ), $GLOBALS['removed_actions'], true ), 'R178 custom reference product layout removes only WooCommerce gallery runtime assets and footer lightbox output');
+$r62_gallery_settings['product_page']['layout'] = 'default';
+update_test_settings( $r62_gallery_settings );
+$GLOBALS['dequeued_scripts'] = array();
+$GLOBALS['dequeued_styles'] = array();
+$GLOBALS['removed_actions'] = array();
+jluxe_apply_asset_plan();
+check( ! in_array( 'wc-single-product', $GLOBALS['dequeued_scripts'], true ) && ! in_array( 'photoswipe', $GLOBALS['dequeued_scripts'], true ) && ! in_array( 'photoswipe', $GLOBALS['dequeued_styles'], true ) && empty( $GLOBALS['removed_actions'] ), 'R178 default WooCommerce gallery layout retains its official scripts, styles and footer action');
+update_test_settings( $r62_saved_theme_settings );
+$GLOBALS['query_kind'] = 'front';
 $GLOBALS['dequeued_scripts']=array();
 $GLOBALS['query_kind']='cart';
 jluxe_apply_asset_plan();
@@ -5709,12 +5746,21 @@ check(strpos($classic74,'$cp3_is_in_stock = $jluxe_is_variable ? ! empty( $cp3_d
 $reference74=(string) file_get_contents(ABSPATH.'woocommerce/content-single-product-reference.php');
 check(strpos($reference74,'jluxe_normalize_variable_attribute_name')!==false && strpos($reference74,"? 'ناموجود' : 'برای دیدن قیمت دقیق، یک تنوع را انتخاب کنید.'")!==false, 'R324 the reference product layout uses the same canonical variation keys and explicit unavailable label');
 check(strpos($classic74,'$cp3_no_available_variation = $jluxe_is_variable && empty( $cp3_defaults );')!==false && strpos($reference74,'$cp3_no_available_variation = $jluxe_is_variable && empty( $cp3_defaults );')!==false && substr_count($classic74,'if ( ! empty( $cp3_defaults ) ) :')>=1 && substr_count($reference74,'if ( ! empty( $cp3_defaults ) ) :')>=1 && strpos($reference74,'$cp3_mobile_in_stock      = $cp3_is_in_stock;')!==false, 'R149 both CP3 layouts disable all pills, suppress the usable add-to-cart row, and render mobile/DOM stock from the eligible default when none is purchasable');
+$r178_reference_template = (string) file_get_contents( ABSPATH . 'woocommerce/content-single-product-reference.php' );
+$r178_classic_template = (string) file_get_contents( ABSPATH . 'woocommerce/content-single-product-classic.php' );
+check( false !== strpos( $r178_reference_template, '.cp3-zoom img{width:100%;height:100%;object-fit:cover;transition:opacity .45s ease,transform .3s ease-out;opacity:1}' ) && false !== strpos( $r178_classic_template, '.cp3-zoom img{width:100%;height:100%;object-fit:cover;transition:opacity .45s ease,transform .3s ease-out;opacity:1}' ) && false !== strpos( $r178_reference_template, '.is-zoom-ready img{opacity:0!important}' ) && false !== strpos( $r178_reference_template, 'img.is-switching{opacity:0}' ) && false !== strpos( $r178_classic_template, 'img.is-switching{opacity:0}' ) && false === strpos( $r178_reference_template, "classList.remove( 'is-loaded' )" ) && false === strpos( $r178_classic_template, "classList.remove( 'is-loaded' )" ), 'R178 reference/classic gallery SSR images stay visible for LCP; only image swaps use a temporary switching class while hover zoom remains intact');
+$r178_variation_version_source = (string) file_get_contents( ABSPATH . 'inc/woocommerce/checkout-fields.php' );
+check( false !== strpos( $r178_variation_version_source, "'1.8.178'" ) && false !== strpos( $r178_variation_version_source, 'global $wp_version' ) && false !== strpos( $r178_variation_version_source, 'add_query_arg( \'ver\', $asset_version' ), 'R178 variation asset URLs use a non-empty WordPress/theme fallback instead of an empty ver query');
+
 $r174_purchase_tag = jluxe_protect_purchase_script_optimization( '<script defer src="/woocommerce/assets/js/add-to-cart.js"></script>', 'wc-add-to-cart' );
-$r174_unrelated_tag = jluxe_protect_purchase_script_optimization( '<script src="/wp-includes/js/jquery.js"></script>', 'jquery-core' );
+$r174_core_tag = jluxe_protect_purchase_script_optimization( '<script defer src="/wp-includes/js/jquery.js"></script>', 'jquery-core' );
+$r174_underscore_tag = jluxe_protect_purchase_script_optimization( '<script src="/wp-includes/js/underscore.js"></script>', 'underscore' );
+$r174_util_tag = jluxe_protect_purchase_script_optimization( '<script src="/wp-includes/js/wp-util.js"></script>', 'wp-util' );
 $r174_inline_settings = jluxe_protect_inline_public_settings( array(), 'var JLuxeThemeSettings = {}; var jluxeWcSettings = {};' );
+$r174_inline_variation = jluxe_protect_inline_public_settings( array(), 'var wc_add_to_cart_variation_params = {}; var _wpUtilSettings = {};' );
 $r174_inline_behavior = jluxe_protect_inline_public_settings( array(), 'document.addEventListener("click", handler);' );
-check( false !== strpos( $r174_purchase_tag, 'data-no-optimize="1"' ) && false !== strpos( $r174_purchase_tag, 'defer' ) && $r174_unrelated_tag === '<script src="/wp-includes/js/jquery.js"></script>', 'R174 optimizer bypass is scoped to WooCommerce purchase scripts and preserves their existing WordPress defer attribute');
-check( '1' === ( $r174_inline_settings['data-no-optimize'] ?? '' ) && ! isset( $r174_inline_behavior['data-no-optimize'] ), 'R174 only localized inline public settings are excluded from optimizer rewriting, not unrelated inline scripts');
+check( false !== strpos( $r174_purchase_tag, 'data-no-optimize="1"' ) && false !== strpos( $r174_purchase_tag, 'data-litespeed-no-optimize="1"' ) && false !== strpos( $r174_purchase_tag, 'defer' ) && false !== strpos( $r174_core_tag, 'data-no-optimize="1"' ) && false !== strpos( $r174_core_tag, 'data-litespeed-no-optimize="1"' ) && false !== strpos( $r174_core_tag, 'defer' ) && false !== strpos( $r174_underscore_tag, 'data-litespeed-no-optimize="1"' ) && false !== strpos( $r174_util_tag, 'data-litespeed-no-optimize="1"' ), 'R174 optimizer bypass covers WooCommerce and the jquery/underscore/wp-util chain while preserving WordPress defer');
+check( '1' === ( $r174_inline_settings['data-no-optimize'] ?? '' ) && '1' === ( $r174_inline_settings['data-litespeed-no-optimize'] ?? '' ) && '1' === ( $r174_inline_variation['data-no-optimize'] ?? '' ) && '1' === ( $r174_inline_variation['data-litespeed-no-optimize'] ?? '' ) && ! isset( $r174_inline_behavior['data-no-optimize'] ), 'R174 cached variation and wp-util inline data receive both optimizer bypass attributes, not unrelated inline scripts');
 $r174_woo_js = (string) file_get_contents( ABSPATH . 'assets/js/woocommerce.js' );
 check( strpos( $r174_woo_js, '$optionValuesBySelect' ) === false && strpos( $r174_woo_js, 'optionValuesBySelect[select.name] = optionValues;' ) !== false && strpos( $r174_woo_js, 'optionValuesBySelect[select.name] || Object.create(null)' ) !== false, 'R174 classic variation pills use the option map belonging to their own select, avoiding an undefined map and keeping Persian attribute labels resolvable' );
 check( strpos( $r174_woo_js, 'jluxeTarget' ) === false && strpos( $r174_woo_js, 'swatch.click()' ) === false && strpos( $r174_woo_js, 'event.target.closest(".reset_variations")' ) !== false, 'R174 there is no synthetic first-swatch click at startup or reset; the saved WooCommerce selection remains authoritative' );
@@ -6824,7 +6870,9 @@ delete_transient( jluxe_search_term_cache_key( 'product_cat' ) );
 delete_transient( jluxe_search_term_cache_key( 'product_brand' ) );
 delete_transient( 'jluxe_search_product_vocabulary_v1' );
 $r131_search = static function ( $query ) {
-	$_GET['s'] = $query;
+	$_SERVER['REQUEST_METHOD'] = 'GET';
+	$_SERVER['HTTP_ORIGIN'] = 'https://shop.test';
+	$_GET = array( 's' => $query );
 	try {
 		jluxe_ajax_search();
 	} catch ( JsonReply $reply ) {
@@ -6832,6 +6880,28 @@ $r131_search = static function ( $query ) {
 	}
 	return array();
 };
+$r131_saved_nonce_valid = $GLOBALS['valid_wp_nonce'] ?? true;
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_GET = array( 's' => 'قوری' );
+$_SERVER['HTTP_ORIGIN'] = 'https://attacker.test';
+$GLOBALS['valid_wp_nonce'] = false;
+$r131_search_cross_origin = json_call( 'jluxe_ajax_search' );
+check( 403 === $r131_search_cross_origin->status, 'R131 live search rejects a cross-origin request when its optional nonce is missing or invalid');
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$r131_search_wrong_method = json_call( 'jluxe_ajax_search' );
+check( 405 === $r131_search_wrong_method->status, 'R131 live search is GET-only');
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_SERVER['HTTP_ORIGIN'] = 'https://shop.test';
+$r131_search_guest_origin = json_call( 'jluxe_ajax_search' );
+check( $r131_search_guest_origin->success, 'R131 same-origin guest search remains usable without a cache-bound nonce');
+$client_ip = jluxe_theme_get_client_ip();
+$search_rate_key = 'jluxe_rl_v2_' . hash_hmac( 'sha256', 'live_search_ip:' . $client_ip, wp_salt( 'auth' ) );
+set_transient( $search_rate_key, array( 'count' => 60, 'reset' => time() + MINUTE_IN_SECONDS ), MINUTE_IN_SECONDS );
+$r131_search_rate_limited = json_call( 'jluxe_ajax_search' );
+check( 429 === $r131_search_rate_limited->status, 'R131 live search enforces the sixty-request per-minute IP ceiling');
+delete_transient( $search_rate_key );
+$GLOBALS['valid_wp_nonce'] = $r131_saved_nonce_valid;
+unset( $_SERVER['HTTP_ORIGIN'] );
 $r131_qori = $r131_search( 'قوری' );
 $r131_qori_category_names = array_column( $r131_qori['categories'], 'name' );
 $r131_qori_brand_names = array_column( $r131_qori['brands'], 'name' );
@@ -6982,6 +7052,8 @@ delete_transient( jluxe_search_term_cache_key( 'product_cat' ) );
 delete_transient( jluxe_search_term_cache_key( 'product_brand' ) );
 delete_transient( 'jluxe_search_product_vocabulary_v1' );
 unset( $GLOBALS['jluxe_search_catalog_index_runtime'], $GLOBALS['jluxe_search_catalog_index_large'] );
+$_SERVER['REQUEST_METHOD'] = 'POST';
+unset( $_SERVER['HTTP_ORIGIN'] );
 
 // R105 — shared search engine acceptance: brand boosts only, normalized tokens, codes, synonyms, stock and page ordering.
 $r105_old_runtime_index = $GLOBALS['jluxe_search_catalog_index_runtime'] ?? null;
@@ -10405,6 +10477,13 @@ $GLOBALS['products'][603] = new WC_Product( 603 ); $GLOBALS['products'][603]->ty
 $GLOBALS['products'][604] = new WC_Product_Variation( 604 ); $GLOBALS['products'][604]->parent = 603; $GLOBALS['products'][604]->stock = 0;
 ob_start(); jluxe_render_stock_alert_trigger( $GLOBALS['products'][603] ); $r172_all_oos_variable_trigger = (string) ob_get_clean();
 check( false !== strpos( $r172_unpurchasable_dialog, '<dialog' ) && false !== strpos( $r172_all_oos_variable_trigger, 'data-jluxe-stock-alert-default-visible="true"' ) && false === strpos( $r172_all_oos_variable_trigger, ' hidden' ), 'R172 dialog renders for unavailable/unpurchasable products and a variable product with all variations out of stock starts visible' );
+$_SERVER['HTTP_ORIGIN'] = 'https://shop.test';
+check( jluxe_security_request_is_same_origin(), 'R172 shared origin checker accepts the configured same scheme/host/port despite a WordPress subdirectory');
+$_SERVER['HTTP_ORIGIN'] = 'http://shop.test';
+check( ! jluxe_security_request_is_same_origin(), 'R172 shared origin checker rejects a scheme mismatch');
+$_SERVER['HTTP_ORIGIN'] = 'https://shop.test:444';
+check( ! jluxe_security_request_is_same_origin(), 'R172 shared origin checker rejects a port mismatch');
+unset( $_SERVER['HTTP_ORIGIN'] );
 if ( function_exists( 'openssl_encrypt' ) && function_exists( 'openssl_decrypt' ) ) {
 	reset_security();
 	$GLOBALS['stock_alert_rows'] = array();
@@ -10413,7 +10492,8 @@ if ( function_exists( 'openssl_encrypt' ) && function_exists( 'openssl_decrypt' 
 	$_SERVER['HTTP_ORIGIN'] = 'https://attacker.test';
 	$r172_cross_origin = json_call( 'jluxe_handle_stock_alert_signup' );
 	unset( $_SERVER['HTTP_ORIGIN'] );
-	check( 403 === $r172_cross_origin->status && 0 === count( $GLOBALS['stock_alert_rows'] ), 'R172 stale-cache guest opt-in rejects cross-origin requests before consuming the rate budget or writing data' );
+	check( 403 === $r172_cross_origin->status, 'R172 stale-cache guest opt-in rejects cross-origin requests');
+	check( 0 === count( $GLOBALS['stock_alert_rows'] ), 'R172 cross-origin stock opt-in rejects before writing data');
 	$_SERVER['HTTP_ORIGIN'] = 'https://shop.test';
 	$r172_rows_before_variable_signup = $GLOBALS['stock_alert_rows'];
 	$_POST = array( 'phone' => '09120000003', 'product_id' => 603, 'variation_id' => 0 );
@@ -15941,7 +16021,7 @@ check( false !== strpos( $r151_variation_picker, "wc_get_template_part( 'single-
 check( false !== strpos( $r151_product_css, 'padding-block: 8px 12px' ) && false !== strpos( $r151_product_css, '.jluxe-product-faq-heading { align-items: center; text-align: start; }' ) && false !== strpos( $r151_product_css, 'text-decoration: underline; text-underline-offset: .18em;' ), 'R151 mobile product option rings, FAQ alignment, review spacing, and login affordance are covered' );
 check( false !== strpos( $r151_ai_js, 'const DEFAULT_ASSISTANT_ACCENT = ""' ) && false !== strpos( $r151_ai_css, '.jluxe-ai-avatar { background: #fff; overflow: visible; }' ) && false === strpos( $r151_ai_css, 'royal-orchid' ), 'R151 AI assistant inherits the current theme primary and keeps its white avatar/logo unclipped' );
 check( false !== strpos( $r151_footer_js, 'dialogSocials.length % 2 === 1 && index === dialogSocials.length - 1' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
-check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.177' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.177"' ), 'R151 stylesheet and product-route release metadata match the release version' );
+check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.178' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.178"' ), 'R151 stylesheet and product-route release metadata match the release version' );
 
 $r158_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'heading', 'design_enabled' => '1', 'design' => array( 'background_type' => 'image', 'background_image' => '/wp-content/uploads/hero.webp' ) ) );
 check( '/wp-content/uploads/hero.webp' === $r158_design['design']['background_image'] && true === $r158_design['design_enabled'], 'R158 sanitizer accepts same-site relative background images and enables pasted design styling' );

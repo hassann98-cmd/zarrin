@@ -1795,7 +1795,13 @@ function jluxe_enqueue_woocommerce_assets(): void {
 			if ( 0 !== strpos( $script_src, 'http://' ) && 0 !== strpos( $script_src, 'https://' ) && 0 !== strpos( $script_src, '//' ) ) {
 				$script_src = 0 === strpos( $script_src, '/' ) ? home_url( $script_src ) : site_url( '/' . ltrim( $script_src, '/' ) );
 			}
-			$asset_version = isset( $registered->ver ) && is_scalar( $registered->ver ) ? (string) $registered->ver : ( defined( 'WC_VERSION' ) ? WC_VERSION : '1.8.177' );
+			$asset_version = isset( $registered->ver ) && is_scalar( $registered->ver ) ? trim( (string) $registered->ver ) : '';
+			if ( '' === $asset_version ) {
+				global $wp_version;
+				$asset_version = isset( $wp_version ) && is_scalar( $wp_version ) && '' !== trim( (string) $wp_version )
+					? trim( (string) $wp_version )
+					: '1.8.178';
+			}
 			$script_src = function_exists( 'add_query_arg' ) ? add_query_arg( 'ver', $asset_version, $script_src ) : $script_src;
 			$jluxe_variation_assets[ $variation_handle ] = esc_url_raw( $script_src );
 		}

@@ -3812,7 +3812,7 @@ function jluxe_localize_public_settings(): void {
 			),
 			'mobile' => $settings['mobile'] ?? array(),
 			'header' => $chrome_header,
-			'search' => array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'jluxe_search' ) ),
+			'search' => array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => '' ),
 			'navigation' => array( 'prefetch' => ! empty( $settings['performance']['page_prefetch'] ) ),
 		);
 		wp_add_inline_script( 'jluxe-main', 'window.JLuxeCheckoutChromeSettings = ' . wp_json_encode( $chrome_settings ) . ';', 'before' );
@@ -3858,7 +3858,7 @@ function jluxe_localize_public_settings(): void {
 			// اکشنه، نه nonce عمومی وردپرس.
 			'search'           => array(
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'jluxe_search' ),
+				'nonce'   => '',
 			),
 			// درخت واقعیِ دسته‌بندی‌های ووکامرس همین سایت — src/islands/MegaMenu.tsx
 			// قبلاً دیتای هاردکدِ سایت دیگه‌ای رو نشون می‌داد (باگ واقعی).

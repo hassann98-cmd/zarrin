@@ -24,6 +24,8 @@
 			method: "POST",
 			body: formData,
 			credentials: "same-origin",
+			referrerPolicy: "same-origin",
+			cache: "no-store",
 		})
 			.then(function (res) {
 				return res.json();

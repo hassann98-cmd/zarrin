@@ -152,6 +152,19 @@ function jluxe_apply_asset_plan(): void {
 		);
 	}
 
+	if ( 'product' === ( $plan['context'] ?? '' ) && function_exists( 'jluxe_get_setting' ) && in_array( jluxe_get_setting( 'product_page.layout', 'default' ), array( 'reference', 'classic' ), true ) ) {
+		// The reference/classic layouts render their own gallery and do not call Woo's gallery runtime.
+		// wc-single-product only initializes gallery zoom/slider/lightbox here; variation handling is a separate handle.
+		$dequeue_scripts( array(
+			'zoom', 'wc-zoom', 'flexslider', 'wc-flexslider', 'photoswipe', 'wc-photoswipe',
+			'photoswipe-ui-default', 'wc-photoswipe-ui-default', 'wc-single-product',
+		) );
+		$dequeue_styles( array( 'photoswipe', 'photoswipe-default-skin' ) );
+		if ( function_exists( 'remove_action' ) ) {
+			remove_action( 'wp_footer', 'woocommerce_photoswipe', 10 );
+		}
+	}
+
 	if ( empty( $plan['jquery_migrate'] ) ) {
 		$dequeue_scripts( array( 'jquery-migrate' ) );
 	}

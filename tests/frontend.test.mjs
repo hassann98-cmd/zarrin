@@ -546,8 +546,8 @@ test("R135 live search shares matching header requests but keeps distinct query 
     brands: [{ id: 5, name: "آوا" }],
   };
   const requests = [];
-  globalThis.fetch = async (url) => {
-    requests.push(url);
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
     return { json: async () => responseData };
   };
 
@@ -564,8 +564,9 @@ test("R135 live search shares matching header requests but keeps distinct query 
     assert.deepEqual(firstResults, responseData);
     assert.deepEqual(secondResults, responseData);
     assert.equal(requests.length, 1, "overlapping header islands issue one fetch");
+    assert.equal(requests[0].options.referrerPolicy, "same-origin");
     assert.equal(
-      requests[0],
+      requests[0].url,
       "https://shop.test/store/wp-admin/admin-ajax.php?action=jluxe_search&nonce=nonce%20one&s=%DA%A9%D8%AA%D8%B1%DB%8C",
     );
 
@@ -573,7 +574,11 @@ test("R135 live search shares matching header requests but keeps distinct query 
     assert.equal(requests.length, 1, "the brief data-registry TTL reuses a fresh result");
     await fetchLiveSearch(search, "قوری");
     await fetchLiveSearch({ ...search, nonce: "nonce two" }, "کتری");
-    assert.equal(requests.length, 3, "different terms and nonces do not share responses");
+    await fetchLiveSearch({ ...search, nonce: "" }, "کاسه");
+    assert.equal(requests.length, 4, "different terms and nonces do not share responses");
+    assert.match(requests[3].url, /action=jluxe_search&s=/);
+    assert.doesNotMatch(requests[3].url, /nonce=/);
+    assert.equal(requests[3].options.referrerPolicy, "same-origin");
   } finally {
     globalThis.fetch = originalFetch;
     resetDedupeGet();

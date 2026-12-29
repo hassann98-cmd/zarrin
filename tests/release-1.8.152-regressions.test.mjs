@@ -72,10 +72,10 @@ test("R152 footer SSR columns have responsive grid CSS and all odd social tails 
 });
 
 test("R152 package and theme metadata agree", () => {
-  assert.equal(JSON.parse(pkg).version, "1.8.177");
-  assert.equal(JSON.parse(lock).version, "1.8.177");
-  assert.equal(JSON.parse(lock).packages[""].version, "1.8.177");
-  assert.match(style, /Version: 1\.8\.177/);
+  assert.equal(JSON.parse(pkg).version, "1.8.178");
+  assert.equal(JSON.parse(lock).version, "1.8.178");
+  assert.equal(JSON.parse(lock).packages[""].version, "1.8.178");
+  assert.match(style, /Version: 1\.8\.178/);
 });
 
 test("R153 disclosure label is stable across padded and already-expanded Persian source text", () => {
