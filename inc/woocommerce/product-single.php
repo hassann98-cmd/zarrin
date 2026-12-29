@@ -2578,7 +2578,7 @@ function jluxe_render_grouped_product_specifications( array $groups, array $addi
 		}
 
 		$html .= '<section class="jluxe-product-advanced-specs__group">';
-		$html .= '<header class="jluxe-product-advanced-specs__heading"><span class="jluxe-product-advanced-specs__accent" aria-hidden="true"></span><h4>' . esc_html( $title ) . '</h4></header>';
+		$html .= '<header class="jluxe-product-advanced-specs__heading"><span class="jluxe-product-advanced-specs__accent" aria-hidden="true"></span><h3>' . esc_html( $title ) . '</h3></header>';
 		$html .= '<dl class="jluxe-product-advanced-specs__rows">';
 
 		foreach ( $items as $item ) {

@@ -965,7 +965,7 @@ function jluxe_suggested_modal_html_for( WC_Product $product ): string {
 						<span class="jluxe-pa-thumb">
 							<?php $jluxe_pa_thumb = wp_get_attachment_image_url( $main_product->get_image_id(), 'thumbnail' ); ?>
 							<?php if ( $jluxe_pa_thumb ) : ?>
-								<img src="<?php echo esc_url( $jluxe_pa_thumb ); ?>" alt="<?php echo esc_attr( $main_product->get_name() ); ?>" <?php echo jluxe_lazy_attr(); ?> />
+								<img src="<?php echo esc_url( $jluxe_pa_thumb ); ?>" alt="<?php echo esc_attr( $main_product->get_name() ); ?>" width="64" height="64" decoding="async" <?php echo jluxe_lazy_attr(); ?> />
 							<?php endif; ?>
 						</span>
 						<span class="jluxe-pa-maininfo">
@@ -1019,7 +1019,7 @@ function jluxe_suggested_modal_html_for( WC_Product $product ): string {
 								<button type="button" class="jluxe-pa-row" data-pa-product="<?php echo esc_attr( (string) $sp->get_id() ); ?>" data-pa-amount="<?php echo esc_attr( (string) $sp_amount ); ?>" aria-pressed="false">
 									<span class="jluxe-pa-thumb">
 										<?php if ( $sp_thumb ) : ?>
-											<img src="<?php echo esc_url( $sp_thumb ); ?>" alt="<?php echo esc_attr( $sp->get_name() ); ?>" <?php echo jluxe_lazy_attr(); ?> />
+											<img src="<?php echo esc_url( $sp_thumb ); ?>" alt="<?php echo esc_attr( $sp->get_name() ); ?>" width="64" height="64" decoding="async" <?php echo jluxe_lazy_attr(); ?> />
 										<?php endif; ?>
 									</span>
 									<span class="jluxe-pa-rowinfo">
@@ -1035,7 +1035,7 @@ function jluxe_suggested_modal_html_for( WC_Product $product ): string {
 									<button type="button" class="jluxe-pa-row jluxe-pa-rowlink" data-jluxe-quick-variant="<?php echo esc_attr( (string) $sp->get_id() ); ?>">
 										<span class="jluxe-pa-thumb">
 											<?php if ( $sp_thumb ) : ?>
-												<img src="<?php echo esc_url( $sp_thumb ); ?>" alt="<?php echo esc_attr( $sp->get_name() ); ?>" <?php echo jluxe_lazy_attr(); ?> />
+												<img src="<?php echo esc_url( $sp_thumb ); ?>" alt="<?php echo esc_attr( $sp->get_name() ); ?>" width="64" height="64" decoding="async" <?php echo jluxe_lazy_attr(); ?> />
 											<?php endif; ?>
 										</span>
 										<span class="jluxe-pa-rowinfo">
@@ -1048,7 +1048,7 @@ function jluxe_suggested_modal_html_for( WC_Product $product ): string {
 									<a class="jluxe-pa-row jluxe-pa-rowlink" href="<?php echo esc_url( $sp->get_permalink() ); ?>">
 										<span class="jluxe-pa-thumb">
 											<?php if ( $sp_thumb ) : ?>
-												<img src="<?php echo esc_url( $sp_thumb ); ?>" alt="<?php echo esc_attr( $sp->get_name() ); ?>" <?php echo jluxe_lazy_attr(); ?> />
+												<img src="<?php echo esc_url( $sp_thumb ); ?>" alt="<?php echo esc_attr( $sp->get_name() ); ?>" width="64" height="64" decoding="async" <?php echo jluxe_lazy_attr(); ?> />
 											<?php endif; ?>
 										</span>
 										<span class="jluxe-pa-rowinfo">

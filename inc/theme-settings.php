@@ -3824,7 +3824,6 @@ function jluxe_localize_public_settings(): void {
 			'logoImage'        => jluxe_get_logo_image_data(),
 			'mobileLogoImage'  => jluxe_get_mobile_logo_image_data(),
 			'shopUrl'          => jluxe_shop_url(),
-			'cartCheckout'     => $cart_checkout_public,
 			// The full map stays out of inline localization and is loaded through the versioned endpoint.
 			'iranCities'       => $iran_cities,
 			'locationDataUrl' => esc_url_raw( $location_data_url ),
@@ -3884,6 +3883,9 @@ function jluxe_localize_public_settings(): void {
 				'showCoupon'   => ! empty( $settings['shop']['mini_cart_show_coupon'] ),
 			),
 		);
+	}
+	if ( 'account' === jluxe_page_context() ) {
+		$public_settings['cartCheckout'] = $cart_checkout_public;
 	}
 	$settings_script_handle = 'checkout' === jluxe_page_context() ? 'jluxe-woocommerce' : 'jluxe-main';
 	wp_localize_script( $settings_script_handle, 'JLuxeThemeSettings', $public_settings );

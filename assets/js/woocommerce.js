@@ -1279,13 +1279,27 @@ function jluxeBindClassicVariationGallery(form) {
 		gallery.setAttribute("data-jluxe-gallery-current", "0");
 		syncGalleryThumbs(0);
 	}
-	function updateMainImageLoadedState(previousSource) {
+	function updateMainImageSwitchingState(previousSource) {
 		if (previousSource !== mainImage.getAttribute("src")) {
-			mainImage.classList.remove("is-loaded");
+			mainImage.classList.add("is-switching");
 		}
 		if (mainImage.complete && mainImage.naturalWidth) {
-			mainImage.classList.add("is-loaded");
+			mainImage.classList.remove("is-switching");
 		}
+	}
+	var skuDisplays = Array.prototype.slice.call(root.querySelectorAll(".cp3-sku[data-cp3-sku], [data-reference-sku]"));
+	var originalSku = skuDisplays.length ? (skuDisplays[0].querySelector("bdi") || skuDisplays[0]).textContent.trim() : "";
+	function updateVariationSku(sku) {
+		var nextSku = String(sku || "").trim();
+		skuDisplays.forEach(function (display) {
+			var value = nextSku || display.getAttribute("data-parent-sku") || "";
+			var target = display.querySelector("bdi") || display;
+			if (target === display) {
+				display.textContent = "کد محصول: " + value;
+			} else {
+				target.textContent = value;
+			}
+		});
 	}
 	function restoreGalleryImage() {
 		var previousSource = mainImage.getAttribute("src");
@@ -1293,14 +1307,17 @@ function jluxeBindClassicVariationGallery(form) {
 		restoreAttributes(firstThumb, original.thumb);
 		restoreAttributes(firstThumbImage, original.thumbImage);
 		restoreAttributes(modalImage, original.modal);
-		updateMainImageLoadedState(previousSource);
+		updateVariationSku(originalSku);
+		updateMainImageSwitchingState(previousSource);
 		gallery.setAttribute("data-jluxe-gallery-current", original.galleryIndex);
 		syncGalleryThumbs(Number(original.galleryIndex));
 	}
 	function showVariationImage(variation) {
 		var image = variation && variation.image;
+		updateVariationSku(variation && variation.sku || "");
 		if (!image || !image.src) {
 			restoreGalleryImage();
+			updateVariationSku(variation && variation.sku || "");
 			return;
 		}
 
@@ -1313,7 +1330,7 @@ function jluxeBindClassicVariationGallery(form) {
 		setOrRemove(mainImage, "height", image.src_h);
 		setOrRemove(mainImage, "alt", image.alt || original.main.alt || "");
 		setOrRemove(mainImage, "data-full", fullSrc);
-		updateMainImageLoadedState(previousSource);
+		updateMainImageSwitchingState(previousSource);
 
 		if (firstThumb) {
 			setOrRemove(firstThumb, "data-full", fullSrc);

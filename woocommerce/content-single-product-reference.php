@@ -66,6 +66,11 @@ if ( $jluxe_is_variable ) {
 	$cp3_price_placeholder            = empty( $cp3_defaults ) ? 'ناموجود' : 'برای دیدن قیمت دقیق، یک تنوع را انتخاب کنید.';
 	wp_enqueue_script( 'wc-add-to-cart-variation' );
 }
+$cp3_default_variation = $jluxe_is_variable && function_exists( 'jluxe_find_default_variable_variation' ) ? jluxe_find_default_variable_variation( $product, $cp3_defaults ) : false;
+$cp3_initial_sku = $cp3_default_variation && method_exists( $cp3_default_variation, 'get_sku' ) ? (string) $cp3_default_variation->get_sku() : '';
+if ( '' === $cp3_initial_sku ) {
+	$cp3_initial_sku = (string) $product->get_sku();
+}
 $cp3_is_in_stock = $jluxe_is_variable ? ! empty( $cp3_defaults ) : $product->is_in_stock();
 $cp3_no_available_variation = $jluxe_is_variable && empty( $cp3_defaults );
 
@@ -650,7 +655,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 							<?php foreach ( $jluxe_gallery_ids as $cp3_i => $cp3_att ) : ?>
 								<?php $cp3_thumb_image = jluxe_get_responsive_attachment_image( (int) $cp3_att, 'jluxe-uncropped-320', '96px' ); ?>
 								<button type="button" class="cp3-thumb<?php echo 0 === $cp3_i ? ' is-active' : ''; ?>" data-cp3-thumb data-cp3-thumb-index="<?php echo esc_attr( (string) $cp3_i ); ?>" data-full="<?php echo esc_url( wp_get_attachment_image_url( $cp3_att, 'full' ) ?: '' ); ?>" aria-label="نمایش عکس <?php echo esc_attr( (string) ( $cp3_i + 1 ) ); ?>" aria-pressed="<?php echo 0 === $cp3_i ? 'true' : 'false'; ?>">
-									<img src="<?php echo esc_url( $cp3_thumb_image['src'] ?: wc_placeholder_img_src( 'medium' ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_thumb_image ); ?> alt="" loading="lazy" />
+									<img src="<?php echo esc_url( $cp3_thumb_image['src'] ?: wc_placeholder_img_src( 'medium' ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_thumb_image ); ?> alt="" width="96" height="96" decoding="async" loading="lazy" />
 								</button>
 							<?php endforeach; ?>
 								<?php if ( $cp3_product_video ) : ?>
@@ -733,8 +738,8 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 						<?php if ( $jluxe_is_simple && $cp3_mobile_in_stock && null !== $cp3_stock_qty && ! $cp3_stock_warning_is_low ) : ?>
 							<span class="reference-mobile-meta-item reference-mobile-stock-count" data-jluxe-stock-count><span>موجودی:</span><bdi data-jluxe-stock-quantity><?php echo esc_html( jluxe_fa_digits( (string) $cp3_stock_qty ) ); ?></bdi><span>عدد</span></span>
 						<?php endif; ?>
-						<?php if ( $product->get_sku() ) : ?>
-							<span class="reference-mobile-meta-item" data-reference-sku><span>کد محصول:</span><bdi dir="ltr"><?php echo esc_html( $product->get_sku() ); ?></bdi></span>
+						<?php if ( '' !== $cp3_initial_sku ) : ?>
+							<span class="reference-mobile-meta-item" data-reference-sku data-parent-sku="<?php echo esc_attr( (string) $product->get_sku() ); ?>"><span>کد محصول:</span><bdi dir="ltr"><?php echo esc_html( $cp3_initial_sku ); ?></bdi></span>
 						<?php endif; ?>
 						<?php if ( $cp3_delivery_time_visible && '' !== $cp3_delivery_time ) : ?>
 							<span class="reference-mobile-meta-item reference-mobile-meta-item--delivery" data-jluxe-delivery-time-row><span class="reference-mobile-delivery-label">زمان ارسال:</span><bdi data-jluxe-delivery-time><?php echo esc_html( $cp3_delivery_time ); ?></bdi></span>
@@ -957,8 +962,8 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 						<?php endif; ?>
 					</div>
 
-					<?php if ( $product->get_sku() ) : ?>
-						<div class="cp3-sku">کد محصول: <?php echo esc_html( $product->get_sku() ); ?></div>
+					<?php if ( '' !== $cp3_initial_sku ) : ?>
+						<div class="cp3-sku" data-cp3-sku data-parent-sku="<?php echo esc_attr( (string) $product->get_sku() ); ?>">کد محصول: <bdi dir="ltr"><?php echo esc_html( $cp3_initial_sku ); ?></bdi></div>
 					<?php endif; ?>
 
 					<div class="cp3-price<?php echo ( $jluxe_is_variable && '' === $cp3_default_variation_price_html ) ? ' is-placeholder' : ''; ?>" data-cp3-price<?php if ( $jluxe_is_variable ) : ?> data-cp3-empty-text="<?php echo esc_attr( $cp3_price_placeholder ); ?>" aria-live="polite" aria-atomic="true"<?php endif; ?>>
@@ -1273,6 +1278,7 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 	if ( zoomImg ) {
 		if ( zoomImg.complete && zoomImg.naturalWidth ) { cp3MarkLoaded(); }
 		zoomImg.addEventListener( 'load', cp3MarkLoaded );
+		zoomImg.addEventListener( 'error', cp3MarkLoaded );
 	}
 	function selectGalleryImage( galleryIndex, activeControl ) {
 		var imageThumb = root.querySelector( '.cp3-thumb[data-cp3-thumb-index="' + String( galleryIndex ) + '"], .reference-mobile-gallery-dot[data-reference-gallery-index="' + String( galleryIndex ) + '"]' );

@@ -117,7 +117,8 @@ $image_sizes = $image_id ? $jluxe_card_sizes_override : '';
  * مختلفِ همون تابع در طولِ یک درخواست واقعاً پایدار می‌مونه.
  */
 $jluxe_card_render_count      = function_exists( 'jluxe_next_product_card_index' ) ? jluxe_next_product_card_index() : 999;
-$jluxe_card_is_eager          = $jluxe_card_render_count <= 4;
+$jluxe_card_is_product_context = function_exists( 'is_product' ) && is_product();
+$jluxe_card_is_eager          = ! $jluxe_card_is_product_context && $jluxe_card_render_count <= 4;
 $jluxe_card_is_lcp_candidate  = $jluxe_is_catalog_context && 1 === $jluxe_card_render_count;
 $jluxe_card_item_class        = isset( $GLOBALS['jluxe_product_card_item_class'] ) && is_string( $GLOBALS['jluxe_product_card_item_class'] )
 	? trim( $GLOBALS['jluxe_product_card_item_class'] )
