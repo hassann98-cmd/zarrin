@@ -1013,7 +1013,8 @@ function jluxe_render_homepage_banners( array $section ): void {
 				$shine_enabled = 'a' === $tag && ( array_key_exists( 'shine_enabled', $item ) ? ! empty( $item['shine_enabled'] ) : false );
 				$banner_alt = trim( (string) ( $item['alt'] ?? '' ) );
 				$banner_alt = $banner_alt ?: trim( (string) ( $item['title'] ?? '' ) );
-				$banner_alt = function_exists( 'jluxe_attachment_alt_text' ) ? jluxe_attachment_alt_text( (int) $item['image_id'], $banner_alt ?: 'پیشنهادهای فروشگاه زرین' ) : ( $banner_alt ?: 'پیشنهادهای فروشگاه زرین' );
+				$site_name = trim( (string) get_bloginfo( 'name' ) ) ?: 'فروشگاه';
+				$banner_alt = function_exists( 'jluxe_attachment_alt_text' ) ? jluxe_attachment_alt_text( (int) $item['image_id'], $banner_alt ?: 'پیشنهادهای ' . $site_name ) : ( $banner_alt ?: 'پیشنهادهای ' . $site_name );
 				$banner_dimensions = ! empty( $desktop_image['width'] ) && ! empty( $desktop_image['height'] ) ? ' width="' . absint( $desktop_image['width'] ) . '" height="' . absint( $desktop_image['height'] ) . '"' : '';
 				$pos_class   = jluxe_banner_position_classes( $item['content_position'] ?? 'bottom-start' );
 				$btn_style   = $item['button_style'] ?? 'solid';
@@ -1357,7 +1358,8 @@ function jluxe_preload_homepage_hero_lcp_image(): void {
 /** CSSِ هیرو — یک‌بار و inline (بخشی از مسیرِ بحرانیِ LCP؛ درخواستِ اضافه ندارد). */
 function jluxe_hero_css(): string {
 	return '.jluxe-hero{--jh-gap:16px;position:relative;box-sizing:border-box;width:100%;margin:var(--jh-mt-m) auto 0}'
-		. '.jluxe-hero--container{width:calc(100% - 24px);max-width:var(--jluxe-container-max,1320px)}'
+		. '.jluxe-hero--container{width:calc(100% - 24px);max-width:none}'
+		. '@media(min-width:768px){.jluxe-hero--container{width:min(calc(var(--jluxe-container-max, 1320px) - 32px),calc(100% - 32px));max-width:calc(var(--jluxe-container-max, 1320px) - 32px)}}'
 		. '.jluxe-hero--flush{--jh-gap:0px}.jluxe-hero--flush .jluxe-hero__card{border-inline-width:0}'
 		. '.jluxe-hero__viewport{overflow:hidden;border-radius:var(--jh-r-m)}'
 		. '.jluxe-hero__track{display:flex;gap:var(--jh-gap);transition:transform var(--jh-speed) cubic-bezier(.25,.8,.25,1)}'
@@ -1485,7 +1487,8 @@ function jluxe_render_homepage_hero( array $section ): void {
 				$has_content = ! empty( $item['title'] ) || ! empty( $item['subtitle'] ) || ! empty( $item['button'] );
 				$alt = trim( (string) ( $item['alt'] ?? '' ) );
 				$alt = $alt ?: trim( (string) ( $item['title'] ?? '' ) );
-				$alt = function_exists( 'jluxe_attachment_alt_text' ) ? jluxe_attachment_alt_text( absint( $item['image_id'] ?? 0 ), $alt ?: 'بنر فروشگاه زرین' ) : ( $alt ?: 'بنر فروشگاه زرین' );
+				$site_name = trim( (string) get_bloginfo( 'name' ) ) ?: 'فروشگاه';
+				$alt = function_exists( 'jluxe_attachment_alt_text' ) ? jluxe_attachment_alt_text( absint( $item['image_id'] ?? 0 ), $alt ?: 'بنر ' . $site_name ) : ( $alt ?: 'بنر ' . $site_name );
 				$first        = 0 === $i;
 				/* translators: 1: slide number, 2: slide count */
 				$label = sprintf( '%1$s از %2$s', jluxe_fa_digits( $i + 1 ), jluxe_fa_digits( $count ) );

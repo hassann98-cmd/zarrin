@@ -131,7 +131,7 @@ test("homepage frame widths, transparent showcase images and trust icon alias st
   assert.doesNotMatch(php, /@media\(max-width:767\.98px\)\{\.jluxe-home-section\{margin-block:12px;padding-block:8px/);
   assert.match(routeHomeCss, /@media \(max-width: 767\.98px\)[\s\S]*body\.home \.jluxe-home-section[\s\S]*margin-block: 1rem; padding-block: \.25rem/);
   assert.match(php, /\.jluxe-brand-campaigns\{[^}]*width:min\(calc\(100% - 32px\),1288px\)[^}]*padding:0 0 24px/);
-  assert.match(routeHomeCss, /\.jluxe-brand-strip \{[\s\S]*?width: 100%;[\s\S]*?max-width: min\(var\(--jluxe-container-max, 1320px\), 1462px\)/);
+  assert.match(routeHomeCss, /\.jluxe-brand-strip \{[\s\S]*?width: min\(calc\(var\(--jluxe-container-max, 1320px\) - 32px\), calc\(100% - 32px\)\);[\s\S]*?max-width: calc\(var\(--jluxe-container-max, 1320px\) - 32px\)/);
   assert.match(php, /\.jluxe-category-grid-ref\{[^}]*width:min\(100%,var\(--jluxe-container-max,1320px\)\)/);
   assert.match(php, /\.jluxe-brand-campaigns\{width:100%;[^}]*padding:0 0 16px/);
   assert.match(routeHomeCss, /@media \(max-width: 767\.98px\)[\s\S]*?\.jluxe-brand-strip \{[\s\S]*?width: calc\(100% - 24px\);[\s\S]*?padding-inline: 10px;/);

@@ -670,8 +670,8 @@ body.jluxe-landing-builder-page #primary>article{width:100%;max-width:none;margi
 /* Brand marquee: fixed boxes, aspect-aware visual weight, and two equal loop halves. */
 .jluxe-brand-strip {
   box-sizing: border-box;
-  width: 100%;
-  max-width: min(var(--jluxe-container-max, 1320px), 1462px);
+  width: min(calc(var(--jluxe-container-max, 1320px) - 32px), calc(100% - 32px));
+  max-width: calc(var(--jluxe-container-max, 1320px) - 32px);
   margin: 24px auto;
   padding-inline: 16px;
   border: 1px solid hsl(var(--border));

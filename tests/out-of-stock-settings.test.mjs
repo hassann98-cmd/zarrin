@@ -53,7 +53,7 @@ test('1.8.94 removes dashed buy-box dividers and unframed category cards while a
   assert.match(category, /\.jluxe-category-grid-ref\.jluxe-category-shadow-none \.jluxe-category-grid-ref-card\{box-shadow:none!important\}/);
   assert.doesNotMatch(category, /body:not\(\.jluxe-design-neumorphism\) \.jluxe-category-grid-ref-card/);
   const brandCss = read('src/styles/route-home.css');
-  assert.match(brandCss, /\.jluxe-brand-strip \{[\s\S]*?max-width: min\(var\(--jluxe-container-max, 1320px\), 1462px\)/);
+  assert.match(brandCss, /\.jluxe-brand-strip \{[\s\S]*?width: min\(calc\(var\(--jluxe-container-max, 1320px\) - 32px\), calc\(100% - 32px\)\);[\s\S]*?max-width: calc\(var\(--jluxe-container-max, 1320px\) - 32px\)/);
   assert.match(brandCss, /@media \(max-width: 767\.98px\)[\s\S]*?\.jluxe-brand-strip \{[\s\S]*?width: calc\(100% - 24px\);[\s\S]*?padding-inline: 10px;/);
 });
 
@@ -97,7 +97,7 @@ test('current release retains variation safety, product UI, and aligned metadata
   const lock = JSON.parse(read('package-lock.json'));
 
   assert.match(frontend, /array\( 'jluxe_variation_picker', 'jluxe_search' \)/);
-  const rawHelper = frontend.slice(frontend.indexOf('function jluxe_variation_raw_is_in_stock'), frontend.indexOf('/** Build a compact stock-only variation index'));
+  const rawHelper = frontend.slice(frontend.indexOf('function jluxe_variation_raw_is_in_stock'), frontend.indexOf('/** Request-local, shared maps'));
   const visibilityFilter = frontend.slice(frontend.indexOf('function jluxe_hide_unavailable_variation'), frontend.indexOf('function jluxe_filter_variation_dropdown_options'));
   assert.doesNotMatch(rawHelper, /is_purchasable|variation_is_visible|wc_get_product|->is_in_stock/);
   assert.match(frontend, /function jluxe_hide_unavailable_product_price_html\( string \$html, \$product \): string \{\s*static \$guard = false;\s*if \( \$guard \) \{ return \$html; \}/);
@@ -106,8 +106,9 @@ test('current release retains variation safety, product UI, and aligned metadata
   assert.match(visibilityFilter, /if \( ! \$visible \|\| ! jluxe_hide_out_of_stock_variations_enabled\(\) \)/);
   assert.match(visibilityFilter, /static \$guard = array\(\);[\s\S]*?try \{[\s\S]*?jluxe_variation_raw_is_in_stock\( \$variation_id, absint\( \$product_id \), \$variation \)/);
   assert.doesNotMatch(visibilityFilter, /is_purchasable|variation_is_visible|wc_get_product|jluxe_variable_variation_is_available/);
-  assert.match(frontend, /\$wpdb->prepare\( \$sql, \$product_id, \$wpdb->esc_like\( 'attribute_' \) \./);
-  assert.match(frontend, /p\.post_parent = %d[\s\S]*?p\.post_type = 'product_variation'[\s\S]*?p\.post_status = 'publish'[\s\S]*?pm\.meta_key LIKE %s/);
+  assert.match(frontend, /SELECT ID, post_parent FROM \{\$wpdb->posts\} WHERE post_parent IN \(\{\$parent_placeholders\}\)[\s\S]*?post_type = 'product_variation'[\s\S]*?post_status = 'publish'/);
+  assert.match(frontend, /SELECT post_id, meta_key, meta_value FROM \{\$wpdb->postmeta\} WHERE post_id IN/);
+  assert.doesNotMatch(frontend.slice(frontend.indexOf('function jluxe_prime_variable_products_stock_map'), frontend.indexOf('function jluxe_in_stock_variation_stock_map_json')), /JOIN|LIKE|ORDER BY/);
   assert.match(frontend, /static \$in_progress = array\(\);[\s\S]*?isset\( \$in_progress\[ \$product_id \] \)[\s\S]*?return array\(\);/);
   assert.match(frontend, /function jluxe_filter_variation_dropdown_options\( array \$args \): array \{\s*if \( ! jluxe_hide_out_of_stock_variations_enabled\(\) \) \{ return \$args; \}[\s\S]*?\$product->is_type\( 'variable' \)/);
   assert.match(frontend, /jluxe_hide_out_of_stock_variations_enabled\(\) && empty\( \$attr_options \) \) \{ continue; \}/);

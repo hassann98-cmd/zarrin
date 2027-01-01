@@ -1387,11 +1387,11 @@ $GLOBALS['product_query_handler']=static function($query){
 };
 ob_start();jluxe_render_homepage_special_products(array('count'=>4,'sort'=>'rand','hide_out_of_stock'=>true));ob_end_clean();
 $r518_queries=$GLOBALS['r518_random_queries'];
-$r518_random_queries_bounded=2===count($r518_queries);
+$r518_random_queries_bounded=1===count($r518_queries);
 foreach($r518_queries as $r518_query){
- $r518_random_queries_bounded=$r518_random_queries_bounded&&'include'===($r518_query['orderby']??'')&&!isset($r518_query['stock_status'])&&count((array)($r518_query['include']??array()))<=12;
+ $r518_random_queries_bounded=$r518_random_queries_bounded&&'include'===($r518_query['orderby']??'')&&'instock'===($r518_query['stock_status']??'')&&count((array)($r518_query['include']??array()))<=12&&(int)($r518_query['limit']??0)>=8;
 }
-check($r518_random_queries_bounded,'R518 random sale products use bounded shuffled include batches, apply the authoritative PHP stock/public checks, and retry after a private product instead of SQL RAND()');
+check($r518_random_queries_bounded,'R518 random sale products use one stock-filtered shuffled batch with a reserve limit and retain PHP visibility checks without SQL RAND()');
 $GLOBALS['sale_ids']=$r518_saved_sale_ids;
 if(null===$r518_saved_product_handler)unset($GLOBALS['product_query_handler']);else$GLOBALS['product_query_handler']=$r518_saved_product_handler;
 if(null===$r518_saved_product_args)unset($GLOBALS['product_query_args']);else$GLOBALS['product_query_args']=$r518_saved_product_args;
@@ -2956,7 +2956,17 @@ $GLOBALS['wpdb'] = new class( $r32_sql_rows ) {
 	public function get_results( $prepared, $output = null ) {
 		$this->last_query = $prepared['sql'];
 		$this->last_args = $prepared['args'];
-		return $this->rows;
+		if ( 0 === strpos( $prepared['sql'], 'SELECT ID, post_parent' ) ) {
+			$ids = array();
+			foreach ( $this->rows as $row ) { $ids[ (int) $row['variation_id'] ] = array( 'ID' => (int) $row['variation_id'], 'post_parent' => (int) $row['post_parent'] ); }
+			return array_values( $ids );
+		}
+		$result = array();
+		foreach ( $this->rows as $row ) { $result[] = array( 'post_id' => (int) $row['variation_id'], 'meta_key' => $row['meta_key'], 'meta_value' => $row['meta_value'] ); }
+		if ( in_array( 32300, $prepared['args'], true ) || in_array( 32300, (array) ( $prepared['args'][0] ?? array() ), true ) ) {
+			foreach ( $GLOBALS['post_meta'][32300] as $key => $value ) { $result[] = array( 'post_id' => 32300, 'meta_key' => $key, 'meta_value' => $value ); }
+		}
+		return $result;
 	}
 };
 $r32_sql_product = new class( 32300 ) extends WC_Product {
@@ -2968,9 +2978,14 @@ $r32_sql_options = array( 'small', 'medium', 'large' );
 check(
 	4 === count( $r32_sql_map ) && isset( $r32_sql_map[0]['attributes']['attribute_pa_size'] ) && '' === $r32_sql_map[1]['attributes']['attribute_pa_size'] &&
 	$r32_sql_options === jluxe_in_stock_variation_attribute_options( $r32_sql_product, 'pa_size', $r32_sql_options ) &&
-	false !== strpos( $GLOBALS['wpdb']->last_query, "p.post_type = 'product_variation'" ) && false !== strpos( $GLOBALS['wpdb']->last_query, 'pm.meta_key LIKE %s' ) && 32300 === $GLOBALS['wpdb']->last_args[0],
+	false !== strpos( $GLOBALS['wpdb']->last_query, 'SELECT post_id, meta_key, meta_value' ) && false === stripos( $GLOBALS['wpdb']->last_query, 'JOIN' ) && false === stripos( $GLOBALS['wpdb']->last_query, 'LIKE' ) && false === stripos( $GLOBALS['wpdb']->last_query, 'ORDER BY' ),
 	'R32 direct SQL stock map filters unpublished-stock states and unpriced variations, supports parent/backorder stock, and preserves wildcard attributes'
 );
+$r32_old_incomplete_prices = $GLOBALS['variation_prices'][32300] ?? null;
+$GLOBALS['variation_prices'][32300] = array( 'price' => array( 32341 => '2.5' ), 'regular_price' => array( 32341 => '5' ) );
+$r32_incomplete_price_data = jluxe_product_card_price_data( $r32_sql_product );
+check( 2.5 === $r32_incomplete_price_data['current'] && 5.0 === $r32_incomplete_price_data['regular'] && 50 === $r32_incomplete_price_data['percent'], 'R168 incomplete variation price metadata falls back to WooCommerce display prices' );
+if ( null === $r32_old_incomplete_prices ) { unset( $GLOBALS['variation_prices'][32300] ); } else { $GLOBALS['variation_prices'][32300] = $r32_old_incomplete_prices; }
 $GLOBALS['wpdb'] = $r32_original_wpdb;
 $r32_bulk_rows = array();
 $r32_bulk_add = static function ( int $parent_id, int $variation_id, string $key, $value, string $status = 'no' ) use ( &$r32_bulk_rows ): void {
@@ -2981,8 +2996,8 @@ $r32_bulk_add = static function ( int $parent_id, int $variation_id, string $key
 	);
 };
 foreach ( array(
-	32400 => array( 32401 => array( '_price' => '5', '_manage_stock' => 'no', '_stock_status' => 'instock', 'attribute_pa_size' => 'small' ) ),
-	32410 => array( 32411 => array( '_price' => '7', '_manage_stock' => 'no', '_stock_status' => 'outofstock', 'attribute_pa_size' => 'large' ) ),
+	32400 => array( 32401 => array( '_price' => '5', '_regular_price' => '10', '_manage_stock' => 'no', '_stock_status' => 'instock', 'attribute_pa_size' => 'small' ) ),
+	32410 => array( 32411 => array( '_price' => '7', '_regular_price' => '12', '_manage_stock' => 'no', '_stock_status' => 'outofstock', 'attribute_pa_size' => 'large' ) ),
 ) as $parent_id => $children ) {
 	foreach ( $children as $variation_id => $meta_values ) {
 		foreach ( $meta_values as $key => $value ) { $r32_bulk_add( (int) $parent_id, (int) $variation_id, (string) $key, $value ); }
@@ -2994,23 +3009,45 @@ $GLOBALS['wpdb'] = new class( $r32_bulk_rows ) {
 	public function __construct( array $rows ) { $this->rows = $rows; }
 	public function esc_like( $text ) { return addcslashes( (string) $text, '_%\\' ); }
 	public function prepare( $sql, ...$args ) { return array( 'sql' => $sql, 'args' => $args ); }
-	public function get_results( $prepared, $output = null ) { ++$this->query_count; $this->last_query = $prepared['sql']; return $this->rows; }
+	public function get_results( $prepared, $output = null ) {
+		++$this->query_count; $this->last_query = $prepared['sql'];
+		if ( 0 === strpos( $prepared['sql'], 'SELECT ID, post_parent' ) ) {
+			$ids = array(); foreach ( $this->rows as $row ) { $ids[ (int) $row['variation_id'] ] = array( 'ID' => (int) $row['variation_id'], 'post_parent' => (int) $row['post_parent'] ); }
+			return array_values( $ids );
+		}
+		$result = array(); foreach ( $this->rows as $row ) { $result[] = array( 'post_id' => (int) $row['variation_id'], 'meta_key' => $row['meta_key'], 'meta_value' => $row['meta_value'] ); }
+		return $result;
+	}
 };
 $r32_bulk_products = array();
 foreach ( array( 32400, 32410 ) as $parent_id ) {
 	$r32_bulk_product = new class( $parent_id ) extends WC_Product {
 		public function __construct( $id ) { parent::__construct( $id ); $this->type = 'variable'; }
 		public function get_children() { throw new RuntimeException( 'Bulk stock priming must not fetch children one by one' ); }
+		public function get_variation_prices( $for_display = false ) { throw new RuntimeException( 'Complete no-tax card-price metadata must hit the request cache' ); }
+		public function get_variation_attributes() { throw new RuntimeException( 'Products without color attributes must not fetch variation attributes' ); }
 	};
 	$r32_bulk_products[] = $r32_bulk_product;
 }
 jluxe_prime_variable_products_stock_map( $r32_bulk_products );
 check(
-	1 === $GLOBALS['wpdb']->query_count && false !== strpos( $GLOBALS['wpdb']->last_query, 'p.post_parent IN (%d,%d)' ) &&
+	2 === $GLOBALS['wpdb']->query_count && false !== strpos( $GLOBALS['wpdb']->last_query, 'SELECT post_id, meta_key, meta_value' ) &&
 	jluxe_variable_has_available_variation( $r32_bulk_products[0] ) && ! jluxe_variable_has_available_variation( $r32_bulk_products[1] ) &&
-	1 === count( jluxe_in_stock_variation_stock_map( $r32_bulk_products[0] ) ),
-	'R168 grouped variable-product priming uses one parent-IN query and seeds both availability and stock-map caches without get_children()'
+	1 === count( jluxe_in_stock_variation_stock_map( $r32_bulk_products[0] ) ) &&
+	array( 'current' => 5.0, 'regular' => 10.0, 'discount' => true, 'percent' => 50 ) === jluxe_product_card_price_data( $r32_bulk_products[0] ) &&
+	array() === jluxe_product_color_swatch_options( $r32_bulk_products[0] ),
+	'R168 grouped priming seeds availability, stock-map and card-price caches; no-color cards skip variation-attribute reads'
 );
+$r32_saved_tax_enabled = $GLOBALS['wc_tax_enabled'] ?? false;
+$r32_tax_product = new WC_Product( 32400 );
+$r32_tax_product->type = 'variable';
+$r32_old_tax_prices = $GLOBALS['variation_prices'][32400] ?? null;
+$GLOBALS['variation_prices'][32400] = array( 'price' => array( 32401 => '15' ), 'regular_price' => array( 32401 => '20' ) );
+$GLOBALS['wc_tax_enabled'] = true;
+$r32_tax_price_data = jluxe_product_card_price_data( $r32_tax_product );
+check( 15.0 === $r32_tax_price_data['current'] && 20.0 === $r32_tax_price_data['regular'] && 25 === $r32_tax_price_data['percent'], 'R168 tax-enabled display prices bypass the raw-meta card cache and retain WooCommerce tax-adjusted variation prices' );
+$GLOBALS['wc_tax_enabled'] = $r32_saved_tax_enabled;
+if ( null === $r32_old_tax_prices ) { unset( $GLOBALS['variation_prices'][32400] ); } else { $GLOBALS['variation_prices'][32400] = $r32_old_tax_prices; }
 $GLOBALS['wpdb'] = $r32_bulk_original_wpdb;
 $GLOBALS['post_parent_ids'][32350] = 32300;
 $GLOBALS['post_meta'][32350] = array( '_manage_stock' => 'parent', '_stock_status' => 'outofstock' );
@@ -5404,6 +5441,11 @@ $__in_stock_meta_query=array('relation'=>'AND',array('key'=>'total_sales','value
 $__in_stock_query=new WP_Query(array('post_type'=>'product','meta_query'=>$__in_stock_meta_query));
 $__in_stock_clauses=array('join'=>'','where'=>'1=1','orderby'=>'RAND()');
 check($__in_stock_clauses===jluxe_out_of_stock_last_clauses($__in_stock_clauses,$__in_stock_query), 'R517 in-stock-only secondary lists keep their custom/random order and avoid the redundant stock join and CASE');
+$__id_order_query = new WP_Query(array('post_type'=>'product','orderby'=>'post__in'));
+$__id_order_clauses = array('join'=>'','where'=>'1=1','orderby'=>'FIELD(wp_posts.ID, 7, 3)');
+check($__id_order_clauses===jluxe_out_of_stock_last_clauses($__id_order_clauses,$__id_order_query), 'ID-ordered homepage/catalog product queries bypass the injected out-of-stock CASE and lookup join');
+$__skip_oos_query = new WP_Query(array('post_type'=>'product','jluxe_skip_oos_order'=>true));
+check($__id_order_clauses===jluxe_out_of_stock_last_clauses($__id_order_clauses,$__skip_oos_query), 'jluxe_skip_oos_order preserves caller-owned clauses without stock-order SQL');
 $__or_stock_query=new WP_Query(array('post_type'=>'product','meta_query'=>array('relation'=>'OR',array('key'=>'_stock_status','value'=>'instock'),array('key'=>'total_sales','value'=>0,'compare'=>'>'))));
 $__or_stock_clauses=jluxe_out_of_stock_last_clauses(array('join'=>'','where'=>'1=1','orderby'=>'wp_posts.post_date DESC'),$__or_stock_query);
 check(false===strpos($__or_stock_clauses['join'],' AS jluxe_oos ') && strpos(ltrim($__or_stock_clauses['orderby']),'CASE')===0 && false!==strpos($__or_stock_clauses['orderby'],'WHEN EXISTS') && false!==strpos($__or_stock_clauses['orderby'],'_stock_status') && false!==strpos($__or_stock_clauses['orderby'],'wp_posts.post_date DESC'), 'R517 mixed OR filters still apply variable-aware stock ordering through the postmeta fallback because they can include out-of-stock products');

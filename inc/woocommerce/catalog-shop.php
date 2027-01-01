@@ -1208,6 +1208,9 @@ function jluxe_meta_query_requires_instock( $meta_query ): bool {
 }
 
 function jluxe_out_of_stock_last_clauses( array $clauses, WP_Query $query ): array {
+	if ( true === $query->get( 'jluxe_skip_oos_order' ) || 'post__in' === $query->get( 'orderby' ) ) {
+		return $clauses;
+	}
 	if ( is_admin() && ! wp_doing_ajax() ) {
 		return $clauses;
 	}

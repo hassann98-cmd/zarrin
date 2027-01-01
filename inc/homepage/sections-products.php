@@ -405,12 +405,11 @@ function jluxe_render_homepage_special_products( array $section ): void {
 				$remaining_ids = $random_batch;
 				while ( ! empty( $remaining_ids ) && count( $products ) < $count ) {
 					$batch_args             = $args;
-					// Keep the randomized candidate query broad; the authoritative
-					// WooCommerce/PHP visibility and stock checks below decide which
-					// candidates are usable and allow safe retries within the batch.
-					unset( $batch_args['stock_status'] );
+					// Let WooCommerce's stock lookup narrow the candidate set before
+					// LIMIT, then retain the authoritative PHP visibility/stock checks.
+					$batch_args['stock_status'] = 'instock';
 					$batch_args['include']  = $remaining_ids;
-					$batch_args['limit']    = min( count( $remaining_ids ), $count - count( $products ) );
+					$batch_args['limit']    = min( count( $remaining_ids ), max( $count * 2, ( $count - count( $products ) ) * 3 ) );
 					$batch_args['orderby']  = 'include';
 					$batch_products         = jluxe_get_products_in_query_order( $batch_args );
 					$returned_ids           = array();
