@@ -72,6 +72,7 @@ body.woocommerce-checkout .jluxe-pending-pay-page #payment .place-order{margin:0
 .jluxe-pending-pay-details__grid>div{min-width:0;border-radius:12px;background:hsl(var(--muted)/.55);padding:.8rem;overflow-wrap:anywhere}
 .jluxe-pending-pay-details h3{margin:0 0 .4rem;color:hsl(var(--foreground));font-size:12px;font-weight:800}
 .jluxe-pending-pay-details p{margin:.25rem 0;color:hsl(var(--text-secondary));font-size:12px;line-height:1.7}
+.jluxe-pending-pay-vpn-note{margin:0 0 .75rem;border:1px solid hsl(var(--warning)/.22);border-inline-start:3px solid hsl(var(--warning-strong));border-radius:12px;background:hsl(var(--warning)/.07);padding:.7rem .85rem;color:hsl(var(--text-secondary));font-size:12px;line-height:1.8}
 .jluxe-pending-pay-validation{margin:.5rem 0;border-radius:10px;background:hsl(var(--error)/.1);padding:.65rem;color:hsl(var(--error));font-size:12px}
 .jluxe-pending-modal[hidden],.jluxe-pending-toast[hidden]{display:none}
 .jluxe-pending-modal{position:fixed;z-index:99999;inset:0;display:grid;place-items:center;padding:1rem}

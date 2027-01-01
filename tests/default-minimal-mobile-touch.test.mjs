@@ -45,10 +45,15 @@ test("1.8.40 mouse drag is disabled on touch devices and carousel peek cancels o
 
 test("mobile product cards have no hover thumbnail trap or long-press activation", async () => {
   assert.doesNotMatch(cardTemplate, /group-hover:(?:opacity-100|pointer-events-auto)|group-data-\[thumbs-active\]/);
-  const thumbStart = woocommerce.indexOf("Preview thumbnails are deliberately desktop-hover only");
+  const thumbStart = woocommerce.indexOf("function canHover(event)");
   assert.ok(thumbStart > 0);
   const thumbBlock = woocommerce.slice(woocommerce.lastIndexOf("(function ()", thumbStart), woocommerce.indexOf("})();", thumbStart));
-  assert.doesNotMatch(thumbBlock, /touchstart|450|setAttribute\("data-thumbs-active"/);
+  assert.match(cardTemplate, /data-jluxe-card-thumbs-data=/);
+  assert.doesNotMatch(cardTemplate, /<img[^>]+data-srcset=/);
+  assert.match(thumbBlock, /matchMedia\("\(hover: hover\) and \(pointer: fine\)"\)/);
+  assert.match(thumbBlock, /JSON\.parse\(raw\)/);
+  assert.match(thumbBlock, /card\.setAttribute\("data-thumbs-active", ""\)/);
+  assert.doesNotMatch(thumbBlock, /touchstart|450/);
   assert.match(storefront, /@media\s*\(hover:\s*hover\)\s*and\s*\(pointer:\s*fine\)[\s\S]*?\[data-jluxe-card-thumbs\][\s\S]*?opacity:\s*1/);
   assert.match(storefront, /@media\(hover:none\),\(pointer:coarse\)\{\.jluxe-product-card \[data-jluxe-card-thumbs\]\{display:none!important;pointer-events:none!important\}\}/);
   const manifest = JSON.parse(await read("assets/compiled/manifest.json"));

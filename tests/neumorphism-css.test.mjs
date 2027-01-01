@@ -139,9 +139,16 @@ test("neumorphic home product cards separate section, card, and image surfaces w
   assert.equal(declaration(currentPrice, "font-weight"), "700");
 
   const cta = findRule(".jluxe-product-card .jluxe-product-card-cta.is-available");
-  assert.equal(declaration(cta, "background"), "var(--neu-accent-gradient)");
-  assert.equal(declaration(cta, "color"), "#FFFFFF");
-  assert.match(declaration(cta, "background"), /var\(--neu-accent-gradient\)/, "CTA color follows the saved brand accent token");
+  assert.equal(declaration(cta, "background-color"), "hsl(var(--surface))");
+  assert.equal(declaration(cta, "color"), "hsl(var(--foreground))");
+  const ctaHover = rules.find((rule) => rule.selector.includes(".jluxe-product-card .jluxe-product-card-cta.is-available") && rule.selector.includes(":is(:hover"));
+  assert.equal(declaration(ctaHover, "background-color"), "hsl(var(--foreground))");
+  assert.equal(declaration(ctaHover, "color"), "hsl(var(--surface))");
+  const ctaAdded = rules.find((rule) => rule.selector.includes(".jluxe-product-card .jluxe-product-card-cta.is-available.jluxe-btn-added"));
+  assert.equal(declaration(ctaAdded, "background-color"), "#16803c");
+  assert.equal(declaration(ctaAdded, "color"), "#fff");
+  const unavailable = findRule(".jluxe-product-card .jluxe-product-card-cta.is-unavailable");
+  assert.equal(declaration(unavailable, "background-color"), "hsl(var(--muted))");
 
   const footerShell = findRule(".jluxe-footer-shell");
   assert.equal(declaration(footerShell, "background"), "linear-gradient(145deg, var(--neu-surface-soft) 0%, var(--neu-surface) 100%)");

@@ -6,6 +6,7 @@ import { JSDOM } from "jsdom";
 
 const php = await Promise.resolve(readHomepageSource());
 const sanitizer = await readFile(new URL("../inc/theme-settings-sanitize.php", import.meta.url), "utf8");
+const productSingle = await readFile(new URL("../inc/woocommerce/product-single.php", import.meta.url), "utf8");
 const js = await readFile(new URL("../assets/js/homepage.js", import.meta.url), "utf8");
 const routeHomeCss = await readFile(new URL("../src/styles/route-home.css", import.meta.url), "utf8");
 
@@ -24,11 +25,13 @@ test("homepage sections share the 1320px padded grid and consistent section head
 });
 
 test("category, brand, collage, and recommendation surfaces use neutral tokens and one-time CSS", () => {
-  for (const name of ["category_showcase", "category_grid", "brand_marquee"]) {
+  for (const name of ["category_showcase", "category_grid"]) {
     const start = php.indexOf(`function jluxe_render_homepage_${name}`);
     const guard = php.indexOf("static $printed = false;", start);
     assert.ok(start >= 0 && guard > start && guard - start < 200, `${name} has a CSS print guard`);
   }
+  assert.match(routeHomeCss, /\.jluxe-brand-strip\s*\{[\s\S]*?overflow: hidden;/);
+  assert.match(routeHomeCss, /\.jluxe-brand-marquee-track\s*\{[\s\S]*?animation: jluxe-brand-marquee/);
   assert.match(php, /rgba\(15,23,42/);
   assert.doesNotMatch(php, /rgba\(16,0,51/);
   assert.match(php, /jluxe-category-grid-ref\{box-sizing:border-box;width:min\(100%,var\(--jluxe-container-max,1320px\)\);max-width:none/);
@@ -37,8 +40,8 @@ test("category, brand, collage, and recommendation surfaces use neutral tokens a
   assert.match(php, /jluxe-category-grid-ref-arrow\.is-prev\{left:8px\}/);
   assert.match(php, /width="<\?php echo esc_attr\( \(string\) \$row\['img_width'\] \); \?>" height="<\?php echo esc_attr\( \(string\) \$row\['img_height'\] \); \?>"/);
   assert.match(php, /background:hsl\(var\(--surface\)\)/);
-  assert.ok(php.includes("sanitize_hex_color( $section['image_frame_color'] ?? '' ) ?: 'hsl(var(--border))'"));
-  assert.ok(sanitizer.includes("$section['image_frame_color'] = sanitize_hex_color( $posted['image_frame_color'] ?? '' ) ?: '#E5E7EB'"));
+  assert.ok(php.includes("sanitize_hex_color( $raw_frame_color ) ?: jluxe_sanitize_visual_builder_color( $raw_frame_color )"));
+  assert.ok(sanitizer.includes("$frame_color = is_string( $posted['image_frame_color'] ?? null ) ? sanitize_hex_color( $posted['image_frame_color'] ) : ''"));
 });
 
 test("recommended cards show the average rating and variable-product sale discount", () => {
@@ -47,8 +50,13 @@ test("recommended cards show the average rating and variable-product sale discou
   const renderer = php.slice(start, end);
   assert.match(renderer, /\$product->get_average_rating\(\)/);
   assert.match(renderer, /if \( \$average_rating > 0 \)/);
-  assert.match(renderer, /get_variation_prices\( true \)/);
-  assert.match(renderer, /\$discount_pct = max\( \$discount_pct/);
+  assert.match(renderer, /jluxe_product_card_price_data\( \$product \)/);
+  const priceHelperStart = productSingle.indexOf("function jluxe_product_card_price_data");
+  const priceHelperEnd = productSingle.indexOf("function jluxe_product_color_swatch_options", priceHelperStart);
+  const priceHelper = productSingle.slice(priceHelperStart, priceHelperEnd);
+  assert.match(priceHelper, /get_variation_prices\( true \)/);
+  assert.match(priceHelper, /regular_prices\[ \$variation_id \]/);
+  assert.match(renderer, /\$discount_pct = \(int\) \( \$price_data\['percent'\]/);
   assert.doesNotMatch(renderer, /\$review_count/);
 });
 

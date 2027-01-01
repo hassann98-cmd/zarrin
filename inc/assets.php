@@ -25,74 +25,27 @@ defined( 'ABSPATH' ) || exit;
  * همهٔ conditional ها با function_exists گارد شده‌اند تا بدونِ ووکامرس هم
  * (مثل محیطِ آزمون) هیچ فیتالی رخ ندهد.
  */
+/** Return the asset context for the queried route without mistaking store pages for landings. */
 function jluxe_page_context(): string {
-	if ( function_exists( 'is_front_page' ) && is_front_page() ) {
-		return 'home';
-	}
-	if ( function_exists( 'jluxe_visual_builder_preview_request_is_authorized' ) && jluxe_visual_builder_preview_request_is_authorized() ) {
-		return 'home';
-	}
-	if ( function_exists( 'is_product' ) && is_product() ) {
-		return 'product';
-	}
-	if ( function_exists( 'is_cart' ) && is_cart() ) {
-		return 'cart';
-	}
-	if ( function_exists( 'is_checkout' ) && is_checkout() ) {
-		return 'checkout';
-	}
-	if ( function_exists( 'is_account_page' ) && is_account_page() ) {
-		return 'account';
-	}
-	if ( function_exists( 'is_shop' ) && is_shop() ) {
-		return 'shop';
-	}
-	if ( function_exists( 'is_product_taxonomy' ) && is_product_taxonomy() ) {
-		return 'shop';
-	}
-	// آرشیوِ تاکسونومی‌های محصول (مثل product_brand) هم سطحِ محصول است.
-	if ( function_exists( 'is_tax' ) && is_tax() ) {
-		return 'shop';
-	}
-	if ( function_exists( 'is_search' ) && is_search() ) {
-		return 'search';
-	}
-	if ( function_exists( 'is_404' ) && is_404() ) {
-		return '404';
-	}
-	if ( function_exists( 'is_home' ) && ( is_home() || is_category() || is_tag() || is_date() ) ) {
-		return 'blog';
-	}
-	if ( function_exists( 'is_singular' ) && is_singular() ) {
-		return 'singular';
-	}
-	if ( function_exists( 'is_post_type_archive' ) && is_post_type_archive() ) {
-		return 'archive';
-	}
-
+	// WooCommerce routes always win, even when they are backed by ordinary Pages.
+	if ( function_exists( 'is_product' ) && is_product() ) { return 'product'; }
+	if ( function_exists( 'is_cart' ) && is_cart() ) { return 'cart'; }
+	if ( function_exists( 'is_checkout' ) && is_checkout() ) { return 'checkout'; }
+	if ( function_exists( 'is_account_page' ) && is_account_page() ) { return 'account'; }
+	if ( function_exists( 'is_shop' ) && is_shop() ) { return 'shop'; }
+	if ( function_exists( 'is_product_taxonomy' ) && is_product_taxonomy() ) { return 'shop'; }
+	if ( function_exists( 'is_tax' ) && is_tax() ) { return 'shop'; }
+	if ( function_exists( 'is_front_page' ) && is_front_page() ) { return 'home'; }
+	if ( function_exists( 'jluxe_visual_builder_preview_request_is_authorized' ) && jluxe_visual_builder_preview_request_is_authorized() ) { return 'home'; }
+	if ( function_exists( 'jluxe_is_visual_builder_landing_page' ) && jluxe_is_visual_builder_landing_page() ) { return 'home'; }
+	if ( function_exists( 'is_search' ) && is_search() ) { return 'search'; }
+	if ( function_exists( 'is_404' ) && is_404() ) { return '404'; }
+	if ( function_exists( 'is_home' ) && ( is_home() || is_category() || is_tag() || is_date() ) ) { return 'blog'; }
+	if ( function_exists( 'is_singular' ) && is_singular() ) { return 'singular'; }
+	if ( function_exists( 'is_post_type_archive' ) && is_post_type_archive() ) { return 'archive'; }
 	return 'generic';
 }
 
-/**
- * برنامهٔ پیش‌فرضِ asset ها برای یک بافت.
- *
- * - theme_woo_ux: اسکریپت‌های UX خودِ تم (woocommerce.js + انتخابگرِ تنویع) —
- *   هر جا که کارت محصول/فرم افزودن/سبد ممکن است حاضر باشد. صفحاتِ ثابت
- *   (singular) عمداً روشن می‌مانند چون شورت‌کد/بخشِ محصول ممکن است در آن‌ها
- *   رندر شود؛ بهینه‌سازیِ بیش از این بدون دیدنِ سایتِ زنده ریسک شکستن دارد.
- * - woo_core_scripts / woo_css: asset های خودِ ووکامرس — فقط در بافت‌های
- *   «لاغر» (بلاگ، 404، آرشیوِ غیرمحصولی، generic) حذف می‌شوند؛ آنجا هیچ
- *   markup محصولی از قالب رندر نمی‌شود.
- * - cart_fragments: پیش‌فرض خاموش — مینی‌کارتِ تم (src/islands/MiniCart.js و
- *   use-cart.js) از REST خودش و initialCount سراسریِ localize شده تغذیه
- *   می‌شود؛ هیچ قالبی ویجتِ mini-cart وو را رندر نمی‌کند. اگر افزونه‌ای به
- *   رویدادها/فرگمنت‌های ووکامرس نیاز دارد، سازگاری را از تنظیمات سبد/پرداخت
- *   روشن کنید یا طرح را با فیلتر jluxe_asset_plan تغییر دهید.
- * - jquery_migrate: در بافت‌های لاغر حذف می‌شود (ووکامرسِ مدرن به آن نیاز
- *   ندارد؛ افزونه‌های قدیمی می‌توانند با فیلتر برگردانند).
- *
- * @return array<string, mixed>
- */
 function jluxe_default_asset_plan( string $context ): array {
 	$has_product_ui = in_array(
 		$context,
@@ -109,7 +62,7 @@ function jluxe_default_asset_plan( string $context ): array {
 		'cart_fragments'   => function_exists( 'jluxe_get_setting' )
 			? (bool) jluxe_get_setting( 'cart_checkout.cart_fragments_compatibility', false )
 			: false, // opt-in for plugins that integrate with WooCommerce fragments.
-		'jquery_migrate'   => ! $is_lean && ! in_array( $context, array( 'cart', 'checkout' ), true ),
+		'jquery_migrate'   => false, // The legacy shim is off by default everywhere; extensions can opt back in through jluxe_asset_plan.
 	);
 }
 
@@ -152,8 +105,12 @@ function jluxe_apply_asset_plan(): void {
 		$dequeue_scripts( array( 'jluxe-woocommerce', 'jluxe-woocommerce-product', 'jluxe-woocommerce-cart-checkout', 'wc-add-to-cart-variation' ) );
 	}
 
-	if ( in_array( $plan['context'] ?? '', array( 'cart', 'checkout' ), true ) ) {
+	if ( 'product' !== ( $plan['context'] ?? '' ) ) {
+		// Quick-variant modal loads its dependencies only when opened; only a single-product form needs them up front.
 		$dequeue_scripts( array( 'wc-add-to-cart-variation' ) );
+	}
+	if ( ! in_array( $plan['context'] ?? '', array( 'cart', 'checkout' ), true ) ) {
+		$dequeue_styles( array( 'partial-payment-blocks-integration' ) );
 	}
 
 	if ( empty( $plan['cart_fragments'] ) ) {
@@ -193,6 +150,19 @@ function jluxe_apply_asset_plan(): void {
 				'wc-blocks-checkout-style',
 			)
 		);
+	}
+
+	if ( 'product' === ( $plan['context'] ?? '' ) && function_exists( 'jluxe_get_setting' ) && in_array( jluxe_get_setting( 'product_page.layout', 'default' ), array( 'reference', 'classic' ), true ) ) {
+		// The reference/classic layouts render their own gallery and do not call Woo's gallery runtime.
+		// wc-single-product only initializes gallery zoom/slider/lightbox here; variation handling is a separate handle.
+		$dequeue_scripts( array(
+			'zoom', 'wc-zoom', 'flexslider', 'wc-flexslider', 'photoswipe', 'wc-photoswipe',
+			'photoswipe-ui-default', 'wc-photoswipe-ui-default', 'wc-single-product',
+		) );
+		$dequeue_styles( array( 'photoswipe', 'photoswipe-default-skin' ) );
+		if ( function_exists( 'remove_action' ) ) {
+			remove_action( 'wp_footer', 'woocommerce_photoswipe', 10 );
+		}
 	}
 
 	if ( empty( $plan['jquery_migrate'] ) ) {

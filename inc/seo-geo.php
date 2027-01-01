@@ -716,7 +716,7 @@ function jluxe_seo_extract_product_gtin( WC_Product $product ): array {
 
 /** Build a VideoObject only when both the real media URL and required thumbnail exist. */
 function jluxe_seo_build_product_video_schema( WC_Product $product ): ?array {
-	$video = function_exists( 'jluxe_product_gallery_video' ) ? jluxe_product_gallery_video( (int) $product->get_id() ) : ( function_exists( 'jluxe_get_product_gallery_video' ) ? jluxe_get_product_gallery_video( (int) $product->get_id() ) : null );
+	$video = function_exists( 'jluxe_get_product_gallery_video' ) ? jluxe_get_product_gallery_video( (int) $product->get_id() ) : null;
 	if ( ! is_array( $video ) || empty( $video['video_url'] ) || empty( $video['poster_url'] ) ) { return null; }
 	$url = (string) get_permalink( $product->get_id() );
 	$name = wp_strip_all_tags( $product->get_name() );

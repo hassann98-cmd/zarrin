@@ -15,7 +15,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLUXE_SETTINGS_OPTION = 'jluxe_theme_settings';
-const JLUXE_SETTINGS_VERSION = 33;
+const JLUXE_SETTINGS_VERSION = 35;
 
 /**
  * مهاجرت سبک: گزینه‌های اختصاصی پوسته لازم نیست در alloptions لود شوند.
@@ -378,6 +378,7 @@ function jluxe_theme_settings_defaults(): array {
 			'gift_wrap_note_enabled'          => true,
 			'payment_adjustments'             => array(),
 			'show_stepper'                    => true,
+			'checkout_show_summary_on_shipping' => false,
 			'show_cart_coupon'                => true,
 			'cart_fragments_compatibility'    => false,
 			'cart_empty_message_enabled'      => false,
@@ -406,12 +407,12 @@ function jluxe_theme_settings_defaults(): array {
 				'cart_remove_item'              => 'حذف محصول از سبد خرید',
 				'cart_coupon_label'             => 'کد تخفیف',
 				'cart_coupon_placeholder'       => 'کد تخفیف',
-				'cart_coupon_apply'             => 'اعمال تخفیف',
+				'cart_coupon_apply'             => 'اعمال کد',
 				'cart_update_button'            => 'بروزرسانی سبد خرید',
 				'cart_subtotal_label'           => 'قیمت کالاها',
 				'cart_total_label'              => 'مبلغ قابل پرداخت',
 				'cart_return_to_store'          => 'بازگشت به فروشگاه',
-				'cart_checkout_button'          => 'ثبت سفارش',
+				'cart_checkout_button'          => 'ادامه — ورود آدرس',
 				'cart_empty_title'              => 'سبد خرید شما خالی است',
 				'cart_empty_message'            => '',
 				'cart_empty_return'             => 'بازگشت به فروشگاه',
@@ -427,8 +428,8 @@ function jluxe_theme_settings_defaults(): array {
 				'checkout_last_name_label'      => 'نام خانوادگی',
 				'checkout_province_label'       => 'استان',
 				'checkout_city_label'           => 'شهر',
-				'checkout_city_prompt'          => 'ابتدا استان را انتخاب کنید',
-				'checkout_city_placeholder'     => 'انتخاب شهرستان',
+				'checkout_city_prompt'          => 'انتخاب شهر',
+				'checkout_city_placeholder'     => 'انتخاب شهر',
 				'checkout_phone_label'          => 'موبایل',
 				'checkout_email_label'          => 'آدرس ایمیل',
 				'checkout_postcode_label'      => 'کد پستی',
@@ -562,7 +563,7 @@ function jluxe_theme_settings_defaults(): array {
 		'header' => array(
 			'variant'              => 'current', // current | premium — premium is an opt-in design alternative.
 			'sticky'               => true,
-			'search_placeholder'   => 'جستجو در فروشگاه',
+			'search_placeholder'   => 'دنبال چی می‌گردی؟',
 			'trending_searches'    => array(),
 			'show_search_desktop'  => true,
 			'show_search_mobile'   => true,
@@ -570,6 +571,11 @@ function jluxe_theme_settings_defaults(): array {
 			'show_account_mobile'  => true,
 			'show_cart_desktop'    => true,
 			'show_cart_mobile'     => true,
+			'background_color'     => '',
+			'text_color'           => '',
+			'nav_background_color' => '',
+			'nav_text_color'       => '',
+			'nav_hover_color'      => '',
 		),
 		// نوارِ سراسریِ اطلاع‌رسانی — پیش‌فرض خاموش است تا ارتقا از 1.64.20
 		// هیچ محتوای ناخواسته‌ای به بالای سایت اضافه نکند.
@@ -582,7 +588,7 @@ function jluxe_theme_settings_defaults(): array {
 			'message'          => '',
 			'ticker_label'     => 'ارسال سریع',
 			'ticker_label_enabled'         => true, // عنوان و جداکنندهٔ مربوط به آن را می‌توان مستقل خاموش کرد.
-			'ticker_messages'  => "ارسال سفارشات ثبت شده\nقبل از ساعت 11\nدر همان روز",
+			'ticker_messages'  => "ارسال سفارش‌های ثبت‌شده\nقبل از ساعت ۱۱\nدر همان روز ارسال می‌شود",
 			'ticker_logo_id'               => 0, // در صورت خالی بودن، آیکون سایت استفاده می‌شود.
 			'ticker_logo_enabled'          => true, // رفتار پیش‌فرض فعلی را حفظ می‌کند.
 			'ticker_logo_frame'            => true, // قاب دایره‌ای پیش‌فرض قابل خاموش‌کردن است.
@@ -612,7 +618,7 @@ function jluxe_theme_settings_defaults(): array {
 				'icon_svg'                => '',
 				'open_mode'               => 'hover', // hover | click | both؛ کلیکِ عنوان همیشه مقصدِ دسته‌بندی‌هاست.
 				'trigger_effect'          => 'lift', // lift | glow | underline | none.
-				'panel_effect'            => 'fade', // fade | slide | zoom | fade-slide | none.
+				'panel_effect'            => 'fade', // fade | slide | scale | zoom | fade-slide | none.
 				'duration_ms'             => 180,
 				'text_color'              => '#1F2937',
 				'background_color'        => $palette['50'],
@@ -840,6 +846,7 @@ function jluxe_theme_settings_defaults(): array {
 		 * تأمین شوند. HTML از پنل sanitize می‌شود و server-rendered و قابل‌خزش است.
 		 */
 		'guide_pages' => array(
+			'show_editor_content' => false,
 			'shopping_guide' => array(
 				'eyebrow'       => '— راهنمای خرید',
 				'title'         => 'راهنمای گام‌به‌گام خرید از جهیزیه لوکس',
@@ -955,7 +962,7 @@ function jluxe_theme_settings_defaults(): array {
 				array( 'id' => 'support', 'label' => 'پشتیبانی', 'icon' => 'headphones', 'action' => 'assistant', 'url' => '', 'target_blank' => false, 'enabled' => true ),
 				array( 'id' => 'categories', 'label' => 'دسته‌ها', 'icon' => 'menu', 'action' => 'categories', 'url' => '', 'target_blank' => false, 'enabled' => true ),
 				array( 'id' => 'home', 'label' => 'خانه', 'icon' => 'home', 'action' => 'home', 'url' => '', 'target_blank' => false, 'enabled' => true ),
-				array( 'id' => 'account', 'label' => 'اکانت', 'icon' => 'user', 'action' => 'account', 'url' => '', 'target_blank' => false, 'enabled' => true ),
+				array( 'id' => 'account', 'label' => 'حساب', 'icon' => 'user', 'action' => 'account', 'url' => '', 'target_blank' => false, 'enabled' => true ),
 				array( 'id' => 'cart', 'label' => 'سبد خرید', 'icon' => 'cart', 'action' => 'cart', 'url' => '', 'target_blank' => false, 'enabled' => true ),
 			),
 			'nav_style' => array(
@@ -1077,6 +1084,7 @@ function jluxe_theme_settings_defaults(): array {
 		),
 		'ai_assistant' => array(
 			'enabled'          => false,
+			'product_content_enabled' => true,
 			'name'             => 'دستیار فروشگاه',
 			'welcome_message'  => 'سلام! چطور می‌تونم کمکتون کنم؟',
 			'avatar_id'        => 0,
@@ -1393,7 +1401,8 @@ function jluxe_categories_mega_menu_choices(): array {
 		'panel_effect' => array(
 			'fade'      => 'محو تدریجی',
 			'slide'     => 'حرکت از بالا',
-			'zoom'      => 'بزرگ‌نمایی نرم',
+			'scale'     => 'بزرگ‌نمایی نرم',
+			'zoom'      => 'بزرگ‌نمایی نرم (قدیمی)',
 			'fade-slide'=> 'محو و حرکت',
 			'none'      => 'بدون انیمیشن',
 		),
@@ -2842,6 +2851,44 @@ function jluxe_migrate_settings_v33( array $settings ): array {
 	return $settings;
 }
 
+/** Replace only the two previous built-in city prompts; retain administrator-authored copy. */
+function jluxe_migrate_settings_v34( array $settings ): array {
+	if ( ! isset( $settings['cart_checkout']['copy'] ) || ! is_array( $settings['cart_checkout']['copy'] ) ) {
+		return $settings;
+	}
+	$legacy_defaults = array(
+		'checkout_city_prompt'      => 'ابتدا استان را انتخاب کنید',
+		'checkout_city_placeholder' => 'انتخاب شهرستان',
+	);
+	foreach ( $legacy_defaults as $key => $old_text ) {
+		if ( isset( $settings['cart_checkout']['copy'][ $key ] ) && $old_text === $settings['cart_checkout']['copy'][ $key ] ) {
+			$settings['cart_checkout']['copy'][ $key ] = 'انتخاب شهر';
+		}
+	}
+	return $settings;
+}
+
+/** Replace only the previous built-in cart button labels; preserve custom administrator copy. */
+function jluxe_migrate_settings_v35( array $settings ): array {
+	if ( ! isset( $settings['cart_checkout']['copy'] ) || ! is_array( $settings['cart_checkout']['copy'] ) ) {
+		return $settings;
+	}
+	$legacy_defaults = array(
+		'cart_checkout_button' => 'ثبت سفارش',
+		'cart_coupon_apply'    => 'اعمال تخفیف',
+	);
+	$updated_defaults = array(
+		'cart_checkout_button' => 'ادامه — ورود آدرس',
+		'cart_coupon_apply'    => 'اعمال کد',
+	);
+	foreach ( $legacy_defaults as $key => $old_text ) {
+		if ( isset( $settings['cart_checkout']['copy'][ $key ] ) && $old_text === $settings['cart_checkout']['copy'][ $key ] ) {
+			$settings['cart_checkout']['copy'][ $key ] = $updated_defaults[ $key ];
+		}
+	}
+	return $settings;
+}
+
 function jluxe_migrate_settings_to_current_version( array $settings, int $stored_version ): array {
 	$migrations = array(
 		2 => 'jluxe_migrate_settings_v2',
@@ -2876,6 +2923,8 @@ function jluxe_migrate_settings_to_current_version( array $settings, int $stored
 		31 => 'jluxe_migrate_settings_v31',
 		32 => 'jluxe_migrate_settings_v32',
 		33 => 'jluxe_migrate_settings_v33',
+		34 => 'jluxe_migrate_settings_v34',
+		35 => 'jluxe_migrate_settings_v35',
 	);
 	foreach ( $migrations as $target_version => $migration ) {
 		if ( $stored_version < $target_version ) {
@@ -3239,7 +3288,7 @@ function jluxe_get_logo_attachment_id(): int {
 /** Resolve logo variants to one shared uncropped responsive payload. */
 function jluxe_get_logo_image_data(): array {
 	$logo_id = jluxe_get_logo_attachment_id();
-	return $logo_id ? jluxe_get_responsive_attachment_image( $logo_id, 'jluxe-uncropped-320', '(max-width: 767px) 160px, 240px' ) : array( 'src' => '', 'srcset' => '', 'sizes' => '(max-width: 767px) 160px, 240px', 'width' => 0, 'height' => 0, 'mime_type' => '' );
+	return $logo_id ? jluxe_get_responsive_attachment_image( $logo_id, 'jluxe-uncropped-320', '(max-width: 767px) 80px, 128px' ) : array( 'src' => '', 'srcset' => '', 'sizes' => '(max-width: 767px) 80px, 128px', 'width' => 0, 'height' => 0, 'mime_type' => '' );
 }
 
 function jluxe_get_logo_url(): string {
@@ -3286,7 +3335,7 @@ function jluxe_get_mobile_logo_attachment_id(): int {
 
 function jluxe_get_mobile_logo_image_data(): array {
 	$logo_id = jluxe_get_mobile_logo_attachment_id();
-	return $logo_id ? jluxe_get_responsive_attachment_image( $logo_id, 'jluxe-uncropped-320', '(max-width: 767px) 160px, 240px' ) : array( 'src' => '', 'srcset' => '', 'sizes' => '(max-width: 767px) 160px, 240px', 'width' => 0, 'height' => 0, 'mime_type' => '' );
+	return $logo_id ? jluxe_get_responsive_attachment_image( $logo_id, 'jluxe-uncropped-320', '(max-width: 767px) 80px, 128px' ) : array( 'src' => '', 'srcset' => '', 'sizes' => '(max-width: 767px) 80px, 128px', 'width' => 0, 'height' => 0, 'mime_type' => '' );
 }
 
 function jluxe_get_mobile_logo_url(): string {
@@ -3337,6 +3386,18 @@ function jluxe_refresh_site_trust_badge_dimensions_cache( array $footer_settings
 	update_option( 'jluxe_site_trust_badge_dimensions', $cache, false );
 }
 
+// Persist refreshed dimensions whenever badge settings change, not just on a cold page view.
+add_action( 'update_option_jluxe_theme_settings', static function ( $old_settings, $new_settings ): void {
+	if ( ! is_array( $new_settings ) ) { return; }
+	$footer_settings = is_array( $new_settings['footer'] ?? null ) ? $new_settings['footer'] : array();
+	jluxe_refresh_site_trust_badge_dimensions_cache( $footer_settings );
+}, 10, 2 );
+add_action( 'add_option_jluxe_theme_settings', static function ( $option, $settings ): void {
+	if ( ! is_array( $settings ) ) { return; }
+	$footer_settings = is_array( $settings['footer'] ?? null ) ? $settings['footer'] : array();
+	jluxe_refresh_site_trust_badge_dimensions_cache( $footer_settings );
+}, 10, 2 );
+
 /**
  * قدیمی‌ترین/عمومی‌ترین HTML گواهی‌نامه‌ها اغلب بدون width/height ذخیره شده‌اند.
  * وقتی تصویر از کتابخانهٔ رسانهٔ وردپرس باشد، ابعاد ذاتی فایل را به <img> اضافه
@@ -3348,6 +3409,7 @@ function jluxe_add_site_trust_badge_image_dimensions( string $html ): string {
 		return $html;
 	}
 	static $primed = false;
+	static $runtime_dimensions = array();
 	$dimension_cache = get_option( 'jluxe_site_trust_badge_dimensions', false );
 	if ( false === $dimension_cache && ! $primed ) {
 		$primed   = true;
@@ -3355,29 +3417,51 @@ function jluxe_add_site_trust_badge_image_dimensions( string $html ): string {
 		jluxe_refresh_site_trust_badge_dimensions_cache( is_array( $settings['footer'] ?? null ) ? $settings['footer'] : array() );
 		$dimension_cache = get_option( 'jluxe_site_trust_badge_dimensions', array() );
 	}
-	$dimension_cache = is_array( $dimension_cache ) ? $dimension_cache : array();
+	$dimension_cache = is_array( $dimension_cache ) ? array_merge( $dimension_cache, $runtime_dimensions ) : $runtime_dimensions;
 
 	return (string) preg_replace_callback(
 		'#<img\b[^>]*>#i',
-		static function ( array $matches ) use ( $dimension_cache ): string {
+		static function ( array $matches ) use ( &$dimension_cache, &$runtime_dimensions ): string {
 			$tag = $matches[0];
-			if ( preg_match( '/\b(?:width|height)\s*=/i', $tag )
-				|| ! preg_match( '/\bsrc\s*=\s*(?:"([^"]+)"|\'([^\']+)\'|([^\s>]+))/i', $tag, $src_match ) ) {
-				return $tag;
+			$src = '';
+			if ( preg_match( '/\bsrc\s*=\s*(?:"([^"]+)"|\'([^\']+)\'|([^\s>]+))/i', $tag, $src_match ) ) {
+				$src = html_entity_decode( $src_match[1] ?: ( $src_match[2] ?: $src_match[3] ), ENT_QUOTES, 'UTF-8' );
 			}
-
-			$src = html_entity_decode( $src_match[1] ?: ( $src_match[2] ?: $src_match[3] ), ENT_QUOTES, 'UTF-8' );
-			$dimensions = $dimension_cache[ $src ] ?? array();
-			$width      = (int) ( $dimensions['width'] ?? 0 );
-			$height     = (int) ( $dimensions['height'] ?? 0 );
+			$dimensions = $src ? ( $dimension_cache[ $src ] ?? array() ) : array();
+			if ( $src && ( empty( $dimensions['width'] ) || empty( $dimensions['height'] ) ) && function_exists( 'attachment_url_to_postid' ) && function_exists( 'home_url' ) ) {
+				$src_host = strtolower( (string) ( wp_parse_url( $src, PHP_URL_HOST ) ?: '' ) );
+				$site_host = strtolower( (string) ( wp_parse_url( home_url( '/' ), PHP_URL_HOST ) ?: '' ) );
+				if ( '' !== $src_host && $src_host === $site_host ) {
+					$attachment_id = absint( attachment_url_to_postid( $src ) );
+					$metadata = $attachment_id && function_exists( 'wp_get_attachment_metadata' ) ? wp_get_attachment_metadata( $attachment_id ) : array();
+					$width = (int) ( $metadata['width'] ?? 0 );
+					$height = (int) ( $metadata['height'] ?? 0 );
+					if ( $width > 0 && $height > 0 ) {
+						$dimensions = array( 'width' => $width, 'height' => $height );
+						$dimension_cache[ $src ] = $dimensions;
+						$runtime_dimensions[ $src ] = $dimensions;
+					}
+				}
+			}
+			$width = (int) ( $dimensions['width'] ?? 0 );
+			$height = (int) ( $dimensions['height'] ?? 0 );
+			$has_width = preg_match( '/\bwidth\s*=\s*["\'](\d+)/i', $tag, $width_match );
+			$has_height = preg_match( '/\bheight\s*=\s*["\'](\d+)/i', $tag, $height_match );
 			if ( $width < 1 || $height < 1 ) {
-				return $tag;
+				$width = $has_width ? absint( $width_match[1] ) : ( $has_height ? absint( $height_match[1] ) : 150 );
+				$height = $has_height ? absint( $height_match[1] ) : ( $has_width ? absint( $width_match[1] ) : 150 );
 			}
 
+			$add = '';
+			if ( ! preg_match( '/\bloading\s*=/i', $tag ) ) { $add .= ' loading="lazy"'; }
+			if ( ! preg_match( '/\bdecoding\s*=/i', $tag ) ) { $add .= ' decoding="async"'; }
+			if ( ! $has_width ) { $add .= ' width="' . $width . '"'; }
+			if ( ! $has_height ) { $add .= ' height="' . $height . '"'; }
+			if ( '' === $add ) { return $tag; }
 			$clean = rtrim( $tag );
 			$self_closing = 2 <= strlen( $clean ) && '/>' === substr( $clean, -2 );
 			$clean = substr( $clean, 0, $self_closing ? -2 : -1 );
-			return $clean . ' width="' . $width . '" height="' . $height . '"' . ( $self_closing ? ' />' : '>' );
+			return $clean . $add . ( $self_closing ? ' />' : '>' );
 		},
 		$html
 	);
@@ -3506,14 +3590,14 @@ function jluxe_footer_background_style( ?array $background = null ): string {
     $background = $background ?? (array) jluxe_get_setting( 'footer.background', array() );
     $mode       = (string) ( $background['mode'] ?? 'default' );
     if ( 'solid' === $mode ) {
-        $color = sanitize_hex_color( (string) ( $background['solid_color'] ?? '' ) );
+        $color = jluxe_sanitize_visual_builder_color( (string) ( $background['solid_color'] ?? '' ) );
         return $color ? 'background-color:' . $color . ';' : '';
     }
     if ( 'gradient' !== $mode ) {
         return '';
     }
     $colors = array_values( array_filter( array_map( static function ( $c ) {
-        return sanitize_hex_color( (string) $c ) ?: '';
+        return jluxe_sanitize_visual_builder_color( (string) $c ) ?: '';
     }, (array) ( $background['gradient_colors'] ?? array() ) ) ) );
     if ( count( $colors ) < 2 ) {
         return '';
@@ -3728,7 +3812,7 @@ function jluxe_localize_public_settings(): void {
 			),
 			'mobile' => $settings['mobile'] ?? array(),
 			'header' => $chrome_header,
-			'search' => array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'jluxe_search' ) ),
+			'search' => array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => '' ),
 			'navigation' => array( 'prefetch' => ! empty( $settings['performance']['page_prefetch'] ) ),
 		);
 		wp_add_inline_script( 'jluxe-main', 'window.JLuxeCheckoutChromeSettings = ' . wp_json_encode( $chrome_settings ) . ';', 'before' );
@@ -3740,7 +3824,6 @@ function jluxe_localize_public_settings(): void {
 			'logoImage'        => jluxe_get_logo_image_data(),
 			'mobileLogoImage'  => jluxe_get_mobile_logo_image_data(),
 			'shopUrl'          => jluxe_shop_url(),
-			'cartCheckout'     => $cart_checkout_public,
 			// The full map stays out of inline localization and is loaded through the versioned endpoint.
 			'iranCities'       => $iran_cities,
 			'locationDataUrl' => esc_url_raw( $location_data_url ),
@@ -3774,7 +3857,7 @@ function jluxe_localize_public_settings(): void {
 			// اکشنه، نه nonce عمومی وردپرس.
 			'search'           => array(
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'jluxe_search' ),
+				'nonce'   => '',
 			),
 			// درخت واقعیِ دسته‌بندی‌های ووکامرس همین سایت — src/islands/MegaMenu.tsx
 			// قبلاً دیتای هاردکدِ سایت دیگه‌ای رو نشون می‌داد (باگ واقعی).
@@ -3800,6 +3883,9 @@ function jluxe_localize_public_settings(): void {
 				'showCoupon'   => ! empty( $settings['shop']['mini_cart_show_coupon'] ),
 			),
 		);
+	}
+	if ( 'account' === jluxe_page_context() ) {
+		$public_settings['cartCheckout'] = $cart_checkout_public;
 	}
 	$settings_script_handle = 'checkout' === jluxe_page_context() ? 'jluxe-woocommerce' : 'jluxe-main';
 	wp_localize_script( $settings_script_handle, 'JLuxeThemeSettings', $public_settings );
@@ -4601,6 +4687,11 @@ function jluxe_get_ai_public_settings(): array {
 	);
 	// If the active floating menu already opens the assistant, suppress the duplicate mobile bubble.
 	$hide_mobile_launcher = ! empty( $ai['hide_mobile_launcher'] ) || $mobile_menu_opens_assistant;
+	$legacy_ai_purples = array( '#6366f1', '#7c3aed', '#a313b9', '#5100ff', '#5b4ef0', '#4f46e5', '#6d28d9' );
+	$ai_primary        = strtolower( trim( (string) ( $ai['primary_color'] ?? '' ) ) );
+	$ai_primary_color  = '' === $ai_primary || in_array( $ai_primary, $legacy_ai_purples, true )
+		? $settings['colors']['primary']
+		: $ai_primary;
 	return array(
 		'enabled'            => (bool) $ai['enabled'] && '' !== jluxe_get_ai_api_key(),
 		'name'               => $ai['name'],
@@ -4613,7 +4704,7 @@ function jluxe_get_ai_public_settings(): array {
 		// Floating launcher stays out of the cart/category UI; explicit support links can still open chat.
 		'hideLauncherOnPage' => ( function_exists( 'is_cart' ) && is_cart() ) || ( function_exists( 'is_product_category' ) && is_product_category() ),
 		'quickReplies'       => array_values( $ai['quick_replies'] ),
-		'primaryColor'       => '' !== (string) $ai['primary_color'] ? $ai['primary_color'] : $settings['colors']['primary'],
+		'primaryColor'       => $ai_primary_color,
 		'textColor'          => $ai['text_color'],
 		'bgUserColor'        => $ai['bg_user_color'],
 		'bgBotColor'         => $ai['bg_bot_color'],

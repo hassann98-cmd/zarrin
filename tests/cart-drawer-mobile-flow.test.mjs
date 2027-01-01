@@ -119,6 +119,10 @@ test("cart drawer item removal and close leave the mobile navigation interactive
   await act(async () => new Promise((resolve) => window.setTimeout(resolve, 240)));
   assert.match(window.document.querySelector("#jluxe-cart-drawer-dialog").textContent, /۲/, "decreasing quantity remains functional too");
   assert.equal(window.document.querySelector("[data-jluxe-cart-icon-mobile] > span")?.textContent, "2", "the count badge returns to the server-confirmed quantity");
+  await act(async () => tap(window.document.querySelector('[aria-label="کاهش تعداد"]')));
+  await act(async () => new Promise((resolve) => window.setTimeout(resolve, 240)));
+  assert.match(window.document.querySelector("#jluxe-cart-drawer-dialog").textContent, /۱/);
+  assert.equal(window.document.querySelectorAll('#jluxe-cart-drawer-dialog [aria-label="حذف از سبد خرید"]').length, 1, "quantity one shows a single deletion control in the quantity stepper and hides the duplicate row X");
 
   await act(async () => tap(window.document.querySelector('[aria-label="حذف از سبد خرید"]')));
   await act(async () => new Promise((resolve) => window.setTimeout(resolve, 240)));

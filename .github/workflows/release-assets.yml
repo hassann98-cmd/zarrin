@@ -20,6 +20,9 @@ on:
       - inc/woocommerce/checkout-fields.php
       - inc/woocommerce/hooks.php
       - src/styles/route-cart-checkout.css
+      - tests/account-order-display.test.mjs
+      - tests/homepage-route-surface.test.mjs
+      - tests/product-media.test.mjs
   release:
     types: [published]
   workflow_dispatch:

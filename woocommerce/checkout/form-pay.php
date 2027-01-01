@@ -96,6 +96,10 @@ do_action( 'woocommerce_before_pay_form', $order );
 				</div>
 			</section>
 			<h2 class="mb-3 mt-6 text-h4 font-bold text-foreground">انتخاب یا تغییر درگاه پرداخت</h2>
+			<?php if ( ! function_exists( 'jluxe_cart_checkout_option' ) || jluxe_cart_checkout_option( 'checkout_payment_warning_enabled', true ) ) : ?>
+				<?php $pay_warning = function_exists( 'jluxe_cart_checkout_copy' ) ? jluxe_cart_checkout_copy( 'checkout_payment_warning', 'در صورتی که از فیلترشکن (VPN) استفاده می‌کنید، پیش از ورود به درگاه آن را خاموش کنید.' ) : 'در صورتی که از فیلترشکن (VPN) استفاده می‌کنید، پیش از ورود به درگاه آن را خاموش کنید.'; ?>
+				<?php if ( is_scalar( $pay_warning ) && '' !== trim( (string) $pay_warning ) ) : ?><p class="jluxe-pending-pay-vpn-note" role="note"><?php echo nl2br( esc_html( (string) $pay_warning ) ); ?></p><?php endif; ?>
+			<?php endif; ?>
 			<div id="payment" class="woocommerce-checkout-payment">
 				<?php if ( $available_gateways ) : ?>
 					<ul class="wc_payment_methods payment_methods methods jluxe-pending-pay-gateways">
@@ -110,7 +114,7 @@ do_action( 'woocommerce_before_pay_form', $order );
 		</section>
 		<aside class="jluxe-pending-pay-summary">
 			<h2 class="text-h4 font-bold text-foreground">خلاصه پرداخت</h2>
-			<div class="jluxe-pending-pay-summary__row"><span>جمع جزء</span><span><?php echo wp_kses_post( wc_price( (float) $order->get_subtotal(), array( 'currency' => $order->get_currency() ) ) ); ?></span></div>
+			<div class="jluxe-pending-pay-summary__row"><span><?php echo esc_html( function_exists( 'jluxe_cart_checkout_required_copy' ) ? jluxe_cart_checkout_required_copy( 'cart_subtotal_label', 'قیمت کالاها' ) : 'قیمت کالاها' ); ?></span><span><?php echo wp_kses_post( wc_price( (float) $order->get_subtotal(), array( 'currency' => $order->get_currency() ) ) ); ?></span></div>
 			<?php if ( $order->get_shipping_methods() ) : ?><div class="jluxe-pending-pay-summary__row"><span>ارسال<?php foreach ( $order->get_shipping_methods() as $shipping_item ) : ?> · <?php echo esc_html( $shipping_item->get_name() ); ?><?php endforeach; ?></span><span><?php echo wp_kses_post( wc_price( (float) $order->get_shipping_total() + (float) $order->get_shipping_tax(), array( 'currency' => $order->get_currency() ) ) ); ?></span></div><?php endif; ?>
 			<?php foreach ( $order->get_fees() as $fee ) : ?><div class="jluxe-pending-pay-summary__row"><span><?php echo esc_html( $fee->get_name() ); ?></span><span><?php echo wp_kses_post( wc_price( (float) $fee->get_total() + (float) $fee->get_total_tax(), array( 'currency' => $order->get_currency() ) ) ); ?></span></div><?php endforeach; ?>
 			<?php if ( (float) $order->get_total_discount() > 0 ) : ?><div class="jluxe-pending-pay-summary__row is-discount"><span>تخفیف<?php if ( $order->get_coupon_codes() ) : ?> (<?php echo esc_html( implode( '، ', $order->get_coupon_codes() ) ); ?>)<?php endif; ?></span><span>−<?php echo wp_kses_post( wc_price( (float) $order->get_total_discount(), array( 'currency' => $order->get_currency() ) ) ); ?></span></div><?php endif; ?>

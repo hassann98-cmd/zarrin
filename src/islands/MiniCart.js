@@ -380,7 +380,7 @@ function J() {
                                                         f(t.key, t.qty - 1);
                                                       },
                                                       "aria-label":
-                                                        "کاهش تعداد",
+                                                        t.qty <= 1 ? "حذف از سبد خرید" : "کاهش تعداد",
                                                       className:
                                                         "grid size-10 touch-manipulation place-items-center text-text-secondary transition-all hover:bg-muted active:scale-90 active:bg-muted disabled:opacity-40 disabled:active:scale-100",
                                                       children:
@@ -433,7 +433,7 @@ function J() {
                                             }),
                                           ],
                                         }),
-                                        e.jsx("button", {
+                                        t.qty > 1 ? e.jsx("button", {
                                           type: "button",
                                           disabled: quantityKeys.includes(String(t.key)),
                                           onClick: () => v(t.key),
@@ -444,7 +444,7 @@ function J() {
                                             className: "size-4",
                                             "aria-hidden": !0,
                                           }),
-                                        }),
+                                        }) : null,
                                       ],
                                     },
                                     t.key,

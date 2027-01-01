@@ -63,7 +63,7 @@ test("R111 recovery controllers are strict IIFEs, notices are dismissal-scoped, 
   assert.match(recovery, /const getModal = \(\) => document\.querySelector/);
   assert.match(notice, /jluxePendingGlobalNoticeDismissed:\$\{latestKey\}/);
   assert.match(module, /'expires_timestamp'\s+=> \(int\) \$entry\['expires_timestamp'\]/);
-  assert.match(module, /'order_url'\s+=> \$order->get_view_order_url\(\)/);
+  assert.match(module, /'order_url'\s+=> \$user_id > 0 \? \$order->get_view_order_url\(\) :/);
   assert.match(module, /wp_footer', 'jluxe_pending_render_cancel_modal', 1/);
   assert.match(css, /@media\(min-width:768px\)\{\.jluxe-pending-global-notice\{display:grid/);
   assert.match(pay, /wc_print_notices\(\)/);

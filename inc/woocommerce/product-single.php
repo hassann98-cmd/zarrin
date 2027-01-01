@@ -137,101 +137,236 @@ function jluxe_variation_raw_is_in_stock( int $variation_id, int $parent_id = 0,
 	return jluxe_variation_meta_is_in_stock( $variation_meta, $parent_meta, $variation );
 }
 
-/** Build a compact stock-only variation index in one metadata query (including AJAX-threshold forms). */
-function jluxe_in_stock_variation_stock_map( WC_Product $product ): array {
-	if ( ! jluxe_hide_out_of_stock_variations_enabled() || ! $product->is_type( 'variable' ) ) { return array(); }
-	static $cache       = array();
-	static $in_progress = array();
-	$product_id = (int) $product->get_id();
-	if ( isset( $in_progress[ $product_id ] ) ) { return array(); }
-	if ( array_key_exists( $product_id, $cache ) ) { return $cache[ $product_id ]; }
+/** Request-local, shared maps let grouped priming seed the existing single-product helpers. */
+function &jluxe_variable_variation_stock_map_cache(): array {
+	static $cache = array();
+	return $cache;
+}
 
-	$in_progress[ $product_id ] = true;
-	$map = array();
-	try {
-		global $wpdb;
-		$sql_available = is_object( $wpdb )
-			&& isset( $wpdb->posts, $wpdb->postmeta )
-			&& method_exists( $wpdb, 'prepare' )
-			&& method_exists( $wpdb, 'get_results' )
-			&& method_exists( $wpdb, 'esc_like' );
+function &jluxe_variable_availability_cache(): array {
+	static $cache = array();
+	return $cache;
+}
 
-		if ( $sql_available ) {
-			$sql = "SELECT p.ID AS variation_id, p.post_parent, pm.meta_key, pm.meta_value\n"
-				. "FROM {$wpdb->posts} AS p\n"
-				. "INNER JOIN {$wpdb->postmeta} AS pm ON pm.post_id = p.ID\n"
-				. "WHERE p.post_parent = %d\n"
-				. "AND p.post_type = 'product_variation'\n"
-				. "AND p.post_status = 'publish'\n"
-				. "AND (pm.meta_key IN ('_price', '_regular_price', '_stock_status', '_manage_stock', '_stock', '_backorders') OR pm.meta_key LIKE %s)\n"
-				. 'ORDER BY p.ID ASC';
-			$prepared = $wpdb->prepare( $sql, $product_id, $wpdb->esc_like( 'attribute_' ) . '%' );
-			$rows = $wpdb->get_results( $prepared, defined( 'ARRAY_A' ) ? ARRAY_A : 'ARRAY_A' );
-			$grouped = array();
-			foreach ( is_array( $rows ) ? $rows : array() as $row ) {
-				if ( is_object( $row ) ) { $row = (array) $row; }
-				if ( ! is_array( $row ) ) { continue; }
-				$variation_id = absint( $row['variation_id'] ?? 0 );
-				$meta_key = (string) ( $row['meta_key'] ?? '' );
-				if ( $variation_id < 1 || '' === $meta_key ) { continue; }
-				if ( ! isset( $grouped[ $variation_id ] ) ) {
-					$grouped[ $variation_id ] = array( 'meta' => array(), 'attributes' => array() );
-				}
-				$meta_value = $row['meta_value'] ?? '';
-				$grouped[ $variation_id ]['meta'][ $meta_key ] = $meta_value;
-				if ( 0 === strpos( $meta_key, 'attribute_' ) ) {
-					$name = jluxe_normalize_variable_attribute_name( $meta_key );
-					if ( '' !== $name ) {
-						$grouped[ $variation_id ]['attributes'][ 'attribute_' . $name ] = is_scalar( $meta_value ) ? (string) $meta_value : '';
-					}
-				}
-			}
+/** Request-local minimum-price data shared by homepage and catalog product cards. */
+function &jluxe_variable_card_price_cache(): array {
+	static $cache = array();
+	return $cache;
+}
 
-			$parent_meta = array();
-			$parent_meta_loaded = false;
-			foreach ( $grouped as $variation_data ) {
-				$meta = $variation_data['meta'];
-				if ( '' === (string) ( $meta['_price'] ?? '' ) && '' === (string) ( $meta['_regular_price'] ?? '' ) ) { continue; }
-				if ( 'parent' === (string) ( $meta['_manage_stock'] ?? '' ) && ! $parent_meta_loaded ) {
-					$parent_meta = array(
-						'_manage_stock' => get_post_meta( $product_id, '_manage_stock', true ),
-						'_stock_status' => get_post_meta( $product_id, '_stock_status', true ),
-						'_backorders'   => get_post_meta( $product_id, '_backorders', true ),
-						'_stock'        => get_post_meta( $product_id, '_stock', true ),
-					);
-					$parent_meta_loaded = true;
-				}
-				if ( ! jluxe_variation_meta_is_in_stock( $meta, $parent_meta ) ) { continue; }
-				$map[] = array( 'attributes' => $variation_data['attributes'], 'is_in_stock' => true );
-			}
-		} else {
-			// Test doubles/legacy environments without wpdb retain the CRUD-based fallback.
-			foreach ( (array) $product->get_children() as $child_id ) {
-				$child_id = absint( $child_id );
-				$variation = function_exists( 'wc_get_product' ) ? wc_get_product( $child_id ) : false;
-				if ( ! $variation instanceof WC_Product_Variation ) { continue; }
-				$price = get_post_meta( $child_id, '_price', true );
-				$regular_price = get_post_meta( $child_id, '_regular_price', true );
-				if ( '' === (string) $price && '' === (string) $regular_price ) { continue; }
-				if ( ! jluxe_variation_raw_is_in_stock( $child_id, $product_id, $variation ) ) { continue; }
-				$attributes = array();
-				foreach ( (array) $variation->get_variation_attributes() as $key => $value ) {
-					$name = jluxe_normalize_variable_attribute_name( (string) $key );
-					if ( '' !== $name ) { $attributes[ 'attribute_' . $name ] = (string) $value; }
-				}
-				$map[] = array( 'attributes' => $attributes, 'is_in_stock' => true );
+/** Prime stock/availability data for variable products with compact post and metadata reads. */
+function jluxe_prime_variable_products_stock_map( array $products ): void {
+	$products_by_id = array();
+	$stock_cache =& jluxe_variable_variation_stock_map_cache();
+	$availability_cache =& jluxe_variable_availability_cache();
+	$card_price_cache =& jluxe_variable_card_price_cache();
+	$needs_stock_map = jluxe_hide_out_of_stock_variations_enabled();
+	$needs_card_price_cache = function_exists( 'wc_tax_enabled' ) && ! wc_tax_enabled();
+	foreach ( $products as $product ) {
+		if ( ! $product instanceof WC_Product || ! $product->is_type( 'variable' ) ) { continue; }
+		$product_id = absint( $product->get_id() );
+		if ( ! $product_id ) { continue; }
+		if ( array_key_exists( $product_id, $availability_cache ) && ( ! $needs_stock_map || array_key_exists( $product_id, $stock_cache ) ) && ( ! $needs_card_price_cache || array_key_exists( $product_id, $card_price_cache ) ) ) { continue; }
+		$products_by_id[ $product_id ] = $product;
+	}
+	if ( ! $products_by_id ) { return; }
+
+	global $wpdb;
+	$sql_available = is_object( $wpdb ) && ! empty( $wpdb->posts ) && ! empty( $wpdb->postmeta )
+		&& method_exists( $wpdb, 'prepare' ) && method_exists( $wpdb, 'get_results' );
+	if ( ! $sql_available ) {
+		// CRUD fallback for environments without a usable wpdb (including isolated test doubles).
+		foreach ( $products_by_id as $product_id => $product ) {
+			$map = jluxe_in_stock_variation_stock_map( $product );
+			$stock_cache[ $product_id ] = $map;
+			$availability_cache[ $product_id ] = (bool) $map;
+		}
+		return;
+	}
+
+	$parent_ids = array_map( 'intval', array_keys( $products_by_id ) );
+	$parent_placeholders = implode( ',', array_fill( 0, count( $parent_ids ), '%d' ) );
+	$id_sql = "SELECT ID, post_parent FROM {$wpdb->posts} WHERE post_parent IN ({$parent_placeholders}) AND post_type = 'product_variation' AND post_status = 'publish'";
+	$id_rows = $wpdb->get_results( $wpdb->prepare( $id_sql, $parent_ids ), defined( 'ARRAY_A' ) ? ARRAY_A : 'ARRAY_A' );
+	$variations_by_parent = array();
+	$variation_parent_by_id = array();
+	$variation_ids = array();
+	foreach ( is_array( $id_rows ) ? $id_rows : array() as $row ) {
+		if ( is_object( $row ) ) { $row = (array) $row; }
+		if ( ! is_array( $row ) ) { continue; }
+		$parent_id = absint( $row['post_parent'] ?? 0 );
+		$variation_id = absint( $row['ID'] ?? $row['variation_id'] ?? 0 );
+		if ( ! isset( $products_by_id[ $parent_id ] ) || ! $variation_id ) { continue; }
+		$variation_ids[] = $variation_id;
+		$variation_parent_by_id[ $variation_id ] = $parent_id;
+		$variations_by_parent[ $parent_id ][ $variation_id ] = array( 'meta' => array(), 'attributes' => array() );
+	}
+
+	if ( ! $variation_ids ) {
+		foreach ( $products_by_id as $product_id => $_product ) {
+			$stock_cache[ $product_id ] = array();
+			$availability_cache[ $product_id ] = false;
+			if ( $needs_card_price_cache ) {
+				$card_price_cache[ $product_id ] = array( 'current' => null, 'regular' => null, 'discount' => false, 'percent' => 0 );
 			}
 		}
+		return;
+	}
+	sort( $variation_ids, SORT_NUMERIC );
+	foreach ( $variations_by_parent as &$parent_variations ) { ksort( $parent_variations, SORT_NUMERIC ); }
+	unset( $parent_variations );
+	$meta_by_post = array();
+	if ( function_exists( 'update_meta_cache' ) ) {
+		update_meta_cache( 'post', $variation_ids );
+		foreach ( $variation_ids as $variation_id ) {
+			$meta_by_post[ $variation_id ] = (array) get_post_meta( $variation_id );
+		}
+	} else {
+		$meta_placeholders = implode( ',', array_fill( 0, count( $variation_ids ), '%d' ) );
+		$meta_sql = "SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id IN ({$meta_placeholders})";
+		$meta_rows = $wpdb->get_results( $wpdb->prepare( $meta_sql, $variation_ids ), defined( 'ARRAY_A' ) ? ARRAY_A : 'ARRAY_A' );
+		foreach ( is_array( $meta_rows ) ? $meta_rows : array() as $row ) {
+			if ( is_object( $row ) ) { $row = (array) $row; }
+			if ( ! is_array( $row ) ) { continue; }
+			$post_id = absint( $row['post_id'] ?? 0 );
+			$key = (string) ( $row['meta_key'] ?? '' );
+			if ( $post_id && '' !== $key ) { $meta_by_post[ $post_id ][ $key ][] = $row['meta_value'] ?? ''; }
+		}
+	}
 
-		$cache[ $product_id ] = $map;
-		return $map;
+	$parent_meta_ids = array();
+	foreach ( $variation_ids as $variation_id ) {
+		$meta = array();
+		foreach ( (array) ( $meta_by_post[ $variation_id ] ?? array() ) as $key => $values ) {
+			$value = is_array( $values ) ? ( $values[0] ?? '' ) : $values;
+			$meta[ (string) $key ] = is_string( $value ) ? maybe_unserialize( $value ) : $value;
+		}
+		$parent_id = $variation_parent_by_id[ $variation_id ] ?? 0;
+		if ( ! $parent_id || ! isset( $variations_by_parent[ $parent_id ][ $variation_id ] ) ) { continue; }
+		$variations_by_parent[ $parent_id ][ $variation_id ]['meta'] = $meta;
+		foreach ( $meta as $key => $value ) {
+			if ( 0 !== strpos( (string) $key, 'attribute_' ) ) { continue; }
+			$attribute = jluxe_normalize_variable_attribute_name( (string) $key );
+			if ( '' !== $attribute ) { $variations_by_parent[ $parent_id ][ $variation_id ]['attributes'][ 'attribute_' . $attribute ] = is_scalar( $value ) ? (string) $value : ''; }
+		}
+		if ( 'parent' === (string) ( $meta['_manage_stock'] ?? '' ) ) { $parent_meta_ids[] = (int) $parent_id; }
+	}
+
+	$parent_meta_ids = array_values( array_unique( $parent_meta_ids ) );
+	$parent_meta_by_id = array();
+	if ( $parent_meta_ids ) {
+		if ( function_exists( 'update_meta_cache' ) ) {
+			update_meta_cache( 'post', $parent_meta_ids );
+			foreach ( $parent_meta_ids as $parent_id ) { $parent_meta_by_id[ $parent_id ] = (array) get_post_meta( $parent_id ); }
+		} else {
+			$parent_placeholders = implode( ',', array_fill( 0, count( $parent_meta_ids ), '%d' ) );
+			$parent_sql = "SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id IN ({$parent_placeholders})";
+			$parent_rows = $wpdb->get_results( $wpdb->prepare( $parent_sql, $parent_meta_ids ), defined( 'ARRAY_A' ) ? ARRAY_A : 'ARRAY_A' );
+			foreach ( is_array( $parent_rows ) ? $parent_rows : array() as $row ) {
+				if ( is_object( $row ) ) { $row = (array) $row; }
+				if ( ! is_array( $row ) ) { continue; }
+				$parent_id = absint( $row['post_id'] ?? 0 );
+				$key = (string) ( $row['meta_key'] ?? '' );
+				if ( $parent_id && '' !== $key ) { $parent_meta_by_id[ $parent_id ][ $key ][] = $row['meta_value'] ?? ''; }
+			}
+		}
+	}
+	$parent_meta_keys = array( '_manage_stock', '_stock_status', '_backorders', '_stock' );
+	foreach ( $parent_meta_ids as $parent_id ) {
+		$normalized = array();
+		foreach ( $parent_meta_keys as $key ) {
+			$value = $parent_meta_by_id[ $parent_id ][ $key ] ?? '';
+			if ( is_array( $value ) ) { $value = $value[0] ?? ''; }
+			$normalized[ $key ] = is_string( $value ) ? maybe_unserialize( $value ) : $value;
+		}
+		$parent_meta_by_id[ $parent_id ] = $normalized;
+	}
+
+	foreach ( $products_by_id as $product_id => $_product ) {
+		$map = array();
+		$available = false;
+		$best_current = 0.0;
+		$best_regular = 0.0;
+		$price_meta_complete = true;
+		foreach ( $variations_by_parent[ $product_id ] ?? array() as $variation_id => $variation_data ) {
+			$meta = $variation_data['meta'];
+			if ( ! array_key_exists( '_price', $meta ) || ! array_key_exists( '_regular_price', $meta ) ) { $price_meta_complete = false; }
+			$raw_current = $meta['_price'] ?? '';
+			$raw_regular = $meta['_regular_price'] ?? '';
+			if ( '' !== (string) $raw_current && ! is_numeric( $raw_current ) ) { $price_meta_complete = false; }
+			if ( '' !== (string) $raw_regular && ! is_numeric( $raw_regular ) ) { $price_meta_complete = false; }
+			$current = is_numeric( $raw_current ) ? (float) $raw_current : 0.0;
+			$regular = is_numeric( $raw_regular ) ? (float) $raw_regular : 0.0;
+			if ( $current > 0 && ( 0.0 === $best_current || $current < $best_current ) ) {
+				$best_current = $current;
+				$best_regular = $regular > $current ? $regular : 0.0;
+			}
+
+			if ( '' === (string) $raw_current && '' === (string) $raw_regular ) { continue; }
+			$parent_meta = 'parent' === (string) ( $meta['_manage_stock'] ?? '' ) ? ( $parent_meta_by_id[ $product_id ] ?? array() ) : array();
+			if ( ! jluxe_variation_meta_is_in_stock( $meta, $parent_meta ) ) { continue; }
+			$available = true;
+			$map[] = array( 'attributes' => $variation_data['attributes'], 'is_in_stock' => true );
+		}
+		$stock_cache[ $product_id ] = $map;
+		$availability_cache[ $product_id ] = $available;
+		if ( $needs_card_price_cache ) {
+			if ( $price_meta_complete ) {
+				$discount = $best_current > 0 && $best_regular > $best_current;
+				$card_price_cache[ $product_id ] = array(
+					'current' => $best_current > 0 ? $best_current : null,
+					'regular' => $discount ? $best_regular : null,
+					'discount' => $discount,
+					'percent' => $discount ? max( 1, (int) round( 100 - ( $best_current / $best_regular ) * 100 ) ) : 0,
+				);
+			} else {
+				$card_price_cache[ $product_id ] = false;
+			}
+		}
+	}
+}
+
+/** Build a stock-only variation index; grouped priming also seeds the availability cache. */
+function jluxe_in_stock_variation_stock_map( WC_Product $product ): array {
+	if ( ! jluxe_hide_out_of_stock_variations_enabled() || ! $product->is_type( 'variable' ) ) { return array(); }
+	$cache =& jluxe_variable_variation_stock_map_cache();
+	static $in_progress = array();
+	$product_id = absint( $product->get_id() );
+	if ( isset( $in_progress[ $product_id ] ) ) { return array(); }
+	if ( array_key_exists( $product_id, $cache ) ) { return $cache[ $product_id ]; }
+	$in_progress[ $product_id ] = true;
+	try {
+		jluxe_prime_variable_products_stock_map( array( $product ) );
+		return $cache[ $product_id ] ?? array();
 	} catch ( Throwable $error ) {
-		return array();
+		$fallback = array();
+		try {
+			if ( method_exists( $product, 'get_children' ) && function_exists( 'wc_get_product' ) ) {
+				foreach ( (array) $product->get_children() as $child_id ) {
+					$child_id = absint( $child_id );
+					$variation = $child_id ? wc_get_product( $child_id ) : false;
+					if ( ! $variation instanceof WC_Product_Variation ) { continue; }
+					if ( '' === (string) get_post_meta( $child_id, '_price', true ) && '' === (string) get_post_meta( $child_id, '_regular_price', true ) ) { continue; }
+					if ( ! jluxe_variation_raw_is_in_stock( $child_id, $product_id, $variation ) ) { continue; }
+					$attributes = array();
+					foreach ( (array) $variation->get_variation_attributes() as $key => $value ) {
+						$name = jluxe_normalize_variable_attribute_name( (string) $key );
+						if ( '' !== $name ) { $attributes[ 'attribute_' . $name ] = (string) $value; }
+					}
+					$fallback[] = array( 'attributes' => $attributes, 'is_in_stock' => true );
+				}
+			}
+		} catch ( Throwable $fallback_error ) {
+			$fallback = array();
+		}
+		$cache[ $product_id ] = $fallback;
+		$availability_cache =& jluxe_variable_availability_cache();
+		$availability_cache[ $product_id ] = (bool) $fallback;
+		return $fallback;
 	} finally {
 		unset( $in_progress[ $product_id ] );
 	}
 }
-
 function jluxe_in_stock_variation_stock_map_json( WC_Product $product ): string {
 	$map = jluxe_in_stock_variation_stock_map( $product );
 	return $map ? (string) wp_json_encode( $map ) : '[]';
@@ -1467,9 +1602,14 @@ function jluxe_variable_has_available_variation( WC_Product $product ): bool {
 	if ( ! $product->is_type( 'variable' ) ) {
 		return (bool) $product->is_in_stock();
 	}
-	static $cache = array();
+	$cache =& jluxe_variable_availability_cache();
+	$stock_map_cache =& jluxe_variable_variation_stock_map_cache();
 	$pid = (int) $product->get_id();
 	if ( $pid > 0 && array_key_exists( $pid, $cache ) ) {
+		return (bool) $cache[ $pid ];
+	}
+	if ( $pid > 0 && array_key_exists( $pid, $stock_map_cache ) ) {
+		$cache[ $pid ] = ! empty( $stock_map_cache[ $pid ] );
 		return (bool) $cache[ $pid ];
 	}
 
@@ -1723,6 +1863,7 @@ function jluxe_render_variation_swatches( WC_Product $product, array $variation_
 						<button
 							type="button"
 							data-jluxe-variation-value="<?php echo esc_attr( $option ); ?>"
+							data-jluxe-swatch-type="color"
 							title="<?php echo esc_attr( $option_label ); ?>"
 							aria-label="<?php echo esc_attr( $option_label ); ?>"
 							class="relative grid size-9 shrink-0 place-items-center rounded-full outline-none transition-transform<?php echo $jluxe_oos ? ' jluxe-swatch-disabled' : '' ; ?>"<?php echo $jluxe_oos_attrs; ?><?php echo $_jluxe_same_pick( $option, $jluxe_default_pick ) ? ' data-active=""' : ''; ?>
@@ -1734,6 +1875,7 @@ function jluxe_render_variation_swatches( WC_Product $product, array $variation_
 						<button
 							type="button"
 							data-jluxe-variation-value="<?php echo esc_attr( $option ); ?>"
+							data-jluxe-swatch-type="image"
 							title="<?php echo esc_attr( $option_label ); ?>"
 							aria-label="<?php echo esc_attr( $option_label ); ?>"
 							class="relative grid size-9 shrink-0 place-items-center rounded-full outline-none transition-transform<?php echo $jluxe_oos ? ' jluxe-swatch-disabled' : '' ; ?>"<?php echo $jluxe_oos_attrs; ?><?php echo $_jluxe_same_pick( $option, $jluxe_default_pick ) ? ' data-active=""' : ''; ?>
@@ -2082,8 +2224,105 @@ function jluxe_product_key_feature_cards( $product ): array {
  *
  * @return array<int, array{type: string, value: string, label: string}>
  */
+/** Resolve the visible card price and its matching regular variation price without CRUD queries per child. */
+function jluxe_product_card_price_data( WC_Product $product ): array {
+	if ( $product->is_type( 'variable' ) ) {
+		$product_id = absint( $product->get_id() );
+		$card_price_cache =& jluxe_variable_card_price_cache();
+		if ( $product_id > 0 && function_exists( 'wc_tax_enabled' ) && ! wc_tax_enabled() && isset( $card_price_cache[ $product_id ] ) && is_array( $card_price_cache[ $product_id ] ) ) {
+			return $card_price_cache[ $product_id ];
+		}
+	}
+	if ( $product->is_type( 'variable' ) && method_exists( $product, 'get_variation_prices' ) ) {
+		$prices = (array) $product->get_variation_prices( true );
+		$regular_prices = (array) ( $prices['regular_price'] ?? array() );
+		$current_prices = (array) ( $prices['price'] ?? array() );
+		$best_current = 0.0;
+		$best_regular = 0.0;
+		foreach ( $current_prices as $variation_id => $raw_current ) {
+			$current = is_numeric( $raw_current ) ? (float) $raw_current : 0.0;
+			if ( $current <= 0 || ( $best_current > 0 && $current >= $best_current ) ) { continue; }
+			$regular_raw = $regular_prices[ $variation_id ] ?? '';
+			$regular = is_numeric( $regular_raw ) ? (float) $regular_raw : 0.0;
+			$best_current = $current;
+			$best_regular = $regular > $current ? $regular : 0.0;
+		}
+		$discount = $best_current > 0 && $best_regular > $best_current;
+		return array(
+			'current' => $best_current > 0 ? $best_current : null,
+			'regular' => $discount ? $best_regular : null,
+			'discount' => $discount,
+			'percent' => $discount ? max( 1, (int) round( 100 - ( $best_current / $best_regular ) * 100 ) ) : 0,
+		);
+	}
+
+	$current = is_numeric( $product->get_price() ) ? (float) $product->get_price() : 0.0;
+	$regular = is_numeric( $product->get_regular_price() ) ? (float) $product->get_regular_price() : 0.0;
+	$sale = is_numeric( $product->get_sale_price() ) ? (float) $product->get_sale_price() : 0.0;
+	$discount = $product->is_on_sale() && $sale > 0 && $regular > $sale;
+	if ( $discount ) { $current = $sale; }
+	return array(
+		'current' => $current > 0 ? $current : null,
+		'regular' => $discount ? $regular : null,
+		'discount' => $discount,
+		'percent' => $discount ? max( 1, (int) round( 100 - ( $sale / $regular ) * 100 ) ) : 0,
+	);
+}
+
 function jluxe_product_color_swatch_options( WC_Product $product ): array {
+	static $request_cache = array();
+	$product_id = absint( $product->get_id() );
+	$attribute_snapshot = method_exists( $product, 'get_attributes' ) ? $product->get_attributes() : array();
+	$cache_key = $product_id . ':' . md5( serialize( $attribute_snapshot ) );
+	if ( isset( $request_cache[ $cache_key ] ) ) { return $request_cache[ $cache_key ]; }
 	$is_variable = $product->is_type( 'variable' );
+
+	if ( $is_variable && $product_id > 0 && function_exists( 'jluxe_variable_variation_stock_map_cache' ) && function_exists( 'jluxe_hide_out_of_stock_variations_enabled' ) && jluxe_hide_out_of_stock_variations_enabled() ) {
+		$variation_cache =& jluxe_variable_variation_stock_map_cache();
+		if ( array_key_exists( $product_id, $variation_cache ) ) {
+			$cached_color_options = array();
+			$cached_color_names = array();
+			$has_color_wildcard = false;
+			foreach ( (array) $variation_cache[ $product_id ] as $variation_data ) {
+				foreach ( (array) ( $variation_data['attributes'] ?? array() ) as $attribute_key => $raw_value ) {
+					$attribute_name = jluxe_normalize_variable_attribute_name( (string) $attribute_key );
+					if ( ! jluxe_is_color_attribute( $attribute_name ) ) { continue; }
+					$cached_color_names[ $attribute_name ] = true;
+					$value = (string) $raw_value;
+					if ( '' === $value ) { $has_color_wildcard = true; continue; }
+					$cached_color_options[ $attribute_name ][ $value ] = $value;
+				}
+			}
+			if ( ! $has_color_wildcard ) {
+				if ( $cached_color_names ) {
+					foreach ( $cached_color_names as $attribute_name => $_ ) {
+						$options = array_values( $cached_color_options[ $attribute_name ] ?? array() );
+						$swatches = jluxe_attribute_swatch_options( $attribute_name, $options, $product );
+						if ( $swatches ) {
+							$request_cache[ $cache_key ] = $swatches;
+							return $swatches;
+						}
+					}
+					$request_cache[ $cache_key ] = array();
+					return array();
+				}
+				$has_color_attribute_snapshot = false;
+				foreach ( (array) $attribute_snapshot as $attribute ) {
+					if ( ! is_object( $attribute ) || ! method_exists( $attribute, 'get_name' ) || ! jluxe_is_color_attribute( (string) $attribute->get_name() ) ) { continue; }
+					$has_color_attribute_snapshot = true;
+					if ( method_exists( $attribute, 'get_variation' ) && $attribute->get_variation() ) {
+						$request_cache[ $cache_key ] = array();
+						return array();
+					}
+				}
+				if ( ! $has_color_attribute_snapshot ) {
+					$request_cache[ $cache_key ] = array();
+					return array();
+				}
+			}
+		}
+	}
+
 
 	if ( $is_variable && method_exists( $product, 'get_variation_attributes' ) ) {
 		foreach ( $product->get_variation_attributes() as $attribute_name => $options ) {
@@ -2093,12 +2332,14 @@ function jluxe_product_color_swatch_options( WC_Product $product ): array {
 			$options = jluxe_in_stock_variation_attribute_options( $product, (string) $attribute_name, (array) $options );
 			$swatches = jluxe_attribute_swatch_options( (string) $attribute_name, (array) $options, $product );
 			if ( $swatches ) {
+				$request_cache[ $cache_key ] = $swatches;
 				return $swatches;
 			}
 		}
 	}
 
 	if ( ! method_exists( $product, 'get_attributes' ) ) {
+		$request_cache[ $cache_key ] = array();
 		return array();
 	}
 	foreach ( (array) $product->get_attributes() as $attribute ) {
@@ -2124,10 +2365,12 @@ function jluxe_product_color_swatch_options( WC_Product $product ): array {
 
 		$swatches = jluxe_attribute_swatch_options( $attribute_name, (array) $options, $product );
 		if ( $swatches ) {
+			$request_cache[ $cache_key ] = $swatches;
 			return $swatches;
 		}
 	}
 
+	$request_cache[ $cache_key ] = array();
 	return array();
 }
 
@@ -2387,7 +2630,7 @@ function jluxe_render_grouped_product_specifications( array $groups, array $addi
 		}
 
 		$html .= '<section class="jluxe-product-advanced-specs__group">';
-		$html .= '<header class="jluxe-product-advanced-specs__heading"><span class="jluxe-product-advanced-specs__accent" aria-hidden="true"></span><h4>' . esc_html( $title ) . '</h4></header>';
+		$html .= '<header class="jluxe-product-advanced-specs__heading"><span class="jluxe-product-advanced-specs__accent" aria-hidden="true"></span><h3>' . esc_html( $title ) . '</h3></header>';
 		$html .= '<dl class="jluxe-product-advanced-specs__rows">';
 
 		foreach ( $items as $item ) {

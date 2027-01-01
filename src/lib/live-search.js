@@ -9,10 +9,11 @@ export function fetchLiveSearch(search, query) {
   const term = String(query ?? "").trim();
   if (!ajaxUrl) return Promise.reject(new Error("Live search is not configured."));
 
-  const url = `${ajaxUrl}?action=jluxe_search&nonce=${encodeURIComponent(nonce)}&s=${encodeURIComponent(term)}`;
+  const nonceParam = nonce ? `&nonce=${encodeURIComponent(nonce)}` : "";
+  const url = `${ajaxUrl}?action=jluxe_search${nonceParam}&s=${encodeURIComponent(term)}`;
   return dedupeGet(
     `jluxe-live-search:${url}`,
-    () => fetch(url).then((response) => response.json()),
+    () => fetch(url, { referrerPolicy: "same-origin" }).then((response) => response.json()),
     { ttl: LIVE_SEARCH_CACHE_TTL },
   );
 }

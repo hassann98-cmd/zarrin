@@ -32,7 +32,15 @@
 
 <?php /* Theme-colored translucent surface; keep header controls and navigation as separate rows. */ ?>
 <a class="jluxe-skip-link" href="#primary">پرش به محتوای اصلی</a>
-<header id="masthead" class="site-header" data-jluxe-header-variant="<?php echo esc_attr( ( function_exists( 'jluxe_get_setting' ) && 'premium' === jluxe_get_setting( 'header.variant', 'current' ) ) ? 'premium' : 'current' ); ?>">
+<?php
+$jluxe_header_inline_styles = array();
+foreach ( array( 'background_color' => '--jluxe-header-background', 'text_color' => '--jluxe-header-text', 'nav_background_color' => '--jluxe-header-nav-background', 'nav_text_color' => '--jluxe-header-nav-text', 'nav_hover_color' => '--jluxe-header-nav-hover' ) as $jluxe_header_color_key => $jluxe_header_css_var ) {
+	$jluxe_header_color = function_exists( 'jluxe_get_setting' ) ? jluxe_get_setting( 'header.' . $jluxe_header_color_key, '' ) : '';
+	$jluxe_header_color = function_exists( 'jluxe_sanitize_visual_builder_color' ) ? jluxe_sanitize_visual_builder_color( $jluxe_header_color ) : '';
+	if ( '' !== $jluxe_header_color ) { $jluxe_header_inline_styles[] = $jluxe_header_css_var . ':' . $jluxe_header_color; }
+}
+?>
+<header id="masthead" class="site-header" data-jluxe-header-variant="<?php echo esc_attr( ( function_exists( 'jluxe_get_setting' ) && 'premium' === jluxe_get_setting( 'header.variant', 'current' ) ) ? 'premium' : 'current' ); ?>"<?php echo $jluxe_header_inline_styles ? ' style="' . esc_attr( implode( ';', $jluxe_header_inline_styles ) ) . '"' : ''; ?>>
 	<?php /* Native sticky keeps the action row in document flow; the navigation row scrolls beneath it. */ ?>
 	<?php
 	// header.sticky (JLuxe Theme → هدر) — وقتی خاموشه، ردیف اول یک بلوک عادی

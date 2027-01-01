@@ -128,12 +128,28 @@ function jluxe_stock_alert_rate_limit_ok( string $bucket, string $identity, int 
 		: false;
 }
 
+function jluxe_stock_alert_product_is_available( WC_Product $product ): bool {
+	if ( $product->is_type( 'variable' ) ) {
+		if ( ! function_exists( 'wc_get_product' ) ) {
+			return false;
+		}
+		foreach ( (array) $product->get_children() as $variation_id ) {
+			$variation = wc_get_product( absint( $variation_id ) );
+			if ( $variation instanceof WC_Product && $variation->is_type( 'variation' ) && method_exists( $variation, 'is_in_stock' ) && true === $variation->is_in_stock() ) {
+				return true;
+			}
+		}
+		return false;
+	}
+	return method_exists( $product, 'is_in_stock' ) && (bool) $product->is_in_stock();
+}
+
 function jluxe_handle_stock_alert_signup(): void {
 	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
 		wp_send_json_error( array( 'message' => 'درخواست معتبر نیست.' ), 405 );
 	}
-	if ( ! check_ajax_referer( 'jluxe_stock_alert_signup', 'nonce', false ) ) {
-		wp_send_json_error( array( 'message' => 'نشست منقضی شده است؛ صفحه را تازه کنید و دوباره تلاش کنید.' ), 403 );
+	if ( ! jluxe_security_request_is_same_origin() ) {
+		wp_send_json_error( array( 'message' => 'درخواست از مبدأ معتبر ارسال نشده است.' ), 403 );
 	}
 	if ( ! jluxe_stock_alert_sms_available() ) {
 		wp_send_json_error( array( 'message' => 'ثبت اعلان پیامکی فعلاً فعال نیست.' ), 503 );
@@ -168,7 +184,7 @@ function jluxe_handle_stock_alert_signup(): void {
 			wp_send_json_error( array( 'message' => 'این تنوع اکنون موجود است؛ می‌توانید آن را به سبد خرید اضافه کنید.' ), 409 );
 		}
 		$alert_product = $variation;
-	} elseif ( $product->is_in_stock() ) {
+	} elseif ( jluxe_stock_alert_product_is_available( $product ) ) {
 		wp_send_json_error( array( 'message' => 'این محصول اکنون موجود است؛ می‌توانید آن را به سبد خرید اضافه کنید.' ), 409 );
 	}
 
@@ -254,6 +270,17 @@ function jluxe_stock_alert_sms_context( string $phone, ?WC_Product $product = nu
 		: $product_id;
 	$name = $product instanceof WC_Product ? sanitize_text_field( (string) $product->get_name() ) : sanitize_text_field( $product_name );
 	$url  = $link_id ? esc_url_raw( (string) get_permalink( $link_id ) ) : '';
+	if ( $product instanceof WC_Product && $product->is_type( 'variation' ) && $product_id && function_exists( 'add_query_arg' ) ) {
+		$variation_query = array( 'variation_id' => $product_id );
+		if ( method_exists( $product, 'get_variation_attributes' ) ) {
+			foreach ( (array) $product->get_variation_attributes() as $attribute => $attribute_value ) {
+				if ( is_string( $attribute ) && 1 === preg_match( '/^attribute_[a-z0-9_-]+$/iD', $attribute ) && is_scalar( $attribute_value ) && '' !== (string) $attribute_value ) {
+					$variation_query[ $attribute ] = (string) $attribute_value;
+				}
+			}
+		}
+		$url = esc_url_raw( (string) add_query_arg( $variation_query, $url ) );
+	}
 	$qty  = '';
 	if ( $product instanceof WC_Product && method_exists( $product, 'get_stock_quantity' ) ) {
 		$quantity = $product->get_stock_quantity();
@@ -354,12 +381,13 @@ function jluxe_stock_alert_send_melipayamak( array $sms, string $api_key, string
 		return new WP_Error( 'jluxe_stock_alert_sms_upstream', 'ارتباط با وب‌سرویس ملی‌پیامک ناموفق بود.', array( 'status' => 502 ) );
 	}
 	$http_code = (int) wp_remote_retrieve_response_code( $response );
-	$raw_body  = trim( (string) wp_remote_retrieve_body( $response ) );
-	$decoded   = json_decode( $raw_body, true );
-	$value     = is_array( $decoded ) && isset( $decoded['Value'] )
-		? (int) $decoded['Value']
-		: ( ctype_digit( $raw_body ) ? (int) $raw_body : 0 );
-	if ( $http_code < 200 || $http_code >= 300 || $value <= 0 ) {
+	$decoded   = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+	$value     = is_array( $decoded ) && array_key_exists( 'Value', $decoded ) ? $decoded['Value'] : null;
+	$value_text = is_string( $value ) || is_int( $value ) ? trim( (string) $value ) : '';
+	$value_is_numeric_id = '' !== $value_text && ctype_digit( $value_text ) && (float) $value_text > 35;
+	$ret_status_ok        = is_array( $decoded ) && isset( $decoded['RetStatus'] ) && is_numeric( $decoded['RetStatus'] ) && 1 === (int) $decoded['RetStatus'] && $value_is_numeric_id;
+	$long_numeric_value   = '' !== $value_text && 1 === preg_match( '/^[0-9]{10,}$/D', $value_text );
+	if ( $http_code < 200 || $http_code >= 300 || ( ! $ret_status_ok && ! $long_numeric_value ) ) {
 		return new WP_Error( 'jluxe_stock_alert_sms_upstream', 'ملی‌پیامک ارسال را نپذیرفت؛ مجازبودن خط، اعتبار، شماره و پترن را بررسی کنید.', array( 'status' => 502 ) );
 	}
 	return true;
@@ -415,6 +443,42 @@ function jluxe_send_stock_alert_sms( string $phone, string $product_name, ?WC_Pr
 	return jluxe_stock_alert_send_melipayamak( $sms, $api_key, $phone, $name, 'pattern' );
 }
 
+/** Lock, recheck, send and mark one subscription; a parallel hook/cron cannot double-send it. */
+function jluxe_stock_alert_dispatch_row( array $row, WC_Product $available_product ): void {
+	$row_id = absint( $row['id'] ?? 0 );
+	if ( ! $row_id || ! $available_product->is_in_stock() || ! function_exists( 'jluxe_security_lock' ) || ! function_exists( 'jluxe_security_unlock' ) ) {
+		return;
+	}
+	$lock = jluxe_security_lock( 'stock-alert-auto:' . $row_id, 120 );
+	if ( ! $lock ) {
+		return;
+	}
+	try {
+		global $wpdb;
+		$table = jluxe_stock_alerts_table();
+		$pending_id = $wpdb->get_var( $wpdb->prepare(
+			"SELECT id FROM {$table} WHERE id = %d AND notification_sent_at IS NULL LIMIT 1",
+			$row_id
+		) );
+		if ( absint( $pending_id ) !== $row_id ) {
+			return;
+		}
+		$phone = jluxe_stock_alert_phone_decipher( (string) ( $row['phone_cipher'] ?? '' ) );
+		if ( '' === $phone || true !== jluxe_send_stock_alert_sms( $phone, (string) $available_product->get_name(), $available_product ) ) {
+			return;
+		}
+		$wpdb->update(
+			$table,
+			array( 'notification_sent_at' => current_time( 'mysql' ) ),
+			array( 'id' => $row_id, 'notification_sent_at' => null ),
+			array( '%s' ),
+			array( '%d', '%s' )
+		);
+	} finally {
+		jluxe_security_unlock( $lock );
+	}
+}
+
 /** Send pending notices once, and leave provider failures retryable on a later stock update. */
 function jluxe_dispatch_stock_alerts_for_target( int $product_id, int $variation_id, WC_Product $available_product ): void {
 	if ( ! $product_id || ! $available_product->is_in_stock() || ! jluxe_stock_alert_sms_available() || ! jluxe_stock_alerts_maybe_install() ) {
@@ -430,22 +494,8 @@ function jluxe_dispatch_stock_alerts_for_target( int $product_id, int $variation
 	if ( ! is_array( $rows ) ) {
 		return;
 	}
-	$name = (string) $available_product->get_name();
 	foreach ( $rows as $row ) {
-		$phone = jluxe_stock_alert_phone_decipher( (string) ( $row['phone_cipher'] ?? '' ) );
-		if ( '' === $phone ) {
-			continue;
-		}
-		if ( true !== jluxe_send_stock_alert_sms( $phone, $name, $available_product ) ) {
-			continue;
-		}
-		$wpdb->update(
-			$table,
-			array( 'notification_sent_at' => current_time( 'mysql' ) ),
-			array( 'id' => absint( $row['id'] ?? 0 ), 'notification_sent_at' => null ),
-			array( '%s' ),
-			array( '%d', '%s' )
-		);
+		jluxe_stock_alert_dispatch_row( (array) $row, $available_product );
 	}
 }
 
@@ -455,17 +505,116 @@ function jluxe_stock_alert_on_stock_change( $product ): void {
 	}
 	if ( $product->is_type( 'variation' ) ) {
 		$parent_id = absint( $product->get_parent_id() );
+		if ( ! $parent_id ) { return; }
 		jluxe_dispatch_stock_alerts_for_target( $parent_id, $product->get_id(), $product );
-		$parent = $parent_id && function_exists( 'wc_get_product' ) ? wc_get_product( $parent_id ) : false;
-		if ( $parent instanceof WC_Product && $parent->is_in_stock() ) {
-			jluxe_dispatch_stock_alerts_for_target( $parent_id, 0, $parent );
-		}
+		// The variation is the authoritative stock object; never gate parent subscriptions on stale parent stock.
+		jluxe_dispatch_stock_alerts_for_target( $parent_id, 0, $product );
 		return;
 	}
 	jluxe_dispatch_stock_alerts_for_target( $product->get_id(), 0, $product );
 }
 add_action( 'woocommerce_product_set_stock', 'jluxe_stock_alert_on_stock_change', 40, 1 );
 add_action( 'woocommerce_variation_set_stock', 'jluxe_stock_alert_on_stock_change', 40, 1 );
+
+/** Catch CRUD, REST, admin editor and external inventory sync updates in addition to stock-specific hooks. */
+function jluxe_stock_alert_on_product_updated( $product_id, $product = null ): void {
+	if ( $product_id instanceof WC_Product ) {
+		$product = $product_id;
+	} elseif ( ! $product instanceof WC_Product && function_exists( 'wc_get_product' ) ) {
+		$product = wc_get_product( absint( $product_id ) );
+	}
+	if ( $product instanceof WC_Product ) {
+		jluxe_stock_alert_on_stock_change( $product );
+	}
+}
+add_action( 'woocommerce_update_product', 'jluxe_stock_alert_on_product_updated', 40, 2 );
+add_action( 'woocommerce_update_product_variation', 'jluxe_stock_alert_on_product_updated', 40, 2 );
+
+/** Register a lightweight quarter-hour safety net for pending rows missed by third-party stock hooks. */
+function jluxe_stock_alert_cron_schedules( array $schedules ): array {
+	if ( ! isset( $schedules['jluxe_15_minutes'] ) ) {
+		$schedules['jluxe_15_minutes'] = array( 'interval' => 15 * MINUTE_IN_SECONDS, 'display' => 'JLUXE every 15 minutes' );
+	}
+	return $schedules;
+}
+add_filter( 'cron_schedules', 'jluxe_stock_alert_cron_schedules' );
+
+function jluxe_stock_alert_schedule_reconcile(): void {
+	if ( function_exists( 'wp_next_scheduled' ) && function_exists( 'wp_schedule_event' ) && ! wp_next_scheduled( 'jluxe_stock_alert_reconcile' ) ) {
+		wp_schedule_event( time() + 60, 'jluxe_15_minutes', 'jluxe_stock_alert_reconcile' );
+	}
+}
+add_action( 'init', 'jluxe_stock_alert_schedule_reconcile', 6 );
+
+/** Reconcile at most fifty pending subscriptions; do not hydrate products when there is no work. */
+function jluxe_stock_alert_reconcile(): void {
+	if ( ! jluxe_stock_alert_sms_available() || ! jluxe_stock_alerts_maybe_install() || ! function_exists( 'jluxe_security_lock' ) || ! function_exists( 'jluxe_security_unlock' ) ) {
+		return;
+	}
+	$lock = jluxe_security_lock( 'stock-alert-reconcile', 1800 );
+	if ( ! $lock ) { return; }
+	try {
+		global $wpdb;
+		$table = jluxe_stock_alerts_table();
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, product_id, variation_id, phone_cipher FROM {$table} WHERE notification_sent_at IS NULL ORDER BY id ASC LIMIT %d",
+				50
+			),
+			ARRAY_A
+		);
+		if ( ! is_array( $rows ) || ! $rows ) { return; }
+		$products = array();
+		$variations = array();
+		$available_for_parent = array();
+		foreach ( $rows as $row ) {
+			$row = (array) $row;
+			$product_id = absint( $row['product_id'] ?? 0 );
+			$variation_id = absint( $row['variation_id'] ?? 0 );
+			if ( ! $product_id ) { continue; }
+			if ( $variation_id ) {
+				if ( ! array_key_exists( $variation_id, $variations ) ) {
+					$variations[ $variation_id ] = function_exists( 'wc_get_product' ) ? wc_get_product( $variation_id ) : false;
+				}
+				$available = $variations[ $variation_id ];
+				if ( $available instanceof WC_Product && $available->is_type( 'variation' ) && $available->is_in_stock() && $available->get_parent_id() === $product_id ) {
+					jluxe_stock_alert_dispatch_row( $row, $available );
+				}
+				continue;
+			}
+			if ( ! array_key_exists( $product_id, $products ) ) {
+				$products[ $product_id ] = function_exists( 'wc_get_product' ) ? wc_get_product( $product_id ) : false;
+			}
+			$product = $products[ $product_id ];
+			if ( ! $product instanceof WC_Product ) { continue; }
+			if ( $product->is_type( 'variable' ) ) {
+				if ( ! array_key_exists( $product_id, $available_for_parent ) ) {
+					$available_for_parent[ $product_id ] = false;
+					foreach ( (array) $product->get_children() as $child_id ) {
+						$child_id = absint( $child_id );
+						if ( ! $child_id ) { continue; }
+						if ( ! array_key_exists( $child_id, $variations ) ) {
+						$variations[ $child_id ] = function_exists( 'wc_get_product' ) ? wc_get_product( $child_id ) : false;
+						}
+						if ( $variations[ $child_id ] instanceof WC_Product && $variations[ $child_id ]->is_type( 'variation' ) && $variations[ $child_id ]->is_in_stock() ) {
+							$available_for_parent[ $product_id ] = $variations[ $child_id ];
+							break;
+						}
+					}
+				}
+				$available = $available_for_parent[ $product_id ];
+				if ( $available instanceof WC_Product ) {
+					jluxe_stock_alert_dispatch_row( $row, $available );
+				}
+			} elseif ( $product->is_in_stock() ) {
+				jluxe_stock_alert_dispatch_row( $row, $product );
+			}
+		}
+	} finally {
+		jluxe_security_unlock( $lock );
+	}
+}
+add_action( 'jluxe_stock_alert_reconcile', 'jluxe_stock_alert_reconcile' );
 
 function jluxe_stock_alert_on_stock_status_change( $product_id, $stock_status, $product = null ): void {
 	if ( ! $product instanceof WC_Product && function_exists( 'wc_get_product' ) ) {
@@ -655,7 +804,7 @@ function jluxe_stock_alert_send_test_sms( string $phone, int $product_id ) {
 	if ( ! $product instanceof WC_Product ) {
 		return new WP_Error( 'jluxe_stock_alert_product_not_found', 'محصول یا تنوع موردنظر پیدا نشد.', array( 'status' => 404 ) );
 	}
-	if ( ! method_exists( $product, 'is_in_stock' ) || $product->is_in_stock() ) {
+	if ( jluxe_stock_alert_product_is_available( $product ) ) {
 		return new WP_Error( 'jluxe_stock_alert_test_product_available', 'برای آزمایش، محصول/تنوع باید واقعاً ناموجود باشد.', array( 'status' => 400 ) );
 	}
 	return jluxe_stock_alert_send_to_custom_phone( $phone, (string) $product->get_name(), $product );
@@ -834,11 +983,11 @@ function jluxe_render_stock_alert_admin_management(): void {
 
 /** Server-rendered opt-in trigger sits beside the real purchase controls. */
 function jluxe_render_stock_alert_trigger( $product ): void {
-	if ( ! $product instanceof WC_Product ) {
+	if ( ! jluxe_stock_alert_sms_available() || ! $product instanceof WC_Product ) {
 		return;
 	}
 	$is_variable = $product->is_type( 'variable' );
-	$visible     = ! $product->is_in_stock();
+	$visible     = ! jluxe_stock_alert_product_is_available( $product );
 	if ( ! $visible && ! $is_variable ) {
 		return;
 	}
@@ -853,7 +1002,7 @@ function jluxe_render_stock_alert_trigger( $product ): void {
 
 /** A single form, outside the WooCommerce cart form, is reused for parent/variation alerts. */
 function jluxe_render_stock_alert_dialog( $product ): void {
-	if ( ! $product instanceof WC_Product || ! $product->is_purchasable() ) {
+	if ( ! jluxe_stock_alert_sms_available() || ! $product instanceof WC_Product ) {
 		return;
 	}
 	$product_id = $product->get_id();
@@ -866,7 +1015,6 @@ function jluxe_render_stock_alert_dialog( $product ): void {
 			<p id="<?php echo esc_attr( $dialog_id . '-description' ); ?>" class="jluxe-stock-alert-dialog__description">برای دریافت یک پیامک دربارهٔ موجودشدنِ «<?php echo esc_html( $product->get_name() ); ?>»، شماره موبایل‌تان را وارد کنید.</p>
 			<form data-jluxe-stock-alert-form method="post" action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>">
 				<input type="hidden" name="action" value="jluxe_stock_alert_signup" />
-				<input type="hidden" name="nonce" value="<?php echo esc_attr( wp_create_nonce( 'jluxe_stock_alert_signup' ) ); ?>" />
 				<input type="hidden" name="product_id" value="<?php echo esc_attr( (string) $product_id ); ?>" />
 				<input type="hidden" name="variation_id" value="0" data-jluxe-stock-alert-variation />
 				<label for="<?php echo esc_attr( $dialog_id . '-phone' ); ?>">شماره موبایل</label>

@@ -114,6 +114,7 @@ $jluxe_has_social_card  = '' !== trim( (string) ( $jluxe_page_info['social_text'
 		font-size: clamp(1.75rem, 5vw, 2.25rem);
 		font-weight: 800;
 		line-height: 1.55;
+		text-wrap: balance;
 	}
 	#jluxe-contact-page .jhh-hero > p:last-child {
 		margin: 12px 0 0;

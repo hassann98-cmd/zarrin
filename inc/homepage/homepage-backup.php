@@ -100,10 +100,6 @@ function jluxe_handle_homepage_layout_backup_action(): ?string {
 	wp_cache_delete( JLUXE_SETTINGS_OPTION, 'options' );
 	update_option( 'jluxe_theme_settings_updated_at', current_time( 'mysql' ), false );
 	jluxe_get_theme_settings( true );
-	if ( function_exists( 'jluxe_sync_homepage_banner_exclusions' ) ) {
-		$homepage = is_array( $backup['value'] ?? null ) ? ( $backup['value']['homepage'] ?? array() ) : array();
-		jluxe_sync_homepage_banner_exclusions( $homepage['sections'] ?? array() );
-	}
 	return 'homepage_backup_restored';
 }
 

@@ -69,10 +69,17 @@ lock.packages[""].version = next;
 const nextStylesheet = stylesheet
   .replace(/^Build: JLUXE \d+\.\d+(?:\.\d+)?/m, `Build: JLUXE ${next}`)
   .replace(/^Version: \d+\.\d+(?:\.\d+)?$/m, `Version: ${next}`);
+const routeProductCss = await read("src/styles/route-product.css");
+const currentRouteProductToken = `--jluxe-product-route-release: "${current}"`;
+if (!routeProductCss.includes(currentRouteProductToken)) {
+  throw new Error("Product-route release token does not match package.json.");
+}
+const nextRouteProductCss = routeProductCss.replace(currentRouteProductToken, `--jluxe-product-route-release: "${next}"`);
 
 await write("package.json", `${JSON.stringify(pkg, null, 2)}\n`);
 await write("package-lock.json", `${JSON.stringify(lock, null, 2)}\n`);
 await write("style.css", nextStylesheet);
+await write("src/styles/route-product.css", nextRouteProductCss);
 await write("README.md", nextReadme);
 await write("docs/FIXES.fa.md", nextFixes);
 

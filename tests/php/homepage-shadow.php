@@ -147,9 +147,9 @@ $renderer_source = (string) file_get_contents( ABSPATH . 'inc/theme-settings-hom
 jluxe_homepage_shadow_check(
 	false !== strpos( $v2_source, 'jluxe_render_homepage_section_editor(' ) &&
 	false !== strpos( $renderer_source, 'body .jluxe-section-shadow-none .jluxe-home-banner:hover' ) &&
-	false !== strpos( $renderer_source, 'body .jluxe-section-shadow-small{box-shadow:0 2px 8px rgba(15, 23, 42, .08)!important}' ) &&
-	false !== strpos( $renderer_source, 'body .jluxe-section-shadow-medium{box-shadow:0 8px 24px rgba(15, 23, 42, .12)!important}' ) &&
-	false !== strpos( $renderer_source, 'body .jluxe-section-shadow-large{box-shadow:0 16px 48px rgba(15, 23, 42, .18)!important}' ),
+	false !== strpos( $renderer_source, 'body .jluxe-section-shadow-small{box-shadow:0 1px 2px rgba(15,23,42,.04),0 5px 14px -3px rgba(15,23,42,.09)!important}' ) &&
+	false !== strpos( $renderer_source, 'body .jluxe-section-shadow-medium{box-shadow:0 2px 6px rgba(15,23,42,.05),0 14px 32px -7px rgba(15,23,42,.14)!important}' ) &&
+	false !== strpos( $renderer_source, 'body .jluxe-section-shadow-large{box-shadow:0 4px 10px rgba(15,23,42,.06),0 24px 56px -12px rgba(15,23,42,.2)!important}' ),
 	'visual-builder-v2 shares the independent field and all shadow presets suppress theme shadows'
 );
 

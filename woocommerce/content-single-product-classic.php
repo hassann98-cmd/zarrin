@@ -72,6 +72,11 @@ if ( $jluxe_is_variable ) {
 	$cp3_price_placeholder            = empty( $cp3_defaults ) ? 'ناموجود' : 'برای دیدن قیمت دقیق، یک تنوع را انتخاب کنید.';
 	wp_enqueue_script( 'wc-add-to-cart-variation' );
 }
+$cp3_default_variation = $jluxe_is_variable && function_exists( 'jluxe_find_default_variable_variation' ) ? jluxe_find_default_variable_variation( $product, $cp3_defaults ) : false;
+$cp3_initial_sku = $cp3_default_variation && method_exists( $cp3_default_variation, 'get_sku' ) ? (string) $cp3_default_variation->get_sku() : '';
+if ( '' === $cp3_initial_sku ) {
+	$cp3_initial_sku = (string) $product->get_sku();
+}
 $cp3_is_in_stock = $jluxe_is_variable ? ! empty( $cp3_defaults ) : $product->is_in_stock();
 $cp3_no_available_variation = $jluxe_is_variable && empty( $cp3_defaults );
 
@@ -126,11 +131,11 @@ foreach ( (array) $product->get_rating_counts() as $cp3_stars => $cp3_c ) {
 .jluxe-cp3 .cp3-zoom{appearance:none;position:relative;height:auto;aspect-ratio:1/1;width:100%;border:0;padding:0;color:inherit;font:inherit;text-align:inherit;border-radius:30px;background:linear-gradient(180deg,hsl(var(--surface-elevated)),hsl(var(--muted)));margin-bottom:16px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-in;box-shadow:0 1px 2px rgba(16,24,40,.05)}
 .jluxe-cp3 .cp3-zoom::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(16,24,40,.04);pointer-events:none}
 @media(min-width:768px){.jluxe-cp3 .cp3-zoom{height:420px;width:420px;max-width:100%}}
-.jluxe-cp3 .cp3-zoom img{width:100%;height:100%;object-fit:cover;transition:opacity .45s ease,transform .3s ease-out;opacity:0}
+.jluxe-cp3 .cp3-zoom img{width:100%;height:100%;object-fit:cover;transition:opacity .45s ease,transform .3s ease-out;opacity:1}
 .jluxe-cp3 .cp3-zoom .cp3-zoom-lens{position:absolute;inset:0;z-index:1;pointer-events:none;background-repeat:no-repeat;background-position:50% 50%;opacity:0;transition:opacity .15s ease}
 @media (hover:hover) and (pointer:fine){.jluxe-cp3 .cp3-zoom.is-zoom-ready .cp3-zoom-lens{opacity:1}.jluxe-cp3 .cp3-zoom.is-zoom-ready img{opacity:0!important}}
-.jluxe-cp3 .cp3-zoom img.is-loaded{opacity:1}
-@media (prefers-reduced-motion: reduce){.jluxe-cp3 .cp3-zoom img{transition:none;opacity:1}}
+.jluxe-cp3 .cp3-zoom img.is-switching{opacity:0}
+@media (prefers-reduced-motion: reduce){.jluxe-cp3 .cp3-zoom img{transition:none}}
 .jluxe-cp3 .cp3-thumbs{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;padding:2px;scroll-snap-type:x mandatory}
 .jluxe-cp3 .cp3-thumbs::-webkit-scrollbar{display:none}
 .jluxe-cp3 .cp3-thumb{scroll-snap-align:start;flex:none;width:96px;height:96px;border-radius:15px;background:hsl(var(--muted));padding:4px;overflow:hidden;cursor:pointer;border:2px solid transparent;transition:border-color .15s,background .15s,transform .15s,box-shadow .15s}
@@ -451,6 +456,11 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
  .jluxe-cp3 .cp3-tabs.is-fit{justify-content:center;gap:4px}
 }
 @media (max-width:319.98px){.jluxe-cp3 .cp3-tabs{-webkit-overflow-scrolling:touch;scroll-behavior:smooth;overscroll-behavior-x:contain}}
+
+/* R130: avoid duplicate Woo heading; keep section badges and mobile jump controls consistent. */
+.cp3-related .related.products > h2{display:none!important}
+.jluxe-cp3 .cp3-faq-title-row{display:flex;align-items:center;gap:10px}
+@media(max-width:767.98px){.jluxe-cp3 .cp3-short-toggle{min-height:30px;padding:4px 10px;font-size:11px;line-height:1.4;opacity:.88}}
 </style>
 
 <div id="product-<?php the_ID(); ?>" <?php wc_product_class( 'jluxe-cp3', $product ); ?> data-jluxe-layout="classic" data-jluxe-mobile-layout="<?php echo esc_attr( ( jluxe_get_theme_settings()['product_page']['mobile_layout'] ?? 'standard' ) === 'layered' ? 'layered' : 'standard' ); ?>" data-jluxe-product-id="<?php echo esc_attr( (string) $product->get_id() ); ?>" data-jluxe-product-in-stock="<?php echo $cp3_is_in_stock ? 'true' : 'false'; ?>">
@@ -502,7 +512,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 							<?php foreach ( $jluxe_gallery_ids as $cp3_i => $cp3_att ) : ?>
 								<?php $cp3_thumb_image = jluxe_get_responsive_attachment_image( (int) $cp3_att, 'jluxe-uncropped-320', '96px' ); ?>
 								<button type="button" class="cp3-thumb<?php echo 0 === $cp3_i ? ' is-active' : ''; ?>" data-cp3-thumb data-cp3-thumb-index="<?php echo esc_attr( (string) $cp3_i ); ?>" data-full="<?php echo esc_url( wp_get_attachment_image_url( $cp3_att, 'full' ) ?: '' ); ?>" aria-label="نمایش عکس <?php echo esc_attr( (string) ( $cp3_i + 1 ) ); ?>">
-									<img src="<?php echo esc_url( $cp3_thumb_image['src'] ?: wc_placeholder_img_src( 'medium' ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_thumb_image ); ?> alt="" loading="lazy" />
+									<img src="<?php echo esc_url( $cp3_thumb_image['src'] ?: wc_placeholder_img_src( 'medium' ) ); ?>"<?php echo jluxe_responsive_image_attributes( $cp3_thumb_image ); ?> alt="" width="96" height="96" decoding="async" loading="lazy" />
 								</button>
 							<?php endforeach; ?>
 								<?php if ( $cp3_product_video ) : ?>
@@ -717,8 +727,8 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 						<?php endif; ?>
 					</div>
 
-					<?php if ( $product->get_sku() ) : ?>
-						<div class="cp3-sku">کد محصول: <?php echo esc_html( $product->get_sku() ); ?></div>
+					<?php if ( '' !== $cp3_initial_sku ) : ?>
+						<div class="cp3-sku" data-cp3-sku data-parent-sku="<?php echo esc_attr( (string) $product->get_sku() ); ?>">کد محصول: <bdi dir="ltr"><?php echo esc_html( $cp3_initial_sku ); ?></bdi></div>
 					<?php endif; ?>
 
 					<div class="cp3-price<?php echo ( $jluxe_is_variable && '' === $cp3_default_variation_price_html ) ? ' is-placeholder' : ''; ?>" data-cp3-price<?php if ( $jluxe_is_variable ) : ?> data-cp3-empty-text="<?php echo esc_attr( $cp3_price_placeholder ); ?>" aria-live="polite" aria-atomic="true"<?php endif; ?>>
@@ -802,7 +812,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<!-- ۱) توضیحات -->
 			<section id="sec-desc" class="cp3-sec" data-cp3-section="توضیحات">
 				<div class="cp3-sechead">
-					<span class="cp3-num" dir="ltr">1</span>
+					<span class="cp3-num" dir="rtl"><?php echo esc_html( jluxe_fa_digits( '1' ) ); ?></span>
 					<h2>توضیحات</h2>
 					<span class="line" aria-hidden="true"></span>
 				</div>
@@ -823,7 +833,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<?php if ( $cp3_has_specs ) : ?>
 			<section id="sec-specs" class="cp3-sec" data-cp3-section="مشخصات">
 				<div class="cp3-sechead">
-					<span class="cp3-num" dir="ltr">2</span>
+					<span class="cp3-num" dir="rtl"><?php echo esc_html( jluxe_fa_digits( '2' ) ); ?></span>
 					<h2>مشخصات</h2>
 					<span class="line" aria-hidden="true"></span>
 				</div>
@@ -867,7 +877,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 			<!-- ۳) دیدگاه‌ها -->
 			<section id="sec-reviews" class="cp3-sec" data-cp3-section="دیدگاه‌ها">
 				<div class="cp3-sechead">
-					<span class="cp3-num" dir="ltr"><?php echo $cp3_has_specs ? '3' : '2'; ?></span>
+					<span class="cp3-num" dir="rtl"><?php echo esc_html( jluxe_fa_digits( $cp3_has_specs ? '3' : '2' ) ); ?></span>
 					<h2>دیدگاه‌ها</h2>
 					<span class="line" aria-hidden="true"></span>
 				</div>
@@ -937,6 +947,7 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 					<div class="cp3-faq-head">
 						<div>
 							<div class="cp3-faq-title-row">
+								<span class="cp3-num" dir="rtl"><?php echo esc_html( jluxe_fa_digits( $cp3_has_specs ? '5' : '4' ) ); ?></span>
 								<span class="ic" aria-hidden="true">
 									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.6 1.4c-.8 1-2.2 1.2-2.2 2.6"/><path d="M12 16.5h.01"/></svg>
 								</span>
@@ -993,7 +1004,10 @@ float و اندازه‌های خودِ وو خنثی می‌شوند تا با 
 					</button>
 				</div>
 			</div>
-			<?php woocommerce_output_related_products(); ?>
+			<?php
+			add_filter( 'woocommerce_product_related_products_heading', '__return_empty_string' );
+			try { woocommerce_output_related_products(); } finally { remove_filter( 'woocommerce_product_related_products_heading', '__return_empty_string' ); }
+			?>
 		</div>
 		<?php if ( function_exists( 'jluxe_render_recent_products_panel' ) ) { jluxe_render_recent_products_panel( 'product' ); } ?>
 
@@ -1022,10 +1036,11 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 	var zoomBox = root.querySelector( '[data-cp3-zoom-box]' );
 	var zoomImg = root.querySelector( '[data-cp3-zoom-img]' );
 	var motionOk = ! window.matchMedia || ! window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
-	function cp3MarkLoaded() { if ( zoomImg ) { zoomImg.classList.add( 'is-loaded' ); } }
+	function cp3MarkLoaded() { if ( zoomImg ) { zoomImg.classList.remove( 'is-switching' ); } }
 	if ( zoomImg ) {
 		if ( zoomImg.complete && zoomImg.naturalWidth ) { cp3MarkLoaded(); }
 		zoomImg.addEventListener( 'load', cp3MarkLoaded );
+		zoomImg.addEventListener( 'error', cp3MarkLoaded );
 	}
 	root.querySelectorAll( '[data-cp3-thumb]' ).forEach( function ( thumb ) {
 		thumb.addEventListener( 'click', function () {
@@ -1036,7 +1051,7 @@ if ( $product->is_purchasable() && function_exists( 'jluxe_render_suggested_prod
 			thumb.scrollIntoView( { behavior: motionOk ? 'smooth' : 'auto', block: 'nearest', inline: 'nearest' } );
 			if ( zoomImg && thumb.getAttribute( 'data-full' ) ) {
 				zoomImg.setAttribute( 'data-full', thumb.getAttribute( 'data-full' ) );
-				zoomImg.classList.remove( 'is-loaded' );
+				zoomImg.classList.add( 'is-switching' );
 				zoomImg.removeAttribute( 'srcset' );
 				zoomImg.removeAttribute( 'sizes' );
 				zoomImg.src = thumb.getAttribute( 'data-full' );

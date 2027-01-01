@@ -519,7 +519,11 @@ function jluxe_pending_block_expired_pay_action( $order ): void {
 	if ( function_exists( 'wc_add_notice' ) ) {
 		wc_add_notice( 'مهلت پرداخت این سفارش به پایان رسیده است. برای ثبت سفارش تازه، کالاها را دوباره به سبد خرید اضافه کنید.', 'error' );
 	}
-	wp_safe_redirect( $order->get_view_order_url() );
+	$owns_order = is_user_logged_in() && (int) $order->get_customer_id() === (int) get_current_user_id();
+	$redirect   = $owns_order
+		? $order->get_view_order_url()
+		: ( method_exists( $order, 'get_checkout_order_received_url' ) ? $order->get_checkout_order_received_url() : ( function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : home_url( '/' ) ) );
+	wp_safe_redirect( $redirect );
 	exit;
 }
 add_action( 'woocommerce_before_pay_action', 'jluxe_pending_block_expired_pay_action', 1 );
@@ -539,6 +543,13 @@ function jluxe_pending_global_notice_ajax(): void {
 	}
 	$user_id = get_current_user_id();
 	if ( ! jluxe_pending_recovery_enabled() ) wp_send_json_success( array( 'has_pending' => false, 'count' => 0, 'latest' => null ) );
+	if ( $user_id < 1 && function_exists( 'WC' ) && WC() && ! WC()->session ) {
+		if ( method_exists( WC(), 'initialize_session' ) ) {
+			WC()->initialize_session();
+		} elseif ( function_exists( 'wc_load_cart' ) ) {
+			wc_load_cart();
+		}
+	}
 	// Guest notices are sourced only from the current uncached WooCommerce session;
 	// the stored order key is verified before any payment URL is returned.
 	$orders = $user_id > 0 ? jluxe_get_customer_unpaid_orders( $user_id, 20 ) : jluxe_get_guest_session_orders( 20 );
@@ -550,7 +561,7 @@ function jluxe_pending_global_notice_ajax(): void {
 		$latest = array(
 			'order_id'         => (int) $order->get_id(),
 			'url'              => $order->get_checkout_payment_url(),
-			'order_url'        => $order->get_view_order_url(),
+			'order_url'        => $user_id > 0 ? $order->get_view_order_url() : ( method_exists( $order, 'get_checkout_order_received_url' ) ? $order->get_checkout_order_received_url() : ( function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : home_url( '/' ) ) ),
 			'expires_timestamp' => (int) $entry['expires_timestamp'],
 		);
 	}

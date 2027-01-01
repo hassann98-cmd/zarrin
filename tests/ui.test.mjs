@@ -85,6 +85,8 @@ test("R128 credential form limits mirror server bounds without truncating OTP au
 
   const phoneHtml = authMarkup({ sms: true });
   assert.match(field(phoneHtml, "jluxe-auth-phone"), /maxLength="64"/);
+  assert.doesNotMatch(phoneHtml, /jluxe-auth-recovery/, "phone/OTP screens do not advertise a password reset link");
+  assert.match(loginHtml, /jluxe-auth-recovery/, "password login retains the recovery link");
   assert.doesNotMatch(authSource, /maxLength=\{6\}|pattern="\[0-9\]\{6\}"/, "OS/Google OTP autofill is not truncated or rejected by a six-character HTML cap");
 });
 

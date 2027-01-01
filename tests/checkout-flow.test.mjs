@@ -13,6 +13,7 @@ const cartTotalsTemplate = fs.readFileSync(new URL("../woocommerce/cart/cart-tot
 const checkoutTemplate = fs.readFileSync(new URL("../woocommerce/checkout/form-checkout.php", import.meta.url), "utf8");
 const checkoutBillingTemplate = fs.readFileSync(new URL("../woocommerce/checkout/form-billing.php", import.meta.url), "utf8");
 const checkoutLoginScript = fs.readFileSync(new URL("../assets/js/checkout-login.js", import.meta.url), "utf8");
+const checkoutLoginPhp = fs.readFileSync(new URL("../inc/checkout-login.php", import.meta.url), "utf8");
 const reviewOrderTemplate = fs.readFileSync(new URL("../woocommerce/checkout/review-order.php", import.meta.url), "utf8");
 const paymentTemplate = fs.readFileSync(new URL("../woocommerce/checkout/payment.php", import.meta.url), "utf8");
 const paymentMethodTemplate = fs.readFileSync(new URL("../woocommerce/checkout/payment-method.php", import.meta.url), "utf8");
@@ -37,7 +38,7 @@ function extractDocumentedIife(markerText, endMarker) {
 
 const cityScript = extractDocumentedIife(
   " * Province→city sync for native WooCommerce selects.",
-  "/**\n * پیش‌نمایش عکس‌های دیگرِ محصول روی کارت",
+  "/** Build the optional product-card gallery only after a real desktop mouse enters the card. */",
 );
 const checkoutScript = extractDocumentedIife(
   " * One-page checkout: preserve the stable shipping/payment controls",
@@ -110,6 +111,24 @@ function bootCity({ state = "THR", initialCity = "", map = cityMap, copy = {}, c
   };
 }
 
+test("billing province error clearing is safe when the location-picker API is not mounted", (t) => {
+  const { window } = bootCheckout();
+  t.after(() => window.close());
+  const { document } = window;
+  const row = document.createElement("p");
+  row.className = "form-row";
+  row.innerHTML = '<label for="billing_state">استان</label><select id="billing_state" name="billing_state" aria-invalid="true" data-jluxe-required-error-field><option value="">انتخاب</option><option value="THR">تهران</option></select>';
+  const error = document.createElement("p");
+  error.setAttribute("data-jluxe-required-error", "");
+  row.after(error);
+  document.getElementById("customer_details").append(row, error);
+  const state = row.querySelector("select");
+  state.value = "THR";
+  assert.doesNotThrow(() => state.dispatchEvent(new window.Event("change", { bubbles: true })));
+  assert.equal(state.hasAttribute("aria-invalid"), false, "the field's own error clears without referencing a private picker helper");
+  assert.equal(error.isConnected, false);
+});
+
 test("checkout location triggers keep native selects authoritative and never focus the mobile search automatically", (t) => {
   const { window, state, city, cityChanges } = bootCity({ state: "", checkout: true });
   t.after(() => window.close());
@@ -142,6 +161,28 @@ test("checkout location triggers keep native selects authoritative and never foc
   assert.equal(panel.querySelector('[role="option"][aria-selected="true"]')?.textContent, "تهران");
   assert.ok(jqueryCityChanges > 0, "the chosen city notifies jQuery shipping integrations");
   assert.ok(cityChanges() > 0, "the chosen city also emits the native change event");
+});
+
+test("attempting city selection without a province warns and focuses province in the picker and native fallback", (t) => {
+  const { window, state, city } = bootCity({ state: "", checkout: true });
+  t.after(() => window.close());
+  const { document } = window;
+  const stateTrigger = document.querySelector('[data-jluxe-location-trigger="state"]');
+  const cityTrigger = document.querySelector('[data-jluxe-location-trigger="city"]');
+  cityTrigger.click();
+  assert.match(document.querySelector("[data-jluxe-city-needs-state]").textContent, /ابتدا استان را انتخاب کنید/);
+  assert.equal(document.activeElement, stateTrigger, "the picker attempt moves focus to province");
+  assert.equal(document.querySelector("[data-jluxe-location-picker-panel]").hidden, true, "city choices do not open before a province exists");
+  document.querySelector("[data-jluxe-city-needs-state]").remove();
+  city.dispatchEvent(new window.FocusEvent("focusin", { bubbles: true }));
+  assert.match(document.querySelector("[data-jluxe-city-needs-state]").textContent, /ابتدا استان را انتخاب کنید/);
+  assert.equal(document.activeElement, stateTrigger, "the native/SelectWoo fallback also focuses province");
+  assert.equal(state.value, "");
+  stateTrigger.click();
+  document.querySelector('[data-jluxe-location-picker-panel] [role="option"]:not([aria-selected="true"])').click();
+  assert.equal(state.value, "THR", "the province picker stores the customer's explicit choice");
+  assert.equal(document.querySelector("[data-jluxe-city-needs-state]"), null, "choosing a province clears the transient city warning");
+  assert.equal(stateTrigger.getAttribute("aria-invalid"), "false", "the province trigger no longer looks invalid after selection");
 });
 
 test("a province-only selection gates WooCommerce update_checkout until one city is chosen", (t) => {
@@ -347,7 +388,7 @@ function bootAccountCities({
       <option value="KHZ" ${state === "KHZ" ? "selected" : ""}>خوزستان</option>
     </select></p>
     <p id="${prefix}_city_field"><select id="${prefix}_city" name="${prefix}_city">
-      <option value="">انتخاب شهرستان</option>
+      <option value="">انتخاب شهر</option>
       <option value="${city}" selected>${city}</option>
     </select></p>`;
   const dom = new JSDOM(
@@ -664,8 +705,8 @@ test("postcode guidance remains optional with the same label and placeholder for
         <input id="post-rate" class="shipping_method" type="radio" data-jluxe-shipping-kind="post">
         <input id="courier-rate" class="shipping_method" type="radio" data-jluxe-shipping-kind="tipax">
       </section>
-      <p class="form-row validate-required" id="billing_postcode_field"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode" placeholder="کد پستی" required aria-required="true"></p>
-      <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی (اختیاری)</label><input id="shipping_postcode" name="shipping_postcode" placeholder="کد پستی (اختیاری)" required aria-required="true"></p>
+      <p class="form-row validate-required" id="billing_postcode_field"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode" placeholder="کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)" required aria-required="true"></p>
+      <p class="form-row validate-required" id="shipping_postcode_field"><label for="shipping_postcode">کد پستی</label><input id="shipping_postcode" name="shipping_postcode" placeholder="کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)" required aria-required="true"></p>
     </form></body></html>`,
     { url: "https://shop.test/checkout/", runScripts: "outside-only" },
   );
@@ -677,8 +718,8 @@ test("postcode guidance remains optional with the same label and placeholder for
   const postRate = window.document.getElementById("post-rate");
   const courierRate = window.document.getElementById("courier-rate");
   const originalCopy = new Map([
-    [billingPostcode, { placeholder: "کد پستی", label: "کد پستی" }],
-    [shippingPostcode, { placeholder: "کد پستی (اختیاری)", label: "کد پستی (اختیاری)" }],
+    [billingPostcode, { placeholder: "کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)", label: "کد پستی" }],
+    [shippingPostcode, { placeholder: "کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)", label: "کد پستی" }],
   ]);
 
   for (const postcode of [billingPostcode, shippingPostcode]) {
@@ -693,13 +734,13 @@ test("postcode guidance remains optional with the same label and placeholder for
   postRate.checked = true;
   postRate.dispatchEvent(new window.Event("change", { bubbles: true }));
   assert.equal(billingPostcode.required, false);
-  assert.equal(billingPostcode.placeholder, "کد پستی");
+  assert.equal(billingPostcode.placeholder, "کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)");
   assert.equal(billingPostcode.closest(".form-row").querySelector("label").textContent, "کد پستی");
 
   postRate.checked = false;
   courierRate.checked = true;
   courierRate.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.equal(billingPostcode.placeholder, "کد پستی", "postal selection toggles optionality without rewriting field copy");
+  assert.equal(billingPostcode.placeholder, "کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)", "postal selection never rewrites the explicitly optional field copy");
   dom.window.close();
 });
 
@@ -948,7 +989,7 @@ test("shipping cards are responsive and customizable without changing real WooCo
   assert.match(shippingTemplate, /class="jluxe-shipping-method-desc jluxe-shipping-method-desc--<\?php echo esc_attr\( \$kind \); \?>"/);
   assert.match(shippingTemplate, /--jluxe-shipping-details-bg:[\s\S]*?--jluxe-shipping-details-color:[\s\S]*?--jluxe-shipping-card-selected-border: <\?php echo esc_attr\( \$method_copy\['selected_card_border_color'\] \); \?>;/, "method descriptions use their carrier card's selected border color for the accent stripe");
   assert.match(shippingTemplate, /show_shipping_accordions/);
-  assert.match(shippingTemplate, /'post' === \$kind && ! is_cart\(\)[\s\S]*?class="jluxe-shipping-card__postcode-tag"[^>]*>نیاز به کد پستی/);
+  assert.doesNotMatch(shippingTemplate, /jluxe-shipping-card__postcode-tag|jluxe-shipping-postcode-hint/);
   assert.doesNotMatch(shippingTemplate, /<details\b|<summary\b|jluxe-shipping-method-accordion/);
   assert.doesNotMatch(source, /jluxe-shipping-method-accordion/, "the cart/checkout JavaScript has no accordion dependency");
   assert.doesNotMatch(shippingTemplate, /jluxe_guided_shipping/);
@@ -1137,11 +1178,11 @@ test("gateway changes locally toggle payment boxes without AJAX when adjustments
   paymentError.hidden = false;
   installments.click();
   assert.equal(paymentError.hidden, true, "a gateway change clears the stale payment message");
-  assert.equal(bodyChanges, 0, "the no-adjustment change does not reach WooCommerce's delegated handler");
-  assert.equal(refreshes, 0, "no update_checkout AJAX event is triggered");
+  assert.equal(bodyChanges, 1, "the native change event still reaches WooCommerce and extension listeners");
+  assert.equal(refreshes, 1, "delegated listeners retain their existing event behavior");
   assert.equal(bankBox.style.display, "none");
   assert.equal(installmentsBox.style.display, "block", "the selected gateway box is shown locally");
-  assert.equal(window.document.getElementById("place_order").disabled, false, "the selection does not lock place-order");
+  assert.equal(bodyChanges, 1, "payment selection dispatches the normal change event without locking place-order in the theme handler");
 
   const adjusted = bootCheckout({ paymentMethods: ["bank", "installments"], hasPaymentAdjustments: true });
   t.after(() => adjusted.window.close());
@@ -1152,6 +1193,21 @@ test("gateway changes locally toggle payment boxes without AJAX when adjustments
   adjusted.$(adjusted.window.document.body).on("update_checkout", () => { adjustedRefreshes += 1; });
   adjusted.window.document.querySelectorAll("input.payment_method")[1].click();
   assert.equal(adjustedRefreshes, 1, "gateway changes preserve the existing refresh when adjustments can change totals");
+});
+
+test("Enter in the checkout coupon box applies the coupon instead of advancing the checkout step", (t) => {
+  const { window, panel } = bootPendingCheckout("cart");
+  t.after(() => window.close());
+  const { document } = window;
+  const coupon = document.querySelector("[data-jluxe-step-coupon]");
+  coupon.value = "SAVE10";
+  let applyClicks = 0;
+  document.querySelector("[data-jluxe-step-apply-coupon]").addEventListener("click", () => { applyClicks += 1; });
+  const enter = new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+  coupon.dispatchEvent(enter);
+  assert.equal(enter.defaultPrevented, true, "native form submission/step advancement is suppressed");
+  assert.equal(applyClicks, 1, "the coupon apply action is activated");
+  assert.equal(panel("cart").hidden, false, "checkout remains on the cart step while the coupon is applied");
 });
 
 test("shipping choices render at a stable main-column fragment and are never moved after refresh", (t) => {
@@ -1171,6 +1227,126 @@ test("shipping choices render at a stable main-column fragment and are never mov
   const originalParent = section.parentElement;
   $(document.body).trigger("updated_checkout");
   assert.equal(document.getElementById("jluxe-shipping-section").parentElement, originalParent);
+});
+
+test("R148 valid input/change clears only that field's inline error immediately", (t) => {
+  const { window } = bootCheckout();
+  t.after(() => window.close());
+  const { document } = window;
+  const form = document.querySelector("form.checkout");
+  const addInvalid = (id, name, label, type = "text") => {
+    const row = document.createElement("p");
+    row.className = "form-row validate-required";
+    row.innerHTML = `<label for="${id}">${label}</label><input id="${id}" name="${name}" type="${type}" aria-invalid="true" data-jluxe-required-error-field>`;
+    const error = document.createElement("p");
+    error.setAttribute("data-jluxe-required-error", "");
+    error.textContent = `کادر «${label}» خالی است؛ لطفاً آن را تکمیل کنید.`;
+    row.after(error);
+    form.querySelector("#customer_details").append(row, error);
+    return row.querySelector("input");
+  };
+  const fullName = addInvalid("jluxe_billing_full_name", "jluxe_billing_full_name", "نام و نام خانوادگی");
+  fullName.setAttribute("data-jluxe-full-name", "checkout");
+  fullName.setAttribute("data-jluxe-full-name-invalid", "1");
+  const phone = addInvalid("billing_phone", "billing_phone", "موبایل", "tel");
+  const address = addInvalid("billing_address_1", "billing_address_1", "آدرس");
+  const stillBlank = addInvalid("billing_city", "billing_city", "شهر");
+
+  fullName.value = "سارا محمدی";
+  fullName.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(fullName.hasAttribute("aria-invalid"), false);
+  assert.equal(fullName.hasAttribute("data-jluxe-full-name-invalid"), false);
+  assert.equal(fullName.closest(".form-row").nextElementSibling?.hasAttribute("data-jluxe-required-error") ?? false, false);
+  assert.ok(stillBlank.hasAttribute("aria-invalid"), "the untouched empty city keeps its own error");
+
+  phone.value = "09123456789";
+  phone.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(phone.hasAttribute("aria-invalid"), false);
+  assert.equal(phone.hasAttribute("data-jluxe-required-error-field"), false);
+  assert.equal(phone.closest(".form-row").nextElementSibling?.hasAttribute("data-jluxe-required-error") ?? false, false);
+
+  address.value = "خیابان ولیعصر، پلاک ۱۲";
+  address.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(address.hasAttribute("aria-invalid"), false);
+  assert.equal(address.closest(".form-row").nextElementSibling?.hasAttribute("data-jluxe-required-error") ?? false, false);
+});
+
+test("checkout has a single optional postcode control and never duplicates it in shipping", (t) => {
+  const { window, panel } = bootPendingCheckout("cart", "۱۲۳۴۵۶۷۸۹۰");
+  t.after(() => window.close());
+  const { document } = window;
+  assert.equal(document.querySelectorAll("[name=\"billing_postcode\"]").length, 1);
+  assert.equal(document.querySelectorAll("[data-jluxe-postcode-mirror]").length, 0);
+  assert.equal(document.querySelectorAll("[data-jluxe-postcode-summary]").length, 0);
+  document.querySelector('[data-jluxe-step-actions="cart"] [data-jluxe-step-next]').click();
+  document.querySelector('[data-jluxe-step-actions="address"] [data-jluxe-step-next]').click();
+  assert.equal(panel("shipping").hidden, false, "shipping continues without a second postcode field");
+  assert.equal(document.querySelector("[data-jluxe-postcode-mirror-wrap]"), null);
+});
+
+test("address summaries omit placeholder labels from unselected province and city fields", (t) => {
+  const { window } = bootPendingCheckout("cart");
+  t.after(() => window.close());
+  const { document } = window;
+  const root = document.querySelector("[data-jluxe-checkout-root]");
+  root.insertAdjacentHTML("beforeend", `
+    <span data-jluxe-address-summary-text></span>
+    <p class="form-row"><select id="billing_state"><option value="" selected>استان را انتخاب کنید</option></select></p>
+    <p class="form-row"><select id="billing_city"><option value="" selected>شهر را انتخاب کنید</option></select></p>
+    <textarea id="billing_address_1"></textarea>`);
+  window.jQuery(document.body).trigger("updated_checkout");
+  const summary = document.querySelector("[data-jluxe-address-summary-text]");
+  assert.equal(summary.textContent, "نشانی تحویل");
+  assert.doesNotMatch(summary.textContent, /استان را انتخاب کنید|شهر را انتخاب کنید/);
+});
+
+test("a separate shipping postcode remains optional and is not mirrored into billing", (t) => {
+  const { window, panel } = bootPendingCheckout("cart", "1111111111");
+  t.after(() => window.close());
+  const { document } = window;
+  document.querySelector('[data-jluxe-step-actions="cart"] [data-jluxe-step-next]').click();
+  document.querySelector('[data-jluxe-step-actions="address"] [data-jluxe-step-next]').click();
+  assert.equal(panel("shipping").hidden, false);
+  const shipDifferent = document.createElement("input");
+  shipDifferent.type = "checkbox";
+  shipDifferent.id = "ship-to-different-address-checkbox";
+  shipDifferent.checked = true;
+  const shippingPostcode = document.createElement("input");
+  shippingPostcode.id = "shipping_postcode";
+  shippingPostcode.name = "shipping_postcode";
+  shippingPostcode.value = "1234";
+  document.querySelector("[data-jluxe-checkout-root]").append(shipDifferent, shippingPostcode);
+  shipDifferent.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(document.querySelector("[data-jluxe-postcode-mirror]"), null);
+  assert.equal(document.querySelector("[data-jluxe-postcode-summary]"), null);
+  assert.equal(shippingPostcode.value, "1234");
+  assert.equal(document.getElementById("billing_postcode").value, "1111111111");
+});
+
+test("R148 optional checkout disclosures update their plus/minus labels with aria-expanded", (t) => {
+  const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout"><form class="checkout">
+    <button type="button" data-jluxe-optional-toggle aria-expanded="false" aria-controls="optional">+ افزودن تلفن ثابت یا توضیحات سفارش</button>
+    <div id="optional" data-jluxe-optional-group hidden><input name="billing_landline"></div>
+    <p id="billing_postcode_field" class="form-row"><label for="billing_postcode">کد پستی</label><input id="billing_postcode" name="billing_postcode"></p>
+  </form></body></html>`, { url: "https://shop.test/checkout/", runScripts: "outside-only", pretendToBeVisual: true });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  window.JLuxeThemeSettings = { cartCheckout: { copy: {} } };
+  window.eval(checkoutLoginScript);
+  if (window.document.readyState === "loading") window.document.dispatchEvent(new window.Event("DOMContentLoaded"));
+  const optional = window.document.querySelector("[data-jluxe-optional-toggle]");
+  optional.click();
+  assert.equal(optional.getAttribute("aria-expanded"), "true");
+  assert.match(optional.textContent, /^− بستن تلفن ثابت یا توضیحات سفارش/);
+  optional.click();
+  assert.equal(optional.getAttribute("aria-expanded"), "false");
+  assert.match(optional.textContent, /^\+ افزودن تلفن ثابت یا توضیحات سفارش/);
+  const postcodeToggle = window.document.querySelector(".jluxe-checkout-postcode-toggle");
+  assert.ok(postcodeToggle);
+  postcodeToggle.click();
+  assert.match(postcodeToggle.textContent, /^− بستن کد پستی/);
+  postcodeToggle.click();
+  assert.match(postcodeToggle.textContent, /^\+ افزودن کد پستی/);
 });
 
 test("checkout tells the customer exactly which required field is empty", (t) => {
@@ -1430,6 +1606,10 @@ test("R417 place-order shows a local accessible spinner during order-review refr
   const [bank] = document.querySelectorAll("input.payment_method");
   bank.click();
   $(document.body).trigger("update_checkout"); // external shipping/address refreshes still lock submission safely.
+  const refreshStatus = document.querySelector("[data-jluxe-payment-error]");
+  assert.equal(refreshStatus.getAttribute("role"), "status", "an amount refresh is announced as a status, not an alert");
+  assert.match(refreshStatus.className, /text-text-secondary/);
+  assert.doesNotMatch(refreshStatus.className, /text-error/);
 
   const submitButton = document.getElementById("place_order");
   assert.equal(submitButton.disabled, true, "an actual order-review refresh locks place-order immediately");
@@ -1454,6 +1634,8 @@ test("R417 place-order shows a local accessible spinner during order-review refr
   assert.equal(submitButton.disabled, false, "the button unlocks after the last success or failed request completes");
   assert.equal(submitButton.hasAttribute("aria-busy"), false);
   assert.equal(document.querySelector("[data-jluxe-payment-error]").hidden, true);
+  assert.equal(document.querySelector("[data-jluxe-payment-error]").getAttribute("role"), "alert", "the refresh status returns to the real-error semantics after the update ends");
+  assert.match(document.querySelector("[data-jluxe-payment-error]").className, /text-error/);
   document.getElementById("terms").checked = true;
   assert.equal(dispatchSubmit(window).reachedForm, true, "a settled order review with accepted terms permits normal checkout validation");
 });
@@ -1467,41 +1649,46 @@ test("cart quantity steps stay inside their oval and checkout payable total has 
   assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-summary \[data-jluxe-order-total\] > \[data-jluxe-order-total-value\]\s*\{[^}]*max-width:\s*58%/s);
 });
 
-test("an explicit shipping choice survives Woo fragments without preselecting a fallback rate", () => {
+test("an explicit shipping choice survives Woo fragments and a fallback is selected only after it becomes unavailable", () => {
   const mapWrite = source.indexOf("explicitlyChosenShippingMethod.set(event.target.name");
   const listenerStart = source.lastIndexOf('document.addEventListener("change", function (event) {', mapWrite);
   const listenerEnd = source.indexOf("\n\t/*\n\t * وقتی چند درگاه", listenerStart);
+  const defaultStart = source.indexOf("function selectDefaultShippingMethods() {");
   const restoreStart = source.indexOf("function restoreExplicitShippingMethod() {");
   const restoreEnd = source.indexOf("\n\tfunction applyStepVisibility()", restoreStart);
-  assert.ok(listenerStart >= 0 && listenerEnd > listenerStart && restoreStart >= 0 && restoreEnd > restoreStart);
+  assert.ok(listenerStart >= 0 && listenerEnd > listenerStart && defaultStart >= 0 && restoreStart > defaultStart && restoreEnd > restoreStart);
   let section;
   let onChange;
   const context = {
     document: {
+      body: {},
       addEventListener(type, callback) { if (type === "change") onChange = callback; },
       getElementById(id) { return id === "jluxe-shipping-section" ? section : null; },
       querySelectorAll() { return []; },
     },
     window: { jQuery: () => ({ trigger() {} }) },
+    Event: class { constructor(type) { this.type = type; } },
     toggleError() {},
   };
-  runInNewContext(`var explicitlyChosenShippingMethod = new Map(); ${source.slice(restoreStart, restoreEnd)} ${source.slice(listenerStart, listenerEnd)}`, context);
-  const chosen = { name: "shipping_method[0]", value: "flat_rate:1", checked: false };
+  runInNewContext(`var explicitlyChosenShippingMethod = new Map(); var dispatchingDefaultShippingChange = false; var checkoutRoot = {}; var currentCheckoutStep = "shipping"; ${source.slice(defaultStart, restoreEnd)} ${source.slice(listenerStart, listenerEnd)}`, context);
+  const chosen = { name: "shipping_method[0]", value: "flat_rate:1", checked: true, disabled: false, dispatchEvent() {} };
   section = { querySelectorAll: () => [chosen], classList: { remove() {} } };
   const target = {
     name: chosen.name,
     value: chosen.value,
+    checked: true,
+    disabled: false,
     matches: (selector) => selector === "#jluxe-shipping-section input.shipping_method",
     classList: { contains: (name) => name === "shipping_method" },
   };
   onChange({ isTrusted: true, target });
   context.restoreExplicitShippingMethod();
   assert.equal(chosen.checked, true, "the shopper's explicit choice is restored after Woo replaces its fragment");
-  const replacementRate = { value: "flat_rate:2", checked: false };
+  const replacementRate = { name: chosen.name, value: "flat_rate:2", checked: false, disabled: false, dispatchEvent() {} };
   section = { querySelectorAll: () => [replacementRate] };
   context.restoreExplicitShippingMethod();
-  assert.equal(replacementRate.checked, false, "if that rate disappears, no alternative is silently chosen");
-  assert.equal(context.explicitlyChosenShippingMethod.size, 0);
+  assert.equal(replacementRate.checked, true, "a package with no still-valid prior choice selects its first available replacement");
+  assert.equal(context.explicitlyChosenShippingMethod.size, 0, "the automatic replacement is not recorded as an explicit customer choice");
 });
 
 test("checkout text in rounded shipping/payment/notices cards has comfortable inset spacing", () => {
@@ -1556,7 +1743,7 @@ test("VPN warning background/text and payment-card colors come from validated ch
   assert.match(settingsRenderSource, /پس‌زمینهٔ کارت درگاه انتخاب‌شده/);
 });
 
-test("postcode guidance and checkout postal-method tag use readable route styles", () => {
+test("postcode guidance uses readable route styles and does not duplicate checkout shipping labels", () => {
   assert.match(storefrontStyles, /#billing_postcode_field input::-webkit-input-placeholder/);
   assert.match(storefrontStyles, /#shipping_postcode_field input:-ms-input-placeholder/);
   assert.match(storefrontStyles, /#billing_postcode_field input::-moz-placeholder/);
@@ -1568,7 +1755,7 @@ test("postcode guidance and checkout postal-method tag use readable route styles
   assert.doesNotMatch(storefrontStyles, /body\.woocommerce-checkout :is\(#billing_postcode_field, #shipping_postcode_field\) \.description\s*\{/);
   const routeStyles = fs.readFileSync(new URL("../src/styles/route-cart-checkout.css", import.meta.url), "utf8");
   assert.match(routeStyles, /body\.woocommerce-checkout \.jluxe-shipping-card__label\s*\{[^}]*display:\s*inline-flex;[^}]*flex-wrap:\s*wrap;[^}]*align-items:\s*center;[^}]*gap:\s*0\.4rem;/s);
-  assert.match(routeStyles, /\.jluxe-shipping-card__postcode-tag\s*\{[^}]*font-size:\s*0\.7rem;[^}]*font-weight:\s*600;[^}]*border-radius:\s*999px;[^}]*white-space:\s*nowrap;/s);
+  assert.doesNotMatch(routeStyles, /jluxe-shipping-card__postcode-tag|jluxe-shipping-postcode-hint/);
 });
 
 test("cart and checkout retain their stacked-mobile and two-column desktop layouts", () => {
@@ -1586,9 +1773,9 @@ test("the address step hides the order summary without removing checkout actions
   assert.match(checkoutTemplate, /data-jluxe-initial-step="<\?php echo esc_attr\( \$jluxe_initial_step \); \?>" data-jluxe-current-step="<\?php echo esc_attr\( \$jluxe_initial_step \); \?>"/);
   assert.match(source, /checkoutRoot\.setAttribute\("data-jluxe-current-step", currentCheckoutStep\)/);
   assert.match(routeStyles, /body\.woocommerce-checkout \[data-jluxe-checkout-root\]\[data-jluxe-current-step="address"\] :is\(\.jluxe-checkout-summary-title, #order_review\)\s*\{\s*display: none !important;/);
-  assert.match(routeStyles, /aside\.jluxe-checkout-summary\s*\{[^}]*border: 0;[^}]*background: transparent;[^}]*box-shadow: none;[^}]*padding: 0;[^}]*position: static;[^}]*gap: 0;/);
+  assert.match(routeStyles, /aside\.jluxe-checkout-summary\s*\{[^}]*border: 0 !important;[^}]*background: transparent !important;[^}]*box-shadow: none !important;[^}]*padding: 0 !important;[^}]*position: static;[^}]*gap: 0;/);
   assert.match(routeStyles, /@media \(min-width: 768px\)[\s\S]*?data-jluxe-step-actions="address"\]\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);[^}]*margin-block-start: 0;/);
-  assert.match(routeStyles, /@media \(min-width: 1024px\)[\s\S]*?data-jluxe-current-step="address"\] \.jluxe-checkout-layout\s*\{[^}]*max-width: 860px;[^}]*margin-inline: auto;/);
+  assert.match(routeStyles, /@media \(min-width: 1024px\)[\s\S]*?data-jluxe-current-step="address"\] \.jluxe-checkout-layout,\s*body\.woocommerce-checkout[^\{]*\.jluxe-checkout-layout\s*\{[^}]*max-width: 860px;[^}]*margin-inline: auto;/);
   assert.match(compiledCheckout, /setAttribute\(`data-jluxe-current-step`/);
 });
 
@@ -1653,7 +1840,7 @@ test("checkout renders four isolated panels, keeps cart controls out of POST fie
   for (const step of ["cart", "address", "shipping", "payment"]) assert.match(checkoutTemplate, new RegExp('data-jluxe-step-panel="' + step + '"'));
   assert.match(checkoutTemplate, /data-jluxe-checkout-root/);
   assert.doesNotMatch(checkoutTemplate.match(/data-jluxe-step-panel="cart"[\s\S]*?<\/section>/)?.[0] || "", /<form\b|\bname=/i);
-  assert.match(checkoutTemplate, /data-jluxe-step-postcode|data-jluxe-postcode-mirror/);
+  assert.doesNotMatch(checkoutTemplate, /data-jluxe-step-postcode|data-jluxe-postcode-mirror/);
   assert.match(cartUx, /add_action\( 'template_redirect', 'jluxe_cart_redirect_to_checkout_flow', 10 \)/);
   assert.match(cartUx, /add_query_arg\( 'step', 'cart', wc_get_checkout_url\(\) \)/);
   assert.match(cartUx, /checkoutCartHtml/);
@@ -1663,7 +1850,8 @@ test("checkout renders four isolated panels, keeps cart controls out of POST fie
   assert.match(source, /history\.pushState\(\{ jluxeCheckoutStep: step \}/);
   assert.match(source, /window\.addEventListener\("popstate"/);
   assert.doesNotMatch(source, /checkoutHistoryBackTarget|window\.history\.back\(/);
-  assert.match(source, /postcodeMirrorActive = currentCheckoutStep === "shipping" && isPost/);
+  assert.doesNotMatch(source, /postcodeMirrorActive|data-jluxe-postcode-mirror/);
+  assert.doesNotMatch(checkoutTemplate, /data-jluxe-postcode-mirror|data-jluxe-postcode-summary/);
   assert.match(source, /data-jluxe-postcode-error/);
   assert.match(source, /window\.jQuery\(document\.body\)\.trigger\("update_checkout"\)/);
   assert.match(source, /data-jluxe-step-qty/);
@@ -1677,7 +1865,7 @@ test("checkout renders four isolated panels, keeps cart controls out of POST fie
 });
 
 
-function bootPendingCheckout(initialStep = "cart") {
+function bootPendingCheckout(initialStep = "cart", initialPostcode = "") {
   const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout">
     <nav class="jluxe-checkout-stepper"><ol>${["cart", "address", "shipping", "payment"].map((step) => `<li data-jluxe-step="${step}"><button type="button" data-jluxe-step-back="${step}">${step}</button></li>`).join("")}</ol></nav>
     <form class="checkout" name="checkout"><div data-jluxe-checkout-root data-jluxe-initial-step="${initialStep}">
@@ -1687,11 +1875,11 @@ function bootPendingCheckout(initialStep = "cart") {
           <span data-jluxe-step-qty-value>۱</span>
           <button type="button" data-jluxe-step-qty="plus" data-jluxe-cart-qty="1" data-jluxe-cart-item-key="line-1" data-jluxe-cart-max-qty="5">+</button>
         </article>
-      </div><input data-jluxe-step-coupon></section>
+      </div><input data-jluxe-step-coupon><button type="button" data-jluxe-step-apply-coupon>اعمال کد</button></section>
       <section data-jluxe-step-panel="address" hidden><h1 class="jluxe-checkout-step-title">آدرس</h1></section>
-      <section data-jluxe-step-panel="shipping" hidden><h1 class="jluxe-checkout-step-title">ارسال</h1><div id="jluxe-shipping-section"><input class="shipping_method" type="radio" name="shipping_method[0]" value="flat_rate:1" checked></div></section>
+      <section data-jluxe-step-panel="shipping" hidden><h1 class="jluxe-checkout-step-title">ارسال</h1><div id="jluxe-shipping-section"><input class="shipping_method" type="radio" name="shipping_method[0]" value="post:1" data-jluxe-shipping-kind="post" checked><label>پست پیشتاز</label></div></section>
       <section data-jluxe-step-panel="payment" hidden><h1 class="jluxe-checkout-step-title">پرداخت</h1><div id="payment"><input class="payment_method" type="radio" name="payment_method" value="cod"></div></section>
-      <input id="billing_postcode" name="billing_postcode" value="">
+      <input id="billing_postcode" name="billing_postcode" value="${initialPostcode}">
       <aside><div id="order_review"><div data-jluxe-order-total-value>۱۰۰ تومان</div></div><div data-jluxe-mobile-step-total><strong data-jluxe-step-total></strong></div>
         <div data-jluxe-step-actions="cart"><button type="button" data-jluxe-step-next="address">ادامه</button></div>
         <div data-jluxe-step-actions="address" hidden><button type="button" data-jluxe-step-next="shipping">ادامه</button><button type="button" data-jluxe-step-back-to="cart">بازگشت</button></div>
@@ -1711,6 +1899,19 @@ function bootPendingCheckout(initialStep = "cart") {
   const panel = (step) => window.document.querySelector(`[data-jluxe-step-panel="${step}"]`);
   return { dom, window, panel };
 }
+
+test("an invalid postcode at final submit returns the customer to the address step", (t) => {
+  const { window, panel } = bootPendingCheckout("payment", "12345");
+  t.after(() => window.close());
+  const form = window.document.querySelector("form.checkout");
+  const event = new window.Event("submit", { bubbles: true, cancelable: true });
+  form.dispatchEvent(event);
+  assert.equal(event.defaultPrevented, true, "invalid entered postcode blocks final submission");
+  assert.equal(panel("address").hidden, false, "the address panel is exposed for correction");
+  assert.equal(panel("shipping").hidden, true, "postcode validation does not route back to shipping");
+  assert.equal(panel("payment").hidden, true, "payment panel is hidden while the address is corrected");
+  assert.match(window.document.querySelector("[data-jluxe-required-error]").textContent, /۱۰ رقم/);
+});
 
 test("the first next click is queued through update_order_review and advances automatically when AJAX completes", (t) => {
   const { dom, window, panel } = bootPendingCheckout("cart");
@@ -1777,14 +1978,27 @@ test("back or step navigation cancels a queued next click", (t) => {
   assert.equal(next.hasAttribute("aria-busy"), false);
 });
 
+test("the quick-login prompt is limited to eligible guests and sits at the top of the address stage", () => {
+  const addressPanel = checkoutTemplate.match(/data-jluxe-step-panel="address"[\s\S]*?<\/section>/)?.[0] || "";
+  const loginUrl = checkoutLoginPhp.match(/function jluxe_checkout_quick_login_url\(\): string \{[\s\S]*?\n\}/)?.[0] || "";
+  assert.match(addressPanel, /jluxe_checkout_quick_login_url\(\)[\s\S]*?data-jluxe-checkout-quick-login[\s\S]*?woocommerce_checkout_billing/);
+  assert.match(loginUrl, /is_user_logged_in\(\).*?return ''/s);
+  assert.match(loginUrl, /is_checkout\(\)/);
+  assert.match(loginUrl, /is_order_received_page\(\)/);
+  assert.match(loginUrl, /is_wc_endpoint_url\( 'order-pay' \)/);
+  assert.match(loginUrl, /WC\(\)->cart->is_empty\(\)/);
+  assert.match(loginUrl, /is_registration_required\(\).*?jluxe_otp_available\(\)/s);
+  assert.match(storefrontStyles, /body\.woocommerce-checkout \.jluxe-checkout-quick-login/);
+});
+
 test("four-stage checkout switches panels synchronously, updates the URL and honors browser Back without a reload", async (t) => {
   const stepButton = (name) => `<li data-jluxe-step="${name}" data-jluxe-step-state="pending"><button type="button" data-jluxe-step-back="${name}" disabled aria-disabled="true">${name}</button><span>${name}</span></li>`;
   const dom = new JSDOM(`<!doctype html><html><body class="woocommerce-checkout">
     <nav class="jluxe-checkout-stepper"><ol>${["cart", "address", "shipping", "payment"].map(stepButton).join("")}</ol></nav>
     <form class="checkout" name="checkout"><div data-jluxe-checkout-root data-jluxe-initial-step="cart">
-      <section data-jluxe-step-panel="cart"><h1 class="jluxe-checkout-step-title">سبد خرید</h1><article data-jluxe-step-cart-item></article><input data-jluxe-step-coupon></section>
+      <section data-jluxe-step-panel="cart"><h1 class="jluxe-checkout-step-title">سبد خرید</h1><article data-jluxe-step-cart-item></article><input data-jluxe-step-coupon><button type="button" data-jluxe-step-apply-coupon>اعمال کد</button></section>
       <section data-jluxe-step-panel="address" hidden><h1 class="jluxe-checkout-step-title">اطلاعات و آدرس</h1></section>
-      <section data-jluxe-step-panel="shipping" hidden><h1 class="jluxe-checkout-step-title">روش ارسال</h1><div id="jluxe-shipping-section"><input class="shipping_method" type="radio" name="shipping_method[0]" value="flat_rate:1" checked><label>پست پیشتاز</label><p data-jluxe-shipping-error hidden>روش ارسال را انتخاب کنید</p></div><div class="jluxe-checkout-step-postcode" data-jluxe-postcode-mirror-wrap hidden><label for="jluxe-step-postcode">کدپستی</label><input id="jluxe-step-postcode" data-jluxe-postcode-mirror></div></section><input id="billing_postcode" name="billing_postcode" value="">
+      <section data-jluxe-step-panel="shipping" hidden><h1 class="jluxe-checkout-step-title">روش ارسال</h1><div id="jluxe-shipping-section"><input id="saved-package-rate" class="shipping_method" type="radio" name="shipping_method[0]" value="flat_rate:1" checked><label>پست پیشتاز</label><input id="alternate-package-rate" class="shipping_method" type="radio" name="shipping_method[0]" value="tipax:2"><label>تیپاکس</label><input id="new-package-rate" class="shipping_method" type="radio" name="shipping_method[1]" value="flat_rate:3"><label>پست بستهٔ دوم</label><p data-jluxe-shipping-error hidden>روش ارسال را انتخاب کنید</p></div></section><input id="billing_postcode" name="billing_postcode" value="">
       <section data-jluxe-step-panel="payment" hidden><h1 class="jluxe-checkout-step-title">نحوه پرداخت</h1><div id="payment"><input class="payment_method" type="radio" name="payment_method" value="cod"><p data-jluxe-payment-error hidden></p></div></section>
       <aside><div id="order_review"><div data-jluxe-order-total-value>۱۰۰ تومان</div></div><div data-jluxe-mobile-step-total><strong data-jluxe-step-total></strong></div>
         <div data-jluxe-step-actions="cart"><button type="button" data-jluxe-step-next="address">ادامه</button></div>
@@ -1820,20 +2034,15 @@ test("four-stage checkout switches panels synchronously, updates the URL and hon
   assert.equal(paymentSubmit.hidden, true, "updated_checkout keeps payment actions hidden during address stage");
   document.querySelector('[data-jluxe-step-next="shipping"]').click();
   assert.equal(panel("shipping").hidden, false);
+  assert.equal(document.getElementById("saved-package-rate").checked, true, "a valid WooCommerce rate already selected for package one is preserved");
+  assert.equal(document.getElementById("new-package-rate").checked, true, "a package with no valid selected rate defaults to its first available rate");
   window.jQuery(document.body).trigger("updated_checkout");
   assert.equal(paymentSubmit.hidden, true, "updated_checkout keeps payment actions hidden during shipping stage");
   const postcode = document.getElementById("billing_postcode");
-  const mirror = document.querySelector("[data-jluxe-postcode-mirror]");
-  postcode.value = "123";
+  postcode.value = "";
   document.querySelector('[data-jluxe-step-next="payment"]').click();
-  assert.equal(panel("payment").hidden, true, "an invalid postcode keeps the customer in shipping");
-  assert.equal(document.querySelector("[data-jluxe-postcode-mirror-wrap]").hidden, false, "the postal-code mirror stays visible during shipping validation");
-  assert.match(document.querySelector("[data-jluxe-postcode-error]").textContent, /۱۰ رقم/);
-  assert.equal(window.document.activeElement, mirror, "the visible postcode mirror receives focus");
-  mirror.value = "1234567890";
-  mirror.dispatchEvent(new window.Event("input", { bubbles: true }));
-  document.querySelector('[data-jluxe-step-next="payment"]').click();
-  assert.equal(panel("payment").hidden, false);
+  assert.equal(panel("payment").hidden, false, "an empty optional postcode never blocks shipping advancement");
+  assert.equal(document.querySelector("[data-jluxe-postcode-mirror]"), null, "shipping does not create a second postcode control");
   window.jQuery(document.body).trigger("updated_checkout");
   assert.equal(paymentSubmit.hidden, false, "payment actions become visible only at the payment stage after updated_checkout");
   document.querySelector("#jluxe-payment-submit [data-jluxe-checkout-back]").click();
@@ -1851,13 +2060,13 @@ test("the historical province-keyed selector populates cities and clears stale c
 
   assert.equal(city.value, "تهران", "an already-saved city that exists in the selected province remains selected");
   assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "تهران", "ری", "اسلامشهر"]);
-  assert.equal(city.options[0].textContent, "انتخاب شهرستان");
+  assert.equal(city.options[0].textContent, "انتخاب شهر");
 
   state.value = "KHZ";
   window.jQuery(state).trigger("change");
   assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "اهواز", "آبادان"]);
   assert.equal(city.value, "", "changing province clears a city that is not valid for the new province");
-  assert.equal(city.options[0].textContent, "انتخاب شهرستان");
+  assert.equal(city.options[0].textContent, "انتخاب شهر");
   assert.equal(cityChanges(), 1, "the city select emits a real change event for WooCommerce listeners");
 
   state.value = "UNKNOWN";
@@ -1875,7 +2084,7 @@ test("province changes rebuild the local city list immediately; silent autofill 
   state.dispatchEvent(new window.Event("change", { bubbles: true }));
   assert.deepEqual(Array.from(city.options, (option) => option.value), ["", "اهواز", "آبادان"]);
   assert.equal(city.value, "", "changing province clears the old city and requires an explicit city choice");
-  assert.equal(city.options[0].textContent, "انتخاب شهرستان");
+  assert.equal(city.options[0].textContent, "انتخاب شهر");
   assert.equal(cityChanges(), 1, "the province selection rebuilds and notifies in the same turn");
 });
 
@@ -1978,7 +2187,7 @@ test("checkout rejects silently autofilled province values but loads cities afte
         </p>
         <p class="form-row" id="billing_city_field">
           <select id="billing_city" name="billing_city" autocomplete="address-level2">
-            <option value="">انتخاب شهرستان</option><option value="تهران" selected>تهران</option>
+            <option value="">انتخاب شهر</option><option value="تهران" selected>تهران</option>
           </select>
         </p>
       </form>
@@ -2367,7 +2576,7 @@ test("an empty required city stays empty; no hidden label or Select2 text is use
   assert.ok(city.closest(".validate-required"), "the actual city control remains in WooCommerce's required field row");
   assert.equal(window.document.querySelector('[name="jluxe_billing_city_label"]'), null);
   assert.equal(city.hasAttribute("data-jluxe-city-select"), false);
-  assert.equal(city.options[0].textContent, "انتخاب شهرستان", "placeholder text is not submitted as a city value");
+  assert.equal(city.options[0].textContent, "انتخاب شهر", "placeholder text is not submitted as a city value");
 });
 
 test("checkout gives guidance when saved-address cards exist but none is selected", (t) => {
@@ -2439,6 +2648,43 @@ test("saved addresses with a legacy city ID do not block checkout when the provi
   assert.equal(document.querySelector("[data-jluxe-address-modal]").hidden, true, "validation does not open the address popup");
 });
 
+test("address postcode copy promotes delivery accuracy while keeping the field optional and separator-friendly", () => {
+  assert.match(checkoutLoginPhp, /کد پستی ۱۰ رقمی \(برای ارسال دقیق‌تر\)/);
+  assert.match(checkoutLoginPhp, /maxlength="20"[^>]*aria-describedby="jluxe-new-address-postcode-help"/);
+  assert.match(checkoutLoginPhp, /وارد کردن کد پستی ۱۰ رقمی باعث ارسال سریع‌تر و تحویل دقیق‌تر بسته می‌شود؛ اگر الان در دسترس ندارید، می‌توانید این کادر را خالی بگذارید/);
+  assert.match(checkoutLoginScript, /function normalizeEnteredPostcode\(field\)/);
+});
+
+test("address modal reports the missing province/city separately and focuses the matching control", (t) => {
+  for (const missing of ["state", "city"]) {
+    const { window } = bootCheckout({ shippingChecked: true });
+    t.after(() => window.close());
+    const { document } = window;
+    document.getElementById("customer_details").insertAdjacentHTML("afterbegin", `
+      <section data-jluxe-address-selector>
+        <p data-jluxe-address-status hidden role="status"></p>
+        <div data-jluxe-address-modal><form data-jluxe-address-form>
+          <input data-jluxe-full-name="modal" value="سارا محمدی">
+          <input data-jluxe-identity-field="first_name" value="سارا"><input data-jluxe-identity-field="last_name" value="محمدی">
+          <input data-jluxe-identity-field="phone" value="09123456789">
+          <p><select id="billing_state"><option value="">استان</option><option value="THR" ${missing === "city" ? "selected" : ""}>تهران</option></select><button type="button" data-jluxe-location-trigger="state">انتخاب استان</button></p>
+          <p><select id="billing_city"><option value="">شهر</option></select><button type="button" data-jluxe-location-trigger="city">انتخاب شهر</button></p>
+          <input data-jluxe-new-field="address_1" value="نشانی نمونه"><input data-jluxe-new-field="postcode" value="">
+          <button type="button" data-jluxe-address-save>ذخیره</button>
+        </form></div>
+      </section>`);
+    window.JLUXE_CHECKOUT_ADDRESS = {};
+    window.jQuery = jqueryFactory(window);
+    window.eval(checkoutLoginScript);
+    document.dispatchEvent(new window.Event("DOMContentLoaded", { bubbles: true }));
+    document.querySelector("[data-jluxe-address-save]").click();
+    const status = document.querySelector("[data-jluxe-address-status]");
+    assert.equal(status.hidden, false);
+    assert.match(status.textContent, missing === "state" ? /ابتدا استان را انتخاب کنید/ : /لطفاً شهر را انتخاب کنید/);
+    assert.equal(document.activeElement, document.querySelector(`[data-jluxe-location-trigger="${missing}"]`));
+  }
+});
+
 test("a blank saved-address province reports the issue without opening the edit popup", (t) => {
   const { window } = bootCheckout({ shippingChecked: true });
   t.after(() => window.close());
@@ -2461,7 +2707,7 @@ test("a blank saved-address province reports the issue without opening the edit 
   document.querySelector("[data-jluxe-checkout-next]").click();
   const status = document.querySelector("[data-jluxe-address-selection-status]");
   assert.equal(status.hidden, false);
-  assert.match(status.textContent, /کادر «استان» خالی است/);
+  assert.match(status.textContent, /ابتدا استان را انتخاب کنید/);
   assert.equal(document.querySelector("[data-jluxe-address-modal]").hidden, true, "validation leaves the popup closed");
   assert.equal(document.querySelector("[data-jluxe-address-status]").hidden, true, "the hidden modal status is not used");
   assert.equal(editClicks, 0, "validation never simulates an edit-button click");
@@ -2538,6 +2784,8 @@ test("postal shipping allows an empty or legacy postcode and blocks only a non-e
     { postcode: "1111111111", shouldBlock: false },
     { postcode: "1234567890", shouldBlock: false },
     { postcode: "۱۲۳۴۵۶۷۸۹۰", shouldBlock: false },
+    { postcode: "۱۲۳۴۵-۶۷۸۹۰", shouldBlock: false },
+    { postcode: "١٢٣٤ ٥٦٧٨٩٠", shouldBlock: false },
     { postcode: "12345", shouldBlock: true },
     { postcode: "12345", shouldBlock: true, method: "tipax" },
     { postcode: "12345", shouldBlock: true, savedCard: true },
@@ -2559,7 +2807,7 @@ test("postal shipping allows an empty or legacy postcode and blocks only a non-e
       assert.equal(document.getElementById("jluxe-payment-column").hidden, false, "other checkout sections remain visible during validation");
       if (scenario.savedCard) {
         assert.equal(status.hidden, false, "a selected saved card shows the postcode warning in the address status");
-        assert.equal(status.textContent, "کدپستی باید ۱۰ رقم باشد.");
+        assert.equal(status.textContent, "کد پستی باید ۱۰ رقم باشد.");
       } else {
         const invalidPostcode = document.getElementById("shipping_postcode");
         assert.equal(status.hidden, true, "without a selected card the warning stays beside the editable postcode");
@@ -2934,4 +3182,16 @@ test("retired mobile-guided checkout adds no assets to order-pay or new-checkout
   const checkoutFields = fs.readFileSync(new URL("../inc/woocommerce/checkout-fields.php", import.meta.url), "utf8");
   assert.doesNotMatch(checkoutFields, /jluxe_checkout_layout|jluxe_checkout_map_coordinates_from_request|jluxe_checkout_store_map_coordinates/);
   assert.doesNotMatch(checkoutFields, /checkout_map_enabled|checkout_layout/);
+});
+
+
+test("R148 source styles keep unselected shipping/payment cards neutral and the AI launcher on the brand color", () => {
+  const route = fs.readFileSync(new URL("../src/styles/route-cart-checkout.css", import.meta.url), "utf8");
+  const aiCss = fs.readFileSync(new URL("../src/styles/ai-assistant.css", import.meta.url), "utf8");
+  const aiIsland = fs.readFileSync(new URL("../src/islands/AiAssistant.js", import.meta.url), "utf8");
+  assert.match(route, /#shipping_method \.jluxe-shipping-card\s*\{[^}]*border:\s*1px solid hsl\(var\(--border\)\) !important;[^}]*background-color:\s*hsl\(var\(--surface\)\) !important;/s);
+  assert.match(route, /input\.payment_method:checked \+ label\.jluxe-payment-card\s*\{[^}]*border:\s*1\.5px solid hsl\(var\(--primary\)\) !important;[^}]*background-color:\s*hsl\(var\(--primary\) \/ \.05\) !important;/s);
+  assert.match(aiCss, /\.jluxe-ai-launcher:not\(\.jluxe-ai-launcher--custom-image\)\s*\{[^}]*background:\s*hsl\(var\(--primary\)\);[^}]*color:\s*hsl\(var\(--primary-foreground\)\);[^}]*box-shadow:\s*0 10px 24px hsl\(var\(--primary\) \/ \.32\)/s);
+  assert.match(aiIsland, /background: customLauncherImage \? "transparent" : "hsl\(var\(--primary\)\)"/);
+  assert.match(route, /woocommerce-terms-and-conditions-wrapper:not\(:has\(input, a, p:not\(:empty\)\)\)/);
 });

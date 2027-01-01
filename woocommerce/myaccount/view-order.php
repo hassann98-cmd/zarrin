@@ -20,10 +20,10 @@ $jluxe_timeline       = function_exists( 'jluxe_build_timeline_data' ) ? jluxe_b
 $jluxe_is_cancelled   = $jluxe_timeline ? $jluxe_timeline['is_cancelled'] : in_array( $jluxe_status, array( 'cancelled', 'failed', 'refunded' ), true );
 $jluxe_step_count     = $jluxe_timeline ? max( 1, (int) ( $jluxe_timeline['step_count'] ?? count( $jluxe_timeline['steps'] ) ) ) : 4;
 $jluxe_progress       = ( $jluxe_timeline && ! $jluxe_is_cancelled && $jluxe_timeline['current_step'] > 0 ) ? round( $jluxe_timeline['current_step'] / $jluxe_step_count * 100 ) : 0;
-$jluxe_status_color   = $jluxe_is_cancelled ? 'text-error' : ( 'completed' === $jluxe_status ? 'text-success' : 'text-primary' );
+$jluxe_status_color   = $jluxe_is_cancelled ? 'text-text-secondary' : ( 'completed' === $jluxe_status ? 'text-success' : 'text-primary' );
 $jluxe_shipping       = function_exists( 'jluxe_build_shipping_data' ) ? jluxe_build_shipping_data( $order ) : array();
 $jluxe_tracking       = function_exists( 'jluxe_get_tracking_info' ) ? jluxe_get_tracking_info( $order ) : array( 'tracking_code' => null, 'shipping_company' => null, 'shipping_note' => null );
-$jluxe_invoice_url    = function_exists( 'jluxe_invoice_customer_url' ) ? jluxe_invoice_customer_url( $order ) : '';
+$jluxe_invoice_url    = function_exists( 'jluxe_invoice_customer_url' ) ? jluxe_invoice_customer_url( $order, 'account' ) : '';
 
 $jluxe_address_parts  = array_filter(
 	array(
@@ -43,7 +43,7 @@ $jluxe_address_parts  = array_filter(
 		</a>
 		<div class="flex items-center gap-2">
 			<?php if ( '' !== $jluxe_invoice_url ) : ?>
-				<a href="<?php echo esc_url( $jluxe_invoice_url ); ?>" target="_blank" rel="noopener noreferrer" class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-3 text-caption font-bold text-primary-foreground transition-colors hover:bg-primary-hover">
+				<a href="<?php echo esc_url( $jluxe_invoice_url ); ?>" target="_blank" rel="noopener noreferrer" class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-caption font-bold text-foreground transition-colors hover:bg-muted">
 					<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h8M9 17h8"/></svg>
 					چاپ فاکتور
 				</a>
@@ -102,7 +102,7 @@ $jluxe_address_parts  = array_filter(
 					<div class="jluxe-order-shipment__tracking-row"><p class="jluxe-order-shipment__tracking-code mt-1 break-all font-mono text-small font-extrabold text-foreground" dir="ltr"><?php echo esc_html( jluxe_convert_digits_to_en( $jluxe_shipping['tracking_code'] ) ); ?></p><button type="button" class="jluxe-copy-tracking" data-copy-tracking="<?php echo esc_attr( jluxe_convert_digits_to_en( $jluxe_shipping['tracking_code'] ) ); ?>" aria-label="کپی کد رهگیری">کپی</button></div>
 				</div>
 				<?php if ( ! empty( $jluxe_shipping['tracking_url'] ) ) : ?>
-					<a href="<?php echo esc_url( $jluxe_shipping['tracking_url'] ); ?>" target="_blank" rel="noopener noreferrer" class="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-button font-bold text-primary-foreground transition-all hover:bg-primary-hover active:scale-[0.98]">
+					<a href="<?php echo esc_url( $jluxe_shipping['tracking_url'] ); ?>" target="_blank" rel="noopener noreferrer" class="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-button font-bold text-surface transition-all hover:opacity-90 active:scale-[0.98]">
 						<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></svg>
 						پیگیری در سایت <?php echo esc_html( $jluxe_shipping['shipping_company'] ?: 'شرکت حمل' ); ?>
 					</a>

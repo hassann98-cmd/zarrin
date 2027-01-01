@@ -58,7 +58,8 @@ function jluxe_rest_wishlist_get( WP_REST_Request $request ) {
 function jluxe_rest_wishlist_update( WP_REST_Request $request ) {
 	$user_id = get_current_user_id();
 	$ids     = jluxe_normalize_wishlist_product_ids( $request->get_param( 'ids' ) );
-	if ( false === update_user_meta( $user_id, JLUXE_WISHLIST_META_KEY, $ids ) ) {
+	if ( false === update_user_meta( $user_id, JLUXE_WISHLIST_META_KEY, $ids ) &&
+		$ids !== jluxe_normalize_wishlist_product_ids( get_user_meta( $user_id, JLUXE_WISHLIST_META_KEY, true ) ) ) {
 		return new WP_Error( 'jluxe_wishlist_storage', 'ذخیرهٔ علاقه‌مندی‌ها انجام نشد؛ دوباره تلاش کنید.', array( 'status' => 503 ) );
 	}
 	$response = new WP_REST_Response( array( 'ids' => $ids ), 200 );
@@ -131,6 +132,7 @@ function jluxe_recent_product_is_in_stock( WC_Product $product ): bool {
 
 /** Normalize WooCommerce-generated price markup for a compact, safe REST text value. */
 function jluxe_recent_price_markup_text( string $price_html ): string {
+	$has_toman_symbol = (bool) preg_match( '/woocommerce-Price-currencySymbol|jluxe-toman|<svg\b/i', $price_html );
 	$text = function_exists( 'wp_strip_all_tags' ) ? wp_strip_all_tags( $price_html ) : strip_tags( $price_html );
 
 	// WooCommerce price filters sometimes double-escape entities (for example, &amp;ndash;).
@@ -180,7 +182,11 @@ function jluxe_recent_price_markup_text( string $price_html ): string {
 	}
 
 	$normalized = preg_replace( '/[\s\p{Z}]+/u', ' ', trim( $text ) );
-	return is_string( $normalized ) ? $normalized : trim( $text );
+	$normalized = is_string( $normalized ) ? $normalized : trim( $text );
+	if ( $has_toman_symbol && ! preg_match( '/تومان|ریال/u', $normalized ) ) {
+		$normalized = rtrim( $normalized ) . ' تومان';
+	}
+	return $normalized;
 }
 
 /** Return WooCommerce's compact plain-text price as a fallback for product types without numeric getters. */

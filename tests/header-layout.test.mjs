@@ -42,6 +42,7 @@ test("R125 header DOM and keyboard order match each breakpoint's visual order", 
   const account = headerIsland.indexOf('"data-jluxe-header-grid": "account"');
   const cart = headerIsland.indexOf('"data-jluxe-header-grid": "cart"');
   assert.ok(desktopSearch >= 0 && desktopSearch < account && account < cart, "desktop order remains logo, search, account, cart");
+  assert.match(headerIsland, /r > 0\s+\? e\.jsx\("span", \{[\s\S]*?bg-primary text-caption font-bold[\s\S]*?: null/);
 });
 
 test("R123 RTL header keeps the accepted order and lets search shrink around fixed controls", () => {
@@ -95,7 +96,7 @@ test("R211 widens the desktop search and modestly enlarges the logo without chan
 });
 
 test("R212 shared desktop containers never grow past 1462px, including product-width utilities", () => {
-  const cap = storefrontStyles.slice(storefrontStyles.indexOf("/* R120/R212: keep desktop page shells fluid"));
+  const cap = storefrontStyles.slice(storefrontStyles.indexOf("/* R120/R212: widen the shared shell on large desktop displays."));
   assert.match(cap, /--jluxe-container-max:\s*1462px/);
   assert.match(cap, /\[class~="max-w-\[1320px\]"\]/);
   assert.match(cap, /max-width:\s*min\(var\(--jluxe-container-max\), 1462px\)/);
@@ -106,7 +107,7 @@ test("R212 shared desktop containers never grow past 1462px, including product-w
 test("desktop header content stays aligned to the storefront shell rather than stretching full bleed", () => {
   assert.match(
     storefrontStyles,
-    /@media \(min-width: 768px\)\s*\{\s*\/\* Keep header content aligned to the 1320px storefront shell; the bar background remains full-bleed\. \*\/\s*#masthead \.jluxe-header-row,\s*#masthead > \.hidden > nav\s*\{\s*box-sizing: border-box;\s*width: 100%;\s*max-width: min\(1320px, 100%\);/,
+    /@media \(min-width: 768px\)\s*\{\s*\/\* Keep header content aligned to the 1320px storefront shell; the bar background remains full-bleed\. \*\/\s*#masthead \.jluxe-header-row,\s*#masthead > \.hidden > nav\s*\{\s*box-sizing: border-box;\s*width: 100%;\s*max-width: min\(var\(--jluxe-container-max, 1320px\), 100%\);/,
   );
   assert.match(headerTemplate, /mx-auto grid h-\[72px\] max-w-\[1320px\]/);
   assert.match(headerTemplate, /<nav class="mx-auto flex h-16 max-w-\[1320px\]/);
@@ -127,7 +128,7 @@ test("R126 header controls stay aligned and mobile flex has no gaps when optiona
   assert.doesNotMatch(headerIsland, /document\.addEventListener\("scroll"/);
   assert.match(headerTemplate, /data-jluxe-island="header-mobile-search" data-jluxe-header-grid="search"/);
   assert.doesNotMatch(headerTemplate, /jluxe-header-spacer|fixed inset-x-0/);
-  assert.match(settingsDefaults, /'search_placeholder'\s*=>\s*'جستجو در فروشگاه'/);
+  assert.match(settingsDefaults, /'search_placeholder'\s*=>\s*'دنبال چی می‌گردی؟'/);
   assert.match(settingsAdmin, /name="header\[search_placeholder\]"/);
   assert.match(settingsSanitize, /sanitize_text_field\( \(string\) \$posted\['search_placeholder'\] \)/);
   assert.match(headerTemplate, /get_mobile_logo_image_data/);

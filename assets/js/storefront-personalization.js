@@ -87,7 +87,7 @@
 		if (typeof window.fetch !== "function" || !settings.sessionUrl) { return Promise.reject(new Error("No private session endpoint")); }
 		var body = new FormData();
 		body.set("action", "jluxe_session");
-		return window.fetch(settings.sessionUrl, { method: "POST", body: body, credentials: "same-origin", cache: "no-store" })
+		return window.fetch(settings.sessionUrl, { method: "POST", body: body, credentials: "same-origin", cache: "no-store", referrerPolicy: "same-origin" })
 			.then(function (response) { return response.json(); })
 			.then(function (payload) {
 				if (!payload || !payload.success || !payload.data) { throw new Error("Private session unavailable"); }
@@ -617,7 +617,7 @@
 			return;
 		}
 
-		var options = { method: "GET", credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } };
+		var options = { method: "GET", credentials: "same-origin", cache: "no-store", referrerPolicy: "same-origin", headers: { Accept: "application/json" } };
 		var Controller = window.AbortController;
 		if (typeof Controller === "function") {
 			state.controller = new Controller();
@@ -797,7 +797,7 @@
 		var opener = dialog && dialog._jluxeStockAlertOpener;
 		if (submit) { submit.disabled = true; }
 		if (status) { status.textContent = "در حال ثبت درخواست…"; status.setAttribute("role", "status"); }
-		window.fetch(ajaxUrl, { method: "POST", body: new FormData(form), credentials: "same-origin", cache: "no-store" })
+		window.fetch(ajaxUrl, { method: "POST", body: new FormData(form), credentials: "same-origin", cache: "no-store", referrerPolicy: "same-origin" })
 			.then(function (response) { return response.json(); })
 			.then(function (payload) {
 				if (!payload || !payload.success) {

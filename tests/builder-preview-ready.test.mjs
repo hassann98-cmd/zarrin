@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {JSDOM} from 'jsdom';
 const source=fs.readFileSync(new URL('../assets/js/builder-preview.js',import.meta.url),'utf8');
 function boot(t,html='<body></body>'){
- const dom=new JSDOM('<html><head></head>'+html+'</html>',{runScripts:'outside-only',url:'https://shop.test/?preview=1'});t.after(()=>dom.window.close());
+ const dom=new JSDOM('<html><head></head>'+html+'</html>',{runScripts:'outside-only',url:'https://shop.test/?preview=1',referrer:'https://shop.test/wp-admin/admin.php'});t.after(()=>dom.window.close());
  const w=dom.window,messages=[],parent={postMessage:(message,origin)=>messages.push({message,origin})};
  Object.defineProperty(w,'parent',{value:parent});w.jluxeBuilderPreview={parentOrigin:'https://shop.test'};w.eval(source);
  return {dom,w,parent,messages};
@@ -73,6 +73,30 @@ test('button live patches preserve the inline SVG icon and rgba overlays become 
  const image=w.document.querySelector('[data-jvb-node="image-1"]');
  w.dispatchEvent(new w.MessageEvent('message',{source:parent,origin:'https://shop.test',data:{source:'jluxe-builder-editor',type:'patch-node',node:{id:'image-1',type:'image',design_enabled:true,design:{background_type:'image',background_image:'https://shop.test/image.jpg',overlay_color:'rgba(12,34,56,0.5)',overlay_opacity:40}}}}));
  assert.match(image.querySelector('section').style.backgroundImage,/rgba\(12,34,56,0\.2\)/);
+});
+
+test('hero slide text, button colors, and independent desktop/mobile positions patch live without iframe reload',t=>{
+ const {w,parent}=boot(t,'<body><div data-jvb-node="hero-1" data-jvb-type="hero"><section><div data-jluxe-hero-slide data-jvb-hero-index="0"><a class="jluxe-hero__card"><span data-jvb-hero-overlay></span><div data-jvb-hero-content data-x-desktop="start" data-y-desktop="center"><span data-jvb-hero-title>Old title</span><span data-jvb-hero-subtitle>Old subtitle</span><span data-jvb-hero-button>Old button</span></div></a></div></section></div></body>');
+ const send=node=>w.dispatchEvent(new w.MessageEvent('message',{source:parent,origin:'https://shop.test',data:{source:'jluxe-builder-editor',type:'patch-node',node}}));
+ const hero={id:'hero-1',type:'hero',items:[{title:'New title',subtitle:'New subtitle',button:'Explore',button_color:'#123456',button_text_color:'#abcdef',content_position:'start',content_x_desktop:'end',content_y_desktop:'bottom',offset_x_desktop:12,offset_y_desktop:8,content_x_mobile:'center',content_y_mobile:'top',offset_x_mobile:5,offset_y_mobile:7,button_align:'center',overlay_opacity:45}]};
+ send(hero);
+ const slide=w.document.querySelector('[data-jluxe-hero-slide]'),content=slide.querySelector('[data-jvb-hero-content]'),button=slide.querySelector('[data-jvb-hero-button]');
+ assert.equal(slide.querySelector('[data-jvb-hero-title]').textContent,'New title');assert.equal(slide.querySelector('[data-jvb-hero-subtitle]').textContent,'New subtitle');assert.equal(button.textContent,'Explore');
+ assert.equal(content.dataset.xDesktop,'end');assert.equal(content.dataset.yDesktop,'bottom');assert.equal(content.dataset.xMobile,'center');assert.equal(content.dataset.yMobile,'top');assert.equal(content.dataset.buttonAlign,'center');
+ assert.equal(content.style.getPropertyValue('--jhb-offset-x-desktop'),'12%');assert.equal(content.style.getPropertyValue('--jhb-offset-y-mobile'),'7%');assert.equal(slide.querySelector('[data-jvb-hero-overlay]').style.getPropertyValue('--jhb-overlay-opacity'),'0.45');
+ assert.equal(button.style.backgroundColor,'rgb(18, 52, 86)');assert.equal(button.style.color,'rgb(171, 205, 239)');
+ send({...hero,items:[{...hero.items[0],title:'',subtitle:'',button:'Only button'}]});
+ assert.equal(content.querySelector('[data-jvb-hero-title]'),null);assert.equal(content.querySelector('[data-jvb-hero-subtitle]'),null);assert.equal(content.querySelector('[data-jvb-hero-button]').textContent,'Only button');
+ send({...hero,items:[{...hero.items[0],title:'',subtitle:'',button:''}]});
+ assert.equal(slide.querySelector('[data-jvb-hero-content]'),null);assert.equal(slide.querySelector('[data-jvb-hero-overlay]'),null);
+});
+
+test('announcement bar color live patch injects shared styles without requiring a footer edit',t=>{
+ const {w,parent}=boot(t,'<body><div id="jluxe-announcement-bar"></div></body>');
+ const bar=w.document.getElementById('jluxe-announcement-bar');
+ w.dispatchEvent(new w.MessageEvent('message',{source:parent,origin:'https://shop.test',data:{source:'jluxe-builder-editor',type:'patch-chrome',section:'announcement_bar',key:'background_color',value:'#123456'}}));
+ assert.equal(bar.style.getPropertyValue('--jvb-announcement-bg'),'#123456');assert.equal(bar.dataset.jvbChromePatch,'true');
+ const patchStyle=w.document.querySelector('[data-jvb-chrome-patch-style]');assert.ok(patchStyle);assert.match(patchStyle.textContent,/#jluxe-announcement-bar\[data-jvb-chrome-patch\]/);
 });
 
 test('drop indicator and drop message distinguish before, after, and inside container placement',t=>{

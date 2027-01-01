@@ -164,7 +164,16 @@ add_action( 'save_post_jluxe_question', 'jluxe_qa_save_meta_box' );
  * در سایت نمایش داده نمی‌شود.
  */
 function jluxe_qa_handle_submit(): void {
-	check_ajax_referer( 'jluxe_qa_submit', 'jluxe_qa_nonce' );
+	if ( 'POST' !== strtoupper( (string) ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) {
+		wp_send_json_error( array( 'message' => 'روش درخواست پشتیبانی نمی‌شود.' ), 405 );
+	}
+	$nonce = isset( $_POST['jluxe_qa_nonce'] ) && is_string( $_POST['jluxe_qa_nonce'] )
+		? sanitize_text_field( wp_unslash( $_POST['jluxe_qa_nonce'] ) )
+		: '';
+	$nonce_valid = '' !== $nonce && wp_verify_nonce( $nonce, 'jluxe_qa_submit' );
+	if ( ! jluxe_security_request_is_same_origin() && ! $nonce_valid ) {
+		wp_send_json_error( array( 'message' => 'درخواست از مبدأ معتبر ارسال نشده است.' ), 403 );
+	}
 
 	if ( ! jluxe_security_rate_limit( 'qa_ip', jluxe_theme_get_client_ip(), 5, 10 * MINUTE_IN_SECONDS ) ) {
 		wp_send_json_error( array( 'message' => 'تعداد درخواست‌ها زیاد است؛ چند دقیقه دیگر دوباره تلاش کنید.' ), 429 );
@@ -263,7 +272,7 @@ function jluxe_render_qa_section( array $args = array() ): void {
 	<?php if ( 'cp3' === $variant ) : ?>
 		<section id="qa" class="cp3-sec cp3-qa" data-cp3-section="پرسش‌وپاسخ">
 			<div class="cp3-sechead">
-				<span class="cp3-num" dir="ltr"><?php echo esc_html( (string) $section_number ); ?></span>
+				<span class="cp3-num" dir="rtl"><?php echo esc_html( jluxe_fa_digits( (string) $section_number ) ); ?></span>
 				<h2><?php esc_html_e( 'پرسش و پاسخ', 'jluxe' ); ?></h2>
 				<span class="line" aria-hidden="true"></span>
 			</div>
@@ -279,7 +288,6 @@ function jluxe_render_qa_section( array $args = array() ): void {
 				<details class="cp3-faq-item cp3-qa-ask">
 					<summary class="cp3-qa-summary"><span class="q"><?php esc_html_e( 'پرسشی درباره این کالا دارید؟', 'jluxe' ); ?> <span class="text-small text-text-muted"><?php esc_html_e( 'ثبت پرسش جدید', 'jluxe' ); ?></span></span><span class="qa-ic" aria-hidden="true">⌄</span></summary>
 				<form class="jluxe-qa-form cp3-qa-form" data-jluxe-qa-form>
-					<?php wp_nonce_field( 'jluxe_qa_submit', 'jluxe_qa_nonce' ); ?>
 					<input type="text" name="jluxe_qa_company" value="" tabindex="-1" aria-hidden="true" autocomplete="off" style="display:none" />
 					<input type="hidden" name="product_id" value="<?php echo esc_attr( (string) $product_id ); ?>" />
 

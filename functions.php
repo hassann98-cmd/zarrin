@@ -582,7 +582,7 @@ function jluxe_enqueue_img_skeleton(): void {
 		JLUXE_THEME_URI . '/assets/js/img-skeleton.js',
 		array(),
 		file_exists( $path ) ? (string) filemtime( $path ) : null,
-		true // فوتر عمداً — حالتِ «شیمر» پیش‌فرضِ خودِ CSS (img:not(.jluxe-img-loaded)) بدونِ نیاز به هیچ کلاسی از JS از همون اول برقراره؛ کارِ این اسکریپت فقط حذفِ شیمر بعدِ لودِ واقعیه، پس نیازی به بلاک‌کردنِ رندرِ صفحه در <head> نیست.
+		array( 'in_footer' => true, 'strategy' => 'defer' ) // فوتر عمداً — حالتِ «شیمر» پیش‌فرضِ خودِ CSS (img:not(.jluxe-img-loaded)) بدونِ نیاز به هیچ کلاسی از JS از همون اول برقراره؛ کارِ این اسکریپت فقط حذفِ شیمر بعدِ لودِ واقعیه، پس نیازی به بلاک‌کردنِ رندرِ صفحه در <head> نیست.
 	);
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_img_skeleton' );
@@ -633,18 +633,30 @@ add_filter( 'script_loader_tag', 'jluxe_module_script_attrs', 10, 2 );
 
 /** Keep only the purchase-critical script chain out of optimizer delay/combine rewrites. */
 function jluxe_protect_purchase_script_optimization( $tag, $handle ) {
-	$purchase_handles = array( 'jluxe-woocommerce', 'jluxe-woocommerce-product', 'jluxe-woocommerce-cart-checkout', 'jluxe-pending-order-recovery', 'jluxe-pending-order-notice', 'wc-add-to-cart', 'wc-add-to-cart-variation', 'wc-cart' );
-	if ( ! in_array( $handle, $purchase_handles, true ) || false !== strpos( $tag, 'data-no-optimize' ) ) {
+	$purchase_handles = array( 'jluxe-main', 'jluxe-woocommerce', 'jluxe-woocommerce-product', 'jluxe-woocommerce-cart-checkout', 'jluxe-pending-order-recovery', 'jluxe-pending-order-notice', 'wc-add-to-cart', 'wc-add-to-cart-variation', 'wc-cart', 'jquery-core', 'underscore', 'wp-util' );
+	if ( ! in_array( $handle, $purchase_handles, true ) ) {
 		return $tag;
 	}
-	return preg_replace( '/<script\\b/i', '<script data-no-optimize="1"', $tag, 1 );
+	if ( false === strpos( $tag, 'data-no-optimize="1"' ) || false === strpos( $tag, 'data-litespeed-no-optimize="1"' ) ) {
+		$tag = preg_replace_callback(
+			'/<script\b[^>]*>/i',
+			static function ( array $match ): string {
+				$opening = preg_replace( '/\s+data-(?:litespeed-)?no-optimize=(?:"[^"]*"|\'[^\']*\')/i', '', $match[0] );
+				return preg_replace( '/<script\b/i', '<script data-no-optimize="1" data-litespeed-no-optimize="1"', (string) $opening, 1 );
+			},
+			$tag,
+			1
+		);
+	}
+	return $tag;
 }
 add_filter( 'script_loader_tag', 'jluxe_protect_purchase_script_optimization', 20, 2 );
 
 /** Mark only localized settings inline blocks; leave inline behavior scripts optimizable. */
 function jluxe_protect_inline_public_settings( array $attributes, string $data ): array {
-	if ( preg_match( '/\\b(?:JLuxeThemeSettings|jluxeWcSettings)\\b/', $data ) ) {
+	if ( preg_match( '/\b(?:JLuxeThemeSettings|jluxeWcSettings|wc_add_to_cart_variation_params|_wpUtilSettings)\b/', $data ) ) {
 		$attributes['data-no-optimize'] = '1';
+		$attributes['data-litespeed-no-optimize'] = '1';
 	}
 	return $attributes;
 }
@@ -741,6 +753,10 @@ function jluxe_defer_woocommerce_styles( $tag, $handle ) {
 		'woocommerce-layout-rtl',
 		'woocommerce-smallscreen-rtl',
 		'wc-blocks-style-rtl',
+		'jluxe-page-motion',
+		'jluxe-pending-order-notice',
+		'jluxe-ai-assistant-enhance',
+		'rank-math',
 	);
 	if ( ! in_array( $handle, $deferred_handles, true ) ) {
 		return $tag;
@@ -934,10 +950,55 @@ function jluxe_enqueue_storefront_utils(): void {
 }
 add_action( 'wp_enqueue_scripts', 'jluxe_enqueue_storefront_utils', 5 );
 
+/** Decide whether optional editor content is safe to append to an info page. */
+function jluxe_should_render_info_page_editor_content( $page, array $settings ): bool {
+	if ( ! $page instanceof WP_Post || '' === trim( wp_strip_all_tags( (string) $page->post_content ) ) ) { return false; }
+	$guide_sources = array(
+		'shopping-guide' => array( 'guide_pages', 'shopping_guide' ),
+		'payment-guide' => array( 'guide_pages', 'payment_guide' ),
+		'shipping-and-order-tracking' => array( 'guide_pages', 'shipping_tracking' ),
+		'returns-and-exchanges' => array( 'guide_pages', 'returns_exchanges' ),
+		'faq' => array( 'faq', 'items' ),
+		'jluxe-help-center' => array( 'guide_pages', 'track_order' ),
+		'about-us' => array( 'info_pages', 'about' ),
+		'contact-us' => array( 'info_pages', 'contact' ),
+	);
+	$slug = sanitize_title( (string) ( $page->post_name ?? '' ) );
+	$template_sources = array(
+		'page-shopping-guide.php' => 'shopping-guide', 'page-payment-guide.php' => 'payment-guide',
+		'page-shipping-and-order-tracking.php' => 'shipping-and-order-tracking', 'page-returns-and-exchanges.php' => 'returns-and-exchanges',
+		'page-faq.php' => 'faq', 'page-jluxe-help-center.php' => 'jluxe-help-center', 'page-about-us.php' => 'about-us', 'page-contact-us.php' => 'contact-us',
+	);
+	if ( function_exists( 'get_page_template_slug' ) ) {
+		$template = basename( (string) get_page_template_slug( $page ) );
+		if ( isset( $template_sources[ $template ] ) ) { $slug = $template_sources[ $template ]; }
+	}
+	if ( ! isset( $guide_sources[ $slug ] ) ) { return true; }
+	if ( empty( $settings['guide_pages']['show_editor_content'] ) ) { return false; }
+	list( $section, $key ) = $guide_sources[ $slug ];
+	$source = $settings[ $section ][ $key ] ?? array();
+	$flatten = static function ( $value ) use ( &$flatten ): array {
+		if ( is_array( $value ) ) { $parts = array(); foreach ( $value as $child ) { $parts = array_merge( $parts, $flatten( $child ) ); } return $parts; }
+		return is_string( $value ) || is_numeric( $value ) ? array( wp_strip_all_tags( (string) $value ) ) : array();
+	};
+	$normalize = static function ( string $value ): string {
+		$value = html_entity_decode( $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$value = strtolower( $value );
+		$value = strtr( $value, array( 'ي' => 'ی', 'ى' => 'ی', 'ك' => 'ک', 'ؤ' => 'و', 'ئ' => 'ی' ) );
+		return preg_replace( '/[\s\p{P}\p{S}\p{Z}]+/u', '', $value ) ?? '';
+	};
+	$post_text = $normalize( wp_strip_all_tags( (string) $page->post_content ) );
+	if ( '' === $post_text ) { return false; }
+	$source_text = $normalize( implode( ' ', $flatten( $source ) ) );
+	if ( '' === $source_text ) { return true; }
+	return ! ( $post_text === $source_text || false !== strpos( $source_text, $post_text ) || false !== strpos( $post_text, $source_text ) );
+}
+
 /** Print optional editor-authored copy beneath custom informational templates. */
 function jluxe_render_info_page_editor_content(): void {
 	global $post;
-	if ( ! $post instanceof WP_Post || '' === trim( wp_strip_all_tags( (string) $post->post_content ) ) ) { return; }
+	if ( ! $post instanceof WP_Post || ! function_exists( 'jluxe_should_render_info_page_editor_content' ) ) { return; }
+	if ( ! jluxe_should_render_info_page_editor_content( $post, jluxe_get_theme_settings() ) ) { return; }
 	$content = apply_filters( 'the_content', (string) $post->post_content );
 	echo '<section class="jluxe-info-page-editor-content mx-auto my-8 w-full max-w-[1000px] px-4" aria-label="محتوای تکمیلی صفحه"><div class="jluxe-panel rounded-2xl border border-border bg-surface p-5 md:p-8">' . $content . '</div></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 }

@@ -566,6 +566,11 @@ function jluxe_render_header_page(): void {
 			<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
 
 			<h2>رفتار هدر</h2>
+			<?php if ( function_exists( 'jluxe_hb_field_color_alpha' ) ) : ?>
+				<fieldset><legend>رنگ‌های اختصاصی هدر (اختیاری)</legend><p class="description">خالی‌گذاشتن هر گزینه، رنگ فعلی پوسته را حفظ می‌کند.</p>
+					<?php foreach ( array( 'background_color' => 'پس‌زمینهٔ ردیف هدر', 'text_color' => 'متن و آیکون‌های هدر', 'nav_background_color' => 'پس‌زمینهٔ ناوبری', 'nav_text_color' => 'متن ناوبری', 'nav_hover_color' => 'رنگ تأکید ناوبری' ) as $jluxe_color_key => $jluxe_color_label ) { jluxe_hb_field_color_alpha( 'header', $jluxe_color_key, $jluxe_color_label, (string) ( $settings['header'][ $jluxe_color_key ] ?? '' ) ); } ?>
+				</fieldset>
+			<?php endif; ?>
 			<table class="form-table" role="presentation">
 				<tr>
 					<th scope="row"><label for="jluxe-header-variant">طرح هدر</label></th>
@@ -2164,6 +2169,7 @@ function jluxe_render_cart_checkout_page(): void {
 			<h2>تسویه‌حساب</h2>
 			<table class="form-table" role="presentation">
 				<?php jluxe_render_cart_checkout_toggle_row( $cart, 'show_stepper', 'نوار مراحل خرید' ); ?>
+				<tr><th scope="row">نمایش خلاصه سفارش</th><td><input type="hidden" name="cart_checkout[checkout_show_summary_on_shipping]" value="0" /><label><input type="checkbox" name="cart_checkout[checkout_show_summary_on_shipping]" value="1" <?php checked( ! empty( $cart['checkout_show_summary_on_shipping'] ) ); ?> /> نمایش کارت خلاصه سفارش در مرحلهٔ روش ارسال</label><p class="description">برای زمانی که هزینهٔ ارسال آنلاین در مرحلهٔ ارسال محاسبه می‌شود؛ در حالت غیرفعال، صفحهٔ ارسال خلوت‌تر است و مبلغ قابل پرداخت در نوار پایین دیده می‌شود.</p></td></tr>
 				<tr>
 					<th scope="row">سازگاری افزونه‌های مینی‌سبد</th>
 					<td>
@@ -2816,9 +2822,27 @@ function jluxe_render_guide_pages_page(): void {
 			<p><strong>{site_name}</strong> در عنوان و متن‌ها با نام سایت جایگزین می‌شود.</p>
 		</div>
 
+		<?php
+		$guide_page_slugs = array( 'shopping-guide', 'payment-guide', 'shipping-and-order-tracking', 'returns-and-exchanges', 'faq', 'jluxe-help-center', 'about-us', 'contact-us' );
+		$editor_content_pages = function_exists( 'get_pages' ) ? get_pages( array( 'post_status' => array( 'publish', 'draft', 'private' ), 'number' => 500 ) ) : array();
+		$pages_with_editor_content = array();
+		$guide_page_templates = array( 'page-shopping-guide.php', 'page-payment-guide.php', 'page-shipping-and-order-tracking.php', 'page-returns-and-exchanges.php', 'page-faq.php', 'page-jluxe-help-center.php', 'page-about-us.php', 'page-contact-us.php' );
+		foreach ( $editor_content_pages as $editor_page ) {
+			if ( ! $editor_page instanceof WP_Post || '' === trim( wp_strip_all_tags( (string) $editor_page->post_content ) ) ) { continue; }
+			$editor_template = function_exists( 'get_page_template_slug' ) ? basename( (string) get_page_template_slug( $editor_page ) ) : '';
+			if ( ! in_array( (string) $editor_page->post_name, $guide_page_slugs, true ) && ! in_array( $editor_template, $guide_page_templates, true ) ) { continue; }
+			$pages_with_editor_content[] = $editor_page;
+		}
+		?>
+		<?php if ( $pages_with_editor_content ) : ?>
+		<div class="notice notice-warning inline" role="status"><p><strong>توجه: محتوای اصلی این صفحه‌ها در تنظیمات «صفحات راهنما» مدیریت می‌شود.</strong> محتوای ویرایشگر برگه در این قالب‌ها به‌صورت پیش‌فرض نمایش داده نمی‌شود؛ متن‌های موجود حذف یا تغییر داده نشده‌اند. در صورت نیاز، نمایش محتوای غیرتکراری را از گزینهٔ پایین فعال کنید.</p><ul>
+			<?php foreach ( $pages_with_editor_content as $editor_page ) : ?><li><a href="<?php echo esc_url( (string) get_edit_post_link( $editor_page->ID ) ); ?>"><?php echo esc_html( get_the_title( $editor_page ) ); ?></a> — محتوای ویرایشگر اصلی دارد.</li><?php endforeach; ?>
+		</ul></div>
+		<?php endif; ?>
 		<form method="post" class="jluxe-guide-editor-form">
 			<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
 			<input type="hidden" name="_jluxe_guide_editor" value="1" />
+			<p><label><input type="checkbox" name="guide_pages[show_editor_content]" value="1" <?php checked( ! empty( $settings['guide_pages']['show_editor_content'] ) ); ?> /> نمایش متن ویرایشگر اصلی برگه در پایین قالب (محتوای تکراری همچنان پنهان می‌ماند)</label></p>
 
 			<details class="jluxe-hb-section-details" id="jluxe-sec-guide-intro" open>
 				<summary class="jluxe-hb-section-head"><span class="dashicons dashicons-welcome-learn-more"></span><strong class="jluxe-hb-type-label">محتوای اصلی صفحه</strong><span class="dashicons dashicons-arrow-down-alt2 jluxe-hb-chevron"></span></summary>
@@ -3242,6 +3266,7 @@ function jluxe_render_advanced_page(): void {
 
 				<form method="post">
 					<?php wp_nonce_field( 'jluxe_save_settings', 'jluxe_settings_nonce' ); ?>
+					<input type="hidden" name="performance[_submitted]" value="1" />
 					<h3>تنظیمات</h3>
 					<table class="form-table" role="presentation">
 						<tr><th scope="row">نرمی جابه‌جایی صفحات</th><td><label><input type="checkbox" name="performance[page_transitions]" value="1" <?php checked( $perf['page_transitions'] ?? true ); ?> /> انتقال محوشوندهٔ کوتاه و نشانگر گرافیکی فوری هنگام لمس لینک، در موبایل و دسکتاپ</label><p class="description">بدون تغییر HTML و مسیریابی وردپرس؛ کاهش حرکت مرورگر رعایت می‌شود. سبد، پرداخت و حساب مستثنا هستند.</p></td></tr>

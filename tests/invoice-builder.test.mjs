@@ -148,9 +148,9 @@ test("automatic invoice printing waits for the document load event", async () =>
 test("invoice print mode forces legible black ink and fits every A5 product column", async () => {
   const invoice = await read("inc/invoice.php");
   assert.match(invoice, /body,body \*\{color:#000!important/);
-  assert.match(invoice, /products-table\{width:100%!important;max-width:100%!important;table-layout:fixed!important\}/);
+  assert.match(invoice, /products-table\{display:table!important;width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important/);
   assert.match(invoice, /\.invoice-a5 \.products-table td:nth-child\(7\)\{width:17%!important\}/);
-  assert.match(invoice, /\.invoice-a5 \.price-cell\{white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-all!important\}/);
+  assert.match(invoice, /\.invoice-a5 \.products-table th,.invoice-a5 \.products-table td\{padding:1\.2mm \.6mm!important;white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important\}/);
   assert.match(invoice, /@page\{size:<\?php echo esc_html\( \$letter \); \?> portrait;margin:5mm\}/);
 });
 
@@ -180,7 +180,7 @@ test("invoice builder styles stay scoped to its page and include a responsive sa
 test("customer order invoice action is conditional on the owner-bound URL helper", async () => {
   const template = await read("woocommerce/myaccount/view-order.php");
   const invoice = await read("inc/invoice.php");
-  assert.match(template, /jluxe_invoice_customer_url\( \$order \)/);
+  assert.match(template, /jluxe_invoice_customer_url\( \$order, 'account' \)/);
   assert.match(template, /if \( '' !== \$jluxe_invoice_url \)/);
   assert.match(template, /target="_blank" rel="noopener noreferrer"/);
   assert.match(invoice, /add_action\( 'admin_post_jluxe_print_invoice'/);

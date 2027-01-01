@@ -12,7 +12,7 @@ const productCss = read('src/styles/route-product.css');
 test('R174 CP3 Q&A receives its own section variant and the correct dynamic section number in both product layouts', () => {
   for (const source of [reference, classic]) {
     assert.match(source, /jluxe_render_qa_section\( array\( 'variant' => 'cp3', 'section_number' => \$cp3_has_specs \? 4 : 3 \) \)/);
-    assert.match(source, /<span class="cp3-num" dir="ltr"><\?php echo \$cp3_has_specs \? '3' : '2'; \?><\/span>\s*<h2>دیدگاه‌ها<\/h2>/);
+    assert.match(source, /<span class="cp3-num" dir="rtl"><\?php echo esc_html\( jluxe_fa_digits\( \$cp3_has_specs \? '3' : '2' \) \); \?><\/span>\s*<h2>دیدگاه‌ها<\/h2>/);
   }
   assert.match(qa, /function jluxe_render_qa_section\( array \$args = array\(\) \): void/);
   assert.match(qa, /static \$rendered = false/);
@@ -57,4 +57,18 @@ test('R174 activating or observing a CP3 section scrolls only the tab strip hori
     assert.match(setActive, /getBoundingClientRect\(\)/);
   }
   assert.match(productCss, /body\.single-product:not\(\.jluxe-design-neumorphism\) \.jluxe-product-reference \.cp3-tab\.is-active[\s\S]*?border: 1px solid hsl\(var\(--foreground\)\) !important/);
+});
+
+test('R174 FAQ panels have purge-resistant open/closed grid tracks and reduced-motion support in source and built CSS', () => {
+  assert.match(productCss, /\.jluxe-product-faq-list \.jluxe-faq-panel\s*\{[^}]*display:\s*grid;[^}]*grid-template-rows:\s*0fr;[^}]*transition:\s*grid-template-rows 0\.3s ease-out;/s);
+  assert.match(productCss, /\.jluxe-product-faq-list \.jluxe-faq-panel\[aria-hidden="false"\],[\s\S]*?\.jluxe-product-faq-list \.jluxe-faq-panel\.grid-rows-\\\[1fr\\\]\s*\{[^}]*grid-template-rows:\s*1fr;/);
+  assert.match(productCss, /\.jluxe-product-faq-list \.jluxe-faq-panel > div\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;/s);
+  assert.match(productCss, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.jluxe-product-faq-list \.jluxe-faq-panel \{ transition: none; \}/);
+
+  const manifest = JSON.parse(read('assets/compiled/manifest.json'));
+  const entry = manifest['src/styles/route-product.css'];
+  assert.ok(entry?.file, 'the product-route stylesheet has a Vite manifest entry');
+  const compiled = read(`assets/compiled/${entry.file}`);
+  assert.match(compiled, /grid-template-rows:1fr/);
+  assert.match(compiled, /aria-hidden=false/);
 });

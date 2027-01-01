@@ -28,7 +28,7 @@ const DEFAULT_ITEMS = [
   { id: "support", label: "پشتیبانی", icon: "headphones", action: "assistant", enabled: true },
   { id: "categories", label: "دسته‌ها", icon: "menu", action: "categories", enabled: true },
   { id: "home", label: "خانه", icon: "home", action: "home", enabled: true },
-  { id: "account", label: "اکانت", icon: "user", action: "account", enabled: true },
+  { id: "account", label: "حساب", icon: "user", action: "account", enabled: true },
   { id: "cart", label: "سبد خرید", icon: "cart", action: "cart", enabled: true },
 ];
 function isActiveRoute(currentHref, targetHref, itemId) {

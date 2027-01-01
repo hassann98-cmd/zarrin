@@ -128,3 +128,6 @@ html.jluxe-lite .jluxe-auth-screen > .jluxe-auth-card { animation: none; }
   .jluxe-auth-screen { padding: 0.75rem; }
   .jluxe-auth-card { padding: 1.35rem 1.15rem; border-radius: 22px; }
 }
+
+/* Phone numbers are written in LTR order and centered for a clearer OTP flow. */
+.jluxe-auth-card input#jluxe-auth-phone { direction: ltr; text-align: center; }

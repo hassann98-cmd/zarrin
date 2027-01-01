@@ -11,6 +11,19 @@ import {
 
 const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
 
+function stubWooVariationEngine(window) {
+  const jquery = function () {
+    return {
+      on() { return this; },
+      wc_variation_form() { return this; },
+    };
+  };
+  jquery.fn = { wc_variation_form() {} };
+  window.jQuery = jquery;
+  window.jluxeBindPriceBox = () => {};
+  window.jluxeBindQtyAvailability = () => {};
+}
+
 test("suggested-product modal retains selections, retries only failed adds, and exposes API errors in the dialog", async (t) => {
   const dom = new JSDOM(
     `<!doctype html><html><body>
@@ -341,6 +354,7 @@ test("R345 the variable-product picker returns to suggestions without restoring 
   const pickerStart = source.indexOf("(function () {", pickerMarker);
   const pickerEnd = source.indexOf("\n})();\n\n/**", pickerStart);
   assert.ok(pickerStart > pickerMarker && pickerEnd > pickerStart);
+  stubWooVariationEngine(window);
   window.eval(source.slice(pickerStart, pickerEnd + "\n})();".length));
 
   const modal = window.document.querySelector("[data-jluxe-suggested-modal]");
@@ -440,6 +454,7 @@ test("variable recommendations preserve and retry pending sheet choices after a 
   const pickerStart = source.indexOf("(function () {", pickerMarker);
   const pickerEnd = source.indexOf("\n})();\n\n/* @jluxe-bundle:product:start */\n/**\n * توضیحاتِ کوتاهِ محصول", pickerStart);
   assert.ok(pickerStart > pickerMarker && pickerEnd > pickerStart, "the quick-variation handler is isolated from unrelated product handlers");
+  stubWooVariationEngine(window);
   window.eval(source.slice(pickerStart, pickerEnd + "\n})();".length));
 
   let modal = window.document.querySelector("[data-jluxe-suggested-modal]");
@@ -602,6 +617,7 @@ test("the variation picker keeps an uncertain add visible and blocks in-flight d
   const pickerStart = source.indexOf("(function () {", pickerMarker);
   const pickerEnd = source.indexOf("\n})();\n\n/* @jluxe-bundle:product:start */\n/**\n * توضیحاتِ کوتاهِ محصول", pickerStart);
   assert.ok(pickerStart > pickerMarker && pickerEnd > pickerStart);
+  stubWooVariationEngine(window);
   window.eval(source.slice(pickerStart, pickerEnd + "\n})();".length));
 
   const modal = window.document.querySelector("[data-jluxe-suggested-modal]");

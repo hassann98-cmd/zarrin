@@ -196,6 +196,7 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 	if ( null === $products ) {
 		$products = jluxe_get_products_in_query_order( $args );
 	}
+	if ( function_exists( 'jluxe_prime_variable_products_stock_map' ) ) { jluxe_prime_variable_products_stock_map( (array) $products ); }
 	$products = array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) );
 	$products = array_slice( $products, 0, $count );
 	if ( empty( $products ) ) {
@@ -229,7 +230,7 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 	$cols_m = max( 1, $cols_m );
 	?>
 	<section class="jluxe-home-section mx-auto max-w-[1320px] px-3 md:px-4 py-6">
-		<div class="<?php echo $highlight ? 'rounded-2xl p-3 sm:p-4' : ''; ?>" <?php echo $highlight ? 'style="background:linear-gradient(hsl(var(--primary)) 0%, hsl(var(--primary-hover)) 45%, hsl(var(--primary-active)) 100%)"' : ''; ?>>
+		<div class="jluxe-home-product-band<?php echo $highlight ? ' jluxe-home-product-band--highlight rounded-2xl p-3 sm:p-4' : ''; ?>">
 			<?php jluxe_render_homepage_section_header( (string) ( $section['title'] ?? '' ), $grid_view_all, (string) ( $section['title'] ?? 'محصولات' ), (string) ( $section['subtitle'] ?? '' ), $highlight ); ?>
 
 			<?php if ( $is_carousel ) : ?>
@@ -237,15 +238,13 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 					<ul data-jluxe-scroller<?php echo jluxe_carousel_autoscroll_attr(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> class="jluxe-scroll-x jluxe-hide-scrollbar m-0 flex list-none gap-4 overflow-x-auto p-0 scroll-smooth pb-2" aria-label="<?php echo esc_attr( $section['title'] ?: 'محصولات' ); ?>">
 						<?php
 						jluxe_with_product_card_image_sizes(
-							'(max-width: 639px) 126px, (max-width: 1023px) 156px, 266px',
+							'(max-width: 639px) 144px, (max-width: 1023px) 246px, 300px',
 							static function () use ( $products ): void {
 								/*
-								 * lg (دسکتاپ) طبقِ اندازه‌گیریِ زنده از صفحه‌ی فروشگاه به w-[300px]
-								 * عریض شده تا کارتِ محصولِ کروسلِ صفحه‌ی اصلی هم‌اندازه‌ی کارتِ
-								 * صفحه‌ی فروشگاه (grid ستون‌بندیِ ۴تایی، ~304px در 1440px) بشه —
-								 * طبقِ درخواستِ صریحِ کاربر. موبایل (w-[160px]) و تبلت
-								 * (sm:w-[190px]) دست‌نخورده مونده، چون کاربر گفته اونا از قبل
-								 * درستن.
+								 * jluxe-home-product-card--carousel در CSS پوسته تعریف شده:
+								 * ۱۶۰px موبایل، ۱۹۰px از ۶۴۰px، clamp(220px,24vw,246px)
+								 * در md و clamp(246px,24vw,300px) در lg. این کلاس به
+								 * PHP renderer وابسته نیست و در build همیشه موجود است.
 								 */
 								foreach ( $products as $product ) {
 									$GLOBALS['product'] = $product; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
@@ -253,7 +252,7 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 								}
 								wp_reset_postdata();
 							},
-							'w-[160px] shrink-0 sm:w-[190px] lg:w-[300px]'
+							'jluxe-home-product-card--carousel'
 						);
 						?>
 					</ul>
@@ -406,12 +405,11 @@ function jluxe_render_homepage_special_products( array $section ): void {
 				$remaining_ids = $random_batch;
 				while ( ! empty( $remaining_ids ) && count( $products ) < $count ) {
 					$batch_args             = $args;
-					// Keep the randomized candidate query broad; the authoritative
-					// WooCommerce/PHP visibility and stock checks below decide which
-					// candidates are usable and allow safe retries within the batch.
-					unset( $batch_args['stock_status'] );
+					// Let WooCommerce's stock lookup narrow the candidate set before
+					// LIMIT, then retain the authoritative PHP visibility/stock checks.
+					$batch_args['stock_status'] = 'instock';
 					$batch_args['include']  = $remaining_ids;
-					$batch_args['limit']    = min( count( $remaining_ids ), $count - count( $products ) );
+					$batch_args['limit']    = min( count( $remaining_ids ), max( $count * 2, ( $count - count( $products ) ) * 3 ) );
 					$batch_args['orderby']  = 'include';
 					$batch_products         = jluxe_get_products_in_query_order( $batch_args );
 					$returned_ids           = array();
@@ -477,15 +475,11 @@ function jluxe_render_homepage_special_products( array $section ): void {
 			<ul data-jluxe-scroller data-jluxe-autoscroll class="jluxe-scroll-x jluxe-hide-scrollbar m-0 flex list-none gap-4 overflow-x-auto p-0 scroll-smooth pb-2" aria-label="<?php echo esc_attr( $section['title'] ?? 'فروش ویژه' ); ?>">
 				<?php
 				jluxe_with_product_card_image_sizes(
-					'(max-width: 639px) 126px, (max-width: 1023px) 156px, 266px',
+					'(max-width: 639px) 144px, (max-width: 1023px) 246px, 300px',
 					static function () use ( $products ): void {
 						/*
-						 * lg (دسکتاپ) طبقِ اندازه‌گیریِ زنده از صفحه‌ی فروشگاه به w-[300px]
-						 * عریض شده تا کارتِ محصولِ کروسلِ صفحه‌ی اصلی هم‌اندازه‌ی کارتِ
-						 * صفحه‌ی فروشگاه (grid ستون‌بندیِ ۴تایی، ~304px در 1440px) بشه —
-						 * طبقِ درخواستِ صریحِ کاربر. موبایل (w-[160px]) و تبلت
-						 * (sm:w-[190px]) دست‌نخورده مونده، چون کاربر گفته اونا از قبل
-						 * درستن.
+						 * کلاس اندازهٔ carousel در CSS پوسته و مستقل از اسکن Tailwind
+						 * تعریف شده؛ breakpointهای آن با نوارهای محصول دیگر هماهنگ‌اند.
 						 */
 						foreach ( $products as $product ) {
 							$GLOBALS['product'] = $product; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
@@ -493,7 +487,7 @@ function jluxe_render_homepage_special_products( array $section ): void {
 						}
 						wp_reset_postdata();
 					},
-					'w-[160px] shrink-0 sm:w-[190px] lg:w-[300px]'
+					'jluxe-home-product-card--carousel'
 				);
 				?>
 			</ul>
@@ -684,10 +678,10 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 				.<?php echo esc_attr( $grid_class ); ?>>*:not(:nth-child(<?php echo esc_attr( (string) $cols_d ); ?>n)){border-inline-end-width:1px!important}
 			}
 			.<?php echo esc_attr( $grid_class ); ?>>*{border-color:hsl(var(--border))}
-			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>{border:0!important;background:hsl(var(--muted)/.45)!important}
-			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>>*{border-color:transparent!important}
+			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>{border:1px solid hsl(var(--border)/.85)!important;background:hsl(var(--surface))!important}
+			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>>*{border-color:hsl(var(--border)/.7)!important}
 		</style>
-		<div class="<?php echo esc_attr( $grid_class ); ?> grid grid-cols-<?php echo esc_attr( (string) $cols_m ); ?> overflow-hidden rounded-2xl border border-border bg-surface [&>*]:border-b [&>*]:border-border [&>*:last-child]:border-b-0">
+		<div class="jluxe-home-brick-grid <?php echo esc_attr( $grid_class ); ?> grid grid-cols-<?php echo esc_attr( (string) $cols_m ); ?> overflow-hidden rounded-2xl border border-border bg-surface [&>*]:border-b [&>*]:border-border [&>*:last-child]:border-b-0">
 			<?php foreach ( $products as $product ) : ?>
 				<?php jluxe_render_homepage_brick_card( $product ); ?>
 			<?php endforeach; ?>
@@ -718,16 +712,18 @@ function jluxe_render_homepage_brick_card( WC_Product $product ): void {
 		$image_srcset = wp_get_attachment_image_srcset( $image_id, 'large' );
 	}
 
-	$is_variable   = $product->is_type( 'variable' );
-	$regular_price = (float) $product->get_regular_price();
-	$sale_price    = (float) $product->get_sale_price();
-	$has_discount  = ! $is_variable && $product->is_on_sale() && $sale_price > 0 && $sale_price < $regular_price;
-	$has_price     = '' !== (string) $product->get_price();
-	$price         = $is_variable ? (float) $product->get_variation_price( 'min' ) : ( $has_discount ? $sale_price : $regular_price );
+	$is_variable = $product->is_type( 'variable' );
+	$price_data = function_exists( 'jluxe_product_card_price_data' )
+		? jluxe_product_card_price_data( $product )
+		: array( 'current' => (float) $product->get_price(), 'regular' => null, 'discount' => false, 'percent' => 0 );
+	$regular_price = (float) ( $price_data['regular'] ?? 0 );
+	$has_discount = ! empty( $price_data['discount'] );
+	$has_price = null !== ( $price_data['current'] ?? null );
+	$price = (float) ( $price_data['current'] ?? 0 );
 	?>
-	<a data-jluxe-product-link href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="group flex flex-col justify-between p-4 transition-colors hover:bg-muted/40">
-		<div class="flex items-center gap-3">
-			<div class="flex size-[65px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/40">
+	<a data-jluxe-product-link href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="group flex flex-col justify-between p-2.5 sm:p-4 transition-colors hover:bg-muted/40">
+		<div class="jluxe-bestseller-row">
+			<div class="jluxe-bestseller-image-box">
 				<img
 					data-jluxe-card-main-img
 					src="<?php echo esc_url( $image_url ); ?>"
@@ -736,18 +732,20 @@ function jluxe_render_homepage_brick_card( WC_Product $product ): void {
 					alt="<?php echo esc_attr( $product->get_name() ); ?>"
 					loading="lazy"
 					data-jluxe-no-skeleton
-					class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+					class="jluxe-bestseller-image"
 				/>
 			</div>
 			<h3 class="line-clamp-2 min-w-0 flex-1 pt-1 text-[12.5px] leading-5 text-text-secondary sm:text-[13px]"><?php echo esc_html( $product->get_name() ); ?></h3>
 		</div>
-		<div class="mt-2 flex items-center justify-end gap-1.5 text-foreground">
+		<div class="mt-2 flex flex-col items-end gap-0.5 text-foreground">
 			<?php if ( $has_price && $price > 0 ) : ?>
 				<?php if ( $has_discount ) : ?>
-					<del class="text-[11px] font-normal text-text-muted"><?php echo esc_html( jluxe_fa_digits( number_format( $regular_price, 0 ) ) ); ?></del>
+					<del class="text-[11px] leading-tight font-normal text-text-muted/85"><?php echo esc_html( jluxe_fa_digits( number_format( $regular_price, 0 ) ) ); ?></del>
 				<?php endif; ?>
-				<span class="text-[13px] font-bold"><?php echo esc_html( jluxe_fa_digits( number_format( (float) $price, 0 ) ) ); ?></span>
-				<?php echo jluxe_toman_display_icon_svg( 'shrink-0 text-text-muted', '16px', '13px' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				<span class="inline-flex items-center gap-1">
+					<span class="text-[13px] font-bold"><?php echo esc_html( jluxe_fa_digits( number_format( (float) $price, 0 ) ) ); ?></span>
+					<?php echo jluxe_toman_display_icon_svg( 'shrink-0 text-text-muted', '16px', '13px' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				</span>
 			<?php else : ?>
 				<span class="text-[11px] font-medium text-text-muted">تماس بگیرید</span>
 			<?php endif; ?>
@@ -845,12 +843,13 @@ function jluxe_render_homepage_recommended_panels( array $section ): void {
 				<?php foreach ( $panels as $panel ) :
 				$term_link   = get_term_link( $panel['term'] );
 				$button_link = ! empty( $panel['button_link'] ) ? $panel['button_link'] : ( is_wp_error( $term_link ) ? '' : $term_link );
-				$arrow_style = ! empty( $panel['button_color'] ) ? ' style="background-color:' . esc_attr( $panel['button_color'] ) . '"' : '';
+				$arrow_color = jluxe_sanitize_visual_builder_color( (string) ( $panel['button_color'] ?? '' ) );
+			$arrow_style = '' !== $arrow_color ? ' style="background-color:' . esc_attr( $arrow_color ) . '"' : '';
 				?>
 				<div class="jluxe-home-panel snap-start shrink-0 basis-full rounded-3xl border border-border bg-surface p-4 lg:basis-0 lg:flex-1">
 					<div class="mb-3">
 						<div class="min-w-0 text-right">
-							<h3 class="min-w-0 text-base font-extrabold text-foreground sm:text-lg">
+							<h2 class="min-w-0 text-base font-extrabold text-foreground sm:text-lg">
 								<?php if ( $button_link ) : ?>
 									<a href="<?php echo esc_url( $button_link ); ?>" aria-label="<?php echo esc_attr( sprintf( 'مشاهده‌ی محصولاتِ دسته‌ی %s', $panel['title'] ) ); ?>" class="jluxe-home-panel__category-link">
 										<span class="jluxe-home-panel__category-title"><?php echo esc_html( $panel['title'] ); ?></span>
@@ -861,7 +860,7 @@ function jluxe_render_homepage_recommended_panels( array $section ): void {
 								<?php else : ?>
 									<?php echo esc_html( $panel['title'] ); ?>
 								<?php endif; ?>
-							</h3>
+							</h2>
 							<p class="mt-1 truncate text-[12px] text-text-muted sm:text-[13px]"><?php echo esc_html( ! empty( $panel['subtitle'] ) ? $panel['subtitle'] : 'محصولات پیشنهادی از دسته' ); ?></p>
 						</div>
 					</div>
@@ -894,6 +893,7 @@ function jluxe_render_homepage_recommended_panels( array $section ): void {
 			<?php endforeach; ?>
 			</div>
 			<?php jluxe_scroll_arrows(); ?>
+			<?php if ( $has_multiple_panels ) : ?><p class="jluxe-recommended-panels-hint" aria-label="برای دیدن پنل‌های بیشتر، افقی بکشید">برای دیدن پنل‌های بیشتر، افقی بکشید <span aria-hidden="true">←</span></p><?php endif; ?>
 		</div>
 	</section>
 	<?php
@@ -922,26 +922,13 @@ function jluxe_render_homepage_recommended_card( WC_Product $product, bool $bord
 		$image_srcset = wp_get_attachment_image_srcset( $image_id, 'large' );
 	}
 
-	$is_variable   = $product->is_type( 'variable' );
-	$regular_price = (float) $product->get_regular_price();
-	$sale_price    = (float) $product->get_sale_price();
-	$has_discount = false;
-	$discount_pct = 0;
-	if ( $is_variable ) {
-		$variation_prices = $product->get_variation_prices( true );
-		foreach ( (array) ( $variation_prices['regular_price'] ?? array() ) as $variation_id => $variation_regular ) {
-			$variation_regular = (float) $variation_regular;
-			$variation_sale = (float) ( $variation_prices['sale_price'][ $variation_id ] ?? 0 );
-			if ( $variation_regular > 0 && $variation_sale > 0 && $variation_sale < $variation_regular ) {
-				$has_discount = true;
-				$discount_pct = max( $discount_pct, (int) round( 100 - ( $variation_sale / $variation_regular * 100 ) ) );
-			}
-		}
-	} else {
-		$has_discount = $product->is_on_sale() && $sale_price > 0 && $regular_price > 0 && $sale_price < $regular_price;
-		$discount_pct = $has_discount ? (int) round( 100 - ( $sale_price / $regular_price ) * 100 ) : 0;
-	}
-	$price = $is_variable ? $product->get_variation_price( 'min' ) : ( $has_discount ? $sale_price : $regular_price );
+	$price_data = function_exists( 'jluxe_product_card_price_data' )
+		? jluxe_product_card_price_data( $product )
+		: array( 'current' => (float) $product->get_price(), 'regular' => null, 'discount' => false, 'percent' => 0 );
+	$has_discount = ! empty( $price_data['discount'] );
+	$discount_pct = (int) ( $price_data['percent'] ?? 0 );
+	$price = (float) ( $price_data['current'] ?? 0 );
+	$regular_price = (float) ( $price_data['regular'] ?? 0 );
 	$average_rating = (float) $product->get_average_rating();
 
 	// سواچ‌های ویژگی رنگ (حداکثر ۴) از همان resolver مشترکِ صفحه‌ی محصول،
@@ -961,7 +948,7 @@ function jluxe_render_homepage_recommended_card( WC_Product $product, bool $bord
 	?>
 	<a data-jluxe-product-link href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="group relative flex flex-col p-3 sm:p-4 <?php echo esc_attr( implode( ' ', $border_classes ) ); ?>">
 		<div class="relative h-6">
-			<?php if ( $has_discount ) : ?>
+			<?php if ( $has_discount && $discount_pct > 0 ) : ?>
 				<span dir="ltr" class="jluxe-recommended-card-discount-badge absolute top-0 inline-flex w-fit items-center gap-0.5 rounded-lg bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground">
 					<span><?php echo esc_html( jluxe_fa_digits( $discount_pct ) ); ?></span><span>٪</span>
 				</span>
@@ -983,7 +970,7 @@ function jluxe_render_homepage_recommended_card( WC_Product $product, bool $bord
 			<img
 				src="<?php echo esc_url( $image_url ); ?>"
 				<?php if ( $image_width > 0 && $image_height > 0 ) : ?>width="<?php echo esc_attr( (string) $image_width ); ?>" height="<?php echo esc_attr( (string) $image_height ); ?>"<?php endif; ?>
-				<?php if ( $image_srcset ) : ?>srcset="<?php echo esc_attr( $image_srcset ); ?>" sizes="(max-width:639px) 96px, (max-width:1023px) 112px, 240px"<?php endif; ?>
+				<?php if ( $image_srcset ) : ?>srcset="<?php echo esc_attr( $image_srcset ); ?>" sizes="(max-width:639px) 160px, (max-width:1023px) 220px, 240px"<?php endif; ?>
 				alt="<?php echo esc_attr( $product->get_name() ); ?>"
 				loading="lazy"
 				data-jluxe-no-skeleton
@@ -993,15 +980,18 @@ function jluxe_render_homepage_recommended_card( WC_Product $product, bool $bord
 
 		<h3 class="line-clamp-1 text-right text-[12px] leading-6 text-text-secondary sm:text-[13px]"><?php echo esc_html( $product->get_name() ); ?></h3>
 
-		<div class="jluxe-recommended-card-meta mt-2 flex items-center justify-between">
+		<div class="jluxe-recommended-card-meta mt-2 flex flex-wrap items-center justify-between gap-1">
 			<?php if ( $average_rating > 0 ) : ?><div class="flex items-center gap-1" aria-label="<?php echo esc_attr( sprintf( 'امتیاز %s از ۵', number_format_i18n( $average_rating, 1 ) ) ); ?>">
 				<svg class="size-[15px] shrink-0 text-boom-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m7.625 6.4l2.8-3.625q.3-.4.713-.587T12 2t.863.188t.712.587l2.8 3.625l4.25 1.425q.65.2 1.025.738t.375 1.187q0 .3-.088.6t-.287.575l-2.75 3.9l.1 4.1q.025.875-.575 1.475t-1.4.6q-.05 0-.55-.075L12 19.675l-4.475 1.25q-.125.05-.275.063T6.975 21q-.8 0-1.4-.6T5 18.925l.1-4.125l-2.725-3.875q-.2-.275-.288-.575T2 9.75q0-.625.363-1.162t1.012-.763z"/></svg>
 				<span class="text-[13px] font-medium text-text-secondary"><?php echo esc_html( jluxe_fa_digits( number_format_i18n( $average_rating, 1 ) ) ); ?></span>
 			</div><?php else : ?><span aria-hidden="true"></span><?php endif; ?>
-			<div class="flex items-center gap-1 text-foreground">
-				<?php if ( '' !== (string) $product->get_price() && (float) $price > 0 ) : ?>
-					<span class="jluxe-recommended-card-price text-[14px] font-bold sm:text-[15px]"><?php echo esc_html( jluxe_fa_digits( number_format( (float) $price, 0 ) ) ); ?></span>
-					<?php echo jluxe_toman_display_icon_svg( 'jluxe-recommended-card-currency shrink-0 text-text-muted', '18px', '15px' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			<div class="jluxe-recommended-card-price-row flex flex-col items-end gap-0.5 text-foreground">
+				<?php if ( (float) $price > 0 ) : ?>
+					<?php if ( $has_discount && $discount_pct > 0 && $regular_price > (float) $price ) : ?><del class="jluxe-recommended-card-old-price"><?php echo esc_html( jluxe_fa_digits( number_format( $regular_price, 0 ) ) ); ?></del><?php endif; ?>
+					<span class="jluxe-recommended-card-current inline-flex items-center gap-1">
+						<span class="jluxe-recommended-card-price text-[14px] font-bold sm:text-[15px]"><?php echo esc_html( jluxe_fa_digits( number_format( (float) $price, 0 ) ) ); ?></span>
+						<?php echo jluxe_toman_display_icon_svg( 'jluxe-recommended-card-currency shrink-0 text-text-muted', '18px', '15px' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+					</span>
 				<?php else : ?>
 					<span class="text-[11px] font-medium text-text-muted">تماس بگیرید</span>
 				<?php endif; ?>
@@ -1031,6 +1021,7 @@ function jluxe_homepage_query_products( array $opts ): array {
 	if ( 'bestseller' === $query ) {
 		$lookup_products = jluxe_get_homepage_bestsellers_from_lookup( $fetch_limit, $cat_slug );
 		if ( is_array( $lookup_products ) ) {
+			if ( function_exists( 'jluxe_prime_variable_products_stock_map' ) ) { jluxe_prime_variable_products_stock_map( $lookup_products ); }
 			return array_slice(
 				array_values( array_filter( $lookup_products, 'jluxe_homepage_product_is_in_stock' ) ),
 				0,
@@ -1070,6 +1061,7 @@ function jluxe_homepage_query_products( array $opts ): array {
 	}
 
 	$products = jluxe_get_products_in_query_order( $args );
+	if ( function_exists( 'jluxe_prime_variable_products_stock_map' ) ) { jluxe_prime_variable_products_stock_map( (array) $products ); }
 	$products = array_values( array_filter( (array) $products, 'jluxe_homepage_product_is_in_stock' ) );
 	return array_slice( $products, 0, $count );
 }
@@ -1198,7 +1190,7 @@ function jluxe_render_homepage_tabbed_products( array $section ): void {
 						<ul data-jluxe-scroller class="jluxe-scroll-x jluxe-hide-scrollbar m-0 flex list-none gap-4 overflow-x-auto p-0 scroll-smooth pb-2" aria-label="<?php echo esc_attr( $tab['label'] ); ?>">
 							<?php
 							jluxe_with_product_card_image_sizes(
-								'(max-width: 639px) 126px, (max-width: 1023px) 156px, 266px',
+								'(max-width: 639px) 144px, (max-width: 1023px) 246px, 300px',
 								static function () use ( $tab ): void {
 									foreach ( $tab['products'] as $product ) {
 										$GLOBALS['product'] = $product; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
@@ -1206,7 +1198,7 @@ function jluxe_render_homepage_tabbed_products( array $section ): void {
 									}
 									wp_reset_postdata();
 								},
-								'w-[160px] shrink-0 sm:w-[190px] lg:w-[300px]'
+								'jluxe-home-product-card--carousel'
 							);
 							?>
 						</ul>
@@ -1414,7 +1406,7 @@ function jluxe_render_homepage_countdown_deal( array $section ): void {
 	.jluxe-cd-products--single{max-width:340px;margin-inline-start:auto}
 	.jluxe-cd-card{position:relative;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:#fff;color:#111827;text-decoration:none;border:1px solid rgba(15,23,42,.08);transition:transform .18s ease,box-shadow .18s ease}
 	.jluxe-cd-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px -10px rgba(0,0,0,.22)}
-	.jluxe-cd-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:1;padding:3px 8px;border-radius:999px;background:hsl(var(--primary));color:#fff;font-size:10.5px;font-weight:700}
+	.jluxe-cd-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:1;padding:3px 8px;border-radius:999px;background:#292929;color:#fff;font-size:10.5px;font-weight:700}
 	.jluxe-cd-card-img{aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden;border-radius:10px;background:#fff}
 	.jluxe-cd-card-img img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
 	.jluxe-cd-card-body h3{margin:0;font-size:12.5px;font-weight:600;line-height:1.6;color:#1f2937;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:40px}

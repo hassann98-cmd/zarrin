@@ -105,6 +105,9 @@ function jluxe_ai_sse_parse_chunk( string $chunk, array &$state, callable $on_ev
  * whose PHP build intentionally has no cURL extension.
  */
 function jluxe_ai_stream_http_post( string $url, array $headers, string $body, callable $on_event ) {
+	if ( ! function_exists( 'jluxe_ai_validate_remote_url' ) || ! jluxe_ai_validate_remote_url( $url ) ) {
+		return new WP_Error( 'jluxe_ai_invalid_url', 'نشانی سرویس هوش مصنوعی مجاز نیست.', array( 'status' => 400 ) );
+	}
 	$parser_state = array( 'buffer' => '', 'event' => '', 'data' => array(), 'pending_cr' => false );
 	$mock         = apply_filters( 'jluxe_ai_stream_http_response', null, $url, $headers, $body );
 	if ( is_wp_error( $mock ) ) {

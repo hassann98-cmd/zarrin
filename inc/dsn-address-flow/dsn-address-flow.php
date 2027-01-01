@@ -188,6 +188,8 @@ final class DSN_ACF {
 			'mapKey'    => $mk,
 			'tiles'     => 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
 			'needPhone'      => self::need_phone(),
+			'termsRequired'  => (int) get_option( 'woocommerce_terms_page_id', 0 ) > 0,
+			'termsUrl'       => (int) get_option( 'woocommerce_terms_page_id', 0 ) ? get_permalink( (int) get_option( 'woocommerce_terms_page_id', 0 ) ) : '',
 			'couponsEnabled' => function_exists( 'wc_coupons_enabled' ) && wc_coupons_enabled(),
 			'citiesUrl'      => function_exists( 'get_theme_file_uri' ) ? get_theme_file_uri( 'inc/data/iran-cities.json' ) : $u . '../data/iran-cities.json',
 			'bbox'      => [ 24.0, 43.5, 40.5, 64.0 ],
@@ -208,20 +210,22 @@ final class DSN_ACF {
 		if ( ! is_user_logged_in() && WC()->session ) WC()->session->set_customer_session_cookie( true );
 	}
 	static function addresses() {
-		$a = is_user_logged_in() ? get_user_meta( get_current_user_id(), self::META, true ) : WC()->session->get( self::META );
+		$session = function_exists( 'WC' ) && WC() ? WC()->session : null;
+		$a = is_user_logged_in() ? get_user_meta( get_current_user_id(), self::META, true ) : ( $session ? $session->get( self::META ) : array() );
 		return is_array( $a ) ? array_values( $a ) : [];
 	}
 	static function put_addresses( $list ) {
 		if ( is_user_logged_in() ) update_user_meta( get_current_user_id(), self::META, $list );
-		else WC()->session->set( self::META, $list );
+		elseif ( function_exists( 'WC' ) && WC() && WC()->session ) WC()->session->set( self::META, $list );
 	}
 	static function put_sel( $id ) {
 		if ( is_user_logged_in() ) update_user_meta( get_current_user_id(), self::SEL, $id );
-		else WC()->session->set( self::SEL, $id );
+		elseif ( function_exists( 'WC' ) && WC() && WC()->session ) WC()->session->set( self::SEL, $id );
 	}
 	static function state() {
 		$list = self::addresses();
-		$sel  = is_user_logged_in() ? get_user_meta( get_current_user_id(), self::SEL, true ) : WC()->session->get( self::SEL );
+		$session = function_exists( 'WC' ) && WC() ? WC()->session : null;
+		$sel  = is_user_logged_in() ? get_user_meta( get_current_user_id(), self::SEL, true ) : ( $session ? $session->get( self::SEL ) : '' );
 		if ( ! in_array( $sel, wp_list_pluck( $list, 'id' ), true ) ) $sel = '';
 		return [ 'addresses' => $list, 'selected' => $sel ];
 	}
@@ -637,6 +641,7 @@ final class DSN_ACF {
 		$gws  = WC()->payment_gateways()->get_available_payment_gateways();
 		$gid  = sanitize_text_field( $_POST['gateway'] ?? '' );
 		$addr = self::selected();
+		if ( (int) get_option( 'woocommerce_terms_page_id', 0 ) > 0 && '1' !== (string) ( $_POST['terms_accepted'] ?? '' ) ) wp_send_json_error( [ 'message' => 'برای ادامه، پذیرش قوانین و مقررات الزامی است.' ] );
 		if ( ! isset( $gws[ $gid ] ) ) wp_send_json_error( [ 'message' => 'درگاه نامعتبر است.' ] );
 		if ( ! $addr ) wp_send_json_error( [ 'message' => 'آدرسی انتخاب نشده است.' ] );
 		if ( ! self::city_matches_province( $addr['province'] ?? '', $addr['city'] ?? '' ) ) wp_send_json_error( [ 'message' => 'شهر آدرس ذخیره‌شده با استان هم‌خوانی ندارد؛ لطفاً آن را ویرایش کنید.' ] );
@@ -665,11 +670,8 @@ final class DSN_ACF {
 			$phone = $addr['phone'] ?? '';
 			if ( ! $phone && $uid ) $phone = get_user_meta( $uid, 'billing_phone', true );
 
-			// سفارش pending قبلی همین سشن (تلاش مجدد پرداخت) لغو می‌شود تا سفارش تکراری نماند
+			// Keep the prior session order intact until the replacement gateway succeeds.
 			$prev = WC()->session ? absint( WC()->session->get( 'dsn_last_order' ) ) : 0;
-			if ( $prev && ( $po = wc_get_order( $prev ) ) && $po->get_created_via() === self::VIA && $po->has_status( 'pending' ) ) {
-				$po->update_status( 'cancelled', 'جایگزین سفارش جدید شد.' );
-			}
 
 			$order = wc_create_order( [ 'customer_id' => $uid, 'status' => 'pending', 'created_via' => self::VIA ] );
 			foreach ( $cart->get_cart() as $it ) {
@@ -683,7 +685,13 @@ final class DSN_ACF {
 				$si->set_shipping_rate( $rate );
 				$order->add_item( $si );
 			}
-			foreach ( $cart->get_applied_coupons() as $code ) $order->apply_coupon( $code );
+			foreach ( $cart->get_applied_coupons() as $code ) {
+				$coupon_applied = $order->apply_coupon( $code );
+				if ( false === $coupon_applied || is_wp_error( $coupon_applied ) ) {
+					$order->delete( true );
+					wp_send_json_error( [ 'message' => 'اعمال کد تخفیف روی سفارش ناموفق بود؛ لطفاً دوباره تلاش کنید.' ] );
+				}
+			}
 			// The DSN path builds orders directly instead of using WooCommerce's
 			// checkout order-item copier, so preserve cart fees as order fee items.
 			foreach ( $cart->get_fees() as $fee ) {
@@ -713,7 +721,8 @@ final class DSN_ACF {
 			$order->set_payment_method( $gws[ $gid ] );
 			$order->calculate_totals();
 			$order->save();
-			if ( WC()->session ) WC()->session->set( 'dsn_last_order', $order->get_id() );
+			// Preserve the standard WooCommerce order-processed extension point for direct DSN orders.
+			do_action( 'woocommerce_checkout_order_processed', $order->get_id(), array(), $order );
 			// DSN orders bypass WooCommerce checkout hooks; apply the same phone-safe
 			// guest account conversion before any gateway can redirect or charge.
 			if ( function_exists( 'jluxe_auto_convert_guest_on_order' ) ) {
@@ -722,13 +731,22 @@ final class DSN_ACF {
 
 			$res = $gws[ $gid ]->process_payment( $order->get_id() );
 			if ( is_array( $res ) && ( $res['result'] ?? '' ) === 'success' ) {
-				// روش‌هایی مثل پرداخت در محل / کارت‌به‌کارت: سفارش همین‌جا نهایی می‌شود
+				// Only retire the previous attempt after this gateway accepts the new order.
+				if ( $prev && $prev !== (int) $order->get_id() && WC()->session && absint( WC()->session->get( 'dsn_last_order' ) ) === $prev ) {
+					$previous_order = wc_get_order( $prev );
+					if ( $previous_order && (int) $previous_order->get_id() === $prev && self::VIA === $previous_order->get_created_via() && (int) $previous_order->get_customer_id() === (int) $uid && $previous_order->has_status( 'pending' ) && ! $previous_order->is_paid() ) {
+						$previous_order->update_status( 'cancelled', 'جایگزین سفارش جدید شد.' );
+					}
+				}
+				if ( WC()->session ) WC()->session->set( 'dsn_last_order', $order->get_id() );
 				$o = wc_get_order( $order->get_id() );
 				if ( $o && ! $o->has_status( [ 'pending', 'failed', 'cancelled' ] ) ) $cart->empty_cart();
 				wp_send_json_success( [ 'redirect' => $res['redirect'] ] );
 			}
+			if ( method_exists( $order, 'delete' ) ) $order->delete( true );
 			wp_send_json_error( [ 'message' => 'اتصال به درگاه ناموفق بود.' ] );
 		} catch ( Exception $e ) {
+			if ( isset( $order ) && is_object( $order ) && method_exists( $order, 'delete' ) ) $order->delete( true );
 			wp_send_json_error( [ 'message' => $e->getMessage() ] );
 		}
 	}

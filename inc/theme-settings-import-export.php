@@ -92,6 +92,7 @@ function jluxe_handle_import(): ?string {
 	jluxe_get_theme_settings( true );
 	update_option( 'jluxe_theme_settings_updated_at', current_time( 'mysql' ), false );
 	wp_cache_delete( 'alloptions', 'options' );
+	jluxe_purge_theme_page_caches();
 
 	return 'imported';
 }
@@ -110,6 +111,7 @@ function jluxe_handle_full_reset(): ?string {
 	jluxe_set_ai_api_key( '' );
 	update_option( 'jluxe_theme_settings_updated_at', current_time( 'mysql' ), false );
 	wp_cache_delete( 'alloptions', 'options' );
+	jluxe_purge_theme_page_caches();
 
 	return 'reset';
 }

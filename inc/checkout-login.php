@@ -117,6 +117,26 @@ function jluxe_checkout_hide_default_login_form(): bool {
 	return false;
 }
 
+/** Return the OTP login URL only for an eligible guest on a real, non-empty checkout. */
+function jluxe_checkout_quick_login_url(): string {
+	if ( is_user_logged_in() || ! function_exists( 'is_checkout' ) || ! is_checkout() ) {
+		return '';
+	}
+	if ( ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) || ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'order-pay' ) ) ) {
+		return '';
+	}
+	if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->checkout || ! WC()->cart || WC()->cart->is_empty() ) {
+		return '';
+	}
+	// Forced-login checkouts already redirect; the prompt is for optional guest checkout only.
+	if ( WC()->checkout->is_registration_required() || ! function_exists( 'jluxe_otp_available' ) || ! jluxe_otp_available() ) {
+		return '';
+	}
+	$account_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/my-account/' );
+	$checkout_url = function_exists( 'jluxe_checkout_current_url' ) ? jluxe_checkout_current_url() : wc_get_checkout_url();
+	return add_query_arg( 'redirect_to', $checkout_url, $account_url );
+}
+
 /**
  * حذف فرم پیش‌فرض ورود ووکامرس از تسویه‌حساب (در صورت نیاز).
  */
@@ -1140,7 +1160,7 @@ function jluxe_render_address_selector(): void {
 				</div>
 				<div class="jluxe-checkout-addresses__field">
 					<label for="jluxe-new-address-postcode">کد پستی</label>
-					<input type="text" id="jluxe-new-address-postcode" inputmode="numeric" maxlength="10" dir="ltr" data-jluxe-new-field="postcode" autocomplete="postal-code" placeholder="کد پستی (اختیاری)" />
+					<input type="text" id="jluxe-new-address-postcode" inputmode="numeric" maxlength="20" dir="ltr" data-jluxe-new-field="postcode" autocomplete="postal-code" aria-describedby="jluxe-new-address-postcode-help" placeholder="کد پستی ۱۰ رقمی (برای ارسال دقیق‌تر)" /><p id="jluxe-new-address-postcode-help" class="jluxe-checkout-addresses__help">وارد کردن کد پستی ۱۰ رقمی باعث ارسال سریع‌تر و تحویل دقیق‌تر بسته می‌شود؛ اگر الان در دسترس ندارید، می‌توانید این کادر را خالی بگذارید.</p>
 				</div>
 				<button type="button" class="jluxe-checkout-optional-toggle" data-jluxe-optional-toggle aria-expanded="false" aria-controls="jluxe-modal-optional-fields">+ افزودن تلفن ثابت</button>
 				<div id="jluxe-modal-optional-fields" class="jluxe-checkout-optional-group" data-jluxe-optional-group hidden>

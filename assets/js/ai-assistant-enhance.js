@@ -161,7 +161,7 @@
 			event.preventDefault();
 			link.setAttribute("aria-busy", "true");
 			var body = new URLSearchParams({ action: "jluxe_ai_apply_quote", quote_id: token });
-			window.fetch(ajaxUrl, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: body.toString() })
+			window.fetch(ajaxUrl, { method: "POST", credentials: "same-origin", referrerPolicy: "same-origin", cache: "no-store", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: body.toString() })
 				.then(function (response) { return response.json(); })
 				.then(function (result) {
 					if (!result || result.success !== true || !result.data) throw new Error("Quote could not be applied");

@@ -360,9 +360,9 @@ test("product rows keep product links, grouped prices, and sale controls without
   const row = window.document.querySelector(".jluxe-pm-product-row");
   const links = Array.from(row.querySelectorAll(".jluxe-pm-product-links a"));
   assert.equal(links.length, 2, "each product has a view link and a WooCommerce edit link beneath its name");
-  assert.equal(links[0].textContent, "مشاهده محصول");
+  assert.equal(links[0].textContent, "مشاهده ↗");
   assert.equal(links[0].href, "https://shop.test/product/101/");
-  assert.equal(links[1].textContent, "ویرایش ووکامرس");
+  assert.equal(links[1].textContent, "ووکامرس");
   assert.equal(links[1].href, "https://shop.test/wp-admin/post.php?post=101&action=edit");
   assert.ok(links.every((link) => link.target === "_blank" && link.rel.includes("noopener")));
 
@@ -840,4 +840,60 @@ test("product manager uses compact quantity fields and responsive, touch-friendl
   const narrowRules = styles.slice(styles.lastIndexOf("@media (max-width: 520px)"));
   assert.match(narrowRules, /jluxe-pm-product-row,\s*\.jluxe-pm-variation-table tbody > tr \{\s*grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(narrowRules, /@media \(max-width: 380px\) \{[\s\S]*?\.jluxe-pm-actions-controls,[\s\S]*?grid-template-columns: minmax\(0, 1fr\);/);
+});
+
+test("R160/R161 product manager retains the seven-column layout and uses desktop-safe inner wrappers", async (t) => {
+  assert.ok(styles.includes("grid-template-columns: minmax(200px, 1.5fr) minmax(135px, 1fr) minmax(125px, .9fr) minmax(95px, .65fr) minmax(90px, .6fr) minmax(95px, .65fr) auto;"));
+  assert.match(styles, /\.jluxe-pm-product-cell-inner \{\s*display: flex;\s*align-items: center;\s*gap: 8px/);
+  assert.match(styles, /\.jluxe-pm-product-cell-inner > \.jluxe-pm-thumb \{[\s\S]*?width: 42px;\s*height: 42px/);
+  assert.match(styles, /\.jluxe-pm-product-name \{[\s\S]*?text-overflow: ellipsis;\s*white-space: nowrap/);
+  assert.match(styles, /\.jluxe-pm-sale-control \{\s*display: flex;\s*align-items: center;\s*gap: 6px/);
+  assert.match(styles, /\.jluxe-pm-variation-toolbar \{\s*display: grid;[\s\S]*?background: #fff/);
+  assert.match(styles, /\.jluxe-pm-variation-image-preview \{\s*flex: 0 0 36px;\s*width: 36px;\s*height: 36px/);
+  assert.match(styles, /\.jluxe-pm \{\s*padding-bottom: 56px/);
+
+  const product = variableProduct();
+  const { window } = createAdmin(t, { product });
+  await wait();
+  const row = window.document.querySelector(".jluxe-pm-product-row");
+  const productInner = row.querySelector(".jluxe-pm-product-cell-inner");
+  const identity = row.querySelector(".jluxe-pm-identity");
+  assert.ok(productInner, "product-cell content is grouped in the inner layout wrapper");
+  assert.ok(productInner.querySelector(".jluxe-pm-row-select"));
+  assert.ok(row.querySelector(".jluxe-pm-thumb"));
+  assert.equal(identity.querySelector(".jluxe-pm-product-name").title, product.name);
+  assert.deepEqual(Array.from(identity.querySelectorAll(".jluxe-pm-product-link"), (link) => link.textContent), ["مشاهده ↗", "ووکامرس"]);
+  assert.ok(identity.querySelector(".jluxe-pm-default-summary"));
+  const stockInner = row.querySelector(".jluxe-pm-stock-cell-inner");
+  assert.ok(stockInner, "main-row inventory controls stay inside their inner flex wrapper");
+  assert.ok(stockInner.querySelector("[data-pm-inline-field='manageStock']"));
+
+  row.querySelector("[data-pm-variations-toggle]").click();
+  await wait();
+  const panel = window.document.querySelector("[data-pm-variation-panel='202']");
+  const header = panel.closest(".jluxe-pm-accordion-shell").querySelector(".jluxe-pm-accordion-meta");
+  assert.ok(header.querySelector(".jluxe-pm-variation-count"));
+  assert.ok(header.querySelector(".jluxe-pm-variation-hint"));
+  assert.equal(panel.querySelector(".jluxe-pm-variation-intro"), null);
+  assert.ok(panel.querySelector(".jluxe-pm-variation-toolbar [data-pm-default-attribute='pa_size']"));
+  assert.ok(panel.querySelector(".jluxe-pm-variation-toolbar [data-pm-bulk-apply]"));
+  assert.ok(panel.querySelector(".jluxe-pm-variation-row .jluxe-pm-variation-image-preview"));
+  const attributesInner = panel.querySelector(".jluxe-pm-variation-attributes-inner");
+  assert.ok(attributesInner, "variation attribute selects and image controls use an inner flex wrapper");
+  assert.ok(attributesInner.querySelector(".jluxe-pm-attribute-selects"));
+  assert.ok(panel.querySelector(".jluxe-pm-variation-row .jluxe-pm-variation-sale-control [data-v-sale-toggle]"));
+
+  const desktopStart = styles.indexOf("@media (min-width: 1101px) {");
+  const nextMedia = styles.indexOf("@media (min-width: 1100px) {", desktopStart);
+  const desktopRules = styles.slice(desktopStart, nextMedia);
+  assert.ok(desktopRules.includes("min-width: 1240px;"));
+  assert.ok(desktopRules.includes("min-width: 1080px;"));
+  assert.match(desktopRules, /td\.jluxe-pm-product-cell,[\s\S]*?td\.jluxe-pm-stock-cell,[\s\S]*?td\.jluxe-pm-variation-attributes-cell \{\s*display: table-cell;\s*vertical-align: middle;/);
+  assert.match(desktopRules, /\.jluxe-pm-product-cell-inner \{\s*display: flex/);
+  assert.match(desktopRules, /\.jluxe-pm-stock-cell-inner \{\s*display: flex;[\s\S]*?flex-wrap: wrap;\s*gap: 5px/);
+  assert.match(desktopRules, /\.jluxe-pm-variation-attributes-inner \{\s*display: flex/);
+  assert.match(styles, /\.jluxe-pm-subline \{[\s\S]*?flex-wrap: wrap;\s*row-gap: 2px;\s*column-gap: 6px;[\s\S]*?overflow: visible/);
+  assert.match(styles, /@media \(min-width: 1100px\) \{[\s\S]*?\.jluxe-pm-filter-main \.jluxe-pm-search-submit \{\s*top: 50%;\s*transform: translateY\(-50%\);\s*width: 28px;\s*height: 28px;\s*min-height: 28px/);
+  assert.match(styles, /@media \(max-width: 1100px\)[\s\S]*?\.jluxe-pm-table \{[\s\S]*?min-width: 0;/);
+  assert.match(styles, /@media \(max-width: 1100px\)[\s\S]*?\.jluxe-pm-variation-table \{[\s\S]*?min-width: 0;/);
 });

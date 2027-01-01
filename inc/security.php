@@ -47,6 +47,30 @@ function jluxe_redact_public_contact_details( string $text ): string {
 	return is_string( $redacted ) ? $redacted : $text;
 }
 
+/** Validate request Origin/Referer against the site's configured scheme, host and port. */
+function jluxe_security_request_is_same_origin(): bool {
+	$expected_url = function_exists( 'home_url' ) ? (string) home_url( '/' ) : '';
+	$source_url   = trim( (string) ( $_SERVER['HTTP_ORIGIN'] ?? '' ) );
+	if ( '' === $source_url ) {
+		$source_url = trim( (string) ( $_SERVER['HTTP_REFERER'] ?? '' ) );
+	}
+	if ( '' === $expected_url || '' === $source_url || 'null' === strtolower( $source_url ) ) {
+		return false;
+	}
+	$expected = function_exists( 'wp_parse_url' ) ? wp_parse_url( $expected_url ) : parse_url( $expected_url );
+	$source   = function_exists( 'wp_parse_url' ) ? wp_parse_url( $source_url ) : parse_url( $source_url );
+	if ( ! is_array( $expected ) || ! is_array( $source ) || empty( $expected['scheme'] ) || empty( $expected['host'] ) || empty( $source['scheme'] ) || empty( $source['host'] ) ) {
+		return false;
+	}
+	$expected_scheme = strtolower( (string) $expected['scheme'] );
+	$source_scheme   = strtolower( (string) $source['scheme'] );
+	if ( $expected_scheme !== $source_scheme || strtolower( (string) $expected['host'] ) !== strtolower( (string) $source['host'] ) ) {
+		return false;
+	}
+	$default_port = 'https' === $expected_scheme ? 443 : 80;
+	return (int) ( $expected['port'] ?? $default_port ) === (int) ( $source['port'] ?? $default_port );
+}
+
 function jluxe_product_is_public( $product ): bool {
 	if ( ! $product instanceof WC_Product || ! $product->exists() || 'publish' !== $product->get_status() || 'hidden' === $product->get_catalog_visibility() ) {
 		return false;

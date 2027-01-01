@@ -71,3 +71,29 @@ function jluxe_strpos( string $haystack, string $needle, int $offset = 0 ) {
 	$chars = preg_match_all( '/./us', substr( $haystack, 0, $byte_pos ) );
 	return false === $chars ? $byte_pos : (int) $chars;
 }
+
+/**
+ * Flush nested output buffers at shutdown without closing PHP's zlib compression
+ * handler, which otherwise triggers a core notice when compression is enabled.
+ */
+function jluxe_ob_end_flush_all_except_zlib(): void {
+	while ( ob_get_level() > 0 ) {
+		$statuses = ob_get_status( true );
+		$top = end( $statuses );
+		if ( ! is_array( $top ) || 'zlib output compression' === ( $top['name'] ?? '' ) ) {
+			break;
+		}
+		if ( ! ob_end_flush() ) {
+			break;
+		}
+	}
+}
+
+$jluxe_zlib_compression = function_exists( 'ini_get' ) ? strtolower( trim( (string) ini_get( 'zlib.output_compression' ) ) ) : '';
+if ( ! in_array( $jluxe_zlib_compression, array( '', '0', 'off', 'false', 'no' ), true )
+	&& function_exists( 'has_action' )
+	&& false !== has_action( 'shutdown', 'wp_ob_end_flush_all' )
+) {
+	remove_action( 'shutdown', 'wp_ob_end_flush_all', 1 );
+	add_action( 'shutdown', 'jluxe_ob_end_flush_all_except_zlib', 1 );
+}

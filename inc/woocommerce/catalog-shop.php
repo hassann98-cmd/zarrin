@@ -319,11 +319,31 @@ function jluxe_related_product_date_timestamp( int $product_id, $product = null 
 
 /** Fetch products without changing WooCommerce's configured ordering. */
 function jluxe_get_products_in_query_order( array $args ): array {
-	$products = wc_get_products( $args );
+	$disable_lazy_term_meta = static function ( array $query_args, array $query_vars = array() ): array {
+		$query_args['lazy_load_term_meta'] = false;
+		return $query_args;
+	};
+	$prime_term_meta_query = static function ( $term_query ): void {
+		if ( is_object( $term_query ) && isset( $term_query->query_vars ) && is_array( $term_query->query_vars ) ) {
+			$term_query->query_vars['update_term_meta_cache'] = true;
+		}
+	};
+	add_filter( 'woocommerce_product_data_store_cpt_get_products_query', $disable_lazy_term_meta, 10, 2 );
+	add_action( 'pre_get_terms', $prime_term_meta_query, 10, 1 );
+	try {
+		$products = wc_get_products( $args );
+	} finally {
+		remove_filter( 'woocommerce_product_data_store_cpt_get_products_query', $disable_lazy_term_meta, 10 );
+		remove_action( 'pre_get_terms', $prime_term_meta_query, 10 );
+	}
 	$products = is_array( $products ) ? $products : array();
 	$is_homepage = ( function_exists( 'is_front_page' ) && is_front_page() )
 		|| ( function_exists( 'jluxe_visual_builder_preview_request_is_authorized' ) && jluxe_visual_builder_preview_request_is_authorized() );
-	if ( $is_homepage && function_exists( '_prime_post_caches' ) ) {
+	$prime_card_images = $is_homepage || ( function_exists( 'jluxe_page_context' ) && in_array( jluxe_page_context(), array( 'shop', 'search' ), true ) );
+	if ( function_exists( 'jluxe_prime_variable_products_stock_map' ) ) {
+		jluxe_prime_variable_products_stock_map( $products );
+	}
+	if ( $prime_card_images && function_exists( '_prime_post_caches' ) ) {
 		$attachment_ids = array();
 		foreach ( $products as $product ) {
 			if ( ! $product instanceof WC_Product ) {
@@ -333,6 +353,7 @@ function jluxe_get_products_in_query_order( array $args ): array {
 			if ( $image_id ) {
 				$attachment_ids[] = $image_id;
 			}
+			// Keep at most four optional hover previews warm in one batched post-cache prime.
 			foreach ( array_slice( (array) $product->get_gallery_image_ids(), 0, 4 ) as $gallery_id ) {
 				if ( $gallery_id = absint( $gallery_id ) ) {
 					$attachment_ids[] = $gallery_id;
@@ -341,7 +362,7 @@ function jluxe_get_products_in_query_order( array $args ): array {
 		}
 		$attachment_ids = array_values( array_unique( $attachment_ids ) );
 		if ( $attachment_ids ) {
-			_prime_post_caches( $attachment_ids, false, true );
+			_prime_post_caches( array_values( array_unique( $attachment_ids ) ), false, true );
 		}
 	}
 	return $products;
@@ -944,7 +965,7 @@ function jluxe_suggested_modal_html_for( WC_Product $product ): string {
 						<span class="jluxe-pa-thumb">
 							<?php $jluxe_pa_thumb = wp_get_attachment_image_url( $main_product->get_image_id(), 'thumbnail' ); ?>
 							<?php if ( $jluxe_pa_thumb ) : ?>
-								<img src="<?php echo esc_url( $jluxe_pa_thumb ); ?>" alt="<?php echo esc_attr( $main_product->get_name() ); ?>" <?php echo jluxe_lazy_attr(); ?> />
+								<img src="<?php echo esc_url( $jluxe_pa_thumb ); ?>" alt="<?php echo esc_attr( $main_product->get_name() ); ?>" width="64" height="64" decoding="async" <?php echo jluxe_lazy_attr(); ?> />
 							<?php endif; ?>
 						</span>
 						<span class="jluxe-pa-maininfo">
@@ -998,7 +1019,7 @@ function jluxe_suggested_modal_html_for( WC_Product $product ): string {
 								<button type="button" class="jluxe-pa-row" data-pa-product="<?php echo esc_attr( (string) $sp->get_id() ); ?>" data-pa-amount="<?php echo esc_attr( (string) $sp_amount ); ?>" aria-pressed="false">
 									<span class="jluxe-pa-thumb">
 										<?php if ( $sp_thumb ) : ?>
-											<img src="<?php echo esc_url( $sp_thumb ); ?>" alt="<?php echo esc_attr( $sp->get_name() ); ?>" <?php echo jluxe_lazy_attr(); ?> />
+											<img src="<?php echo esc_url( $sp_thumb ); ?>" alt="<?php echo esc_attr( $sp->get_name() ); ?>" width="64" height="64" decoding="async" <?php echo jluxe_lazy_attr(); ?> />
 										<?php endif; ?>
 									</span>
 									<span class="jluxe-pa-rowinfo">
@@ -1014,7 +1035,7 @@ function jluxe_suggested_modal_html_for( WC_Product $product ): string {
 									<button type="button" class="jluxe-pa-row jluxe-pa-rowlink" data-jluxe-quick-variant="<?php echo esc_attr( (string) $sp->get_id() ); ?>">
 										<span class="jluxe-pa-thumb">
 											<?php if ( $sp_thumb ) : ?>
-												<img src="<?php echo esc_url( $sp_thumb ); ?>" alt="<?php echo esc_attr( $sp->get_name() ); ?>" <?php echo jluxe_lazy_attr(); ?> />
+												<img src="<?php echo esc_url( $sp_thumb ); ?>" alt="<?php echo esc_attr( $sp->get_name() ); ?>" width="64" height="64" decoding="async" <?php echo jluxe_lazy_attr(); ?> />
 											<?php endif; ?>
 										</span>
 										<span class="jluxe-pa-rowinfo">
@@ -1027,7 +1048,7 @@ function jluxe_suggested_modal_html_for( WC_Product $product ): string {
 									<a class="jluxe-pa-row jluxe-pa-rowlink" href="<?php echo esc_url( $sp->get_permalink() ); ?>">
 										<span class="jluxe-pa-thumb">
 											<?php if ( $sp_thumb ) : ?>
-												<img src="<?php echo esc_url( $sp_thumb ); ?>" alt="<?php echo esc_attr( $sp->get_name() ); ?>" <?php echo jluxe_lazy_attr(); ?> />
+												<img src="<?php echo esc_url( $sp_thumb ); ?>" alt="<?php echo esc_attr( $sp->get_name() ); ?>" width="64" height="64" decoding="async" <?php echo jluxe_lazy_attr(); ?> />
 											<?php endif; ?>
 										</span>
 										<span class="jluxe-pa-rowinfo">
@@ -1187,6 +1208,9 @@ function jluxe_meta_query_requires_instock( $meta_query ): bool {
 }
 
 function jluxe_out_of_stock_last_clauses( array $clauses, WP_Query $query ): array {
+	if ( true === $query->get( 'jluxe_skip_oos_order' ) || 'post__in' === $query->get( 'orderby' ) ) {
+		return $clauses;
+	}
 	if ( is_admin() && ! wp_doing_ajax() ) {
 		return $clauses;
 	}

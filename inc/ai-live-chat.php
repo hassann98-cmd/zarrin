@@ -155,15 +155,49 @@ function jluxe_live_chat_no_cache( $response ) {
 	return $response;
 }
 
-function jluxe_live_chat_rate_limit(): bool {
-	return function_exists( 'jluxe_security_rate_limits' ) && jluxe_security_rate_limits( array(
-		array(
-			'bucket'  => 'live_chat',
-			'identity'=> jluxe_theme_get_client_ip(),
-			'max'     => 30,
-			'window'  => MINUTE_IN_SECONDS,
-		),
+function jluxe_live_chat_rate_limit( string $action = 'poll', string $session_token = '' ): bool {
+	if ( ! function_exists( 'jluxe_security_rate_limits' ) ) {
+		return false;
+	}
+	$ip = jluxe_theme_get_client_ip();
+	$limits = array();
+	switch ( $action ) {
+		case 'poll':
+			$limits[] = array( 'bucket' => 'live_chat_poll', 'identity' => $ip, 'max' => 30, 'window' => MINUTE_IN_SECONDS );
+			break;
+		case 'send':
+			$limits[] = array( 'bucket' => 'live_chat_send_ip', 'identity' => $ip, 'max' => 10, 'window' => MINUTE_IN_SECONDS );
+			if ( '' !== $session_token ) {
+				$limits[] = array( 'bucket' => 'live_chat_send_session', 'identity' => $session_token, 'max' => 8, 'window' => MINUTE_IN_SECONDS );
+			}
+			break;
+		case 'handoff':
+			$limits[] = array( 'bucket' => 'live_chat_handoff_ip', 'identity' => $ip, 'max' => 4, 'window' => 10 * MINUTE_IN_SECONDS );
+			if ( '' !== $session_token ) {
+				$limits[] = array( 'bucket' => 'live_chat_handoff_session', 'identity' => $session_token, 'max' => 2, 'window' => 10 * MINUTE_IN_SECONDS );
+			}
+			break;
+		default:
+			return false;
+	}
+	return jluxe_security_rate_limits( $limits );
+}
+
+/** Suppress duplicate or excessive manager pushes without affecting chat persistence or REST success. */
+function jluxe_live_chat_dispatch_push( int $session_id, string $customer_name, string $message ): bool {
+	if ( $session_id < 1 || ! function_exists( 'jluxe_security_rate_limits' ) || ! jluxe_security_rate_limits( array(
+		array( 'bucket' => 'live_chat_push_session', 'identity' => (string) $session_id, 'max' => 1, 'window' => 20 ),
+		array( 'bucket' => 'live_chat_push_ip', 'identity' => jluxe_theme_get_client_ip(), 'max' => 8, 'window' => 10 * MINUTE_IN_SECONDS ),
+		array( 'bucket' => 'live_chat_push_global', 'identity' => 'site', 'max' => 30, 'window' => 10 * MINUTE_IN_SECONDS ),
+	) ) ) {
+		return false;
+	}
+	do_action( 'jluxe_mobile_app_push_notification', 'live_chat', array(
+		'session_id'    => $session_id,
+		'customer_name' => $customer_name,
+		'message'       => $message,
 	) );
+	return true;
 }
 
 function jluxe_live_chat_public_routes(): void {
@@ -187,61 +221,66 @@ function jluxe_live_chat_cache_headers( $response, $server, $request ) {
 add_filter( 'rest_post_dispatch', 'jluxe_live_chat_cache_headers', 99, 3 );
 
 function jluxe_live_chat_handoff( WP_REST_Request $request ) {
-	if ( ! jluxe_live_chat_rate_limit() ) {
-		return new WP_Error( 'rate_limited', 'درخواست زیاد است.', array( 'status' => 429 ) );
-	}
 	$token = (string) $request->get_param( 'session_token' );
 	if ( ! preg_match( '/^[a-f0-9]{32}$/', $token ) ) {
 		return new WP_Error( 'invalid_token', 'نشست نامعتبر است.', array( 'status' => 400 ) );
 	}
+	if ( ! jluxe_live_chat_rate_limit( 'handoff', $token ) ) {
+		return new WP_Error( 'rate_limited', 'درخواست زیاد است.', array( 'status' => 429 ) );
+	}
 	$session = jluxe_live_chat_create( $token );
+	$already_handed_off = in_array( (string) ( $session['mode'] ?? '' ), array( 'waiting_human', 'human' ), true );
 	$name = sanitize_text_field( (string) ( $request->get_param( 'customer_name' ) ?: $request->get_param( 'name' ) ) );
 	$phone = sanitize_text_field( (string) ( $request->get_param( 'customer_phone' ) ?: $request->get_param( 'phone' ) ) );
 	$page_url = esc_url_raw( (string) $request->get_param( 'page_url' ) );
 	$page_title = sanitize_text_field( (string) $request->get_param( 'page_title' ) );
+	$name = '' !== $name ? $name : (string) ( $session['customer_name'] ?? '' );
+	$phone = '' !== $phone ? $phone : (string) ( $session['phone'] ?? '' );
+	$page_url = '' !== $page_url ? $page_url : (string) ( $session['page_url'] ?? '' );
+	$page_title = '' !== $page_title ? $page_title : (string) ( $session['page_title'] ?? '' );
 	global $wpdb;
+	$session_id = (int) $session['id'];
+	$mode = $already_handed_off ? (string) $session['mode'] : 'waiting_human';
 	$wpdb->update( jluxe_live_chat_table( 'sessions' ), array(
-		'mode'         => 'waiting_human',
+		'mode'         => $mode,
 		'customer_name'=> $name,
 		'phone'        => $phone,
 		'page_url'     => $page_url,
 		'page_title'   => $page_title,
 		'user_id'      => get_current_user_id(),
-	), array( 'id' => (int) $session['id'] ) );
-	$message_id = jluxe_live_chat_store( (int) $session['id'], 'system', 'درخواست گفتگو با کارشناس ثبت شد.' );
-	$wpdb->query( $wpdb->prepare( 'UPDATE ' . jluxe_live_chat_table( 'sessions' ) . ' SET unread_admin = unread_admin + 1 WHERE id = %d', (int) $session['id'] ) );
-	do_action( 'jluxe_mobile_app_push_notification', 'live_chat', array(
-		'session_id'   => (int) $session['id'],
-		'customer_name'=> $name,
-		'message'      => 'درخواست گفتگو با کارشناس',
-	) );
-	$admin_email = sanitize_email( (string) get_option( 'admin_email' ) );
-	if ( $admin_email ) {
-		wp_mail( $admin_email, 'درخواست گفتگوی زنده', 'یک مشتری درخواست گفتگوی زنده با کارشناس داده است. اپ JLuxe Admin را برای پاسخ باز کنید.' );
+	), array( 'id' => $session_id ) );
+	$message_id = 0;
+	if ( ! $already_handed_off ) {
+		$message_id = jluxe_live_chat_store( $session_id, 'system', 'درخواست گفتگو با کارشناس ثبت شد.' );
+		$wpdb->query( $wpdb->prepare( 'UPDATE ' . jluxe_live_chat_table( 'sessions' ) . ' SET unread_admin = unread_admin + 1 WHERE id = %d', $session_id ) );
+		jluxe_live_chat_dispatch_push( $session_id, $name, 'درخواست گفتگو با کارشناس' );
+		$admin_email = sanitize_email( (string) get_option( 'admin_email' ) );
+		if ( $admin_email && function_exists( 'jluxe_security_rate_limits' ) && jluxe_security_rate_limits( array(
+			array( 'bucket' => 'live_chat_email_ip', 'identity' => jluxe_theme_get_client_ip(), 'max' => 3, 'window' => 15 * MINUTE_IN_SECONDS ),
+		) ) ) {
+			wp_mail( $admin_email, 'درخواست گفتگوی زنده', 'یک مشتری درخواست گفتگوی زنده با کارشناس داده است. اپ JLuxe Admin را برای پاسخ باز کنید.' );
+		}
 	}
-	return jluxe_live_chat_no_cache( new WP_REST_Response( array( 'mode' => 'waiting_human', 'stored' => true, 'message_id' => $message_id ) ) );
+	return jluxe_live_chat_no_cache( new WP_REST_Response( array( 'mode' => $mode, 'stored' => true, 'message_id' => $message_id ) ) );
 }
 
 function jluxe_live_chat_send( WP_REST_Request $request ) {
-	if ( ! jluxe_live_chat_rate_limit() ) {
+	$token = (string) $request->get_param( 'session_token' );
+	if ( ! jluxe_live_chat_rate_limit( 'send', $token ) ) {
 		return new WP_Error( 'rate_limited', 'درخواست زیاد است.', array( 'status' => 429 ) );
 	}
-	$session = jluxe_live_chat_by_token( (string) $request->get_param( 'session_token' ) );
+	$session = jluxe_live_chat_by_token( $token );
 	$text = sanitize_textarea_field( (string) $request->get_param( 'message' ) );
 	if ( ! $session || ! in_array( $session['mode'], array( 'waiting_human', 'human' ), true ) || '' === trim( $text ) || strlen( $text ) > 4000 ) {
 		return new WP_Error( 'invalid_message', 'پیام یا نشست نامعتبر است.', array( 'status' => 400 ) );
 	}
 	$message_id = jluxe_live_chat_store( (int) $session['id'], 'user', $text, true );
-	do_action( 'jluxe_mobile_app_push_notification', 'live_chat', array(
-		'session_id'   => (int) $session['id'],
-		'customer_name'=> (string) $session['customer_name'],
-		'message'      => $text,
-	) );
+	jluxe_live_chat_dispatch_push( (int) $session['id'], (string) $session['customer_name'], $text );
 	return jluxe_live_chat_no_cache( new WP_REST_Response( array( 'ok' => true, 'mode' => $session['mode'], 'stored' => true, 'message_id' => $message_id ) ) );
 }
 
 function jluxe_live_chat_poll( WP_REST_Request $request ) {
-	if ( ! jluxe_live_chat_rate_limit() ) {
+	if ( ! jluxe_live_chat_rate_limit( 'poll' ) ) {
 		return jluxe_live_chat_no_cache( new WP_Error( 'rate_limited', 'درخواست زیاد است.', array( 'status' => 429 ) ) );
 	}
 	$session = jluxe_live_chat_by_token( (string) $request->get_param( 'session_token' ) );
@@ -458,15 +497,15 @@ function jluxe_live_chat_before_ai( $response, $handler, $request ) {
 	if ( ! $last || 'user' !== $last['role'] ) {
 		return $response;
 	}
-	if ( in_array( $session['mode'], array( 'human', 'waiting_human' ), true ) ) {
-		if ( ! jluxe_live_chat_rate_limit() ) {
-			return new WP_Error( 'rate_limited', 'درخواست زیاد است.', array( 'status' => 429 ) );
-		}
-		$id = jluxe_live_chat_store( (int) $session['id'], 'user', $last['content'], true );
-		return jluxe_live_chat_no_cache( new WP_REST_Response( array( 'mode' => $session['mode'], 'stored' => true, 'message_id' => $id ) ) );
-	}
 	if ( 'closed' === $session['mode'] ) {
 		return new WP_Error( 'chat_closed', 'این گفتگو بسته شده است؛ گفتگوی تازه‌ای آغاز کنید.', array( 'status' => 409 ) );
+	}
+	if ( ! jluxe_live_chat_rate_limit( 'send', $token ) ) {
+		return new WP_Error( 'rate_limited', 'درخواست زیاد است.', array( 'status' => 429 ) );
+	}
+	if ( in_array( $session['mode'], array( 'human', 'waiting_human' ), true ) ) {
+		$id = jluxe_live_chat_store( (int) $session['id'], 'user', $last['content'], true );
+		return jluxe_live_chat_no_cache( new WP_REST_Response( array( 'mode' => $session['mode'], 'stored' => true, 'message_id' => $id ) ) );
 	}
 	jluxe_live_chat_store( (int) $session['id'], 'user', $last['content'], false );
 	$page = $request->get_param( 'page' );

@@ -617,11 +617,40 @@ function jluxe_search_ajax_products( array $engine_result, int $limit ): array {
 }
 
 function jluxe_ajax_search(): void {
-	check_ajax_referer('jluxe_search','nonce');$raw=isset($_GET['s'])?sanitize_text_field(wp_unslash($_GET['s'])):'';$raw=jluxe_substr(trim($raw),0,100);$query=jluxe_normalize_persian_query($raw);
-	$engine=jluxe_search_engine($raw,array('limit'=>8));$ids=(array)$engine['product_ids'];$products=jluxe_search_ajax_products($engine,8);$tokens=jluxe_search_tokens($engine['correctedQuery']?:$raw);
-	$category_matches=jluxe_search_rank_taxonomy_terms(jluxe_search_taxonomy_candidates('product_cat',$tokens),$tokens);$brand_matches=taxonomy_exists('product_brand')?jluxe_search_rank_taxonomy_terms(jluxe_search_taxonomy_candidates('product_brand',$tokens),$tokens):array();
-	$corrected=(string)($engine['correctedQuery']??'');$view_query=$corrected!==''?$corrected:$raw;
-	wp_send_json_success(array('products'=>$products,'categories'=>jluxe_search_format_taxonomy_results('product_cat',$category_matches,$ids,4),'brands'=>taxonomy_exists('product_brand')?jluxe_search_format_taxonomy_results('product_brand',$brand_matches,$ids,4):array(),'viewAllUrl'=>add_query_arg(array('s'=>$view_query,'post_type'=>'product'),home_url('/')),'query'=>$query,'correctedQuery'=>$corrected,'total'=>(int)$engine['total']));
+	if ( 'GET' !== strtoupper( (string) ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) {
+		wp_send_json_error( array( 'message' => 'روش درخواست پشتیبانی نمی‌شود.' ), 405 );
+	}
+	$nonce = isset( $_GET['nonce'] ) && is_string( $_GET['nonce'] )
+		? sanitize_text_field( wp_unslash( $_GET['nonce'] ) )
+		: '';
+	$nonce_valid = '' !== $nonce && wp_verify_nonce( $nonce, 'jluxe_search' );
+	if ( ! jluxe_security_request_is_same_origin() && ! $nonce_valid ) {
+		wp_send_json_error( array( 'message' => 'درخواست از مبدأ معتبر ارسال نشده است.' ), 403 );
+	}
+	$client_ip = function_exists( 'jluxe_theme_get_client_ip' ) ? jluxe_theme_get_client_ip() : '0.0.0.0';
+	if ( ! jluxe_security_rate_limit( 'live_search_ip', $client_ip, 60, MINUTE_IN_SECONDS ) ) {
+		wp_send_json_error( array( 'message' => 'تعداد درخواست‌های جست‌وجو زیاد است؛ کمی بعد دوباره تلاش کنید.' ), 429 );
+	}
+	$raw = isset( $_GET['s'] ) && is_string( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+	$raw = jluxe_substr( trim( $raw ), 0, 100 );
+	$query = jluxe_normalize_persian_query( $raw );
+	$engine = jluxe_search_engine( $raw, array( 'limit' => 8 ) );
+	$ids = (array) $engine['product_ids'];
+	$products = jluxe_search_ajax_products( $engine, 8 );
+	$tokens = jluxe_search_tokens( $engine['correctedQuery'] ?: $raw );
+	$category_matches = jluxe_search_rank_taxonomy_terms( jluxe_search_taxonomy_candidates( 'product_cat', $tokens ), $tokens );
+	$brand_matches = taxonomy_exists( 'product_brand' ) ? jluxe_search_rank_taxonomy_terms( jluxe_search_taxonomy_candidates( 'product_brand', $tokens ), $tokens ) : array();
+	$corrected = (string) ( $engine['correctedQuery'] ?? '' );
+	$view_query = '' !== $corrected ? $corrected : $raw;
+	wp_send_json_success( array(
+		'products' => $products,
+		'categories' => jluxe_search_format_taxonomy_results( 'product_cat', $category_matches, $ids, 4 ),
+		'brands' => taxonomy_exists( 'product_brand' ) ? jluxe_search_format_taxonomy_results( 'product_brand', $brand_matches, $ids, 4 ) : array(),
+		'viewAllUrl' => add_query_arg( array( 's' => $view_query, 'post_type' => 'product' ), home_url( '/' ) ),
+		'query' => $query,
+		'correctedQuery' => $corrected,
+		'total' => (int) $engine['total'],
+	) );
 }
 add_action('wp_ajax_jluxe_search','jluxe_ajax_search');add_action('wp_ajax_nopriv_jluxe_search','jluxe_ajax_search');
 

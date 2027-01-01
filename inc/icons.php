@@ -129,16 +129,6 @@ function jluxe_uicon( string $name, string $class = 'size-5' ): void {
 	echo jluxe_uicon_svg_markup( $name, $class ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- خروجی از glyphهای ثابت و escapeشده ساخته می‌شود.
 }
 
-/** پیوند انتسابِ لازم برای استفادهٔ رایگان از UIcons. */
-function jluxe_uicons_attribution( bool $standalone = false ): void {
-	$class = $standalone ? 'jluxe-uicons-attribution jluxe-uicons-attribution--standalone' : 'jluxe-uicons-attribution';
-	printf(
-		'<div class="%1$s" style="padding:0 .75rem .75rem;text-align:center;font-size:11px;line-height:1.5;color:hsl(var(--muted-foreground));"><a href="%2$s" style="color:inherit;text-decoration:underline;text-underline-offset:2px">Uicons by Flaticon</a></div>',
-		esc_attr( $class ),
-		esc_url( 'https://www.flaticon.com/uicons' )
-	);
-}
-
 /** چاپ آیکون عمومی؛ شکل‌های قدیمی حفظ می‌شوند و نام‌های جدید از UIcons می‌آیند. */
 function jluxe_icon( string $name, string $class = 'size-5' ): void {
 	echo jluxe_icon_svg_markup( $name, $class ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- خروجی از markup ثابت و escapeشده ساخته می‌شود.
@@ -146,7 +136,50 @@ function jluxe_icon( string $name, string $class = 'size-5' ): void {
 
 /** نام آیکون‌های موجود (برای تست و پنل). */
 function jluxe_icon_names(): array {
-	return array_values( array_unique( array_merge( array_keys( jluxe_uicon_paths() ), array_keys( jluxe_icon_paths() ) ) ) );
+	return array_values( array_unique( array_merge( array_keys( jluxe_uicon_paths() ), array_keys( jluxe_icon_paths() ), array( 'shield', 'spark', 'delivery', 'check' ) ) ) );
+}
+
+/**
+ * کاتالوگ تصویری آیکون‌های صفحه‌ساز. مسیرها از فایل UIcons یا مسیرهای قدیمیِ
+ * پوسته خوانده می‌شوند؛ هیچ markup دلخواهی از درخواست کاربر در این فهرست نیست.
+ */
+function jluxe_builder_icon_catalog(): array {
+	static $catalog = null;
+	if ( null !== $catalog ) { return $catalog; }
+	$labels = array(
+		'home'=>'خانه','shop'=>'فروشگاه','tag'=>'برچسب','truck'=>'ارسال کالا','credit-card'=>'کارت بانکی','map-pin'=>'موقعیت','phone'=>'تلفن','mail'=>'ایمیل','help-circle'=>'پرسش','info'=>'اطلاعات','package'=>'بسته','rotate-ccw'=>'بازگشت','shield-check'=>'ضمانت','percent'=>'درصد تخفیف','user'=>'کاربر','heart'=>'علاقه‌مندی','gift'=>'هدیه','cart'=>'سبد خرید','grid'=>'دسته‌بندی','headphones'=>'پشتیبانی','menu'=>'فهرست','search'=>'جست‌وجو','star'=>'ستاره','bed'=>'تخت','mattress'=>'تشک','sofa'=>'مبل','box'=>'جعبه','wallet'=>'کیف پول','receipt'=>'رسید','calendar'=>'تقویم','bell'=>'اعلان','settings'=>'تنظیمات','filter'=>'فیلتر','list'=>'فهرست موارد','camera'=>'دوربین','edit'=>'ویرایش','share'=>'اشتراک‌گذاری','upload'=>'بارگذاری','download'=>'دریافت','external-link'=>'پیوند بیرونی','check-circle'=>'تأیید','comment'=>'گفت‌وگو','clock'=>'زمان','eye'=>'نمایش','eye-off'=>'پنهان','lock'=>'قفل','refresh'=>'تازه‌سازی','arrow-left'=>'فلش چپ','arrow-right'=>'فلش راست','chevron-down'=>'بازشدن پایین','chevron-left'=>'بازشدن چپ','chevron-right'=>'بازشدن راست','close'=>'بستن','plus'=>'افزودن','minus'=>'کاستن','badge-percent'=>'نشان تخفیف','brand-instagram'=>'اینستاگرام','brand-telegram'=>'تلگرام','brand-whatsapp'=>'واتساپ','brand-youtube'=>'یوتیوب','brand-facebook'=>'فیسبوک','brand-linkedin'=>'لینکدین','brand-pinterest'=>'پینترست','brand-twitter'=>'توییتر','brand-google'=>'گوگل','brand-apple'=>'اپل','brand-visa'=>'ویزا','shield'=>'سپر','spark'=>'درخشش','delivery'=>'ارسال سریع','check'=>'تیک تأیید',
+	);
+	$groups = array(
+		'خانه و جهیزیه' => array( 'home', 'bed', 'mattress', 'sofa', 'box' ),
+		'خرید و تخفیف' => array( 'shop', 'tag', 'credit-card', 'percent', 'gift', 'cart', 'wallet', 'receipt', 'badge-percent' ),
+		'ارسال و ضمانت' => array( 'truck', 'package', 'rotate-ccw', 'shield-check', 'map-pin', 'calendar', 'clock', 'shield', 'delivery', 'check' ),
+		'ارتباط و پشتیبانی' => array( 'phone', 'mail', 'help-circle', 'info', 'headphones', 'comment', 'share', 'brand-instagram', 'brand-telegram', 'brand-whatsapp', 'brand-youtube', 'brand-facebook', 'brand-linkedin', 'brand-pinterest', 'brand-twitter', 'brand-google', 'brand-apple', 'brand-visa' ),
+		'عمومی و نشان‌ها' => array( 'user', 'heart', 'grid', 'menu', 'search', 'star', 'bell', 'settings', 'filter', 'list', 'camera', 'edit', 'upload', 'download', 'external-link', 'check-circle', 'eye', 'eye-off', 'lock', 'refresh', 'arrow-left', 'arrow-right', 'chevron-down', 'chevron-left', 'chevron-right', 'close', 'plus', 'minus', 'spark', 'badge-percent' ),
+	);
+	$category_by_name = array();
+	foreach ( $groups as $category => $names ) { foreach ( $names as $name ) { $category_by_name[ $name ] = $category; } }
+	$legacy = array(
+		'shield' => 'M12 3 20 6v5c0 5-3 8-8 10-5-2-8-5-8-10V6zM8 12l3 3 5-6',
+		'spark' => 'm12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z',
+		'delivery' => 'M3 6h11v11H3zM14 10h4l3 3v4h-7zM7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm11 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+		'heart' => 'M20.8 8.8c0 5-8.8 11-8.8 11s-8.8-6-8.8-11a4.8 4.8 0 0 1 8.8-2.2 4.8 4.8 0 0 1 8.8 2.2Z',
+		'clock' => 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2',
+		'check' => 'm4 12 5 5L20 6',
+	);
+	$catalog = array();
+	$paths = jluxe_uicon_paths();
+	foreach ( jluxe_icon_names() as $name ) {
+		$d = $legacy[ $name ] ?? ( $paths[ $name ] ?? '' );
+		if ( '' === $d ) { continue; }
+		$catalog[ $name ] = array(
+			'key' => $name,
+			'label' => $labels[ $name ] ?? $name,
+			'category' => $category_by_name[ $name ] ?? 'عمومی و نشان‌ها',
+			'd' => $d,
+			'render' => isset( $legacy[ $name ] ) ? 'line' : 'fill',
+		);
+	}
+	return $catalog;
 }
 
 /** مسیرهای SVG خطیِ قدیمی؛ fallback برای نام‌هایی که در UIcons نیستند. */
@@ -183,7 +216,10 @@ function jluxe_icon_paths(): array {
 		'filter'        => '<path d="M4 5h16l-6.5 8v5.5L10.5 21v-8Z"/>',
 		'compass'       => '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/>',
 		'eye'           => '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
-		'check'         => '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+		'shield'        => '<path d="M12 3 20 6v5c0 5-3 8-8 10-5-2-8-5-8-10V6zM8 12l3 3 5-6"/>',
+		'spark'         => '<path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/>',
+		'delivery'      => '<path d="M3 6h11v11H3zM14 10h4l3 3v4h-7zM7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm11 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/>',
+		'check'         => '<path d="m4 12 5 5L20 6"/>',
 		'clock'         => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
 		'refresh'       => '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/>',
 		'sparkles'      => '<path d="M12 3.5 13.8 9l5.5 1.8-5.5 1.8L12 18.1l-1.8-5.5-5.5-1.8L10.2 9Z"/><path d="M19 15.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z"/>',

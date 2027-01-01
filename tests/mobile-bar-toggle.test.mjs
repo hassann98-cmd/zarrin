@@ -175,7 +175,7 @@ test("the default product layout retains one accessible, visually meaningful mod
   assert.match(styles, /body\.jluxe-has-sticky-cta\[data-jluxe-sticky-cta-mode="navigation"\] \.jluxe-sticky-cta\s*\{\s*opacity: 0;\s*visibility: hidden;\s*pointer-events: none;/);
   assert.match(styles, /body\.jluxe-has-sticky-cta\[data-jluxe-sticky-cta-mode="navigation"\] \.jluxe-mobile-nav\s*\{\s*opacity: 1;\s*visibility: visible;\s*pointer-events: auto;/);
   assert.match(styles, /\.jluxe-mobile-bar-toggle svg\[hidden\] \{ display: none; \}/);
-  assert.match(styles, /body\.single-product:has\(\[data-jluxe-mobile-bar-toggle\]\)[\s\S]*?margin-bottom: calc\(146px \+ env\(safe-area-inset-bottom, 0px\)\)/);
+  assert.match(styles, /body\.single-product #jluxe-footer-root \.jluxe-footer-content-wrap \{ margin-bottom: 0 !important; padding-bottom: 0 !important; \}/);
   assert.match(styles, /body:has\(\[data-jluxe-sticky-cta-mode-toggle\]:not\(\[hidden\]\)\)[\s\S]*?margin-bottom: 0;/);
   assert.match(themeStyles, /\[data-jluxe-mobile-bar-toggle\]\s*\{\s*bottom: calc\(var\(--jluxe-active-dock-height, 76px\) \+ env\(safe-area-inset-bottom, 0px\) \+ 10px\);/);
   assert.match(themeStyles, /body:has\(#bottom-navigation\) \.jluxe-pwa-install\s*\{\s*bottom: calc\(96px \+ env\(safe-area-inset-bottom, 0px\)\) !important;/);

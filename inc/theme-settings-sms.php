@@ -314,7 +314,7 @@ function jluxe_handle_otp_request( WP_REST_Request $request ) {
 			'intent' => $intent,
 			'user_id' => $user_id,
 		);
-		if ( ! update_option( $key, $record, false ) ) {
+		if ( ! update_option( $key, $record, false ) && get_option( $key ) !== $record ) {
 			return new WP_Error( 'jluxe_sms_storage', 'امکان ایجاد کد وجود ندارد؛ دوباره تلاش کنید.', array( 'status' => 503 ) );
 		}
 		wp_schedule_single_event( $record['expires'] + 1, 'jluxe_expire_otp_challenge', array( $key ) );
@@ -385,7 +385,7 @@ function jluxe_verify_otp( WP_REST_Request $request, bool $link ) {
 				jluxe_consume_option( $key, $original );
 				return jluxe_otp_limit_error();
 			}
-			if ( ! update_option( $key, $record, false ) ) {
+			if ( ! update_option( $key, $record, false ) && get_option( $key ) !== $record ) {
 				return jluxe_otp_limit_error();
 			}
 			return $bad_code;
