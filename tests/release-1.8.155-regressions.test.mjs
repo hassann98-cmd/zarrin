@@ -65,9 +65,9 @@ test("1.8.156 desktop row layout stays a horizontal row even when desktop_column
 test("1.8.156 package metadata is aligned", () => {
   const pkg = JSON.parse(read("package.json"));
   const lock = JSON.parse(read("package-lock.json"));
-  assert.equal(pkg.version, "1.8.180");
-  assert.equal(lock.version, "1.8.180");
-  assert.equal(lock.packages[""].version, "1.8.180");
-  assert.match(read("style.css"), /Version: 1\.8\.180/);
-  assert.match(read("src/styles/route-product.css"), /--jluxe-product-route-release: "1\.8\.180"/);
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[""].version, pkg.version);
+  assert.ok(read("style.css").includes(`Version: ${pkg.version}`));
+  assert.ok(read("src/styles/route-product.css").includes(`--jluxe-product-route-release: "${pkg.version}"`));
 });

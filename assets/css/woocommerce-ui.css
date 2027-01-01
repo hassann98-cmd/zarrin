@@ -24,11 +24,25 @@
 .jluxe-variant-modal-price:empty { display: none; }
 
 
-/* Reserve a small phone-width peek of the next suggested panel. */
-@media (max-width: 639px) {
+/* One panel plus a reliable next-panel peek advertises horizontal touch scrolling. */
+.jluxe-recommended-panels-hint { display: none; }
+@media (max-width: 1023.98px) {
   .jluxe-recommended-panels-scroller { scroll-padding-inline: 12px; }
   .jluxe-recommended-panels-scroller > .jluxe-home-panel {
-    flex: 0 0 calc(100% - 22px);
-    width: calc(100% - 22px);
+    flex: 0 0 85%;
+    width: 85%;
+  }
+  .jluxe-recommended-panels-hint {
+    display: block;
+    margin: 4px 0 0;
+    color: hsl(var(--text-muted));
+    font-size: 11px;
+    text-align: end;
+  }
+}
+@media (max-width: 639px) {
+  .jluxe-recommended-panels-scroller > .jluxe-home-panel {
+    flex-basis: calc(100% - 56px);
+    width: calc(100% - 56px);
   }
 }

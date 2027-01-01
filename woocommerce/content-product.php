@@ -224,7 +224,7 @@ $jluxe_gallery_payload_json = $jluxe_gallery_payload ? wp_json_encode(
 	?>
 	<div class="relative">
 		<a data-jluxe-product-link href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="jluxe-card-shine relative flex aspect-square overflow-hidden <?php echo esc_attr( $jluxe_radius['image'] ); ?>">
-			<div class="absolute inset-4 overflow-hidden <?php echo esc_attr( $jluxe_image_inner_class ); ?>">
+			<div class="absolute inset-2 overflow-hidden sm:inset-3 md:inset-4 <?php echo esc_attr( $jluxe_image_inner_class ); ?>">
 				<img
 					data-jluxe-card-main-img
 					src="<?php echo esc_url( $image_url ); ?>"

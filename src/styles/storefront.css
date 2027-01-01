@@ -3082,36 +3082,36 @@ video {
   font-display: swap;
 }
 :root {
-  /* Royal Orchid is the current preset; normal copy and semantic states stay neutral/semantic. */
-  --background: 291.43 84% 95.1%; /* #FAE8FD — Royal Orchid 50 */
+  /* Match the active storefront preset and avoid an unscoped purple flash before runtime settings load. */
+  --background: 0 0% 100%;
   --foreground: 215 28% 17%; /* #1F2937 */
-  --primary: 292.05 81.37% 40%; /* #A313B9 — Royal Orchid 600, AA with white */
+  --primary: 354.9 69.4% 51.4%; /* #D92D3F */
   --primary-foreground: 0 0% 100%;
-  --primary-hover: 292.2 80.39% 30%; /* #7A0F8A — Royal Orchid 700 */
-  --primary-active: 291.95 80.39% 20%; /* #510A5C — Royal Orchid 800 */
-  --secondary: 291.95 80.39% 20%; /* #510A5C */
+  --primary-hover: 354.9 69.4% 43%;
+  --primary-active: 354.9 69.4% 36%;
+  --secondary: 207 73% 35%; /* #155E9B */
   --secondary-foreground: 0 0% 100%;
-  --secondary-hover: 292.68 80.39% 10%; /* #29052E */
-  --accent: 292.2 80.39% 30%; /* #7A0F8A — Royal Orchid 700 */
-  --accent-foreground: 0 0% 100%;
-  --accent-hover: 291.95 80.39% 20%; /* #510A5C */
+  --secondary-hover: 207 73% 28%;
+  --accent: 38 92% 50%; /* #F59E0B */
+  --accent-foreground: 215 28% 17%;
+  --accent-hover: 38 92% 44%;
   --surface: 0 0% 100%;
   --surface-foreground: 215 28% 17%;
-  --surface-elevated: 291.43 84% 95.1%;
+  --surface-elevated: 0 0% 100%;
   --text-secondary: 215 19% 35%; /* #475569 */
   --text-muted: 215 19% 35%; /* #475569 */
-  --muted: 291.43 84% 95.1%;
+  --muted: 210 20% 96%;
   --muted-foreground: 215 19% 35%;
-  --border: 292.68 80.39% 90%; /* #F5D1FA — Royal Orchid 100 */
-  --ring: 292.05 81.37% 40%;
+  --border: 214 20% 89%;
+  --ring: 354.9 69.4% 51.4%;
   --success: 156.43 71.79% 30.59%; /* #16865A */
   --success-foreground: 0 0% 100%;
   --warning: 17.47 88.35% 40.39%; /* #C2410C */
   --warning-foreground: 0 0% 100%;
   --warning-strong: 17.47 88.35% 40.39%; /* #C2410C */
   /* Recessed review panels use the shared 50 tint; cards remain white. */
-  --panel: 291.43 84% 95.1%;
-  --panel-border: 292.68 80.39% 90%;
+  --panel: 210 20% 96%;
+  --panel-border: 214 20% 89%;
   --error: 0 72.22% 50.59%; /* #DC2626 */
   --error-foreground: 0 0% 100%;
   --info: 221.21 83.19% 53.33%; /* #2563EB */
@@ -7188,10 +7188,7 @@ body:has(#masthead .jluxe-header-bar-sticky) {
   }
 }
 
-/* R120/R212: keep desktop page shells fluid but cap every shared container at 1462px. */
-:root {
-  --jluxe-container-max: 1320px;
-}
+/* R120/R212: widen the shared shell on large desktop displays. */
 @media (min-width: 1280px) {
   :root {
     --jluxe-container-max: 1462px;
@@ -7388,7 +7385,7 @@ body:has(#masthead .jluxe-header-bar-sticky) {
   #masthead > .hidden > nav {
     box-sizing: border-box;
     width: 100%;
-    max-width: min(1320px, 100%);
+    max-width: min(var(--jluxe-container-max, 1320px), 100%);
   }
 }
 @media (min-width: 1200px) and (max-width: 1279.98px) {

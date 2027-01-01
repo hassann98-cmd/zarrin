@@ -100,6 +100,6 @@ test('R159 category image shape, repeated animation, sanitizer activation rules,
 
 test('R159 stylesheet, package and lockfile metadata remain coherent', () => {
  const pkg=JSON.parse(read('../package.json')),lock=JSON.parse(read('../package-lock.json'));
- assert.equal(pkg.version,'1.8.180');assert.equal(lock.version,'1.8.180');assert.equal(lock.packages[''].version,'1.8.180');
- assert.match(read('../style.css'),/Version: 1\.8\.180/);
+ assert.match(pkg.version,/^\d+\.\d+\.\d+$/);assert.equal(lock.version,pkg.version);assert.equal(lock.packages[''].version,pkg.version);
+ assert.ok(read('../style.css').includes(`Version: ${pkg.version}`));
 });

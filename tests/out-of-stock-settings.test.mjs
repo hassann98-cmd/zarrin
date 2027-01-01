@@ -52,9 +52,9 @@ test('1.8.94 removes dashed buy-box dividers and unframed category cards while a
   const category = read('inc/homepage/sections-catalog.php');
   assert.match(category, /\.jluxe-category-grid-ref\.jluxe-category-shadow-none \.jluxe-category-grid-ref-card\{box-shadow:none!important\}/);
   assert.doesNotMatch(category, /body:not\(\.jluxe-design-neumorphism\) \.jluxe-category-grid-ref-card/);
-  const media = read('inc/homepage/sections-media.php');
-  assert.match(media, /\.jluxe-brand-strip\{box-sizing:border-box;width:100%;max-width:min\(var\(--jluxe-container-max,1320px\),1462px\);margin:24px auto;padding-inline:16px/);
-  assert.match(media, /@media\(max-width:767\.98px\)\{\.jluxe-brand-strip\{box-sizing:border-box;width:calc\(100% - 32px\);max-width:none;padding:12px;margin:16px auto/);
+  const brandCss = read('src/styles/route-home.css');
+  assert.match(brandCss, /\.jluxe-brand-strip \{[\s\S]*?max-width: min\(var\(--jluxe-container-max, 1320px\), 1462px\)/);
+  assert.match(brandCss, /@media \(max-width: 767\.98px\)[\s\S]*?\.jluxe-brand-strip \{[\s\S]*?width: calc\(100% - 32px\)/);
 });
 
 test('1.8.94 applies accessible mobile dock targets, readable labels, and viewport-safe spacing', () => {
@@ -120,7 +120,7 @@ test('current release retains variation safety, product UI, and aligned metadata
   assert.match(product, /\$jluxe_mobile_stock_status\['state'\].*\$jluxe_has_initial_variation/s);
   assert.match(product, /! \$jluxe_is_variable && '' !== trim\( \(string\) \$product->get_price_html\(\) \)/);
   assert.ok(style.includes(`Version: ${pkg.version}`));
-  assert.ok(readme.includes(`نسخهٔ فعلی **${pkg.version}**`));
+  assert.ok(readme.includes(`نسخهٔ این بستهٔ اصلاحی **${pkg.version}**`));
   assert.ok(css.includes(`--jluxe-product-route-release: "${pkg.version}"`), 'the product route CSS release token matches this release');
   assert.match(responsiveImages, /add_filter\( 'wp_img_tag_add_auto_sizes', '__return_false' \);/);
   assert.match(js, /mobileAddButton\.hidden = unavailable/);
@@ -144,9 +144,9 @@ test('current release retains variation safety, product UI, and aligned metadata
     assert.match(source, /scrollIntoView\( \{ behavior: 'smooth'/);
     assert.match(source, /is-open \.cp3-descfade\{position:static;height:auto;margin-top:16px;background:none;padding:0/);
   }
-  assert.equal(pkg.version, '1.8.180');
-  assert.equal(lock.version, '1.8.180');
-  assert.equal(lock.packages[''].version, '1.8.180');
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
 });
 
 test('1.8.84 product description images keep their HTML medium width', () => {

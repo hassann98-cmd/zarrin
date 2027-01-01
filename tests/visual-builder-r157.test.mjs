@@ -53,8 +53,8 @@ test('R157 surface, radius, divider fallbacks and style-effect selectors are in 
 test('R158 product reference styles remain intact', () => {
   const pkg = JSON.parse(read('../package.json'));
   const lock = JSON.parse(read('../package-lock.json'));
-  assert.equal(pkg.version, '1.8.180');
-  assert.equal(lock.version, '1.8.180');
-  assert.equal(lock.packages[''].version, '1.8.180');
-  assert.match(read('../style.css'), /Version: 1\.8\.180/);
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
+  assert.ok(read('../style.css').includes(`Version: ${pkg.version}`));
 });

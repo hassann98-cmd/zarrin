@@ -25,11 +25,13 @@ test("homepage sections share the 1320px padded grid and consistent section head
 });
 
 test("category, brand, collage, and recommendation surfaces use neutral tokens and one-time CSS", () => {
-  for (const name of ["category_showcase", "category_grid", "brand_marquee"]) {
+  for (const name of ["category_showcase", "category_grid"]) {
     const start = php.indexOf(`function jluxe_render_homepage_${name}`);
     const guard = php.indexOf("static $printed = false;", start);
     assert.ok(start >= 0 && guard > start && guard - start < 200, `${name} has a CSS print guard`);
   }
+  assert.match(routeHomeCss, /\.jluxe-brand-strip\s*\{[\s\S]*?overflow: hidden;/);
+  assert.match(routeHomeCss, /\.jluxe-brand-marquee-track\s*\{[\s\S]*?animation: jluxe-brand-marquee/);
   assert.match(php, /rgba\(15,23,42/);
   assert.doesNotMatch(php, /rgba\(16,0,51/);
   assert.match(php, /jluxe-category-grid-ref\{box-sizing:border-box;width:min\(100%,var\(--jluxe-container-max,1320px\)\);max-width:none/);

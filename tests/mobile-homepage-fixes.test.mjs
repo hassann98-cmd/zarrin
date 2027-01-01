@@ -61,7 +61,7 @@ test('mobile copy, zero cart badge, locale defaults, footer clearance, and assis
   assert.match(floatingNav, /cartAction && snapshot\.itemCount > 0/);
   assert.ok(settings.includes("'background_color' => '#0F766E'"));
   assert.ok(settings.includes('در همان روز ارسال می‌شود'));
-  assert.ok(read('inc/homepage/sections-media.php').includes('opacity:.82'));
+  assert.ok(read('src/styles/route-home.css').includes('opacity: .82;'));
   assert.match(homeCss, /@media \(max-width: 767\.98px\) \{ \.jluxe-home-section \.jluxe-home-scroll-arrow \{ display:none!important; \} \}/);
   assert.match(sourceStorefront, /body:has\(\[data-jluxe-mobile-nav-dock\]:not\(\[hidden\]\)\) #jluxe-footer-root \.jluxe-footer-content-wrap,[\s\S]*?padding-bottom: calc\(90px \+ env\(safe-area-inset-bottom, 0px\)\)/);
   assert.match(sourceProduct, /body\.single-product:has\(\[data-jluxe-mobile-price-bar\]\) \{ padding-bottom: calc\(var\(--jluxe-active-dock-height, 76px\) \+ 52px \+ env\(safe-area-inset-bottom, 0px\)\) !important; \}/);

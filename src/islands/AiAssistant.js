@@ -655,7 +655,7 @@ function Assistant() {
 
       const nextClearance = topEdge === null
         ? 0
-        : Math.ceil(Math.max(0, viewportHeight - topEdge) + 12);
+        : Math.ceil(Math.max(0, viewportHeight - topEdge) + 22);
       setDockClearance((current) => current === nextClearance ? current : nextClearance);
     }
 

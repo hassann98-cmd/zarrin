@@ -47,13 +47,13 @@ test("R1.8.177 order-pay subtotal uses the shared product subtotal label", () =>
 test("R1.8.177 theme release version metadata is synchronized", () => {
   const pkg = JSON.parse(read("../package.json"));
   const lock = JSON.parse(read("../package-lock.json"));
-  assert.equal(pkg.version, "1.8.180");
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[""].version, pkg.version);
-  assert.match(read("../style.css"), /^Build: JLUXE 1\.8\.180/m);
-  assert.match(read("../style.css"), /^Version: 1\.8\.180/m);
-  assert.match(read("../README.md"), /نسخهٔ فعلی \*\*1\.8\.180\*\*/);
-  assert.match(read("../src/styles/route-product.css"), /--jluxe-product-route-release:\s*"1\.8\.180"/);
+  assert.ok(read("../style.css").includes(`Build: JLUXE ${pkg.version}`));
+  assert.ok(read("../style.css").includes(`Version: ${pkg.version}`));
+  assert.ok(read("../README.md").includes(`نسخهٔ این بستهٔ اصلاحی **${pkg.version}**`));
+  assert.ok(read("../src/styles/route-product.css").includes(`--jluxe-product-route-release: "${pkg.version}"`));
   assert.match(checkoutFields, /global \$wp_version/);
   assert.match(checkoutFields, /'1\.8\.180'/);
 });

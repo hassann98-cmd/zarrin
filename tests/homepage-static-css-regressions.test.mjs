@@ -109,7 +109,7 @@ test("mobile homepage controls resist the global 44px button minimum without los
 
 test("mobile search, recommendations and product cards get narrow-screen-safe dimensions", () => {
   assert.match(storefrontCss, /\.jluxe-header-search-results--mobile\s*\{[^}]*position:\s*absolute;[^}]*inset-inline:\s*12px;[^}]*top:\s*calc\(100% \+ 6px\);[^}]*max-height:\s*min\(60dvh, calc\(100dvh - 140px\)\);/s);
-  assert.match(wooUiCss, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex:\s*0 0 calc\(100% - 22px\);\s*width:\s*calc\(100% - 22px\);/);
+  assert.match(wooUiCss, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex:\s*0 0 85%;\s*width:\s*85%;/);
   assert.match(php, /\$panel_frame_class\s*=\s*\$has_multiple_panels \? ' jluxe-recommended-panels-frame--multiple'/);
   assert.match(storefrontCss, /\.jluxe-recommended-panels-frame--multiple::before\s*\{[^}]*left:\s*0;[^}]*width:\s*18px;[^}]*pointer-events:\s*none;[^}]*linear-gradient\(90deg/s);
   assert.ok(mainCss.includes(".jluxe-recommended-panels-frame--multiple:before") || mainCss.includes(".jluxe-recommended-panels-frame--multiple::before"));
@@ -124,22 +124,22 @@ test("mobile search, recommendations and product cards get narrow-screen-safe di
   assert.match(storefrontCss, /@media \(max-width: 639px\)\s*\{\s*\.woocommerce ul\.products li\.product a\.jluxe-product-card-cta,[\s\S]*?max-width:\s*40px;[\s\S]*?max-height:\s*40px;/);
   assert.match(mainCss, /\.jluxe-header-search-results--mobile\{[^}]*position:absolute/);
   assert.match(mainCss, /\.jluxe-product-card-current-price\{font-size:13px\}/);
-  assert.match(wooUiCss, /\.jluxe-recommended-panels-scroller\s*>\s*\.jluxe-home-panel\s*\{\s*flex:\s*0 0 calc\(100% - 22px\);\s*width:\s*calc\(100% - 22px\)/);
+  assert.match(wooUiCss, /\.jluxe-recommended-panels-scroller\s*>\s*\.jluxe-home-panel\s*\{\s*flex:\s*0 0 85%;\s*width:\s*85%/);
 });
 
 test("homepage frame widths, transparent showcase images and trust icon alias stay correct", () => {
   assert.doesNotMatch(php, /@media\(max-width:767\.98px\)\{\.jluxe-home-section\{margin-block:12px;padding-block:8px/);
   assert.match(routeHomeCss, /@media \(max-width: 767\.98px\)[\s\S]*body\.home \.jluxe-home-section[\s\S]*margin-block: 1rem; padding-block: \.25rem/);
   assert.match(php, /\.jluxe-brand-campaigns\{[^}]*width:min\(calc\(100% - 32px\),1288px\)[^}]*padding:0 0 24px/);
-  assert.match(php, /\.jluxe-brand-strip\{[^}]*width:100%;max-width:min\(var\(--jluxe-container-max,1320px\),1462px\);margin:24px auto;padding-inline:16px/);
+  assert.match(routeHomeCss, /\.jluxe-brand-strip \{[\s\S]*?width: 100%;[\s\S]*?max-width: min\(var\(--jluxe-container-max, 1320px\), 1462px\)/);
   assert.match(php, /\.jluxe-category-grid-ref\{[^}]*width:min\(100%,var\(--jluxe-container-max,1320px\)\)/);
   assert.match(php, /\.jluxe-brand-campaigns\{width:100%;[^}]*padding:0 0 16px/);
-  assert.match(php, /@media\(max-width:767\.98px\)\{\.jluxe-brand-strip\{box-sizing:border-box;width:calc\(100% - 32px\);max-width:none;padding:12px;margin:16px auto/);
+  assert.match(routeHomeCss, /@media \(max-width: 767\.98px\)[\s\S]*?\.jluxe-brand-strip \{[\s\S]*?width: calc\(100% - 32px\)/);
   assert.match(php, /\.jluxe-bvc-header\{align-items:stretch;flex-direction:column;gap:8px;padding:12px 12px 0\}/);
   assert.match(php, /\.jluxe-bvc-header h2\{display:block;max-width:68vw;font-size:13px\}/);
   assert.match(php, /\.jluxe-category-grid-ref-head\{padding:0 12px\}/);
   assert.match(php, /\.jluxe-category-grid-ref-scroll\{[^}]*gap:var\(--jluxe-cat-mobile-item-gap,8px\)/);
-  assert.match(php, /\.jluxe-brand-strip\{box-sizing:border-box;width:100%;max-width:min\(var\(--jluxe-container-max,1320px\),1462px\);margin:24px auto;padding-inline:16px/);
+  assert.match(routeHomeCss, /body\.home \.jluxe-brand-strip,[\s\S]*?body\.front-page \.jluxe-brand-strip \{\s*padding-block: 0 !important;/);
   assert.match(routeHomeCss, /\.jluxe-brand-strip-link:hover \.jluxe-brand-strip-logo img \{ opacity: 1; \}/);
   assert.doesNotMatch(routeHomeCss, /\.jluxe-brand-strip-link:hover \.jluxe-brand-strip-logo img \{[^}]*transform:/);
   assert.match(php, /\.jluxe-category-grid-ref\{max-width:none;margin:20px auto;width:100%;padding:10px 12px/);

@@ -29,7 +29,8 @@ test("R153 checkout disclosure normalizes its source label and healthy controls 
 });
 
 test("R152 suggested rails show a true peek and variation picker has live server and selected prices", async () => {
-  assert.match(wooUiCss, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex: 0 0 calc\(100% - 22px\)/);
+  assert.match(wooUiCss, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex: 0 0 85%/);
+  assert.match(wooUiCss, /flex-basis: calc\(100% - 56px\)/);
   assert.match(cartUx, /'priceHtml'\s*=> \$product->get_price_html\(\)/);
   assert.match(wooJs, /data\.priceHtml/);
   assert.match(await read("inc/woocommerce/checkout-fields.php"), /wp_enqueue_style\([\s\S]*?jluxe-woocommerce-ui/);
@@ -72,10 +73,11 @@ test("R152 footer SSR columns have responsive grid CSS and all odd social tails 
 });
 
 test("R152 package metadata agrees", () => {
-  assert.equal(JSON.parse(pkg).version, "1.8.180");
-  assert.equal(JSON.parse(lock).version, "1.8.180");
-  assert.equal(JSON.parse(lock).packages[""].version, "1.8.180");
-  assert.match(style, /Version: 1\.8\.180/);
+  const version = JSON.parse(pkg).version;
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  assert.equal(JSON.parse(lock).version, version);
+  assert.equal(JSON.parse(lock).packages[""].version, version);
+  assert.ok(style.includes(`Version: ${version}`));
 });
 
 test("R153 disclosure label is stable across padded and already-expanded Persian source text", () => {

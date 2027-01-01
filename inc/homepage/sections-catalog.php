@@ -126,6 +126,17 @@ function jluxe_render_homepage_category_showcase( array $section ): void {
 	if ( empty( $rows ) ) {
 		return;
 	}
+	if ( 'grid' === $mobile_layout && in_array( count( $rows ), array( 2, 4 ), true ) && 3 === $mobile_columns ) {
+		$mobile_columns = 2;
+		$mobile_gap_total = $mobile_item_gap * ( $mobile_columns - 1 );
+		$mobile_card_width = 'calc((100% - ' . $mobile_gap_total . 'px) / ' . $mobile_columns . ')';
+		$mobile_image_size = 'min(96px,max(48px,calc((100vw - 32px - ' . $mobile_gap_total . 'px) / ' . $mobile_columns . ' - 16px)))';
+		$image_sizes = '(max-width: 639px) ' . $mobile_image_size . ', 120px';
+		foreach ( $rows as &$row ) {
+			$row['img_sizes'] = $image_sizes;
+		}
+		unset( $row );
+	}
 
 	$desktop_columns = max( 0, min( 8, (int) ( $section['desktop_columns'] ?? 0 ) ) );
 	$shape = jluxe_homepage_section_choice( $section, 'image_shape', array( 'circle', 'square', 'none' ), 'none' );
@@ -372,7 +383,7 @@ function jluxe_render_homepage_blog( array $section ): void {
 					</span>
 					<div class="flex flex-1 flex-col gap-1.5 p-4">
 						<span class="text-caption text-text-muted"><?php $jluxe_blog_display_date = 'F j, Y' === (string) get_option( 'date_format' ) ? jluxe_fa_digits( get_the_date( 'j F Y', $p ) ) : get_the_date( '', $p ); echo esc_html( $jluxe_blog_display_date ); ?></span>
-						<span class="line-clamp-2 text-body font-bold text-foreground group-hover:text-primary"><?php echo esc_html( get_the_title( $p ) ); ?></span>
+						<h3 class="m-0 line-clamp-2 text-body font-bold text-foreground group-hover:text-primary"><?php echo esc_html( get_the_title( $p ) ); ?></h3>
 						<p class="line-clamp-2 text-small text-text-secondary"><?php echo esc_html( wp_strip_all_tags( get_the_excerpt( $p ) ) ); ?></p>
 					</div>
 				</a>

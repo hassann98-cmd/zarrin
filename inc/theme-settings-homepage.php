@@ -122,6 +122,9 @@ function jluxe_render_homepage_sections( ?array $override_homepage = null ): voi
 	[data-jvb-animation="fade-up"]{--jvb-y:24px}[data-jvb-animation="fade-down"]{--jvb-y:-24px}[data-jvb-animation="slide-right"]{--jvb-x:24px}[data-jvb-animation="slide-left"]{--jvb-x:-24px}[data-jvb-animation="zoom"]{--jvb-scale:.95}
 	@media(prefers-reduced-motion:reduce){.jvb-entering{animation:none!important}}
 	.jluxe-designed-section{box-sizing:border-box;}
+	.jluxe-designed-section.jluxe-design-width-default:is(.jluxe-design-has-custom-bg,.jluxe-design-custom-radius){width:min(var(--jluxe-container-max,1320px),calc(100% - 32px));margin-inline:auto;}
+	.jluxe-designed-section.jluxe-design-width-default:is(.jluxe-design-has-custom-bg,.jluxe-design-custom-radius)>.jluxe-home-section{padding-inline:0;}
+	@media(max-width:767.98px){.jluxe-designed-section.jluxe-design-width-default:is(.jluxe-design-has-custom-bg,.jluxe-design-custom-radius){width:min(var(--jluxe-container-max,1320px),calc(100% - 24px));}}
 	.jluxe-designed-section.jluxe-design-custom-padding{padding:var(--jvb-padding-desktop-top,0) var(--jvb-padding-desktop-right,0) var(--jvb-padding-desktop-bottom,0) var(--jvb-padding-desktop-left,0)}
 	.jluxe-designed-section.jluxe-design-custom-margin{margin-top:var(--jvb-margin-desktop-top,0);margin-right:var(--jvb-margin-desktop-right,auto);margin-bottom:var(--jvb-margin-desktop-bottom,0);margin-left:var(--jvb-margin-desktop-left,auto)}
 	@media(min-width:768px) and (max-width:1023.98px){.jluxe-designed-section.jluxe-design-custom-padding{padding:var(--jvb-padding-tablet-top,0) var(--jvb-padding-tablet-right,0) var(--jvb-padding-tablet-bottom,0) var(--jvb-padding-tablet-left,0)}.jluxe-designed-section.jluxe-design-custom-margin{margin-top:var(--jvb-margin-tablet-top,0);margin-right:var(--jvb-margin-tablet-right,auto);margin-bottom:var(--jvb-margin-tablet-bottom,0);margin-left:var(--jvb-margin-tablet-left,auto)}}

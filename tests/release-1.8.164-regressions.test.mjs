@@ -55,12 +55,15 @@ test('R164 brand marquee uses medium/full uncropped images and no forced minimum
   const start = source.indexOf('function jluxe_render_homepage_brand_marquee');
   const end = source.indexOf('function jluxe_banner_position_classes', start);
   const marquee = source.slice(start, end);
-  assert.match(marquee, /wp_get_attachment_image_src\( \(int\) \$item\['image_id'\], 'medium' \)/);
-  assert.match(marquee, /wp_get_attachment_image_src\( \(int\) \$item\['image_id'\], 'full' \)/);
-  assert.doesNotMatch(marquee, /jluxe_responsive_image_attributes|srcset=/);
-  assert.match(marquee, /width:auto!important;height:auto!important;max-width:100%!important;max-height:34px!important;object-fit:contain!important/);
-  assert.doesNotMatch(marquee, /\.jluxe-brand-strip-logo img\{[^}]*min-width:56px/);
-  assert.match(marquee, /\.jluxe-brand-strip-logo\{width:88px;height:34px\}/);
+  assert.match(marquee, /jluxe_get_responsive_attachment_image\( \$image_id, 'jluxe-uncropped-200'/);
+  assert.match(marquee, /jluxe_responsive_image_attributes\( \$logo\['image'\] \)/);
+  assert.match(marquee, /get_attached_file\( \$image_id \)/);
+  assert.match(marquee, /\$repeat_count = max\( 1, \(int\) ceil\( 1600 \/ \( count\( \$group_items \) \* 148 \) \) \)/);
+  const routeHome = read('src/styles/route-home.css');
+  assert.match(routeHome, /width: 100% !important;[\s\S]*?height: 100% !important;[\s\S]*?object-fit: contain !important/);
+  assert.match(routeHome, /\.jluxe-brand-strip-logo\.is-square img/);
+  assert.match(routeHome, /\.jluxe-brand-strip-logo\.is-medium img/);
+  assert.match(routeHome, /\.jluxe-brand-strip-logo\.is-wide img/);
 });
 
 test('R164 bestseller sale price keeps tight leading and spacing between sale and regular prices', () => {

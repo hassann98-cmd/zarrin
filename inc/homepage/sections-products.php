@@ -238,7 +238,7 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 					<ul data-jluxe-scroller<?php echo jluxe_carousel_autoscroll_attr(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> class="jluxe-scroll-x jluxe-hide-scrollbar m-0 flex list-none gap-4 overflow-x-auto p-0 scroll-smooth pb-2" aria-label="<?php echo esc_attr( $section['title'] ?: 'محصولات' ); ?>">
 						<?php
 						jluxe_with_product_card_image_sizes(
-							'(max-width: 639px) 126px, (max-width: 1023px) 156px, 266px',
+							'(max-width: 639px) 144px, (max-width: 1023px) 246px, 300px',
 							static function () use ( $products ): void {
 								/*
 								 * lg (دسکتاپ) طبقِ اندازه‌گیریِ زنده از صفحه‌ی فروشگاه به w-[300px]
@@ -254,7 +254,7 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 								}
 								wp_reset_postdata();
 							},
-							'w-[160px] shrink-0 sm:w-[190px] lg:w-[300px]'
+							'w-[160px] shrink-0 sm:w-[190px] md:w-[clamp(220px,24vw,246px)] lg:w-[clamp(246px,24vw,300px)]'
 						);
 						?>
 					</ul>
@@ -478,7 +478,7 @@ function jluxe_render_homepage_special_products( array $section ): void {
 			<ul data-jluxe-scroller data-jluxe-autoscroll class="jluxe-scroll-x jluxe-hide-scrollbar m-0 flex list-none gap-4 overflow-x-auto p-0 scroll-smooth pb-2" aria-label="<?php echo esc_attr( $section['title'] ?? 'فروش ویژه' ); ?>">
 				<?php
 				jluxe_with_product_card_image_sizes(
-					'(max-width: 639px) 126px, (max-width: 1023px) 156px, 266px',
+					'(max-width: 639px) 144px, (max-width: 1023px) 246px, 300px',
 					static function () use ( $products ): void {
 						/*
 						 * lg (دسکتاپ) طبقِ اندازه‌گیریِ زنده از صفحه‌ی فروشگاه به w-[300px]
@@ -494,7 +494,7 @@ function jluxe_render_homepage_special_products( array $section ): void {
 						}
 						wp_reset_postdata();
 					},
-					'w-[160px] shrink-0 sm:w-[190px] lg:w-[300px]'
+					'w-[160px] shrink-0 sm:w-[190px] md:w-[clamp(220px,24vw,246px)] lg:w-[clamp(246px,24vw,300px)]'
 				);
 				?>
 			</ul>
@@ -685,8 +685,8 @@ function jluxe_render_homepage_brick_products( array $section ): void {
 				.<?php echo esc_attr( $grid_class ); ?>>*:not(:nth-child(<?php echo esc_attr( (string) $cols_d ); ?>n)){border-inline-end-width:1px!important}
 			}
 			.<?php echo esc_attr( $grid_class ); ?>>*{border-color:hsl(var(--border))}
-			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>{border:0!important;background:hsl(var(--muted)/.45)!important}
-			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>>*{border-color:transparent!important}
+			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>{border:1px solid hsl(var(--border)/.85)!important;background:hsl(var(--surface))!important}
+			body:not(.jluxe-design-neumorphism) .<?php echo esc_attr( $grid_class ); ?>>*{border-color:hsl(var(--border)/.7)!important}
 		</style>
 		<div class="jluxe-home-brick-grid <?php echo esc_attr( $grid_class ); ?> grid grid-cols-<?php echo esc_attr( (string) $cols_m ); ?> overflow-hidden rounded-2xl border border-border bg-surface [&>*]:border-b [&>*]:border-border [&>*:last-child]:border-b-0">
 			<?php foreach ( $products as $product ) : ?>
@@ -728,9 +728,9 @@ function jluxe_render_homepage_brick_card( WC_Product $product ): void {
 	$has_price = null !== ( $price_data['current'] ?? null );
 	$price = (float) ( $price_data['current'] ?? 0 );
 	?>
-	<a data-jluxe-product-link href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="group flex flex-col justify-between p-4 transition-colors hover:bg-muted/40">
-		<div class="flex items-center gap-3">
-			<div class="flex size-[65px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/40">
+	<a data-jluxe-product-link href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="group flex flex-col justify-between p-2.5 sm:p-4 transition-colors hover:bg-muted/40">
+		<div class="flex items-center gap-2 sm:gap-3 max-[639px]:flex-col max-[639px]:items-start">
+			<div class="flex size-[54px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/40 sm:size-[65px]">
 				<img
 					data-jluxe-card-main-img
 					src="<?php echo esc_url( $image_url ); ?>"
@@ -856,7 +856,7 @@ function jluxe_render_homepage_recommended_panels( array $section ): void {
 				<div class="jluxe-home-panel snap-start shrink-0 basis-full rounded-3xl border border-border bg-surface p-4 lg:basis-0 lg:flex-1">
 					<div class="mb-3">
 						<div class="min-w-0 text-right">
-							<h3 class="min-w-0 text-base font-extrabold text-foreground sm:text-lg">
+							<h2 class="min-w-0 text-base font-extrabold text-foreground sm:text-lg">
 								<?php if ( $button_link ) : ?>
 									<a href="<?php echo esc_url( $button_link ); ?>" aria-label="<?php echo esc_attr( sprintf( 'مشاهده‌ی محصولاتِ دسته‌ی %s', $panel['title'] ) ); ?>" class="jluxe-home-panel__category-link">
 										<span class="jluxe-home-panel__category-title"><?php echo esc_html( $panel['title'] ); ?></span>
@@ -867,7 +867,7 @@ function jluxe_render_homepage_recommended_panels( array $section ): void {
 								<?php else : ?>
 									<?php echo esc_html( $panel['title'] ); ?>
 								<?php endif; ?>
-							</h3>
+							</h2>
 							<p class="mt-1 truncate text-[12px] text-text-muted sm:text-[13px]"><?php echo esc_html( ! empty( $panel['subtitle'] ) ? $panel['subtitle'] : 'محصولات پیشنهادی از دسته' ); ?></p>
 						</div>
 					</div>
@@ -900,6 +900,7 @@ function jluxe_render_homepage_recommended_panels( array $section ): void {
 			<?php endforeach; ?>
 			</div>
 			<?php jluxe_scroll_arrows(); ?>
+			<?php if ( $has_multiple_panels ) : ?><p class="jluxe-recommended-panels-hint" aria-label="برای دیدن پنل‌های بیشتر، افقی بکشید">برای دیدن پنل‌های بیشتر، افقی بکشید <span aria-hidden="true">←</span></p><?php endif; ?>
 		</div>
 	</section>
 	<?php
@@ -976,7 +977,7 @@ function jluxe_render_homepage_recommended_card( WC_Product $product, bool $bord
 			<img
 				src="<?php echo esc_url( $image_url ); ?>"
 				<?php if ( $image_width > 0 && $image_height > 0 ) : ?>width="<?php echo esc_attr( (string) $image_width ); ?>" height="<?php echo esc_attr( (string) $image_height ); ?>"<?php endif; ?>
-				<?php if ( $image_srcset ) : ?>srcset="<?php echo esc_attr( $image_srcset ); ?>" sizes="(max-width:639px) 96px, (max-width:1023px) 112px, 240px"<?php endif; ?>
+				<?php if ( $image_srcset ) : ?>srcset="<?php echo esc_attr( $image_srcset ); ?>" sizes="(max-width:639px) 160px, (max-width:1023px) 220px, 240px"<?php endif; ?>
 				alt="<?php echo esc_attr( $product->get_name() ); ?>"
 				loading="lazy"
 				data-jluxe-no-skeleton
@@ -1196,7 +1197,7 @@ function jluxe_render_homepage_tabbed_products( array $section ): void {
 						<ul data-jluxe-scroller class="jluxe-scroll-x jluxe-hide-scrollbar m-0 flex list-none gap-4 overflow-x-auto p-0 scroll-smooth pb-2" aria-label="<?php echo esc_attr( $tab['label'] ); ?>">
 							<?php
 							jluxe_with_product_card_image_sizes(
-								'(max-width: 639px) 126px, (max-width: 1023px) 156px, 266px',
+								'(max-width: 639px) 144px, (max-width: 1023px) 246px, 300px',
 								static function () use ( $tab ): void {
 									foreach ( $tab['products'] as $product ) {
 										$GLOBALS['product'] = $product; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
@@ -1204,7 +1205,7 @@ function jluxe_render_homepage_tabbed_products( array $section ): void {
 									}
 									wp_reset_postdata();
 								},
-								'w-[160px] shrink-0 sm:w-[190px] lg:w-[300px]'
+								'w-[160px] shrink-0 sm:w-[190px] md:w-[clamp(220px,24vw,246px)] lg:w-[clamp(246px,24vw,300px)]'
 							);
 							?>
 						</ul>

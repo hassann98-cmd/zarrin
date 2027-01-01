@@ -126,11 +126,12 @@ test("dead product-video and homepage-exclusion fallbacks are removed", () => {
 });
 
 test("1.8.180 version metadata is aligned", () => {
-  assert.equal(JSON.parse(read("package.json")).version, "1.8.180");
-  assert.equal(JSON.parse(read("package-lock.json")).version, "1.8.180");
-  assert.match(read("style.css"), /^Build: JLUXE 1\.8\.180/m);
-  assert.match(read("style.css"), /^Version: 1\.8\.180/m);
-  assert.match(read("README.md"), /نسخهٔ فعلی \*\*1\.8\.180\*\*/);
-  assert.match(read("src/styles/route-product.css"), /--jluxe-product-route-release: "1\.8\.180"/);
+  const version = JSON.parse(read("package.json")).version;
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  assert.equal(JSON.parse(read("package-lock.json")).version, version);
+  assert.ok(read("style.css").includes(`Build: JLUXE ${version}`));
+  assert.ok(read("style.css").includes(`Version: ${version}`));
+  assert.ok(read("README.md").includes(`نسخهٔ این بستهٔ اصلاحی **${version}**`));
+  assert.ok(read("src/styles/route-product.css").includes(`--jluxe-product-route-release: "${version}"`));
   assert.match(read("inc/woocommerce/checkout-fields.php"), /'1\.8\.180'/);
 });

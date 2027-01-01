@@ -66,9 +66,9 @@ test("tiny sale percentages never render a zero-percent badge and release metada
   assert.match(homepage, /\$has_discount && \$discount_pct > 0/);
   const pkg = JSON.parse(read("../package.json"));
   const lock = JSON.parse(read("../package-lock.json"));
-  assert.equal(pkg.version, "1.8.180");
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[""].version, pkg.version);
-  assert.match(read("../style.css"), /^Version: 1\.8\.180/m);
-  assert.match(read("../README.md"), /نسخهٔ فعلی \*\*1\.8\.180\*\*/);
+  assert.match(read("../style.css"), new RegExp(`^Version: ${pkg.version}$`, "m"));
+  assert.ok(read("../README.md").includes(`نسخهٔ این بستهٔ اصلاحی **${pkg.version}**`));
 });

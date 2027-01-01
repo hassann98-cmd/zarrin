@@ -1152,7 +1152,8 @@ check(
 	false !== strpos( $recommended_panels_renderer, '$has_multiple_panels = count( $panels ) > 1;' ) &&
 	false !== strpos( $recommended_panels_renderer, 'jluxe-recommended-panels-scroller' ) &&
 	false !== strpos( $recommended_panels_renderer, 'jluxe-recommended-panels-frame--multiple' ) &&
-	false === strpos( $recommended_panels_renderer, 'data-jluxe-peek-hint' ) &&
+	false !== strpos( $recommended_panels_renderer, 'jluxe-recommended-panels-hint' ) &&
+	false !== strpos( $recommended_panels_renderer, 'برای دیدن پنل‌های بیشتر، افقی بکشید' ) &&
 	false !== strpos( $recommended_panels_renderer, 'esc_html( $panel' ) &&
 	false === strpos( $recommended_panels_renderer, 'button_text' ) &&
 	false !== strpos( $recommended_panels_renderer, 'class="jluxe-home-panel__category-link"' ) &&
@@ -1166,8 +1167,8 @@ check(
 	false !== strpos( $recommended_panels_css, '.jluxe-recommended-panels-scroller > .jluxe-home-panel' ) &&
 	false !== strpos( $recommended_panels_css, '.jluxe-recommended-panels-frame--multiple::before' ) &&
 	false !== strpos( $recommended_panels_css, 'linear-gradient(90deg, rgba(15, 23, 42, .16)' ) &&
-	false !== strpos( $recommended_panels_css, 'flex: 0 0 calc(100% - 22px);' ) &&
-	false !== strpos( $recommended_panels_css, 'width: calc(100% - 22px);' ),
+	false !== strpos( $recommended_panels_css, 'flex: 0 0 85%;' ) &&
+	false !== strpos( $recommended_panels_css, 'flex-basis: calc(100% - 56px);' ),
 	'R187 the category heading itself is a descriptive link with a decorative arrow, replacing generic long CTA text and preserving the mobile panel preview'
 );
 $recommended_card_start = strpos( $recommended_panels_source, 'function jluxe_render_homepage_recommended_card(' );
@@ -3308,7 +3309,7 @@ check(strpos($tpl_def,'jluxe-reviews jluxe-panel')!==false, 'R44 the default lay
 check(strpos($tpl_cls,'class="jluxe-reviews jluxe-panel mt-6"')!==false && strpos($tpl_cls,'<div id="reviews" class="jluxe-panel mt-6">')===false, 'R44/R140 the classic layout wraps WooCommerce reviews with their shared styles without duplicating the reviews anchor ID');
 $css=(string) file_get_contents(ABSPATH.'src/styles/storefront.css');
 $product_css=(string) file_get_contents(ABSPATH.'src/styles/route-product.css');
-check(strpos($css,'--panel: 291.43 84% 95.1%')!==false && strpos($css,'--panel-border: 292.68 80.39% 90%')!==false, 'R44 panel tokens ship with the Royal Orchid palette');
+check(strpos($css,'--panel: 210 20% 96%')!==false && strpos($css,'--panel-border: 214 20% 89%')!==false, 'R44 panel tokens follow the neutral surface palette');
 check(preg_match('/\.jluxe-panel\s*\{[^}]*border-radius: 22px;[^}]*box-shadow: 0 2px 14px rgba\(0, 0, 0, 0\.04\);/s',$css)===1, 'R44 the panel card matches the reference radius and soft shadow');
 check(preg_match('/@media \(min-width: 768px\)\s*\{\s*\.jluxe-panel \{ padding: 1\.75rem;/s',$css)===1, 'R44 panel padding scales 20px to 28px at md');
 check(preg_match('/\.jluxe-reviews \.commentlist \.comment\s*\{[^}]*background-color: hsl\(var\(--panel\)\);[^}]*border-radius: 16px;/s',$product_css)===1, 'R44 each review is a recessed card instead of a divider list');
@@ -6082,7 +6083,7 @@ check(
 	strpos( $r152_home_cards, "wp_get_attachment_image_srcset( \$image_id, 'jluxe-uncropped-480' )" ) !== false &&
 	strpos( $r152_home_cards, "wp_get_attachment_image_srcset( \$image_id, 'large' )" ) !== false &&
 	strpos( $r152_home_cards, 'sizes="65px"' ) !== false &&
-	strpos( $r152_home_cards, 'sizes="(max-width:639px) 96px, (max-width:1023px) 112px, 240px"' ) !== false &&
+	strpos( $r152_home_cards, "'(max-width: 639px) 144px, (max-width: 1023px) 246px, 300px'" ) !== false &&
 	strpos( $r152_home_cards, 'size-full object-cover transition-transform' ) !== false &&
 	strpos( $r152_home_cards, 'mix-blend-multiply' ) === false,
 	'R152 homepage product cards use square cover-cropped media and preserve source colors'
@@ -6090,8 +6091,8 @@ check(
 check(
 	strpos( $r152_home_cards, 'jluxe_product_card_grid_image_sizes( $cols_m, $cols_t, $cols_d, $highlight, 640 )' ) !== false &&
 	strpos( $r152_home_cards, 'jluxe_with_product_card_image_sizes' ) !== false &&
-	3 === substr_count( $r152_home_cards, "'(max-width: 639px) 126px, (max-width: 1023px) 156px, 266px'" ),
-	'Homepage product grids derive srcset sizes from configured columns and carousel cards use their exact 126/156/266px image slots'
+	3 === substr_count( $r152_home_cards, "'(max-width: 639px) 144px, (max-width: 1023px) 246px, 300px'" ),
+	'Homepage product grids derive srcset sizes from configured columns and carousel cards use their exact 144/246/300px image slots'
 );
 check(
 	strpos( $r152_home_cards, '<ul class="jluxe-pg-' ) !== false &&
@@ -6108,7 +6109,7 @@ check(
 	strpos( $r152_card_template, 'if ( $jluxe_show_rating_row ) :' ) !== false &&
 	strpos( $r152_card_template, '<div class="mb-3 mt-1 min-h-[16px]" aria-hidden="true"></div>' ) !== false &&
 	strpos( $r152_card_template, "' invisible'" ) === false &&
-	strpos( $r152_home_cards, 'sizes="(max-width:639px) 96px, (max-width:1023px) 112px, 240px"' ) !== false,
+	strpos( $r152_home_cards, "'(max-width: 639px) 144px, (max-width: 1023px) 246px, 300px'" ) !== false,
 	'R520 unrated product cards reserve the rating row without hidden star SVGs and recommended images use their rendered slot sizes'
 );
 $r520_woo_source = theme_test_php_source( 'woocommerce' );
@@ -6164,11 +6165,13 @@ $r164_brand_end = strpos( $r313_image_delivery_source, 'function jluxe_banner_po
 $r164_brand_source = false !== $r164_brand_start && false !== $r164_brand_end ? substr( $r313_image_delivery_source, $r164_brand_start, $r164_brand_end - $r164_brand_start ) : '';
 check(
 	strpos( $r313_image_delivery_source, "'jluxe-category-grid-ref-240', '240px'" ) !== false &&
-	strpos( $r164_brand_source, "wp_get_attachment_image_src( (int) \$item['image_id'], 'medium' )" ) !== false &&
-	strpos( $r164_brand_source, "wp_get_attachment_image_src( (int) \$item['image_id'], 'full' )" ) !== false &&
-	false === strpos( $r164_brand_source, 'jluxe_get_responsive_attachment_image' ) &&
-	false === strpos( $r164_brand_source, 'jluxe_responsive_image_attributes' ),
-	'R164 brand marquee uses non-cropped medium/full source images and never adds square thumbnails to its srcset'
+	strpos( $r164_brand_source, "jluxe_get_responsive_attachment_image( \$image_id, 'jluxe-uncropped-200'" ) !== false &&
+	strpos( $r164_brand_source, 'get_attached_file( $image_id )' ) !== false &&
+	strpos( $r164_brand_source, '$ratio = $width > 0 && $height > 0 ? $width / $height : 2.4' ) !== false &&
+	strpos( $r164_brand_source, 'jluxe-brand-strip-logo <?php echo esc_attr( $logo[\'shape\'] ); ?>' ) !== false &&
+	strpos( $r164_brand_source, 'tabindex="-1"' ) !== false &&
+	strpos( $r164_brand_source, 'alt="<?php echo $is_duplicate ? \'\' : esc_attr' ) !== false,
+	'R164 brand marquee measures media/SVG geometry, balances logo shapes and marks repeated halves as decorative'
 );
 
 // R292 — catalog cards must use eligible variation stock, not a stale variable-parent flag.
@@ -8557,7 +8560,7 @@ check( false !== strpos( $h133_markup, 'data-jvb-hero-button' ) && false === str
 ob_start(); jluxe_render_homepage_hero( array( 'items' => array( array( 'image_id' => 11 ) ) ) ); $h133_empty = (string) ob_get_clean();
 check( false === strpos( $h133_empty, 'data-jvb-hero-overlay' ) && false === strpos( $h133_empty, 'data-jvb-hero-content' ), 'R133 empty hero slide content emits neither dark overlay nor empty wrapper' );
 check( false !== strpos( $h89html, '.jluxe-hero[data-jluxe-mobile-center="true"]{left:var(--jluxe-hero-mobile-shift,0px)}' ), 'R118 mobile hero centering uses a measured, section-scoped horizontal correction' );
-check( false !== strpos( $h89html, '--jh-h-m:320px;--jh-h-d:360px;--jh-r-m:24px;--jh-r-d:32px;--jh-mt-m:16px;--jh-mt-d:64px' ), 'R89 reference dimensions reach the markup as CSS variables' );
+check( false !== strpos( $h89html, '--jh-h-m:320px;--jh-h-d:360px;--jh-ratio-m:' ) && false !== strpos( $h89html, '--jh-r-m:24px;--jh-r-d:32px;--jh-mt-m:16px;--jh-mt-d:64px' ), 'R89 reference dimensions and source-image ratios reach the markup as CSS variables' );
 check( 3 === substr_count( $h89html, 'data-jluxe-hero-slide ' ) && 3 === substr_count( $h89html, '<picture>' ) && 3 === substr_count( $h89html, '<source media="(min-width: 768px)"' ), 'R89 one <picture> per slide: the browser downloads only the mobile OR the desktop image' );
 check( 1 === substr_count( $h89html, 'fetchpriority="high"' ) && 1 === substr_count( $h89html, 'loading="eager"' ) && 2 === substr_count( $h89html, 'loading="lazy"' ) && 1 === substr_count( $h89html, 'data-no-lazy="1"' ), 'R89 only the first slide is eager/high priority and carries LiteSpeed’s no-lazy guard' );
 check( 2 === substr_count( $h89html, 'aria-hidden="true" inert' ) && false !== strpos( $h89html, 'aria-roledescription="carousel"' ) && false !== strpos( $h89html, 'aria-label="۱ از ۳"' ), 'R89 inactive slides start inert/hidden; slides are labelled «۱ از ۳»' );
@@ -8573,7 +8576,7 @@ check(
 	'R108 homepage sections use the fluid desktop container, retain the 12px mobile gutter, and align «مشاهده همه» content'
 );
 $r120_container_css = (string) file_get_contents( ABSPATH . 'src/styles/storefront.css' );
-$r120_container_css_start = strpos( $r120_container_css, '/* R120/R212: keep desktop page shells fluid' );
+$r120_container_css_start = strpos( $r120_container_css, '/* R120/R212: widen the shared shell on large desktop displays.' );
 $r120_container_css = false === $r120_container_css_start ? '' : substr( $r120_container_css, $r120_container_css_start );
 check(
 	false !== strpos( $r120_container_css, '@media (min-width: 1280px)' ) &&
@@ -8608,13 +8611,14 @@ $r169_old_srcset = $GLOBALS['attachment_srcsets'][81] ?? null;
 $GLOBALS['attachment_metadata'][81] = array( 'width' => 1200, 'height' => 300, 'sizes' => array( 'banner' => array( 'file' => 'image-1024x256.jpg', 'width' => 1024, 'height' => 256 ) ) );
 $GLOBALS['attachment_srcsets'][81] = 'https://shop.test/store/image-1024x256.jpg 1024w';
 ob_start();
-jluxe_render_homepage_banners( array( 'items' => array( array( 'image_id' => 81, 'title' => 'Banner', 'image_fit' => 'cover', 'zoom_enabled' => true, 'shine_enabled' => true ), array( 'image_id' => 82 ) ) ) );
+jluxe_render_homepage_banners( array( 'items' => array( array( 'image_id' => 81, 'title' => 'Banner', 'link' => 'https://campaign.example/offer', 'image_fit' => 'cover', 'zoom_enabled' => true, 'shine_enabled' => true ), array( 'image_id' => 82 ) ) ) );
 $r169_banner_html = (string) ob_get_clean();
 check(
 	false !== strpos( $r169_banner_html, 'srcset="https://shop.test/store/image-1024x256.jpg 1024w' ) &&
 	false !== strpos( $r169_banner_html, 'sizes="' . $r169_banner_sizes . '"' ) &&
 	false !== strpos( $r169_banner_html, 'jluxe-banner-shine' ) &&
-	false !== strpos( $r169_banner_html, 'group-hover:scale-105' ),
+	false !== strpos( $r169_banner_html, 'group-hover:scale-105' ) &&
+	false !== strpos( $r169_banner_html, 'target="_blank" rel="noopener noreferrer"' ),
 	'R169 normal banners use uncropped responsive candidates without changing shine or zoom effects'
 );
 if ( null === $r169_old_metadata ) { unset( $GLOBALS['attachment_metadata'][81] ); } else { $GLOBALS['attachment_metadata'][81] = $r169_old_metadata; }
@@ -8757,18 +8761,21 @@ check(
 	'R175 responsive banner frame ratios switch at the same 639px breakpoint as the mobile picture sources'
 );
 
-$GLOBALS['attachment_image_urls'][86] = array( 'medium' => 'https://shop.test/store/brand-wide-medium.png', 'full' => 'https://shop.test/store/brand-wide-full.png' );
-$GLOBALS['attachment_image_urls'][87] = array( 'medium' => false, 'full' => 'https://shop.test/store/brand-square-full.png' );
+$GLOBALS['attachment_image_urls'][86] = array( 'jluxe-uncropped-200' => 'https://shop.test/store/brand-wide-medium.png', 'full' => 'https://shop.test/store/brand-wide-full.png' );
+$GLOBALS['attachment_image_urls'][87] = array( 'jluxe-uncropped-200' => false, 'full' => 'https://shop.test/store/brand-square-full.png' );
+$GLOBALS['attachment_urls'][87] = 'https://shop.test/store/brand-square-full.png';
 ob_start();
 jluxe_render_homepage_brand_marquee( array( 'items' => array( array( 'image_id' => 86, 'title' => 'Brand wide' ), array( 'image_id' => 87, 'title' => 'Brand fallback' ) ) ) );
 $r169_brand_html = (string) ob_get_clean();
 check(
 	false !== strpos( $r169_brand_html, 'src="https://shop.test/store/brand-wide-medium.png"' ) &&
 	false !== strpos( $r169_brand_html, 'src="https://shop.test/store/brand-square-full.png"' ) &&
-	false === strpos( $r169_brand_html, 'srcset=' ) &&
-	false === strpos( $r169_brand_html, 'sizes=' ) &&
-	false !== strpos( $r169_brand_html, 'grayscale(1)' ),
-	'R164 brand logos use medium with a full-size fallback, omit potentially cropped srcsets, and retain grayscale marquee styling'
+	false !== strpos( $r169_brand_html, 'srcset=' ) &&
+	false !== strpos( $r169_brand_html, 'sizes="(max-width: 639px) 80px, 96px"' ) &&
+	false !== strpos( $r169_brand_html, 'aria-hidden="true"' ) &&
+	false !== strpos( $r169_brand_html, 'alt=""' ) &&
+	false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-home.css' ), 'filter: grayscale(1);' ),
+	'R164 brand logos use uncropped responsive images, explicit sizes and accessible decorative marquee clones'
 );
 
 $GLOBALS['query_kind'] = 'front';
@@ -16041,7 +16048,9 @@ check( false !== strpos( $r151_variation_picker, "wc_get_template_part( 'single-
 check( false !== strpos( $r151_product_css, 'padding-block: 8px 12px' ) && false !== strpos( $r151_product_css, '.jluxe-product-faq-heading { align-items: center; text-align: start; }' ) && false !== strpos( $r151_product_css, 'text-decoration: underline; text-underline-offset: .18em;' ), 'R151 mobile product option rings, FAQ alignment, review spacing, and login affordance are covered' );
 check( false !== strpos( $r151_ai_js, 'const DEFAULT_ASSISTANT_ACCENT = ""' ) && false !== strpos( $r151_ai_css, '.jluxe-ai-avatar { background: #fff; overflow: visible; }' ) && false === strpos( $r151_ai_css, 'royal-orchid' ), 'R151 AI assistant inherits the current theme primary and keeps its white avatar/logo unclipped' );
 check( false !== strpos( $r151_footer_js, 'dialogSocials.length % 2 === 1 && index === dialogSocials.length - 1' ) && false !== strpos( $r151_footer_js, 'textWrap: "balance"' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'page-contact-us.php' ), 'text-wrap: balance' ), 'R151 fifth contact/social control spans the row and footer/contact headings use balanced wrapping' );
-check( false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: 1.8.180' ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "1.8.180"' ), 'R151 stylesheet and product-route release metadata match the release version' );
+$r151_release_data = json_decode( (string) file_get_contents( ABSPATH . 'package.json' ), true );
+$r151_release_version = is_array( $r151_release_data ) ? (string) ( $r151_release_data['version'] ?? '' ) : '';
+check( '' !== $r151_release_version && false !== strpos( (string) file_get_contents( ABSPATH . 'style.css' ), 'Version: ' . $r151_release_version ) && false !== strpos( (string) file_get_contents( ABSPATH . 'src/styles/route-product.css' ), '--jluxe-product-route-release: "' . $r151_release_version . '"' ), 'R151 stylesheet and product-route release metadata match the release version' );
 
 $r158_design = jluxe_sanitize_homepage_section_design( array( 'type' => 'heading', 'design_enabled' => '1', 'design' => array( 'background_type' => 'image', 'background_image' => '/wp-content/uploads/hero.webp' ) ) );
 check( '/wp-content/uploads/hero.webp' === $r158_design['design']['background_image'] && true === $r158_design['design_enabled'], 'R158 sanitizer accepts same-site relative background images and enables pasted design styling' );

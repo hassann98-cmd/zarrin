@@ -15,6 +15,7 @@ const wooUi = read("assets/css/woocommerce-ui.css");
 const homeCatalog = read("inc/homepage/sections-catalog.php");
 const homeProducts = read("inc/homepage/sections-products.php");
 const homeMedia = read("inc/homepage/sections-media.php");
+const homeRoute = read("src/styles/route-home.css");
 const personalization = read("inc/storefront-personalization.php");
 const aiCss = read("src/styles/ai-assistant.css");
 const aiIsland = read("src/islands/AiAssistant.js");
@@ -66,11 +67,11 @@ test("R148 homepage cards, category showcase controls, and brand strip use reada
   assert.match(homeProducts, /jluxe-recommended-card-meta mt-2 flex flex-wrap items-center justify-between gap-1/);
   assert.match(homeProducts, /jluxe-recommended-card-price-row flex flex-col items-end gap-0\.5 text-foreground/);
   assert.match(wooUi, /\.jluxe-recommended-panels-scroller\s*\{\s*scroll-padding-inline: 12px;/);
-  assert.match(wooUi, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex: 0 0 calc\(100% - 22px\);\s*width: calc\(100% - 22px\);/);
-  assert.match(homeMedia, /padding-inline-end:14px;border-inline-end:1px solid hsl\(var\(--border\)\)/);
-  assert.match(homeMedia, /width:auto!important;height:auto!important;max-width:100%!important;max-height:34px!important;object-fit:contain!important/);
-  assert.doesNotMatch(homeMedia, /\.jluxe-brand-strip-logo img\{[^}]*min-width:56px/);
-  assert.match(homeMedia, /\.jluxe-brand-strip-logo\{width:88px;height:34px\}/);
+  assert.match(wooUi, /\.jluxe-recommended-panels-scroller > \.jluxe-home-panel\s*\{\s*flex: 0 0 85%;\s*width: 85%;/);
+  assert.match(wooUi, /flex-basis: calc\(100% - 56px\)/);
+  assert.match(homeRoute, /padding-inline-end: 14px;[\s\S]*?border-inline-end: 1px solid hsl\(var\(--border\)\)/);
+  assert.match(homeRoute, /width: 100% !important;[\s\S]*?height: 100% !important;[\s\S]*?object-fit: contain !important/);
+  assert.match(homeRoute, /\.jluxe-brand-strip-logo\.is-wide img/);
 });
 
 test("R150 keeps city prompt concise and category showcase mobile columns are user-selected", () => {

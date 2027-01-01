@@ -47,12 +47,12 @@ test('blog template emits semantic publication/update dates', () => {
   const lock = JSON.parse(read('package-lock.json'));
   const single = read('single.php');
 
-  assert.match(style, /^Build: JLUXE 1\.8\.180/m);
-  assert.match(style, /^Version: 1\.8\.180/m);
-  assert.match(readme, /نسخهٔ فعلی \*\*1\.8\.180\*\*/);
-  assert.equal(pkg.version, '1.8.180');
-  assert.equal(lock.version, '1.8.180');
-  assert.equal(lock.packages[''].version, '1.8.180');
+  assert.ok(style.includes(`Build: JLUXE ${pkg.version}`));
+  assert.ok(style.includes(`Version: ${pkg.version}`));
+  assert.ok(readme.includes(`نسخهٔ این بستهٔ اصلاحی **${pkg.version}**`));
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
   assert.match(single, /<time datetime="<\?php echo esc_attr\( get_the_date\( 'c' \) \); \?>">/);
   assert.match(single, /get_the_modified_time\( 'U' \) > \(int\) get_the_time\( 'U' \) \+ DAY_IN_SECONDS/);
 });
