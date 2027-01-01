@@ -3135,6 +3135,22 @@ html {
   height: 100% !important;
   width: 100% !important;
 }
+/* PHP-rendered cards are not scanned by Vite/Tailwind; keep the image frame in authored CSS. */
+.jluxe-product-card-image-inset {
+  position: absolute !important;
+  inset: 8px !important;
+  overflow: hidden;
+}
+@media (min-width: 640px) {
+  .jluxe-product-card-image-inset { inset: 12px !important; }
+}
+@media (min-width: 768px) {
+  .jluxe-product-card-image-inset { inset: 16px !important; }
+}
+.jluxe-product-card-image-inset [data-jluxe-card-main-img] {
+  display: block;
+  object-fit: cover;
+}
 .jluxe-logo-shine img {
   -webkit-mask: linear-gradient(-60deg, #000 30%, rgb(0 0 0 / 0.333), #000 50%)
     right / 300% 100%;

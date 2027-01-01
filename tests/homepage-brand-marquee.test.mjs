@@ -38,8 +38,17 @@ test("brand strip is centered, uses aspect-size classes, and becomes static unde
   assert.match(routeHomeCss, /is-square img \{[\s\S]*?max-width: 58px !important;[\s\S]*?max-height: 46px !important;/);
   assert.match(routeHomeCss, /is-medium img \{[\s\S]*?max-width: 96px !important;[\s\S]*?max-height: 36px !important;/);
   assert.match(routeHomeCss, /is-wide img \{[\s\S]*?max-width: 114px !important;[\s\S]*?max-height: 28px !important;/);
-  assert.match(routeHomeCss, /height: 62px;[\s\S]*?min-height: 62px;[\s\S]*?gap: 10px;[\s\S]*?padding: 0 12px;/);
+  assert.match(routeHomeCss, /height: 62px;[\s\S]*?min-height: 62px;[\s\S]*?gap: 10px;[\s\S]*?padding: 0;/);
   assert.match(routeHomeCss, /width: 114px;[\s\S]*?min-width: 114px;[\s\S]*?flex-basis: 114px;/);
+  assert.match(routeHomeCss, /\.jluxe-brand-strip-viewport\s*\{[^}]*justify-content: flex-start;/);
+  assert.match(routeHomeCss, /@media \(prefers-reduced-motion: reduce\) \{\s*\.jluxe-brand-strip-viewport \{ justify-content: center; \}/);
+  assert.match(routeHomeCss, /html\.jluxe-lite \.jluxe-brand-strip-viewport \{ justify-content: center; \}/);
+  assert.match(routeHomeCss, /width: calc\(100% - 24px\);[\s\S]*?padding-inline: 10px;/);
+  assert.doesNotMatch(routeHomeCss, /\.jluxe-brand-strip-viewport,\s*\.jluxe-brand-marquee-track/);
+  assert.match(routeHomeCss, /\.jluxe-home-product-card--carousel\s*\{[^}]*width: clamp\(220px, 24vw, 246px\)/);
+  assert.match(routeHomeCss, /\.jluxe-home-product-card--carousel\s*\{[^}]*width: clamp\(246px, 24vw, 300px\)/);
+  assert.match(routeHomeCss, /\.jluxe-bestseller-image-box\s*\{[^}]*width: 54px;[^}]*height: 54px/);
+  assert.match(routeHomeCss, /\.jluxe-bestseller-image-box\s*\{[^}]*width: 65px;[^}]*height: 65px/);
   assert.match(routeHomeCss, /html\.jluxe-lite \.jluxe-brand-marquee-track \{[\s\S]*?width: 100%;[\s\S]*?justify-content: center;[\s\S]*?flex-wrap: nowrap;/);
   assert.match(routeHomeCss, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.jluxe-brand-marquee-half--second \{ display: none; \}/);
 });

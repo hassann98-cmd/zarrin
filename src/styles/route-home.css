@@ -193,6 +193,7 @@ body.jluxe-landing-builder-page .jluxe-home-tone-wrapper:is([data-surface-tone="
 .jluxe-home-section.jluxe-category-showcase .jluxe-category-showcase-image { background: hsl(var(--surface)) !important; box-shadow: 0 3px 12px rgb(15 23 42 / .07), inset 0 0 0 1px hsl(var(--border)); transition: transform .26s cubic-bezier(.22,1,.36,1); }
 .jluxe-brand-strip-logo img { opacity: .84; transition: opacity .24s ease, transform .24s cubic-bezier(.22,1,.36,1); }
 .jluxe-brand-strip-link:hover .jluxe-brand-strip-logo img { opacity: 1; }
+html.jluxe-lite .jluxe-brand-strip-viewport { justify-content: center; }
 html.jluxe-lite .jluxe-brand-marquee-track { animation: none !important; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   html:not(.jluxe-lite) .jluxe-story-ring:hover { transform: scale(1.06) rotate(2deg); }
@@ -599,6 +600,73 @@ body.jluxe-landing-builder-page #primary>article{width:100%;max-width:none;margi
 .jluxe-designed-section.jluxe-design-custom-margin > .jluxe-category-grid-ref{margin:0 auto!important}
 .jluxe-category-grid-ref.jluxe-cat-section-border{border:1px solid hsl(var(--border))!important}
 
+/* Homepage product cards are PHP-rendered; Vite has no Tailwind content scanner. */
+.jluxe-home-product-card--carousel {
+  box-sizing: border-box;
+  width: 160px !important;
+  min-width: 160px !important;
+  max-width: none !important;
+  flex: 0 0 160px !important;
+}
+.jluxe-bestseller-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.jluxe-bestseller-image-box {
+  box-sizing: border-box;
+  display: flex;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: hsl(var(--muted) / .4);
+}
+.jluxe-bestseller-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform .3s ease;
+}
+.jluxe-bestseller-row:hover .jluxe-bestseller-image { transform: scale(1.05); }
+@media (min-width: 640px) {
+  .jluxe-home-product-card--carousel {
+    width: 190px !important;
+    min-width: 190px !important;
+    flex-basis: 190px !important;
+  }
+  .jluxe-bestseller-row { gap: 12px; }
+  .jluxe-bestseller-image-box {
+    width: 65px;
+    height: 65px;
+    flex-basis: 65px;
+  }
+}
+@media (min-width: 768px) {
+  .jluxe-home-product-card--carousel {
+    width: clamp(220px, 24vw, 246px) !important;
+    min-width: clamp(220px, 24vw, 246px) !important;
+    flex-basis: clamp(220px, 24vw, 246px) !important;
+  }
+}
+@media (min-width: 1024px) {
+  .jluxe-home-product-card--carousel {
+    width: clamp(246px, 24vw, 300px) !important;
+    min-width: clamp(246px, 24vw, 300px) !important;
+    flex-basis: clamp(246px, 24vw, 300px) !important;
+  }
+}
+@media (max-width: 639.98px) {
+  .jluxe-bestseller-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 /* Brand marquee: fixed boxes, aspect-aware visual weight, and two equal loop halves. */
 .jluxe-brand-strip {
   box-sizing: border-box;
@@ -635,7 +703,6 @@ body.front-page .jluxe-brand-strip {
   font-weight: 800;
   white-space: nowrap;
 }
-.jluxe-brand-strip-viewport,
 .jluxe-brand-marquee-track,
 .jluxe-brand-marquee-half,
 .jluxe-brand-marquee-set,
@@ -649,8 +716,12 @@ body.front-page .jluxe-brand-strip {
 }
 .jluxe-brand-strip-viewport {
   box-sizing: border-box;
+  display: flex;
+  height: 100%;
   flex: 1 1 auto;
   min-width: 0;
+  align-items: center;
+  justify-content: flex-start;
   overflow: hidden;
 }
 .jluxe-brand-marquee-track {
@@ -722,17 +793,17 @@ body.front-page .jluxe-brand-strip {
 @media (max-width: 767.98px) {
   .jluxe-brand-strip {
     box-sizing: border-box;
-    width: calc(100% - 32px);
+    width: calc(100% - 24px);
     max-width: none;
     margin: 16px auto;
-    padding: 12px;
+    padding-inline: 10px;
     border-radius: 12px;
   }
   .jluxe-brand-strip-inner {
     height: 62px;
     min-height: 62px;
     gap: 10px;
-    padding: 0 12px;
+    padding: 0;
   }
   .jluxe-brand-strip-title {
     max-width: 76px;
@@ -762,6 +833,7 @@ body.front-page .jluxe-brand-strip {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .jluxe-brand-strip-viewport { justify-content: center; }
   .jluxe-brand-marquee-track {
     width: 100%;
     justify-content: center;

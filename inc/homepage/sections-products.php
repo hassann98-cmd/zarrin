@@ -241,12 +241,10 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 							'(max-width: 639px) 144px, (max-width: 1023px) 246px, 300px',
 							static function () use ( $products ): void {
 								/*
-								 * lg (دسکتاپ) طبقِ اندازه‌گیریِ زنده از صفحه‌ی فروشگاه به w-[300px]
-								 * عریض شده تا کارتِ محصولِ کروسلِ صفحه‌ی اصلی هم‌اندازه‌ی کارتِ
-								 * صفحه‌ی فروشگاه (grid ستون‌بندیِ ۴تایی، ~304px در 1440px) بشه —
-								 * طبقِ درخواستِ صریحِ کاربر. موبایل (w-[160px]) و تبلت
-								 * (sm:w-[190px]) دست‌نخورده مونده، چون کاربر گفته اونا از قبل
-								 * درستن.
+								 * jluxe-home-product-card--carousel در CSS پوسته تعریف شده:
+								 * ۱۶۰px موبایل، ۱۹۰px از ۶۴۰px، clamp(220px,24vw,246px)
+								 * در md و clamp(246px,24vw,300px) در lg. این کلاس به
+								 * PHP renderer وابسته نیست و در build همیشه موجود است.
 								 */
 								foreach ( $products as $product ) {
 									$GLOBALS['product'] = $product; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
@@ -254,7 +252,7 @@ function jluxe_render_homepage_product_grid( array $section ): void {
 								}
 								wp_reset_postdata();
 							},
-							'w-[160px] shrink-0 sm:w-[190px] md:w-[clamp(220px,24vw,246px)] lg:w-[clamp(246px,24vw,300px)]'
+							'jluxe-home-product-card--carousel'
 						);
 						?>
 					</ul>
@@ -481,12 +479,8 @@ function jluxe_render_homepage_special_products( array $section ): void {
 					'(max-width: 639px) 144px, (max-width: 1023px) 246px, 300px',
 					static function () use ( $products ): void {
 						/*
-						 * lg (دسکتاپ) طبقِ اندازه‌گیریِ زنده از صفحه‌ی فروشگاه به w-[300px]
-						 * عریض شده تا کارتِ محصولِ کروسلِ صفحه‌ی اصلی هم‌اندازه‌ی کارتِ
-						 * صفحه‌ی فروشگاه (grid ستون‌بندیِ ۴تایی، ~304px در 1440px) بشه —
-						 * طبقِ درخواستِ صریحِ کاربر. موبایل (w-[160px]) و تبلت
-						 * (sm:w-[190px]) دست‌نخورده مونده، چون کاربر گفته اونا از قبل
-						 * درستن.
+						 * کلاس اندازهٔ carousel در CSS پوسته و مستقل از اسکن Tailwind
+						 * تعریف شده؛ breakpointهای آن با نوارهای محصول دیگر هماهنگ‌اند.
 						 */
 						foreach ( $products as $product ) {
 							$GLOBALS['product'] = $product; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
@@ -494,7 +488,7 @@ function jluxe_render_homepage_special_products( array $section ): void {
 						}
 						wp_reset_postdata();
 					},
-					'w-[160px] shrink-0 sm:w-[190px] md:w-[clamp(220px,24vw,246px)] lg:w-[clamp(246px,24vw,300px)]'
+					'jluxe-home-product-card--carousel'
 				);
 				?>
 			</ul>
@@ -729,8 +723,8 @@ function jluxe_render_homepage_brick_card( WC_Product $product ): void {
 	$price = (float) ( $price_data['current'] ?? 0 );
 	?>
 	<a data-jluxe-product-link href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="group flex flex-col justify-between p-2.5 sm:p-4 transition-colors hover:bg-muted/40">
-		<div class="flex items-center gap-2 sm:gap-3 max-[639px]:flex-col max-[639px]:items-start">
-			<div class="flex size-[54px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/40 sm:size-[65px]">
+		<div class="jluxe-bestseller-row">
+			<div class="jluxe-bestseller-image-box">
 				<img
 					data-jluxe-card-main-img
 					src="<?php echo esc_url( $image_url ); ?>"
@@ -739,7 +733,7 @@ function jluxe_render_homepage_brick_card( WC_Product $product ): void {
 					alt="<?php echo esc_attr( $product->get_name() ); ?>"
 					loading="lazy"
 					data-jluxe-no-skeleton
-					class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+					class="jluxe-bestseller-image"
 				/>
 			</div>
 			<h3 class="line-clamp-2 min-w-0 flex-1 pt-1 text-[12.5px] leading-5 text-text-secondary sm:text-[13px]"><?php echo esc_html( $product->get_name() ); ?></h3>
@@ -1205,7 +1199,7 @@ function jluxe_render_homepage_tabbed_products( array $section ): void {
 									}
 									wp_reset_postdata();
 								},
-								'w-[160px] shrink-0 sm:w-[190px] md:w-[clamp(220px,24vw,246px)] lg:w-[clamp(246px,24vw,300px)]'
+								'jluxe-home-product-card--carousel'
 							);
 							?>
 						</ul>

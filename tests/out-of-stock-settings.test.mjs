@@ -54,7 +54,7 @@ test('1.8.94 removes dashed buy-box dividers and unframed category cards while a
   assert.doesNotMatch(category, /body:not\(\.jluxe-design-neumorphism\) \.jluxe-category-grid-ref-card/);
   const brandCss = read('src/styles/route-home.css');
   assert.match(brandCss, /\.jluxe-brand-strip \{[\s\S]*?max-width: min\(var\(--jluxe-container-max, 1320px\), 1462px\)/);
-  assert.match(brandCss, /@media \(max-width: 767\.98px\)[\s\S]*?\.jluxe-brand-strip \{[\s\S]*?width: calc\(100% - 32px\)/);
+  assert.match(brandCss, /@media \(max-width: 767\.98px\)[\s\S]*?\.jluxe-brand-strip \{[\s\S]*?width: calc\(100% - 24px\);[\s\S]*?padding-inline: 10px;/);
 });
 
 test('1.8.94 applies accessible mobile dock targets, readable labels, and viewport-safe spacing', () => {

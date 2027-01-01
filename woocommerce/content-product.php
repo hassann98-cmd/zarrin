@@ -216,15 +216,15 @@ $jluxe_gallery_payload_json = $jluxe_gallery_payload ? wp_json_encode(
 	 * می‌کنن، نه کِشش تا پرکردنِ فاصله‌ی بینِ inset ها (برخلافِ یک <div>
 	 * معمولی که این کِشش براش تضمین‌شده‌ست) — نتیجه یک جابه‌جاییِ نامتقارنِ
 	 * دیگه بود. راه‌حلِ درست: یک <div> ساده (نه replaced) بینِ <a> و <img>
-	 * که خودش absolute inset-4 می‌گیره (این کِشش براش قابلِ‌اتکاست)، و
-	 * <img> داخلش فقط size-full می‌گیره — الان ۱۶px از هر چهار طرف
-	 * تضمین‌شده و یکسانه، روی هر نسبت‌تصویری، بدونِ وابستگی به رفتارِ
+	 * که قابِ inset اختصاصیِ CSS می‌گیرد (۸/۱۲/۱۶px برحسب breakpoint)، و
+	 * <img> داخلش کلِ قاب را پر می‌کند — فاصله در هر چهار طرف برابر می‌ماند،
+	 * روی هر نسبت‌تصویری و بدون وابستگی به رفتارِ
 	 * فلکس یا الگوریتمِ اندازه‌گیریِ عنصرِ جایگزین.
 	 */
 	?>
 	<div class="relative">
 		<a data-jluxe-product-link href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="jluxe-card-shine relative flex aspect-square overflow-hidden <?php echo esc_attr( $jluxe_radius['image'] ); ?>">
-			<div class="absolute inset-2 overflow-hidden sm:inset-3 md:inset-4 <?php echo esc_attr( $jluxe_image_inner_class ); ?>">
+			<div class="jluxe-product-card-image-inset <?php echo esc_attr( $jluxe_image_inner_class ); ?>">
 				<img
 					data-jluxe-card-main-img
 					src="<?php echo esc_url( $image_url ); ?>"
